@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "Bash(cargo *)",
+      "Bash(rustup *)",
+      "Bash(rustc *)",
+      "Bash(git *)",
+      "Bash(npx *)",
+      "Bash(npm *)",
+      "Bash(node *)",
+      "Bash(claude --version)",
+      "Bash(xcrun *)",
+      "Bash(xcodebuild *)",
+      "Bash(axe *)",
+      "Bash(adb *)",
+      "Bash(emulator *)",
+      "Bash(scrcpy *)",
+      "Bash(timeout *)",
+      "Bash(which *)",
+      "Bash(uname *)",
+      "Bash(du *)",
+      "Bash(curl -sL https://gpui-kit.com/*)",
+      "WebFetch(domain:gpui-kit.com)",
+      "WebFetch(domain:docs.rs)",
+      "WebFetch(domain:crates.io)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:agentclientprotocol.com)",
+      "WebFetch(domain:fonts.google.com)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard origin*)",
+      "Bash(rm -rf ~*)",
+      "Bash(rm -rf /*)"
+    ]
+  }
+}
