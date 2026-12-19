@@ -22,7 +22,8 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `rmcp` | 3.16.0 | 1.88 | 2026-12-17 | 6 | Default features include `server` and `macros`. |
 | `tokio` | 1.54.2 | 1.85 | 2026-12-11 | 1 | |
 | `serde` | 1.0.230 | 1.71 | 2026-12-08 | 1 | |
-| `serde_json` | 1.0.157 | 1.71 | 2026-12-07 | 1 | |
+| `serde_json` | 1.0.157 | 1.71 | 2026-12-07 | 1 | Feature `preserve_order` since Phase 3: a project's `.claude/settings.local.json` is rewritten with the user's keys in their original order. |
+| `axum` | 0.8.9 | 1.80 | 2026-04-14 | 3 | The loopback hook endpoint in `ade-bridge`. `default-features = false`, features `http1`, `tokio`; no JSON, form or query extractors. Pulls `hyper` 1.x and `tower`. |
 | `toml` | 1.2.3 | 1.85 | 2026-11-25 | 5 | |
 | `tracing` | 0.1.45 | 1.71 | 2026-12-14 | 1 | |
 | `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | |

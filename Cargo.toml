@@ -1,6 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/ade-core", "crates/ade-project", "crates/ade-terminal", "crates/ade-ui"]
+members = [
+    "crates/ade-bridge",
+    "crates/ade-core",
+    "crates/ade-project",
+    "crates/ade-terminal",
+    "crates/ade-ui",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,16 +15,18 @@ rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
+ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
 ade-project = { path = "crates/ade-project" }
 ade-terminal = { path = "crates/ade-terminal" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
 gpui-kit = "1.0.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "sync", "time"] }

@@ -1,0 +1,127 @@
+use ade_core::{ContextUsage, PlanUsage};
+use serde::Deserialize;
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct StatusLine {
+    #[serde(default)]
+    pub session_id: String,
+    #[serde(default)]
+    pub session_name: Option<String>,
+    #[serde(default)]
+    pub model: Option<Model>,
+    #[serde(default)]
+    pub context_window: Option<Window>,
+    #[serde(default)]
+    pub rate_limits: Option<RateLimits>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct Model {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub display_name: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct Window {
+    #[serde(default)]
+    pub context_window_size: Option<u64>,
+    #[serde(default)]
+    pub used_percentage: Option<f64>,
+    #[serde(default)]
+    pub current_usage: Option<Usage>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+pub struct Usage {
+    #[serde(default)]
+    pub input_tokens: u64,
+    #[serde(default)]
+    pub cache_creation_input_tokens: u64,
+    #[serde(default)]
+    pub cache_read_input_tokens: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct RateLimits {
+    #[serde(default)]
+    pub five_hour: Option<Limit>,
+    #[serde(default)]
+    pub seven_day: Option<Limit>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+pub struct Limit {
+    #[serde(default)]
+    pub used_percentage: f64,
+}
+
+impl StatusLine {
+    pub fn parse_text(text: &str) -> Option<Self> {
+        serde_json::from_str(text).ok()
+    }
+
+    pub fn context(&self) -> Option<ContextUsage> {
+        let window = self.context_window.as_ref()?;
+        let size = window.context_window_size.filter(|size| *size > 0)?;
+        let used = match (window.current_usage, window.used_percentage) {
+            (Some(usage), _) => {
+                usage.input_tokens
+                    + usage.cache_creation_input_tokens
+                    + usage.cache_read_input_tokens
+            }
+            (None, Some(percent)) => share(size, percent),
+            (None, None) => return None,
+        };
+        Some(ContextUsage {
+            used_tokens: used.min(size),
+            window_tokens: size,
+        })
+    }
+
+    pub fn plan(&self) -> Option<PlanUsage> {
+        let limits = self.rate_limits.as_ref()?;
+        if limits.five_hour.is_none() && limits.seven_day.is_none() {
+            return None;
+        }
+        Some(PlanUsage {
+            five_hour_percent: limits
+                .five_hour
+                .map_or(0, |limit| percent(limit.used_percentage)),
+            weekly_percent: limits
+                .seven_day
+                .map_or(0, |limit| percent(limit.used_percentage)),
+        })
+    }
+
+    pub fn model_name(&self) -> Option<&str> {
+        let model = self.model.as_ref()?;
+        [model.display_name.as_str(), model.id.as_str()]
+            .into_iter()
+            .find(|name| !name.is_empty())
+    }
+
+    pub fn line(&self) -> String {
+        let mut parts = Vec::new();
+        if let Some(model) = self.model_name() {
+            parts.push(model.to_owned());
+        }
+        if let Some(context) = self.context() {
+            parts.push(format!("{}% context", context.percent()));
+        }
+        parts.join(" · ")
+    }
+}
+
+fn percent(value: f64) -> u8 {
+    if value.is_nan() {
+        return 0;
+    }
+    let clamped = value.clamp(0.0, 100.0).round();
+    format!("{clamped:.0}").parse().unwrap_or(0)
+}
+
+fn share(size: u64, percent_used: f64) -> u64 {
+    size / 100 * u64::from(percent(percent_used))
+}

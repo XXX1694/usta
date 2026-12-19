@@ -1,0 +1,213 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::fs;
+use std::path::Path;
+
+use ade_bridge::{BridgeError, Forwarder, Health, Installer, OBSERVED};
+use serde_json::{Value, json};
+
+fn installer(home: &Path) -> Installer {
+    Installer::new(Forwarder::at(home))
+}
+
+fn settings(root: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(Installer::settings_path(root)).unwrap()).unwrap()
+}
+
+fn commands(settings: &Value, event: &str) -> Vec<String> {
+    settings["hooks"][event]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["hooks"].as_array().cloned().unwrap_or_default())
+        .filter_map(|handler| handler["command"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_project_without_settings_gets_every_hook_and_the_status_line() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let installer = installer(home.path());
+    assert_eq!(installer.health(project.path()), Health::Missing);
+
+    installer.install(project.path()).unwrap();
+
+    let written = settings(project.path());
+    let script = home.path().join("bin/usta-hook");
+    let forwarder = Forwarder::at(home.path());
+    for event in OBSERVED {
+        let found = commands(&written, event);
+        assert!(
+            found.contains(&forwarder.command("notify", event)),
+            "{event}: {found:?}"
+        );
+    }
+    assert_eq!(
+        commands(&written, "Stop"),
+        [format!(
+            "[ -x '{0}' ] && '{0}' notify Stop || true",
+            script.display()
+        )]
+    );
+    assert_eq!(
+        commands(&written, "PermissionRequest"),
+        [forwarder.command("ask", "PermissionRequest")]
+    );
+    let question = &written["hooks"]["PreToolUse"][1];
+    assert_eq!(question["matcher"], "AskUserQuestion");
+    assert_eq!(question["hooks"][0]["timeout"], 3_660);
+    assert_eq!(written["hooks"]["Stop"][0]["hooks"][0]["async"], true);
+    assert_eq!(
+        written["statusLine"]["command"],
+        forwarder.command("status", "")
+    );
+    assert_eq!(installer.health(project.path()), Health::Installed);
+    assert!(!project.path().join(".claude/settings.json").exists());
+}
+
+#[test]
+fn settings_the_user_already_has_are_kept_in_place_and_come_back_on_removal() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let path = Installer::settings_path(project.path());
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let theirs = json!({
+        "permissions": { "allow": ["Bash(cargo test:*)"] },
+        "hooks": {
+            "Stop": [{ "hooks": [{ "type": "command", "command": "say done" }] }],
+            "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "./guard.sh" }] }]
+        },
+        "statusLine": { "type": "command", "command": "~/.claude/statusline.sh" },
+        "env": { "FOO": "bar" }
+    });
+    fs::write(&path, serde_json::to_string_pretty(&theirs).unwrap()).unwrap();
+    let installer = installer(home.path());
+
+    installer.install(project.path()).unwrap();
+    let once = fs::read_to_string(&path).unwrap();
+    installer.install(project.path()).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), once);
+
+    let merged = settings(project.path());
+    let keys: Vec<&str> = merged
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(keys, ["permissions", "hooks", "statusLine", "env"]);
+    assert_eq!(merged["statusLine"], theirs["statusLine"]);
+    assert_eq!(commands(&merged, "Stop")[0], "say done");
+    assert_eq!(commands(&merged, "Stop").len(), 2);
+    assert_eq!(commands(&merged, "PreToolUse")[0], "./guard.sh");
+    assert_eq!(commands(&merged, "PreToolUse").len(), 3);
+    assert_eq!(installer.health(project.path()), Health::Installed);
+
+    installer.remove(project.path()).unwrap();
+    assert_eq!(settings(project.path()), theirs);
+    assert_eq!(installer.health(project.path()), Health::Missing);
+}
+
+#[test]
+fn removal_deletes_a_file_that_held_nothing_else() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let installer = installer(home.path());
+    installer.install(project.path()).unwrap();
+    installer.remove(project.path()).unwrap();
+    assert!(!Installer::settings_path(project.path()).exists());
+    installer.remove(project.path()).unwrap();
+}
+
+#[test]
+fn a_status_line_chosen_elsewhere_is_not_overridden() {
+    let home = tempfile::tempdir().unwrap();
+    let user = home.path().join("user-settings.json");
+    fs::write(
+        &user,
+        r#"{"statusLine": {"type": "command", "command": "mine"}}"#,
+    )
+    .unwrap();
+    let project = tempfile::tempdir().unwrap();
+    installer(home.path())
+        .respecting(&user)
+        .install(project.path())
+        .unwrap();
+    assert!(settings(project.path()).get("statusLine").is_none());
+
+    let shared = tempfile::tempdir().unwrap();
+    fs::create_dir_all(shared.path().join(".claude")).unwrap();
+    let committed = shared.path().join(".claude/settings.json");
+    fs::write(
+        &committed,
+        r#"{"statusLine": {"type": "command", "command": "team"}}"#,
+    )
+    .unwrap();
+    let before = fs::read_to_string(&committed).unwrap();
+    installer(home.path()).install(shared.path()).unwrap();
+    assert!(settings(shared.path()).get("statusLine").is_none());
+    assert_eq!(fs::read_to_string(&committed).unwrap(), before);
+}
+
+#[test]
+fn a_file_usta_cannot_read_is_left_exactly_as_it_was() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let path = Installer::settings_path(project.path());
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "{ \"hooks\": [oops").unwrap();
+    let installer = installer(home.path());
+
+    let error = installer.install(project.path()).unwrap_err();
+    assert!(matches!(error, BridgeError::Settings { .. }), "{error}");
+    assert!(installer.remove(project.path()).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "{ \"hooks\": [oops");
+    assert_eq!(installer.health(project.path()), Health::Unreadable);
+}
+
+#[test]
+fn hooks_written_by_an_older_usta_are_reported_and_replaced() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let path = Installer::settings_path(project.path());
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let old = json!({ "hooks": { "Stop": [{ "hooks": [
+        { "type": "command", "command": "'/old/place/bin/usta-hook' notify Stop" }
+    ] }] } });
+    fs::write(&path, old.to_string()).unwrap();
+    let installer = installer(home.path());
+    assert_eq!(installer.health(project.path()), Health::Outdated);
+
+    installer.install(project.path()).unwrap();
+    let stops = commands(&settings(project.path()), "Stop");
+    assert_eq!(stops.len(), 1);
+    assert!(!stops[0].contains("/old/place"));
+    assert_eq!(installer.health(project.path()), Health::Installed);
+}
+
+#[test]
+fn the_local_settings_file_stays_out_of_git() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let info = project.path().join(".git/info");
+    fs::create_dir_all(&info).unwrap();
+    fs::write(info.join("exclude"), "# local excludes").unwrap();
+    let installer = installer(home.path());
+    installer.install(project.path()).unwrap();
+    installer.install(project.path()).unwrap();
+    assert_eq!(
+        fs::read_to_string(info.join("exclude")).unwrap(),
+        "# local excludes\n.claude/settings.local.json\n"
+    );
+
+    let ignoring = tempfile::tempdir().unwrap();
+    fs::create_dir_all(ignoring.path().join(".git/info")).unwrap();
+    fs::write(
+        ignoring.path().join(".gitignore"),
+        "target/\n.claude/settings.local.json\n",
+    )
+    .unwrap();
+    installer.install(ignoring.path()).unwrap();
+    assert!(!ignoring.path().join(".git/info/exclude").exists());
+}

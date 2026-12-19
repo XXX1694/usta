@@ -1,0 +1,275 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value, json};
+
+use crate::error::BridgeError;
+use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
+
+pub const OBSERVED: [&str; 19] = [
+    "SessionStart",
+    "SessionEnd",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "PermissionDenied",
+    "Notification",
+    "MessageDisplay",
+    "Stop",
+    "StopFailure",
+    "SubagentStart",
+    "SubagentStop",
+    "TaskCreated",
+    "TaskCompleted",
+    "PreCompact",
+    "PostCompact",
+    "CwdChanged",
+    "Interrupt",
+];
+const SETTINGS: &str = ".claude/settings.local.json";
+const WAITING: &str = "Waiting for your answer in Usta";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Health {
+    Installed,
+    Outdated,
+    Missing,
+    Unreadable,
+}
+
+#[derive(Clone, Debug)]
+pub struct Installer {
+    forwarder: Forwarder,
+    user_settings: Option<PathBuf>,
+}
+
+impl Installer {
+    pub fn new(forwarder: Forwarder) -> Self {
+        Self {
+            forwarder,
+            user_settings: None,
+        }
+    }
+
+    pub fn respecting(mut self, user_settings: impl Into<PathBuf>) -> Self {
+        self.user_settings = Some(user_settings.into());
+        self
+    }
+
+    pub fn settings_path(root: &Path) -> PathBuf {
+        root.join(SETTINGS)
+    }
+
+    pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
+        let path = Self::settings_path(root);
+        let mut settings = read(&path)?.unwrap_or_default();
+        strip(&mut settings);
+        let hooks = settings
+            .entry("hooks")
+            .or_insert_with(|| Value::Object(Map::new()));
+        let Some(hooks) = hooks.as_object_mut() else {
+            return Err(unusable(&path, "\"hooks\" is not an object"));
+        };
+        for (event, group) in self.groups() {
+            let entry = hooks.entry(event).or_insert_with(|| json!([]));
+            let Some(groups) = entry.as_array_mut() else {
+                return Err(unusable(&path, "a hook event is not a list"));
+            };
+            groups.push(group);
+        }
+        let shared = root.join(".claude").join("settings.json");
+        let taken = settings.contains_key("statusLine")
+            || [Some(&shared), self.user_settings.as_ref()]
+                .into_iter()
+                .flatten()
+                .any(|path| has_status_line(path));
+        if !taken {
+            settings.insert("statusLine".to_owned(), self.status_line());
+        }
+        write(&path, &settings)?;
+        keep_out_of_git(root)?;
+        Ok(())
+    }
+
+    pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
+        let path = Self::settings_path(root);
+        let Some(mut settings) = read(&path)? else {
+            return Ok(());
+        };
+        strip(&mut settings);
+        if settings.is_empty() {
+            fs::remove_file(&path)?;
+            return Ok(());
+        }
+        write(&path, &settings)
+    }
+
+    pub fn health(&self, root: &Path) -> Health {
+        let settings = match read(&Self::settings_path(root)) {
+            Ok(Some(settings)) => settings,
+            Ok(None) => return Health::Missing,
+            Err(_) => return Health::Unreadable,
+        };
+        let installed = settings.get("hooks").and_then(Value::as_object);
+        let mut ours = 0;
+        let mut current = 0;
+        let wanted = self.groups();
+        for (event, group) in &wanted {
+            let groups = installed
+                .and_then(|hooks| hooks.get(event))
+                .and_then(Value::as_array);
+            let Some(groups) = groups else { continue };
+            ours += usize::from(groups.iter().any(is_ours));
+            current += usize::from(groups.contains(group));
+        }
+        match (ours, current == wanted.len()) {
+            (_, true) => Health::Installed,
+            (0, false) => Health::Missing,
+            (_, false) => Health::Outdated,
+        }
+    }
+
+    fn groups(&self) -> Vec<(String, Value)> {
+        let mut groups: Vec<(String, Value)> = OBSERVED
+            .iter()
+            .map(|event| {
+                let handler = json!({
+                    "type": "command",
+                    "command": self.forwarder.command("notify", event),
+                    "async": true,
+                });
+                ((*event).to_owned(), json!({ "hooks": [handler] }))
+            })
+            .collect();
+        let ask = |event: &str| {
+            json!({
+                "type": "command",
+                "command": self.forwarder.command("ask", event),
+                "timeout": ask_timeout_seconds(),
+                "statusMessage": WAITING,
+            })
+        };
+        groups.push((
+            "PermissionRequest".to_owned(),
+            json!({ "hooks": [ask("PermissionRequest")] }),
+        ));
+        groups.push((
+            "PreToolUse".to_owned(),
+            json!({ "matcher": "AskUserQuestion", "hooks": [ask("PreToolUse")] }),
+        ));
+        groups
+    }
+
+    fn status_line(&self) -> Value {
+        json!({ "type": "command", "command": self.forwarder.command("status", "") })
+    }
+}
+
+fn has_status_line(path: &Path) -> bool {
+    read(path)
+        .is_ok_and(|settings| settings.is_some_and(|settings| settings.contains_key("statusLine")))
+}
+
+fn is_ours(group: &Value) -> bool {
+    group
+        .get("hooks")
+        .and_then(Value::as_array)
+        .is_some_and(|handlers| handlers.iter().any(is_our_command))
+}
+
+fn is_our_command(handler: &Value) -> bool {
+    handler
+        .get("command")
+        .and_then(Value::as_str)
+        .is_some_and(|command| command.contains(SCRIPT_NAME))
+}
+
+fn strip(settings: &mut Map<String, Value>) {
+    if let Some(hooks) = settings.get_mut("hooks").and_then(Value::as_object_mut) {
+        for groups in hooks.values_mut().filter_map(Value::as_array_mut) {
+            for group in groups.iter_mut() {
+                if let Some(handlers) = group.get_mut("hooks").and_then(Value::as_array_mut) {
+                    handlers.retain(|handler| !is_our_command(handler));
+                }
+            }
+            groups.retain(|group| {
+                group
+                    .get("hooks")
+                    .and_then(Value::as_array)
+                    .is_none_or(|handlers| !handlers.is_empty())
+            });
+        }
+        hooks.retain(|_, groups| groups.as_array().is_none_or(|groups| !groups.is_empty()));
+        if hooks.is_empty() {
+            settings.remove("hooks");
+        }
+    }
+    if settings.get("statusLine").is_some_and(is_our_command) {
+        settings.remove("statusLine");
+    }
+}
+
+fn read(path: &Path) -> Result<Option<Map<String, Value>>, BridgeError> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if text.trim().is_empty() {
+        return Ok(Some(Map::new()));
+    }
+    match serde_json::from_str(&text) {
+        Ok(Value::Object(settings)) => Ok(Some(settings)),
+        Ok(_) => Err(unusable(path, "it is not a JSON object")),
+        Err(error) => Err(unusable(path, &error.to_string())),
+    }
+}
+
+fn write(path: &Path, settings: &Map<String, Value>) -> Result<(), BridgeError> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let mut text = serde_json::to_string_pretty(settings)
+        .map_err(|error| unusable(path, &error.to_string()))?;
+    text.push('\n');
+    let staged = path.with_extension("json.new");
+    fs::write(&staged, text)?;
+    fs::rename(&staged, path)?;
+    Ok(())
+}
+
+fn keep_out_of_git(root: &Path) -> Result<(), BridgeError> {
+    let info = root.join(".git").join("info");
+    if !info.is_dir() || mentions(&root.join(".gitignore")) {
+        return Ok(());
+    }
+    let exclude = info.join("exclude");
+    if mentions(&exclude) {
+        return Ok(());
+    }
+    let mut text = fs::read_to_string(&exclude).unwrap_or_default();
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(SETTINGS);
+    text.push('\n');
+    fs::write(&exclude, text)?;
+    Ok(())
+}
+
+fn mentions(path: &Path) -> bool {
+    fs::read_to_string(path).is_ok_and(|text| {
+        text.lines()
+            .map(|line| line.trim().trim_start_matches('/'))
+            .any(|line| line == SETTINGS || line == ".claude/" || line == ".claude")
+    })
+}
+
+fn unusable(path: &Path, reason: &str) -> BridgeError {
+    BridgeError::Settings {
+        path: path.to_path_buf(),
+        reason: reason.to_owned(),
+    }
+}

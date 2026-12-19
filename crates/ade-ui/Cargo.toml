@@ -19,13 +19,14 @@ path = "src/main.rs"
 driver = ["gpui-kit/driver"]
 
 [dependencies]
+ade-bridge.workspace = true
 ade-core.workspace = true
 ade-project.workspace = true
 ade-terminal.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 gpui-kit.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["net"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

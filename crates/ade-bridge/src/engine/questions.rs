@@ -1,0 +1,166 @@
+use ade_core::{EventBus, QuestionAnswer, TraceKind, TracePayload};
+use serde_json::{Map, Value, json};
+
+use super::Live;
+use super::asks::{Answer, Ask, Question, answered, asked_as};
+use crate::describe::shorten;
+
+impl Live {
+    pub(super) fn questions(
+        &mut self,
+        ask: u64,
+        tool_input: Value,
+        answer: Answer,
+        bus: &EventBus,
+    ) {
+        let asked = tool_input
+            .get("questions")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut pickable = !asked.is_empty();
+        let mut items = Vec::new();
+        for (index, question) in asked.iter().enumerate() {
+            let text = question
+                .get("question")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let labels: Vec<String> = question
+                .get("options")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|option| option.get("label").and_then(Value::as_str))
+                .map(str::to_owned)
+                .collect();
+            let many = question.get("multiSelect").and_then(Value::as_bool) == Some(true);
+            pickable &= !many && !labels.is_empty() && !text.is_empty();
+            let event = self
+                .trace(TraceKind::Question, shorten(&text, 160))
+                .with_payload(TracePayload::Question {
+                    request_id: format!("question-{ask}-{index}"),
+                    question: text.clone(),
+                    options: labels.clone(),
+                    answer: None,
+                });
+            items.push(Question {
+                text,
+                labels,
+                event,
+                chosen: None,
+            });
+        }
+        self.close_message(bus);
+        for item in &items {
+            bus.publish_trace(item.event.clone());
+        }
+        let answer = if pickable {
+            Some(answer)
+        } else {
+            let _ = answer.send(None);
+            None
+        };
+        let first = items.first().map(|item| item.text.clone());
+        self.needs_you(first.unwrap_or_else(|| "Claude has a question".to_owned()));
+        self.asks.push(Ask::Questions {
+            ask,
+            tool_input,
+            items,
+            answer,
+        });
+    }
+
+    pub(super) fn question_reply(
+        &mut self,
+        request_id: &str,
+        reply: QuestionAnswer,
+        bus: &EventBus,
+    ) {
+        let Some(at) = self.asks.iter().position(|ask| {
+            matches!(ask, Ask::Questions { items, .. }
+                if items.iter().any(|item| asked_as(&item.event) == Some(request_id)))
+        }) else {
+            return;
+        };
+        let Ask::Questions {
+            tool_input,
+            items,
+            answer,
+            ..
+        } = &mut self.asks[at]
+        else {
+            return;
+        };
+        if matches!(reply, QuestionAnswer::Skipped) {
+            if let Some(answer) = answer.take() {
+                let _ = answer.send(None);
+            }
+            self.session.attention = Some("The question is waiting in the terminal".to_owned());
+            return;
+        }
+        for item in items.iter_mut() {
+            if asked_as(&item.event) == Some(request_id) {
+                item.chosen = Some(reply);
+                item.event = answered(&item.event, reply);
+                bus.publish_trace(item.event.clone());
+            }
+        }
+        if items.iter().any(|item| item.chosen.is_none()) {
+            return;
+        }
+        let mut answers = Map::new();
+        for item in items.iter() {
+            if let Some(QuestionAnswer::Chosen { index }) = item.chosen
+                && let Some(label) = item.labels.get(index)
+            {
+                answers.insert(item.text.clone(), Value::String(label.clone()));
+            }
+        }
+        let mut updated = tool_input.clone();
+        if let Some(fields) = updated.as_object_mut() {
+            fields.insert("answers".to_owned(), Value::Object(answers));
+        }
+        if let Some(answer) = answer.take() {
+            let _ = answer.send(Some(json!({
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "allow",
+                    "permissionDecisionReason": "Answered in Usta",
+                    "updatedInput": updated,
+                }
+            })));
+        }
+        self.asks.remove(at);
+        self.resume();
+    }
+
+    pub(super) fn questions_answered(&mut self, response: &Value, bus: &EventBus) {
+        let Some(at) = self
+            .asks
+            .iter()
+            .position(|ask| matches!(ask, Ask::Questions { .. }))
+        else {
+            return;
+        };
+        let Ask::Questions { items, answer, .. } = self.asks.remove(at) else {
+            return;
+        };
+        if let Some(answer) = answer {
+            let _ = answer.send(None);
+        }
+        let given = response.get("answers").and_then(Value::as_object);
+        for item in items.into_iter().filter(|item| item.chosen.is_none()) {
+            let label = given
+                .and_then(|given| given.get(&item.text))
+                .and_then(Value::as_str);
+            let reply = label
+                .and_then(|label| item.labels.iter().position(|known| known == label))
+                .map_or(QuestionAnswer::Skipped, |index| QuestionAnswer::Chosen {
+                    index,
+                });
+            bus.publish_trace(answered(&item.event, reply));
+        }
+        self.resume();
+    }
+}

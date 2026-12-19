@@ -1,0 +1,61 @@
+# Claude Code facts the bridge relies on
+
+Observed on Claude Code 2.1.353 on 2026-12-19 by recording a real session against a local listener, unless a line says "documented" (code.claude.com/docs hooks, settings, statusline, sessions pages). Re-check after a Claude Code upgrade.
+
+## Settings and hooks
+
+- Settings precedence, highest first: managed, `--settings <file-or-json>`, `.claude/settings.local.json`, `.claude/settings.json`, `~/.claude/settings.json` (documented). Hooks from every source run; settings files are watched and reloaded while a session runs (documented).
+- `--settings <file>` hooks and status line work for an interactive session (observed). `--settings` is not restored by `--resume`; pass it again (documented).
+- Hooks and the status line stay off until the folder is trusted (documented).
+- Shape: `"hooks": { "<Event>": [ { "matcher": "...", "hooks": [ { "type": "command", "command": "...", "timeout": <s>, "async": true } ] } ] }`. A matcher is an exact name, a `|` list or a regex; omitted means all.
+- Handler types: `command`, `http`, `mcp_tool`, `prompt`, `agent`. `SessionStart` takes only `command` and `mcp_tool` (documented).
+- `type: "http"` sends `POST`, `Content-Type: application/json`, the event JSON as the body, the configured `headers` as they are (observed for `UserPromptSubmit`, `PreToolUse`, `Stop`, `MessageDisplay`). A non-2xx answer or a refused connection is a non-blocking error (documented).
+- `type: "command"` gets the event JSON on stdin; exit 0 with one JSON object on stdout is the decision. The command inherits the environment Claude Code was started with, so a variable set on the PTY (`USTA_SESSION`) reaches the hook (observed). `CLAUDE_PROJECT_DIR` and `CLAUDECODE=1` are set (observed).
+- `"async": true` on a command hook works; events from async hooks can arrive out of order by a few milliseconds (`Stop` before the last `MessageDisplay`) (observed).
+- Default timeout 600 s for command hooks; `"timeout": 900` was accepted (observed, not exercised to the end).
+
+## Fields in every event
+
+`session_id`, `transcript_path`, `cwd`, `scratchpad_dir`, `hook_event_name`; most also `prompt_id`, `permission_mode`, `effort.level`, `model`, `context_window.context_window_size`. Subagent context adds `agent_id`, `agent_type`.
+
+## Events seen, with their own fields
+
+| Event | Fields |
+| - | - |
+| `SessionStart` | `source`: `startup`, `resume`, `clear` (also `compact`, `fork` documented); `model` on startup |
+| `SessionEnd` | `reason`: `prompt_input_exit`, `clear` (also `resume`, `logout`, `other` documented) |
+| `UserPromptSubmit` | `prompt` |
+| `PreToolUse` | `tool_name`, `tool_input`, `tool_use_id`; `mcp_server {name, source}` for MCP tools |
+| `PermissionRequest` | `tool_name`, `tool_input`, `permission_suggestions[]` (`{type: setMode, mode, destination}`, `{type: addDirectories, directories, destination}`); no `tool_use_id` |
+| `PostToolUse` | `tool_name`, `tool_input`, `tool_response`, `tool_use_id`, `duration_ms` |
+| `PostToolBatch` | `tool_calls[]` of `{tool_name, tool_input, tool_use_id, tool_response}` |
+| `Notification` | `message`, `notification_type` (`permission_prompt` about 6 s into a prompt; documented others: `idle_prompt`, `agent_needs_input`, `agent_completed`, …) |
+| `MessageDisplay` | `turn_id`, `message_id`, `index`, `final`, `delta` (text of the assistant message in pieces) |
+| `Stop` | `stop_hook_active`, `last_assistant_message`, `background_tasks[]`, `session_crons[]` |
+| `SubagentStop` | `agent_id`, `agent_type`, `agent_transcript_path`, `stop_hook_active` |
+
+Names that exist in the binary but were not triggered: `PostToolUseFailure` (`error`, `is_interrupt`), `PermissionDenied`, `SubagentStart`, `TaskCreated` / `TaskCompleted` (`task_id`, `task_subject`, `task_description`), `StopFailure`, `PreCompact`, `PostCompact`, `CwdChanged`, `Interrupt`, `TeammateIdle`, `Elicitation`, `ConfigChange`, `FileChanged`, `InstructionsLoaded`, `WorktreeCreate`. `TaskCreate` / `TaskUpdate` tools were not offered to the model in the probe session.
+
+`tool_response` shapes: Write `{type: "create"|"update", filePath, content, structuredPatch[], originalFile, userModified}`; Edit `{filePath, oldString, newString, originalFile, structuredPatch[{oldStart, oldLines, newStart, newLines, lines[]}], userModified, replaceAll}`; Bash `{stdout, stderr, interrupted, isImage, noOutputExpected}`; AskUserQuestion `{questions[], answers{question: label}}`.
+
+## Decisions a hook can return
+
+- `PermissionRequest`: `{"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}` or `{"behavior": "deny", "message": "..."}`; `allow` may carry `updatedInput` and `updatedPermissions`. Held for 7 s and then allowed: the tool ran (observed). While the hook is pending the terminal shows its own prompt as well, so either side can answer (observed). An empty answer leaves the terminal prompt in charge (documented).
+- `AskUserQuestion` is answered from a `PreToolUse` hook: `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": {"questions": <same>, "answers": {"<question text>": "<option label>"}}}}`. The tool then finishes without showing its dialog and `PostToolUse` carries the answers (observed). While that hook is pending the terminal shows nothing to answer.
+- `PreToolUse` in general: `permissionDecision` `allow` / `deny` / `ask` / `defer`, `permissionDecisionReason`, `updatedInput`, `additionalContext` (documented).
+
+## Sessions
+
+- `--session-id <uuid>` is honoured for a new session (observed). `--resume <id>` continues with the same id and `SessionStart.source = "resume"` (observed).
+- `/clear` ends the session (`SessionEnd.reason = "clear"`) and starts one with a new id (`SessionStart.source = "clear"`) in the same process (observed). The id to resume is the latest one seen.
+- Transcript: `~/.claude/projects/<cwd with non-alphanumerics as ->/<session_id>.jsonl`, also given as `transcript_path`. Internal format; tolerate unknown lines. Useful lines: `user` (`message.content` string or blocks `tool_result` / `text`; flags `isMeta`, `isSidechain`, `isCompactSummary`; `toolUseResult`), `assistant` (`message.id`, `model`, `content` blocks `thinking` / `text` / `tool_use {id, name, input}`, `stop_reason`, `usage {input_tokens, cache_read_input_tokens, cache_creation_input_tokens, output_tokens}`), `ai-title {aiTitle}`, `permission-mode {permissionMode}`, `system {subtype}`.
+- Shift-Tab (`ESC [ Z`) cycles the permission mode: default (shown as manual) → accept edits → plan → auto → default, with auto present because it is enabled for this account (observed). No event announces the change; the next hook event carries the new `permission_mode`.
+- A prompt written into the PTY followed by `\r` is submitted (observed, single line).
+
+## Status line
+
+`"statusLine": {"type": "command", "command": "..."}`; the command gets JSON on stdin and its stdout is the line. Runs at start and after each assistant message, debounced 300 ms (documented). Fields seen: `session_id`, `session_name` (the AI title once it exists), `transcript_path`, `cwd`, `version`, `model {id, display_name}`, `workspace {current_dir, project_dir, added_dirs, repo}`, `cost {total_cost_usd, total_duration_ms, total_api_duration_ms, total_lines_added, total_lines_removed}`, `context_window {total_input_tokens, total_output_tokens, context_window_size, used_percentage, remaining_percentage, current_usage{…}}`, `exceeds_200k_tokens`, `prompt_cache{…}`, `fast_mode`, `effort.level`, `thinking.enabled`, `rate_limits {five_hour?, seven_day? {used_percentage, resets_at}}`. There is no permission mode in it.
+
+## CLI
+
+`claude --permission-mode <default|acceptEdits|plan|auto|dontAsk|bypassPermissions|manual>`, `--resume <id>`, `--continue`, `--session-id <uuid>`, `--fork-session`, `--settings <file-or-json>`, `--name <name>`, `--model <model>`.
