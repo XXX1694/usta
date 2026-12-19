@@ -1,4 +1,6 @@
 pub mod bus;
+pub mod command;
+pub mod demo;
 pub mod error;
 pub mod handoff;
 pub mod ids;
@@ -9,6 +11,8 @@ pub mod time;
 pub mod trace;
 
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
+pub use command::{Command, CommandReceiver, CommandSender, command_channel};
+pub use demo::{DemoConfig, DemoPlayer};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{EventId, HandoffId, SessionId};
