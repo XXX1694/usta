@@ -15,6 +15,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
+use crate::engine::Step;
 use crate::event::HookEvent;
 use crate::forwarder::SESSION_HEADER;
 use crate::status::StatusLine;
@@ -43,6 +44,11 @@ pub(crate) enum Incoming {
         session: SessionId,
         status: Box<StatusLine>,
         line: oneshot::Sender<String>,
+    },
+    Checked {
+        session: SessionId,
+        ask: u64,
+        step: Step,
     },
 }
 

@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 static STAGED: AtomicU64 = AtomicU64::new(0);
 
-pub(crate) fn leads_outside(root: &Path, path: &Path) -> bool {
+pub fn leads_outside(root: &Path, path: &Path) -> bool {
     let (Ok(home), Ok(inside)) = (root.canonicalize(), path.strip_prefix(root)) else {
         return true;
     };
@@ -25,11 +25,11 @@ pub(crate) fn leads_outside(root: &Path, path: &Path) -> bool {
     false
 }
 
-pub(crate) fn replace(path: &Path, text: &str) -> io::Result<()> {
+pub fn replace(path: &Path, text: &str) -> io::Result<()> {
     replace_as(path, text.as_bytes(), None)
 }
 
-pub(crate) fn replace_as(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<()> {
+pub fn replace_as(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<()> {
     let staged = staged_beside(path);
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -57,7 +57,7 @@ fn restrict(options: &mut OpenOptions, mode: Option<u32>) {
 fn restrict(_: &mut OpenOptions, _: Option<u32>) {}
 
 #[cfg(unix)]
-pub(crate) fn private_folder(folder: &Path) -> io::Result<()> {
+pub fn private_folder(folder: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
 
     fs::create_dir_all(folder)?;
@@ -65,7 +65,7 @@ pub(crate) fn private_folder(folder: &Path) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-pub(crate) fn private_folder(folder: &Path) -> io::Result<()> {
+pub fn private_folder(folder: &Path) -> io::Result<()> {
     fs::create_dir_all(folder)
 }
 

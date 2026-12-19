@@ -1,5 +1,6 @@
 mod asks;
 mod events;
+mod gates;
 mod messages;
 mod questions;
 mod tools;
@@ -19,7 +20,10 @@ use crate::server::Incoming;
 use crate::transcript::Tail;
 
 use asks::Ask;
+use gates::GateRun;
 use messages::Streaming;
+
+pub(crate) use gates::{Checks, Step};
 
 const AGENT: &str = "claude";
 const MODE_GRACE: Duration = Duration::from_millis(300);
@@ -39,6 +43,8 @@ pub(crate) struct Live {
     said: Option<String>,
     asked_mode: Option<PermissionMode>,
     asked_at: Option<Instant>,
+    gate: Option<GateRun>,
+    gate_tries: u32,
 }
 
 impl Live {
@@ -57,6 +63,8 @@ impl Live {
             said: None,
             asked_mode: None,
             asked_at: None,
+            gate: None,
+            gate_tries: 0,
         }
     }
 
@@ -160,6 +168,7 @@ impl Live {
         }
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
+        merged.gate_status = ours.gate_status;
         merged.tasks.clone_from(&ours.tasks);
         merged.diff = ours.diff;
         merged.context = ours.context.or(heard.context);
@@ -186,13 +195,15 @@ impl Live {
 pub(crate) struct Engine {
     bus: EventBus,
     sessions: HashMap<SessionId, Live>,
+    checks: Checks,
 }
 
 impl Engine {
-    pub(crate) fn new(bus: EventBus) -> Self {
+    pub(crate) fn new(bus: EventBus, checks: Checks) -> Self {
         Self {
             bus,
             sessions: HashMap::new(),
+            checks,
         }
     }
 
@@ -249,18 +260,36 @@ impl Engine {
             Incoming::Event { session, .. }
             | Incoming::Ask { session, .. }
             | Incoming::Abandoned { session, .. }
-            | Incoming::Status { session, .. } => *session,
+            | Incoming::Status { session, .. }
+            | Incoming::Checked { session, .. } => *session,
         };
         let Some(live) = self.sessions.get_mut(&session) else {
             tracing::debug!(%session, "a hook named a session Usta does not know");
             return;
         };
         let before = live.session.clone();
-        live.heard(matches!(
-            &message,
-            Incoming::Event { event, .. } if matches!(event.kind, HookKind::SessionStart { .. })
-        ));
+        if !matches!(&message, Incoming::Checked { .. }) {
+            live.heard(matches!(
+                &message,
+                Incoming::Event { event, .. } if matches!(event.kind, HookKind::SessionStart { .. })
+            ));
+        }
         match message {
+            Incoming::Checked { ask, step, .. } => live.checked(ask, step, &self.bus),
+            Incoming::Ask {
+                ask, event, answer, ..
+            } if matches!(event.kind, HookKind::Stop { .. }) => {
+                live.catch_up(&self.bus).await;
+                live.absorb(&event.common);
+                let last = match event.kind {
+                    HookKind::Stop {
+                        last_assistant_message,
+                        ..
+                    } => last_assistant_message,
+                    _ => None,
+                };
+                live.stop_asked(ask, last.as_deref(), answer, &self.checks, &self.bus);
+            }
             Incoming::Event { event, .. } => {
                 if transcript::settles(&event.kind) {
                     live.catch_up(&self.bus).await;
@@ -275,7 +304,10 @@ impl Engine {
             Incoming::Ask {
                 ask, event, answer, ..
             } => live.ask(ask, event, answer, &self.bus),
-            Incoming::Abandoned { ask, .. } => live.abandon(ask, &self.bus),
+            Incoming::Abandoned { ask, .. } => {
+                live.abandon(ask, &self.bus);
+                live.checks_abandoned(ask, &self.bus);
+            }
             Incoming::Status { status, line, .. } => {
                 live.status_seen = true;
                 live.status(&status);

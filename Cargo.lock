@@ -176,6 +176,7 @@ name = "ade-bridge"
 version = "0.1.0"
 dependencies = [
  "ade-core",
+ "ade-project",
  "axum",
  "serde",
  "serde_json",
@@ -205,9 +206,12 @@ name = "ade-project"
 version = "0.1.0"
 dependencies = [
  "ade-core",
+ "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

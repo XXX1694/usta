@@ -100,11 +100,13 @@ impl Live {
             HookKind::PostCompact => self.working("Continuing after compacting"),
             HookKind::Interrupt => {
                 self.cancel_asks(PermissionDecision::Cancelled, bus);
+                self.drop_checks(bus);
                 self.close_message(bus);
                 self.rest("Interrupted");
             }
             HookKind::SessionEnd { .. } => {
                 self.cancel_asks(PermissionDecision::Cancelled, bus);
+                self.drop_checks(bus);
                 self.close_message(bus);
             }
             HookKind::SubagentStop { .. }
@@ -115,7 +117,7 @@ impl Live {
         }
     }
 
-    fn rest(&mut self, activity: impl Into<String>) {
+    pub(super) fn rest(&mut self, activity: impl Into<String>) {
         if !self.session.agent_status.is_ended() {
             self.session.agent_status = if self.session.diff.files > 0 {
                 AgentStatus::ReadyForReview
@@ -129,6 +131,8 @@ impl Live {
 
     fn prompt(&mut self, prompt: &str, bus: &EventBus) {
         self.cancel_asks(PermissionDecision::Cancelled, bus);
+        self.drop_checks(bus);
+        self.gate_tries = 0;
         self.close_message(bus);
         let event = self
             .trace(TraceKind::Prompt, first_line(prompt, SUMMARY))

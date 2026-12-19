@@ -5,7 +5,6 @@ mod event;
 mod forwarder;
 mod install;
 mod patch;
-mod safe;
 mod server;
 mod status;
 mod transcript;
@@ -13,6 +12,7 @@ mod transcript;
 use std::path::Path;
 
 use ade_core::EventBus;
+use ade_project::Approvals;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
@@ -24,6 +24,8 @@ pub use patch::{FileChange, file_change};
 pub use status::StatusLine;
 pub use transcript::{Entry, Tail};
 
+const FALLBACK_SHELL: &str = "/bin/sh";
+
 pub struct Bridge {
     port: u16,
     token: String,
@@ -33,13 +35,26 @@ pub struct Bridge {
 
 impl Bridge {
     pub async fn start(home: &Path, bus: EventBus) -> Result<Self, BridgeError> {
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|shell| !shell.trim().is_empty())
+            .unwrap_or_else(|| FALLBACK_SHELL.to_owned());
+        Self::start_with(home, bus, &shell).await
+    }
+
+    pub async fn start_with(home: &Path, bus: EventBus, shell: &str) -> Result<Self, BridgeError> {
         let forwarder = Forwarder::at(home);
         forwarder.write_script()?;
         let token = new_token()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let subscription = bus.subscribe();
+        let checks = engine::Checks {
+            approvals: Approvals::at(home),
+            shell: shell.to_owned(),
+            own: incoming.clone(),
+        };
         let (port, server) = server::serve(&token, incoming).await?;
-        let engine = tokio::spawn(engine::Engine::new(bus).run(subscription, received));
+        let engine = tokio::spawn(engine::Engine::new(bus, checks).run(subscription, received));
         forwarder.publish(port, &token)?;
         Ok(Self {
             port,

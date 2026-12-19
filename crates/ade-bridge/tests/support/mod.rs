@@ -48,7 +48,9 @@ pub async fn rig() -> Rig {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(4096);
     let heard = bus.subscribe();
-    let bridge = Bridge::start(home.path(), bus.clone()).await.unwrap();
+    let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh")
+        .await
+        .unwrap();
     let session = TaskSession::new("New session", "", "/Users/dev/work/harbor");
     bus.publish_session(session.clone());
     Rig {

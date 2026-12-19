@@ -46,9 +46,14 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
     assert_eq!(
         commands(&written, "Stop"),
         [format!(
-            "[ -x '{0}' ] && '{0}' notify Stop || true",
+            "[ -x '{0}' ] && '{0}' ask Stop || true",
             script.display()
         )]
+    );
+    assert_eq!(written["hooks"]["Stop"][0]["hooks"][0]["timeout"], 3_660);
+    assert_eq!(
+        written["hooks"]["Stop"][0]["hooks"][0]["async"],
+        Value::Null
     );
     assert_eq!(
         commands(&written, "PermissionRequest"),
@@ -57,7 +62,10 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
     let question = &written["hooks"]["PreToolUse"][1];
     assert_eq!(question["matcher"], "AskUserQuestion");
     assert_eq!(question["hooks"][0]["timeout"], 3_660);
-    assert_eq!(written["hooks"]["Stop"][0]["hooks"][0]["async"], true);
+    assert_eq!(
+        written["hooks"]["SessionStart"][0]["hooks"][0]["async"],
+        true
+    );
     assert_eq!(
         written["statusLine"]["command"],
         forwarder.command("status", "")

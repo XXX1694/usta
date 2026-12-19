@@ -34,8 +34,8 @@ pub struct Detection {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Finding {
-    label: &'static str,
-    surfaces: Vec<Surface>,
+    pub(crate) label: &'static str,
+    pub(crate) surfaces: Vec<Surface>,
 }
 
 impl Finding {
@@ -54,15 +54,10 @@ pub fn detect(root: &Path) -> Result<Detection, ProjectError> {
     let root = root
         .canonicalize()
         .map_err(|source| unreadable(root, source))?;
-    let mut findings = inspect(&root);
-    if findings.is_empty() {
-        for folder in subfolders(&root)? {
-            findings.extend(inspect(&folder));
-        }
-    }
+    let findings = parts(&root)?;
     let mut labels: Vec<&str> = Vec::new();
     let mut surfaces: Vec<Surface> = Vec::new();
-    for finding in &findings {
+    for (_, finding) in &findings {
         if !labels.contains(&finding.label) {
             labels.push(finding.label);
         }
@@ -85,6 +80,22 @@ pub fn detect(root: &Path) -> Result<Detection, ProjectError> {
             .collect(),
         root,
     })
+}
+
+pub(crate) fn parts(root: &Path) -> Result<Vec<(PathBuf, Finding)>, ProjectError> {
+    let here = |folder: &Path| {
+        inspect(folder)
+            .into_iter()
+            .map(|finding| (folder.to_path_buf(), finding))
+            .collect::<Vec<_>>()
+    };
+    let mut findings = here(root);
+    if findings.is_empty() {
+        for folder in subfolders(root)? {
+            findings.extend(here(&folder));
+        }
+    }
+    Ok(findings)
 }
 
 pub fn profile(root: &Path) -> Result<Project, ProjectError> {

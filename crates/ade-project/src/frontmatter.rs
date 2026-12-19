@@ -1,0 +1,163 @@
+const FENCE: &str = "---";
+const NEEDS_QUOTES: &str = ":#'\"[]{}>|*&!%@,`";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Document {
+    pub name: String,
+    pub description: String,
+    pub extra: Vec<String>,
+    pub body: String,
+}
+
+impl Document {
+    pub fn new(
+        name: impl Into<String>,
+        description: impl Into<String>,
+        body: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            description: description.into(),
+            extra: Vec::new(),
+            body: body.into(),
+        }
+    }
+
+    pub fn parse(text: &str, fallback_name: &str) -> Self {
+        let text = text.trim_start_matches('\u{feff}');
+        let mut document = Document {
+            name: fallback_name.to_owned(),
+            ..Document::default()
+        };
+        let Some((front, body)) = split(text) else {
+            document.body = text.trim().to_owned();
+            return document;
+        };
+        document.body = body.trim().to_owned();
+        let mut entries: Vec<(String, Vec<&str>)> = Vec::new();
+        for line in front.lines() {
+            match (key_of(line), entries.last_mut()) {
+                (Some(key), _) => entries.push((key.to_owned(), vec![line])),
+                (None, Some((_, lines))) => lines.push(line),
+                (None, None) => {}
+            }
+        }
+        for (key, lines) in entries {
+            match key.as_str() {
+                "name" => {
+                    let name = scalar(&lines);
+                    if !name.is_empty() {
+                        document.name = name;
+                    }
+                }
+                "description" => document.description = scalar(&lines),
+                _ => document.extra.extend(lines.into_iter().map(str::to_owned)),
+            }
+        }
+        document
+    }
+
+    pub fn to_text(&self) -> String {
+        let mut text = format!(
+            "{FENCE}\nname: {}\ndescription: {}\n",
+            quoted(&self.name),
+            quoted(&self.description)
+        );
+        for line in &self.extra {
+            text.push_str(line);
+            text.push('\n');
+        }
+        text.push_str(FENCE);
+        text.push_str("\n\n");
+        text.push_str(self.body.trim());
+        text.push('\n');
+        text
+    }
+}
+
+fn split(text: &str) -> Option<(&str, &str)> {
+    let rest = text.strip_prefix(FENCE)?;
+    let rest = rest
+        .strip_prefix("\r\n")
+        .or_else(|| rest.strip_prefix('\n'))?;
+    let mut at = 0;
+    for line in rest.split_inclusive('\n') {
+        if line.trim_end() == FENCE {
+            return Some((&rest[..at], &rest[at + line.len()..]));
+        }
+        at += line.len();
+    }
+    None
+}
+
+fn key_of(line: &str) -> Option<&str> {
+    let (key, _) = line.split_once(':')?;
+    let named = !key.is_empty()
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-');
+    named.then_some(key)
+}
+
+fn scalar(lines: &[&str]) -> String {
+    let Some((first, rest)) = lines.split_first() else {
+        return String::new();
+    };
+    let value = first.split_once(':').map_or("", |(_, value)| value).trim();
+    let continued = rest
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let block = value.starts_with('>') || value.starts_with('|');
+    if block || value.is_empty() {
+        return continued;
+    }
+    let mut text = unquoted(value);
+    if !continued.is_empty() {
+        text.push(' ');
+        text.push_str(&continued);
+    }
+    text
+}
+
+fn unquoted(value: &str) -> String {
+    let inner = |quote: char| {
+        value
+            .strip_prefix(quote)
+            .and_then(|rest| rest.strip_suffix(quote))
+            .filter(|_| value.len() >= 2)
+    };
+    if let Some(inner) = inner('"') {
+        let mut text = String::with_capacity(inner.len());
+        let mut chars = inner.chars();
+        while let Some(next) = chars.next() {
+            match next {
+                '\\' => match chars.next() {
+                    Some('n') | Some('t') => text.push(' '),
+                    Some(other) => text.push(other),
+                    None => {}
+                },
+                other => text.push(other),
+            }
+        }
+        text
+    } else if let Some(inner) = inner('\'') {
+        inner.replace("''", "'")
+    } else {
+        value.to_owned()
+    }
+}
+
+fn quoted(value: &str) -> String {
+    let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let plain = !value.is_empty()
+        && !value.starts_with(['-', '?', ' '])
+        && !value.contains(|next: char| NEEDS_QUOTES.contains(next));
+    if plain {
+        value
+    } else {
+        format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+}

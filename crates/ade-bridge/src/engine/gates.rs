@@ -1,0 +1,247 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use ade_core::{
+    AgentStatus, EventBus, GateStatus, PermissionDecision, ProjectId, SessionId, TraceEvent,
+    TraceKind, TracePayload,
+};
+use ade_project::Approvals;
+use ade_project::gates::{self, Checked, Outcome, Progress, Report};
+use serde_json::json;
+use tokio::sync::mpsc::UnboundedSender;
+use tokio::task::JoinHandle;
+
+use super::Live;
+use super::asks::Answer;
+use crate::describe::first_line;
+use crate::server::Incoming;
+
+const SHOWN_OUTPUT: usize = 16 * 1024;
+const SUMMARY: usize = 120;
+const FINISHED: &str = "Finished";
+const FIXING: &str = "Fixing what the checks found";
+const STOPPED: &str = "The checks were stopped";
+
+#[derive(Debug)]
+pub(crate) enum Step {
+    Nothing,
+    Progress(Progress),
+    Done { report: Report, retries: u32 },
+}
+
+#[derive(Clone)]
+pub(crate) struct Checks {
+    pub(crate) approvals: Approvals,
+    pub(crate) shell: String,
+    pub(crate) own: UnboundedSender<Incoming>,
+}
+
+impl Checks {
+    fn start(
+        &self,
+        session: SessionId,
+        ask: u64,
+        project: ProjectId,
+        folder: PathBuf,
+    ) -> JoinHandle<()> {
+        let Checks {
+            approvals,
+            shell,
+            own,
+        } = self.clone();
+        tokio::spawn(async move {
+            let tell = |step: Step| {
+                let _ = own.send(Incoming::Checked { session, ask, step });
+            };
+            let approved = tokio::task::spawn_blocking(move || approvals.load(project)).await;
+            let plan = match approved {
+                Ok(Ok(Some(plan))) if !plan.checks.is_empty() => plan,
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "the approved checks cannot be read");
+                    return tell(Step::Nothing);
+                }
+                _ => return tell(Step::Nothing),
+            };
+            let report = gates::run(&shell, &folder, &plan, |progress| {
+                tell(Step::Progress(progress))
+            })
+            .await;
+            tell(Step::Done {
+                report,
+                retries: plan.retries,
+            });
+        })
+    }
+}
+
+pub(super) struct GateRun {
+    ask: u64,
+    answer: Option<Answer>,
+    task: JoinHandle<()>,
+    rows: HashMap<String, TraceEvent>,
+    said: String,
+}
+
+impl Live {
+    pub(super) fn stop_asked(
+        &mut self,
+        ask: u64,
+        last: Option<&str>,
+        answer: Answer,
+        checks: &Checks,
+        bus: &EventBus,
+    ) {
+        self.cancel_asks(PermissionDecision::Cancelled, bus);
+        self.drop_checks(bus);
+        self.conclude(last, bus);
+        let said = last
+            .map(|last| first_line(last, SUMMARY))
+            .filter(|said| !said.is_empty())
+            .unwrap_or_else(|| FINISHED.to_owned());
+        let Some(project) = self.session.project_id else {
+            let _ = answer.send(None);
+            self.rest(said);
+            return;
+        };
+        let folder = self.session.project_root.clone();
+        self.gate = Some(GateRun {
+            ask,
+            answer: Some(answer),
+            task: checks.start(self.session.id, ask, project, folder),
+            rows: HashMap::new(),
+            said,
+        });
+    }
+
+    pub(super) fn checked(&mut self, ask: u64, step: Step, bus: &EventBus) {
+        if self.gate.as_ref().is_none_or(|run| run.ask != ask) {
+            return;
+        }
+        match step {
+            Step::Nothing => {
+                if let Some(mut run) = self.gate.take() {
+                    release(&mut run, None);
+                    self.rest(run.said);
+                }
+            }
+            Step::Progress(Progress::Started(check)) => {
+                let row = self
+                    .trace(TraceKind::GateCheck, format!("Checking {}", check.name))
+                    .with_payload(TracePayload::Gate {
+                        check: check.name.clone(),
+                        command: check.run.clone(),
+                        status: GateStatus::Running,
+                        output: String::new(),
+                    });
+                bus.publish_trace(row.clone());
+                if let Some(run) = self.gate.as_mut() {
+                    run.rows.insert(check.name.clone(), row);
+                }
+                self.session.gate_status = GateStatus::Running;
+                self.working(format!("Checking: {}", check.name));
+            }
+            Step::Progress(Progress::Finished(checked)) => {
+                let started = self
+                    .gate
+                    .as_mut()
+                    .and_then(|run| run.rows.remove(&checked.check.name));
+                let row = started.unwrap_or_else(|| self.trace(TraceKind::GateCheck, ""));
+                bus.publish_trace(settled(row, &checked));
+            }
+            Step::Done { report, retries } => {
+                let Some(mut run) = self.gate.take() else {
+                    return;
+                };
+                let Some(failures) = report.for_agent() else {
+                    release(&mut run, None);
+                    self.session.gate_status = GateStatus::Passed;
+                    self.gate_tries = 0;
+                    self.rest(run.said);
+                    return;
+                };
+                self.session.gate_status = GateStatus::Failed;
+                if self.gate_tries < retries {
+                    self.gate_tries += 1;
+                    release(
+                        &mut run,
+                        Some(json!({ "decision": "block", "reason": failures })),
+                    );
+                    self.working(FIXING);
+                } else {
+                    release(&mut run, None);
+                    self.session.agent_status = AgentStatus::GateFailed;
+                    self.session.activity = Some(run.said);
+                    self.session.attention = Some(still_failing(&report, self.gate_tries));
+                }
+            }
+        }
+    }
+
+    pub(super) fn checks_abandoned(&mut self, ask: u64, bus: &EventBus) {
+        if self.gate.as_ref().is_some_and(|run| run.ask == ask) {
+            self.drop_checks(bus);
+            self.session.gate_status = GateStatus::NotRun;
+            self.rest(STOPPED);
+        }
+    }
+
+    pub(super) fn drop_checks(&mut self, bus: &EventBus) {
+        let Some(mut run) = self.gate.take() else {
+            return;
+        };
+        run.task.abort();
+        release(&mut run, None);
+        for (_, row) in run.rows.drain() {
+            let stopped = match row.payload.clone() {
+                TracePayload::Gate { check, command, .. } => TracePayload::Gate {
+                    check,
+                    command,
+                    status: GateStatus::NotRun,
+                    output: String::new(),
+                },
+                other => other,
+            };
+            bus.publish_trace(row.with_payload(stopped).finished());
+        }
+    }
+}
+
+fn release(run: &mut GateRun, decision: Option<serde_json::Value>) {
+    if let Some(answer) = run.answer.take() {
+        let _ = answer.send(decision);
+    }
+}
+
+fn settled(row: TraceEvent, checked: &Checked) -> TraceEvent {
+    let status = match checked.outcome {
+        Outcome::Passed => GateStatus::Passed,
+        Outcome::Skipped => GateStatus::NotRun,
+        _ => GateStatus::Failed,
+    };
+    let output = gates::ending(&checked.output, SHOWN_OUTPUT).to_owned();
+    row.with_summary(format!(
+        "{}: {}",
+        checked.check.name,
+        checked.outcome.label()
+    ))
+    .with_payload(TracePayload::Gate {
+        check: checked.check.name.clone(),
+        command: checked.check.run.clone(),
+        status,
+        output,
+    })
+    .finished()
+}
+
+fn still_failing(report: &Report, tries: u32) -> String {
+    let names = report
+        .failures()
+        .map(|checked| checked.check.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    match tries {
+        0 => format!("The checks failed: {names}"),
+        1 => format!("The checks still fail after one more try: {names}"),
+        tries => format!("The checks still fail after {tries} more tries: {names}"),
+    }
+}

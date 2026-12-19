@@ -2,13 +2,13 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use ade_project::safe::{leads_outside, replace};
 use serde_json::{Map, Value, json};
 
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
-use crate::safe::{leads_outside, replace};
 
-pub const OBSERVED: [&str; 19] = [
+pub const OBSERVED: [&str; 18] = [
     "SessionStart",
     "SessionEnd",
     "UserPromptSubmit",
@@ -18,7 +18,6 @@ pub const OBSERVED: [&str; 19] = [
     "PermissionDenied",
     "Notification",
     "MessageDisplay",
-    "Stop",
     "StopFailure",
     "SubagentStart",
     "SubagentStop",
@@ -31,6 +30,7 @@ pub const OBSERVED: [&str; 19] = [
 ];
 const SETTINGS: &str = ".claude/settings.local.json";
 const WAITING: &str = "Waiting for your answer in Usta";
+const CHECKING: &str = "Running the project's checks in Usta";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Health {
@@ -144,21 +144,25 @@ impl Installer {
                 ((*event).to_owned(), json!({ "hooks": [handler] }))
             })
             .collect();
-        let ask = |event: &str| {
+        let ask = |event: &str, message: &str| {
             json!({
                 "type": "command",
                 "command": self.forwarder.command("ask", event),
                 "timeout": ask_timeout_seconds(),
-                "statusMessage": WAITING,
+                "statusMessage": message,
             })
         };
         groups.push((
             "PermissionRequest".to_owned(),
-            json!({ "hooks": [ask("PermissionRequest")] }),
+            json!({ "hooks": [ask("PermissionRequest", WAITING)] }),
         ));
         groups.push((
             "PreToolUse".to_owned(),
-            json!({ "matcher": "AskUserQuestion", "hooks": [ask("PreToolUse")] }),
+            json!({ "matcher": "AskUserQuestion", "hooks": [ask("PreToolUse", WAITING)] }),
+        ));
+        groups.push((
+            "Stop".to_owned(),
+            json!({ "hooks": [ask("Stop", CHECKING)] }),
         ));
         groups
     }
