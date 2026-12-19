@@ -8,7 +8,9 @@ use crate::error::StoreError;
 use crate::ids::ProjectId;
 use crate::project::{Project, Surface};
 
-const COLUMNS: &str = "id, name, root, stack, surfaces, max_slots, created_at, updated_at";
+const COLUMNS: &str =
+    "id, name, root, stack, surfaces, max_slots, created_at, updated_at, position";
+const OWNED_SESSIONS: &str = "SELECT id FROM sessions WHERE project_id = ?1";
 
 struct ProjectRow {
     id: String,
@@ -19,6 +21,7 @@ struct ProjectRow {
     max_slots: u8,
     created_at: i64,
     updated_at: i64,
+    position: u32,
 }
 
 impl ProjectRow {
@@ -32,6 +35,7 @@ impl ProjectRow {
             max_slots: row.get(5)?,
             created_at: row.get(6)?,
             updated_at: row.get(7)?,
+            position: row.get(8)?,
         })
     }
 
@@ -41,6 +45,7 @@ impl ProjectRow {
             .with_id(parse_id("projects.id", &self.id)?)
             .with_surfaces(surfaces)
             .with_max_slots(self.max_slots)
+            .with_position(self.position)
             .with_timestamps(
                 timestamp("projects.created_at", self.created_at)?,
                 timestamp("projects.updated_at", self.updated_at)?,
@@ -52,11 +57,12 @@ impl ProjectRow {
 
 pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), StoreError> {
     connection.execute(
-        "INSERT INTO projects (id, name, root, stack, surfaces, max_slots, created_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
+        "INSERT INTO projects \
+         (id, name, root, stack, surfaces, max_slots, created_at, updated_at, position) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, root = excluded.root, \
          stack = excluded.stack, surfaces = excluded.surfaces, max_slots = excluded.max_slots, \
-         updated_at = excluded.updated_at",
+         updated_at = excluded.updated_at, position = excluded.position",
         params![
             project.id.to_string(),
             project.name,
@@ -66,14 +72,36 @@ pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), S
             project.max_slots,
             millis(project.created_at),
             millis(project.updated_at),
+            project.position,
         ],
     )?;
+    Ok(())
+}
+
+pub(super) fn remove(connection: &Connection, id: ProjectId) -> Result<(), StoreError> {
+    let id = id.to_string();
+    for table in ["trace_events", "activity_items", "handoff_packets"] {
+        connection.execute(
+            &format!("DELETE FROM {table} WHERE session_id IN ({OWNED_SESSIONS})"),
+            params![id],
+        )?;
+    }
+    connection.execute("DELETE FROM sessions WHERE project_id = ?1", params![id])?;
+    connection.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
     Ok(())
 }
 
 impl Store {
     pub fn upsert_project(&self, project: &Project) -> Result<(), StoreError> {
         upsert(&*self.lock()?, project)
+    }
+
+    pub fn remove_project(&self, id: ProjectId) -> Result<(), StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        remove(&transaction, id)?;
+        transaction.commit()?;
+        Ok(())
     }
 
     pub fn project(&self, id: ProjectId) -> Result<Option<Project>, StoreError> {
@@ -91,7 +119,7 @@ impl Store {
     pub fn projects(&self) -> Result<Vec<Project>, StoreError> {
         let connection = self.lock()?;
         let mut statement = connection.prepare(&format!(
-            "SELECT {COLUMNS} FROM projects ORDER BY created_at, id"
+            "SELECT {COLUMNS} FROM projects ORDER BY position, created_at, id"
         ))?;
         let rows = statement
             .query_map([], ProjectRow::read)?

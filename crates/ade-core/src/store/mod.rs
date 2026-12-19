@@ -42,6 +42,7 @@ impl Store {
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
                 BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
                 BusEvent::Project(project) => project::upsert(&transaction, project)?,
+                BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
                 BusEvent::Reply(_) => {}
             }

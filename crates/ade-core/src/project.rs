@@ -42,6 +42,8 @@ pub struct Project {
     pub stack: Option<String>,
     pub surfaces: Vec<Surface>,
     pub max_slots: u8,
+    #[serde(default)]
+    pub position: u32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -59,6 +61,7 @@ impl Project {
             stack: None,
             surfaces: Vec::new(),
             max_slots: Self::DEFAULT_SLOTS,
+            position: 0,
             created_at,
             updated_at: created_at,
         }
@@ -89,6 +92,11 @@ impl Project {
         self
     }
 
+    pub fn with_position(mut self, position: u32) -> Self {
+        self.position = position;
+        self
+    }
+
     pub fn with_timestamps(mut self, created_at: DateTime<Utc>, updated_at: DateTime<Utc>) -> Self {
         self.created_at = created_at;
         self.updated_at = updated_at;
@@ -102,4 +110,26 @@ impl Project {
     pub fn touch(&mut self) {
         self.updated_at = time::now();
     }
+}
+
+pub fn reordered(projects: &[Project], moved: ProjectId, to: usize) -> Vec<Project> {
+    let mut order: Vec<&Project> = projects.iter().collect();
+    order.sort_by_key(|project| (project.position, project.created_at, project.id));
+    let Some(from) = order.iter().position(|project| project.id == moved) else {
+        return Vec::new();
+    };
+    let project = order.remove(from);
+    order.insert(to.min(order.len()), project);
+    order
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, project)| {
+            let position = u32::try_from(index).unwrap_or(u32::MAX);
+            (project.position != position).then(|| {
+                let mut changed = project.clone().with_position(position);
+                changed.touch();
+                changed
+            })
+        })
+        .collect()
 }

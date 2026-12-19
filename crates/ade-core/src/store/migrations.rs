@@ -82,6 +82,7 @@ const MIGRATIONS: &[&str] = &[
         finished_at INTEGER
     );
     CREATE INDEX activity_items_by_session ON activity_items (session_id, started_at, id);",
+    "ALTER TABLE projects ADD COLUMN position INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub(super) fn supported_version() -> u32 {

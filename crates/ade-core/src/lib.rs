@@ -20,7 +20,7 @@ pub use demo::{DemoConfig, DemoFeed};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
-pub use project::{Project, Surface};
+pub use project::{Project, Surface, reordered};
 pub use recorder::spawn_recorder;
 pub use reply::UserReply;
 pub use session::{

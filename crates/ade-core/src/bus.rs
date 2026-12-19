@@ -5,6 +5,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
 use crate::activity::ActivityItem;
 use crate::handoff::HandoffPacket;
+use crate::ids::ProjectId;
 use crate::project::Project;
 use crate::reply::UserReply;
 use crate::session::TaskSession;
@@ -17,6 +18,7 @@ pub enum BusEvent {
     Session(Arc<TaskSession>),
     Handoff(Arc<HandoffPacket>),
     Project(Arc<Project>),
+    ProjectRemoved(ProjectId),
     Activity(Arc<ActivityItem>),
     Reply(Arc<UserReply>),
 }
@@ -52,6 +54,10 @@ impl EventBus {
 
     pub fn publish_project(&self, project: Project) -> usize {
         self.publish(BusEvent::Project(Arc::new(project)))
+    }
+
+    pub fn publish_project_removed(&self, id: ProjectId) -> usize {
+        self.publish(BusEvent::ProjectRemoved(id))
     }
 
     pub fn publish_activity(&self, activity: ActivityItem) -> usize {
