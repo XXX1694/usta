@@ -12,48 +12,48 @@ Done. See `docs/PROGRESS.md`.
 
 Crates: `ade-core`, `ade-ui`.
 
-- `ade-core`: domain models (`TraceEvent` with a detail level, `Session`, `Project`, `AgentStatus`, `GateStatus`, `ActivityItem`), SQLite persistence with migrations, typed `EventBus`, unit tests. Existing work stays; extend it for sessions across projects and the three detail levels.
-- `ade-ui`: GPUI Kit bootstrap, bundled Manrope + JetBrains Mono, dark high-contrast theme, the layout from `docs/VISION.md`: left rail with Home and projects, center switcher (Home cards, Activity, Diff placeholder, Editor placeholder), adaptive right viewport placeholder, and the agent dock area with its status strip (terminal placeholder until Phase 2).
-- A scripted demo feed on a background task drives Home cards and the Activity feed in human language across two or three fake projects, with level-3 rows expandable on click.
+- `ade-core`: domain models (`TraceEvent` with a detail level, `Session`, `Project`, `AgentStatus`, `GateStatus`, `ActivityItem`, timeline items for prompts, agent text, tool rows, tasks, permission and question cards), SQLite persistence with migrations, typed `EventBus`, unit tests. Existing work stays.
+- `ade-ui`: GPUI Kit bootstrap, bundled Manrope + JetBrains Mono, one outline icon set, and the visual design and layout from `docs/VISION.md` (read the screenshots in `.ade/design-refs/` first): sidebar with Home, Pinned, Working and project groups; Home inbox; session view with the chat timeline and composer; right panel with `Changes`, `Preview` and `Terminal` tabs (placeholders where backends do not exist yet).
+- The scripted demo feed drives Home cards and full session timelines across two or three fake projects: prompts, agent text, merged tool rows with icons that expand inline, a task checklist, a permission card and a question card.
 - `--smoke` flag works.
 
-Acceptance: the app launches, Home shows live cards for several fake sessions, Activity streams human-language rows that expand to raw detail, all regions render, smoke exits 0.
+Acceptance: the app launches, looks light and uncluttered next to the references, Home shows live cards for several fake sessions, a session timeline streams with icon rows that expand, all regions render, smoke exits 0.
 
-## Phase 2 — Agent dock terminal
+## Phase 2 — Session terminals
 
 Crate: `ade-terminal`.
 
 - PTY spawn with the user's login shell environment, alacritty_terminal grid as the model, GPUI rendering with ANSI colors, cursor, scrollback, mouse selection, copy / paste, keyboard input including the keys Claude Code's TUI needs, resize.
-- Dock with tabs (`claude`, `codex`, shell), new-tab presets that start `claude` or `codex` in the selected project or slot directory, collapse / resize / full-height toggle.
-- **Add project** flow: pick a folder, detect the stack, persist the project in SQLite, show it in the left rail. Projects survive restarts; remove and re-order are supported.
-- **New session** launcher on project cards and in the left rail: choose agent (`claude` or `codex`), location (main repo or a free slot once Phase 4 lands), and permission mode; opens a dock tab running the agent in that directory. A plain shell tab where the user types `claude` or `codex` by hand must work too.
+- Each session owns a PTY running its agent; the PTY keeps running when the `Terminal` tab is hidden. Extra shell tabs per session, terminal presets, and a global shortcut to show or hide the terminal.
+- **Add project** flow: pick a folder, detect the stack, persist the project in SQLite, show it in the sidebar. Projects survive restarts; remove and re-order are supported.
+- **New session** launcher in the sidebar and on Home: choose agent (`claude` or `codex`), location (main repo or a free slot once Phase 4 lands), and permission mode; starts the agent's PTY in that directory and opens the session view. A plain terminal tab where the user types `claude` or `codex` by hand must work too.
 
-Acceptance: an interactive `claude` session runs in the dock and is fully usable (typing, slash commands, permission prompts, scrolling); `vim` and `htop` work; resize reflows; no main-thread blocking; projects added through the Add project flow persist across restarts; New session opens a working agent tab in the right directory. Tests cover the model layer and project persistence.
+Acceptance: an interactive `claude` session runs in a session PTY and is fully usable in the `Terminal` tab (typing, slash commands, permission prompts, scrolling); `vim` and `htop` work; resize reflows; no main-thread blocking; projects persist across restarts; New session opens a working agent in the right directory. Tests cover the model layer and project persistence.
 
-## Phase 3 — Claude Code bridge
+## Phase 3 — Claude Code bridge and live chat view
 
 Crate: `ade-bridge`.
 
-- Local HTTP endpoint (loopback only, per-install token) receiving Claude Code HTTP hook events; typed parsing of every event listed in `docs/VISION.md` A; unknown fields tolerated.
-- Hook installer / remover for a project's `.claude/settings.local.json`, merging with existing content and never touching committed settings.
-- Status line command that forwards Claude Code's status JSON (model, context, rate limits) to Usta and prints a normal status line.
-- Read-only transcript tailing for assistant text.
-- Mapping into `TraceEvent`s and `ActivityItem`s: task list progress, subagent roles, edits grouped by file / component, permission requests as `Needs you`, stop / failure / compaction states. Sessions are matched to dock tabs by `session_id` and working directory.
-- Home cards, Activity feed and the status strip now run on real data; the demo feed stays available behind a flag.
-- **Add project, bridge part:** adding a project installs Usta's hooks and status line into its `.claude/settings.local.json` and registers the Usta MCP server for it; removing a project cleans both up. A health indicator per project shows whether hooks are delivering events.
-- **Session restore:** Usta records each dock tab's project, directory, agent and Claude Code `session_id` (from hook payloads). On startup Home lists yesterday's sessions with their last activity and offers **Resume**, which opens the tab and runs `claude --resume <session_id>` (Codex: its own resume command when available). Closing Usta warns when agents are still working.
-- **Notifications:** a macOS notification when a session moves to `Needs you`, finishes, or fails a gate, clicking it focuses that session.
-- Codex best-effort from its session logs; `Partial` is acceptable.
-- Integration tests replay recorded hook payloads; no network or login needed.
+- Local HTTP endpoint (loopback only, per-install token) receiving Claude Code HTTP hook events; typed parsing of every event listed in `docs/VISION.md`, including `MessageDisplay`; unknown fields tolerated.
+- Hook installer / remover for a project's `.claude/settings.local.json`, merging with existing content and never touching committed settings; status line forwarder; read-only transcript tailing.
+- **Live chat view on real data:** the session timeline is built from hooks and the transcript: prompts, streamed agent text, merged tool rows (reads, edits with +/− counts, commands with pass / fail summaries, searches, subagents), task checklist from TaskCreated / TaskCompleted, gate rows.
+- **Composer → PTY:** text sent from the composer is written into the session's PTY as the user's input; slash commands typed in the composer pass through; the permission mode picker maps to Claude Code's mode switching.
+- **Permission cards** answered through the `PermissionRequest` hook decision; **question cards** answered by sending the chosen option to the PTY, with `Open terminal` as a fallback whenever the state cannot be mirrored reliably.
+- Home cards and status lines run on real data; the demo feed stays behind a flag.
+- **Add project, bridge part:** adding a project installs hooks, status line and the Usta MCP server for it; removing a project cleans up. A health indicator shows whether hooks are delivering events.
+- **Session restore:** Usta records each session's project, directory, agent and Claude Code `session_id`. On startup Home lists previous sessions and offers **Resume** (`claude --resume <session_id>`; Codex: its own resume when available). Quitting warns when agents are still working.
+- **Notifications:** macOS notification on `Needs you`, finish and gate failure; clicking focuses the session.
+- **Codex in chat mode** through `@agentclientprotocol/codex-acp` (ChatGPT login) via the `agent-client-protocol` crate, rendering the same timeline from ACP updates. `Partial` is acceptable if the adapter lacks something.
+- Integration tests replay recorded hook payloads and ACP messages; no network or login needed.
 
-Acceptance: starting `claude` in the dock and giving it a real task produces live human-language activity, task progress, a `Needs you` card on permission prompts, and accurate context / plan usage in the status strip; after quitting and relaunching Usta, Resume continues the same Claude Code conversation; a permission prompt raises a notification.
+Acceptance: starting a Claude session and typing a real task in the composer produces a live, clean timeline with icon rows and a task checklist; a permission prompt appears as a card and can be allowed from the UI; a question appears as a card; Resume continues the same conversation after relaunch; a Codex session works in chat mode or is marked `Partial` with the reason.
 
 ## Phase 4 — Git and worktree pool
 
 Crate: `ade-git`.
 
 - gix status and Git Pulse badges with file watching (notify).
-- Diff & Review: unified and side-by-side, grouped by file, Stage / Commit / Revert Hunk, inline comments with "Send to agent" which pastes the comment, file and line into the focused session's terminal input without submitting.
+- `Changes` panel: header with `+/−`, file count and status pill (`Ready to merge`), unified and side-by-side diffs grouped by file with a `Viewed` checkbox, Stage / Commit / Revert Hunk / Open PR, inline comments with "Send to agent" which puts the comment, file and line into the composer for the user to send.
 - Worktree slot pool per `docs/VISION.md` C, with one dock session per slot, recycle, APFS CoW seeding, shared cache env, GC, disk usage, Merge Slot.
 
 Acceptance: an agent edit appears in the diff live, a hunk can be reverted, a comment lands in the agent's input, slots recycle without losing caches. Tests run against temporary repositories.
@@ -62,7 +62,7 @@ Acceptance: an agent edit appears in the diff live, a hunk can be reverted, a co
 
 Crate: `ade-project`.
 
-- Stack detection driving right-viewport tabs, default gates and suggested agents; backend `Runtime` tab (log tail of a configured run command, recent HTTP requests if a proxy or log format allows, test results).
+- Stack detection driving `Preview` tabs, default gates and suggested agents; per-project setup script and a `Run` button that starts the dev command and opens Preview; backend `Runtime` tab (log tail of a configured run command, recent HTTP requests if a proxy or log format allows, test results).
 - Agent kit: UI to create and edit `.claude/agents/` and `.claude/skills/` per project from a personal library; importer that converts a folder of plain prompt files into skills with generated one-line descriptions the user can edit.
 - `.ade/config.toml` gates executed by a Stop hook through the bridge: zero-token checks, raw failure output returned so the agent continues, retry cap, results in Activity and badges.
 

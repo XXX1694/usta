@@ -18,30 +18,55 @@ At a glance the user always sees:
 - **Structured data, not screen scraping.** Usta learns what the agent does from Claude Code hooks (HTTP hooks to a local Usta endpoint), the status line JSON, the session transcript file and git, never by parsing terminal output.
 - **Meaning over mechanics.** Three detail levels: task, human-language activity, raw tool calls. The middle one is the default.
 
-## Visual language
+## Visual design
 
-- Minimal, dark, high-contrast precision UI in the spirit of Zed, Linear and Raycast.
-- Manrope for UI (fallback Inter, then system sans), JetBrains Mono for code, diffs, terminal and traces. Both fonts are bundled (OFL).
-- High information density with progressive disclosure. No decorative avatars, no 3D.
+The look is light, calm and minimal: Paradev is the primary reference, with specific details taken from Antigravity, Warp, Grok Build and Conductor. Reference screenshots live in `.ade/design-refs/` (local only, not committed); read them before UI work.
+
+- **Restraint first.** One dark neutral background, one surface step for panels, hairline borders, generous spacing, no heavy boxes, no gradients, no glow, no shadows except for floating menus. One accent color, used only for focus, selection and the primary action. Status colors (working, needs you, done, failed) appear only as small dots and short labels.
+- **Typography.** Manrope for UI at 13 px base with clear hierarchy through size and weight, not color noise; JetBrains Mono for code, paths, commands and diffs. Bundled (OFL).
+- **Icons.** One modern outline icon set, used everywhere, consistent 1.5 px stroke, 16 px in rows and 14 px inline, muted by default, full contrast on hover or when active. Prefer GPUI Kit's bundled icon set; if it lacks a needed glyph, add Lucide icons (ISC licence) as SVG assets. No emoji, no filled or multicolor icons.
+- **Progressive disclosure.** Every list row is one line by default; details expand inline on click. Empty states are a single quiet sentence with one action.
+- **Motion.** Short (120–180 ms) fades and height transitions only; a subtle pulse on the status dot of a working agent. Nothing bounces.
+- **Density without clutter.** Information is grouped and aligned on a strict grid; metadata (time, +/− counts, model) is right-aligned and muted.
 
 ## Layout
 
-1. **Left rail.** `Home` at the top, then projects. Each project lists its active sessions and worktree slots with compact badges: `+184 −42`, changed files, gate status, agent status (`Working`, `Needs you`, `Gate failed`, `Ready for review`, `Idle`), slot disk usage.
-2. **Center (switchable).**
-   - **Home** (default when several projects are active): one card per active session across all projects — project, one-sentence current activity, progress of its task list, status, and a prominent "Needs you" state when a permission or decision is pending. Clicking a card opens that session.
-   - **Activity**: the human-language feed for the selected session. Rows such as `Planner · split the task into 3 parts`, `Implementer · working on auth (3 files)`, `Implementer · finished LoginScreen`, `Gate · tests passed (14)`, `Reviewer · reviewing the diff`, `QA · walking through Login on iOS`. Expanding a row reveals the underlying tool calls, inputs and outputs (level 3).
-   - **Diff & Review**: unified / side-by-side diff grouped by file, inline comments that can be sent to the agent's terminal input with one click, `Stage`, `Commit`, `Revert Hunk`, `Merge Slot`.
-   - **Editor**: minimal tree-sitter editor for quick manual edits.
-3. **Right viewport, adaptive to the project profile.** Tabs appear only when they make sense: `iOS Sim` and `Android` for Flutter / native mobile, `Web` for projects with a dev server, `Runtime` for backends (server logs, recent HTTP requests, test results, database peek). Full-stack projects show both sets. Includes the QA Verification Card.
-4. **Agent dock (bottom of the center column).** Tabbed embedded terminals: `claude` sessions, `codex` sessions, plain shells. Resizable, collapsible, and expandable to full height with one shortcut. A thin status strip above it shows, for the focused session: model, permission mode, context-window usage, plan usage, and the session's current activity line.
+1. **Sidebar (left).** `Home`, search and `New session` at the top; then `Pinned`, `Working` (sessions with a pulsing status dot), and one group per project listing its sessions. Each row: icon, title, muted right-aligned meta (`+128 −41`, time); a small dot marks `Needs you`. Groups collapse.
+2. **Home (center, when selected).** Antigravity-style inbox across all projects: one card per session with the task title, project, one-line current activity, task progress (`2 / 4`), status (`Running`, `Needs you`, `Idle`, `Ready for review`) and a `Review` button when ready. A toggle filters to pending items only. Quiet projects are listed below in a compact form with branch, uncommitted changes and how the last session ended.
+3. **Session view (center, when a session is selected).** A chat-style timeline rendered from structured data, Paradev style:
+   - The user's prompts as right-aligned bubbles.
+   - The agent's text as plain left-aligned paragraphs.
+   - Tool activity as compact one-line rows with a leading outline icon: eye for reads (`Read 3 files`), pencil for edits (`Edited SettingsDialog.tsx +86`), terminal for commands (`Ran flutter test · 14 passed · 1 failed`), search for searches, branch for git, bot for subagents (`Reviewer started`). Consecutive similar actions merge into one row. Clicking a row expands its inputs and outputs inline.
+   - A Warp-style task checklist (`Tasks 4 / 9`) pinned at the top of the timeline, collapsible.
+   - Grok Build-style question cards when the agent asks the user to choose (numbered options, `Skip`, `Continue`).
+   - Permission requests as inline cards with `Allow`, `Allow always`, `Deny`.
+   - Gate results as rows (`Gate · analyze passed · 14 tests passed`).
+   - The composer at the bottom: input, agent and model label, permission mode picker (`Default`, `Accept edits`, `Plan`, `Auto`), attach, and a send button. A thin line above it shows context and plan usage.
+4. **Right panel (session view), tabs:** `Changes` (Paradev / Conductor style: header with `+128 −41`, file count and a status pill such as `Ready to merge`; per-file diffs with a `Viewed` checkbox; inline comments; `Commit`, `Open PR`, `Merge slot`), `Preview` (adaptive to the project: iOS Sim, Android, Web, or Runtime for backends, plus the QA Verification Card), and `Terminal` (the raw Claude Code TUI of this session and extra shells). The panel can be collapsed.
+5. **Terminal is always one shortcut away** but never the default view.
+
+## How the chat view works
+
+The chat is a view, not a different agent. Two backends feed the same timeline:
+
+- **Claude Code (default): interactive CLI in a PTY.** Each session runs the real `claude` CLI in a PTY that lives in the session's `Terminal` tab. The timeline is rendered from hook events (tool calls, tasks, subagents, permission requests, stops), the `MessageDisplay` hook and the transcript file (agent text). Text typed in the composer is written into that PTY as the user's own input, exactly as if typed in the terminal. Permission cards answer through the `PermissionRequest` hook decision. Question cards answer by sending the chosen option to the PTY; if a state cannot be mirrored reliably, the card offers `Open terminal`. This keeps the session an ordinary interactive Claude Code session on the user's plan.
+- **ACP (optional per session):** Codex through `@agentclientprotocol/codex-acp` with the ChatGPT login renders natively from ACP updates. Claude through `claude-agent-acp` is available only as an explicit opt-in, with a note that it draws from the plan's separate Agent SDK credit.
+
+## Borrowed ideas checklist
+
+- Paradev: overall visual language, chat timeline with icon rows, sidebar groups (`Pinned`, `Working`, per project), `Viewed` checkboxes and `Commit` / `Open PR` in Changes, workspace setup scripts, terminal presets, sessions that survive restarts.
+- Antigravity: Home as an inbox with `Running` / `Idle` and `Review`; commenting on the agent's plan before it builds.
+- Warp: the task checklist popover with progress.
+- Grok Build: `In progress` / `Ready for review` grouping; question cards with numbered options.
+- Conductor: `Ready to merge` header with checks; per-session `Run` button that starts the project's dev command and opens Preview.
 
 ## Daily flow
 
 1. **First run per project:** Add project → pick a folder → Usta detects the stack, installs its hooks and status line into `.claude/settings.local.json`, registers its MCP server. The project stays in the left rail.
 2. **Morning:** Usta opens on Home with three blocks: *Needs you* (permission requests, work ready for review, failed gates), *Working* (live session cards), *Projects* (quiet projects with branch, uncommitted changes and how the last session ended). Yesterday's sessions can be resumed with one click.
-3. **Start:** New session on a project card → pick `claude` or `codex`, main repo or a free slot → a dock tab opens with the agent running in that folder. Typing `claude` in a plain shell tab works too; Usta matches the session to the project by directory.
-4. **Work:** the user gives the task in the terminal. Home cards and the Activity feed show progress in plain words; the right viewport shows the app. Several sessions in several projects run in parallel; the dock can stay collapsed.
-5. **Decisions:** a permission request moves the card to *Needs you* and raises a notification; clicking it focuses the terminal tab where the user answers.
+3. **Start:** New session on a project card or in the sidebar → pick `claude` or `codex`, main repo or a free slot → the session view opens with the agent running in that folder. Typing `claude` in a plain terminal tab works too; Usta matches the session to the project by directory.
+4. **Work:** the user types the task in the composer. The timeline shows reads, edits, commands and tasks as clean rows; Home shows progress in plain words; Preview shows the app. Several sessions in several projects run in parallel.
+5. **Decisions:** a permission request or question moves the card to *Needs you* and raises a notification; clicking it opens the session with the permission or question card ready to answer.
 6. **Done:** when the agent stops, gates run automatically; failures go back to the agent, success moves the card to *Ready for review*.
 7. **Review:** Diff view, inline comments sent to the agent's input with one click, Commit, Merge Slot.
 8. **Evening:** quitting Usta keeps the session list so everything can be resumed the next day.

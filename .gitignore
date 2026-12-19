@@ -9,3 +9,4 @@ build/
 *.sqlite-*
 .ade/runtime/
 .claude/settings.local.json
+.ade/design-refs/

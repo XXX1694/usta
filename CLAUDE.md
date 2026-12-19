@@ -38,6 +38,7 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 ## Non-negotiables
 
+- The UI must stay light, calm and minimal as described in `docs/VISION.md` → Visual design. Look at `.ade/design-refs/` before UI work. One outline icon set, one accent color, hairline borders, no clutter; when in doubt, remove.
 - Never write comments in code: no `//`, no `///`, no `//!`, no block comments. Code explains itself through names, types and small functions.
 - Never add AI attribution to commits or PRs: no `Co-Authored-By`, no "Generated with".
 - Depend on the `gpui-kit` facade only, never on `gpui-component` or `gpui` directly. Call `gpui_kit::init(cx)` first.
