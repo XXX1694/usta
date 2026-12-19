@@ -40,6 +40,9 @@ pub const SIDEBAR_ADD_PROJECT: &str = "sidebar-add-project";
 pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
+pub const SESSION_BLANK: &str = "session-blank";
+pub const SESSION_RESUME: &str = "session-resume";
+pub const SESSION_INSTALL_HOOKS: &str = "session-install-hooks";
 pub const NEW_SESSION_FORM: &str = "new-session-form";
 pub const NEW_SESSION_PROJECT: &str = "new-session-project";
 pub const NEW_SESSION_AGENT: &str = "new-session-agent";
@@ -71,6 +74,14 @@ pub fn home_card(id: SessionId) -> ElementId {
 
 pub fn home_review(id: SessionId) -> ElementId {
     scoped("home-review", id.to_string())
+}
+
+pub fn session_note(id: SessionId) -> ElementId {
+    scoped("session-note", id.to_string())
+}
+
+pub fn home_resume(id: SessionId) -> ElementId {
+    scoped("home-resume", id.to_string())
 }
 
 pub fn home_project(id: ProjectId) -> ElementId {

@@ -146,3 +146,73 @@ pub fn wait_until(
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
+
+pub struct FakeAgent {
+    script: std::path::PathBuf,
+}
+
+impl FakeAgent {
+    fn note(&self, kind: &str) -> String {
+        let mut path = self.script.clone().into_os_string();
+        path.push(kind);
+        std::fs::read_to_string(path).unwrap_or_default()
+    }
+
+    pub fn arguments(&self) -> String {
+        self.note(".args").trim().to_owned()
+    }
+
+    pub fn session(&self) -> String {
+        self.note(".session").trim().to_owned()
+    }
+}
+
+pub fn use_fake_agent(
+    shell: &Entity<Shell>,
+    folder: &std::path::Path,
+    cx: &mut VisualTestContext,
+) -> FakeAgent {
+    use std::os::unix::fs::PermissionsExt;
+
+    use_plain_shell(shell, cx);
+    let script = folder.join("fake-agent");
+    let body = concat!(
+        "#!/bin/sh\n",
+        "printf '%s\\n' \"$*\" > \"$0.args\"\n",
+        "printf '%s\\n' \"$USTA_SESSION\" > \"$0.session\"\n",
+        "stty raw -echo\n",
+        "printf 'ready\\n'\n",
+        "exec cat -v\n",
+    );
+    std::fs::write(&script, body).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let cockpit = cockpit(shell, cx);
+    let program = script.to_string_lossy().into_owned();
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit
+            .terminals()
+            .update(cx, |terminals, _| terminals.set_shell(program));
+    });
+    FakeAgent { script }
+}
+
+pub fn agent_screen(
+    shell: &Entity<Shell>,
+    session: SessionId,
+    cx: &mut VisualTestContext,
+) -> String {
+    let cockpit = cockpit(shell, cx);
+    cockpit.read_with(cx, |cockpit, cx| {
+        cockpit
+            .terminals()
+            .read(cx)
+            .agent(session)
+            .and_then(|tab| tab.view.read(cx).screen_text())
+            .unwrap_or_default()
+    })
+}
+
+pub fn later(cx: &mut VisualTestContext) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(500));
+}

@@ -1,12 +1,16 @@
+mod agent;
 mod commands;
 mod groups;
+mod history;
 mod state;
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, BusRecv, BusSubscription, EventBus, Project, SessionId, Surface, TaskSession,
-    UserReply,
+    AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
+    TaskSession, UserReply,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
@@ -60,6 +64,12 @@ pub struct Cockpit {
     skipped: u64,
     claude: Availability,
     codex: Availability,
+    hooks: Option<Installer>,
+    health: HashMap<ProjectId, Health>,
+    reviewed: HashSet<ProjectId>,
+    store: Option<Arc<Store>>,
+    loaded: HashSet<SessionId>,
+    resyncing: bool,
     _pump: Option<Task<()>>,
     _probe: Option<Task<()>>,
     _terminal_events: Subscription,
@@ -90,6 +100,12 @@ impl Cockpit {
             skipped: 0,
             claude: Availability::Unknown,
             codex: Availability::Unknown,
+            hooks: None,
+            health: HashMap::new(),
+            reviewed: HashSet::new(),
+            store: None,
+            loaded: HashSet::new(),
+            resyncing: false,
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _probe: None,
             _terminal_events: terminal_events,
@@ -156,10 +172,6 @@ impl Cockpit {
         self.panel_collapsed
     }
 
-    pub fn can_send(&self) -> bool {
-        false
-    }
-
     pub fn active_surface(&self) -> Option<Surface> {
         let project = self.selected_project()?;
         self.surface
@@ -181,10 +193,12 @@ impl Cockpit {
                 .copied()
                 .chain(busy),
         );
+        let mut lagged = false;
         for message in &batch {
             match message {
                 BusRecv::Event(event) => self.state.apply(event, &mut changes),
                 BusRecv::Lagged(skipped) => {
+                    lagged = true;
                     self.skipped += skipped;
                     tracing::warn!(
                         skipped,
@@ -207,6 +221,12 @@ impl Cockpit {
             }
             cx.emit(*change);
         }
+        if changes.contains(&Change::Projects) {
+            self.review_hooks(cx);
+        }
+        if lagged {
+            self.resync(cx);
+        }
         if !batch.is_empty() {
             cx.notify();
         }
@@ -225,6 +245,7 @@ impl Cockpit {
         }
         self.selected = Some(id);
         self.view = CenterView::Session;
+        self.load_history(id, cx);
         cx.notify();
     }
 

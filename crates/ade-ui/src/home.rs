@@ -33,7 +33,7 @@ pub fn home(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
     let quiet: Vec<AnyElement> = state
         .quiet_projects()
         .into_iter()
-        .map(|(project, last)| project_row(project, last, now, cx))
+        .map(|(project, last)| project_row(cockpit, project, last, now, cx))
         .collect();
     let summary = format!(
         "{} · {} in {}",
@@ -270,12 +270,17 @@ fn card(
 }
 
 fn project_row(
+    cockpit: &Entity<Cockpit>,
     project: &Arc<Project>,
     last: Option<&Arc<TaskSession>>,
     now: DateTime<Utc>,
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
+    let resumable = last
+        .map(|last| last.id)
+        .filter(|last| cockpit.read(cx).can_resume(*last, cx));
+    let resume = cockpit.clone();
     h_flex()
         .id(ids::home_project(project.id))
         .h_9()
@@ -299,6 +304,14 @@ fn project_row(
         .child(div().flex_1())
         .map(|row| match last {
             Some(last) => row
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(last.title.clone())),
+                )
                 .children(last.branch.clone().map(|branch| {
                     mono(branch, cx)
                         .min_w_0()
@@ -336,6 +349,17 @@ fn project_row(
                     .child("No sessions yet"),
             ),
         })
+        .children(resumable.map(|last| {
+            Button::new(ids::home_resume(last))
+                .ghost()
+                .small()
+                .label("Resume")
+                .on_click(move |_, window, cx| {
+                    resume.update(cx, |cockpit, cx| {
+                        cockpit.resume_session(last, window, cx);
+                    });
+                })
+        }))
         .test_support()
         .into_any_element()
 }

@@ -184,6 +184,28 @@ pub(super) fn question(
     let choice = view.choice(id);
     let sent = view.has_replied(id);
     let active = theme.accent;
+    let in_terminal = view
+        .cockpit
+        .read(cx)
+        .terminals()
+        .read(cx)
+        .running_agent(session_id, cx)
+        .is_some();
+    let skip = {
+        let request_id = request_id.clone();
+        cx.listener(move |this, _: &ClickEvent, window, cx| {
+            let skipped = UserReply::Question {
+                session_id,
+                request_id: request_id.clone(),
+                answer: QuestionAnswer::Skipped,
+            };
+            this.reply(id, skipped, cx);
+            if in_terminal {
+                this.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+            }
+        })
+    };
     let answer_with = |answer: QuestionAnswer| {
         let request_id = request_id.clone();
         cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -258,9 +280,13 @@ pub(super) fn question(
                     Button::new(ids::question_action(id, "skip"))
                         .ghost()
                         .small()
-                        .label("Skip")
+                        .label(if in_terminal {
+                            "Answer in terminal"
+                        } else {
+                            "Skip"
+                        })
                         .disabled(sent)
-                        .on_click(answer_with(QuestionAnswer::Skipped)),
+                        .on_click(skip),
                 )
                 .child(
                     Button::new(ids::question_action(id, "continue"))

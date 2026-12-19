@@ -70,7 +70,7 @@ pub fn agent_command(shell: &str, agent: AgentKind, mode: PermissionMode) -> Com
 
 fn claude_line(mode: PermissionMode) -> String {
     let flag = match mode {
-        PermissionMode::Default => return "exec claude".to_owned(),
+        PermissionMode::Default => "default",
         PermissionMode::AcceptEdits => "acceptEdits",
         PermissionMode::Plan => "plan",
         PermissionMode::Auto => "auto",
@@ -78,14 +78,80 @@ fn claude_line(mode: PermissionMode) -> String {
     format!("exec claude --permission-mode {flag}")
 }
 
+pub fn resume_command(shell: &str, mode: PermissionMode, conversation: &str) -> Option<Command> {
+    is_conversation_id(conversation).then(|| {
+        Command::in_login_shell(
+            shell,
+            format!("{} --resume {conversation}", claude_line(mode)),
+        )
+    })
+}
+
+fn is_conversation_id(text: &str) -> bool {
+    (8..=64).contains(&text.len())
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+}
+
+pub fn mode_steps(from: PermissionMode, to: PermissionMode) -> usize {
+    let place = |mode| {
+        PermissionMode::ALL
+            .iter()
+            .position(|known| *known == mode)
+            .unwrap_or(0)
+    };
+    let cycle = PermissionMode::ALL.len();
+    (place(to) + cycle - place(from)) % cycle
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn a_conversation_is_resumed_by_its_id_and_nothing_else() {
+        let id = "6020c294-1a2b-4c3d-8e9f-001122334455";
+        let resumed = resume_command("/bin/zsh", PermissionMode::Default, id).unwrap();
+        assert_eq!(
+            resumed.display(),
+            format!("/bin/zsh -l -i -c 'exec claude --permission-mode default --resume {id}'")
+        );
+        let planning = resume_command("/bin/zsh", PermissionMode::Plan, id).unwrap();
+        assert!(
+            planning
+                .display()
+                .ends_with(&format!("--permission-mode plan --resume {id}'"))
+        );
+        assert_eq!(
+            resume_command("/bin/zsh", PermissionMode::Default, "x; rm -rf ~"),
+            None
+        );
+        assert_eq!(
+            resume_command("/bin/zsh", PermissionMode::Default, ""),
+            None
+        );
+    }
+
+    #[test]
+    fn the_mode_cycle_follows_shift_tab_in_claude_code() {
+        use PermissionMode::{AcceptEdits, Auto, Default, Plan};
+        assert_eq!(mode_steps(Default, Default), 0);
+        assert_eq!(mode_steps(Default, AcceptEdits), 1);
+        assert_eq!(mode_steps(Default, Plan), 2);
+        assert_eq!(mode_steps(Default, Auto), 3);
+        assert_eq!(mode_steps(Plan, Default), 2);
+        assert_eq!(mode_steps(Auto, Default), 1);
+        assert_eq!(mode_steps(AcceptEdits, Default), 3);
+    }
+
+    #[test]
     fn an_agent_starts_through_the_login_shell_with_its_permission_mode() {
         let claude = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::Default);
-        assert_eq!(claude.display(), "/bin/zsh -l -i -c 'exec claude'");
+        assert_eq!(
+            claude.display(),
+            "/bin/zsh -l -i -c 'exec claude --permission-mode default'"
+        );
         let planning = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::Plan);
         assert_eq!(
             planning.display(),

@@ -35,6 +35,13 @@ impl Launch {
         Ok(launch)
     }
 
+    pub fn bridge_home(&self) -> Option<PathBuf> {
+        if self.smoke {
+            return None;
+        }
+        self.store_path().map(|store| storage::home_of(&store))
+    }
+
     pub fn store_path(&self) -> Option<PathBuf> {
         if self.demo {
             return None;
@@ -76,6 +83,16 @@ mod tests {
         assert_eq!(
             opened.projects,
             [PathBuf::from("/work/harbor_app"), PathBuf::from(".")]
+        );
+
+        assert_eq!(smoke.bridge_home(), None);
+        assert_eq!(kept.bridge_home(), None);
+        assert_eq!(demo.bridge_home(), None);
+        let own = parse(&["--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        assert_eq!(own.bridge_home(), Some(PathBuf::from("/tmp/usta")));
+        assert_eq!(
+            plain.bridge_home(),
+            storage::default_path().map(|store| storage::home_of(&store))
         );
 
         assert!(parse(&["--data"]).is_err());

@@ -1,6 +1,7 @@
 mod blank;
 mod cards;
 mod composer;
+mod input;
 mod items;
 mod tasks;
 
@@ -11,7 +12,7 @@ use ade_core::{
 };
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -37,7 +38,7 @@ pub struct SessionView {
     tasks_open: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl SessionView {
@@ -46,7 +47,7 @@ impl SessionView {
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
-                .placeholder(placeholder(placeholder_for))
+                .placeholder(input::placeholder(placeholder_for))
                 .submit_on_enter(true)
         });
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
@@ -56,6 +57,15 @@ impl SessionView {
             cx.subscribe(&cockpit, |this, _, change: &Change, cx| {
                 this.apply(*change, cx);
             }),
+            cx.subscribe_in(
+                &composer,
+                window,
+                |this, _, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::PressEnter { shift: false, .. }) {
+                        this.send(window, cx);
+                    }
+                },
+            ),
         ];
         Self {
             cockpit,
@@ -90,6 +100,10 @@ impl SessionView {
 
     pub fn row_count(&self) -> usize {
         self.list.item_count()
+    }
+
+    pub fn composer(&self) -> &Entity<TextareaState> {
+        &self.composer
     }
 
     fn timeline_extent(&self, cx: &App) -> (usize, u64) {
@@ -187,15 +201,6 @@ impl SessionView {
         if self.cockpit.read(cx).reply(reply) {
             self.replied.insert(card);
             cx.notify();
-        }
-    }
-
-    fn sync_placeholder(&mut self, agent: AgentKind, window: &mut Window, cx: &mut Context<Self>) {
-        if self.placeholder_for != agent {
-            self.placeholder_for = agent;
-            self.composer.update(cx, |composer, cx| {
-                composer.set_placeholder(placeholder(agent), window, cx);
-            });
         }
     }
 
@@ -341,6 +346,11 @@ impl Render for SessionView {
                     v_flex()
                         .w_full()
                         .gap_1p5()
+                        .children(
+                            (self.list.item_count() > 0)
+                                .then(|| blank::resume_bar(&self.cockpit, &session, cx))
+                                .flatten(),
+                        )
                         .children(composer::usage_line(&session, cx))
                         .child(composer::composer(self, &session, cx)),
                 )
@@ -350,8 +360,4 @@ impl Render for SessionView {
             )
             .into_any_element()
     }
-}
-
-fn placeholder(agent: AgentKind) -> String {
-    format!("Reply to {}…", agent_name(agent))
 }

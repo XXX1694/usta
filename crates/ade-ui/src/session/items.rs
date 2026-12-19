@@ -79,6 +79,7 @@ pub(super) fn head(
 ) -> AnyElement {
     let theme = cx.theme();
     let hover = theme.muted;
+    let coded = label.code.is_some();
     h_flex()
         .id(id)
         .w_full()
@@ -90,8 +91,13 @@ pub(super) fn head(
         .child(row_icon(icon).text_color(tint.unwrap_or(theme.muted_foreground)))
         .child(
             div()
-                .min_w_0()
-                .truncate()
+                .map(|name| {
+                    if coded {
+                        name.flex_none()
+                    } else {
+                        name.min_w_0().truncate()
+                    }
+                })
                 .child(SharedString::from(label.text)),
         )
         .children(label.code.map(|code| {
@@ -103,8 +109,13 @@ pub(super) fn head(
         .children(extra)
         .children(label.note.map(|note| {
             div()
-                .min_w_0()
-                .truncate()
+                .map(|said| {
+                    if coded {
+                        said.flex_none()
+                    } else {
+                        said.min_w_0().truncate()
+                    }
+                })
                 .child(SharedString::from(format!("· {note}")))
         }))
         .when_some(toggle, |row, toggle| {

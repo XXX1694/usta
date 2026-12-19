@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, EventBus, Store, spawn_recorder};
+use ade_core::{AgentStatus, EventBus, Recorder, Store, spawn_recorder};
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
@@ -28,13 +28,25 @@ fn data_directory(home: &Path) -> PathBuf {
         .join("usta")
 }
 
-pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Result<()>> {
-    let recorder = bus.subscribe();
+pub struct Stored {
+    pub store: Arc<Store>,
+    pub recorder: Recorder,
+}
+
+pub fn home_of(store: &Path) -> PathBuf {
+    store
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+}
+
+pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Result<Stored>> {
+    let heard = bus.subscribe();
     runtime.spawn_blocking(move || {
         let store = open(&path)?;
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
-        drop(spawn_recorder(store, recorder));
-        Ok(())
+        let recorder = spawn_recorder(Arc::clone(&store), heard);
+        Ok(Stored { store, recorder })
     })
 }
 

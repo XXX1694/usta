@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use ade_bridge::Health;
 use ade_core::{AgentStatus, ProjectId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::Div;
@@ -119,12 +120,14 @@ impl Sidebar {
             .position(|known| known.id == project)
             .unwrap_or_default();
         let last = at + 1 >= projects.len();
+        let health = self.cockpit.read(cx).hook_health(project);
         Button::new(ids::project_menu(project))
             .ghost()
             .xsmall()
             .icon(IconName::Ellipsis)
             .dropdown_menu(move |menu, _, _| {
-                let (start, up, down, remove) = (
+                let (start, up, down, remove, hooks) = (
+                    cockpit.clone(),
                     cockpit.clone(),
                     cockpit.clone(),
                     cockpit.clone(),
@@ -152,6 +155,15 @@ impl Sidebar {
                             down.update(cx, |cockpit, cx| {
                                 cockpit.move_project(project, at + 1, cx);
                             });
+                        }),
+                )
+                .separator()
+                .item(
+                    PopupMenuItem::new(hooks_label(health))
+                        .checked(health == Some(Health::Installed))
+                        .disabled(matches!(health, None | Some(Health::Unreadable)))
+                        .on_click(move |_, _, cx| {
+                            hooks.update(cx, |cockpit, cx| cockpit.install_hooks(project, cx));
                         }),
                 )
                 .separator()
@@ -318,5 +330,14 @@ impl Render for Sidebar {
                         .overflow_y_scrollbar(),
                 ),
             )
+    }
+}
+
+fn hooks_label(health: Option<Health>) -> &'static str {
+    match health {
+        Some(Health::Installed) => "Claude Code hooks installed",
+        Some(Health::Missing | Health::Outdated) => "Install Claude Code hooks",
+        Some(Health::Unreadable) => "Claude Code settings cannot be read",
+        None => "Claude Code hooks are off",
     }
 }

@@ -1,31 +1,43 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ade_bridge::Bridge;
 use ade_core::{BusSubscription, DemoFeed, EventBus};
 use anyhow::{Context as _, Result};
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::{
-    App, AppContext as _, Bounds, KeyBinding, TaskExt as _, WindowBounds, WindowOptions, actions,
-    size,
+    App, AppContext as _, Bounds, Entity, Menu, MenuItem, TaskExt as _, Window, WindowBounds,
+    WindowOptions, size,
 };
 use tokio::task::JoinHandle;
 
+use crate::cockpit::Cockpit;
 use crate::launch::Launch;
 use crate::shell::Shell;
+use crate::storage::Stored;
 use crate::theme::layout;
-use crate::{assets, new_session, projects, smoke, storage, terminal, theme};
+use crate::{assets, projects, shortcuts, smoke, storage, terminal, theme};
 
-actions!(usta, [Quit, ToggleTerminal, NewSession]);
-
+const APP_ID: &str = "dev.usta.app";
+const APP_NAME: &str = "Usta";
 const BUS_CAPACITY: usize = 8_192;
 const BACKGROUND_THREADS: usize = 2;
 
-type Storage = Option<JoinHandle<Result<()>>>;
+struct Feeds {
+    subscription: BusSubscription,
+    bus: EventBus,
+    storage: Option<JoinHandle<Result<Stored>>>,
+    bridge: Option<Result<Bridge, String>>,
+}
 
 pub fn run(launch: Launch) -> Result<()> {
     init_tracing();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
         .thread_name("usta-background")
+        .enable_io()
         .enable_time()
         .build()
         .context("starting the background runtime")?;
@@ -34,12 +46,23 @@ pub fn run(launch: Launch) -> Result<()> {
     let demo = launch
         .demo
         .then(|| runtime.spawn(DemoFeed::new(bus.clone()).run()));
+    let bridge = launch.bridge_home().map(|home| {
+        runtime
+            .block_on(Bridge::start(&home, bus.clone()))
+            .map_err(|error| error.to_string())
+    });
     let storage = launch
         .store_path()
         .map(|path| storage::start(runtime.handle(), bus.clone(), path));
+    let feeds = Feeds {
+        subscription,
+        bus,
+        storage,
+        bridge,
+    };
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
-        .run(move |cx| start(launch, subscription, bus, storage, cx));
+        .run(move |cx| start(launch, feeds, cx));
     if let Some(demo) = demo {
         demo.abort();
     }
@@ -55,13 +78,8 @@ fn init_tracing() {
     }
 }
 
-fn start(
-    launch: Launch,
-    subscription: BusSubscription,
-    bus: EventBus,
-    storage: Storage,
-    cx: &mut App,
-) {
+fn start(launch: Launch, feeds: Feeds, cx: &mut App) {
+    cx.set_app_identity(APP_ID, APP_NAME);
     gpui_kit::init(cx);
     let bundled_fonts = match assets::register_fonts(cx) {
         Ok(()) => true,
@@ -72,28 +90,77 @@ fn start(
     };
     theme::apply(cx, bundled_fonts);
     terminal::bind_keys(cx);
-    cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-n", NewSession, None),
-        KeyBinding::new("ctrl-`", ToggleTerminal, None),
-    ]);
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    shortcuts::bind_keys(cx);
+    cx.set_menus([Menu {
+        name: APP_NAME.into(),
+        items: vec![MenuItem::action("Quit Usta", shortcuts::Quit)],
+        disabled: false,
+    }]);
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
             cx.quit();
         }
     })
     .detach();
-    open_main_window(launch, subscription, bus, storage, cx);
+    open_main_window(launch, feeds, cx);
 }
 
-fn open_main_window(
-    launch: Launch,
-    subscription: BusSubscription,
-    bus: EventBus,
-    storage: Storage,
+fn connect(
+    cockpit: &Entity<Cockpit>,
+    bridge: Option<Result<Bridge, String>>,
+    stored: Option<Result<Stored, String>>,
+    window: &mut Window,
     cx: &mut App,
 ) {
+    let mut recorder = None;
+    match stored {
+        Some(Ok(stored)) => {
+            cockpit.update(cx, |cockpit, cx| cockpit.use_store(stored.store, cx));
+            recorder = Some(stored.recorder);
+        }
+        Some(Err(problem)) => {
+            tracing::error!(%problem, "the store is not available");
+            let note = Notification::error(format!("Nothing will be saved: {problem}"));
+            window.push_notification(note.autohide(false), cx);
+        }
+        None => {}
+    }
+    let mut running = None;
+    match bridge {
+        Some(Ok(bridge)) => {
+            let installer = bridge.installer();
+            cockpit.update(cx, |cockpit, cx| cockpit.use_hooks(installer, cx));
+            running = Some(bridge);
+        }
+        Some(Err(problem)) => {
+            tracing::error!(%problem, "the Claude Code bridge did not start");
+            let note = Notification::error(format!("Claude Code events are off: {problem}"));
+            window.push_notification(note.autohide(false), cx);
+        }
+        None => {}
+    }
+    let leaving = Rc::new(RefCell::new((recorder, running)));
+    cx.on_app_quit(move |cx| {
+        let (recorder, bridge) = leaving.take();
+        let flushed = recorder.map(|recorder| recorder.flush());
+        let retired = cx.background_spawn(async move { drop(bridge) });
+        async move {
+            if let Some(flushed) = flushed {
+                flushed.await;
+            }
+            retired.await;
+        }
+    })
+    .detach();
+}
+
+fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
+    let Feeds {
+        subscription,
+        bus,
+        storage,
+        bridge,
+    } = feeds;
     let bounds = Bounds::centered(None, size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -112,41 +179,22 @@ fn open_main_window(
         if !launch.smoke {
             cockpit.update(cx, |cockpit, cx| cockpit.probe_agents(cx));
         }
-        let handle = window.window_handle();
-        let toggled = cockpit.clone();
-        cx.on_action(move |_: &ToggleTerminal, cx| {
-            handle
-                .update(cx, |_, window, cx| {
-                    toggled.update(cx, |cockpit, cx| cockpit.toggle_terminal(window, cx));
-                })
-                .ok();
-        });
-        cx.on_action(move |_: &NewSession, cx| {
-            handle
-                .update(cx, |_, window, cx| {
-                    new_session::open(&cockpit, None, window, cx);
-                })
-                .ok();
-        });
+        shortcuts::bind(&cockpit, window, cx);
         shell
     });
     cx.spawn(async move |cx| {
         let (window, shell) = opened.await?;
-        let problem = match storage {
-            Some(storage) => match storage.await {
-                Ok(Ok(())) => None,
-                Ok(Err(error)) => Some(format!("{error:#}")),
-                Err(error) => Some(error.to_string()),
-            },
+        let stored = match storage {
+            Some(storage) => Some(match storage.await {
+                Ok(Ok(stored)) => Ok(stored),
+                Ok(Err(error)) => Err(format!("{error:#}")),
+                Err(error) => Err(error.to_string()),
+            }),
             None => None,
         };
         window.update(cx, |_, window, cx| {
-            if let Some(problem) = problem {
-                tracing::error!(%problem, "the store is not available");
-                let note = Notification::error(format!("Nothing will be saved: {problem}"));
-                window.push_notification(note.autohide(false), cx);
-            }
             let cockpit = shell.read(cx).cockpit().clone();
+            connect(&cockpit, bridge, stored, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
                 projects::add(&cockpit, folder, window, cx, |_, _, _| {}).detach();

@@ -34,7 +34,7 @@ impl From<bool> for Availability {
 }
 
 impl Cockpit {
-    fn dispatch(&mut self, event: BusEvent, cx: &mut Context<Self>) {
+    pub(super) fn dispatch(&mut self, event: BusEvent, cx: &mut Context<Self>) {
         if let Some(bus) = &self.bus {
             bus.publish(event.clone());
         }
@@ -75,14 +75,18 @@ impl Cockpit {
             .unwrap_or(0);
         let project = project.with_position(position);
         let id = project.id;
+        self.reviewed.insert(id);
         self.dispatch(BusEvent::Project(Arc::new(project)), cx);
+        self.install_hooks(id, cx);
         id
     }
 
     pub fn remove_project(&mut self, id: ProjectId, cx: &mut Context<Self>) {
-        if self.state.project(id).is_some() {
-            self.dispatch(BusEvent::ProjectRemoved(id), cx);
-        }
+        let Some(root) = self.state.project(id).map(|project| project.root.clone()) else {
+            return;
+        };
+        self.dispatch(BusEvent::ProjectRemoved(id), cx);
+        self.drop_hooks(root, cx);
     }
 
     pub fn move_project(&mut self, id: ProjectId, to: usize, cx: &mut Context<Self>) {
@@ -112,6 +116,7 @@ impl Cockpit {
             .with_permission_mode(mode);
         session.activity = Some(IN_TERMINAL.to_owned());
         let id = session.id;
+        self.loaded.insert(id);
         self.terminals.update(cx, |terminals, cx| {
             terminals.open_agent(&session, window, cx);
         });

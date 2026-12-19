@@ -1,0 +1,127 @@
+use std::path::{Path, PathBuf};
+
+use ade_core::AgentKind;
+use gpui_kit::{Context, PathPromptOptions, Window};
+
+use super::SessionView;
+use crate::status::agent_name;
+
+pub(super) fn placeholder(agent: AgentKind) -> String {
+    format!("Reply to {}…", agent_name(agent))
+}
+
+pub fn mention_of(path: &Path, root: Option<&Path>) -> String {
+    let inside = root.and_then(|root| path.strip_prefix(root).ok());
+    let shown = inside.unwrap_or(path).to_string_lossy();
+    if shown.contains(char::is_whitespace) {
+        format!("\"{}\"", path.display())
+    } else {
+        format!("@{shown}")
+    }
+}
+
+impl SessionView {
+    pub(super) fn sync_placeholder(
+        &mut self,
+        agent: AgentKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.placeholder_for != agent {
+            self.placeholder_for = agent;
+            self.composer.update(cx, |composer, cx| {
+                composer.set_placeholder(placeholder(agent), window, cx);
+            });
+        }
+    }
+
+    pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.composer.read(cx).value();
+        let sent = self
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.send_prompt(&text, cx));
+        if sent {
+            self.composer
+                .update(cx, |composer, cx| composer.set_value("", window, cx));
+        }
+    }
+
+    pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let root = self
+            .cockpit
+            .read(cx)
+            .selected_session()
+            .map(|session| session.project_root.clone());
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Mention".into()),
+        });
+        let view = cx.weak_entity();
+        window
+            .spawn(cx, async move |cx| {
+                let Ok(Ok(Some(paths))) = chosen.await else {
+                    return;
+                };
+                cx.update(|window, cx| {
+                    view.update(cx, |view, cx| {
+                        view.mention(&paths, root.as_deref(), window, cx);
+                    })
+                    .ok();
+                })
+                .ok();
+            })
+            .detach();
+    }
+
+    pub fn mention(
+        &mut self,
+        paths: &[PathBuf],
+        root: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if paths.is_empty() {
+            return;
+        }
+        let mentions: Vec<String> = paths.iter().map(|path| mention_of(path, root)).collect();
+        let written = self.composer.read(cx).value().to_string();
+        let glue = if written.is_empty() || written.ends_with(char::is_whitespace) {
+            ""
+        } else {
+            " "
+        };
+        let text = format!("{written}{glue}{} ", mentions.join(" "));
+        self.composer.update(cx, |composer, cx| {
+            composer.set_value(text, window, cx);
+            composer.focus(window, cx);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_mentioned_by_its_path_inside_the_project() {
+        let root = Path::new("/work/harbor_app");
+        assert_eq!(
+            mention_of(Path::new("/work/harbor_app/lib/main.dart"), Some(root)),
+            "@lib/main.dart"
+        );
+        assert_eq!(
+            mention_of(Path::new("/elsewhere/shot.png"), Some(root)),
+            "@/elsewhere/shot.png"
+        );
+        assert_eq!(
+            mention_of(
+                Path::new("/work/harbor_app/docs/release notes.md"),
+                Some(root)
+            ),
+            "\"/work/harbor_app/docs/release notes.md\""
+        );
+        assert_eq!(mention_of(Path::new("/a/b.txt"), None), "@/a/b.txt");
+    }
+}

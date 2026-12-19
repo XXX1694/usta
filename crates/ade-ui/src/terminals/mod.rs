@@ -8,7 +8,7 @@ use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
-pub use self::preset::{Preset, agent_command, agent_program};
+pub use self::preset::{Preset, agent_command, agent_program, mode_steps, resume_command};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 
@@ -29,6 +29,12 @@ pub struct TerminalTab {
     command: Command,
     directory: PathBuf,
     _events: Subscription,
+}
+
+impl TerminalTab {
+    pub fn command(&self) -> &Command {
+        &self.command
+    }
 }
 
 struct Start {
@@ -142,6 +148,39 @@ impl Terminals {
             directory: session.project_root.clone(),
         };
         self.open(session.id, start, window, cx)
+    }
+
+    pub fn resume_agent(
+        &mut self,
+        session: &TaskSession,
+        conversation: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabId> {
+        let command = resume_command(&self.shell, session.permission_mode, conversation)?;
+        let known = self.agent(session.id).map(|tab| tab.id);
+        let Some(tab) = known else {
+            let start = Start {
+                name: Preset::Claude.tab_name(),
+                agent: true,
+                command,
+                directory: session.project_root.clone(),
+            };
+            return Some(self.open(session.id, start, window, cx));
+        };
+        if let Some(dock) = self.docks.get_mut(&session.id) {
+            dock.active = Some(tab);
+            if let Some(known) = dock.tabs.iter_mut().find(|known| known.id == tab) {
+                known.command = command;
+            }
+        }
+        self.restart(session.id, tab, window, cx);
+        Some(tab)
+    }
+
+    pub fn running_agent(&self, session: SessionId, cx: &App) -> Option<Entity<TerminalView>> {
+        let tab = self.agent(session)?;
+        tab.view.read(cx).is_running().then(|| tab.view.clone())
     }
 
     pub fn open_preset(
@@ -276,6 +315,7 @@ impl Terminals {
     ) -> (Entity<TerminalView>, Subscription) {
         let options = SpawnOptions::new(command.clone())
             .in_directory(directory)
+            .with_env(ade_bridge::SESSION_VARIABLE, session.to_string())
             .with_palette(palette(cx));
         let view = cx.new(|cx| TerminalView::new(tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {

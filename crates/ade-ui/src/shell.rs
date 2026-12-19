@@ -1,12 +1,15 @@
 use ade_core::{BusSubscription, EventBus};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme, TitleBar, h_flex, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
 
-use crate::cockpit::{CenterView, Cockpit};
+use crate::cockpit::{CenterView, Change, Cockpit};
 use crate::format::counted;
 use crate::home;
 use crate::ids;
+use crate::notify::Notifier;
 use crate::panel::Panel;
 use crate::session::SessionView;
 use crate::sidebar::Sidebar;
@@ -18,8 +21,11 @@ pub struct Shell {
     sidebar: Entity<Sidebar>,
     session: Entity<SessionView>,
     panel: Entity<Panel>,
-    _observer: Subscription,
+    notifier: Notifier,
+    _subscriptions: [Subscription; 2],
 }
+
+struct SessionNote;
 
 impl Shell {
     pub fn new(
@@ -32,14 +38,57 @@ impl Shell {
         let sidebar = cx.new(|cx| Sidebar::new(cockpit.clone(), window, cx));
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), cx));
-        let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        let subscriptions = [
+            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
+                this.announce(*change, window, cx);
+            }),
+        ];
         Self {
             cockpit,
             sidebar,
             session,
             panel,
-            _observer: observer,
+            notifier: Notifier::default(),
+            _subscriptions: subscriptions,
         }
+    }
+
+    fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
+        let id = match change {
+            Change::Session(id) => id,
+            Change::SessionRemoved(id) => return self.notifier.forget(id),
+            _ => return,
+        };
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.state().session(id).cloned() else {
+            return;
+        };
+        let watching = window.is_window_active()
+            && view.view() == CenterView::Session
+            && view.selected() == Some(id);
+        let Some(note) = self.notifier.session(&session) else {
+            return;
+        };
+        if watching {
+            return;
+        }
+        let cockpit = self.cockpit.clone();
+        let toast = if note.urgent {
+            Notification::warning(note.message)
+        } else {
+            Notification::info(note.message)
+        };
+        window.push_notification(
+            toast
+                .id1::<SessionNote>(ids::session_note(id))
+                .title(note.title)
+                .in_app_and_system()
+                .on_click(move |_, _, cx| {
+                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                }),
+            cx,
+        );
     }
 
     pub fn cockpit(&self) -> &Entity<Cockpit> {
