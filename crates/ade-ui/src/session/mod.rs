@@ -31,6 +31,8 @@ pub struct SessionView {
     list: ListState,
     expanded: HashSet<EventId>,
     choices: HashMap<EventId, usize>,
+    replied: HashSet<EventId>,
+    trimmed: u64,
     tasks_open: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
@@ -60,6 +62,8 @@ impl SessionView {
             list,
             expanded: HashSet::new(),
             choices: HashMap::new(),
+            replied: HashSet::new(),
+            trimmed: 0,
             tasks_open: true,
             composer,
             placeholder_for,
@@ -75,6 +79,10 @@ impl SessionView {
         self.choices.get(&question).copied()
     }
 
+    pub fn has_replied(&self, card: EventId) -> bool {
+        self.replied.contains(&card)
+    }
+
     pub fn tasks_open(&self) -> bool {
         self.tasks_open
     }
@@ -83,10 +91,10 @@ impl SessionView {
         self.list.item_count()
     }
 
-    fn timeline_len(&self, cx: &App) -> usize {
+    fn timeline_extent(&self, cx: &App) -> (usize, u64) {
         self.shown
             .and_then(|session| self.cockpit.read(cx).state().timeline(session))
-            .map_or(0, |timeline| timeline.len())
+            .map_or((0, 0), |timeline| (timeline.len(), timeline.trimmed()))
     }
 
     fn follow_selection(&mut self, cx: &mut Context<Self>) {
@@ -95,35 +103,59 @@ impl SessionView {
             self.shown = selected;
             self.expanded.clear();
             self.choices.clear();
+            self.replied.clear();
             self.restart_list(cx);
         }
         cx.notify();
     }
 
     fn restart_list(&mut self, cx: &App) {
-        self.list.reset(self.timeline_len(cx));
+        let (length, trimmed) = self.timeline_extent(cx);
+        self.trimmed = trimmed;
+        self.list.reset(length);
         self.list.set_follow_mode(FollowMode::Tail);
         self.list.scroll_to_end();
     }
 
+    fn sync_list(&mut self, cx: &App) {
+        let (target, trimmed) = self.timeline_extent(cx);
+        let dropped = usize::try_from(trimmed.saturating_sub(self.trimmed))
+            .unwrap_or(usize::MAX)
+            .min(self.list.item_count());
+        self.trimmed = trimmed;
+        if dropped > 0 {
+            self.list.splice(0..dropped, 0);
+        }
+        let current = self.list.item_count();
+        if target > current {
+            self.list.splice(current..current, target - current);
+        } else if target < current {
+            self.list.reset(target);
+        }
+    }
+
+    fn row_now(&self, at: usize, trimmed_before: u64) -> Option<usize> {
+        let absolute = trimmed_before.checked_add(u64::try_from(at).ok()?)?;
+        let row = usize::try_from(absolute.checked_sub(self.trimmed)?).ok()?;
+        (row < self.list.item_count()).then_some(row)
+    }
+
     fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
         match change {
-            Change::Timeline { session, change } if Some(session) == self.shown => {
-                let target = self.timeline_len(cx);
-                let current = self.list.item_count();
-                if target > current {
-                    self.list.splice(current..current, target - current);
-                } else if target < current {
-                    self.list.reset(target);
-                }
+            Change::Timeline {
+                session,
+                change,
+                trimmed_before,
+            } if Some(session) == self.shown => {
+                self.sync_list(cx);
                 if let TimelineChange::Changed { at } = change
-                    && at < target
+                    && let Some(row) = self.row_now(at, trimmed_before)
                 {
-                    self.list.remeasure_items(at..at + 1);
+                    self.list.remeasure_items(row..row + 1);
                 }
             }
-            Change::TimelineReset(session) if Some(session) == self.shown => {
-                self.restart_list(cx);
+            Change::TimelineTrimmed(session) if Some(session) == self.shown => {
+                self.sync_list(cx);
             }
             _ => {}
         }
@@ -147,8 +179,14 @@ impl SessionView {
         cx.notify();
     }
 
-    fn reply(&self, reply: UserReply, cx: &App) {
-        self.cockpit.read(cx).reply(reply);
+    fn reply(&mut self, card: EventId, reply: UserReply, cx: &mut Context<Self>) {
+        if self.replied.contains(&card) {
+            return;
+        }
+        if self.cockpit.read(cx).reply(reply) {
+            self.replied.insert(card);
+            cx.notify();
+        }
     }
 
     fn sync_placeholder(&mut self, agent: AgentKind, window: &mut Window, cx: &mut Context<Self>) {

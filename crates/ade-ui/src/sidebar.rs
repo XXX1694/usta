@@ -120,7 +120,7 @@ impl Sidebar {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .child(pulsing_dot(ids::pulse("sidebar", id), theme.primary))
+                .child(pulsing_dot(ids::pulse("sidebar", id), theme.foreground))
                 .into_any_element()
         } else {
             row_icon(IconName::MessageSquare)

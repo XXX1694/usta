@@ -186,12 +186,8 @@ impl Runner {
             Step::Question {
                 question,
                 options,
-                fallback,
                 wait_millis,
-            } => {
-                self.question(question, options, fallback, wait_millis)
-                    .await;
-            }
+            } => self.question(question, options, wait_millis).await,
             Step::Device {
                 platform,
                 action,

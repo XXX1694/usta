@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ade_core::{
@@ -16,8 +16,9 @@ pub enum Change {
     Timeline {
         session: SessionId,
         change: TimelineChange,
+        trimmed_before: u64,
     },
-    TimelineReset(SessionId),
+    TimelineTrimmed(SessionId),
 }
 
 #[derive(Debug, Default)]
@@ -25,6 +26,7 @@ pub struct CockpitState {
     projects: Vec<Arc<Project>>,
     sessions: Vec<Arc<TaskSession>>,
     timelines: HashMap<SessionId, Timeline>,
+    protected: HashSet<SessionId>,
 }
 
 impl CockpitState {
@@ -38,6 +40,10 @@ impl CockpitState {
 
     pub fn project_of(&self, session: &TaskSession) -> Option<&Arc<Project>> {
         session.project_id.and_then(|id| self.project(id))
+    }
+
+    pub fn sessions(&self) -> &[Arc<TaskSession>] {
+        &self.sessions
     }
 
     pub fn session(&self, id: SessionId) -> Option<&Arc<TaskSession>> {
@@ -97,6 +103,11 @@ impl CockpitState {
             .max_by_key(|session| session.updated_at)
     }
 
+    pub fn protect(&mut self, sessions: impl IntoIterator<Item = SessionId>) {
+        self.protected.clear();
+        self.protected.extend(sessions);
+    }
+
     pub fn needs_you_count(&self) -> usize {
         self.active_sessions()
             .filter(|session| session.agent_status == AgentStatus::NeedsYou)
@@ -123,15 +134,21 @@ impl CockpitState {
             BusEvent::Session(session) => self.upsert_session(session, changes),
             BusEvent::Trace(trace) => {
                 let session = trace.session_id;
+                if self.session(session).is_none() {
+                    return;
+                }
                 let timeline = self.timelines.entry(session).or_default();
                 let Some(change) = timeline.apply(Arc::clone(trace)) else {
                     return;
                 };
+                changes.push(Change::Timeline {
+                    session,
+                    change,
+                    trimmed_before: timeline.trimmed(),
+                });
                 if timeline.len() > TIMELINE_LIMIT {
                     timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
-                    changes.push(Change::TimelineReset(session));
-                } else {
-                    changes.push(Change::Timeline { session, change });
+                    changes.push(Change::TimelineTrimmed(session));
                 }
             }
             _ => {}
@@ -168,6 +185,7 @@ impl CockpitState {
     fn oldest_replaceable(&self) -> Option<usize> {
         self.sessions.iter().position(|session| {
             !session.is_active()
+                && !self.protected.contains(&session.id)
                 && session
                     .project_id
                     .and_then(|project| self.last_ended(project))

@@ -1,4 +1,4 @@
-use ade_core::{FileChange, SessionId, TaskSession};
+use ade_core::{SessionId, TaskSession};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::scroll::ScrollableElement;
@@ -7,10 +7,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
 use super::Panel;
-use crate::detail::{DetailLine, clip, diff_lines};
+use super::outputs::FileView;
 use crate::format::{counted, split_path};
 use crate::ids;
-use crate::theme::layout;
 use crate::widgets::{code_block, diff_stat, mono, quiet, status_chip};
 
 const GIT_HINT: &str = "Commit, pull request and merge arrive with git review";
@@ -19,7 +18,7 @@ const EMPTY: &str = "No changes yet.";
 pub(super) fn changes(
     panel: &Panel,
     session: &TaskSession,
-    files: &[FileChange],
+    files: &[FileView],
     cx: &Context<Panel>,
 ) -> AnyElement {
     if files.is_empty() {
@@ -90,19 +89,13 @@ fn action(id: &'static str, label: &'static str) -> Button {
 fn file_section(
     panel: &Panel,
     session: SessionId,
-    file: &FileChange,
+    file: &FileView,
     cx: &Context<Panel>,
 ) -> AnyElement {
     let theme = cx.theme();
     let viewed = panel.is_viewed(session, &file.path);
     let (directory, name) = split_path(&file.path);
     let path = file.path.clone();
-    let lines: Vec<DetailLine> = file
-        .hunks
-        .iter()
-        .flat_map(|hunk| diff_lines(hunk))
-        .collect();
-    let lines = clip(lines, layout::DIFF_LINES);
     v_flex()
         .id(ids::changed_file(&file.path))
         .w_full()
@@ -137,7 +130,7 @@ fn file_section(
                 ),
         )
         .when(!viewed, |section| {
-            section.child(div().px_3().pb_3().child(code_block(&lines, cx)))
+            section.child(div().px_3().pb_3().child(code_block(&file.lines, cx)))
         })
         .test_support()
         .into_any_element()

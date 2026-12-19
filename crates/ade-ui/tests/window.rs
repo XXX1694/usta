@@ -1,67 +1,16 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod support;
+
 use std::sync::Arc;
 
-use ade_core::{
-    AgentStatus, BusEvent, BusRecv, EventBus, PermissionDecision, Project, QuestionAnswer,
-    SessionId, SessionTask, Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload,
-    UserReply,
-};
+use ade_core::{BusEvent, TraceKind, TracePayload};
 use ade_ui::cockpit::{CenterView, GroupKey, PanelTab};
-use ade_ui::{Shell, ids};
+use ade_ui::ids;
+use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
-fn open(cx: &mut TestAppContext, bus: Option<EventBus>) -> (Entity<Shell>, &mut VisualTestContext) {
-    cx.update(gpui_kit::init);
-    cx.add_window_view(|window, cx| Shell::new(None, bus, window, cx))
-}
-
-fn feed(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<BusEvent>) {
-    let cockpit = shell.read_with(cx, |shell, _| shell.cockpit().clone());
-    cockpit.update(cx, |cockpit, cx| {
-        cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
-    });
-    frame(cx);
-}
-
-fn frame(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
-    cx.update(|window, cx| window.render_frame(cx));
-}
-
-fn open_session(shell: &Entity<Shell>, cx: &mut VisualTestContext, id: SessionId) {
-    let cockpit = shell.read_with(cx, |shell, _| shell.cockpit().clone());
-    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-    frame(cx);
-}
-
-fn project(name: &str) -> Project {
-    Project::new(name, format!("/work/{name}")).with_surfaces([Surface::IosSim, Surface::Android])
-}
-
-fn session(project: &Project, title: &str, status: AgentStatus) -> TaskSession {
-    TaskSession::new(title, "Do the thing", project.root.clone())
-        .with_project(project.id)
-        .with_agent_status(status)
-        .with_tasks(vec![SessionTask::new("First step")])
-}
-
-fn trace(session: &TaskSession, kind: TraceKind, summary: &str) -> TraceEvent {
-    TraceEvent::new(session.id, Stage::Implementer, "claude", kind, summary)
-}
-
-fn world() -> (Project, TaskSession, TaskSession, Vec<BusEvent>) {
-    let harbor = project("harbor_app");
-    let running = session(&harbor, "Biometric unlock", AgentStatus::Working);
-    let ready = session(&harbor, "Currency picker", AgentStatus::ReadyForReview);
-    let events = vec![
-        BusEvent::Project(Arc::new(harbor.clone())),
-        BusEvent::Session(Arc::new(running.clone())),
-        BusEvent::Session(Arc::new(ready.clone())),
-    ];
-    (harbor, running, ready, events)
-}
+use support::{feed, frame, open, open_session, trace, world};
 
 #[gpui_kit::test]
 fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext) {
@@ -213,125 +162,6 @@ fn a_tool_row_expands_inline_and_collapses_again(cx: &mut TestAppContext) {
     shell.read_with(cx, |shell, cx| {
         assert_eq!(shell.session().read(cx).row_count(), 3);
     });
-}
-
-fn next_reply(subscription: &mut ade_core::BusSubscription) -> UserReply {
-    match subscription.try_recv() {
-        Some(BusRecv::Event(BusEvent::Reply(reply))) => (*reply).clone(),
-        other => panic!("expected a reply on the bus, got {other:?}"),
-    }
-}
-
-#[gpui_kit::test]
-fn a_permission_card_sends_the_decision_the_user_clicked(cx: &mut TestAppContext) {
-    let bus = EventBus::new(64);
-    let mut subscription = bus.subscribe();
-    let (shell, cx) = open(cx, Some(bus));
-    let (_, running, _, mut events) = world();
-    let request =
-        trace(&running, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
-            request_id: "Bash:flutter pub add local_auth".to_owned(),
-            tool: "Bash".to_owned(),
-            detail: "flutter pub add local_auth".to_owned(),
-            decision: None,
-        });
-    let card = request.id;
-    events.push(BusEvent::Trace(Arc::new(request.clone())));
-    feed(&shell, cx, events);
-    open_session(&shell, cx, running.id);
-
-    cx.update(|window, cx| {
-        assert!(window.find(ids::permission_card(card)).visible());
-        window.click(ids::permission_action(card, "deny"), cx);
-    });
-    assert_eq!(
-        next_reply(&mut subscription),
-        UserReply::Permission {
-            session_id: running.id,
-            request_id: "Bash:flutter pub add local_auth".to_owned(),
-            decision: PermissionDecision::Deny,
-        }
-    );
-    cx.update(|window, cx| window.click(ids::permission_action(card, "always"), cx));
-    assert!(matches!(
-        next_reply(&mut subscription),
-        UserReply::Permission {
-            decision: PermissionDecision::AllowAlways,
-            ..
-        }
-    ));
-
-    let decided = request
-        .with_payload(TracePayload::Permission {
-            request_id: "Bash:flutter pub add local_auth".to_owned(),
-            tool: "Bash".to_owned(),
-            detail: "flutter pub add local_auth".to_owned(),
-            decision: Some(PermissionDecision::Deny),
-        })
-        .finished();
-    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(decided))]);
-    cx.update(|window, _| {
-        assert!(window.find(ids::permission_card(card)).visible());
-        assert!(
-            window
-                .try_find(ids::permission_action(card, "deny"))
-                .is_none()
-        );
-    });
-}
-
-#[gpui_kit::test]
-fn a_question_card_needs_a_choice_before_continue(cx: &mut TestAppContext) {
-    let bus = EventBus::new(64);
-    let mut subscription = bus.subscribe();
-    let (shell, cx) = open(cx, Some(bus));
-    let (_, running, _, mut events) = world();
-    let question = trace(&running, TraceKind::Question, "No biometrics enrolled").with_payload(
-        TracePayload::Question {
-            request_id: "question:enrolment".to_owned(),
-            question: "What should happen with no biometrics enrolled?".to_owned(),
-            options: vec![
-                "Hide the button".to_owned(),
-                "Explain how to enrol".to_owned(),
-            ],
-            answer: None,
-        },
-    );
-    let card = question.id;
-    events.push(BusEvent::Trace(Arc::new(question)));
-    feed(&shell, cx, events);
-    open_session(&shell, cx, running.id);
-
-    cx.update(|window, cx| {
-        let proceed = window.find(ids::question_action(card, "continue"));
-        assert_eq!(proceed.disabled(), Some(true));
-        window.click(ids::question_action(card, "continue"), cx);
-    });
-    assert!(subscription.try_recv().is_none());
-
-    cx.update(|window, cx| window.click(ids::question_option(card, 1), cx));
-    frame(cx);
-    shell.read_with(cx, |shell, cx| {
-        assert_eq!(shell.session().read(cx).choice(card), Some(1));
-    });
-    cx.update(|window, cx| window.click(ids::question_action(card, "continue"), cx));
-    assert_eq!(
-        next_reply(&mut subscription),
-        UserReply::Question {
-            session_id: running.id,
-            request_id: "question:enrolment".to_owned(),
-            answer: QuestionAnswer::Chosen { index: 1 },
-        }
-    );
-
-    cx.update(|window, cx| window.click(ids::question_action(card, "skip"), cx));
-    assert!(matches!(
-        next_reply(&mut subscription),
-        UserReply::Question {
-            answer: QuestionAnswer::Skipped,
-            ..
-        }
-    ));
 }
 
 #[gpui_kit::test]

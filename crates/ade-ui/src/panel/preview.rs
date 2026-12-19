@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{RowKind, Surface, TaskSession, ToolRow, TraceEvent, TracePayload};
+use ade_core::{Surface, TaskSession, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
@@ -22,7 +22,12 @@ fn hint(surface: Surface) -> &'static str {
     }
 }
 
-pub(super) fn preview(panel: &Panel, session: &TaskSession, cx: &Context<Panel>) -> AnyElement {
+pub(super) fn preview(
+    panel: &Panel,
+    session: &TaskSession,
+    steps: &[Arc<TraceEvent>],
+    cx: &Context<Panel>,
+) -> AnyElement {
     let view = panel.cockpit.read(cx);
     let Some(project) = view.state().project_of(session) else {
         return quiet("This session has no project to preview.", cx).into_any_element();
@@ -35,14 +40,6 @@ pub(super) fn preview(panel: &Panel, session: &TaskSession, cx: &Context<Panel>)
         .iter()
         .position(|surface| *surface == active)
         .unwrap_or_default();
-    let steps: Vec<Arc<TraceEvent>> = view
-        .state()
-        .timeline(session.id)
-        .into_iter()
-        .flat_map(|timeline| timeline.rows(RowKind::Device))
-        .flat_map(ToolRow::events)
-        .cloned()
-        .collect();
     let pick = panel.cockpit.clone();
     let choices = surfaces.clone();
     v_flex()
@@ -66,7 +63,7 @@ pub(super) fn preview(panel: &Panel, session: &TaskSession, cx: &Context<Panel>)
             ),
         )
         .child(div().flex_1().min_h_0().child(quiet(hint(active), cx)))
-        .when(!steps.is_empty(), |body| body.child(qa_card(&steps, cx)))
+        .when(!steps.is_empty(), |body| body.child(qa_card(steps, cx)))
         .into_any_element()
 }
 

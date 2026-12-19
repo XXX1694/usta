@@ -135,10 +135,19 @@ impl Cockpit {
 
     pub fn receive(&mut self, batch: Vec<BusRecv>, cx: &mut Context<Self>) {
         let mut changes = Vec::new();
+        self.state
+            .protect(self.selected.iter().chain(&self.pinned).copied());
         for message in &batch {
             match message {
                 BusRecv::Event(event) => self.state.apply(event, &mut changes),
-                BusRecv::Lagged(skipped) => self.skipped += skipped,
+                BusRecv::Lagged(skipped) => {
+                    self.skipped += skipped;
+                    tracing::warn!(
+                        skipped,
+                        total = self.skipped,
+                        "the cockpit missed events from the bus"
+                    );
+                }
                 BusRecv::Closed => {}
             }
         }

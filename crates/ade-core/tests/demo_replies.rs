@@ -49,7 +49,7 @@ async fn the_agent_opens_and_closes_a_job_in_plain_words_and_names_its_subagents
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_unanswered_question_falls_back_to_its_default_option() {
+async fn an_unanswered_question_is_closed_as_skipped() {
     let events = feed(Duration::from_secs(60)).await;
     let session = session_titled(&events, "Biometric unlock on the sign-in screen");
 
@@ -77,7 +77,7 @@ async fn an_unanswered_question_falls_back_to_its_default_option() {
     assert!(matches!(
         asked[1].payload,
         TracePayload::Question {
-            answer: Some(QuestionAnswer::Chosen { index: 0 }),
+            answer: Some(QuestionAnswer::Skipped),
             ..
         }
     ));
@@ -90,7 +90,7 @@ async fn an_unanswered_question_falls_back_to_its_default_option() {
     assert!(
         texts(&events, session)
             .iter()
-            .any(|text| text == "Going with \"Hide the biometric button\".")
+            .any(|text| text == "No preference given, so I'll take the simplest option.")
     );
 }
 

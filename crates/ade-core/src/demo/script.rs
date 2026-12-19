@@ -85,7 +85,6 @@ pub(super) enum Step {
     Question {
         question: &'static str,
         options: &'static [&'static str],
-        fallback: usize,
         wait_millis: u64,
     },
     Device {

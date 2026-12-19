@@ -1,0 +1,202 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{
+    BusEvent, EventBus, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload,
+    UserReply,
+};
+use ade_ui::ids;
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
+
+use support::{feed, frame, next_reply, open, open_session, trace, world};
+
+const REQUEST: &str = "Bash:flutter pub add local_auth";
+
+fn permission(request: TraceEvent, decision: Option<PermissionDecision>) -> TraceEvent {
+    request.with_payload(TracePayload::Permission {
+        request_id: REQUEST.to_owned(),
+        tool: "Bash".to_owned(),
+        detail: "flutter pub add local_auth".to_owned(),
+        decision,
+    })
+}
+
+#[gpui_kit::test]
+fn a_permission_card_sends_the_decision_the_user_clicked(cx: &mut TestAppContext) {
+    let bus = EventBus::new(64);
+    let mut subscription = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    let (_, running, _, mut events) = world();
+    let request = permission(trace(&running, TraceKind::Permission, "Bash"), None);
+    let card = request.id;
+    events.push(BusEvent::Trace(Arc::new(request.clone())));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+
+    cx.update(|window, cx| {
+        assert!(window.find(ids::permission_card(card)).visible());
+        window.click(ids::permission_action(card, "deny"), cx);
+    });
+    assert_eq!(
+        next_reply(&mut subscription),
+        UserReply::Permission {
+            session_id: running.id,
+            request_id: REQUEST.to_owned(),
+            decision: PermissionDecision::Deny,
+        }
+    );
+
+    let decided = permission(request, Some(PermissionDecision::Deny)).finished();
+    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(decided))]);
+    cx.update(|window, _| {
+        assert!(window.find(ids::permission_card(card)).visible());
+        assert!(
+            window
+                .try_find(ids::permission_action(card, "deny"))
+                .is_none()
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn a_permission_card_takes_one_decision_only(cx: &mut TestAppContext) {
+    let bus = EventBus::new(64);
+    let mut subscription = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    let (_, running, _, mut events) = world();
+    let request = permission(trace(&running, TraceKind::Permission, "Bash"), None);
+    let card = request.id;
+    events.push(BusEvent::Trace(Arc::new(request)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+
+    cx.update(|window, cx| window.click(ids::permission_action(card, "deny"), cx));
+    frame(cx);
+    assert!(matches!(
+        next_reply(&mut subscription),
+        UserReply::Permission {
+            decision: PermissionDecision::Deny,
+            ..
+        }
+    ));
+    shell.read_with(cx, |shell, cx| {
+        assert!(shell.session().read(cx).has_replied(card));
+    });
+
+    cx.update(|window, cx| {
+        for action in ["allow", "always", "deny"] {
+            let button = window.find(ids::permission_action(card, action));
+            assert_eq!(button.disabled(), Some(true));
+            window.click(ids::permission_action(card, action), cx);
+        }
+    });
+    assert!(subscription.try_recv().is_none());
+}
+
+#[gpui_kit::test]
+fn a_card_without_a_bus_stays_answerable(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, mut events) = world();
+    let request = permission(trace(&running, TraceKind::Permission, "Bash"), None);
+    let card = request.id;
+    events.push(BusEvent::Trace(Arc::new(request)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+
+    cx.update(|window, cx| window.click(ids::permission_action(card, "allow"), cx));
+    frame(cx);
+    shell.read_with(cx, |shell, cx| {
+        assert!(!shell.session().read(cx).has_replied(card));
+    });
+    cx.update(|window, _| {
+        let allow = window.find(ids::permission_action(card, "allow"));
+        assert_ne!(allow.disabled(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn a_question_card_needs_a_choice_before_continue(cx: &mut TestAppContext) {
+    let bus = EventBus::new(64);
+    let mut subscription = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    let (_, running, _, mut events) = world();
+    let question = trace(&running, TraceKind::Question, "No biometrics enrolled").with_payload(
+        TracePayload::Question {
+            request_id: "question:enrolment".to_owned(),
+            question: "What should happen with no biometrics enrolled?".to_owned(),
+            options: vec![
+                "Hide the button".to_owned(),
+                "Explain how to enrol".to_owned(),
+            ],
+            answer: None,
+        },
+    );
+    let card = question.id;
+    events.push(BusEvent::Trace(Arc::new(question)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+
+    cx.update(|window, cx| {
+        let proceed = window.find(ids::question_action(card, "continue"));
+        assert_eq!(proceed.disabled(), Some(true));
+        window.click(ids::question_action(card, "continue"), cx);
+    });
+    assert!(subscription.try_recv().is_none());
+
+    cx.update(|window, cx| window.click(ids::question_option(card, 1), cx));
+    frame(cx);
+    shell.read_with(cx, |shell, cx| {
+        assert_eq!(shell.session().read(cx).choice(card), Some(1));
+    });
+    cx.update(|window, cx| window.click(ids::question_action(card, "continue"), cx));
+    frame(cx);
+    assert_eq!(
+        next_reply(&mut subscription),
+        UserReply::Question {
+            session_id: running.id,
+            request_id: "question:enrolment".to_owned(),
+            answer: QuestionAnswer::Chosen { index: 1 },
+        }
+    );
+
+    cx.update(|window, cx| {
+        let skip = window.find(ids::question_action(card, "skip"));
+        assert_eq!(skip.disabled(), Some(true));
+        window.click(ids::question_action(card, "skip"), cx);
+        window.click(ids::question_action(card, "continue"), cx);
+    });
+    assert!(subscription.try_recv().is_none());
+}
+
+#[gpui_kit::test]
+fn skipping_a_question_sends_a_skip(cx: &mut TestAppContext) {
+    let bus = EventBus::new(64);
+    let mut subscription = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    let (_, running, _, mut events) = world();
+    let question =
+        trace(&running, TraceKind::Question, "Pick a store").with_payload(TracePayload::Question {
+            request_id: "question:store".to_owned(),
+            question: "Which store should hold the token?".to_owned(),
+            options: vec!["Keychain".to_owned(), "Encrypted file".to_owned()],
+            answer: None,
+        });
+    let card = question.id;
+    events.push(BusEvent::Trace(Arc::new(question)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+
+    cx.update(|window, cx| window.click(ids::question_action(card, "skip"), cx));
+    assert_eq!(
+        next_reply(&mut subscription),
+        UserReply::Question {
+            session_id: running.id,
+            request_id: "question:store".to_owned(),
+            answer: QuestionAnswer::Skipped,
+        }
+    );
+}

@@ -63,6 +63,7 @@ pub(super) fn permission(
     }
     let theme = cx.theme();
     let session_id = event.session_id;
+    let sent = view.has_replied(id);
     let agent = view
         .cockpit
         .read(cx)
@@ -73,6 +74,7 @@ pub(super) fn permission(
         let request_id = request_id.clone();
         cx.listener(move |this, _: &ClickEvent, _, cx| {
             this.reply(
+                id,
                 UserReply::Permission {
                     session_id,
                     request_id: request_id.clone(),
@@ -116,6 +118,7 @@ pub(super) fn permission(
                         .primary()
                         .small()
                         .label("Allow")
+                        .disabled(sent)
                         .on_click(decide(PermissionDecision::AllowOnce)),
                 )
                 .child(
@@ -123,6 +126,7 @@ pub(super) fn permission(
                         .outline()
                         .small()
                         .label("Allow always")
+                        .disabled(sent)
                         .on_click(decide(PermissionDecision::AllowAlways)),
                 )
                 .child(
@@ -130,6 +134,7 @@ pub(super) fn permission(
                         .ghost()
                         .small()
                         .label("Deny")
+                        .disabled(sent)
                         .on_click(decide(PermissionDecision::Deny)),
                 ),
         )
@@ -177,11 +182,13 @@ pub(super) fn question(
     let theme = cx.theme();
     let session_id = event.session_id;
     let choice = view.choice(id);
+    let sent = view.has_replied(id);
     let active = theme.accent;
     let answer_with = |answer: QuestionAnswer| {
         let request_id = request_id.clone();
         cx.listener(move |this, _: &ClickEvent, _, cx| {
             this.reply(
+                id,
                 UserReply::Question {
                     session_id,
                     request_id: request_id.clone(),
@@ -252,6 +259,7 @@ pub(super) fn question(
                         .ghost()
                         .small()
                         .label("Skip")
+                        .disabled(sent)
                         .on_click(answer_with(QuestionAnswer::Skipped)),
                 )
                 .child(
@@ -259,7 +267,7 @@ pub(super) fn question(
                         .primary()
                         .small()
                         .label("Continue")
-                        .disabled(choice.is_none())
+                        .disabled(sent || choice.is_none())
                         .on_click(answer_with(QuestionAnswer::Chosen {
                             index: choice.unwrap_or_default(),
                         })),

@@ -92,6 +92,8 @@ pub struct FileChange {
 pub struct Timeline {
     items: Vec<TimelineItem>,
     positions: HashMap<EventId, usize>,
+    outputs_revision: u64,
+    trimmed: u64,
 }
 
 impl Timeline {
@@ -115,7 +117,24 @@ impl Timeline {
         self.items.is_empty()
     }
 
+    pub fn outputs_revision(&self) -> u64 {
+        self.outputs_revision
+    }
+
+    pub fn trimmed(&self) -> u64 {
+        self.trimmed
+    }
+
     pub fn apply(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
+        let output = matches!(RowKind::of(&event), Some(RowKind::Edit | RowKind::Device));
+        let change = self.place(event)?;
+        if output {
+            self.outputs_revision += 1;
+        }
+        Some(change)
+    }
+
+    fn place(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
         if let Some(at) = self.positions.get(&event.id).copied() {
             self.items.get_mut(at)?.replace(event);
             return Some(TimelineChange::Changed { at });
@@ -144,6 +163,8 @@ impl Timeline {
             return false;
         }
         self.items.drain(..surplus);
+        self.trimmed += u64::try_from(surplus).unwrap_or(u64::MAX);
+        self.outputs_revision += 1;
         self.positions.clear();
         for (at, item) in self.items.iter().enumerate() {
             match item {

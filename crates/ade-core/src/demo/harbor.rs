@@ -85,7 +85,6 @@ const BIOMETRIC_UNLOCK: Job = Job {
                 "Show it and explain how to enrol",
                 "Fall back to the passcode prompt",
             ],
-            fallback: 0,
             wait_millis: 22_000,
         },
         Step::TaskStart(0),

@@ -222,7 +222,7 @@ async fn a_permission_request_puts_the_session_in_needs_you_until_it_is_answered
     assert!(matches!(
         requests[1].payload,
         TracePayload::Permission {
-            decision: Some(PermissionDecision::AllowOnce),
+            decision: Some(PermissionDecision::Cancelled),
             ..
         }
     ));

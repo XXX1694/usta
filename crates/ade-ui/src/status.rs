@@ -16,7 +16,7 @@ impl Tone {
         let theme = cx.theme();
         match self {
             Tone::Neutral => theme.muted_foreground,
-            Tone::Active => theme.primary,
+            Tone::Active => theme.foreground,
             Tone::Positive => theme.success,
             Tone::Caution => theme.warning,
             Tone::Critical => theme.danger,

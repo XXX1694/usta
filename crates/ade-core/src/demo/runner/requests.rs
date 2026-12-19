@@ -36,7 +36,7 @@ impl Runner {
                 _ => None,
             })
             .await
-            .unwrap_or(PermissionDecision::AllowOnce);
+            .unwrap_or(PermissionDecision::Cancelled);
         let decided = request.with_payload(payload(Some(decision)));
         self.bus.publish_trace(decided.finished());
         self.resume_work();
@@ -56,7 +56,6 @@ impl Runner {
         &mut self,
         question: &'static str,
         options: &'static [&'static str],
-        fallback: usize,
         wait_millis: u64,
     ) {
         let request_id = format!("question:{question}");
@@ -81,7 +80,7 @@ impl Runner {
                 _ => None,
             })
             .await
-            .unwrap_or(QuestionAnswer::Chosen { index: fallback });
+            .unwrap_or(QuestionAnswer::Skipped);
         let answered = request.with_payload(payload(Some(answer)));
         self.bus.publish_trace(answered.finished());
         self.resume_work();

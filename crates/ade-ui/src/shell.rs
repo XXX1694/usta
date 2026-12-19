@@ -4,6 +4,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
 
 use crate::cockpit::{CenterView, Cockpit};
+use crate::format::counted;
 use crate::home;
 use crate::ids;
 use crate::panel::Panel;
@@ -60,6 +61,7 @@ impl Shell {
     fn title_bar(&self, cx: &App) -> TitleBar {
         let theme = cx.theme();
         let waiting = self.cockpit.read(cx).state().needs_you_count();
+        let missed = self.cockpit.read(cx).skipped_events();
         let text = if waiting == 1 {
             "1 needs you".to_owned()
         } else {
@@ -70,8 +72,20 @@ impl Shell {
                 .w_full()
                 .pr_3()
                 .justify_end()
+                .gap_4()
                 .text_sm()
                 .text_color(theme.muted_foreground)
+                .when(missed > 0, |bar| {
+                    bar.child(
+                        div()
+                            .id(ids::TITLE_MISSED)
+                            .child(SharedString::from(format!(
+                                "{} missed",
+                                counted(usize::try_from(missed).unwrap_or(usize::MAX), "update")
+                            )))
+                            .test_support(),
+                    )
+                })
                 .when(waiting > 0, |bar| {
                     bar.child(
                         h_flex()

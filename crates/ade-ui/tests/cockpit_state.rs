@@ -227,7 +227,8 @@ fn trace_events_build_the_session_timeline() {
         apply(&mut state, BusEvent::Trace(Arc::new(prompt))),
         [Change::Timeline {
             session: unlock.id,
-            change: TimelineChange::Added { at: 0 }
+            change: TimelineChange::Added { at: 0 },
+            trimmed_before: 0,
         }]
     );
     let thought = TraceEvent::new(unlock.id, Stage::Direct, "claude", TraceKind::Thought, "hm");
@@ -239,6 +240,45 @@ fn trace_events_build_the_session_timeline() {
 
     assert_eq!(state.timeline(unlock.id).unwrap().len(), 2);
     assert!(state.timeline(SessionId::new()).is_none());
+}
+
+#[test]
+fn traces_for_a_session_nobody_announced_are_ignored() {
+    let mut state = CockpitState::default();
+    let stranger = SessionId::new();
+
+    let changes = apply(
+        &mut state,
+        BusEvent::Trace(Arc::new(command(stranger, "cargo test"))),
+    );
+
+    assert!(changes.is_empty());
+    assert!(state.timeline(stranger).is_none());
+}
+
+#[test]
+fn protected_sessions_are_never_the_ones_dropped() {
+    let mut state = CockpitState::default();
+    let harbor = project(&mut state, "harbor_app");
+    let kept = session(&mut state, &harbor, "Being read", AgentStatus::Done);
+    state.protect([kept.id]);
+
+    let mut removed = Vec::new();
+    for index in 0..12 {
+        let done = TaskSession::new(format!("Task {index}"), "prompt", harbor.root.clone())
+            .with_project(harbor.id)
+            .with_agent_status(AgentStatus::Done);
+        let changes = apply(&mut state, BusEvent::Session(Arc::new(done)));
+        removed.extend(changes.into_iter().filter_map(|change| match change {
+            Change::SessionRemoved(id) => Some(id),
+            _ => None,
+        }));
+    }
+
+    assert_eq!(removed.len(), 5);
+    assert!(!removed.contains(&kept.id));
+    assert!(state.session(kept.id).is_some());
+    assert_eq!(state.sessions().len(), 8);
 }
 
 #[test]
@@ -296,7 +336,7 @@ fn a_very_long_timeline_is_trimmed_from_the_top() {
         );
         resets += changes
             .iter()
-            .filter(|change| matches!(change, Change::TimelineReset(_)))
+            .filter(|change| matches!(change, Change::TimelineTrimmed(_)))
             .count();
     }
 

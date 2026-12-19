@@ -71,7 +71,7 @@ fn task_row(task: &SessionTask, cx: &App) -> Div {
             theme.muted_foreground,
             theme.muted_foreground,
         ),
-        TaskState::InProgress => (IconName::CircleDot, theme.primary, theme.foreground),
+        TaskState::InProgress => (IconName::CircleDot, theme.foreground, theme.foreground),
         TaskState::Pending => (IconName::Circle, theme.muted_foreground, theme.foreground),
     };
     h_flex()

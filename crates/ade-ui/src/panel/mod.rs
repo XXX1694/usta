@@ -1,7 +1,9 @@
 mod changes;
+mod outputs;
 mod preview;
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use ade_core::SessionId;
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -9,7 +11,8 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Subscription, Window, div};
 
-use crate::cockpit::{Cockpit, PanelTab};
+use self::outputs::Outputs;
+use crate::cockpit::{Change, Cockpit, PanelTab};
 use crate::ids;
 use crate::widgets::quiet;
 
@@ -18,16 +21,23 @@ const TERMINAL_HINT: &str = "The session terminal is not connected yet.";
 pub struct Panel {
     cockpit: Entity<Cockpit>,
     viewed: HashSet<(SessionId, String)>,
-    _observer: Subscription,
+    outputs: Outputs,
+    _subscriptions: [Subscription; 2],
 }
 
 impl Panel {
     pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
         let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        let removals = cx.subscribe(&cockpit, |this: &mut Self, _, change: &Change, _| {
+            if let Change::SessionRemoved(removed) = *change {
+                this.viewed.retain(|(session, _)| *session != removed);
+            }
+        });
         Self {
             cockpit,
             viewed: HashSet::new(),
-            _observer: observer,
+            outputs: Outputs::default(),
+            _subscriptions: [observer, removals],
         }
     }
 
@@ -63,15 +73,14 @@ impl Render for Panel {
             .iter()
             .position(|known| *known == tab)
             .unwrap_or_default();
-        let files = view
-            .state()
-            .timeline(session.id)
-            .map(|timeline| timeline.file_changes())
-            .unwrap_or_default();
+        self.outputs
+            .refresh(session.id, view.state().timeline(session.id));
+        let files = Rc::clone(&self.outputs.files);
+        let steps = Rc::clone(&self.outputs.steps);
         let tabs = self.cockpit.clone();
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, &files, cx),
-            PanelTab::Preview => preview::preview(self, &session, cx),
+            PanelTab::Preview => preview::preview(self, &session, &steps, cx),
             PanelTab::Terminal => quiet(TERMINAL_HINT, cx).into_any_element(),
         };
         v_flex()
