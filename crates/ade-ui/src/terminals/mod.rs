@@ -8,7 +8,7 @@ use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
-pub use self::preset::{Preset, agent_command, agent_program, mode_steps, resume_command};
+pub use self::preset::{Preset, agent_command, agent_program, resume_command};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 

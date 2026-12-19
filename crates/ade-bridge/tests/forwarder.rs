@@ -148,6 +148,7 @@ async fn the_hook_script_is_silent_when_usta_is_not_running() {
     }
     drop(rig.bridge);
     assert!(!endpoint.exists());
+    assert!(!forwarder.pass.exists());
 
     let quiet = tokio::task::spawn_blocking(move || {
         run(&script, &["ask", "PermissionRequest"], Some(&session), "{}")
@@ -168,4 +169,38 @@ async fn the_hook_script_is_silent_when_usta_is_not_running() {
         .unwrap();
     assert!(orphaned.status.success());
     assert!(orphaned.stdout.is_empty() && orphaned.stderr.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_endpoint_left_by_a_dead_usta_is_never_called() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = ade_bridge::Forwarder::at(home.path());
+    forwarder.write_script().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder
+        .publish(port, "a-token-nobody-should-get")
+        .unwrap();
+    let folder = std::fs::metadata(home.path().join("bridge")).unwrap();
+    assert_eq!(folder.permissions().mode() & 0o777, 0o700);
+    let pass = std::fs::metadata(&forwarder.pass).unwrap();
+    assert_eq!(pass.permissions().mode() & 0o777, 0o600);
+    let script_text = std::fs::read_to_string(&forwarder.script).unwrap();
+    assert!(!script_text.contains("a-token-nobody-should-get"));
+    assert!(!script_text.contains("Bearer"));
+    std::fs::write(&forwarder.endpoint, format!("{port}\n999999\n")).unwrap();
+
+    let script = forwarder.script.clone();
+    let stale = tokio::task::spawn_blocking(move || {
+        run(&script, &["notify", "Stop"], Some("any-session"), "{}")
+    })
+    .await
+    .unwrap();
+    assert!(stale.status.success());
+    assert!(stale.stdout.is_empty() && stale.stderr.is_empty());
+    let called =
+        tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept()).await;
+    assert!(called.is_err(), "the script called a port its owner left");
 }

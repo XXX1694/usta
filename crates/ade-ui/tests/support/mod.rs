@@ -216,3 +216,25 @@ pub fn later(cx: &mut VisualTestContext) {
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(500));
 }
+
+pub fn agent_says(
+    shell: &Entity<Shell>,
+    cx: &mut VisualTestContext,
+    session: SessionId,
+    mode: ade_core::PermissionMode,
+) {
+    let cockpit = cockpit(shell, cx);
+    let mut said = cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(session).unwrap())
+    });
+    said.permission_mode = mode;
+    said.agent_mode = Some(mode);
+    said.touch();
+    said.updated_at += chrono::Duration::milliseconds(5);
+    said.heard_at = Some(said.updated_at);
+    feed(
+        shell,
+        cx,
+        vec![BusEvent::Session(std::sync::Arc::new(said))],
+    );
+}

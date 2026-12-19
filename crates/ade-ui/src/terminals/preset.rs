@@ -94,17 +94,6 @@ fn is_conversation_id(text: &str) -> bool {
             .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
 }
 
-pub fn mode_steps(from: PermissionMode, to: PermissionMode) -> usize {
-    let place = |mode| {
-        PermissionMode::ALL
-            .iter()
-            .position(|known| *known == mode)
-            .unwrap_or(0)
-    };
-    let cycle = PermissionMode::ALL.len();
-    (place(to) + cycle - place(from)) % cycle
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,18 +120,6 @@ mod tests {
             resume_command("/bin/zsh", PermissionMode::Default, ""),
             None
         );
-    }
-
-    #[test]
-    fn the_mode_cycle_follows_shift_tab_in_claude_code() {
-        use PermissionMode::{AcceptEdits, Auto, Default, Plan};
-        assert_eq!(mode_steps(Default, Default), 0);
-        assert_eq!(mode_steps(Default, AcceptEdits), 1);
-        assert_eq!(mode_steps(Default, Plan), 2);
-        assert_eq!(mode_steps(Default, Auto), 3);
-        assert_eq!(mode_steps(Plan, Default), 2);
-        assert_eq!(mode_steps(Auto, Default), 1);
-        assert_eq!(mode_steps(AcceptEdits, Default), 3);
     }
 
     #[test]

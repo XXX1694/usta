@@ -288,16 +288,18 @@ pub(super) fn question(
                         .disabled(sent)
                         .on_click(skip),
                 )
-                .child(
-                    Button::new(ids::question_action(id, "continue"))
-                        .primary()
-                        .small()
-                        .label("Continue")
-                        .disabled(sent || choice.is_none())
-                        .on_click(answer_with(QuestionAnswer::Chosen {
-                            index: choice.unwrap_or_default(),
-                        })),
-                ),
+                .when(!options.is_empty(), |row| {
+                    row.child(
+                        Button::new(ids::question_action(id, "continue"))
+                            .primary()
+                            .small()
+                            .label("Continue")
+                            .disabled(sent || choice.is_none())
+                            .on_click(answer_with(QuestionAnswer::Chosen {
+                                index: choice.unwrap_or_default(),
+                            })),
+                    )
+                }),
         )
         .test_support()
         .into_any_element()

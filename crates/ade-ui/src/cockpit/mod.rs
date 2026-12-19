@@ -2,6 +2,7 @@ mod agent;
 mod commands;
 mod groups;
 mod history;
+mod link;
 mod state;
 
 use std::collections::{HashMap, HashSet};
@@ -17,6 +18,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use commands::Availability;
 pub use groups::{GroupKey, SidebarGroup, sidebar_groups};
+pub use link::{Link, SendBlock};
 pub use state::{Change, CockpitState, is_pending};
 
 use crate::bridge;
@@ -70,6 +72,7 @@ pub struct Cockpit {
     store: Option<Arc<Store>>,
     loaded: HashSet<SessionId>,
     resyncing: bool,
+    links: link::AgentLinks,
     _pump: Option<Task<()>>,
     _probe: Option<Task<()>>,
     _terminal_events: Subscription,
@@ -106,6 +109,7 @@ impl Cockpit {
             store: None,
             loaded: HashSet::new(),
             resyncing: false,
+            links: link::AgentLinks::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _probe: None,
             _terminal_events: terminal_events,
@@ -211,6 +215,7 @@ impl Cockpit {
         }
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
+                self.links.forget(id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
                     self.selected = None;
@@ -224,6 +229,7 @@ impl Cockpit {
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
         }
+        self.confirm_modes(&changes, cx);
         if lagged {
             self.resync(cx);
         }

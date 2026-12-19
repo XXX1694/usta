@@ -3,16 +3,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
-use ade_core::{
-    AgentKind, AgentStatus, BusEvent, PermissionMode, ProjectId, SessionId, TaskSession, UserReply,
-};
+use ade_core::{AgentKind, AgentStatus, BusEvent, ProjectId, SessionId, TaskSession};
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use super::{CenterView, Cockpit, PanelTab};
-use crate::terminals::mode_steps;
 
 const SUBMIT_DELAY: Duration = Duration::from_millis(150);
-const SHIFT_TAB: &str = "\u{1b}[Z";
 const RESUMING: &str = "Picking up the conversation";
 
 impl Cockpit {
@@ -91,16 +87,11 @@ impl Cockpit {
         .detach();
     }
 
-    pub fn can_send(&self, cx: &App) -> bool {
-        self.selected
-            .is_some_and(|session| self.terminals.read(cx).running_agent(session, cx).is_some())
-    }
-
     pub fn send_prompt(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
         let text = text.trim();
         let view = self
             .selected
-            .filter(|_| !text.is_empty())
+            .filter(|_| !text.is_empty() && self.can_send(cx))
             .and_then(|session| self.terminals.read(cx).running_agent(session, cx));
         let Some(view) = view else {
             return false;
@@ -113,35 +104,6 @@ impl Cockpit {
         })
         .detach();
         true
-    }
-
-    pub fn switch_mode(&mut self, id: SessionId, mode: PermissionMode, cx: &mut Context<Self>) {
-        let Some(current) = self.state.session(id).cloned() else {
-            return;
-        };
-        if current.permission_mode == mode {
-            return;
-        }
-        let claude = self
-            .terminals
-            .read(cx)
-            .running_agent(id, cx)
-            .filter(|_| current.agent == AgentKind::Claude);
-        if let Some(view) = claude {
-            let keys = SHIFT_TAB.repeat(mode_steps(current.permission_mode, mode));
-            view.update(cx, |view, cx| view.type_text(&keys, cx));
-        }
-        self.reply(UserReply::PermissionMode {
-            session_id: id,
-            mode,
-        });
-        if self.terminals.read(cx).tabs(id).is_empty() {
-            return;
-        }
-        let mut session = TaskSession::clone(&current);
-        session.permission_mode = mode;
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }
 
     pub fn can_resume(&self, id: SessionId, cx: &App) -> bool {

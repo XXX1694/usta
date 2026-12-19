@@ -5,6 +5,7 @@ mod event;
 mod forwarder;
 mod install;
 mod patch;
+mod safe;
 mod server;
 mod status;
 mod transcript;

@@ -211,3 +211,102 @@ fn the_local_settings_file_stays_out_of_git() {
     installer.install(ignoring.path()).unwrap();
     assert!(!ignoring.path().join(".git/info/exclude").exists());
 }
+
+#[test]
+fn a_settings_file_that_links_out_of_the_project_is_never_written_through() {
+    let home = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let victim = outside.path().join("settings.json");
+    fs::write(&victim, "{\"hooks\":{}}\n").unwrap();
+    fs::create_dir_all(project.path().join(".claude")).unwrap();
+    std::os::unix::fs::symlink(&victim, Installer::settings_path(project.path())).unwrap();
+
+    let refused = installer(home.path()).install(project.path());
+
+    assert!(matches!(refused, Err(BridgeError::Settings { .. })));
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "{\"hooks\":{}}\n");
+    let left: Vec<_> = fs::read_dir(project.path().join(".claude"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["settings.local.json"]);
+}
+
+#[test]
+fn a_settings_folder_that_links_out_of_the_project_is_refused() {
+    let home = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(outside.path(), project.path().join(".claude")).unwrap();
+
+    let refused = installer(home.path()).install(project.path());
+
+    assert!(matches!(refused, Err(BridgeError::Settings { .. })));
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_planted_staging_file_is_not_followed() {
+    let home = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let victim = outside.path().join("victim.json");
+    fs::write(&victim, "untouched").unwrap();
+    fs::create_dir_all(project.path().join(".claude")).unwrap();
+    std::os::unix::fs::symlink(
+        &victim,
+        project
+            .path()
+            .join(".claude")
+            .join("settings.local.json.new"),
+    )
+    .unwrap();
+
+    installer(home.path()).install(project.path()).unwrap();
+
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "untouched");
+    assert_eq!(
+        installer(home.path()).health(project.path()),
+        Health::Installed
+    );
+}
+
+#[test]
+fn a_settings_folder_linked_inside_the_project_still_works() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    fs::create_dir_all(project.path().join("config").join("claude")).unwrap();
+    std::os::unix::fs::symlink(
+        project.path().join("config").join("claude"),
+        project.path().join(".claude"),
+    )
+    .unwrap();
+
+    installer(home.path()).install(project.path()).unwrap();
+
+    assert!(
+        project
+            .path()
+            .join("config")
+            .join("claude")
+            .join("settings.local.json")
+            .is_file()
+    );
+}
+
+#[test]
+fn a_git_exclude_file_that_links_out_of_the_project_is_left_alone() {
+    let home = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let victim = outside.path().join("exclude");
+    fs::write(&victim, "kept\n").unwrap();
+    let info = project.path().join(".git").join("info");
+    fs::create_dir_all(&info).unwrap();
+    std::os::unix::fs::symlink(&victim, info.join("exclude")).unwrap();
+
+    installer(home.path()).install(project.path()).unwrap();
+
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "kept\n");
+}

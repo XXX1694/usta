@@ -16,8 +16,8 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use support::{
-    agent_screen, cockpit, feed, frame, later, next_reply, open, open_on, use_fake_agent,
-    wait_until,
+    agent_says, agent_screen, cockpit, feed, frame, later, next_reply, open, open_on,
+    use_fake_agent, wait_until,
 };
 
 fn installer(home: &Path) -> Installer {
@@ -117,6 +117,10 @@ fn the_composer_types_into_the_agent_and_the_terminal_knows_its_session(cx: &mut
         agent.arguments()
     );
     frame(cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
+    });
+    agent_says(&shell, cx, session, PermissionMode::Default);
     cx.update(|window, _| {
         assert_ne!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
         assert!(window.find(ids::SESSION_OPEN_TERMINAL).visible());

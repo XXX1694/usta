@@ -6,7 +6,7 @@ use std::time::Duration;
 use ade_core::SessionId;
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
@@ -20,6 +20,7 @@ use crate::forwarder::SESSION_HEADER;
 use crate::status::StatusLine;
 
 const ASK_PATIENCE: Duration = Duration::from_secs(3_600);
+const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
 
 #[derive(Debug)]
@@ -68,6 +69,7 @@ pub(crate) async fn serve(
         .route("/ask/{event}", post(ask))
         .route("/status/", post(status))
         .route("/status", post(status))
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(shared);
     let task = tokio::spawn(async move {
         if let Err(error) = axum::serve(listener, router).await {

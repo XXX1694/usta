@@ -172,6 +172,7 @@ impl Cockpit {
     ) {
         match *event {
             TerminalsEvent::AgentStarted(session) => {
+                self.agent_started(session, cx);
                 self.settle(session, AgentStatus::Idle, IN_TERMINAL.to_owned(), cx);
             }
             TerminalsEvent::AgentExited { session, code } => {

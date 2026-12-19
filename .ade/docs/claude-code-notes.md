@@ -59,3 +59,17 @@ Names that exist in the binary but were not triggered: `PostToolUseFailure` (`er
 ## CLI
 
 `claude --permission-mode <default|acceptEdits|plan|auto|dontAsk|bypassPermissions|manual>`, `--resume <id>`, `--continue`, `--session-id <uuid>`, `--fork-session`, `--settings <file-or-json>`, `--name <name>`, `--model <model>`.
+
+## Seen in the live run through Usta (2026-12-20, 2.1.353)
+
+- `--permission-mode` lists `acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk`, `plan`; `default` is still accepted as a value (checked with `--help`, which is parsed after the option). Hook payloads say `default`; the terminal calls it `manual mode`.
+- Without the flag a session starts in the user's own default mode (here `auto`), and nothing reports it before the first prompt: `SessionStart` arrived, the mode became known with `UserPromptSubmit`.
+- One Shift-Tab from `auto` gave `default`, as the cycle in these notes says.
+- A `PermissionRequest` answered by the hook prints `Allowed by PermissionRequest hook` in the terminal and removes Claude Code's own prompt.
+- The terminal status line shows what the installed status line command prints; Usta's forwarder prints `<model> · <n>% context`.
+- A resumed session (`--resume <id>`) fires `SessionStart` with `source: "resume"` and keeps the id.
+- An MCP tool call arrives as an ordinary `PreToolUse` / `PostToolUse` pair with the tool name `mcp__<server>__<tool>`.
+- Nothing reports a Shift-Tab when it happens. The status line input has no permission mode (keys seen: `context_window`, `cwd`, `effort`, `exceeds_200k_tokens`, `fast_mode`, `model`, `output_style`, `scratchpad_dir`, `session_id`, `thinking`, `transcript_path`, `version`, `workspace`). The transcript has `{"type":"permission-mode","permissionMode":…}` lines, but they are rewritten with the other per-turn lines and at exit, not at the key press: in the live run the mode changed before the second prompt and the transcript still said the old mode until the session ended. The first trustworthy signal is `permission_mode` of the next hook payload (`UserPromptSubmit` comes before any tool of the turn).
+- While a `PermissionRequest` hook is held, Claude Code also shows its own dialog in the terminal with the first choice highlighted: an Enter typed into the terminal approves it. The same holds for the folder trust prompt at start, before any hook fires.
+- `curl -H @file` (curl 7.55 and later, macOS ships 8.x) reads a header from a file, which keeps the token out of the process arguments.
+

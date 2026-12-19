@@ -5,6 +5,8 @@ use super::Live;
 use super::asks::{Answer, Ask, Question, answered, asked_as};
 use crate::describe::shorten;
 
+const IN_TERMINAL: &str = "The question is waiting in the terminal";
+
 impl Live {
     pub(super) fn questions(
         &mut self,
@@ -51,6 +53,9 @@ impl Live {
                 chosen: None,
             });
         }
+        if !pickable {
+            items.iter_mut().for_each(hand_over);
+        }
         self.close_message(bus);
         for item in &items {
             bus.publish_trace(item.event.clone());
@@ -62,12 +67,17 @@ impl Live {
             None
         };
         let first = items.first().map(|item| item.text.clone());
-        self.needs_you(first.unwrap_or_else(|| "Claude has a question".to_owned()));
+        self.needs_you(match (pickable, first) {
+            (true, Some(first)) => first,
+            (true, None) => "Claude has a question".to_owned(),
+            (false, _) => IN_TERMINAL.to_owned(),
+        });
         self.asks.push(Ask::Questions {
             ask,
             tool_input,
             items,
             answer,
+            in_terminal: !pickable,
         });
     }
 
@@ -87,16 +97,25 @@ impl Live {
             tool_input,
             items,
             answer,
+            in_terminal,
             ..
         } = &mut self.asks[at]
         else {
             return;
         };
+        if answer.is_none() {
+            return;
+        }
         if matches!(reply, QuestionAnswer::Skipped) {
             if let Some(answer) = answer.take() {
                 let _ = answer.send(None);
             }
-            self.session.attention = Some("The question is waiting in the terminal".to_owned());
+            *in_terminal = true;
+            for item in items.iter_mut().filter(|item| item.chosen.is_none()) {
+                hand_over(item);
+                bus.publish_trace(item.event.clone());
+            }
+            self.session.attention = Some(IN_TERMINAL.to_owned());
             return;
         }
         for item in items.iter_mut() {
@@ -159,8 +178,18 @@ impl Live {
                 .map_or(QuestionAnswer::Skipped, |index| QuestionAnswer::Chosen {
                     index,
                 });
-            bus.publish_trace(answered(&item.event, reply));
+            let mut event = item.event;
+            if let TracePayload::Question { options, .. } = &mut event.payload {
+                options.clone_from(&item.labels);
+            }
+            bus.publish_trace(answered(&event, reply));
         }
         self.resume();
+    }
+}
+
+fn hand_over(item: &mut Question) {
+    if let TracePayload::Question { options, .. } = &mut item.event.payload {
+        options.clear();
     }
 }

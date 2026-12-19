@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, Link};
 use crate::ids;
 
 const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
@@ -16,6 +16,8 @@ const BROKEN_SETTINGS: &str =
     "Usta cannot read .claude/settings.local.json in this project, so nothing shows here.";
 const STARTING: &str = "Waiting for Claude Code to start.";
 const CONNECTED: &str = "Claude Code is connected. Write a message below.";
+const SILENT: &str =
+    "No events from Claude Code yet. If it is asking something, answer in the terminal.";
 const RESUMABLE: &str = "This conversation can be picked up where it stopped.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,9 +49,48 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (&'static str, O
     match health {
         Some(Health::Missing | Health::Outdated) => (NO_HOOKS, Some(Action::Hooks)),
         Some(Health::Unreadable) => (BROKEN_SETTINGS, Some(Action::Terminal)),
-        _ if session.agent_session.is_some() => (CONNECTED, Some(Action::Terminal)),
-        _ => (STARTING, Some(Action::Terminal)),
+        _ => match cockpit.agent_link(session) {
+            Link::Heard => (CONNECTED, Some(Action::Terminal)),
+            Link::Starting => (STARTING, Some(Action::Terminal)),
+            Link::Silent => (SILENT, Some(Action::Terminal)),
+        },
     }
+}
+
+pub(super) fn silent_bar(
+    cockpit: &Entity<Cockpit>,
+    session: &TaskSession,
+    cx: &App,
+) -> Option<AnyElement> {
+    let view = cockpit.read(cx);
+    let running = view.terminals().read(cx).running_agent(session.id, cx);
+    let silent = session.agent == AgentKind::Claude
+        && running.is_some()
+        && view.agent_link(session) == Link::Silent;
+    if !silent {
+        return None;
+    }
+    let cockpit = cockpit.clone();
+    Some(
+        h_flex()
+            .id(ids::SESSION_SILENT)
+            .px_1p5()
+            .gap_2()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(div().flex_1().child(SILENT))
+            .child(
+                Button::new(ids::SESSION_SILENT_TERMINAL)
+                    .ghost()
+                    .small()
+                    .label("Open terminal")
+                    .on_click(move |_, window, cx| {
+                        cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+                    }),
+            )
+            .test_support()
+            .into_any_element(),
+    )
 }
 
 pub(super) fn resume_bar(

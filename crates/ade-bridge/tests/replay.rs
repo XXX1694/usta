@@ -355,6 +355,8 @@ async fn a_mode_claude_code_did_not_take_is_said_out_loud() {
         session_id: rig.session.id,
         mode: ade_core::PermissionMode::Default,
     });
+    rig.quiet().await;
+    assert_eq!(rig.latest_session().agent_mode, None);
     body["permission_mode"] = "acceptEdits".into();
     assert_eq!(rig.send(path, &body.to_string()).await.0, 204);
     assert_eq!(rig.send(path, &body.to_string()).await.0, 204);
@@ -369,8 +371,13 @@ async fn a_mode_claude_code_did_not_take_is_said_out_loud() {
         surprises,
         ["Claude Code is in Accept edits mode, not Default"]
     );
+    let corrected = rig.latest_session();
     assert_eq!(
-        rig.latest_session().permission_mode,
+        corrected.permission_mode,
         ade_core::PermissionMode::AcceptEdits
+    );
+    assert_eq!(
+        corrected.agent_mode,
+        Some(ade_core::PermissionMode::AcceptEdits)
     );
 }

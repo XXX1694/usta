@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
+use crate::safe::{leads_outside, replace};
 
 pub const OBSERVED: [&str; 19] = [
     "SessionStart",
@@ -88,7 +89,7 @@ impl Installer {
         if !taken {
             settings.insert("statusLine".to_owned(), self.status_line());
         }
-        write(&path, &settings)?;
+        write(root, &path, &settings)?;
         keep_out_of_git(root)?;
         Ok(())
     }
@@ -103,7 +104,7 @@ impl Installer {
             fs::remove_file(&path)?;
             return Ok(());
         }
-        write(&path, &settings)
+        write(root, &path, &settings)
     }
 
     pub fn health(&self, root: &Path) -> Health {
@@ -227,16 +228,20 @@ fn read(path: &Path) -> Result<Option<Map<String, Value>>, BridgeError> {
     }
 }
 
-fn write(path: &Path, settings: &Map<String, Value>) -> Result<(), BridgeError> {
+fn write(root: &Path, path: &Path, settings: &Map<String, Value>) -> Result<(), BridgeError> {
+    if leads_outside(root, path) {
+        return Err(unusable(
+            path,
+            "it is a link to a place outside the project",
+        ));
+    }
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let mut text = serde_json::to_string_pretty(settings)
         .map_err(|error| unusable(path, &error.to_string()))?;
     text.push('\n');
-    let staged = path.with_extension("json.new");
-    fs::write(&staged, text)?;
-    fs::rename(&staged, path)?;
+    replace(path, &text)?;
     Ok(())
 }
 
@@ -246,7 +251,7 @@ fn keep_out_of_git(root: &Path) -> Result<(), BridgeError> {
         return Ok(());
     }
     let exclude = info.join("exclude");
-    if mentions(&exclude) {
+    if mentions(&exclude) || leads_outside(root, &exclude) {
         return Ok(());
     }
     let mut text = fs::read_to_string(&exclude).unwrap_or_default();
@@ -255,7 +260,7 @@ fn keep_out_of_git(root: &Path) -> Result<(), BridgeError> {
     }
     text.push_str(SETTINGS);
     text.push('\n');
-    fs::write(&exclude, text)?;
+    replace(&exclude, &text)?;
     Ok(())
 }
 

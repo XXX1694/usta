@@ -24,6 +24,7 @@ pub(super) enum Ask {
         tool_input: Value,
         items: Vec<Question>,
         answer: Option<Answer>,
+        in_terminal: bool,
     },
 }
 
@@ -173,10 +174,7 @@ impl Live {
             UserReply::Question {
                 request_id, answer, ..
             } => self.question_reply(request_id, *answer, bus),
-            UserReply::PermissionMode { mode, .. } => {
-                self.asked_mode = Some(*mode);
-                self.session.permission_mode = *mode;
-            }
+            UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
         }
     }
 
@@ -192,14 +190,17 @@ impl Live {
                         bus.publish_trace(TraceEvent::clone(event));
                     }
                 }
-                Ask::Questions { answer, .. } => {
+                Ask::Questions {
+                    answer,
+                    in_terminal,
+                    ..
+                } => {
                     answer.take();
+                    *in_terminal = false;
                 }
             }
         }
-        if !self.asks.iter().any(Ask::is_open) {
-            self.resume();
-        }
+        self.resume();
     }
 
     pub(super) fn permission_settled(
@@ -246,7 +247,7 @@ impl Live {
     }
 
     pub(super) fn resume(&mut self) {
-        if self.asks.iter().any(Ask::is_open) {
+        if self.asks.iter().any(Ask::is_waiting) {
             return;
         }
         if self.session.agent_status == ade_core::AgentStatus::NeedsYou {
@@ -256,9 +257,14 @@ impl Live {
 }
 
 impl Ask {
-    fn is_open(&self) -> bool {
+    pub(super) fn is_waiting(&self) -> bool {
         match self {
-            Ask::Permission { answer, .. } | Ask::Questions { answer, .. } => answer.is_some(),
+            Ask::Permission { answer, .. } => answer.is_some(),
+            Ask::Questions {
+                answer,
+                in_terminal,
+                ..
+            } => answer.is_some() || *in_terminal,
         }
     }
 }

@@ -6,6 +6,7 @@ mod tools;
 mod transcript;
 
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, PermissionMode, SessionId, Stage,
@@ -21,6 +22,8 @@ use asks::Ask;
 use messages::Streaming;
 
 const AGENT: &str = "claude";
+const MODE_GRACE: Duration = Duration::from_millis(300);
+const HEARD_EVERY_MS: i64 = 30_000;
 
 pub(crate) struct Live {
     session: TaskSession,
@@ -35,6 +38,7 @@ pub(crate) struct Live {
     status_seen: bool,
     said: Option<String>,
     asked_mode: Option<PermissionMode>,
+    asked_at: Option<Instant>,
 }
 
 impl Live {
@@ -52,7 +56,25 @@ impl Live {
             status_seen: false,
             said: None,
             asked_mode: None,
+            asked_at: None,
         }
+    }
+
+    fn heard(&mut self, fresh: bool) {
+        let now = ade_core::time::now();
+        let stale = self.session.heard_at.is_none_or(|heard| {
+            now.signed_duration_since(heard).num_milliseconds() > HEARD_EVERY_MS
+        });
+        if fresh || stale {
+            self.session.heard_at = Some(now);
+        }
+    }
+
+    fn ask_mode(&mut self, mode: PermissionMode) {
+        self.asked_mode = Some(mode);
+        self.asked_at = Some(Instant::now());
+        self.session.permission_mode = mode;
+        self.session.agent_mode = None;
     }
 
     fn trace(&self, kind: TraceKind, summary: impl Into<String>) -> TraceEvent {
@@ -60,8 +82,11 @@ impl Live {
     }
 
     fn working(&mut self, activity: impl Into<String>) {
-        self.session.agent_status = AgentStatus::Working;
         self.session.activity = Some(activity.into());
+        if self.asks.iter().any(Ask::is_waiting) {
+            return;
+        }
+        self.session.agent_status = AgentStatus::Working;
         self.session.attention = None;
     }
 
@@ -98,7 +123,15 @@ impl Live {
             _ => None,
         };
         let mode = mode?;
+        if self
+            .asked_at
+            .is_some_and(|asked| asked.elapsed() < MODE_GRACE)
+        {
+            return None;
+        }
+        self.asked_at = None;
         self.session.permission_mode = mode;
+        self.session.agent_mode = Some(mode);
         let asked = self.asked_mode.take().filter(|asked| *asked != mode)?;
         Some(format!(
             "Claude Code is in {} mode, not {}",
@@ -120,6 +153,13 @@ impl Live {
         }
         let mut merged = heard.clone();
         let ours = &self.session;
+        if !heard.agent_status.is_ended() && !ours.agent_status.is_ended() {
+            merged.agent_status = ours.agent_status;
+            merged.activity.clone_from(&ours.activity);
+            merged.attention.clone_from(&ours.attention);
+        }
+        merged.agent_mode = ours.agent_mode;
+        merged.heard_at = ours.heard_at;
         merged.tasks.clone_from(&ours.tasks);
         merged.diff = ours.diff;
         merged.context = ours.context.or(heard.context);
@@ -216,6 +256,10 @@ impl Engine {
             return;
         };
         let before = live.session.clone();
+        live.heard(matches!(
+            &message,
+            Incoming::Event { event, .. } if matches!(event.kind, HookKind::SessionStart { .. })
+        ));
         match message {
             Incoming::Event { event, .. } => {
                 if transcript::settles(&event.kind) {

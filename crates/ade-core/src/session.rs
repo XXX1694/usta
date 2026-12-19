@@ -189,6 +189,10 @@ pub struct TaskSession {
     pub agent_session: Option<String>,
     #[serde(default)]
     pub transcript: Option<PathBuf>,
+    #[serde(default)]
+    pub agent_mode: Option<PermissionMode>,
+    #[serde(default)]
+    pub heard_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -222,6 +226,8 @@ impl TaskSession {
             plan: None,
             agent_session: None,
             transcript: None,
+            agent_mode: None,
+            heard_at: None,
             created_at,
             updated_at: created_at,
         }

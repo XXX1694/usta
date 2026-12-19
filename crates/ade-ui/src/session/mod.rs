@@ -351,6 +351,11 @@ impl Render for SessionView {
                                 .then(|| blank::resume_bar(&self.cockpit, &session, cx))
                                 .flatten(),
                         )
+                        .children(
+                            (self.list.item_count() > 0)
+                                .then(|| blank::silent_bar(&self.cockpit, &session, cx))
+                                .flatten(),
+                        )
                         .children(composer::usage_line(&session, cx))
                         .child(composer::composer(self, &session, cx)),
                 )

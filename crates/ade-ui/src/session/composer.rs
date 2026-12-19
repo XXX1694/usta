@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, PermissionMode, TaskSession};
+use ade_core::{AgentKind, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
@@ -8,12 +8,15 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
+use crate::cockpit::SendBlock;
 use crate::ids;
 use crate::status::agent_name;
 
 const SEND_HINT: &str = "Send to the agent";
 const ATTACH_HINT: &str = "Mention files";
 const NOT_RUNNING: &str = "The agent is not running";
+const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
+const CARD_OPEN: &str = "Answer the card above first";
 
 pub(super) fn usage_line(session: &TaskSession, cx: &App) -> Option<AnyElement> {
     let mut parts = Vec::new();
@@ -46,9 +49,17 @@ pub(super) fn composer(
     let cockpit = view.cockpit.clone();
     let session_id = session.id;
     let current = session.permission_mode;
-    let can_send = view.cockpit.read(cx).can_send(cx);
-    let hint = |ready: &'static str| if can_send { ready } else { NOT_RUNNING };
+    let block = view.cockpit.read(cx).send_block(cx);
+    let can_send = block.is_none();
+    let hint = |ready: &'static str| match block {
+        None => ready,
+        Some(SendBlock::NotRunning) => NOT_RUNNING,
+        Some(SendBlock::NotHeard) => NOT_HEARD,
+        Some(SendBlock::CardOpen) => CARD_OPEN,
+    };
     let picks_mode = session.agent == AgentKind::Claude;
+    let modes = view.cockpit.read(cx).offered_modes(current);
+    let mode_locked = !view.cockpit.read(cx).can_switch_mode(session_id);
     let agent = match &session.model {
         Some(model) => format!("{} · {model}", agent_name(session.agent)),
         None => agent_name(session.agent).to_owned(),
@@ -89,8 +100,9 @@ pub(super) fn composer(
                             .small()
                             .label(current.label())
                             .dropdown_caret(true)
+                            .disabled(mode_locked)
                             .dropdown_menu(move |menu, _, _| {
-                                PermissionMode::ALL.iter().fold(menu, |menu, mode| {
+                                modes.iter().fold(menu, |menu, mode| {
                                     let cockpit = cockpit.clone();
                                     let mode = *mode;
                                     menu.item(
