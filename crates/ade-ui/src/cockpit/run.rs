@@ -51,6 +51,16 @@ impl Cockpit {
         self.setup_of(session)?.config.run.preview.as_deref()
     }
 
+    pub fn project_setup_command(&self, project: ProjectId) -> Option<&str> {
+        let setup = self.setup(project)?;
+        setup
+            .approved_run
+            .as_ref()
+            .filter(|_| setup.run_reviewed())?
+            .setup
+            .as_deref()
+    }
+
     pub fn setup_command(&self, session: SessionId) -> Option<&str> {
         self.reviewed_run(session)?.setup.as_deref()
     }

@@ -1,0 +1,247 @@
+use ade_core::SessionId;
+use ade_git::{ChangeKind, FileDiff, Hunk};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div, relative};
+
+use super::lines::{Shown, split_rows};
+use crate::cockpit::GitAction;
+use crate::format::{counted, split_path};
+use crate::ids;
+use crate::panel::Panel;
+use crate::theme::layout;
+use crate::widgets::{diff_stat, mono};
+
+const LINE_HEIGHT: f32 = 1.5;
+
+fn marker(file: &FileDiff) -> Option<String> {
+    let kind = kind_of(file);
+    match (kind, file.staged) {
+        (Some(kind), true) => Some(format!("{kind}, staged")),
+        (None, true) => Some("staged".to_owned()),
+        (kind, false) => kind,
+    }
+}
+
+fn kind_of(file: &FileDiff) -> Option<String> {
+    if file.binary {
+        return Some("binary".to_owned());
+    }
+    if file.too_large {
+        return Some("too large to show".to_owned());
+    }
+    match file.kind {
+        ChangeKind::Added | ChangeKind::Untracked => Some("new".to_owned()),
+        ChangeKind::Deleted => Some("deleted".to_owned()),
+        ChangeKind::Renamed => Some(match &file.old_path {
+            Some(old) => format!("renamed from {old}"),
+            None => "renamed".to_owned(),
+        }),
+        ChangeKind::Conflicted => Some("conflict".to_owned()),
+        ChangeKind::TypeChanged => Some("type changed".to_owned()),
+        ChangeKind::Modified => None,
+    }
+}
+
+pub(super) fn file_section(
+    panel: &Panel,
+    session: SessionId,
+    file: &FileDiff,
+    busy: bool,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let theme = cx.theme();
+    let viewed = panel.is_viewed(session, &file.path);
+    let (directory, name) = split_path(&file.path);
+    let (seen, staged, dropped) = (file.path.clone(), file.path.clone(), file.clone());
+    let was_staged = file.staged;
+    v_flex()
+        .id(ids::changed_file(&file.path))
+        .w_full()
+        .border_t_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .h_9()
+                .px_3()
+                .gap_3()
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            mono(directory.to_owned(), cx)
+                                .min_w_0()
+                                .truncate()
+                                .text_color(theme.muted_foreground),
+                        )
+                        .child(mono(name.to_owned(), cx).flex_none())
+                        .children(marker(file).map(|marker| {
+                            div()
+                                .flex_none()
+                                .pl_2()
+                                .text_sm()
+                                .text_color(theme.muted_foreground)
+                                .child(SharedString::from(marker))
+                        })),
+                )
+                .child(diff_stat(file.added, file.removed, true, cx))
+                .child(
+                    Button::new(ids::staged(&file.path))
+                        .ghost()
+                        .xsmall()
+                        .icon(if was_staged {
+                            IconName::Minus
+                        } else {
+                            IconName::Plus
+                        })
+                        .tooltip(if was_staged {
+                            "Take this file out of the next commit"
+                        } else {
+                            "Stage this file for the next commit"
+                        })
+                        .disabled(busy)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let action = if was_staged {
+                                GitAction::Unstage(staged.clone())
+                            } else {
+                                GitAction::Stage(staged.clone())
+                            };
+                            this.act(session, action, cx);
+                        })),
+                )
+                .child(
+                    Checkbox::new(ids::viewed(&file.path))
+                        .small()
+                        .label("Viewed")
+                        .checked(viewed)
+                        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                            this.set_viewed(session, seen.clone(), *checked, cx);
+                        })),
+                )
+                .child(
+                    Button::new(ids::discard(&file.path))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Undo2)
+                        .tooltip("Discard the changes in this file")
+                        .disabled(busy)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.confirm_discard(session, dropped.clone(), window, cx);
+                        })),
+                ),
+        )
+        .when(!viewed, |section| {
+            section.child(hunks(panel, session, file, busy, cx))
+        })
+        .test_support()
+        .into_any_element()
+}
+
+fn hunks(
+    panel: &Panel,
+    session: SessionId,
+    file: &FileDiff,
+    busy: bool,
+    cx: &Context<Panel>,
+) -> Div {
+    let theme = cx.theme();
+    let mut left = layout::REVIEW_LINES;
+    let mut body = v_flex()
+        .w_full()
+        .pb_2()
+        .font_family(theme.mono_font_family.clone())
+        .text_size(theme.mono_font_size)
+        .line_height(relative(LINE_HEIGHT));
+    let mut hidden = 0;
+    for (index, hunk) in file.hunks.iter().enumerate() {
+        if left == 0 {
+            hidden += hunk.lines.len();
+            continue;
+        }
+        let shown = hunk.lines.len().min(left);
+        hidden += hunk.lines.len() - shown;
+        left -= shown;
+        body = body.child(hunk_header(session, file, index, hunk, busy, cx));
+        let rows = Shown {
+            panel,
+            session,
+            file,
+            hunk,
+        };
+        body = if panel.shows_split() {
+            body.children(
+                split_rows(&hunk.lines[..shown])
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, (old, new))| rows.split_row(at, old, new, cx)),
+            )
+        } else {
+            body.children(
+                hunk.lines[..shown]
+                    .iter()
+                    .enumerate()
+                    .map(|(at, line)| rows.unified_row(at, line, cx)),
+            )
+        };
+    }
+    body.when(hidden > 0, |body| {
+        body.child(
+            div()
+                .px_3()
+                .pt_1()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(format!(
+                    "{} more not shown",
+                    counted(hidden, "line")
+                ))),
+        )
+    })
+}
+
+fn hunk_header(
+    session: SessionId,
+    file: &FileDiff,
+    index: usize,
+    hunk: &Hunk,
+    busy: bool,
+    cx: &Context<Panel>,
+) -> impl IntoElement {
+    let theme = cx.theme();
+    let reverted = file.clone();
+    h_flex()
+        .h_7()
+        .px_3()
+        .gap_2()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(hunk.header())),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_family(theme.font_family.clone())
+                .child(
+                    Button::new(ids::hunk_revert(&file.path, hunk.old_start))
+                        .ghost()
+                        .xsmall()
+                        .label("Revert")
+                        .tooltip("Undo this change in the file")
+                        .disabled(busy || file.binary)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let action = GitAction::RevertHunk {
+                                file: reverted.clone(),
+                                hunk: index,
+                            };
+                            this.act(session, action, cx);
+                        })),
+                ),
+        )
+}

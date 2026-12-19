@@ -26,6 +26,8 @@ pub enum GitError {
     SlotDirty,
     #[error("the main worktree is not ready: {0}")]
     MainNotReady(String),
+    #[error("slot {0} now serves another session")]
+    SlotTaken(u8),
     #[error("there is no slot {0}")]
     NoSuchSlot(u8),
     #[error("{0} is not a usable branch or revision name")]

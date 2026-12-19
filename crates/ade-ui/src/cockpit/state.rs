@@ -20,6 +20,7 @@ pub enum Change {
         trimmed_before: u64,
     },
     TimelineTrimmed(SessionId),
+    Draft(SessionId),
 }
 
 #[derive(Debug, Default)]

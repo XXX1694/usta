@@ -53,21 +53,25 @@ impl SessionView {
         });
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
         list.set_follow_mode(FollowMode::Tail);
-        let subscriptions = [
-            cx.observe(&cockpit, |this, _, cx| this.follow_selection(cx)),
-            cx.subscribe(&cockpit, |this, _, change: &Change, cx| {
-                this.apply(*change, cx);
-            }),
-            cx.subscribe_in(
-                &composer,
-                window,
-                |this, _, event: &InputEvent, window, cx| {
-                    if matches!(event, InputEvent::PressEnter { shift: false, .. }) {
-                        this.send(window, cx);
+        let subscriptions =
+            [
+                cx.observe(&cockpit, |this, _, cx| this.follow_selection(cx)),
+                cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
+                    match *change {
+                        Change::Draft(_) => this.take_drafts(window, cx),
+                        change => this.apply(change, cx),
                     }
-                },
-            ),
-        ];
+                }),
+                cx.subscribe_in(
+                    &composer,
+                    window,
+                    |this, _, event: &InputEvent, window, cx| {
+                        if matches!(event, InputEvent::PressEnter { shift: false, .. }) {
+                            this.send(window, cx);
+                        }
+                    },
+                ),
+            ];
         Self {
             cockpit,
             shown: None,
@@ -236,6 +240,7 @@ impl SessionView {
         let place = [
             project.map(|project| project.name.clone()),
             session.branch.clone(),
+            session.slot.map(|slot| format!("worktree {slot}")),
         ]
         .into_iter()
         .flatten()

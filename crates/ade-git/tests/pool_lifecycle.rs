@@ -267,3 +267,58 @@ fn leftover_folders_are_removed_only_when_they_hold_no_git_entry() {
     let created = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
     assert_eq!(created.index, 1);
 }
+
+#[test]
+fn a_pool_is_found_only_after_it_was_made() {
+    let repo = project();
+    let home = repo.base.join("slots");
+
+    assert!(Pool::find(&repo.root, &home, 2).unwrap().is_none());
+    assert!(!home.exists());
+
+    let made = pool(&repo, 2);
+    made.acquire("session-a", "usta/a", "main", &[]).unwrap();
+    let found = Pool::find(&repo.root, &home, 2).unwrap().unwrap();
+
+    assert_eq!(found.home(), made.home());
+    assert_eq!(found.slots().unwrap().len(), 1);
+    assert!(Pool::find(&repo.base, &home, 2).is_err());
+}
+
+#[test]
+fn a_session_gets_its_own_slot_back_unless_another_took_it() {
+    let repo = project();
+    let pool = pool(&repo, 2);
+    let slot = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
+    commit_in(&slot, "feature.txt", "feature\n", "Add the feature");
+
+    let held = pool.reacquire(1, "session-a", "usta/a", "main").unwrap();
+    assert_eq!(held.path, slot.path);
+    assert_eq!(held.ahead, 1);
+    assert!(matches!(
+        pool.reacquire(1, "session-b", "usta/b", "main"),
+        Err(GitError::SlotTaken(1))
+    ));
+
+    pool.merge(1, "main").unwrap();
+    pool.release(1).unwrap();
+    let back = pool.reacquire(1, "session-a", "usta/a", "main").unwrap();
+    assert_eq!(back.holder.as_deref(), Some("session-a"));
+    assert_eq!(back.branch.as_deref(), Some("usta/a"));
+
+    pool.release(1).unwrap();
+    let other = pool.acquire("session-b", "usta/b", "main", &[]).unwrap();
+    assert_eq!(other.index, 1);
+    assert!(matches!(
+        pool.reacquire(1, "session-a", "usta/a", "main"),
+        Err(GitError::SlotTaken(1))
+    ));
+    assert_eq!(
+        support::git(&other.path, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "usta/b"
+    );
+    assert!(matches!(
+        pool.reacquire(2, "session-a", "usta/a", "main"),
+        Err(GitError::NoSuchSlot(2))
+    ));
+}

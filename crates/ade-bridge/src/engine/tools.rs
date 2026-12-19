@@ -172,6 +172,9 @@ impl Live {
         if !self.touched.contains(&change.path) {
             self.touched.push(change.path);
         }
+        if self.session.branch.is_some() {
+            return;
+        }
         let diff = &mut self.session.diff;
         diff.added = diff.added.saturating_add(change.added);
         diff.removed = diff.removed.saturating_add(change.removed);

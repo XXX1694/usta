@@ -1,10 +1,13 @@
 mod agent;
 mod commands;
+mod git;
 mod groups;
 mod history;
 mod link;
+mod review;
 mod run;
 mod setup;
+mod slots;
 mod state;
 
 use std::collections::{HashMap, HashSet};
@@ -19,10 +22,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use commands::Availability;
+pub use git::{GitView, Review};
 pub use groups::{GroupKey, SidebarGroup, sidebar_groups};
 pub use link::{Link, SendBlock};
+pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::ProjectSetup;
+pub use slots::{SlotRow, SlotStart, Worktrees};
 pub use state::{Change, CockpitState, is_pending};
 
 use crate::bridge;
@@ -79,6 +85,9 @@ pub struct Cockpit {
     resyncing: bool,
     links: link::AgentLinks,
     setups: setup::Setups,
+    gits: git::Gits,
+    reviews: review::Reviews,
+    slots: slots::Slots,
     _pump: Option<Task<()>>,
     _probe: Option<Task<()>>,
     _terminal_events: Subscription,
@@ -117,6 +126,9 @@ impl Cockpit {
             resyncing: false,
             links: link::AgentLinks::default(),
             setups: setup::Setups::default(),
+            gits: git::Gits::default(),
+            reviews: review::Reviews::default(),
+            slots: slots::Slots::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _probe: None,
             _terminal_events: terminal_events,
@@ -238,6 +250,7 @@ impl Cockpit {
         }
         self.confirm_modes(&changes, cx);
         self.follow_setups(&changes, cx);
+        self.follow_git(&changes, cx);
         if lagged {
             self.resync(cx);
         }
@@ -260,6 +273,7 @@ impl Cockpit {
         self.selected = Some(id);
         self.view = CenterView::Session;
         self.load_history(id, cx);
+        self.follow_git(&[], cx);
         cx.notify();
     }
 

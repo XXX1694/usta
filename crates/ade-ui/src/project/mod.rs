@@ -4,6 +4,7 @@ mod import;
 mod kit;
 mod limits;
 mod run;
+mod worktrees;
 
 use ade_core::ProjectId;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -26,16 +27,23 @@ pub enum ProjectTab {
     Run,
     Checks,
     Kit,
+    Worktrees,
 }
 
 impl ProjectTab {
-    pub const ALL: [ProjectTab; 3] = [ProjectTab::Run, ProjectTab::Checks, ProjectTab::Kit];
+    pub const ALL: [ProjectTab; 4] = [
+        ProjectTab::Run,
+        ProjectTab::Checks,
+        ProjectTab::Kit,
+        ProjectTab::Worktrees,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             ProjectTab::Run => "Run",
             ProjectTab::Checks => "Checks",
             ProjectTab::Kit => "Agents and skills",
+            ProjectTab::Worktrees => "Worktrees",
         }
     }
 }
@@ -69,6 +77,11 @@ impl ProjectView {
     pub fn show(&mut self, tab: ProjectTab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.tab = tab;
+            if let (ProjectTab::Worktrees, Some(project)) = (tab, self.shown(cx)) {
+                self.cockpit.update(cx, |cockpit, cx| {
+                    cockpit.review_worktrees(project, true, cx);
+                });
+            }
             cx.notify();
         }
     }
@@ -156,6 +169,7 @@ impl Render for ProjectView {
             ProjectTab::Run => run::run_tab(self, id, &setup, cx),
             ProjectTab::Checks => checks::checks_tab(self, id, &setup, cx),
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, cx),
+            ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, cx),
         };
         let column = v_flex()
             .w_full()

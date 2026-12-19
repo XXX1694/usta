@@ -75,6 +75,29 @@ impl SessionView {
             .detach();
     }
 
+    pub fn take_drafts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.shown else {
+            return;
+        };
+        let drafts = self
+            .cockpit
+            .update(cx, |cockpit, _| cockpit.take_drafts(session));
+        if drafts.is_empty() {
+            return;
+        }
+        let written = self.composer.read(cx).value().to_string();
+        let glue = if written.is_empty() || written.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        let text = format!("{written}{glue}{}", drafts.join("\n"));
+        self.composer.update(cx, |composer, cx| {
+            composer.set_value(text, window, cx);
+            composer.focus(window, cx);
+        });
+    }
+
     pub fn mention(
         &mut self,
         paths: &[PathBuf],

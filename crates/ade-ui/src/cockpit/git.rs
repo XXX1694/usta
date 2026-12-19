@@ -1,0 +1,299 @@
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ade_core::{BusEvent, DiffStat, SessionId, TaskSession};
+use ade_git::{FileDiff, GitError, Snapshot, Watch};
+use gpui_kit::{AppContext as _, Context, Task};
+use tokio::sync::mpsc::unbounded_channel;
+
+use super::{Change, Cockpit};
+
+const DETACHED: &str = "detached";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Review {
+    Conflicts,
+    Uncommitted,
+    ReadyToMerge,
+    Clean,
+}
+
+impl Review {
+    pub fn label(self) -> &'static str {
+        match self {
+            Review::Conflicts => "Conflicts",
+            Review::Uncommitted => "Uncommitted",
+            Review::ReadyToMerge => "Ready to merge",
+            Review::Clean => "Nothing to merge",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GitView {
+    pub snapshot: Snapshot,
+    pub files: Vec<FileDiff>,
+    pub base: Option<String>,
+    pub unmerged: u32,
+}
+
+impl GitView {
+    fn read(root: &Path) -> Result<Self, GitError> {
+        let snapshot = ade_git::snapshot(root)?;
+        let files = ade_git::changes(root)?;
+        let base = ade_git::default_branch(root)?;
+        let unmerged = match &base {
+            Some(base) if snapshot.head.is_some() && snapshot.branch.as_ref() != Some(base) => {
+                ade_git::ahead_of(root, base).unwrap_or_default()
+            }
+            _ => 0,
+        };
+        Ok(Self {
+            snapshot,
+            files,
+            base,
+            unmerged,
+        })
+    }
+
+    pub fn branch_label(&self) -> String {
+        self.snapshot
+            .branch
+            .clone()
+            .or_else(|| self.snapshot.head.clone())
+            .unwrap_or_else(|| DETACHED.to_owned())
+    }
+
+    pub fn on_base(&self) -> bool {
+        self.base.is_some() && self.snapshot.branch == self.base
+    }
+
+    pub fn stat(&self) -> DiffStat {
+        let sum = |count: fn(&FileDiff) -> u32| {
+            self.files
+                .iter()
+                .fold(0u32, |total, file| total.saturating_add(count(file)))
+        };
+        DiffStat {
+            added: sum(|file| file.added),
+            removed: sum(|file| file.removed),
+            files: u32::try_from(self.files.len()).unwrap_or(u32::MAX),
+        }
+    }
+
+    pub fn review(&self) -> Review {
+        if self.snapshot.has_conflicts() {
+            Review::Conflicts
+        } else if !self.files.is_empty() {
+            Review::Uncommitted
+        } else if self.unmerged > 0 {
+            Review::ReadyToMerge
+        } else {
+            Review::Clean
+        }
+    }
+}
+
+struct Tracked {
+    view: Option<Arc<GitView>>,
+    watch: Option<Watch>,
+    loading: bool,
+    stale: bool,
+    _listener: Task<()>,
+}
+
+#[derive(Default)]
+pub(super) struct Gits {
+    roots: HashMap<PathBuf, Tracked>,
+}
+
+impl Cockpit {
+    pub fn git_of(&self, session: &TaskSession) -> Option<&Arc<GitView>> {
+        self.gits
+            .roots
+            .get(&session.project_root)
+            .filter(|_| !self.left_its_worktree(session))
+            .and_then(|tracked| tracked.view.as_ref())
+    }
+
+    pub fn left_its_worktree(&self, session: &TaskSession) -> bool {
+        session.slot.is_some()
+            && self.state.sessions().iter().any(|other| {
+                other.id != session.id
+                    && other.project_root == session.project_root
+                    && other.created_at > session.created_at
+            })
+    }
+
+    pub(super) fn follow_git(&mut self, changes: &[Change], cx: &mut Context<Self>) {
+        let wanted: HashSet<PathBuf> = self
+            .state
+            .sessions()
+            .iter()
+            .filter(|session| self.shows_git_of(session))
+            .map(|session| session.project_root.clone())
+            .collect();
+        let dropped: Vec<PathBuf> = self
+            .gits
+            .roots
+            .keys()
+            .filter(|root| !wanted.contains(*root))
+            .cloned()
+            .collect();
+        for root in dropped {
+            let watch = self
+                .gits
+                .roots
+                .remove(&root)
+                .and_then(|tracked| tracked.watch);
+            cx.background_spawn(async move { drop(watch) }).detach();
+        }
+        for root in wanted {
+            if !self.gits.roots.contains_key(&root) {
+                self.track(root, cx);
+            }
+        }
+        let touched: HashSet<PathBuf> = changes
+            .iter()
+            .filter_map(|change| match *change {
+                Change::Session(id) => self.state.session(id),
+                _ => None,
+            })
+            .map(|session| session.project_root.clone())
+            .collect();
+        for root in touched {
+            self.publish_git(&root, cx);
+        }
+    }
+
+    fn shows_git_of(&self, session: &TaskSession) -> bool {
+        (session.is_active() || self.selected == Some(session.id))
+            && !self.left_its_worktree(session)
+    }
+
+    fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        let (changed, mut changes) = unbounded_channel::<()>();
+        let folder = root.clone();
+        let opened = cx.background_spawn(async move {
+            if !ade_git::is_repository(&folder) {
+                return None;
+            }
+            let watch = ade_git::watch(&folder, move || {
+                let _ = changed.send(());
+            });
+            Some(watch.map_err(|error| {
+                tracing::warn!(%error, root = %folder.display(), "the folder is not watched for git changes");
+            }))
+        });
+        let watched = root.clone();
+        let listener = cx.spawn(async move |this, cx| {
+            let Some(watch) = opened.await else {
+                return;
+            };
+            let kept = this.update(cx, |this, cx| {
+                if let Some(tracked) = this.gits.roots.get_mut(&watched) {
+                    tracked.watch = watch.ok();
+                }
+                this.refresh_git(&watched, cx);
+            });
+            if kept.is_err() {
+                return;
+            }
+            while changes.recv().await.is_some() {
+                while changes.try_recv().is_ok() {}
+                let alive = this.update(cx, |this, cx| this.refresh_git(&watched, cx));
+                if alive.is_err() {
+                    return;
+                }
+            }
+        });
+        self.gits.roots.insert(
+            root,
+            Tracked {
+                view: None,
+                watch: None,
+                loading: false,
+                stale: false,
+                _listener: listener,
+            },
+        );
+    }
+
+    pub fn refresh_git(&mut self, root: &Path, cx: &mut Context<Self>) {
+        let Some(tracked) = self.gits.roots.get_mut(root) else {
+            return;
+        };
+        if tracked.loading {
+            tracked.stale = true;
+            return;
+        }
+        tracked.loading = true;
+        let folder = root.to_owned();
+        let read = cx.background_spawn(async move { GitView::read(&folder) });
+        let root = root.to_owned();
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            this.update(cx, |this, cx| this.git_read(&root, read, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    fn git_read(&mut self, root: &Path, read: Result<GitView, GitError>, cx: &mut Context<Self>) {
+        let Some(tracked) = self.gits.roots.get_mut(root) else {
+            return;
+        };
+        tracked.loading = false;
+        let again = std::mem::take(&mut tracked.stale);
+        match read {
+            Ok(view) => {
+                if tracked.view.as_deref() != Some(&view) {
+                    tracked.view = Some(Arc::new(view));
+                    cx.notify();
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, root = %root.display(), "git status could not be read");
+            }
+        }
+        self.publish_git(root, cx);
+        if again {
+            self.refresh_git(root, cx);
+        }
+    }
+
+    fn publish_git(&mut self, root: &Path, cx: &mut Context<Self>) {
+        let Some(view) = self
+            .gits
+            .roots
+            .get(root)
+            .and_then(|tracked| tracked.view.clone())
+        else {
+            return;
+        };
+        let branch = view.branch_label();
+        let stat = view.stat();
+        let behind: Vec<TaskSession> = self
+            .state
+            .sessions()
+            .iter()
+            .filter(|session| session.project_root == root && self.shows_git_of(session))
+            .filter(|session| {
+                session.branch.as_deref() != Some(branch.as_str()) || session.diff != stat
+            })
+            .map(|session| TaskSession::clone(session))
+            .collect();
+        for mut session in behind {
+            session.branch = Some(branch.clone());
+            session.diff = stat;
+            session.touch();
+            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        }
+    }
+
+    pub(super) fn git_root_of(&self, session: SessionId) -> Option<PathBuf> {
+        let session = self.state.session(session)?;
+        self.git_of(session).map(|_| session.project_root.clone())
+    }
+}

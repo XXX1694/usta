@@ -18,6 +18,21 @@ pub fn counted(count: usize, noun: &str) -> String {
     }
 }
 
+pub fn disk(bytes: u64) -> String {
+    const UNITS: [(u64, &str); 3] = [(1 << 30, "GB"), (1 << 20, "MB"), (1 << 10, "KB")];
+    for (size, unit) in UNITS {
+        if bytes >= size {
+            let tenths = bytes.saturating_mul(10) / size;
+            return if tenths >= 100 {
+                format!("{} {unit}", tenths / 10)
+            } else {
+                format!("{}.{} {unit}", tenths / 10, tenths % 10)
+            };
+        }
+    }
+    format!("{bytes} B")
+}
+
 pub fn split_path(path: &str) -> (&str, &str) {
     match path.rfind('/') {
         Some(at) => path.split_at(at + 1),
@@ -50,5 +65,13 @@ mod tests {
         assert_eq!(split_path("pubspec.yaml"), ("", "pubspec.yaml"));
         assert_eq!(counted(1, "file"), "1 file");
         assert_eq!(counted(4, "file"), "4 files");
+    }
+
+    #[test]
+    fn disk_sizes_are_short() {
+        assert_eq!(disk(512), "512 B");
+        assert_eq!(disk(1_536), "1.5 KB");
+        assert_eq!(disk(340 * 1_048_576), "340 MB");
+        assert_eq!(disk(1_288_490_189), "1.2 GB");
     }
 }

@@ -13,8 +13,8 @@ mod suggest;
 
 pub use approved::{Approvals, Standing, standing};
 pub use config::{
-    CONFIG_FILE, Check, Config, DEFAULT_RETRIES, DEFAULT_TIMEOUT_SECONDS, Gates, RETRY_RANGE, Run,
-    TIMEOUT_RANGE,
+    CONFIG_FILE, Check, Config, DEFAULT_RETRIES, DEFAULT_SLOTS, DEFAULT_TIMEOUT_SECONDS, Gates,
+    RETRY_RANGE, Run, SLOT_RANGE, TIMEOUT_RANGE, Worktrees,
 };
 pub use detect::{Detection, detect, profile};
 pub use error::ProjectError;

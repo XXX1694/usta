@@ -1,7 +1,7 @@
 mod preset;
 mod run;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use ade_core::{SessionId, TaskSession};
@@ -65,6 +65,7 @@ pub enum TerminalsEvent {
 
 pub struct Terminals {
     docks: HashMap<SessionId, Dock>,
+    shared_caches: HashSet<SessionId>,
     next: u64,
     shell: String,
 }
@@ -81,6 +82,7 @@ impl Terminals {
     pub fn with_shell(shell: impl Into<String>) -> Self {
         Self {
             docks: HashMap::new(),
+            shared_caches: HashSet::new(),
             next: 1,
             shell: shell.into(),
         }
@@ -88,6 +90,10 @@ impl Terminals {
 
     pub fn shell(&self) -> &str {
         &self.shell
+    }
+
+    pub fn share_caches(&mut self, session: SessionId) {
+        self.shared_caches.insert(session);
     }
 
     pub fn set_shell(&mut self, shell: impl Into<String>) {
@@ -257,6 +263,7 @@ impl Terminals {
     }
 
     pub fn forget(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.shared_caches.remove(&session);
         if self.docks.remove(&session).is_some() {
             cx.notify();
         }
@@ -324,10 +331,15 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<TerminalView>, Subscription) {
-        let options = SpawnOptions::new(command.clone())
+        let mut options = SpawnOptions::new(command.clone())
             .in_directory(directory)
             .with_env(ade_bridge::SESSION_VARIABLE, session.to_string())
             .with_palette(palette(cx));
+        if let Some(home) = std::env::home_dir().filter(|_| self.shared_caches.contains(&session)) {
+            for (name, value) in ade_git::cache_env(&home) {
+                options = options.with_env(name, value);
+            }
+        }
         let view = cx.new(|cx| TerminalView::new(tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);

@@ -176,6 +176,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     };
     let folders = launch.projects.clone();
     let home = launch.bridge_home();
+    let worktrees = launch.worktrees_home();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         if launch.smoke {
             smoke::arm(window, cx);
@@ -200,6 +201,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         };
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
+            cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
             connect(&cockpit, bridge, stored, home, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);

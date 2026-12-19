@@ -4,6 +4,7 @@ use anyhow::{Context as _, Result, bail};
 
 use crate::storage;
 
+const WORKTREES: &str = "worktrees";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo] [--data <file>] [project folder]...";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -40,6 +41,17 @@ impl Launch {
             return None;
         }
         self.store_path().map(|store| storage::home_of(&store))
+    }
+
+    pub fn worktrees_home(&self) -> Option<PathBuf> {
+        if self.smoke || self.demo {
+            return None;
+        }
+        match &self.data {
+            Some(file) => Some(storage::home_of(file).join(WORKTREES)),
+            None => std::env::var_os("HOME")
+                .map(|home| PathBuf::from(home).join(".ade").join(WORKTREES)),
+        }
     }
 
     pub fn store_path(&self) -> Option<PathBuf> {
@@ -95,6 +107,16 @@ mod tests {
             storage::default_path().map(|store| storage::home_of(&store))
         );
 
+        assert_eq!(
+            own.worktrees_home(),
+            Some(PathBuf::from("/tmp/usta/worktrees"))
+        );
+        assert_eq!(smoke.worktrees_home(), None);
+        assert!(
+            plain
+                .worktrees_home()
+                .is_none_or(|home| home.ends_with(".ade/worktrees"))
+        );
         assert!(parse(&["--data"]).is_err());
         assert!(parse(&["--verbose"]).is_err());
     }

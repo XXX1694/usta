@@ -39,7 +39,7 @@ impl Shell {
         let cockpit = cx.new(|cx| Cockpit::new(subscription, replies, cx));
         let sidebar = cx.new(|cx| Sidebar::new(cockpit.clone(), window, cx));
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
-        let panel = cx.new(|cx| Panel::new(cockpit.clone(), cx));
+        let panel = cx.new(|cx| Panel::new(cockpit.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),

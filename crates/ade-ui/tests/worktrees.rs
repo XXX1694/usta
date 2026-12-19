@@ -1,0 +1,182 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use ade_core::AgentKind;
+use ade_project::{Config, Run};
+use ade_ui::cockpit::{PanelTab, Review};
+use ade_ui::ids;
+use ade_ui::new_session::{NewSessionForm, Place};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{AppContext as _, ParentElement as _, TestAppContext};
+
+use support::repo::{commit_all, write};
+use support::settings::click;
+use support::yard::{branch_of, desk};
+use support::{frame, open, wait_until};
+
+#[gpui_kit::test]
+fn a_session_works_in_its_own_worktree_and_the_merged_one_is_used_again(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+
+    assert!(desk.start("usta/first", cx));
+    let (first, slot) = desk.started(None, cx);
+    assert!(slot.starts_with(desk.pool()), "{}", slot.display());
+    assert!(slot.ends_with("slot-1"));
+    assert_eq!(branch_of(&slot), "usta/first");
+    assert_eq!(branch_of(&desk.repo.root), "main");
+    assert_eq!(
+        std::fs::read_to_string(slot.join("cache/warm.bin")).unwrap(),
+        "warm\n"
+    );
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.state().session(first).unwrap();
+        assert_eq!(session.project_id, Some(desk.project));
+        assert_eq!(session.branch.as_deref(), Some("usta/first"));
+        assert!(!cockpit.can_merge_slot(first));
+    });
+
+    write(&slot, "cache/built.bin", "built\n");
+    write(&slot, "src/app.txt", "app, improved\n");
+    commit_all(&slot, "improve the app");
+    wait_until(cx, "the worktree to be ready to merge", |cx| {
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.can_merge_slot(first))
+    });
+    desk.cockpit.update(cx, |cockpit, cx| {
+        let session = cockpit.state().session(first).unwrap().clone();
+        assert_eq!(
+            cockpit.git_of(&session).unwrap().review(),
+            Review::ReadyToMerge
+        );
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    frame(cx);
+    click(ids::CHANGES_MERGE_SLOT, cx);
+    cx.update(|window, cx| window.press("enter", cx));
+    wait_until(cx, "the merge to land in the project folder", |cx| {
+        frame(cx);
+        desk.repo.read("src/app.txt") == "app, improved\n"
+    });
+    wait_until(cx, "the merge to be reported", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .git_note(first)
+                .is_some_and(|note| !note.failed && note.text.starts_with("Merged into main"))
+        })
+    });
+
+    desk.finish(first, cx);
+    assert!(desk.start("usta/second", cx));
+    let (second, again) = desk.started(Some(first), cx);
+    assert_ne!(second, first);
+    assert_eq!(again, slot);
+    assert_eq!(branch_of(&slot), "usta/second");
+    assert_eq!(
+        std::fs::read_to_string(slot.join("cache/built.bin")).unwrap(),
+        "built\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(slot.join("src/app.txt")).unwrap(),
+        "app, improved\n"
+    );
+    wait_until(cx, "the list of worktrees to be read", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.worktrees(desk.project).is_some_and(|known| {
+                known.slots.len() == 1 && known.slots[0].slot.holder == Some(second.to_string())
+            })
+        })
+    });
+}
+
+#[gpui_kit::test]
+fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let run = Run {
+        setup: Some("echo warmed > setup.log".to_owned()),
+        ..Run::default()
+    };
+    let config = Config {
+        run: run.clone(),
+        ..Config::default()
+    };
+    config.save(&desk.repo.root).unwrap();
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.refresh_setup(desk.project, cx);
+        cockpit.approve_run(desk.project, run, cx);
+    });
+    frame(cx);
+
+    let form = cx.update(|window, cx| {
+        let cockpit = desk.cockpit.clone();
+        let form = cx.new(|cx| NewSessionForm::new(cockpit, Some(desk.project), window, cx));
+        let shown = form.clone();
+        window.open_dialog(cx, move |dialog, _, _| dialog.child(shown.clone()));
+        form
+    });
+    wait_until(cx, "the project to be known as a repository", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .worktrees(desk.project)
+                .is_some_and(|known| known.repository)
+        })
+    });
+    cx.update(|window, _| {
+        assert!(window.find(ids::NEW_SESSION_PLACE).visible());
+        assert!(window.try_find(ids::NEW_SESSION_BRANCH).is_none());
+        assert!(window.try_find(ids::NEW_SESSION_SETUP).is_none());
+    });
+    form.read_with(cx, |form, cx| assert_eq!(form.place(cx), Place::Folder));
+
+    cx.update(|window, cx| {
+        form.update(cx, |form, cx| {
+            form.set_agent(AgentKind::Shell, cx);
+            form.set_place(Place::Worktree, cx);
+            form.set_branch("not a branch", window, cx);
+        });
+    });
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::NEW_SESSION_BRANCH).visible());
+        assert!(window.find(ids::NEW_SESSION_SETUP).visible());
+    });
+    click(ids::NEW_SESSION_START, cx);
+    wait_until(cx, "the refusal to be explained", |cx| {
+        desk.problem(cx).is_some()
+    });
+    assert!(
+        desk.problem(cx)
+            .unwrap()
+            .contains("cannot be used as a branch name"),
+        "{:?}",
+        desk.problem(cx)
+    );
+    cx.update(|window, _| {
+        assert!(window.find(ids::NEW_SESSION_PROBLEM).visible());
+        assert!(window.find(ids::NEW_SESSION_FORM).visible());
+    });
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        assert!(cockpit.state().sessions().is_empty())
+    });
+
+    cx.update(|window, cx| {
+        form.update(cx, |form, cx| form.set_branch("usta/dialog", window, cx));
+    });
+    click(ids::NEW_SESSION_SETUP, cx);
+    click(ids::NEW_SESSION_START, cx);
+    let (_, slot) = desk.started(None, cx);
+    assert_eq!(branch_of(&slot), "usta/dialog");
+    assert_eq!(desk.problem(cx), None);
+    wait_until(cx, "the setup command to run in the worktree", |_| {
+        slot.join("setup.log").exists()
+    });
+    assert!(!desk.repo.root.join("setup.log").exists());
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::NEW_SESSION_FORM).is_none()));
+    assert!(desk.home.path().exists());
+}

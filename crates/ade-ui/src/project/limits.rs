@@ -20,7 +20,7 @@ fn minutes(seconds: u64) -> String {
     }
 }
 
-fn choice<T: Copy + PartialEq + 'static>(
+pub(super) fn choice<T: Copy + PartialEq + 'static>(
     id: &'static str,
     label: String,
     choices: Vec<(T, String)>,

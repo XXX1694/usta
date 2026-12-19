@@ -23,17 +23,22 @@ pub struct Panel {
     viewed: HashSet<(SessionId, String)>,
     outputs: Outputs,
     watched: Option<(EntityId, Subscription)>,
+    review: changes::ReviewState,
     _subscriptions: [Subscription; 3],
 }
 
 impl Panel {
-    pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
-        let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+    pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
+            this.keep_message_per_session(window, cx);
+            cx.notify();
+        });
         let terminals = cockpit.read(cx).terminals().clone();
         let docks = cx.observe(&terminals, |_, _, cx| cx.notify());
         let removals = cx.subscribe(&cockpit, |this: &mut Self, _, change: &Change, _| {
             if let Change::SessionRemoved(removed) = *change {
                 this.viewed.retain(|(session, _)| *session != removed);
+                this.review.forget(removed);
             }
         });
         Self {
@@ -41,6 +46,7 @@ impl Panel {
             viewed: HashSet::new(),
             outputs: Outputs::default(),
             watched: None,
+            review: changes::ReviewState::new(window, cx),
             _subscriptions: [observer, removals, docks],
         }
     }
@@ -96,6 +102,9 @@ impl Render for Panel {
         self.outputs
             .refresh(session.id, view.state().timeline(session.id));
         let files = Rc::clone(&self.outputs.files);
+        let changed = view
+            .git_of(&session)
+            .map_or(files.len(), |git| git.files.len());
         let steps = Rc::clone(&self.outputs.steps);
         let checks = Rc::clone(&self.outputs.checks);
         let tabs = self.cockpit.clone();
@@ -125,9 +134,8 @@ impl Render for Panel {
                                 }
                             })
                             .children(PanelTab::ALL.iter().map(|tab| {
-                                let count = files.len();
-                                if *tab == PanelTab::Changes && count > 0 {
-                                    Tab::new().label(format!("{} {count}", tab.label()))
+                                if *tab == PanelTab::Changes && changed > 0 {
+                                    Tab::new().label(format!("{} {changed}", tab.label()))
                                 } else {
                                     Tab::new().label(tab.label())
                                 }

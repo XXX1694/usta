@@ -1,0 +1,225 @@
+use ade_core::{SessionId, TaskSession};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
+
+use super::file::file_section;
+use crate::cockpit::{GitNote, GitView, Review};
+use crate::format::counted;
+use crate::ids;
+use crate::panel::Panel;
+use crate::widgets::{diff_stat, dot, mono, quiet};
+
+const CLEAN: &str = "No uncommitted changes.";
+const NO_REMOTE_BRANCH: &str = "Switch to a branch of your own to open a pull request";
+const ON_BASE: &str = "This is the base branch: a pull request needs a branch of its own";
+const PUSHES: &str = "Push this branch and open a pull request";
+
+pub(super) fn review(
+    panel: &Panel,
+    session: &TaskSession,
+    view: &GitView,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let cockpit = panel.cockpit.read(cx);
+    let busy = cockpit.git_busy(session.id);
+    let note = cockpit.git_note(session.id).cloned();
+    let body = if view.files.is_empty() {
+        quiet(CLEAN, cx).into_any_element()
+    } else {
+        v_flex()
+            .id(ids::CHANGES_SCROLL)
+            .size_full()
+            .children(
+                view.files
+                    .iter()
+                    .map(|file| file_section(panel, session.id, file, busy, cx)),
+            )
+            .overflow_y_scrollbar()
+            .into_any_element()
+    };
+    v_flex()
+        .size_full()
+        .child(header(panel, view, cx))
+        .children(note.map(|note| note_line(session.id, note, cx)))
+        .child(div().flex_1().min_h_0().child(body))
+        .child(footer(panel, session, view, busy, cx))
+        .into_any_element()
+}
+
+fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElement {
+    let theme = cx.theme();
+    let stat = view.stat();
+    let review = view.review();
+    let split = panel.shows_split();
+    let tone = match review {
+        Review::Conflicts => theme.danger,
+        Review::ReadyToMerge => theme.success,
+        Review::Uncommitted | Review::Clean => theme.muted_foreground,
+    };
+    h_flex()
+        .flex_none()
+        .h_10()
+        .px_3()
+        .gap_3()
+        .when(!view.files.is_empty(), |row| {
+            row.child(diff_stat(stat.added, stat.removed, true, cx))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(counted(view.files.len(), "file"))),
+                )
+        })
+        .child(
+            div()
+                .id(ids::CHANGES_BRANCH)
+                .flex_1()
+                .min_w_0()
+                .child(
+                    mono(view.branch_label(), cx)
+                        .truncate()
+                        .text_color(theme.muted_foreground),
+                )
+                .test_support(),
+        )
+        .child(
+            Button::new(ids::CHANGES_VIEW)
+                .ghost()
+                .xsmall()
+                .icon(if split {
+                    IconName::Rows2
+                } else {
+                    IconName::Columns2
+                })
+                .tooltip(if split {
+                    "Show one column"
+                } else {
+                    "Show old and new side by side"
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.set_split(!split, cx))),
+        )
+        .child(
+            h_flex()
+                .id(ids::CHANGES_REVIEW)
+                .flex_none()
+                .gap_1p5()
+                .text_sm()
+                .child(dot(tone))
+                .child(review.label())
+                .test_support(),
+        )
+}
+
+fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl IntoElement {
+    let theme = cx.theme();
+    let tone = if note.failed {
+        theme.danger
+    } else {
+        theme.muted_foreground
+    };
+    h_flex()
+        .id(ids::CHANGES_NOTE)
+        .flex_none()
+        .items_start()
+        .px_3()
+        .py_2()
+        .gap_2()
+        .border_t_1()
+        .border_color(theme.border)
+        .text_sm()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_color(tone)
+                .child(SharedString::from(note.text)),
+        )
+        .child(
+            Button::new(ids::CHANGES_NOTE_CLOSE)
+                .ghost()
+                .xsmall()
+                .icon(IconName::X)
+                .tooltip("Dismiss")
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.cockpit
+                        .update(cx, |cockpit, cx| cockpit.dismiss_git_note(session, cx));
+                })),
+        )
+        .test_support()
+}
+
+fn footer(
+    panel: &Panel,
+    session: &TaskSession,
+    view: &GitView,
+    busy: bool,
+    cx: &Context<Panel>,
+) -> impl IntoElement {
+    let theme = cx.theme();
+    let id = session.id;
+    let written = !panel.review.message.read(cx).value().trim().is_empty();
+    let branch = view.snapshot.branch.clone();
+    let pr_hint = match &branch {
+        None => NO_REMOTE_BRANCH,
+        Some(_) if view.on_base() => ON_BASE,
+        Some(_) => PUSHES,
+    };
+    let can_open = branch.is_some() && !view.on_base() && !busy;
+    let merging = panel.cockpit.read(cx).can_merge_slot(id);
+    let base = view.base.clone().unwrap_or_default();
+    let merge_title = format!("Merge {} into {base}?", view.branch_label());
+    let merge = Button::new(ids::CHANGES_MERGE_SLOT)
+        .outline()
+        .small()
+        .label("Merge")
+        .tooltip(format!("Merge this worktree into {base}"))
+        .disabled(busy || !merging)
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.confirm_merge(id, merge_title.clone(), window, cx);
+        }));
+    let open_pr = Button::new(ids::CHANGES_OPEN_PR)
+        .outline()
+        .small()
+        .label("Open PR")
+        .tooltip(pr_hint)
+        .disabled(!can_open)
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if let Some(branch) = branch.clone() {
+                this.confirm_open_pr(id, branch, window, cx);
+            }
+        }));
+    let commit = Button::new(ids::CHANGES_COMMIT)
+        .primary()
+        .small()
+        .label("Commit")
+        .disabled(busy || view.files.is_empty() || !written)
+        .on_click(cx.listener(move |this, _, window, cx| this.commit(id, window, cx)));
+    v_flex()
+        .flex_none()
+        .px_3()
+        .py_2()
+        .gap_2()
+        .border_t_1()
+        .border_color(theme.border)
+        .child(
+            div()
+                .id(ids::CHANGES_MESSAGE)
+                .w_full()
+                .child(Input::new(&panel.review.message).small())
+                .test_support(),
+        )
+        .child(
+            h_flex()
+                .justify_end()
+                .gap_2()
+                .when(session.slot.is_some(), |row| row.child(merge))
+                .child(open_pr)
+                .child(commit),
+        )
+}

@@ -49,6 +49,24 @@ impl Pool {
         })
     }
 
+    pub fn find(repo: &Path, home_root: &Path, max_slots: u8) -> Result<Option<Pool>, GitError> {
+        let main = repo::open(repo)?.main_repo()?;
+        let root = repo::root(&main)?;
+        let Ok(home_root) = home_root.canonicalize() else {
+            return Ok(None);
+        };
+        let home = home_root.join(project_key(&root));
+        if !home.is_dir() {
+            return Ok(None);
+        }
+        Ok(Some(Pool {
+            common: repo::common_dir(&main)?,
+            repo: root,
+            home: home.canonicalize()?,
+            max_slots: max_slots.clamp(FEWEST_SLOTS, MOST_SLOTS),
+        }))
+    }
+
     pub fn home(&self) -> &Path {
         &self.home
     }
@@ -92,6 +110,28 @@ impl Pool {
             return Err(GitError::PoolFull);
         };
         self.create(index, branch, base, seed)?;
+        self.lease_out(index, holder, branch, base)
+    }
+
+    pub fn reacquire(
+        &self,
+        index: u8,
+        holder: &str,
+        branch: &str,
+        base: &str,
+    ) -> Result<Slot, GitError> {
+        let _guard = self.lock()?;
+        let branch = self.checked_branch(branch)?;
+        let base = repo::revision(base)?;
+        let path = self.existing(index)?;
+        let lease = lease::read(&self.lease_path(index))?;
+        if lease.is_some_and(|lease| lease.holder == holder) {
+            return self.describe(index, Some(base));
+        }
+        if !self.can_recycle(index, &path, base)? {
+            return Err(GitError::SlotTaken(index));
+        }
+        recycle::recycle(self, &path, branch, base)?;
         self.lease_out(index, holder, branch, base)
     }
 

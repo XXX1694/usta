@@ -13,6 +13,8 @@ pub const DEFAULT_RETRIES: u32 = 3;
 pub const DEFAULT_TIMEOUT_SECONDS: u64 = 600;
 pub const RETRY_RANGE: std::ops::RangeInclusive<u32> = 0..=10;
 pub const TIMEOUT_RANGE: std::ops::RangeInclusive<u64> = 10..=3_000;
+pub const DEFAULT_SLOTS: u8 = 2;
+pub const SLOT_RANGE: std::ops::RangeInclusive<u8> = 1..=4;
 const MAX_CHECKS: usize = 12;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -21,8 +23,46 @@ pub struct Config {
     pub run: Run,
     #[serde(default, skip_serializing_if = "Gates::is_untouched")]
     pub gates: Gates,
+    #[serde(default, skip_serializing_if = "Worktrees::is_untouched")]
+    pub worktrees: Worktrees,
     #[serde(flatten)]
     pub other: toml::Table,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Worktrees {
+    #[serde(default = "default_slots")]
+    pub slots: u8,
+}
+
+impl Default for Worktrees {
+    fn default() -> Self {
+        Self {
+            slots: DEFAULT_SLOTS,
+        }
+    }
+}
+
+impl Worktrees {
+    pub fn is_untouched(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if SLOT_RANGE.contains(&self.slots) {
+            Ok(())
+        } else {
+            Err(format!(
+                "worktrees.slots must be between {} and {}",
+                SLOT_RANGE.start(),
+                SLOT_RANGE.end()
+            ))
+        }
+    }
+}
+
+fn default_slots() -> u8 {
+    DEFAULT_SLOTS
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -168,12 +208,14 @@ impl Config {
     pub fn parse(text: &str) -> Result<Self, String> {
         let config: Config = toml::from_str(text).map_err(|error| error.message().to_owned())?;
         config.run.validate()?;
+        config.worktrees.validate()?;
         config.gates.validate()?;
         Ok(config)
     }
 
     pub fn to_text(&self) -> Result<String, String> {
         self.run.validate()?;
+        self.worktrees.validate()?;
         self.gates.validate()?;
         toml::to_string_pretty(self).map_err(|error| error.to_string())
     }

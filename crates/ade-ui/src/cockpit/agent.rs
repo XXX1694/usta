@@ -108,7 +108,9 @@ impl Cockpit {
 
     pub fn can_resume(&self, id: SessionId, cx: &App) -> bool {
         self.state.session(id).is_some_and(|session| {
-            session.agent == AgentKind::Claude && session.agent_session.is_some()
+            session.agent == AgentKind::Claude
+                && session.agent_session.is_some()
+                && !self.left_its_worktree(session)
         }) && self.terminals.read(cx).running_agent(id, cx).is_none()
     }
 
@@ -121,6 +123,23 @@ impl Cockpit {
         if !self.can_resume(id, cx) {
             return false;
         }
+        let in_slot = self
+            .state
+            .session(id)
+            .is_some_and(|session| session.slot.is_some());
+        if in_slot {
+            self.resume_in_slot(id, window, cx)
+        } else {
+            self.resume_now(id, window, cx)
+        }
+    }
+
+    pub(super) fn resume_now(
+        &mut self,
+        id: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(mut session) = self
             .state
             .session(id)
@@ -133,6 +152,9 @@ impl Cockpit {
         };
         self.open_session(id, cx);
         let started = self.terminals.update(cx, |terminals, cx| {
+            if session.slot.is_some() {
+                terminals.share_caches(id);
+            }
             terminals.resume_agent(&session, &conversation, window, cx)
         });
         if started.is_none() {

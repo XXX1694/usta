@@ -21,6 +21,7 @@ driver = ["gpui-kit/driver"]
 [dependencies]
 ade-bridge.workspace = true
 ade-core.workspace = true
+ade-git.workspace = true
 ade-project.workspace = true
 ade-terminal.workspace = true
 anyhow.workspace = true

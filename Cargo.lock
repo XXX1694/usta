@@ -245,6 +245,7 @@ version = "0.1.0"
 dependencies = [
  "ade-bridge",
  "ade-core",
+ "ade-git",
  "ade-project",
  "ade-terminal",
  "anyhow",

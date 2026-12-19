@@ -171,9 +171,9 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     let project = cockpit.update(cx, |cockpit, cx| {
         cockpit.register_project(Project::new("harbor_app", folder.path()), cx)
     });
-    let form = cx.update(|_, cx| {
+    let form = cx.update(|window, cx| {
         let cockpit = cockpit.clone();
-        cx.new(|cx| NewSessionForm::new(cockpit, None, cx))
+        cx.new(|cx| NewSessionForm::new(cockpit, None, window, cx))
     });
     form.read_with(cx, |form, _| {
         assert_eq!(form.project(), Some(project));

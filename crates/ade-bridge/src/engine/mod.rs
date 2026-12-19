@@ -170,7 +170,15 @@ impl Live {
         merged.heard_at = ours.heard_at;
         merged.gate_status = ours.gate_status;
         merged.tasks.clone_from(&ours.tasks);
-        merged.diff = ours.diff;
+        if heard.branch.is_none() {
+            merged.diff = ours.diff;
+        } else if !ours.prompt.is_empty() {
+            merged.agent_status = match merged.agent_status {
+                AgentStatus::Idle if merged.diff.files > 0 => AgentStatus::ReadyForReview,
+                AgentStatus::ReadyForReview if merged.diff.files == 0 => AgentStatus::Idle,
+                kept => kept,
+            };
+        }
         merged.context = ours.context.or(heard.context);
         merged.plan = ours.plan.or(heard.plan);
         merged.model = ours.model.clone().or_else(|| heard.model.clone());

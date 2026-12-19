@@ -9,7 +9,7 @@ use gpui_kit::{AppContext as _, Context, Entity, Window};
 use super::{CenterView, Cockpit, PanelTab};
 use crate::terminals::{Terminals, TerminalsEvent};
 
-const NEW_SESSION_TITLE: &str = "New session";
+pub(super) const NEW_SESSION_TITLE: &str = "New session";
 const IN_TERMINAL: &str = "Running in the Terminal tab";
 const EXITED: &str = "The agent exited";
 const STOPPED: &str = "The agent was stopped by a signal";
@@ -110,14 +110,26 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> Option<SessionId> {
         let project = Arc::clone(self.state.project(project)?);
-        let mut session = TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone())
+        let session = TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone())
             .with_project(project.id)
             .with_agent(agent)
             .with_permission_mode(mode);
+        Some(self.launch(session, window, cx))
+    }
+
+    pub(super) fn launch(
+        &mut self,
+        mut session: TaskSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> SessionId {
         session.activity = Some(IN_TERMINAL.to_owned());
         let id = session.id;
         self.loaded.insert(id);
         self.terminals.update(cx, |terminals, cx| {
+            if session.slot.is_some() {
+                terminals.share_caches(id);
+            }
             terminals.open_agent(&session, window, cx);
         });
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
@@ -125,8 +137,9 @@ impl Cockpit {
         self.view = CenterView::Session;
         self.panel_tab = PanelTab::Terminal;
         self.panel_collapsed = false;
+        self.follow_git(&[], cx);
         cx.notify();
-        Some(id)
+        id
     }
 
     pub fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
