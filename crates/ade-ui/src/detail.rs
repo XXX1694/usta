@@ -62,6 +62,7 @@ pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
             platform,
             action,
             detail,
+            ..
         } => {
             lines.push(quiet(&format!("{platform} · {action}")));
             lines.extend(plain(detail));

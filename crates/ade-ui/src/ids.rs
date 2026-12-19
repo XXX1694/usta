@@ -102,11 +102,18 @@ pub fn timeline_row(id: EventId) -> ElementId {
 pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
 }
+
+pub fn qa_capture(id: EventId) -> ElementId {
+    scoped("qa-capture", id.to_string())
+}
 pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
 pub const PREVIEW_RUN: &str = "preview-run";
 pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";
+pub const PREVIEW_FRAME: &str = "preview-frame";
+pub const PREVIEW_MISSING: &str = "preview-missing";
+pub const QA_RESULT: &str = "qa-result";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
 pub const PROJECT_TABS: &str = "project-tabs";

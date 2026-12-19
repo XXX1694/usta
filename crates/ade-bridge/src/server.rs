@@ -19,6 +19,7 @@ use crate::engine::Step;
 use crate::event::HookEvent;
 use crate::forwarder::SESSION_HEADER;
 use crate::status::StatusLine;
+use crate::tools::Tools;
 
 const ASK_PATIENCE: Duration = Duration::from_secs(3_600);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -57,11 +58,13 @@ struct Shared {
     token: Arc<str>,
     incoming: mpsc::UnboundedSender<Incoming>,
     asks: Arc<AtomicU64>,
+    tools: Option<Arc<dyn Tools>>,
 }
 
 pub(crate) async fn serve(
     token: &str,
     incoming: mpsc::UnboundedSender<Incoming>,
+    tools: Option<Arc<dyn Tools>>,
 ) -> std::io::Result<(u16, JoinHandle<()>)> {
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;
     let port = listener.local_addr()?.port();
@@ -69,12 +72,14 @@ pub(crate) async fn serve(
         token: Arc::from(token),
         incoming,
         asks: Arc::new(AtomicU64::new(1)),
+        tools,
     };
     let router = Router::new()
         .route("/notify/{event}", post(notify))
         .route("/ask/{event}", post(ask))
         .route("/status/", post(status))
         .route("/status", post(status))
+        .route("/call/{tool}", post(call))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(shared);
     let task = tokio::spawn(async move {
@@ -218,4 +223,33 @@ async fn status(State(shared): State<Shared>, headers: HeaderMap, body: Bytes) -
         Ok(Ok(line)) => line.into_response(),
         _ => fallback.into_response(),
     }
+}
+
+async fn call(
+    State(shared): State<Shared>,
+    Path(tool): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let session = match admitted(&shared, &headers) {
+        Ok(session) => session,
+        Err(status) => return status.into_response(),
+    };
+    let Some(tools) = shared.tools.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let arguments = if body.is_empty() {
+        Value::Object(serde_json::Map::new())
+    } else {
+        match serde_json::from_slice(&body) {
+            Ok(arguments) => arguments,
+            Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+        }
+    };
+    let answer = tools.call(session, tool, arguments).await;
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        answer.to_string(),
+    )
+        .into_response()
 }

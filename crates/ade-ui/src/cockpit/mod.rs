@@ -1,5 +1,6 @@
 mod agent;
 mod commands;
+mod devices;
 mod git;
 mod groups;
 mod history;
@@ -22,6 +23,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use commands::Availability;
+pub use devices::surface_of;
 pub use git::{GitView, Review};
 pub use groups::{GroupKey, SidebarGroup, sidebar_groups};
 pub use link::{Link, SendBlock};
@@ -88,6 +90,7 @@ pub struct Cockpit {
     gits: git::Gits,
     reviews: review::Reviews,
     slots: slots::Slots,
+    devices: devices::Devices,
     _pump: Option<Task<()>>,
     _probe: Option<Task<()>>,
     _terminal_events: Subscription,
@@ -129,6 +132,7 @@ impl Cockpit {
             gits: git::Gits::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
+            devices: devices::Devices::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _probe: None,
             _terminal_events: terminal_events,
@@ -197,9 +201,11 @@ impl Cockpit {
 
     pub fn active_surface(&self) -> Option<Surface> {
         let project = self.selected_project()?;
+        let device = self.selected.and_then(|id| self.device_surface(id));
         self.surface
-            .filter(|surface| project.has_surface(*surface))
+            .filter(|surface| project.has_surface(*surface) || device == Some(*surface))
             .or_else(|| project.surfaces.first().copied())
+            .or(device)
     }
 
     pub fn skipped_events(&self) -> u64 {
@@ -242,9 +248,11 @@ impl Cockpit {
                 }
                 self.terminals
                     .update(cx, |terminals, cx| terminals.forget(id, cx));
+                self.release_device(id, cx);
             }
             cx.emit(*change);
         }
+        self.follow_devices(&batch);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
         }

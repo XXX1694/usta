@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tip calculator</title>
+<style>
+body { font: 16px system-ui; margin: 40px; max-width: 420px; }
+label { display: block; margin-top: 16px; }
+input, select, button { font: inherit; padding: 6px 10px; margin-top: 4px; }
+#total { margin-top: 24px; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Tip calculator</h1>
+<form id="calc">
+  <label for="bill">Bill amount</label>
+  <input id="bill" name="bill" inputmode="decimal" placeholder="0.00">
+  <label for="tip">Tip</label>
+  <select id="tip" name="tip">
+    <option value="10">10%</option>
+    <option value="15" selected>15%</option>
+    <option value="20">20%</option>
+  </select>
+  <label><input type="checkbox" id="round"> Round up</label>
+  <button type="submit">Calculate</button>
+  <button type="button" id="reset">Reset</button>
+</form>
+<p id="total" role="status" aria-live="polite">Enter a bill amount</p>
+<a href="about.html">About this calculator</a>
+<script>
+const form = document.getElementById('calc');
+const total = document.getElementById('total');
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const bill = parseFloat(document.getElementById('bill').value);
+  if (Number.isNaN(bill)) { total.textContent = 'Enter a bill amount'; console.error('bill is not a number'); return; }
+  const tip = parseFloat(document.getElementById('tip').value);
+  let sum = bill * (1 + tip / 100);
+  if (document.getElementById('round').checked) { sum = Math.ceil(sum); }
+  total.textContent = 'Total: ' + sum.toFixed(2);
+});
+document.getElementById('reset').addEventListener('click', () => {
+  form.reset();
+  total.textContent = 'Enter a bill amount';
+});
+</script>
+</body>
+</html>

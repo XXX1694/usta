@@ -22,6 +22,7 @@ fn device(session: SessionId, action: &str) -> TraceEvent {
         platform: "ios".to_owned(),
         action: action.to_owned(),
         detail: String::new(),
+        capture: None,
     })
 }
 

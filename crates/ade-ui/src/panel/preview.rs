@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
@@ -6,9 +7,9 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div, img, px};
 
-use super::{Panel, runtime};
+use super::{Panel, live, runtime};
 use crate::cockpit::RunState;
 use crate::format::counted;
 use crate::ids;
@@ -17,15 +18,12 @@ use crate::widgets::{dot, mono, quiet, row_icon};
 
 const NO_ADDRESS: &str = "Set a preview address in the project settings to open the running app.";
 const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://.";
-const NOT_EMBEDDED: &str = "The embedded web preview is not connected yet.";
-
-fn hint(surface: Surface) -> &'static str {
-    match surface {
-        Surface::IosSim => "The iOS Simulator is not connected yet.",
-        Surface::Android => "The Android emulator is not connected yet.",
-        Surface::Web | Surface::Runtime => "",
-    }
-}
+const NOT_OPENED: &str = "The page appears here when the agent opens it with Usta's device tools.";
+const RUN_BEGAN: &str = "verify_begin";
+const CHECK_PASSED: &str = "check_passed";
+const CHECK_FAILED: &str = "check_failed";
+const CAPTURE_HEIGHT: f32 = 96.;
+const CAPTURE_WIDTH: f32 = 154.;
 
 fn is_web_address(address: &str) -> bool {
     ["http://", "https://"]
@@ -136,7 +134,7 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyElement {
             div()
                 .text_sm()
                 .text_color(theme.muted_foreground)
-                .child(NOT_EMBEDDED),
+                .child(NOT_OPENED),
         )
         .into_any_element()
 }
@@ -149,13 +147,13 @@ pub(super) fn preview(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
-    let Some(project) = view.state().project_of(session) else {
+    if view.state().project_of(session).is_none() {
         return quiet("This session has no project to preview.", cx).into_any_element();
-    };
+    }
     let Some(active) = view.active_surface() else {
         return quiet("This project has nothing to preview.", cx).into_any_element();
     };
-    let surfaces = project.surfaces.clone();
+    let surfaces = view.surfaces_of(session);
     let selected = surfaces
         .iter()
         .position(|surface| *surface == active)
@@ -164,8 +162,10 @@ pub(super) fn preview(
     let choices = surfaces.clone();
     let body = match active {
         Surface::Runtime => runtime::runtime(panel, session, checks, cx),
-        Surface::Web => web(panel, session.id, cx),
-        device => quiet(hint(device), cx).into_any_element(),
+        device => live::screen(panel, session.id, device, cx).unwrap_or_else(|| match device {
+            Surface::Web => web(panel, session.id, cx),
+            _ => live::waiting(device, cx, panel),
+        }),
     };
     v_flex()
         .size_full()
@@ -198,9 +198,53 @@ pub(super) fn preview(
         .into_any_element()
 }
 
+fn step_of(step: &TraceEvent) -> (&str, &str, Option<&str>) {
+    match &step.payload {
+        TracePayload::Device {
+            action,
+            detail,
+            capture,
+            ..
+        } => (action, detail, capture.as_deref()),
+        _ => (&step.summary, "", None),
+    }
+}
+
+fn run_result(steps: &[Arc<TraceEvent>]) -> Option<(usize, usize)> {
+    let began = steps
+        .iter()
+        .rposition(|step| step_of(step).0 == RUN_BEGAN)?;
+    let counted = |wanted: &str| {
+        steps[began..]
+            .iter()
+            .filter(|step| step_of(step).0 == wanted)
+            .count()
+    };
+    Some((counted(CHECK_PASSED), counted(CHECK_FAILED)))
+}
+
 fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     let theme = cx.theme();
     let hidden = steps.len().saturating_sub(layout::QA_STEPS);
+    let quiet_label = |text: String| {
+        div()
+            .text_sm()
+            .text_color(theme.muted_foreground)
+            .child(SharedString::from(text))
+    };
+    let result = run_result(steps).map(|(passed, failed)| {
+        let tone = if failed > 0 {
+            theme.danger
+        } else {
+            theme.success
+        };
+        h_flex()
+            .id(ids::QA_RESULT)
+            .gap_2()
+            .child(dot(tone))
+            .child(quiet_label(format!("{passed} passed · {failed} failed")))
+            .test_support()
+    });
     v_flex()
         .id(ids::QA_CARD)
         .flex_none()
@@ -215,33 +259,50 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
                 .gap_2()
                 .pb_1()
                 .child(div().font_medium().child("QA verification"))
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(counted(steps.len(), "step"))),
-                ),
+                .child(quiet_label(counted(steps.len(), "step")))
+                .child(div().flex_1())
+                .children(result),
         )
         .children(steps.iter().skip(hidden).map(|step| {
-            let (action, detail) = match &step.payload {
-                TracePayload::Device { action, detail, .. } => {
-                    (action.replace('_', " "), detail.clone())
-                }
-                _ => (step.summary.clone(), String::new()),
+            let (action, detail, capture) = step_of(step);
+            let mark = match action {
+                CHECK_FAILED => dot(theme.danger).mx_1().into_any_element(),
+                CHECK_PASSED => dot(theme.success).mx_1().into_any_element(),
+                _ => row_icon(IconName::Check)
+                    .text_color(theme.muted_foreground)
+                    .into_any_element(),
             };
-            h_flex()
+            let row = h_flex()
                 .h_7()
                 .gap_2()
-                .child(row_icon(IconName::Check).text_color(theme.muted_foreground))
-                .child(div().flex_none().child(SharedString::from(action)))
+                .child(mark)
+                .child(
+                    div()
+                        .flex_none()
+                        .child(SharedString::from(action.replace('_', " "))),
+                )
                 .child(
                     div()
                         .min_w_0()
                         .truncate()
                         .text_sm()
                         .text_color(theme.muted_foreground)
-                        .child(SharedString::from(detail)),
-                )
+                        .child(SharedString::from(detail.replace('_', " "))),
+                );
+            v_flex().child(row).children(capture.map(|capture| {
+                div()
+                    .id(ids::qa_capture(step.id))
+                    .ml_6()
+                    .mb_1()
+                    .w(px(CAPTURE_WIDTH))
+                    .h(px(CAPTURE_HEIGHT))
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme.border)
+                    .overflow_hidden()
+                    .child(img(PathBuf::from(capture)).size_full())
+                    .test_support()
+            }))
         }))
         .test_support()
         .into_any_element()

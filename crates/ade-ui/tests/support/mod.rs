@@ -1,5 +1,6 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
+pub mod device;
 pub mod repo;
 pub mod settings;
 pub mod yard;

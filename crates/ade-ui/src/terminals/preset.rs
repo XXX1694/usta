@@ -1,4 +1,6 @@
-use ade_core::{AgentKind, PermissionMode};
+use std::path::PathBuf;
+
+use ade_core::{AgentKind, PermissionMode, SessionId, TaskSession};
 use ade_terminal::Command;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -60,11 +62,28 @@ pub fn agent_program(agent: AgentKind) -> Option<&'static str> {
     }
 }
 
-pub fn agent_command(shell: &str, agent: AgentKind, mode: PermissionMode) -> Command {
-    match agent {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToolServer {
+    pub program: PathBuf,
+    pub home: PathBuf,
+}
+
+impl ToolServer {
+    fn flag(&self, session: SessionId) -> String {
+        let config = ade_mcp::registration(&self.program, &self.home, &session.to_string());
+        format!(" --mcp-config {}", ade_bridge::quote(&config))
+    }
+}
+
+pub fn agent_command(shell: &str, session: &TaskSession, tools: Option<&ToolServer>) -> Command {
+    match session.agent {
         AgentKind::Shell => Command::login_shell(shell),
         AgentKind::Codex => Command::in_login_shell(shell, "exec codex"),
-        AgentKind::Claude => Command::in_login_shell(shell, claude_line(mode)),
+        AgentKind::Claude => {
+            let mut line = claude_line(session.permission_mode);
+            line.extend(tools.map(|tools| tools.flag(session.id)));
+            Command::in_login_shell(shell, line)
+        }
     }
 }
 
@@ -78,12 +97,18 @@ fn claude_line(mode: PermissionMode) -> String {
     format!("exec claude --permission-mode {flag}")
 }
 
-pub fn resume_command(shell: &str, mode: PermissionMode, conversation: &str) -> Option<Command> {
+pub fn resume_command(
+    shell: &str,
+    session: &TaskSession,
+    conversation: &str,
+    tools: Option<&ToolServer>,
+) -> Option<Command> {
     is_conversation_id(conversation).then(|| {
-        Command::in_login_shell(
-            shell,
-            format!("{} --resume {conversation}", claude_line(mode)),
-        )
+        let mut line = claude_line(session.permission_mode);
+        line.push_str(" --resume ");
+        line.push_str(conversation);
+        line.extend(tools.map(|tools| tools.flag(session.id)));
+        Command::in_login_shell(shell, line)
     })
 }
 
@@ -98,48 +123,90 @@ fn is_conversation_id(text: &str) -> bool {
 mod tests {
     use super::*;
 
+    fn session(agent: AgentKind, mode: PermissionMode) -> TaskSession {
+        let mut session = TaskSession::new("Fix the cart", "", "/work/shop");
+        session.agent = agent;
+        session.permission_mode = mode;
+        session
+    }
+
+    fn claude(mode: PermissionMode) -> TaskSession {
+        session(AgentKind::Claude, mode)
+    }
+
     #[test]
     fn a_conversation_is_resumed_by_its_id_and_nothing_else() {
         let id = "6020c294-1a2b-4c3d-8e9f-001122334455";
-        let resumed = resume_command("/bin/zsh", PermissionMode::Default, id).unwrap();
+        let asking = claude(PermissionMode::Default);
+        let resumed = resume_command("/bin/zsh", &asking, id, None).unwrap();
         assert_eq!(
             resumed.display(),
             format!("/bin/zsh -l -i -c 'exec claude --permission-mode default --resume {id}'")
         );
-        let planning = resume_command("/bin/zsh", PermissionMode::Plan, id).unwrap();
+        let planning = resume_command("/bin/zsh", &claude(PermissionMode::Plan), id, None).unwrap();
         assert!(
             planning
                 .display()
                 .ends_with(&format!("--permission-mode plan --resume {id}'"))
         );
         assert_eq!(
-            resume_command("/bin/zsh", PermissionMode::Default, "x; rm -rf ~"),
+            resume_command("/bin/zsh", &asking, "x; rm -rf ~", None),
             None
         );
-        assert_eq!(
-            resume_command("/bin/zsh", PermissionMode::Default, ""),
-            None
-        );
+        assert_eq!(resume_command("/bin/zsh", &asking, "", None), None);
     }
 
     #[test]
     fn an_agent_starts_through_the_login_shell_with_its_permission_mode() {
-        let claude = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::Default);
+        let started = |agent, mode| agent_command("/bin/zsh", &session(agent, mode), None);
         assert_eq!(
-            claude.display(),
+            started(AgentKind::Claude, PermissionMode::Default).display(),
             "/bin/zsh -l -i -c 'exec claude --permission-mode default'"
         );
-        let planning = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::Plan);
         assert_eq!(
-            planning.display(),
+            started(AgentKind::Claude, PermissionMode::Plan).display(),
             "/bin/zsh -l -i -c 'exec claude --permission-mode plan'"
         );
-        let edits = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::AcceptEdits);
+        let edits = started(AgentKind::Claude, PermissionMode::AcceptEdits);
         assert!(edits.display().ends_with("--permission-mode acceptEdits'"));
-        let codex = agent_command("/bin/zsh", AgentKind::Codex, PermissionMode::Auto);
+        let codex = started(AgentKind::Codex, PermissionMode::Auto);
         assert_eq!(codex.display(), "/bin/zsh -l -i -c 'exec codex'");
-        let shell = agent_command("/bin/zsh", AgentKind::Shell, PermissionMode::Plan);
+        let shell = started(AgentKind::Shell, PermissionMode::Plan);
         assert_eq!(shell.display(), "/bin/zsh -l");
+    }
+
+    #[test]
+    fn claude_code_is_given_the_tool_server_of_its_own_session() {
+        let tools = ToolServer {
+            program: PathBuf::from("/opt/usta/ade-ui"),
+            home: PathBuf::from("/data/o'neil"),
+        };
+        let asking = claude(PermissionMode::Default);
+        let id = "6020c294-1a2b-4c3d-8e9f-001122334455";
+
+        let started = agent_command("/bin/zsh", &asking, Some(&tools));
+        let resumed = resume_command("/bin/zsh", &asking, id, Some(&tools)).unwrap();
+
+        let line = &started.args[3];
+        let config = ade_mcp::registration(&tools.program, &tools.home, &asking.id.to_string());
+        assert!(config.contains(&format!("\"--session\",\"{}\"", asking.id)));
+        assert!(config.contains("\"command\":\"/opt/usta/ade-ui\""));
+        assert_eq!(
+            *line,
+            format!(
+                "exec claude --permission-mode default --mcp-config '{}'",
+                config.replace('\'', "'\\''")
+            )
+        );
+        assert!(line.contains("/data/o'\\''neil"));
+        assert!(resumed.args[3].starts_with(&format!(
+            "exec claude --permission-mode default --resume {id} --mcp-config '"
+        )));
+        let codex = session(AgentKind::Codex, PermissionMode::Default);
+        assert_eq!(
+            agent_command("/bin/zsh", &codex, Some(&tools)).args[3],
+            "exec codex"
+        );
     }
 
     #[test]

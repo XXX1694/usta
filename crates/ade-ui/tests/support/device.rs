@@ -1,0 +1,109 @@
+use std::io::Cursor;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use ade_devices::{Device, DeviceError, Frame, Key, Node, Target};
+use ade_mcp::{Listed, Machine};
+
+#[derive(Clone, Default)]
+pub struct Notes {
+    calls: Arc<Mutex<Vec<String>>>,
+    frames: Arc<AtomicUsize>,
+}
+
+impl Notes {
+    fn note(&self, call: &str) {
+        self.calls.lock().unwrap().push(call.to_owned());
+    }
+
+    pub fn has(&self, call: &str) -> bool {
+        self.calls.lock().unwrap().iter().any(|known| known == call)
+    }
+
+    pub fn frames(&self) -> usize {
+        self.frames.load(Ordering::SeqCst)
+    }
+}
+
+pub fn picture() -> Vec<u8> {
+    let pixels = image::RgbaImage::from_pixel(16, 10, image::Rgba([24, 96, 200, 255]));
+    let mut encoded = Cursor::new(Vec::new());
+    pixels
+        .write_to(&mut encoded, image::ImageFormat::Png)
+        .unwrap();
+    encoded.into_inner()
+}
+
+struct Page {
+    notes: Notes,
+}
+
+impl Device for Page {
+    fn platform(&self) -> &'static str {
+        "web"
+    }
+
+    fn label(&self) -> String {
+        "a page".to_owned()
+    }
+
+    fn open(&mut self, _: &str) -> Result<(), DeviceError> {
+        self.notes.note("open");
+        Ok(())
+    }
+
+    fn tree(&mut self) -> Result<Node, DeviceError> {
+        Ok(Node::new("page"))
+    }
+
+    fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn type_text(&mut self, _: &str, _: Option<&str>) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn key(&mut self, _: Key) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn screenshot(&mut self) -> Result<Frame, DeviceError> {
+        Ok(Frame::png(picture()))
+    }
+
+    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
+        self.notes.frames.fetch_add(1, Ordering::SeqCst);
+        Ok(Some(Frame::png(picture())))
+    }
+
+    fn rest(&mut self) {
+        self.notes.note("rest");
+    }
+
+    fn stop(&mut self) -> Result<(), DeviceError> {
+        self.notes.note("stop");
+        Ok(())
+    }
+}
+
+pub struct OnePage {
+    pub notes: Notes,
+}
+
+impl Machine for OnePage {
+    fn list(&self) -> Vec<Listed> {
+        vec![Listed::ready("web", "a page")]
+    }
+
+    fn start(&self, _: &str) -> Result<Box<dyn Device>, DeviceError> {
+        self.notes.note("start");
+        Ok(Box::new(Page {
+            notes: self.notes.clone(),
+        }))
+    }
+}

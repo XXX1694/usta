@@ -14,18 +14,21 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | Crate | Version | MSRV | Released | Phase | Notes |
 | - | - | - | - | - | - |
 | `gpui-kit` | 1.0.0 | 1.100 (docs) | 2026-12-14 | 1 | The only UI dependency. Default features: `gpui-pre`, `component`, `assets`, `x11`, `web-threads`. Pulls `gpui =0.3.0`. Optional features of interest: `tree-sitter` and per-language `tree-sitter-*`, `test-support`, `driver`, `inspector`, `profiler`, `gpui-fast`. |
-| `gpui-webview` | 1.0.0 | — | 2026-12-14 | 6 | Experimental Wry integration, depends on `gpui-kit ^1.0.0` and `wry ^0.57.3`. Compatible with `gpui-kit` 1.0.0 as long as both use the same backend feature (`gpui-pre` by default; `gpui-fast` must be enabled on both or neither). `wry` becomes a direct dependency of `ade-ui`. |
+| `gpui-webview` | not used | — | 2026-12-14 | — | Considered for the Phase 6 web preview and left out: WKWebView has no CDP (no accessibility snapshot, console or network streams for the agent) and its native child view covers GPUI overlays. The agent's web surface is headless Chrome over a debugging pipe instead (see `docs/PROGRESS.md`, Decisions). |
 | `agent-client-protocol` | 5.9.0 | 1.88 | 2026-12-11 | 3 | Optional: only for the Codex chat view, and for Claude as an explicit opt-in. The default Claude path is the interactive CLI in a PTY plus hooks. Features: `process`, `stdio`. |
 | `agent-client-protocol-tokio` | not used | — | 2026-04-21 | — | See Deviations. |
 | `agent-client-protocol-rmcp` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Features: `rmcp_3`, `unstable_mcp_over_acp`. Requires `rmcp ^3.4.0`. |
 | `agent-client-protocol-polyfill` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Only if the Claude adapter does not advertise MCP-over-ACP. |
-| `rmcp` | 3.16.0 | 1.88 | 2026-12-17 | 6 | Default features include `server` and `macros`. |
+| `rmcp` | =3.16.0 | 1.88 | 2026-12-17 | 6 | In use in `ade-mcp`: a hand-written `ServerHandler` over stdio. `default-features = false`, features `server`, `transport-io` (`client` in dev-dependencies for the in-process tests); the `macros` feature is not needed. Licence Apache-2.0. Pulls `tokio-stream`, `serde_path_to_error`. |
+| `base64` | 0.23.1 | 1.71 | checked 2026-12-20 with `cargo info` | 6 | `ade-devices` (CDP screenshots and screencast frames arrive as base64) and `ade-mcp` (image content of a tool result). Already in the lock file through other crates. MIT OR Apache-2.0. |
+| `image` | =0.25.10 | 1.88 | checked 2026-12-20 with `cargo info` | 6 | `ade-ui` only: decodes a device frame (JPEG or PNG) off the main thread into a GPUI `RenderImage`. Pinned to the version GPUI itself locks, because the frame type crosses that boundary. `default-features = false`, features `jpeg`, `png`. MIT OR Apache-2.0. |
+| `tempfile` | 3.27.0 | 1.63 | checked 2026-12-20 with `cargo info` | 6 | A normal dependency of `ade-devices` since Phase 6 (the throwaway profile folder of the headless browser); a dev-dependency elsewhere since Phase 1. MIT OR Apache-2.0. |
 | `tokio` | 1.54.2 | 1.85 | 2026-12-11 | 1 | Workspace features `macros`, `rt-multi-thread`, `sync`, `time`; `ade-bridge` adds `net`, `io-util`; `ade-project` adds `process`, `io-util` for running the checks. |
 | `serde` | 1.0.230 | 1.71 | 2026-12-08 | 1 | |
 | `serde_json` | 1.0.157 | 1.71 | 2026-12-07 | 1 | Feature `preserve_order` since Phase 3: a project's `.claude/settings.local.json` is rewritten with the user's keys in their original order. |
 | `axum` | 0.8.9 | 1.80 | 2026-04-14 | 3 | The loopback hook endpoint in `ade-bridge`. `default-features = false`, features `http1`, `tokio`; no JSON, form or query extractors. Pulls `hyper` 1.x and `tower`. |
 | `toml` | 1.2.3 | 1.85 | 2026-11-25 | 5 | In use in `ade-project` with default features: `.ade/config.toml` and the approved checks kept in Usta's data folder. `Config` keeps tables it does not know through `#[serde(flatten)]`; comments in the file are not kept when Usta rewrites it. |
-| `libc` | 0.2.191 | 1.65 | checked 2026-12-20 with `cargo info` | 5 | `ade-project` only, unix only: `setsid` for the process that runs a check. Already in the lock file through other crates. |
+| `libc` | 0.2.191 | 1.65 | checked 2026-12-20 with `cargo info` | 5 | Unix only. `ade-project`: `setsid` for the process that runs a check. `ade-devices` since Phase 6: the two pipes handed to the headless browser as descriptors 3 and 4. Already in the lock file through other crates. |
 | `tracing` | 0.1.45 | 1.71 | 2026-12-14 | 1 | |
 | `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | |
 | `rusqlite` | 0.44.0 | 1.89 | 2026-12-10 | 1 | Feature `bundled`. |
@@ -38,7 +41,7 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `notify` | 9.0.1 | 1.91 | 2026-12-19 | 4 | In use in `ade-git` for the worktree watcher. `default-features = false`, feature `macos_fsevent`; events are filtered and debounced on the consumer side. |
 | `alacritty_terminal` | 0.26.0 | 1.85 | 2026-04-06 | 2 | In use, `default-features = false` (the default feature only adds serde derives). Its `tty`, `event_loop` and `vte` 0.15.0 re-export cover the PTY, the reader thread and the parser. |
 | `portable-pty` | not used | — | 2025-02-11 | — | `alacritty_terminal::tty` was sufficient. |
-| `screencapturekit` | 12.0.2 | 1.82 | 2026-12-10 | 6 | Behind `#[cfg(target_os = "macos")]`. Features `async`, `macos_15_0` / `macos_26_0` as needed. |
+| `screencapturekit` | not used | 1.82 | 2026-12-10 | — | Planned for the iOS Simulator stream. Left out in Phase 6: it needs the Screen Recording permission, which only the user can grant; the viewport shows polled `simctl io screenshot` frames instead (see `docs/PROGRESS.md`, Needs the user). |
 
 ## Deviations from the roadmap
 

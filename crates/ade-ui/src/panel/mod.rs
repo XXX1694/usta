@@ -1,4 +1,5 @@
 mod changes;
+mod live;
 mod outputs;
 mod preview;
 mod runtime;
@@ -24,6 +25,7 @@ pub struct Panel {
     viewed: HashMap<(SessionId, String), u64>,
     outputs: Outputs,
     watched: Option<(EntityId, Subscription)>,
+    live: Option<live::Live>,
     review: changes::ReviewState,
     _subscriptions: [Subscription; 3],
 }
@@ -32,6 +34,7 @@ impl Panel {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_message_per_session(window, cx);
+            this.follow_device(window, cx);
             cx.notify();
         });
         let terminals = cockpit.read(cx).terminals().clone();
@@ -47,6 +50,7 @@ impl Panel {
             viewed: HashMap::new(),
             outputs: Outputs::default(),
             watched: None,
+            live: None,
             review: changes::ReviewState::new(window, cx),
             _subscriptions: [observer, removals, docks],
         }

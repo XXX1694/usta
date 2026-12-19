@@ -7,9 +7,11 @@ mod install;
 mod patch;
 mod server;
 mod status;
+mod tools;
 mod transcript;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use ade_core::EventBus;
 use ade_project::Approvals;
@@ -18,10 +20,11 @@ use tokio::task::JoinHandle;
 
 pub use error::BridgeError;
 pub use event::{Common, ContextWindow, HookEvent, HookKind, ToolCall};
-pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token};
+pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
 pub use status::StatusLine;
+pub use tools::{Answering, CallError, Tools, call};
 pub use transcript::{Entry, Tail};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
@@ -43,6 +46,27 @@ impl Bridge {
     }
 
     pub async fn start_with(home: &Path, bus: EventBus, shell: &str) -> Result<Self, BridgeError> {
+        Self::open(home, bus, shell, None).await
+    }
+
+    pub async fn start_serving(
+        home: &Path,
+        bus: EventBus,
+        tools: Arc<dyn Tools>,
+    ) -> Result<Self, BridgeError> {
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|shell| !shell.trim().is_empty())
+            .unwrap_or_else(|| FALLBACK_SHELL.to_owned());
+        Self::open(home, bus, &shell, Some(tools)).await
+    }
+
+    async fn open(
+        home: &Path,
+        bus: EventBus,
+        shell: &str,
+        tools: Option<Arc<dyn Tools>>,
+    ) -> Result<Self, BridgeError> {
         let forwarder = Forwarder::at(home);
         forwarder.write_script()?;
         let token = new_token()?;
@@ -53,7 +77,7 @@ impl Bridge {
             shell: shell.to_owned(),
             own: incoming.clone(),
         };
-        let (port, server) = server::serve(&token, incoming).await?;
+        let (port, server) = server::serve(&token, incoming, tools).await?;
         let engine = tokio::spawn(engine::Engine::new(bus, checks).run(subscription, received));
         forwarder.publish(port, &token)?;
         Ok(Self {

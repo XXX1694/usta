@@ -199,6 +199,7 @@ impl Runner {
                         platform: platform.to_owned(),
                         action: action.to_owned(),
                         detail: detail.to_owned(),
+                        capture: None,
                     });
                 self.bus.publish_trace(event.finished());
                 self.spend(token_estimate(detail) + 60);

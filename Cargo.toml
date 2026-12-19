@@ -3,7 +3,9 @@ resolver = "3"
 members = [
     "crates/ade-bridge",
     "crates/ade-core",
+    "crates/ade-devices",
     "crates/ade-git",
+    "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-terminal",
     "crates/ade-ui",
@@ -18,17 +20,22 @@ publish = false
 [workspace.dependencies]
 ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
+ade-devices = { path = "crates/ade-devices" }
 ade-git = { path = "crates/ade-git" }
+ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-terminal = { path = "crates/ade-terminal" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+base64 = "0.23.1"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
 gpui-kit = "1.0.0"
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
+rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

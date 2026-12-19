@@ -1,0 +1,259 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{
+    AgentKind, BusEvent, EventBus, PermissionMode, Project, Stage, Surface, TraceEvent, TraceKind,
+    TracePayload,
+};
+use ade_mcp::{Listed, Toolbox};
+use ade_ui::cockpit::PanelTab;
+use ade_ui::ids;
+use ade_ui::terminals::ToolServer;
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
+use serde_json::json;
+
+use support::device::{Notes, OnePage, picture};
+use support::{
+    agent_screen, cockpit, feed, frame, open, open_on, open_session, use_fake_agent, wait_until,
+    world,
+};
+
+fn call(toolbox: &Toolbox, session: ade_core::SessionId, tool: &str, arguments: serde_json::Value) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let reply = runtime.block_on(toolbox.call(session, tool, arguments));
+    assert!(!reply.failed, "{}", reply.text);
+}
+
+#[gpui_kit::test]
+fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(256);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let notes = Notes::default();
+    let machine = Arc::new(OnePage {
+        notes: notes.clone(),
+    });
+    let toolbox = Toolbox::on(bus.clone(), home.path(), machine);
+    let cockpit = cockpit(&shell, cx);
+    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_tools(toolbox.clone(), None, cx);
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+    frame(cx);
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit.surfaces_of(&running)),
+        [Surface::IosSim, Surface::Android]
+    );
+
+    let target = json!({ "target": "http://localhost:5173" });
+    call(&toolbox, running.id, "open_app", target);
+    wait_until(cx, "the device to be known", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.device_surface(running.id)) == Some(Surface::Web)
+    });
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit.surfaces_of(&running)),
+        [Surface::IosSim, Surface::Android, Surface::Web]
+    );
+    std::thread::sleep(Duration::from_millis(400));
+    frame(cx);
+    assert_eq!(notes.frames(), 0);
+    cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_FRAME).is_none()));
+
+    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
+    wait_until(cx, "the live frame", |cx| {
+        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+    });
+    cx.update(|window, _| assert!(window.find(ids::PREVIEW_FRAME).visible()));
+
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    wait_until(cx, "the stream to rest", |_| notes.has("rest"));
+    let streamed = notes.frames();
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(notes.frames(), streamed);
+    assert!(!panel.read_with(cx, |panel, _| panel.has_frame(running.id)));
+
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    wait_until(cx, "the frame to come back", |cx| {
+        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+    });
+    call(&toolbox, running.id, "device_stop", json!({}));
+    wait_until(cx, "the screen to go", |cx| {
+        !panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+    });
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit.device_surface(running.id)),
+        None
+    );
+    assert!(notes.has("stop"));
+}
+
+fn step(
+    session: &ade_core::TaskSession,
+    action: &str,
+    detail: &str,
+    capture: Option<String>,
+) -> TraceEvent {
+    TraceEvent::new(
+        session.id,
+        Stage::Direct,
+        "usta",
+        TraceKind::DeviceAction,
+        action,
+    )
+    .with_payload(TracePayload::Device {
+        platform: "web".to_owned(),
+        action: action.to_owned(),
+        detail: detail.to_owned(),
+        capture,
+    })
+    .finished()
+}
+
+#[gpui_kit::test]
+fn the_verification_card_shows_the_result_and_the_captures(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let capture = folder.path().join("1-01-failure_capture.png");
+    std::fs::write(&capture, picture()).unwrap();
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::QA_CARD).is_none()));
+
+    let shot = step(
+        &running,
+        "screenshot",
+        "failure_capture",
+        Some(capture.to_string_lossy().into_owned()),
+    );
+    let steps = vec![
+        step(&running, "open_app", "http://localhost:5173", None),
+        step(&running, "verify_begin", "checkout", None),
+        step(&running, "check_passed", "the cart lists two items", None),
+        step(&running, "check_failed", "total: shows 0.00", None),
+        shot.clone(),
+    ];
+    let events = steps
+        .into_iter()
+        .map(|step| BusEvent::Trace(Arc::new(step)));
+    feed(&shell, cx, events.collect());
+
+    cx.update(|window, _| {
+        assert!(window.find(ids::QA_CARD).visible());
+        assert!(window.find(ids::QA_RESULT).visible());
+        assert!(window.find(ids::qa_capture(shot.id)).visible());
+    });
+}
+
+#[gpui_kit::test]
+fn a_device_surface_says_what_is_missing_on_this_machine(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Preview, cx);
+        cockpit.show_surface(Surface::IosSim, cx);
+    });
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_MISSING).is_none()));
+
+    let hint = "axe is not installed. Install it with: brew install cameroncooke/axe/axe";
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_devices(
+            vec![
+                Listed::missing("ios", hint),
+                Listed::ready("android:Pixel_9", "an emulator"),
+            ],
+            cx,
+        );
+    });
+    frame(cx);
+
+    cx.update(|window, _| assert!(window.find(ids::PREVIEW_MISSING).visible()));
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit
+            .missing_device(Surface::IosSim)
+            .map(str::to_owned)),
+        Some(hint.to_owned())
+    );
+    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Android, cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_MISSING).is_none()));
+}
+
+#[gpui_kit::test]
+fn the_agent_is_given_the_tools_and_its_device_stops_when_it_leaves(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(256);
+    let (shell, cx) = open_on(cx, &bus);
+    let agent = use_fake_agent(&shell, folder.path(), cx);
+    let notes = Notes::default();
+    let machine = Arc::new(OnePage {
+        notes: notes.clone(),
+    });
+    let toolbox = Toolbox::on(bus.clone(), folder.path(), machine);
+    let server = ToolServer {
+        program: "/opt/usta/ade-ui".into(),
+        home: folder.path().to_path_buf(),
+    };
+    let cockpit = cockpit(&shell, cx);
+    let started = cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.use_tools(toolbox.clone(), Some(server), cx);
+            let project = cockpit.register_project(Project::new("harbor_app", folder.path()), cx);
+            cockpit.start_session(
+                project,
+                AgentKind::Claude,
+                PermissionMode::Default,
+                window,
+                cx,
+            )
+        })
+    });
+    let id = started.expect("the project exists, so the session starts");
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+
+    let arguments = agent.arguments();
+    assert!(
+        arguments.contains("--mcp-config '{\"mcpServers\":{\"usta\":"),
+        "{arguments}"
+    );
+    assert!(
+        arguments.contains(&format!("\"--session\",\"{id}\"")),
+        "{arguments}"
+    );
+    assert!(
+        arguments.contains("\"command\":\"/opt/usta/ade-ui\""),
+        "{arguments}"
+    );
+
+    call(&toolbox, id, "device_start", json!({}));
+    assert!(notes.has("start") && !notes.has("stop"));
+    cockpit.update(cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().clone();
+        terminals.update(cx, |terminals, cx| {
+            let tab = terminals.agent(id).map(|tab| tab.id).unwrap();
+            terminals.close(id, tab, cx);
+        });
+    });
+    wait_until(cx, "the device to stop", |_| notes.has("stop"));
+}

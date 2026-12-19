@@ -9,7 +9,7 @@ use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
-pub use self::preset::{Preset, agent_command, agent_program, resume_command};
+pub use self::preset::{Preset, ToolServer, agent_command, agent_program, resume_command};
 pub use self::run::{RUN_TAB, SETUP_TAB};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
@@ -61,6 +61,7 @@ pub enum TerminalsEvent {
         code: Option<i32>,
     },
     AgentFailed(SessionId),
+    AgentClosed(SessionId),
 }
 
 pub struct Terminals {
@@ -68,6 +69,7 @@ pub struct Terminals {
     shared_caches: HashSet<SessionId>,
     next: u64,
     shell: String,
+    tools: Option<ToolServer>,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -85,7 +87,12 @@ impl Terminals {
             shared_caches: HashSet::new(),
             next: 1,
             shell: shell.into(),
+            tools: None,
         }
+    }
+
+    pub fn offer_tools(&mut self, tools: ToolServer) {
+        self.tools = Some(tools);
     }
 
     pub fn shell(&self) -> &str {
@@ -154,7 +161,7 @@ impl Terminals {
                 .map_or("Agent", Preset::tab_name),
             agent: true,
             front: true,
-            command: agent_command(&self.shell, session.agent, session.permission_mode),
+            command: agent_command(&self.shell, session, self.tools.as_ref()),
             directory: session.project_root.clone(),
         };
         self.open(session.id, start, window, cx)
@@ -167,7 +174,7 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
-        let command = resume_command(&self.shell, session.permission_mode, conversation)?;
+        let command = resume_command(&self.shell, session, conversation, self.tools.as_ref())?;
         let known = self.agent(session.id).map(|tab| tab.id);
         let Some(tab) = known else {
             let start = Start {
@@ -251,7 +258,9 @@ impl Terminals {
         let Some(at) = dock.tabs.iter().position(|known| known.id == tab) else {
             return;
         };
-        dock.tabs.remove(at);
+        if dock.tabs.remove(at).agent {
+            cx.emit(TerminalsEvent::AgentClosed(session));
+        }
         if dock.active == Some(tab) {
             dock.active = dock
                 .tabs

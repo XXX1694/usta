@@ -1,0 +1,164 @@
+mod bench;
+mod handle;
+mod machine;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use ade_bridge::{Answering, Tools};
+use ade_core::{EventBus, SessionId};
+use ade_devices::Frame;
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+pub use machine::{Listed, Machine, ThisMac};
+
+use crate::reply::Reply;
+use bench::Bench;
+
+const CAPTURES: &str = "captures";
+const STOPPED: &str = "The tool stopped before it could answer.";
+
+struct Shared {
+    bus: EventBus,
+    captures: PathBuf,
+    machine: Arc<dyn Machine>,
+    benches: Mutex<HashMap<SessionId, Arc<Bench>>>,
+}
+
+impl Shared {
+    fn benches(&self) -> MutexGuard<'_, HashMap<SessionId, Arc<Bench>>> {
+        self.benches.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Drop for Shared {
+    fn drop(&mut self) {
+        for bench in self.benches().values() {
+            bench.close();
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Toolbox {
+    shared: Arc<Shared>,
+}
+
+impl Toolbox {
+    pub fn new(bus: EventBus, home: &Path) -> Self {
+        Self::on(bus, home, Arc::new(ThisMac))
+    }
+
+    pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {
+        Self {
+            shared: Arc::new(Shared {
+                bus,
+                captures: home.join(CAPTURES),
+                machine,
+                benches: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    fn bench(&self, session: SessionId) -> Arc<Bench> {
+        let shared = &self.shared;
+        Arc::clone(shared.benches().entry(session).or_insert_with(|| {
+            Bench::new(
+                session,
+                Arc::clone(&shared.machine),
+                shared.bus.clone(),
+                shared.captures.clone(),
+            )
+        }))
+    }
+
+    pub async fn call(&self, session: SessionId, tool: &str, arguments: Value) -> Reply {
+        let bench = self.bench(session);
+        let tool = tool.to_owned();
+        tokio::task::spawn_blocking(move || handle::handle(&bench, &tool, &arguments))
+            .await
+            .unwrap_or_else(|_| Reply::refused(STOPPED))
+    }
+
+    pub fn viewport(&self, session: SessionId) -> Viewport {
+        Viewport {
+            bench: self.bench(session),
+        }
+    }
+
+    pub fn close(&self, session: SessionId) {
+        let bench = self.shared.benches().remove(&session);
+        if let Some(bench) = bench {
+            bench.close();
+        }
+    }
+
+    pub fn close_all(&self) {
+        let benches: Vec<Arc<Bench>> = self
+            .shared
+            .benches()
+            .drain()
+            .map(|(_, bench)| bench)
+            .collect();
+        for bench in benches {
+            bench.close();
+        }
+    }
+}
+
+impl Tools for Toolbox {
+    fn call(&self, session: SessionId, tool: String, arguments: Value) -> Answering {
+        let toolbox = self.clone();
+        Box::pin(async move {
+            let reply = Toolbox::call(&toolbox, session, &tool, arguments).await;
+            serde_json::to_value(reply)
+                .unwrap_or_else(|_| json!({ "text": STOPPED, "failed": true }))
+        })
+    }
+}
+
+pub struct Viewport {
+    bench: Arc<Bench>,
+}
+
+impl Viewport {
+    pub fn session(&self) -> SessionId {
+        self.bench.session
+    }
+
+    pub fn watch(&self, watched: bool) {
+        self.bench.watch(watched);
+    }
+
+    pub fn platform(&self) -> Option<&'static str> {
+        self.bench.platform()
+    }
+
+    pub fn frames(&self) -> Frames {
+        Frames {
+            latest: self.bench.frames(),
+        }
+    }
+}
+
+impl Drop for Viewport {
+    fn drop(&mut self) {
+        self.bench.watch(false);
+    }
+}
+
+pub struct Frames {
+    latest: watch::Receiver<Option<Arc<Frame>>>,
+}
+
+impl Frames {
+    pub fn latest(&self) -> Option<Arc<Frame>> {
+        self.latest.borrow().clone()
+    }
+
+    pub async fn changed(&mut self) -> bool {
+        self.latest.changed().await.is_ok()
+    }
+}

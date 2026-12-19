@@ -1,0 +1,83 @@
+use crate::error::DeviceError;
+use crate::frame::Frame;
+use crate::tree::Node;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    Element(String),
+    Point { x: i32, y: i32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Enter,
+    Tab,
+    Escape,
+    Backspace,
+    Back,
+    Home,
+}
+
+impl Key {
+    pub const ALL: [Key; 6] = [
+        Key::Enter,
+        Key::Tab,
+        Key::Escape,
+        Key::Backspace,
+        Key::Back,
+        Key::Home,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Key::Enter => "enter",
+            Key::Tab => "tab",
+            Key::Escape => "escape",
+            Key::Backspace => "backspace",
+            Key::Back => "back",
+            Key::Home => "home",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Key> {
+        Key::ALL
+            .into_iter()
+            .find(|key| key.name().eq_ignore_ascii_case(name.trim()))
+    }
+}
+
+pub trait Device: Send {
+    fn platform(&self) -> &'static str;
+
+    fn label(&self) -> String;
+
+    fn open(&mut self, target: &str) -> Result<(), DeviceError>;
+
+    fn tree(&mut self) -> Result<Node, DeviceError>;
+
+    fn tap(&mut self, target: &Target) -> Result<(), DeviceError>;
+
+    fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError>;
+
+    fn key(&mut self, key: Key) -> Result<(), DeviceError>;
+
+    fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError>;
+
+    fn screenshot(&mut self) -> Result<Frame, DeviceError>;
+
+    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
+        self.screenshot().map(Some)
+    }
+
+    fn rest(&mut self) {}
+
+    fn problems(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn crashed(&mut self) -> bool {
+        false
+    }
+
+    fn stop(&mut self) -> Result<(), DeviceError>;
+}

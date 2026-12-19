@@ -6,6 +6,7 @@ use crate::storage;
 
 const WORKTREES: &str = "worktrees";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo] [--data <file>] [project folder]...";
+const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
@@ -13,12 +14,20 @@ pub struct Launch {
     pub demo: bool,
     pub data: Option<PathBuf>,
     pub projects: Vec<PathBuf>,
+    pub proxy: Option<Proxying>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proxying {
+    pub home: PathBuf,
+    pub session: String,
 }
 
 impl Launch {
     pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut launch = Self::default();
         let mut args = args.into_iter();
+        let (mut proxying, mut home, mut session) = (false, None, None);
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--smoke" => launch.smoke = true,
@@ -29,9 +38,18 @@ impl Launch {
                         .with_context(|| format!("`--data` needs a file\n{USAGE}"))?;
                     launch.data = Some(PathBuf::from(file));
                 }
+                ade_mcp::PROXY_FLAG => proxying = true,
+                ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
+                ade_mcp::SESSION_FLAG => session = args.next(),
                 flag if flag.starts_with('-') => bail!("unknown argument `{flag}`\n{USAGE}"),
                 folder => launch.projects.push(PathBuf::from(folder)),
             }
+        }
+        if proxying {
+            let (Some(home), Some(session)) = (home, session) else {
+                bail!("{PROXY_NEEDS}\n{USAGE}");
+            };
+            launch.proxy = Some(Proxying { home, session });
         }
         Ok(launch)
     }
@@ -119,5 +137,22 @@ mod tests {
         );
         assert!(parse(&["--data"]).is_err());
         assert!(parse(&["--verbose"]).is_err());
+    }
+
+    #[test]
+    fn the_tool_server_mode_needs_a_home_and_a_session() {
+        let proxying =
+            parse(&["--mcp", "--home", "/tmp/usta", "--session", "s-1"]).unwrap_or_default();
+        assert_eq!(
+            proxying.proxy,
+            Some(Proxying {
+                home: PathBuf::from("/tmp/usta"),
+                session: "s-1".to_owned(),
+            })
+        );
+        assert_eq!(parse(&[]).unwrap_or_default().proxy, None);
+        assert!(parse(&["--mcp"]).is_err());
+        assert!(parse(&["--mcp", "--home", "/tmp/usta"]).is_err());
+        assert!(parse(&["--mcp", "--session", "s-1", "--home"]).is_err());
     }
 }

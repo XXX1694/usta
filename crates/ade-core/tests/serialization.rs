@@ -56,6 +56,7 @@ fn payloads() -> Vec<TracePayload> {
             platform: "ios".into(),
             action: "tap".into(),
             detail: "Login".into(),
+            capture: Some("/captures/1-failure_capture.png".into()),
         },
         TracePayload::Json {
             value: json!({ "nested": [1, 2, 3] }),

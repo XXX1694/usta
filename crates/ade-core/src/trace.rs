@@ -146,6 +146,8 @@ pub enum TracePayload {
         platform: String,
         action: String,
         detail: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        capture: Option<String>,
     },
     Json {
         value: serde_json::Value,

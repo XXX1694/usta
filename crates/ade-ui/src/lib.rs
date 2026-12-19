@@ -23,6 +23,7 @@ pub mod storage;
 pub mod terminal;
 pub mod terminals;
 mod theme;
+mod tools;
 mod widgets;
 
 pub use app::run;

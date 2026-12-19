@@ -195,10 +195,12 @@ impl Cockpit {
                     None => (AgentStatus::Failed, STOPPED.to_owned()),
                 };
                 self.settle(session, status, note, cx);
+                self.release_device(session, cx);
             }
             TerminalsEvent::AgentFailed(session) => {
                 self.settle(session, AgentStatus::Failed, NOT_STARTED.to_owned(), cx);
             }
+            TerminalsEvent::AgentClosed(session) => self.release_device(session, cx),
         }
     }
 

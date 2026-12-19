@@ -1,9 +1,11 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use ade_bridge::Bridge;
 use ade_core::{BusSubscription, DemoFeed, EventBus};
+use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::WindowExt as _;
@@ -18,8 +20,9 @@ use crate::cockpit::Cockpit;
 use crate::launch::Launch;
 use crate::shell::Shell;
 use crate::storage::Stored;
+use crate::terminals::ToolServer;
 use crate::theme::layout;
-use crate::{assets, projects, shortcuts, smoke, storage, terminal, theme};
+use crate::{assets, projects, shortcuts, smoke, storage, terminal, theme, tools};
 
 const APP_ID: &str = "dev.usta.app";
 const APP_NAME: &str = "Usta";
@@ -31,9 +34,18 @@ struct Feeds {
     bus: EventBus,
     storage: Option<JoinHandle<Result<Stored>>>,
     bridge: Option<Result<Bridge, String>>,
+    tooling: Option<Tooling>,
+}
+
+struct Tooling {
+    toolbox: Toolbox,
+    server: Option<ToolServer>,
 }
 
 pub fn run(launch: Launch) -> Result<()> {
+    if let Some(proxying) = &launch.proxy {
+        return tools::serve(proxying);
+    }
     init_tracing();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
@@ -47,11 +59,21 @@ pub fn run(launch: Launch) -> Result<()> {
     let demo = launch
         .demo
         .then(|| runtime.spawn(DemoFeed::new(bus.clone()).run()));
-    let bridge = launch.bridge_home().map(|home| {
-        runtime
-            .block_on(Bridge::start(&home, bus.clone()))
-            .map_err(|error| error.to_string())
+    let served = launch.bridge_home().map(|home| {
+        let toolbox = Toolbox::new(bus.clone(), &home);
+        let bridge = runtime
+            .block_on(Bridge::start_serving(
+                &home,
+                bus.clone(),
+                Arc::new(toolbox.clone()),
+            ))
+            .map_err(|error| error.to_string());
+        let server = std::env::current_exe()
+            .ok()
+            .map(|program| ToolServer { program, home });
+        (bridge, Tooling { toolbox, server })
     });
+    let (bridge, tooling) = served.unzip();
     let storage = launch
         .store_path()
         .map(|path| storage::start(runtime.handle(), bus.clone(), path));
@@ -60,6 +82,7 @@ pub fn run(launch: Launch) -> Result<()> {
         bus,
         storage,
         bridge,
+        tooling,
     };
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
@@ -111,6 +134,7 @@ fn connect(
     bridge: Option<Result<Bridge, String>>,
     stored: Option<Result<Stored, String>>,
     home: Option<PathBuf>,
+    tooling: Option<Tooling>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -130,12 +154,19 @@ fn connect(
         }
         None => {}
     }
-    let mut running = None;
+    let (mut running, mut closing) = (None, None);
     match bridge {
         Some(Ok(bridge)) => {
             let installer = bridge.installer();
             cockpit.update(cx, |cockpit, cx| cockpit.use_hooks(installer, cx));
             running = Some(bridge);
+            if let Some(Tooling { toolbox, server }) = tooling {
+                closing = Some(toolbox.clone());
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.use_tools(toolbox, server, cx);
+                    cockpit.probe_devices(cx);
+                });
+            }
         }
         Some(Err(problem)) => {
             tracing::error!(%problem, "the Claude Code bridge did not start");
@@ -144,11 +175,16 @@ fn connect(
         }
         None => {}
     }
-    let leaving = Rc::new(RefCell::new((recorder, running)));
+    let leaving = Rc::new(RefCell::new((recorder, running, closing)));
     cx.on_app_quit(move |cx| {
-        let (recorder, bridge) = leaving.take();
+        let (recorder, bridge, toolbox) = leaving.take();
         let flushed = recorder.map(|recorder| recorder.flush());
-        let retired = cx.background_spawn(async move { drop(bridge) });
+        let retired = cx.background_spawn(async move {
+            if let Some(toolbox) = toolbox {
+                toolbox.close_all();
+            }
+            drop(bridge);
+        });
         async move {
             if let Some(flushed) = flushed {
                 flushed.await;
@@ -165,6 +201,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         bus,
         storage,
         bridge,
+        tooling,
     } = feeds;
     let bounds = Bounds::centered(None, size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT), cx);
     let options = WindowOptions {
@@ -202,7 +239,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
-            connect(&cockpit, bridge, stored, home, window, cx);
+            connect(&cockpit, bridge, stored, home, tooling, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
                 projects::add(&cockpit, folder, window, cx, |_, _, _| {}).detach();

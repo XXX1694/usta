@@ -1,0 +1,142 @@
+use std::env;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::error::DeviceError;
+
+const POLL: Duration = Duration::from_millis(20);
+const USUAL_PLACES: [&str; 3] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
+
+pub fn find_program(name: &str, also_in: &[PathBuf]) -> Option<PathBuf> {
+    let on_path = env::var_os("PATH")
+        .map(|path| env::split_paths(&path).collect::<Vec<_>>())
+        .unwrap_or_default();
+    also_in
+        .iter()
+        .cloned()
+        .chain(on_path)
+        .chain(USUAL_PLACES.iter().map(PathBuf::from))
+        .map(|folder| folder.join(name))
+        .find(|candidate| is_runnable(candidate))
+}
+
+fn is_runnable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    path.metadata()
+        .is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Program {
+    path: PathBuf,
+    leading: Vec<String>,
+}
+
+impl Program {
+    pub fn at(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            leading: Vec::new(),
+        }
+    }
+
+    pub fn with(mut self, leading: &[&str]) -> Self {
+        self.leading
+            .extend(leading.iter().map(|part| (*part).to_owned()));
+        self
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn name(&self) -> String {
+        self.path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    pub fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(&self.path);
+        command.args(&self.leading).args(args);
+        command
+    }
+
+    pub fn text(&self, args: &[&str], patience: Duration) -> Result<String, DeviceError> {
+        let bytes = self.output(args, patience)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub fn output(&self, args: &[&str], patience: Duration) -> Result<Vec<u8>, DeviceError> {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let printed = drain(child.stdout.take());
+        let complained = drain(child.stderr.take());
+        let deadline = Instant::now() + patience;
+        let status = loop {
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if Instant::now() >= deadline {
+                child.kill()?;
+                child.wait()?;
+                return Err(DeviceError::TimedOut(self.spoken(args)));
+            }
+            thread::sleep(POLL);
+        };
+        let printed = printed.join().unwrap_or_default();
+        let complained = complained.join().unwrap_or_default();
+        if status.success() {
+            return Ok(printed);
+        }
+        let said = if complained.is_empty() {
+            printed
+        } else {
+            complained
+        };
+        Err(DeviceError::Failed {
+            program: self.spoken(args),
+            detail: last_lines(&String::from_utf8_lossy(&said)),
+        })
+    }
+
+    fn spoken(&self, args: &[&str]) -> String {
+        let mut words = vec![self.name()];
+        words.extend(self.leading.iter().cloned());
+        words.extend(args.iter().take(4).map(|part| (*part).to_owned()));
+        words.join(" ")
+    }
+}
+
+fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
+}
+
+fn last_lines(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let from = lines.len().saturating_sub(4);
+    let kept = lines[from..].join(" / ");
+    if kept.is_empty() {
+        "no output".to_owned()
+    } else {
+        kept
+    }
+}
