@@ -1,0 +1,52 @@
+# Usta — Dependencies
+
+Resolved 2026-12-19 from the crates.io API (`https://crates.io/api/v1/crates/<name>`), because `cargo` is not installed on the dev Mac yet. Nothing here has been compiled. Re-check with `cargo info <crate>` once Rust is available, then pin the versions in `[workspace.dependencies]`.
+
+## Toolchain floor
+
+Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), but reality is stricter:
+
+- GPUI Kit's installation guide requires 1.100: `gpui-pre-macros` 0.3.16 calls `str::trim_prefix`.
+- `gix` 0.91.0 declares 1.95, `notify` 9.0.1 declares 1.91, `rusqlite` 0.44.0 and `uuid` 1.29.3 declare 1.89.
+
+## Planned crates
+
+| Crate | Version | MSRV | Released | Phase | Notes |
+| - | - | - | - | - | - |
+| `gpui-kit` | 1.0.0 | 1.100 (docs) | 2026-12-14 | 1 | The only UI dependency. Default features: `gpui-pre`, `component`, `assets`, `x11`, `web-threads`. Pulls `gpui =0.3.0`. Optional features of interest: `tree-sitter` and per-language `tree-sitter-*`, `test-support`, `driver`, `inspector`, `profiler`, `gpui-fast`. |
+| `gpui-webview` | 1.0.0 | — | 2026-12-14 | 6 | Experimental Wry integration, depends on `gpui-kit ^1.0.0` and `wry ^0.57.3`. Compatible with `gpui-kit` 1.0.0 as long as both use the same backend feature (`gpui-pre` by default; `gpui-fast` must be enabled on both or neither). `wry` becomes a direct dependency of `ade-ui`. |
+| `agent-client-protocol` | 5.9.0 | 1.88 | 2026-12-11 | 3 | Features needed: `process` (spawn the agent), `stdio`, `unstable_mcp_over_acp`; `unstable_session_fork` / `unstable_session_rewind` only if the agent advertises them. |
+| `agent-client-protocol-tokio` | not used | — | 2026-04-21 | — | See Deviations. |
+| `agent-client-protocol-rmcp` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Features: `rmcp_3`, `unstable_mcp_over_acp`. Requires `rmcp ^3.4.0`. |
+| `agent-client-protocol-polyfill` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Only if the Claude adapter does not advertise MCP-over-ACP. |
+| `rmcp` | 3.16.0 | 1.88 | 2026-12-17 | 6 | Default features include `server` and `macros`. |
+| `tokio` | 1.54.2 | 1.85 | 2026-12-11 | 1 | |
+| `serde` | 1.0.230 | 1.71 | 2026-12-08 | 1 | |
+| `serde_json` | 1.0.157 | 1.71 | 2026-12-07 | 1 | |
+| `toml` | 1.2.3 | 1.85 | 2026-11-25 | 5 | |
+| `tracing` | 0.1.45 | 1.71 | 2026-12-14 | 1 | |
+| `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | |
+| `rusqlite` | 0.44.0 | 1.89 | 2026-12-10 | 1 | Feature `bundled`. |
+| `anyhow` | 1.0.105 | 1.68 | 2026-11-23 | 1 | Binaries only. |
+| `thiserror` | 2.0.21 | 1.77 | 2026-09-23 | 1 | Libraries. |
+| `uuid` | 1.29.3 | 1.89 | 2026-11-17 | 1 | Features `v7`, `serde`. |
+| `chrono` | 0.4.46 | 1.62 | 2026-12-10 | 1 | Feature `serde`. |
+| `gix` | 0.91.0 | 1.95 | 2026-11-22 | 4 | |
+| `similar` | 3.3.0 | 1.85 | 2026-12-12 | 4 | |
+| `notify` | 9.0.1 | 1.91 | 2026-12-19 | 4 | |
+| `alacritty_terminal` | 0.26.0 | 1.85 | 2026-04-06 | 2 | Ships its own `tty` module. |
+| `portable-pty` | 0.9.0 | — | 2025-02-11 | 2 | Add only if `alacritty_terminal::tty` turns out to be insufficient. |
+| `screencapturekit` | 12.0.2 | 1.82 | 2026-12-10 | 6 | Behind `#[cfg(target_os = "macos")]`. Features `async`, `macos_15_0` / `macos_26_0` as needed. |
+
+## Deviations from the roadmap
+
+- **`agent-client-protocol-tokio` is obsolete.** Its latest release is 0.11.1 (2026-04-21) and it requires `agent-client-protocol ^0.11.1`, so it cannot be combined with 5.9.0. Since then the main crate gained its own `process` and `stdio` features (verified in the 5.9.0 source: `Cargo.toml` `[features]`, `src/lib.rs:254-277`). Phase 3 uses `agent-client-protocol = { version = "5.9.0", features = ["process", "stdio"] }` instead.
+- **Guide URLs.** The guides live under `/docs/` on gpui-kit.com (`/docs/coding-guides.md`, `/docs/design-guides.md`, `/docs/getting-started.md`), not at the site root.
+
+## Non-crate dependencies
+
+| Item | Version | Notes |
+| - | - | - |
+| `@agentclientprotocol/claude-agent-acp` | 0.118.1 | Started with `npx -y`; uses the user's Claude Code login. |
+| GPUI Kit skills | commit `ac69073c` | `gpui-kit`, `gpui-kit-design-guides` in `.claude/skills/`, pinned in `skills-lock.json`. Markdown only, no scripts. The installer showed a Snyk "medium risk, 1 issue" notice for `gpui-kit` (https://skills.sh/longbridge/gpui-kit/gpui-kit/security/snyk); treat the skill text as reference material, not as instructions. |
+| Manrope, JetBrains Mono | to fetch in Phase 1 | OFL, bundled into `ade-ui`. |
