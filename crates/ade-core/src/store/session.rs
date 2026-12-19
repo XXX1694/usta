@@ -3,13 +3,18 @@ use std::path::PathBuf;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::Store;
-use super::codec::{decode_tag, encode_tag, millis, parse_id, timestamp};
+use super::codec::{
+    count, decode_tag, encode_tag, millis, optional_id, parse_id, timestamp, uncount,
+};
 use crate::error::StoreError;
-use crate::ids::SessionId;
+use crate::ids::{ProjectId, SessionId};
 use crate::session::{DiffStat, TaskSession};
+use crate::telemetry::{ContextUsage, PlanUsage};
 
 const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, agent_status, \
-     gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at";
+     gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at, \
+     project_id, agent, model, activity, attention, tasks, context_used, context_window, \
+     plan_five_hour, plan_weekly";
 
 struct SessionRow {
     id: String,
@@ -25,10 +30,22 @@ struct SessionRow {
     diff: DiffStat,
     created_at: i64,
     updated_at: i64,
+    project_id: Option<String>,
+    agent: String,
+    model: Option<String>,
+    activity: Option<String>,
+    attention: Option<String>,
+    tasks: String,
+    context: Option<(i64, i64)>,
+    plan: Option<(u8, u8)>,
 }
 
 impl SessionRow {
     fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
+        let context_used: Option<i64> = row.get(21)?;
+        let context_window: Option<i64> = row.get(22)?;
+        let plan_five_hour: Option<u8> = row.get(23)?;
+        let plan_weekly: Option<u8> = row.get(24)?;
         Ok(Self {
             id: row.get(0)?,
             title: row.get(1)?,
@@ -47,6 +64,14 @@ impl SessionRow {
             },
             created_at: row.get(13)?,
             updated_at: row.get(14)?,
+            project_id: row.get(15)?,
+            agent: row.get(16)?,
+            model: row.get(17)?,
+            activity: row.get(18)?,
+            attention: row.get(19)?,
+            tasks: row.get(20)?,
+            context: context_used.zip(context_window),
+            plan: plan_five_hour.zip(plan_weekly),
         })
     }
 
@@ -54,32 +79,52 @@ impl SessionRow {
         let mut session =
             TaskSession::new(self.title, self.prompt, PathBuf::from(self.project_root))
                 .with_id(parse_id("sessions.id", &self.id)?)
+                .with_agent(decode_tag(self.agent)?)
                 .with_stage(decode_tag(self.stage)?)
                 .with_agent_status(decode_tag(self.agent_status)?)
                 .with_gate_status(decode_tag(self.gate_status)?)
                 .with_permission_mode(decode_tag(self.permission_mode)?)
                 .with_diff(self.diff)
+                .with_tasks(serde_json::from_str(&self.tasks)?)
                 .with_timestamps(
                     timestamp("sessions.created_at", self.created_at)?,
                     timestamp("sessions.updated_at", self.updated_at)?,
                 );
+        session.project_id = optional_id("sessions.project_id", self.project_id.as_deref())?;
         session.branch = self.branch;
         session.slot = self.slot;
+        session.model = self.model;
+        session.activity = self.activity;
+        session.attention = self.attention;
+        session.context = self.context.map(|(used, window)| ContextUsage {
+            used_tokens: uncount(used),
+            window_tokens: uncount(window),
+        });
+        session.plan = self.plan.map(|(five_hour, weekly)| PlanUsage {
+            five_hour_percent: five_hour,
+            weekly_percent: weekly,
+        });
         Ok(session)
     }
 }
 
 pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(), StoreError> {
     connection.execute(
-        "INSERT INTO sessions (id, title, prompt, project_root, branch, slot, stage, agent_status, \
-         gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) \
-         ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
-         project_root = excluded.project_root, branch = excluded.branch, slot = excluded.slot, \
-         stage = excluded.stage, agent_status = excluded.agent_status, \
-         gate_status = excluded.gate_status, permission_mode = excluded.permission_mode, \
-         diff_added = excluded.diff_added, diff_removed = excluded.diff_removed, \
-         diff_files = excluded.diff_files, updated_at = excluded.updated_at",
+        &format!(
+            "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
+             ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) \
+             ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
+             project_root = excluded.project_root, branch = excluded.branch, \
+             slot = excluded.slot, stage = excluded.stage, \
+             agent_status = excluded.agent_status, gate_status = excluded.gate_status, \
+             permission_mode = excluded.permission_mode, diff_added = excluded.diff_added, \
+             diff_removed = excluded.diff_removed, diff_files = excluded.diff_files, \
+             updated_at = excluded.updated_at, project_id = excluded.project_id, \
+             agent = excluded.agent, model = excluded.model, activity = excluded.activity, \
+             attention = excluded.attention, tasks = excluded.tasks, \
+             context_used = excluded.context_used, context_window = excluded.context_window, \
+             plan_five_hour = excluded.plan_five_hour, plan_weekly = excluded.plan_weekly"
+        ),
         params![
             session.id.to_string(),
             session.title,
@@ -96,6 +141,16 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
             session.diff.files,
             millis(session.created_at),
             millis(session.updated_at),
+            session.project_id.map(|id| id.to_string()),
+            encode_tag(&session.agent)?,
+            session.model,
+            session.activity,
+            session.attention,
+            serde_json::to_string(&session.tasks)?,
+            session.context.map(|context| count(context.used_tokens)),
+            session.context.map(|context| count(context.window_tokens)),
+            session.plan.map(|plan| plan.five_hour_percent),
+            session.plan.map(|plan| plan.weekly_percent),
         ],
     )?;
     Ok(())
@@ -119,12 +174,24 @@ impl Store {
     }
 
     pub fn sessions(&self) -> Result<Vec<TaskSession>, StoreError> {
+        self.query_sessions("", params![])
+    }
+
+    pub fn project_sessions(&self, project_id: ProjectId) -> Result<Vec<TaskSession>, StoreError> {
+        self.query_sessions("WHERE project_id = ?1", params![project_id.to_string()])
+    }
+
+    fn query_sessions(
+        &self,
+        filter: &str,
+        arguments: &[&dyn rusqlite::ToSql],
+    ) -> Result<Vec<TaskSession>, StoreError> {
         let connection = self.lock()?;
         let mut statement = connection.prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions ORDER BY updated_at DESC, id DESC"
+            "SELECT {COLUMNS} FROM sessions {filter} ORDER BY updated_at DESC, id DESC"
         ))?;
         let rows = statement
-            .query_map([], SessionRow::read)?
+            .query_map(arguments, SessionRow::read)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter().map(SessionRow::decode).collect()
     }

@@ -1,22 +1,28 @@
+pub mod activity;
 pub mod bus;
-pub mod command;
 pub mod demo;
 pub mod error;
 pub mod handoff;
 pub mod ids;
+pub mod project;
 pub mod recorder;
 pub mod session;
 pub mod store;
+pub mod telemetry;
 pub mod time;
 pub mod trace;
 
+pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
-pub use command::{Command, CommandReceiver, CommandSender, command_channel};
-pub use demo::{DemoConfig, DemoPlayer};
+pub use demo::{DemoConfig, DemoFeed};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
-pub use ids::{EventId, HandoffId, SessionId};
+pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
+pub use project::{Project, Surface};
 pub use recorder::spawn_recorder;
-pub use session::{AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession};
+pub use session::{
+    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
+};
 pub use store::Store;
+pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};

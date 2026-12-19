@@ -99,8 +99,8 @@ fn trace_event_round_trips_through_json_for_every_payload() {
 fn enums_serialize_as_snake_case_tags() {
     assert_eq!(serde_json::to_value(Stage::Qa).unwrap(), json!("qa"));
     assert_eq!(
-        serde_json::to_value(AgentStatus::NeedsApproval).unwrap(),
-        json!("needs_approval")
+        serde_json::to_value(AgentStatus::NeedsYou).unwrap(),
+        json!("needs_you")
     );
     assert_eq!(
         serde_json::to_value(GateStatus::NotRun).unwrap(),

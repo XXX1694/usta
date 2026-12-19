@@ -1,7 +1,8 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{EventId, HandoffId, SessionId};
+use crate::activity::DetailLevel;
+use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
 use crate::session::{GateStatus, Stage};
 use crate::time;
 
@@ -24,6 +25,24 @@ pub enum TraceKind {
 }
 
 impl TraceKind {
+    pub fn default_level(self) -> DetailLevel {
+        match self {
+            TraceKind::Prompt => DetailLevel::Task,
+            TraceKind::StageTransition
+            | TraceKind::Message
+            | TraceKind::GateCheck
+            | TraceKind::Permission
+            | TraceKind::Handoff
+            | TraceKind::Error => DetailLevel::Activity,
+            TraceKind::Thought
+            | TraceKind::ToolCall
+            | TraceKind::FileEdit
+            | TraceKind::Command
+            | TraceKind::DeviceAction
+            | TraceKind::Usage => DetailLevel::Raw,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             TraceKind::StageTransition => "Stage",
@@ -126,6 +145,10 @@ pub struct TraceEvent {
     pub id: EventId,
     pub session_id: SessionId,
     pub parent_id: Option<EventId>,
+    #[serde(default)]
+    pub activity_id: Option<ActivityId>,
+    #[serde(default)]
+    pub level: DetailLevel,
     pub stage: Stage,
     pub agent: String,
     pub kind: TraceKind,
@@ -147,6 +170,8 @@ impl TraceEvent {
             id: EventId::new(),
             session_id,
             parent_id: None,
+            activity_id: None,
+            level: kind.default_level(),
             stage,
             agent: agent.into(),
             kind,
@@ -164,6 +189,16 @@ impl TraceEvent {
 
     pub fn with_parent(mut self, parent_id: EventId) -> Self {
         self.parent_id = Some(parent_id);
+        self
+    }
+
+    pub fn with_activity(mut self, activity_id: ActivityId) -> Self {
+        self.activity_id = Some(activity_id);
+        self
+    }
+
+    pub fn with_level(mut self, level: DetailLevel) -> Self {
+        self.level = level;
         self
     }
 

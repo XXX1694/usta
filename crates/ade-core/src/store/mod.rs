@@ -1,6 +1,8 @@
+mod activity;
 mod codec;
 mod handoff;
 mod migrations;
+mod project;
 mod session;
 mod trace;
 
@@ -39,6 +41,8 @@ impl Store {
                 BusEvent::Trace(event) => trace::upsert(&transaction, event)?,
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
                 BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
+                BusEvent::Project(project) => project::upsert(&transaction, project)?,
+                BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
             }
         }
         transaction.commit()?;

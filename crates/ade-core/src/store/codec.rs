@@ -26,6 +26,24 @@ pub(super) fn timestamp(column: &'static str, millis: i64) -> Result<DateTime<Ut
     DateTime::from_timestamp_millis(millis).ok_or(StoreError::InvalidTimestamp { column, millis })
 }
 
+pub(super) fn optional_id<T>(
+    column: &'static str,
+    text: Option<&str>,
+) -> Result<Option<T>, StoreError>
+where
+    T: FromStr<Err = uuid::Error>,
+{
+    text.map(|text| parse_id(column, text)).transpose()
+}
+
+pub(super) fn count(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+pub(super) fn uncount(value: i64) -> u64 {
+    u64::try_from(value).unwrap_or(0)
+}
+
 pub(super) fn parse_id<T>(column: &'static str, text: &str) -> Result<T, StoreError>
 where
     T: FromStr<Err = uuid::Error>,

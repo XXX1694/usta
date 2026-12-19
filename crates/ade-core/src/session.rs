@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::ids::SessionId;
+use crate::ids::{ProjectId, SessionId};
+use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -54,10 +55,9 @@ pub enum AgentStatus {
     #[default]
     Idle,
     Working,
-    NeedsApproval,
+    NeedsYou,
     GateFailed,
     ReadyForReview,
-    Paused,
     Done,
     Failed,
 }
@@ -67,12 +67,34 @@ impl AgentStatus {
         match self {
             AgentStatus::Idle => "Idle",
             AgentStatus::Working => "Working",
-            AgentStatus::NeedsApproval => "Needs Approval",
-            AgentStatus::GateFailed => "Gate Failed",
-            AgentStatus::ReadyForReview => "Ready for Review",
-            AgentStatus::Paused => "Paused",
+            AgentStatus::NeedsYou => "Needs you",
+            AgentStatus::GateFailed => "Gate failed",
+            AgentStatus::ReadyForReview => "Ready for review",
             AgentStatus::Done => "Done",
             AgentStatus::Failed => "Failed",
+        }
+    }
+
+    pub fn is_ended(self) -> bool {
+        matches!(self, AgentStatus::Done | AgentStatus::Failed)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentKind {
+    #[default]
+    Claude,
+    Codex,
+    Shell,
+}
+
+impl AgentKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            AgentKind::Claude => "claude",
+            AgentKind::Codex => "codex",
+            AgentKind::Shell => "shell",
         }
     }
 }
@@ -119,7 +141,7 @@ impl PermissionMode {
     pub fn label(self) -> &'static str {
         match self {
             PermissionMode::Default => "Default",
-            PermissionMode::AcceptEdits => "Accept Edits",
+            PermissionMode::AcceptEdits => "Accept edits",
             PermissionMode::Plan => "Plan",
             PermissionMode::Auto => "Auto",
         }
@@ -137,6 +159,10 @@ pub struct DiffStat {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaskSession {
     pub id: SessionId,
+    #[serde(default)]
+    pub project_id: Option<ProjectId>,
+    #[serde(default)]
+    pub agent: AgentKind,
     pub title: String,
     pub prompt: String,
     pub project_root: PathBuf,
@@ -147,6 +173,18 @@ pub struct TaskSession {
     pub gate_status: GateStatus,
     pub permission_mode: PermissionMode,
     pub diff: DiffStat,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub activity: Option<String>,
+    #[serde(default)]
+    pub attention: Option<String>,
+    #[serde(default)]
+    pub tasks: Vec<SessionTask>,
+    #[serde(default)]
+    pub context: Option<ContextUsage>,
+    #[serde(default)]
+    pub plan: Option<PlanUsage>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -160,6 +198,8 @@ impl TaskSession {
         let created_at = time::now();
         Self {
             id: SessionId::new(),
+            project_id: None,
+            agent: AgentKind::Claude,
             title: title.into(),
             prompt: prompt.into(),
             project_root: project_root.into(),
@@ -170,6 +210,12 @@ impl TaskSession {
             gate_status: GateStatus::NotRun,
             permission_mode: PermissionMode::Default,
             diff: DiffStat::default(),
+            model: None,
+            activity: None,
+            attention: None,
+            tasks: Vec::new(),
+            context: None,
+            plan: None,
             created_at,
             updated_at: created_at,
         }
@@ -177,6 +223,26 @@ impl TaskSession {
 
     pub fn with_id(mut self, id: SessionId) -> Self {
         self.id = id;
+        self
+    }
+
+    pub fn with_project(mut self, project_id: ProjectId) -> Self {
+        self.project_id = Some(project_id);
+        self
+    }
+
+    pub fn with_agent(mut self, agent: AgentKind) -> Self {
+        self.agent = agent;
+        self
+    }
+
+    pub fn with_model(mut self, model: impl Into<String>) -> Self {
+        self.model = Some(model.into());
+        self
+    }
+
+    pub fn with_tasks(mut self, tasks: Vec<SessionTask>) -> Self {
+        self.tasks = tasks;
         self
     }
 
@@ -219,6 +285,21 @@ impl TaskSession {
         self.created_at = created_at;
         self.updated_at = updated_at;
         self
+    }
+
+    pub fn task_progress(&self) -> TaskProgress {
+        TaskProgress {
+            done: self
+                .tasks
+                .iter()
+                .filter(|task| task.state == TaskState::Done)
+                .count(),
+            total: self.tasks.len(),
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        !self.agent_status.is_ended()
     }
 
     pub fn touch(&mut self) {

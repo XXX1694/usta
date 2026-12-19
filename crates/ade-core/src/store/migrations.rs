@@ -2,7 +2,8 @@ use rusqlite::Connection;
 
 use crate::error::StoreError;
 
-const MIGRATIONS: &[&str] = &["CREATE TABLE sessions (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE sessions (
         id TEXT PRIMARY KEY NOT NULL,
         title TEXT NOT NULL,
         prompt TEXT NOT NULL,
@@ -41,7 +42,47 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE sessions (
         body TEXT NOT NULL,
         created_at INTEGER NOT NULL
     );
-    CREATE INDEX handoff_packets_by_session ON handoff_packets (session_id, created_at, id);"];
+    CREATE INDEX handoff_packets_by_session ON handoff_packets (session_id, created_at, id);",
+    "ALTER TABLE sessions ADD COLUMN project_id TEXT;
+    ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT 'claude';
+    ALTER TABLE sessions ADD COLUMN model TEXT;
+    ALTER TABLE sessions ADD COLUMN activity TEXT;
+    ALTER TABLE sessions ADD COLUMN attention TEXT;
+    ALTER TABLE sessions ADD COLUMN tasks TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE sessions ADD COLUMN context_used INTEGER;
+    ALTER TABLE sessions ADD COLUMN context_window INTEGER;
+    ALTER TABLE sessions ADD COLUMN plan_five_hour INTEGER;
+    ALTER TABLE sessions ADD COLUMN plan_weekly INTEGER;
+    UPDATE sessions SET agent_status = 'needs_you' WHERE agent_status = 'needs_approval';
+    UPDATE sessions SET agent_status = 'idle' WHERE agent_status = 'paused';
+    CREATE INDEX sessions_by_project ON sessions (project_id, updated_at);
+    ALTER TABLE trace_events ADD COLUMN activity_id TEXT;
+    ALTER TABLE trace_events ADD COLUMN level TEXT NOT NULL DEFAULT 'activity';
+    UPDATE trace_events SET level = 'task' WHERE kind = 'prompt';
+    UPDATE trace_events SET level = 'raw' WHERE kind IN
+        ('thought', 'tool_call', 'file_edit', 'command', 'device_action', 'usage');
+    CREATE INDEX trace_events_by_activity ON trace_events (activity_id, started_at, id);
+    CREATE TABLE projects (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        root TEXT NOT NULL,
+        stack TEXT,
+        surfaces TEXT NOT NULL,
+        max_slots INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE activity_items (
+        id TEXT PRIMARY KEY NOT NULL,
+        session_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        text TEXT NOT NULL,
+        state TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        finished_at INTEGER
+    );
+    CREATE INDEX activity_items_by_session ON activity_items (session_id, started_at, id);",
+];
 
 pub(super) fn supported_version() -> u32 {
     u32::try_from(MIGRATIONS.len()).unwrap_or(u32::MAX)

@@ -51,3 +51,5 @@ macro_rules! define_id {
 define_id!(SessionId);
 define_id!(EventId);
 define_id!(HandoffId);
+define_id!(ProjectId);
+define_id!(ActivityId);
