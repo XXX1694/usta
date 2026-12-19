@@ -34,8 +34,8 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `gix` | 0.91.0 | 1.95 | 2026-11-22 | 4 | |
 | `similar` | 3.3.0 | 1.85 | 2026-12-12 | 4 | |
 | `notify` | 9.0.1 | 1.91 | 2026-12-19 | 4 | |
-| `alacritty_terminal` | 0.26.0 | 1.85 | 2026-04-06 | 2 | Ships its own `tty` module. |
-| `portable-pty` | 0.9.0 | — | 2025-02-11 | 2 | Add only if `alacritty_terminal::tty` turns out to be insufficient. |
+| `alacritty_terminal` | 0.26.0 | 1.85 | 2026-04-06 | 2 | In use, `default-features = false` (the default feature only adds serde derives). Its `tty`, `event_loop` and `vte` 0.15.0 re-export cover the PTY, the reader thread and the parser. |
+| `portable-pty` | not used | — | 2025-02-11 | — | `alacritty_terminal::tty` was sufficient. |
 | `screencapturekit` | 12.0.2 | 1.82 | 2026-12-10 | 6 | Behind `#[cfg(target_os = "macos")]`. Features `async`, `macos_15_0` / `macos_26_0` as needed. |
 
 ## Deviations from the roadmap

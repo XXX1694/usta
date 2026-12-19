@@ -1,0 +1,81 @@
+use alacritty_terminal::event::VoidListener;
+use alacritty_terminal::term::{Config, Term};
+use alacritty_terminal::vte::ansi::Processor;
+
+use crate::color::Palette;
+use crate::grid_size::GridSize;
+use crate::input::InputModes;
+use crate::screen::{self, CellPoint, Scroll, SelectionKind};
+use crate::snapshot::{self, Snapshot};
+
+pub struct Emulator {
+    term: Term<VoidListener>,
+    parser: Processor,
+    palette: Palette,
+    size: GridSize,
+}
+
+impl Emulator {
+    pub fn new(size: GridSize) -> Self {
+        Self::with_scrollback(size, Config::default().scrolling_history)
+    }
+
+    pub fn with_scrollback(size: GridSize, scrollback: usize) -> Self {
+        let config = Config {
+            scrolling_history: scrollback,
+            ..Config::default()
+        };
+        Self {
+            term: Term::new(config, &size, VoidListener),
+            parser: Processor::new(),
+            palette: Palette::default(),
+            size,
+        }
+    }
+
+    pub fn with_palette(mut self, palette: Palette) -> Self {
+        self.palette = palette;
+        self
+    }
+
+    pub fn feed(&mut self, bytes: impl AsRef<[u8]>) {
+        self.parser.advance(&mut self.term, bytes.as_ref());
+    }
+
+    pub fn size(&self) -> GridSize {
+        self.size
+    }
+
+    pub fn resize(&mut self, size: GridSize) {
+        self.size = size;
+        screen::resize(&mut self.term, size);
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        snapshot::capture(&self.term, &self.palette)
+    }
+
+    pub fn modes(&self) -> InputModes {
+        screen::modes(&self.term)
+    }
+
+    pub fn scroll(&mut self, scroll: Scroll) {
+        screen::scroll(&mut self.term, scroll);
+    }
+
+    pub fn begin_selection(&mut self, kind: SelectionKind, at: CellPoint) {
+        screen::begin_selection(&mut self.term, kind, at);
+    }
+
+    pub fn extend_selection(&mut self, to: CellPoint) {
+        screen::extend_selection(&mut self.term, to);
+    }
+
+    pub fn clear_selection(&mut self) {
+        screen::clear_selection(&mut self.term);
+    }
+
+    pub fn selection_text(&self) -> Option<String> {
+        screen::selection_text(&self.term)
+    }
+}
