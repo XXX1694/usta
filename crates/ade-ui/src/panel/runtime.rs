@@ -1,0 +1,151 @@
+use std::sync::Arc;
+
+use ade_core::{TaskSession, TraceEvent, TracePayload};
+use ade_project::{Request, requests};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, div};
+
+use super::Panel;
+use crate::detail::last_line;
+use crate::ids;
+use crate::status::{Tone, gate_word};
+use crate::terminal::TerminalView;
+use crate::terminals::RUN_TAB;
+use crate::widgets::{dot, mono, quiet, section_label};
+
+const RECENT_REQUESTS: usize = 6;
+const NOT_RUNNING: &str =
+    "Nothing is running. Run starts the dev command and shows its output here.";
+
+pub(super) fn run_view(
+    panel: &Panel,
+    session: &TaskSession,
+    cx: &App,
+) -> Option<Entity<TerminalView>> {
+    let terminals = panel.cockpit.read(cx).terminals().read(cx);
+    terminals
+        .named(session.id, RUN_TAB)
+        .map(|tab| tab.view.clone())
+}
+
+fn block(title: &'static str, cx: &App) -> Div {
+    v_flex()
+        .flex_none()
+        .px_3()
+        .py_2()
+        .gap_1()
+        .border_t_1()
+        .border_color(cx.theme().border)
+        .child(section_label(title, cx))
+}
+
+fn status_tone(status: u16) -> Tone {
+    match status {
+        500.. => Tone::Critical,
+        400..500 => Tone::Caution,
+        _ => Tone::Neutral,
+    }
+}
+
+fn request_row(request: &Request, cx: &App) -> Div {
+    let theme = cx.theme();
+    let tone = match status_tone(request.status) {
+        Tone::Neutral => theme.muted_foreground,
+        other => other.color(cx),
+    };
+    h_flex()
+        .h_6()
+        .gap_2()
+        .child(
+            mono(request.method.clone(), cx)
+                .w_12()
+                .flex_none()
+                .text_color(theme.muted_foreground),
+        )
+        .child(mono(request.path.clone(), cx).flex_1().min_w_0().truncate())
+        .child(
+            mono(request.status.to_string(), cx)
+                .flex_none()
+                .text_color(tone),
+        )
+        .children(request.took.clone().map(|took| {
+            mono(took, cx)
+                .w_16()
+                .flex_none()
+                .text_right()
+                .text_color(theme.muted_foreground)
+        }))
+}
+
+fn check_row(event: &TraceEvent, cx: &App) -> Option<Div> {
+    let TracePayload::Gate {
+        check,
+        status,
+        output,
+        ..
+    } = &event.payload
+    else {
+        return None;
+    };
+    let theme = cx.theme();
+    Some(
+        h_flex()
+            .h_6()
+            .gap_2()
+            .child(dot(Tone::from(*status).color(cx)))
+            .child(
+                div()
+                    .flex_none()
+                    .font_medium()
+                    .child(SharedString::from(check.clone())),
+            )
+            .child(div().flex_none().child(gate_word(*status)))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(SharedString::from(last_line(output).unwrap_or_default())),
+            ),
+    )
+}
+
+pub(super) fn runtime(
+    panel: &Panel,
+    session: &TaskSession,
+    checks: &[Arc<TraceEvent>],
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let run = run_view(panel, session, cx);
+    let seen: Vec<Request> = run
+        .as_ref()
+        .and_then(|view| view.read(cx).screen_text())
+        .map(|text| requests(&text))
+        .unwrap_or_default();
+    let recent = &seen[seen.len().saturating_sub(RECENT_REQUESTS)..];
+    v_flex()
+        .size_full()
+        .child(div().flex_1().min_h_0().child(match run {
+            Some(view) => div().size_full().child(view).into_any_element(),
+            None => quiet(NOT_RUNNING, cx).into_any_element(),
+        }))
+        .when(!recent.is_empty(), |body| {
+            body.child(
+                block("Recent requests", cx)
+                    .id(ids::RUNTIME_REQUESTS)
+                    .children(recent.iter().map(|request| request_row(request, cx)))
+                    .test_support(),
+            )
+        })
+        .when(!checks.is_empty(), |body| {
+            body.child(
+                block("Checks", cx)
+                    .id(ids::RUNTIME_CHECKS)
+                    .children(checks.iter().filter_map(|event| check_row(event, cx)))
+                    .test_support(),
+            )
+        })
+        .into_any_element()
+}

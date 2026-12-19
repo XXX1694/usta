@@ -10,14 +10,13 @@ use gpui_kit::{
 };
 
 use super::{SessionView, cards};
-use crate::detail::{event_detail, has_detail};
+use crate::detail::{event_detail, has_detail, last_line};
 use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
 use crate::widgets::{code_block, diff_stat, dot, mono, paragraphs, row_icon};
 
 const TEXT_LINE_HEIGHT: f32 = 1.55;
-const NOTE_LIMIT: usize = 64;
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -255,16 +254,6 @@ fn detail(
         }))
         .test_support()
         .into_any_element()
-}
-
-fn last_line(output: &str) -> Option<String> {
-    output
-        .lines()
-        .rev()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .filter(|line| line.chars().count() <= NOTE_LIMIT)
-        .map(str::to_owned)
 }
 
 fn gate(

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use ade_core::AgentStatus;
+use ade_core::{AgentStatus, GateStatus};
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use crate::detail::{DetailLine, LineTone};
-use crate::status::{Tone, status_label};
+use crate::status::{Tone, gate_word, status_label};
 use crate::theme::layout;
 
 const PULSE: Duration = Duration::from_millis(1_400);
@@ -67,6 +67,23 @@ pub fn status_chip(status: AgentStatus, pulse: impl Into<ElementId>, cx: &App) -
         .text_color(label)
         .child(status_dot(status, pulse, cx))
         .child(status_label(status))
+}
+
+pub fn gate_dot(status: GateStatus, cx: &App) -> Option<Div> {
+    matches!(status, GateStatus::Passed | GateStatus::Failed)
+        .then(|| dot(Tone::from(status).color(cx)))
+}
+
+pub fn gate_chip(status: GateStatus, cx: &App) -> Option<Div> {
+    (status != GateStatus::NotRun).then(|| {
+        h_flex()
+            .flex_none()
+            .gap_1p5()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(dot(Tone::from(status).color(cx)))
+            .child(SharedString::from(format!("Checks {}", gate_word(status))))
+    })
 }
 
 pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {

@@ -19,7 +19,7 @@ use gpui_kit::{
 use crate::cockpit::{CenterView, Cockpit, GroupKey, SidebarGroup, sidebar_groups};
 use crate::format::age;
 use crate::theme::layout;
-use crate::widgets::{diff_stat, dot, inline_icon, pulsing_dot, row_icon};
+use crate::widgets::{diff_stat, dot, gate_dot, inline_icon, pulsing_dot, row_icon};
 use crate::{ids, new_session, projects};
 
 pub struct Sidebar {
@@ -126,7 +126,8 @@ impl Sidebar {
             .xsmall()
             .icon(IconName::Ellipsis)
             .dropdown_menu(move |menu, _, _| {
-                let (start, up, down, remove, hooks) = (
+                let (start, up, down, remove, hooks, settings) = (
+                    cockpit.clone(),
                     cockpit.clone(),
                     cockpit.clone(),
                     cockpit.clone(),
@@ -136,6 +137,11 @@ impl Sidebar {
                 menu.item(
                     PopupMenuItem::new("New session").on_click(move |_, window, cx| {
                         new_session::open(&start, Some(project), window, cx);
+                    }),
+                )
+                .item(
+                    PopupMenuItem::new("Project settings").on_click(move |_, _, cx| {
+                        settings.update(cx, |cockpit, cx| cockpit.open_project(project, cx));
                     }),
                 )
                 .separator()
@@ -223,6 +229,13 @@ impl Sidebar {
             .when(session.agent_status == AgentStatus::NeedsYou, |row| {
                 row.child(dot(theme.warning))
             })
+            .children(gate_dot(session.gate_status, cx).map(|dot| {
+                div()
+                    .id(ids::sidebar_checks(id))
+                    .flex_none()
+                    .child(dot)
+                    .test_support()
+            }))
             .child(if session.diff.files > 0 {
                 diff_stat(session.diff.added, session.diff.removed, false, cx)
             } else {

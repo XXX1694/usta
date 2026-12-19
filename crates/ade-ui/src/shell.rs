@@ -11,6 +11,7 @@ use crate::home;
 use crate::ids;
 use crate::notify::Notifier;
 use crate::panel::Panel;
+use crate::project::ProjectView;
 use crate::session::SessionView;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
@@ -21,6 +22,7 @@ pub struct Shell {
     sidebar: Entity<Sidebar>,
     session: Entity<SessionView>,
     panel: Entity<Panel>,
+    project: Entity<ProjectView>,
     notifier: Notifier,
     _subscriptions: [Subscription; 2],
 }
@@ -38,6 +40,7 @@ impl Shell {
         let sidebar = cx.new(|cx| Sidebar::new(cockpit.clone(), window, cx));
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), cx));
+        let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
@@ -49,6 +52,7 @@ impl Shell {
             sidebar,
             session,
             panel,
+            project,
             notifier: Notifier::default(),
             _subscriptions: subscriptions,
         }
@@ -107,6 +111,10 @@ impl Shell {
         &self.panel
     }
 
+    pub fn project(&self) -> &Entity<ProjectView> {
+        &self.project
+    }
+
     fn title_bar(&self, cx: &App) -> TitleBar {
         let theme = cx.theme();
         let waiting = self.cockpit.read(cx).state().needs_you_count();
@@ -160,6 +168,8 @@ impl Render for Shell {
             self.panel.clone().into_any_element()
         } else if in_session {
             self.session.clone().into_any_element()
+        } else if matches!(view.view(), CenterView::Project(_)) {
+            self.project.clone().into_any_element()
         } else {
             home::home(&self.cockpit, cx)
         };

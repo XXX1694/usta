@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use ade_bridge::Bridge;
@@ -109,9 +110,13 @@ fn connect(
     cockpit: &Entity<Cockpit>,
     bridge: Option<Result<Bridge, String>>,
     stored: Option<Result<Stored, String>>,
+    home: Option<PathBuf>,
     window: &mut Window,
     cx: &mut App,
 ) {
+    if let Some(home) = home {
+        cockpit.update(cx, |cockpit, cx| cockpit.use_home(home, cx));
+    }
     let mut recorder = None;
     match stored {
         Some(Ok(stored)) => {
@@ -170,6 +175,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         ..TitleBar::window_options()
     };
     let folders = launch.projects.clone();
+    let home = launch.bridge_home();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         if launch.smoke {
             smoke::arm(window, cx);
@@ -194,7 +200,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         };
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
-            connect(&cockpit, bridge, stored, window, cx);
+            connect(&cockpit, bridge, stored, home, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
                 projects::add(&cockpit, folder, window, cx, |_, _, _| {}).detach();

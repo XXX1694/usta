@@ -97,6 +97,40 @@ pub fn timeline_row(id: EventId) -> ElementId {
 pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
 }
+pub const SESSION_RUN: &str = "session-run";
+pub const SESSION_CHECKS: &str = "session-checks";
+pub const PREVIEW_RUN: &str = "preview-run";
+pub const PREVIEW_OPEN: &str = "preview-open";
+pub const RUNTIME_REQUESTS: &str = "runtime-requests";
+pub const RUNTIME_CHECKS: &str = "runtime-checks";
+pub const PROJECT_TABS: &str = "project-tabs";
+pub const PROJECT_SCROLL: &str = "project-scroll";
+pub const PROJECT_PROBLEM: &str = "project-problem";
+pub const RUN_SETUP: &str = "run-setup";
+pub const RUN_DEV: &str = "run-dev";
+pub const RUN_PREVIEW: &str = "run-preview";
+pub const RUN_SAVE: &str = "run-save";
+pub const CHECKS_STANDING: &str = "checks-standing";
+pub const CHECKS_APPROVE: &str = "checks-approve";
+pub const CHECKS_REVOKE: &str = "checks-revoke";
+pub const CHECKS_USE_SUGGESTED: &str = "checks-use-suggested";
+pub const CHECKS_RETRIES: &str = "checks-retries";
+pub const CHECKS_TIME_LIMIT: &str = "checks-time-limit";
+pub const CHECK_NAME: &str = "check-name";
+pub const CHECK_COMMAND: &str = "check-command";
+pub const CHECK_ADD: &str = "check-add";
+pub const KIT_ADD: &str = "kit-add";
+pub const KIT_NEW: &str = "kit-new";
+pub const KIT_IMPORT: &str = "kit-import";
+pub const KIT_NAME: &str = "kit-name";
+pub const KIT_DESCRIPTION: &str = "kit-description";
+pub const KIT_BODY: &str = "kit-body";
+pub const KIT_KEEP: &str = "kit-keep";
+pub const KIT_SAVE: &str = "kit-save";
+pub const KIT_CANCEL: &str = "kit-cancel";
+pub const KIT_NOTE: &str = "kit-note";
+pub const IMPORT_SAVE: &str = "import-save";
+pub const IMPORT_CANCEL: &str = "import-cancel";
 
 pub fn timeline_event(id: EventId) -> ElementId {
     scoped("timeline-event", id.to_string())
@@ -140,6 +174,46 @@ pub fn terminal_close(tab: u64) -> ElementId {
 
 pub fn project_menu(id: ProjectId) -> ElementId {
     scoped("project-menu", id.to_string())
+}
+
+pub fn sidebar_checks(id: SessionId) -> ElementId {
+    scoped("sidebar-checks", id.to_string())
+}
+
+pub fn suggestion_use(field: &'static str) -> ElementId {
+    scoped("suggestion-use", field.to_owned())
+}
+
+pub fn check_row(name: &str) -> ElementId {
+    scoped("check-row", name.to_owned())
+}
+
+pub fn check_remove(name: &str) -> ElementId {
+    scoped("check-remove", name.to_owned())
+}
+
+pub fn kit_row(kind: &'static str, name: &str) -> ElementId {
+    ElementId::from((scoped("kit-row", name.to_owned()), kind))
+}
+
+pub fn kit_edit(kind: &'static str, name: &str) -> ElementId {
+    ElementId::from((scoped("kit-edit", name.to_owned()), kind))
+}
+
+pub fn kit_remove(kind: &'static str, name: &str) -> ElementId {
+    ElementId::from((scoped("kit-remove", name.to_owned()), kind))
+}
+
+pub fn import_row(source: &str) -> ElementId {
+    scoped("import-row", source.to_owned())
+}
+
+pub fn import_include(source: &str) -> ElementId {
+    scoped("import-include", source.to_owned())
+}
+
+pub fn import_description(source: &str) -> ElementId {
+    scoped("import-description", source.to_owned())
 }
 
 fn scoped(scope: &'static str, key: String) -> ElementId {

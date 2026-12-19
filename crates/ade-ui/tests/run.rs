@@ -1,0 +1,192 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::path::Path;
+use std::sync::Arc;
+
+use ade_core::{
+    AgentKind, BusEvent, GateStatus, PermissionMode, Project, ProjectId, SessionId, Surface,
+    TaskSession, TraceKind, TracePayload,
+};
+use ade_project::{Config, Run};
+use ade_ui::cockpit::{CenterView, Cockpit, PanelTab, RunState};
+use ade_ui::terminals::RUN_TAB;
+use ade_ui::{Shell, ids};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use tempfile::TempDir;
+
+use support::{cockpit, feed, frame, open, trace, use_plain_shell, wait_until};
+
+struct Desk {
+    _home: TempDir,
+    _folder: TempDir,
+    cockpit: Entity<Cockpit>,
+    project: ProjectId,
+    session: SessionId,
+}
+
+fn desk(shell: &Entity<Shell>, surface: Surface, run: Run, cx: &mut VisualTestContext) -> Desk {
+    use_plain_shell(shell, cx);
+    let (home, folder) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    if !run.is_empty() {
+        let config = Config {
+            run,
+            ..Config::default()
+        };
+        config.save(folder.path()).unwrap();
+    }
+    let cockpit = cockpit(shell, cx);
+    let root: &Path = folder.path();
+    let (project, session) = cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.use_home(home.path().to_path_buf(), cx);
+            let project =
+                cockpit.register_project(Project::new("harbor", root).with_surfaces([surface]), cx);
+            let session = cockpit
+                .start_session(
+                    project,
+                    AgentKind::Shell,
+                    PermissionMode::Default,
+                    window,
+                    cx,
+                )
+                .expect("the project exists, so the session starts");
+            (project, session)
+        })
+    });
+    frame(cx);
+    Desk {
+        _home: home,
+        _folder: folder,
+        cockpit,
+        project,
+        session,
+    }
+}
+
+fn state(desk: &Desk, cx: &mut VisualTestContext) -> RunState {
+    desk.cockpit
+        .read_with(cx, |cockpit, cx| cockpit.run_state(desk.session, cx))
+}
+
+#[gpui_kit::test]
+fn run_starts_the_dev_command_and_runtime_shows_what_it_serves(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let dev = "printf 'GET /health 200 in 3ms\\nPOST /login 401 in 12ms\\n'; sleep 30";
+    let run = Run {
+        dev: Some(dev.to_owned()),
+        ..Run::default()
+    };
+    let desk = desk(&shell, Surface::Runtime, run, cx);
+    assert_eq!(state(&desk, cx), RunState::Idle(dev.to_owned()));
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
+    });
+
+    cx.update(|window, cx| window.click(ids::SESSION_RUN, cx));
+    wait_until(cx, "the dev command to run", |cx| {
+        state(&desk, cx) == RunState::Running(dev.to_owned())
+    });
+    desk.cockpit.read_with(cx, |cockpit, cx| {
+        assert_eq!(cockpit.panel_tab(), PanelTab::Preview);
+        let terminals = cockpit.terminals().read(cx);
+        assert!(terminals.active(desk.session).is_some_and(|tab| tab.agent));
+        assert_eq!(terminals.tabs(desk.session).len(), 2);
+    });
+    wait_until(cx, "the requests to show", |cx| {
+        cx.update(|window, _| window.try_find(ids::RUNTIME_REQUESTS).is_some())
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::RUNTIME_CHECKS).is_none()));
+
+    let known = desk.cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(desk.session).unwrap())
+    });
+    let check = trace(&known, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "cargo test".to_owned(),
+        status: GateStatus::Failed,
+        output: "1 failed".to_owned(),
+    });
+    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(check))]);
+    cx.update(|window, _| assert!(window.try_find(ids::RUNTIME_CHECKS).is_some()));
+
+    cx.update(|window, cx| window.click(ids::PREVIEW_RUN, cx));
+    wait_until(cx, "the dev command to stop", |cx| {
+        state(&desk, cx) == RunState::Idle(dev.to_owned())
+    });
+    desk.cockpit.read_with(cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().read(cx);
+        assert!(terminals.named(desk.session, RUN_TAB).is_none());
+        assert_eq!(terminals.tabs(desk.session).len(), 1);
+    });
+}
+
+#[gpui_kit::test]
+fn without_a_dev_command_run_leads_to_the_project_settings(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, Surface::Runtime, Run::default(), cx);
+    assert_eq!(state(&desk, cx), RunState::NoCommand);
+    let started = cx.update(|window, cx| {
+        desk.cockpit
+            .update(cx, |cockpit, cx| cockpit.run_dev(desk.session, window, cx))
+    });
+    assert!(!started);
+
+    cx.update(|window, cx| window.click(ids::SESSION_RUN, cx));
+    frame(cx);
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.view(), CenterView::Project(desk.project));
+    });
+}
+
+#[gpui_kit::test]
+fn a_web_preview_opens_only_web_addresses(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let run = Run {
+        preview: Some("http://localhost:3000".to_owned()),
+        ..Run::default()
+    };
+    let desk = desk(&shell, Surface::Web, run, cx);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_OPEN).is_some()));
+
+    let planted = Run {
+        preview: Some("file:///etc/passwd".to_owned()),
+        ..Run::default()
+    };
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.save_run(desk.project, planted, cx)
+    });
+    frame(cx);
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(
+            cockpit.preview_address(desk.session),
+            Some("file:///etc/passwd")
+        );
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_OPEN).is_none()));
+}
+
+#[gpui_kit::test]
+fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, Surface::Runtime, Run::default(), cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::SESSION_CHECKS).is_none());
+        assert!(window.try_find(ids::sidebar_checks(desk.session)).is_none());
+    });
+    let mut checked = desk.cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(desk.session).unwrap())
+    });
+    checked.gate_status = GateStatus::Failed;
+    checked.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(checked))]);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::SESSION_CHECKS).is_some());
+        assert!(window.try_find(ids::sidebar_checks(desk.session)).is_some());
+    });
+}

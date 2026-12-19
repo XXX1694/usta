@@ -3,6 +3,7 @@ mod cards;
 mod composer;
 mod input;
 mod items;
+mod run;
 mod tasks;
 
 use std::collections::{HashMap, HashSet};
@@ -18,14 +19,14 @@ use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Entity, FollowMode, ListAlignment, ListState, SharedString,
-    Subscription, Window, div, list,
+    Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
 use crate::ids;
 use crate::status::agent_name;
 use crate::theme::layout;
-use crate::widgets::{diff_stat, quiet, status_chip};
+use crate::widgets::{diff_stat, gate_chip, quiet, status_chip};
 
 pub struct SessionView {
     cockpit: Entity<Cockpit>,
@@ -272,6 +273,10 @@ impl SessionView {
                     cx,
                 ))
             })
+            .children(
+                gate_chip(session.gate_status, cx)
+                    .map(|chip| chip.id(ids::SESSION_CHECKS).test_support()),
+            )
             .child(status_chip(
                 session.agent_status,
                 ids::pulse("header", id),
@@ -281,6 +286,7 @@ impl SessionView {
                 h_flex()
                     .flex_none()
                     .gap_0p5()
+                    .children(project.map(|_| run::run_button(&self.cockpit, id, cx)))
                     .child(
                         Button::new(ids::SESSION_PIN)
                             .ghost()

@@ -139,7 +139,8 @@ impl Timeline {
     }
 
     pub fn apply(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
-        let output = matches!(RowKind::of(&event), Some(RowKind::Edit | RowKind::Device));
+        let output = event.kind == TraceKind::GateCheck
+            || matches!(RowKind::of(&event), Some(RowKind::Edit | RowKind::Device));
         let change = self.place(event)?;
         if output {
             self.outputs_revision += 1;

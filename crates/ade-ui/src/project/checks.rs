@@ -1,0 +1,330 @@
+use ade_core::ProjectId;
+use ade_project::{Check, Gates, Standing};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, Window, div};
+
+use super::limits::limits;
+use super::{ProjectView, field, input, written};
+use crate::cockpit::ProjectSetup;
+use crate::ids;
+use crate::widgets::{dot, mono, section_label};
+
+const NOT_APPROVED: &str = "not approved";
+
+pub(super) struct CheckFields {
+    name: Entity<InputState>,
+    command: Entity<InputState>,
+}
+
+impl CheckFields {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
+        Self {
+            name: field("Name, such as tests", window, cx),
+            command: field("Command, such as cargo test", window, cx),
+        }
+    }
+
+    fn typed(&self, cx: &App) -> Option<Check> {
+        let (name, command) = (written(&self.name, cx), written(&self.command, cx));
+        (!name.is_empty() && !command.is_empty()).then(|| Check::new(name, command))
+    }
+}
+
+struct Words {
+    label: &'static str,
+    note: &'static str,
+}
+
+fn words(standing: Standing) -> Words {
+    match standing {
+        Standing::NoChecks => Words {
+            label: "No checks",
+            note: "When the agent says it is done, Usta can run your linters and tests and hand the failures back to it.",
+        },
+        Standing::Waiting => Words {
+            label: "Waiting for your approval",
+            note: "These commands come from the project's files. Usta runs them only after you approve them.",
+        },
+        Standing::Approved => Words {
+            label: "Run when the agent finishes",
+            note: "A failing check goes back to the agent with its output, so it keeps working.",
+        },
+        Standing::Changed => Words {
+            label: "Changed since you approved",
+            note: "Usta keeps running the version you approved until you approve this one.",
+        },
+    }
+}
+
+impl ProjectView {
+    fn change_checks(
+        &mut self,
+        project: ProjectId,
+        change: impl FnOnce(&mut Gates),
+        cx: &mut Context<Self>,
+    ) {
+        let Some(setup) = self.cockpit.read(cx).setup(project).cloned() else {
+            return;
+        };
+        let mut gates = setup.config.gates.clone();
+        change(&mut gates);
+        let reviewed = matches!(setup.standing(), Standing::NoChecks | Standing::Approved);
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.save_checks(project, gates, reviewed, cx);
+        });
+    }
+
+    pub fn add_check(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(check) = self.checks.typed(cx) else {
+            return;
+        };
+        for state in [&self.checks.name, &self.checks.command] {
+            state.update(cx, |state, cx| state.set_value("", window, cx));
+        }
+        self.change_checks(project, |gates| gates.checks.push(check), cx);
+    }
+
+    pub fn remove_check(&mut self, project: ProjectId, name: &str, cx: &mut Context<Self>) {
+        self.change_checks(
+            project,
+            |gates| gates.checks.retain(|check| check.name != name),
+            cx,
+        );
+    }
+
+    pub fn set_retries(&mut self, project: ProjectId, retries: u32, cx: &mut Context<Self>) {
+        self.change_checks(project, |gates| gates.retries = retries, cx);
+    }
+
+    pub fn set_time_limit(&mut self, project: ProjectId, seconds: u64, cx: &mut Context<Self>) {
+        self.change_checks(project, |gates| gates.timeout_seconds = seconds, cx);
+    }
+
+    pub fn use_suggested_checks(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let Some(setup) = self.cockpit.read(cx).setup(project).cloned() else {
+            return;
+        };
+        let gates = Gates {
+            checks: setup.suggestion.checks.clone(),
+            ..setup.config.gates.clone()
+        };
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.save_checks(project, gates, true, cx);
+        });
+    }
+
+    pub fn approve_checks(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let Some(setup) = self.cockpit.read(cx).setup(project).cloned() else {
+            return;
+        };
+        let seen = setup.config.gates.clone();
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.approve_checks(project, seen, cx));
+    }
+
+    pub fn revoke_checks(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.revoke_checks(project, cx));
+    }
+}
+
+fn standing_row(
+    project: ProjectId,
+    standing: Standing,
+    cx: &Context<ProjectView>,
+) -> impl IntoElement {
+    let theme = cx.theme();
+    let text = words(standing);
+    let tone = match standing {
+        Standing::NoChecks => theme.muted_foreground,
+        Standing::Approved => theme.success,
+        Standing::Waiting | Standing::Changed => theme.warning,
+    };
+    let approve = matches!(standing, Standing::Waiting | Standing::Changed);
+    let revoke = matches!(standing, Standing::Approved | Standing::Changed);
+    v_flex()
+        .w_full()
+        .gap_1p5()
+        .child(
+            h_flex()
+                .gap_2()
+                .child(
+                    h_flex()
+                        .id(ids::CHECKS_STANDING)
+                        .flex_1()
+                        .min_w_0()
+                        .gap_2()
+                        .child(dot(tone))
+                        .child(div().font_medium().child(text.label))
+                        .test_support(),
+                )
+                .when(revoke, |row| {
+                    row.child(
+                        Button::new(ids::CHECKS_REVOKE)
+                            .ghost()
+                            .small()
+                            .label("Stop running them")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.revoke_checks(project, cx);
+                            })),
+                    )
+                })
+                .when(approve, |row| {
+                    row.child(
+                        Button::new(ids::CHECKS_APPROVE)
+                            .primary()
+                            .small()
+                            .label("Approve")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.approve_checks(project, cx);
+                            })),
+                    )
+                }),
+        )
+        .child(
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(text.note),
+        )
+}
+
+fn check_line(check: &Check, cx: &App) -> Div {
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap_3()
+        .child(
+            div()
+                .flex_none()
+                .font_medium()
+                .child(SharedString::from(check.name.clone())),
+        )
+        .child(
+            mono(check.run.clone(), cx)
+                .min_w_0()
+                .truncate()
+                .text_color(cx.theme().muted_foreground),
+        )
+}
+
+fn check_row(
+    project: ProjectId,
+    check: &Check,
+    unapproved: bool,
+    cx: &Context<ProjectView>,
+) -> impl IntoElement {
+    let theme = cx.theme();
+    let name = check.name.clone();
+    h_flex()
+        .id(ids::check_row(&check.name))
+        .h_9()
+        .gap_2()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(check_line(check, cx))
+        .when(unapproved, |row| {
+            row.child(
+                div()
+                    .flex_none()
+                    .text_sm()
+                    .text_color(theme.warning)
+                    .child(NOT_APPROVED),
+            )
+        })
+        .child(
+            Button::new(ids::check_remove(&check.name))
+                .ghost()
+                .xsmall()
+                .icon(IconName::X)
+                .tooltip("Remove this check")
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.remove_check(project, &name, cx);
+                })),
+        )
+        .test_support()
+}
+
+fn suggested(project: ProjectId, checks: &[Check], cx: &Context<ProjectView>) -> impl IntoElement {
+    v_flex()
+        .w_full()
+        .gap_2()
+        .child(section_label("Suggested for this project", cx))
+        .children(
+            checks
+                .iter()
+                .map(|check| h_flex().h_7().child(check_line(check, cx))),
+        )
+        .child(
+            h_flex().child(
+                Button::new(ids::CHECKS_USE_SUGGESTED)
+                    .primary()
+                    .small()
+                    .label("Use these checks")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.use_suggested_checks(project, cx);
+                    })),
+            ),
+        )
+}
+
+pub(super) fn checks_tab(
+    view: &ProjectView,
+    project: ProjectId,
+    setup: &ProjectSetup,
+    cx: &Context<ProjectView>,
+) -> AnyElement {
+    let standing = setup.standing();
+    let gates = &setup.config.gates;
+    let approved = setup.approved.as_ref();
+    let offer = gates.checks.is_empty() && !setup.suggestion.checks.is_empty();
+    v_flex()
+        .w_full()
+        .gap_5()
+        .child(standing_row(project, standing, cx))
+        .when(!gates.checks.is_empty(), |body| {
+            body.child(v_flex().w_full().children(gates.checks.iter().map(|check| {
+                let unapproved = standing == Standing::Changed
+                    && approved.is_some_and(|approved| !approved.checks.contains(check));
+                check_row(project, check, unapproved, cx)
+            })))
+        })
+        .child(
+            h_flex()
+                .w_full()
+                .gap_2()
+                .child(
+                    div()
+                        .w_48()
+                        .flex_none()
+                        .child(input(ids::CHECK_NAME, &view.checks.name)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(input(ids::CHECK_COMMAND, &view.checks.command)),
+                )
+                .child(
+                    Button::new(ids::CHECK_ADD)
+                        .outline()
+                        .small()
+                        .label("Add")
+                        .disabled(view.checks.typed(cx).is_none())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.add_check(project, window, cx);
+                        })),
+                ),
+        )
+        .when(!gates.checks.is_empty(), |body| {
+            body.child(limits(project, gates, cx))
+        })
+        .when(offer, |body| {
+            body.child(suggested(project, &setup.suggestion.checks, cx))
+        })
+        .into_any_element()
+}

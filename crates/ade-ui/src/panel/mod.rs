@@ -1,16 +1,17 @@
 mod changes;
 mod outputs;
 mod preview;
+mod runtime;
 mod terminal;
 
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use ade_core::SessionId;
+use ade_core::{SessionId, Surface};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, Subscription, Window, div};
+use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab};
@@ -21,6 +22,7 @@ pub struct Panel {
     cockpit: Entity<Cockpit>,
     viewed: HashSet<(SessionId, String)>,
     outputs: Outputs,
+    watched: Option<(EntityId, Subscription)>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -38,7 +40,23 @@ impl Panel {
             cockpit,
             viewed: HashSet::new(),
             outputs: Outputs::default(),
+            watched: None,
             _subscriptions: [observer, removals, docks],
+        }
+    }
+
+    fn watch_run(&mut self, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let shown = view.panel_tab() == PanelTab::Preview
+            && view.active_surface() == Some(Surface::Runtime);
+        let run = view
+            .selected_session()
+            .filter(|_| shown)
+            .and_then(|session| runtime::run_view(self, session, cx));
+        let id = run.as_ref().map(Entity::entity_id);
+        if self.watched.as_ref().map(|(known, _)| *known) != id {
+            self.watched =
+                run.map(|run| (run.entity_id(), cx.observe(&run, |_, _, cx| cx.notify())));
         }
     }
 
@@ -64,6 +82,7 @@ impl Panel {
 
 impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.watch_run(cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
@@ -78,10 +97,11 @@ impl Render for Panel {
             .refresh(session.id, view.state().timeline(session.id));
         let files = Rc::clone(&self.outputs.files);
         let steps = Rc::clone(&self.outputs.steps);
+        let checks = Rc::clone(&self.outputs.checks);
         let tabs = self.cockpit.clone();
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, &files, cx),
-            PanelTab::Preview => preview::preview(self, &session, &steps, cx),
+            PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
         };
         v_flex()

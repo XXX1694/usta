@@ -107,3 +107,15 @@ fn plain(text: &str) -> impl Iterator<Item = DetailLine> + '_ {
         .lines()
         .map(|line| DetailLine::new(line, LineTone::Plain))
 }
+
+const NOTE_LIMIT: usize = 64;
+
+pub fn last_line(output: &str) -> Option<String> {
+    output
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .filter(|line| line.chars().count() <= NOTE_LIMIT)
+        .map(str::to_owned)
+}

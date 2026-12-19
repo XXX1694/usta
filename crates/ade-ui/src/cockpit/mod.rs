@@ -3,6 +3,8 @@ mod commands;
 mod groups;
 mod history;
 mod link;
+mod run;
+mod setup;
 mod state;
 
 use std::collections::{HashMap, HashSet};
@@ -19,6 +21,8 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 pub use commands::Availability;
 pub use groups::{GroupKey, SidebarGroup, sidebar_groups};
 pub use link::{Link, SendBlock};
+pub use run::RunState;
+pub use setup::ProjectSetup;
 pub use state::{Change, CockpitState, is_pending};
 
 use crate::bridge;
@@ -29,6 +33,7 @@ pub enum CenterView {
     #[default]
     Home,
     Session,
+    Project(ade_core::ProjectId),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,6 +78,7 @@ pub struct Cockpit {
     loaded: HashSet<SessionId>,
     resyncing: bool,
     links: link::AgentLinks,
+    setups: setup::Setups,
     _pump: Option<Task<()>>,
     _probe: Option<Task<()>>,
     _terminal_events: Subscription,
@@ -110,6 +116,7 @@ impl Cockpit {
             loaded: HashSet::new(),
             resyncing: false,
             links: link::AgentLinks::default(),
+            setups: setup::Setups::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _probe: None,
             _terminal_events: terminal_events,
@@ -230,6 +237,7 @@ impl Cockpit {
             self.review_hooks(cx);
         }
         self.confirm_modes(&changes, cx);
+        self.follow_setups(&changes, cx);
         if lagged {
             self.resync(cx);
         }

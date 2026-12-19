@@ -1,4 +1,5 @@
 mod preset;
+mod run;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -9,6 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 pub use self::preset::{Preset, agent_command, agent_program, resume_command};
+pub use self::run::{RUN_TAB, SETUP_TAB};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 
@@ -40,6 +42,7 @@ impl TerminalTab {
 struct Start {
     name: &'static str,
     agent: bool,
+    front: bool,
     command: Command,
     directory: PathBuf,
 }
@@ -144,6 +147,7 @@ impl Terminals {
                 .find(|preset| preset.agent() == session.agent)
                 .map_or("Agent", Preset::tab_name),
             agent: true,
+            front: true,
             command: agent_command(&self.shell, session.agent, session.permission_mode),
             directory: session.project_root.clone(),
         };
@@ -163,6 +167,7 @@ impl Terminals {
             let start = Start {
                 name: Preset::Claude.tab_name(),
                 agent: true,
+                front: true,
                 command,
                 directory: session.project_root.clone(),
             };
@@ -194,6 +199,7 @@ impl Terminals {
         let start = Start {
             name: preset.tab_name(),
             agent: false,
+            front: true,
             command: preset.command(&self.shell),
             directory: directory.to_path_buf(),
         };
@@ -272,13 +278,16 @@ impl Terminals {
         let Start {
             name: base,
             agent,
+            front,
             command,
             directory,
         } = start;
         let id = TabId(self.next);
         self.next += 1;
         let (view, events) = self.start(session, id, &command, &directory, window, cx);
-        view.focus_handle(cx).focus(window, cx);
+        if front {
+            view.focus_handle(cx).focus(window, cx);
+        }
         let dock = self.docks.entry(session).or_default();
         let twins = dock
             .tabs
@@ -299,7 +308,9 @@ impl Terminals {
             directory,
             _events: events,
         });
-        dock.active = Some(id);
+        if front || dock.active.is_none() {
+            dock.active = Some(id);
+        }
         cx.notify();
         id
     }

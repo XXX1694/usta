@@ -7,6 +7,7 @@ pub mod gates;
 mod import;
 mod kit;
 mod node;
+mod requests;
 pub mod safe;
 mod suggest;
 
@@ -20,4 +21,5 @@ pub use error::ProjectError;
 pub use frontmatter::Document;
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, slug, valid_name};
+pub use requests::{Request, requests};
 pub use suggest::{Suggestion, suggest};
