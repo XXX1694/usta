@@ -7,25 +7,43 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Phase | Status | Commit | Notes |
 | - | - | - | - |
 | 0 Bootstrap | Done | `7d8d477` + toolchain | Audit, skills, guides, versions. Rust 1.100.1 installed by the user on 2026-12-19; versions re-checked with `cargo info`; coding and design guides read in full. |
-| 1 Skeleton + cockpit shell | In progress | | `ade-core` done (21 tests). `ade-ui` in progress. |
-| 2 Agent dock terminal | Not started | | |
-| 3 Claude Code bridge | Not started | | |
-| 4 Git + worktree pool | Not started | | |
-| 5 Profiles, agent kit, gates | Not started | | |
-| 6 MCP + devices | Not started | | AXe and scrcpy are missing (Needs the user), so parts will be Partial. |
-| 7 Polish + dogfooding | Not started | | |
+| 1 Walking skeleton and cockpit shell | In review | | `ade-core` (53 tests) and `ade-ui` in the Paradev-style layout (18 tests). Green; waiting for the phase review. |
+| 2 Session terminals | Not started | | |
+| 3 Claude Code bridge and live chat view | Not started | | |
+| 4 Git and worktree pool | Not started | | |
+| 5 Project profiles, agent kit and gates | Not started | | |
+| 6 MCP server and devices | Not started | | AXe and scrcpy are missing (Needs the user), so parts will be Partial. |
+| 7 Polish and dogfooding | Not started | | |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-Phase 1: `ade-ui` Mission Control shell on top of `ade-core`.
+Phase 1 is built and green; next is its review, then Phase 2 (`ade-terminal`: PTY, grid, session terminals, Add project, New session).
 
 Working notes for whoever resumes:
 
 - `cargo` is not on `PATH` inside agent shells; start every command with `. "$HOME/.cargo/env"`.
 - First full build of GPUI Kit took 1m 15s and `target/` is about 2 GiB.
-- Verified GPUI Kit facts are collected in `.ade/docs/api-notes.md`.
+- Verified GPUI Kit facts are collected in `.ade/docs/api-notes.md`; read it before any UI code.
+- Look at the app without taking focus: build with `--features driver`, then `GPUI_KIT_DRIVER=stdin GPUI_KIT_DRIVER_SIZE=1440x900 target/debug/ade-ui < script.txt` with `wait <ms>`, `click <x> <y>` or `click id:<element id>`, `type <text>`, `screenshot <file.png>`, `quit`. Element ids are in `crates/ade-ui/src/ids.rs`.
+- `ade-ui` is a library plus a thin binary so that window tests can build the real `Shell`.
+
+## Phase 1 state
+
+| Region | State |
+| - | - |
+| Sidebar | Home, search, groups Pinned / Working / one per project, collapsing groups, Needs-you dot, diff or age as meta. Live on demo data. |
+| Home | Inbox cards with status, one-line activity, task progress, diff, `Review`; Pending toggle; quiet projects with branch, files changed and how the last session ended. Live on demo data. |
+| Session view | Chat timeline: prompt bubbles, agent paragraphs, merged one-line tool rows that expand inline, gate rows, permission and question cards, pinned task checklist, usage line, composer. Live on demo data. |
+| Right panel | `Changes` with per-file diffs and `Viewed`; `Preview` with surface tabs and the QA card; `Terminal`. Collapsible. |
+
+Placeholders the roadmap allows in Phase 1, each visible in the UI as a disabled control with a tooltip or one quiet sentence:
+
+- Composer send and attach, and `New session`: disabled until the session PTY exists (Phases 2 and 3). The permission-mode picker works against the demo.
+- `Commit`, `Open PR`, `Merge slot`: disabled until `ade-git` (Phase 4). `Changes` is built from the session's file-edit events until then.
+- `Preview` surfaces and `Terminal`: one sentence each until Phases 2 and 6.
+- Data is the scripted demo feed; the SQLite store is tested in `ade-core` and gets wired to the UI with real sessions in Phase 3. Pins live in memory.
 
 ## Phase 0 checklist
 
@@ -40,6 +58,13 @@ Working notes for whoever resumes:
 
 ## Decisions
 
+- 2026-12-19. **Sidebar groups are exclusive**: a session sits in Pinned, else Working, else its project. Project groups stay listed when empty so the project is always reachable.
+- 2026-12-19. **What merges in the timeline**: consecutive reads, edits, searches, device actions and plain tool calls merge into one row; commands, git, subagents, gates and cards never merge. Thinking and usage events are not shown as rows.
+- 2026-12-19. **Replies travel on the bus** as `BusEvent::Reply(UserReply)`: permission decision, question answer, permission mode. They are published only from a click. The demo answers by itself after a timeout so that the feed keeps moving.
+- 2026-12-19. **`--smoke` draws its own frame when the window is hidden.** macOS gives no frames to an occluded window, and the smoke window must not take focus, so after 2 s without a presented frame the check renders one through the window handle and reports which path it took on stderr. A hang still ends in `SMOKE_TIMEOUT` after 30 s.
+- 2026-12-19. **Base size is 13 px and it is the rem**, so the spacing helpers scale with it. Icons are the kit's bundled Lucide at 16 px in rows and 14 px inline; their stroke comes out near 1.3 px and cannot be set through `Icon`.
+- 2026-12-19. **The timeline is a plain GPUI `list`**, not the kit's `message` / `bubble` components, because rows expand inline and merge. Re-evaluate those components in Phase 3.
+- 2026-12-19. **A fourth, quiet demo project** (`pulse-ios`) exists to show the compact project rows on Home.
 - 2026-12-19. **Visual direction and chat view, by the user.** Paradev is the primary visual reference; the UI must be light, minimal, with one modern outline icon set. The main session view is a chat timeline (icon rows for reads, edits, commands; task checklist; permission and question cards; composer), rendered from hooks and the transcript of the interactive `claude` CLI running in a PTY; the raw terminal is a tab, not the default. Codex may use ACP for the same view. `docs/VISION.md` (Visual design, Layout, How the chat view works, Borrowed ideas) and `docs/ROADMAP.md` Phases 1–3 were rewritten; references are in `.ade/design-refs/`. Re-read them and align the Phase 1 UI.
 - 2026-12-19. **Direction change by the user.** The brain is the real interactive Claude Code CLI in an embedded terminal dock, not an ACP client. Usta observes through hooks, status line, transcript and git, and never types into sessions on its own. The terminal is a dock, not the whole window; all visual regions stay. `docs/VISION.md` and `docs/ROADMAP.md` were rewritten; re-read both before continuing. Phase 1 layout changes: Home cards across projects, human-language Activity feed with three detail levels, adaptive right viewport, agent dock with status strip instead of the old orchestrator bar.
 

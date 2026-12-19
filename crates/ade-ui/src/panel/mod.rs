@@ -1,0 +1,110 @@
+mod changes;
+mod preview;
+
+use std::collections::HashSet;
+
+use ade_core::SessionId;
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, Entity, Subscription, Window, div};
+
+use crate::cockpit::{Cockpit, PanelTab};
+use crate::ids;
+use crate::widgets::quiet;
+
+const TERMINAL_HINT: &str = "The session terminal is not connected yet.";
+
+pub struct Panel {
+    cockpit: Entity<Cockpit>,
+    viewed: HashSet<(SessionId, String)>,
+    _observer: Subscription,
+}
+
+impl Panel {
+    pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
+        let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        Self {
+            cockpit,
+            viewed: HashSet::new(),
+            _observer: observer,
+        }
+    }
+
+    pub fn is_viewed(&self, session: SessionId, path: &str) -> bool {
+        self.viewed.contains(&(session, path.to_owned()))
+    }
+
+    fn set_viewed(
+        &mut self,
+        session: SessionId,
+        path: String,
+        viewed: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if viewed {
+            self.viewed.insert((session, path));
+        } else {
+            self.viewed.remove(&(session, path));
+        }
+        cx.notify();
+    }
+}
+
+impl Render for Panel {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.selected_session().cloned() else {
+            return quiet("No session is open.", cx).into_any_element();
+        };
+        let tab = view.panel_tab();
+        let selected = PanelTab::ALL
+            .iter()
+            .position(|known| *known == tab)
+            .unwrap_or_default();
+        let files = view
+            .state()
+            .timeline(session.id)
+            .map(|timeline| timeline.file_changes())
+            .unwrap_or_default();
+        let tabs = self.cockpit.clone();
+        let body = match tab {
+            PanelTab::Changes => changes::changes(self, &session, &files, cx),
+            PanelTab::Preview => preview::preview(self, &session, cx),
+            PanelTab::Terminal => quiet(TERMINAL_HINT, cx).into_any_element(),
+        };
+        v_flex()
+            .size_full()
+            .bg(theme.background)
+            .child(
+                h_flex()
+                    .flex_none()
+                    .h_11()
+                    .px_3()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        TabBar::new(ids::PANEL_TABS)
+                            .segmented()
+                            .small()
+                            .selected_index(selected)
+                            .on_click(move |index: &usize, _, cx| {
+                                if let Some(tab) = PanelTab::ALL.get(*index).copied() {
+                                    tabs.update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
+                                }
+                            })
+                            .children(PanelTab::ALL.iter().map(|tab| {
+                                let count = files.len();
+                                if *tab == PanelTab::Changes && count > 0 {
+                                    Tab::new().label(format!("{} {count}", tab.label()))
+                                } else {
+                                    Tab::new().label(tab.label())
+                                }
+                            })),
+                    ),
+            )
+            .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
+            .into_any_element()
+    }
+}

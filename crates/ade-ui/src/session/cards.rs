@@ -1,0 +1,270 @@
+use std::sync::Arc;
+
+use ade_core::{PermissionDecision, QuestionAnswer, RowLabel, TraceEvent, TracePayload, UserReply};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div};
+
+use super::SessionView;
+use super::items::head;
+use crate::detail::{DetailLine, LineTone};
+use crate::ids;
+use crate::status::agent_name;
+use crate::widgets::{code_block, mono, row_icon};
+
+fn decision_word(decision: PermissionDecision) -> &'static str {
+    match decision {
+        PermissionDecision::AllowOnce => "Allowed",
+        PermissionDecision::AllowAlways => "Always allowed",
+        PermissionDecision::Deny => "Denied",
+        PermissionDecision::Cancelled => "Cancelled",
+    }
+}
+
+pub(super) fn permission(
+    view: &SessionView,
+    event: &Arc<TraceEvent>,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let TracePayload::Permission {
+        request_id,
+        tool,
+        detail,
+        decision,
+    } = &event.payload
+    else {
+        return div().into_any_element();
+    };
+    let id = event.id;
+    if let Some(decision) = decision {
+        let allowed = matches!(
+            decision,
+            PermissionDecision::AllowOnce | PermissionDecision::AllowAlways
+        );
+        return head(
+            ids::permission_card(id),
+            if allowed {
+                IconName::ShieldCheck
+            } else {
+                IconName::ShieldAlert
+            },
+            None,
+            RowLabel {
+                text: decision_word(*decision).to_owned(),
+                code: Some(detail.clone()),
+                note: None,
+            },
+            None,
+            None,
+            cx,
+        );
+    }
+    let theme = cx.theme();
+    let session_id = event.session_id;
+    let agent = view
+        .cockpit
+        .read(cx)
+        .state()
+        .session(session_id)
+        .map_or("The agent", |session| agent_name(session.agent));
+    let decide = |decision: PermissionDecision| {
+        let request_id = request_id.clone();
+        cx.listener(move |this, _: &ClickEvent, _, cx| {
+            this.reply(
+                UserReply::Permission {
+                    session_id,
+                    request_id: request_id.clone(),
+                    decision,
+                },
+                cx,
+            );
+        })
+    };
+    v_flex()
+        .id(ids::permission_card(id))
+        .w_full()
+        .my_2()
+        .p_3()
+        .gap_3()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .gap_2()
+                .child(row_icon(IconName::Shield).text_color(theme.muted_foreground))
+                .child(
+                    div()
+                        .font_medium()
+                        .child(SharedString::from(format!("{agent} wants to use {tool}"))),
+                ),
+        )
+        .child(code_block(
+            &[DetailLine {
+                text: detail.clone(),
+                tone: LineTone::Plain,
+            }],
+            cx,
+        ))
+        .child(
+            h_flex()
+                .gap_2()
+                .child(
+                    Button::new(ids::permission_action(id, "allow"))
+                        .primary()
+                        .small()
+                        .label("Allow")
+                        .on_click(decide(PermissionDecision::AllowOnce)),
+                )
+                .child(
+                    Button::new(ids::permission_action(id, "always"))
+                        .outline()
+                        .small()
+                        .label("Allow always")
+                        .on_click(decide(PermissionDecision::AllowAlways)),
+                )
+                .child(
+                    Button::new(ids::permission_action(id, "deny"))
+                        .ghost()
+                        .small()
+                        .label("Deny")
+                        .on_click(decide(PermissionDecision::Deny)),
+                ),
+        )
+        .test_support()
+        .into_any_element()
+}
+
+pub(super) fn question(
+    view: &SessionView,
+    event: &Arc<TraceEvent>,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let TracePayload::Question {
+        request_id,
+        question,
+        options,
+        answer,
+    } = &event.payload
+    else {
+        return div().into_any_element();
+    };
+    let id = event.id;
+    if let Some(answer) = answer {
+        let chosen = match answer {
+            QuestionAnswer::Chosen { index } => options
+                .get(*index)
+                .cloned()
+                .unwrap_or_else(|| format!("option {}", index + 1)),
+            QuestionAnswer::Skipped => "skipped".to_owned(),
+        };
+        return head(
+            ids::question_card(id),
+            IconName::MessageCircleQuestionMark,
+            None,
+            RowLabel {
+                text: question.clone(),
+                code: None,
+                note: Some(chosen),
+            },
+            None,
+            None,
+            cx,
+        );
+    }
+    let theme = cx.theme();
+    let session_id = event.session_id;
+    let choice = view.choice(id);
+    let active = theme.accent;
+    let answer_with = |answer: QuestionAnswer| {
+        let request_id = request_id.clone();
+        cx.listener(move |this, _: &ClickEvent, _, cx| {
+            this.reply(
+                UserReply::Question {
+                    session_id,
+                    request_id: request_id.clone(),
+                    answer,
+                },
+                cx,
+            );
+        })
+    };
+    v_flex()
+        .id(ids::question_card(id))
+        .w_full()
+        .my_2()
+        .p_3()
+        .gap_2p5()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .child(
+            v_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("Question"),
+                )
+                .child(
+                    div()
+                        .font_medium()
+                        .child(SharedString::from(question.clone())),
+                ),
+        )
+        .child(
+            v_flex()
+                .gap_0p5()
+                .children(options.iter().enumerate().map(|(index, option)| {
+                    let selected = choice == Some(index);
+                    h_flex()
+                        .id(ids::question_option(id, index))
+                        .w_full()
+                        .min_h_8()
+                        .px_2()
+                        .py_1()
+                        .gap_2p5()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .when(selected, |row| row.bg(active))
+                        .hover(move |style| style.bg(active))
+                        .on_click(cx.listener(move |this, _, _, cx| this.choose(id, index, cx)))
+                        .child(mono((index + 1).to_string(), cx).flex_none().text_color(
+                            if selected {
+                                theme.primary
+                            } else {
+                                theme.muted_foreground
+                            },
+                        ))
+                        .child(div().min_w_0().child(SharedString::from(option.clone())))
+                        .test_support()
+                })),
+        )
+        .child(
+            h_flex()
+                .justify_end()
+                .gap_2()
+                .child(
+                    Button::new(ids::question_action(id, "skip"))
+                        .ghost()
+                        .small()
+                        .label("Skip")
+                        .on_click(answer_with(QuestionAnswer::Skipped)),
+                )
+                .child(
+                    Button::new(ids::question_action(id, "continue"))
+                        .primary()
+                        .small()
+                        .label("Continue")
+                        .disabled(choice.is_none())
+                        .on_click(answer_with(QuestionAnswer::Chosen {
+                            index: choice.unwrap_or_default(),
+                        })),
+                ),
+        )
+        .test_support()
+        .into_any_element()
+}

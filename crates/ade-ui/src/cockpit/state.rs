@@ -1,0 +1,187 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use ade_core::{
+    AgentStatus, BusEvent, Project, ProjectId, SessionId, TaskSession, Timeline, TimelineChange,
+};
+
+const ENDED_LIMIT: usize = 8;
+const TIMELINE_LIMIT: usize = 1_500;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Projects,
+    Session(SessionId),
+    SessionRemoved(SessionId),
+    Timeline {
+        session: SessionId,
+        change: TimelineChange,
+    },
+    TimelineReset(SessionId),
+}
+
+#[derive(Debug, Default)]
+pub struct CockpitState {
+    projects: Vec<Arc<Project>>,
+    sessions: Vec<Arc<TaskSession>>,
+    timelines: HashMap<SessionId, Timeline>,
+}
+
+impl CockpitState {
+    pub fn projects(&self) -> &[Arc<Project>] {
+        &self.projects
+    }
+
+    pub fn project(&self, id: ProjectId) -> Option<&Arc<Project>> {
+        self.projects.iter().find(|project| project.id == id)
+    }
+
+    pub fn project_of(&self, session: &TaskSession) -> Option<&Arc<Project>> {
+        session.project_id.and_then(|id| self.project(id))
+    }
+
+    pub fn session(&self, id: SessionId) -> Option<&Arc<TaskSession>> {
+        self.sessions.iter().find(|session| session.id == id)
+    }
+
+    pub fn active_sessions(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
+        self.sessions.iter().filter(|session| session.is_active())
+    }
+
+    pub fn sessions_in(&self, project: ProjectId) -> impl Iterator<Item = &Arc<TaskSession>> {
+        self.active_sessions()
+            .filter(move |session| session.project_id == Some(project))
+    }
+
+    pub fn unassigned_sessions(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
+        self.active_sessions()
+            .filter(|session| self.project_of(session).is_none())
+    }
+
+    pub fn by_project(&self) -> Vec<&Arc<TaskSession>> {
+        let mut ordered: Vec<&Arc<TaskSession>> = self
+            .projects
+            .iter()
+            .flat_map(|project| self.sessions_in(project.id))
+            .collect();
+        ordered.extend(self.unassigned_sessions());
+        ordered
+    }
+
+    pub fn pending(&self) -> Vec<&Arc<TaskSession>> {
+        self.by_project()
+            .into_iter()
+            .filter(|session| is_pending(session.agent_status))
+            .collect()
+    }
+
+    pub fn in_progress(&self) -> Vec<&Arc<TaskSession>> {
+        self.by_project()
+            .into_iter()
+            .filter(|session| !is_pending(session.agent_status))
+            .collect()
+    }
+
+    pub fn quiet_projects(&self) -> Vec<(&Arc<Project>, Option<&Arc<TaskSession>>)> {
+        self.projects
+            .iter()
+            .filter(|project| self.sessions_in(project.id).next().is_none())
+            .map(|project| (project, self.last_ended(project.id)))
+            .collect()
+    }
+
+    pub fn last_ended(&self, project: ProjectId) -> Option<&Arc<TaskSession>> {
+        self.sessions
+            .iter()
+            .filter(|session| !session.is_active() && session.project_id == Some(project))
+            .max_by_key(|session| session.updated_at)
+    }
+
+    pub fn needs_you_count(&self) -> usize {
+        self.active_sessions()
+            .filter(|session| session.agent_status == AgentStatus::NeedsYou)
+            .count()
+    }
+
+    pub fn timeline(&self, session: SessionId) -> Option<&Timeline> {
+        self.timelines.get(&session)
+    }
+
+    pub fn apply(&mut self, event: &BusEvent, changes: &mut Vec<Change>) {
+        match event {
+            BusEvent::Project(project) => {
+                match self
+                    .projects
+                    .iter_mut()
+                    .find(|known| known.id == project.id)
+                {
+                    Some(known) => *known = Arc::clone(project),
+                    None => self.projects.push(Arc::clone(project)),
+                }
+                changes.push(Change::Projects);
+            }
+            BusEvent::Session(session) => self.upsert_session(session, changes),
+            BusEvent::Trace(trace) => {
+                let session = trace.session_id;
+                let timeline = self.timelines.entry(session).or_default();
+                let Some(change) = timeline.apply(Arc::clone(trace)) else {
+                    return;
+                };
+                if timeline.len() > TIMELINE_LIMIT {
+                    timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
+                    changes.push(Change::TimelineReset(session));
+                } else {
+                    changes.push(Change::Timeline { session, change });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn upsert_session(&mut self, session: &Arc<TaskSession>, changes: &mut Vec<Change>) {
+        match self
+            .sessions
+            .iter_mut()
+            .find(|known| known.id == session.id)
+        {
+            Some(known) => *known = Arc::clone(session),
+            None => self.sessions.push(Arc::clone(session)),
+        }
+        changes.push(Change::Session(session.id));
+        while self.ended_count() > ENDED_LIMIT {
+            let Some(oldest) = self.oldest_replaceable() else {
+                break;
+            };
+            let removed = self.sessions.remove(oldest);
+            self.timelines.remove(&removed.id);
+            changes.push(Change::SessionRemoved(removed.id));
+        }
+    }
+
+    fn ended_count(&self) -> usize {
+        self.sessions
+            .iter()
+            .filter(|session| !session.is_active())
+            .count()
+    }
+
+    fn oldest_replaceable(&self) -> Option<usize> {
+        self.sessions.iter().position(|session| {
+            !session.is_active()
+                && session
+                    .project_id
+                    .and_then(|project| self.last_ended(project))
+                    .is_none_or(|latest| latest.id != session.id)
+        })
+    }
+}
+
+pub fn is_pending(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::NeedsYou
+            | AgentStatus::GateFailed
+            | AgentStatus::ReadyForReview
+            | AgentStatus::Failed
+    )
+}

@@ -1,0 +1,125 @@
+use ade_core::{BusSubscription, EventBus};
+use gpui_kit::component::{ActiveTheme, TitleBar, h_flex, h_resizable, resizable_panel, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
+
+use crate::cockpit::{CenterView, Cockpit};
+use crate::home;
+use crate::ids;
+use crate::panel::Panel;
+use crate::session::SessionView;
+use crate::sidebar::Sidebar;
+use crate::theme::layout;
+use crate::widgets::dot;
+
+pub struct Shell {
+    cockpit: Entity<Cockpit>,
+    sidebar: Entity<Sidebar>,
+    session: Entity<SessionView>,
+    panel: Entity<Panel>,
+    _observer: Subscription,
+}
+
+impl Shell {
+    pub fn new(
+        subscription: Option<BusSubscription>,
+        replies: Option<EventBus>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let cockpit = cx.new(|cx| Cockpit::new(subscription, replies, cx));
+        let sidebar = cx.new(|cx| Sidebar::new(cockpit.clone(), window, cx));
+        let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
+        let panel = cx.new(|cx| Panel::new(cockpit.clone(), cx));
+        let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        Self {
+            cockpit,
+            sidebar,
+            session,
+            panel,
+            _observer: observer,
+        }
+    }
+
+    pub fn cockpit(&self) -> &Entity<Cockpit> {
+        &self.cockpit
+    }
+
+    pub fn sidebar(&self) -> &Entity<Sidebar> {
+        &self.sidebar
+    }
+
+    pub fn session(&self) -> &Entity<SessionView> {
+        &self.session
+    }
+
+    pub fn panel(&self) -> &Entity<Panel> {
+        &self.panel
+    }
+
+    fn title_bar(&self, cx: &App) -> TitleBar {
+        let theme = cx.theme();
+        let waiting = self.cockpit.read(cx).state().needs_you_count();
+        let text = if waiting == 1 {
+            "1 needs you".to_owned()
+        } else {
+            format!("{waiting} need you")
+        };
+        TitleBar::new().child(
+            h_flex()
+                .w_full()
+                .pr_3()
+                .justify_end()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .when(waiting > 0, |bar| {
+                    bar.child(
+                        h_flex()
+                            .id(ids::TITLE_WAITING)
+                            .gap_1p5()
+                            .child(dot(theme.warning))
+                            .child(SharedString::from(text))
+                            .test_support(),
+                    )
+                }),
+        )
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let view = self.cockpit.read(cx);
+        let in_session = view.view() == CenterView::Session && view.selected_session().is_some();
+        let panel_open = in_session && !view.panel_collapsed();
+        let center = if in_session {
+            self.session.clone().into_any_element()
+        } else {
+            home::home(&self.cockpit, cx)
+        };
+        v_flex()
+            .size_full()
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .child(self.title_bar(cx))
+            .child(
+                div().flex_1().min_h_0().child(
+                    h_resizable(ids::SHELL_COLUMNS)
+                        .child(
+                            resizable_panel()
+                                .size(layout::SIDEBAR_WIDTH)
+                                .size_range(layout::SIDEBAR_RANGE)
+                                .child(self.sidebar.clone()),
+                        )
+                        .child(resizable_panel().child(center))
+                        .child(
+                            resizable_panel()
+                                .size(layout::PANEL_WIDTH)
+                                .size_range(layout::PANEL_RANGE)
+                                .visible(panel_open)
+                                .child(self.panel.clone()),
+                        ),
+                ),
+            )
+    }
+}

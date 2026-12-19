@@ -15,9 +15,9 @@ Audited 2026-12-19 on the dev Mac. Hostname and user paths are left out on purpo
 
 | Tool | Result | Notes |
 | - | - | - |
-| `rustc` | **missing** | No `~/.cargo`, no `~/.rustup`, nothing in Homebrew or `/usr/local/bin`. Blocks every build step. |
-| `cargo` | **missing** | Same. Crate versions were resolved through the crates.io API instead of `cargo search`. |
-| `rustup` | **missing** | Same. |
+| `rustc` | 1.100.1 | Installed with rustup on 2026-12-19 into `~/.cargo/bin`. Not on `PATH` in shells opened before that: run `. "$HOME/.cargo/env"`. |
+| `cargo` | 1.100.1 | Same. |
+| `rustup` | present | Same. |
 | `git` | 2.52.0 | |
 | `node` | v25.6.1 | |
 | `npx` | 11.9.0 | |
@@ -56,6 +56,6 @@ A personal phone may be attached over USB. Every `adb` call made by Usta or by a
 
 ## Summary
 
-- Blocking: the Rust toolchain is not installed.
+- Blocking: nothing. The Rust toolchain was installed after the first audit.
 - Optional and missing: `timeout`, `axe`, `scrcpy`. `adb` and `emulator` exist but are not on `PATH`.
 - Exact unblock commands are in `docs/PROGRESS.md` under Needs the user.

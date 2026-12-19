@@ -1,0 +1,309 @@
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, Project, TaskSession, time};
+use chrono::{DateTime, Utc};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, div};
+
+use crate::cockpit::Cockpit;
+use crate::format::{age, counted};
+use crate::ids;
+use crate::status::status_label;
+use crate::theme::layout;
+use crate::widgets::{diff_stat, inline_icon, mono, row_icon, section_label, status_chip};
+
+pub fn home(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
+    let view = cockpit.read(cx);
+    let state = view.state();
+    let now = time::now();
+    let pending = state.pending();
+    let mut shown = pending.clone();
+    if !view.pending_only() {
+        shown.extend(state.in_progress());
+    }
+    let cards: Vec<AnyElement> = shown
+        .into_iter()
+        .map(|session| card(cockpit, session, state.project_of(session), now, cx))
+        .collect();
+    let quiet: Vec<AnyElement> = state
+        .quiet_projects()
+        .into_iter()
+        .map(|(project, last)| project_row(project, last, now, cx))
+        .collect();
+    let summary = format!(
+        "{} · {} in {}",
+        match pending.len() {
+            0 => "Nothing is waiting for you".to_owned(),
+            count => format!("{count} waiting for you"),
+        },
+        counted(state.active_sessions().count(), "session"),
+        counted(state.projects().len(), "project"),
+    );
+    let body = v_flex()
+        .w_full()
+        .max_w(layout::INBOX_WIDTH)
+        .mx_auto()
+        .px_8()
+        .pt_8()
+        .pb_12()
+        .gap_6()
+        .child(header(cockpit, summary, view.pending_only(), cx))
+        .child(if cards.is_empty() {
+            empty(cockpit, view.pending_only(), cx)
+        } else {
+            v_flex().gap_2().children(cards)
+        })
+        .when(!quiet.is_empty(), |body| {
+            body.child(
+                v_flex()
+                    .gap_1()
+                    .child(section_label("Projects", cx))
+                    .children(quiet),
+            )
+        });
+    div()
+        .id(ids::HOME_SCROLL)
+        .size_full()
+        .child(body)
+        .overflow_y_scrollbar()
+        .into_any_element()
+}
+
+fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &App) -> Div {
+    let toggle = cockpit.clone();
+    h_flex()
+        .items_end()
+        .justify_between()
+        .gap_4()
+        .child(
+            v_flex()
+                .min_w_0()
+                .gap_1()
+                .child(div().text_xl().font_semibold().child("Home"))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(SharedString::from(summary)),
+                ),
+        )
+        .child(
+            Switch::new(ids::HOME_PENDING)
+                .small()
+                .label("Pending")
+                .checked(pending_only)
+                .on_click(move |checked, _, cx| {
+                    toggle.update(cx, |cockpit, cx| cockpit.set_pending_only(*checked, cx));
+                }),
+        )
+}
+
+fn empty(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Div {
+    let show_all = cockpit.clone();
+    v_flex()
+        .items_center()
+        .gap_3()
+        .py_12()
+        .text_color(cx.theme().muted_foreground)
+        .child(if pending_only {
+            "Nothing is waiting for you."
+        } else {
+            "No sessions are running."
+        })
+        .when(pending_only, |empty| {
+            empty.child(
+                Button::new(ids::HOME_SHOW_ALL)
+                    .ghost()
+                    .small()
+                    .label("Show all sessions")
+                    .on_click(move |_, _, cx| {
+                        show_all.update(cx, |cockpit, cx| cockpit.set_pending_only(false, cx));
+                    }),
+            )
+        })
+}
+
+fn card(
+    cockpit: &Entity<Cockpit>,
+    session: &Arc<TaskSession>,
+    project: Option<&Arc<Project>>,
+    now: DateTime<Utc>,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let id = session.id;
+    let hover = theme.muted;
+    let waiting = session.agent_status == AgentStatus::NeedsYou;
+    let line = session
+        .attention
+        .as_deref()
+        .filter(|_| waiting)
+        .or(session.activity.as_deref())
+        .unwrap_or(&session.prompt);
+    let progress = session.task_progress();
+    let open = cockpit.clone();
+    let review = cockpit.clone();
+    v_flex()
+        .id(ids::home_card(id))
+        .w_full()
+        .px_4()
+        .py_3()
+        .gap_1p5()
+        .rounded_lg()
+        .border_1()
+        .border_color(theme.border)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
+        .child(
+            h_flex()
+                .gap_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_medium()
+                        .child(SharedString::from(session.title.clone())),
+                )
+                .child(status_chip(
+                    session.agent_status,
+                    ids::pulse("home", id),
+                    cx,
+                ))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(age(session.updated_at, now))),
+                ),
+        )
+        .child(
+            div()
+                .w_full()
+                .truncate()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(line.to_owned())),
+        )
+        .child(
+            h_flex()
+                .h_6()
+                .gap_3()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .children(project.map(|project| SharedString::from(project.name.clone())))
+                .when(progress.total > 0, |meta| {
+                    meta.child(
+                        h_flex()
+                            .gap_1()
+                            .child(inline_icon(IconName::ListChecks))
+                            .child(SharedString::from(format!(
+                                "{} / {}",
+                                progress.done, progress.total
+                            ))),
+                    )
+                })
+                .when(session.diff.files > 0, |meta| {
+                    meta.child(diff_stat(
+                        session.diff.added,
+                        session.diff.removed,
+                        false,
+                        cx,
+                    ))
+                })
+                .child(div().flex_1())
+                .when(
+                    session.agent_status == AgentStatus::ReadyForReview,
+                    |meta| {
+                        meta.child(
+                            Button::new(ids::home_review(id))
+                                .primary()
+                                .small()
+                                .label("Review")
+                                .on_click(move |_, _, cx| {
+                                    review.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+                                }),
+                        )
+                    },
+                ),
+        )
+        .test_support()
+        .into_any_element()
+}
+
+fn project_row(
+    project: &Arc<Project>,
+    last: Option<&Arc<TaskSession>>,
+    now: DateTime<Utc>,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    h_flex()
+        .id(ids::home_project(project.id))
+        .h_9()
+        .gap_3()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(row_icon(IconName::Folder).text_color(theme.muted_foreground))
+        .child(
+            div()
+                .flex_none()
+                .font_medium()
+                .child(SharedString::from(project.name.clone())),
+        )
+        .children(project.stack.clone().map(|stack| {
+            div()
+                .flex_none()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(stack))
+        }))
+        .child(div().flex_1())
+        .map(|row| match last {
+            Some(last) => row
+                .children(last.branch.clone().map(|branch| {
+                    mono(branch, cx)
+                        .min_w_0()
+                        .truncate()
+                        .text_color(theme.muted_foreground)
+                }))
+                .when(last.diff.files > 0, |row| {
+                    row.child(
+                        div()
+                            .flex_none()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(SharedString::from(format!(
+                                "{} changed",
+                                counted(last.diff.files as usize, "file")
+                            ))),
+                    )
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(format!(
+                            "{} {} ago",
+                            status_label(last.agent_status),
+                            age(last.updated_at, now)
+                        ))),
+                ),
+            None => row.child(
+                div()
+                    .flex_none()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("No sessions yet"),
+            ),
+        })
+        .test_support()
+        .into_any_element()
+}

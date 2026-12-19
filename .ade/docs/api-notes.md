@@ -39,6 +39,9 @@ Facts checked in the installed sources (`~/.cargo/registry/src/index.crates.io-*
 - `AsyncApp::update(|cx| ..) -> R` returns the value directly; `AsyncWindowContext::update` returns `Result<R>`.
 - `cx.background_executor().timer(Duration) -> Task<()>`.
 
+- macOS stops the display link while the window's `occlusionState` is not `Visible` (`start_display_link`, `window_did_change_occlusion_state` in `gpui_platform_macos-0.3.0/src/window.rs`). A window opened with `show: true, focus: false` is only `orderFront:`-ed, so behind another app's window or on another Space it gets no platform frames and `on_next_frame` never fires.
+- `Window::draw(&mut self, cx: &mut App) -> ArenaClearNeeded` builds a frame without presenting it; finish with `.clear(cx)`. `--smoke` waits 2 s for a presented frame and then draws one itself through the window handle, so it passes with the window hidden and never takes focus.
+
 ## Driver (visual checks without taking focus)
 
 - Cargo feature only: `[features] driver = ["gpui-kit/driver"]`. Needs a debug build and `GPUI_KIT_DRIVER=stdin` or `socket:<path>`. Optional `GPUI_KIT_DRIVER_SIZE=1200x800`, `GPUI_KIT_DRIVER_FOREGROUND=1`.
@@ -103,6 +106,13 @@ Facts checked in the installed sources (`~/.cargo/registry/src/index.crates.io-*
 
 - `TestWindowExt` (K/src/test.rs:33): `find(id) -> ElementSnapshot`, `try_find(id) -> Option<..>`, `find_all(id)`, `within(id)`, `render_frame(cx)`, `click(id, cx)`, `hover`, `scroll`, `press(key, cx)`, `input(text, cx)`. Only elements that report to the test layer are found; a plain `div().id(..)` adds `.test_support()` (`gpui_kit::TestSupportExt`, a no-op without the `test-support` feature).
 
+- `.test_support()` exists for `Div` and `Stateful<Div>` only and returns `Observed<Self>`, which is no longer `Styled`: call it last in the chain. `Observed<E>` still takes `.overflow_y_scrollbar()`.
+- `ElementSnapshot`: `visible()`, `disabled()`, `checked()`, `selected()`, `expanded()`, `value()`, `label()`, `placeholder()`, `role()`, `bounds()`. Kit components (`Button`, `Switch`, `Checkbox`, `TabBar`) report by their own id without `test_support`.
+- Scopes: `window.within(parent_id).click(child_id, cx)`. Tabs of a `TabBar` are addressed by index inside the bar: `window.within(PANEL_TABS).click(1usize, cx)`.
+- Typing: `window.click(input_wrapper_id, cx)` then `window.input("text", cx)`; the input's subscription fires after `cx.run_until_parked()`.
+- A click on a disabled `Button` is swallowed, so "nothing was published" is a valid assertion.
+- After feeding an entity, `cx.run_until_parked()` then `cx.update(|window, cx| window.render_frame(cx))` before querying; queries read the last rendered frame.
+
 ## Inputs, motion, menus
 
 `GB` state file is `gpui-base-1.0.0/src/input/base/state.rs`.
@@ -117,3 +127,5 @@ Facts checked in the installed sources (`~/.cargo/registry/src/index.crates.io-*
 - Tooltip on a plain element: `div().id(..).tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Pin").build(window, cx))`; only after `.id(..)`, once per element.
 - `gpui_kit::component::kbd::Kbd::label("⌘K")`, `gpui_kit::component::separator::Separator::horizontal()|vertical()` (give it `.w_full()` / `.h_4()`).
 - Lucide names missing from the bundle: `message-circle-question` (use `MessageCircleQuestionMark`), `circle-help` (use `CircleQuestionMark`).
+- Chat building blocks ship in the kit and are not used yet: `gpui_kit::component::{message, bubble, message_scroller, questionnaire, attachment}`. The session timeline is a plain `list` because its rows expand inline and merge.
+- `TabBar::segmented()` draws the active tab with `tab_active` over a `tab_bar_segmented` track; give the two tokens different values or the selection is invisible.

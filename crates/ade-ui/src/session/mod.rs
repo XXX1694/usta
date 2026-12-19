@@ -1,0 +1,315 @@
+mod cards;
+mod composer;
+mod items;
+mod tasks;
+
+use std::collections::{HashMap, HashSet};
+
+use ade_core::{
+    AgentKind, EventId, Project, SessionId, TaskSession, TimelineChange, TimelineItem, UserReply,
+};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, FollowMode, ListAlignment, ListState, SharedString,
+    Subscription, Window, div, list,
+};
+
+use crate::cockpit::{Change, Cockpit};
+use crate::ids;
+use crate::status::agent_name;
+use crate::theme::layout;
+use crate::widgets::{diff_stat, quiet, status_chip};
+
+pub struct SessionView {
+    cockpit: Entity<Cockpit>,
+    shown: Option<SessionId>,
+    list: ListState,
+    expanded: HashSet<EventId>,
+    choices: HashMap<EventId, usize>,
+    tasks_open: bool,
+    composer: Entity<TextareaState>,
+    placeholder_for: AgentKind,
+    _subscriptions: [Subscription; 2],
+}
+
+impl SessionView {
+    pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let placeholder_for = AgentKind::Claude;
+        let composer = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(1, 8)
+                .placeholder(placeholder(placeholder_for))
+                .submit_on_enter(true)
+        });
+        let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
+        list.set_follow_mode(FollowMode::Tail);
+        let subscriptions = [
+            cx.observe(&cockpit, |this, _, cx| this.follow_selection(cx)),
+            cx.subscribe(&cockpit, |this, _, change: &Change, cx| {
+                this.apply(*change, cx);
+            }),
+        ];
+        Self {
+            cockpit,
+            shown: None,
+            list,
+            expanded: HashSet::new(),
+            choices: HashMap::new(),
+            tasks_open: true,
+            composer,
+            placeholder_for,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    pub fn is_expanded(&self, key: EventId) -> bool {
+        self.expanded.contains(&key)
+    }
+
+    pub fn choice(&self, question: EventId) -> Option<usize> {
+        self.choices.get(&question).copied()
+    }
+
+    pub fn tasks_open(&self) -> bool {
+        self.tasks_open
+    }
+
+    pub fn row_count(&self) -> usize {
+        self.list.item_count()
+    }
+
+    fn timeline_len(&self, cx: &App) -> usize {
+        self.shown
+            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
+            .map_or(0, |timeline| timeline.len())
+    }
+
+    fn follow_selection(&mut self, cx: &mut Context<Self>) {
+        let selected = self.cockpit.read(cx).selected();
+        if selected != self.shown {
+            self.shown = selected;
+            self.expanded.clear();
+            self.choices.clear();
+            self.restart_list(cx);
+        }
+        cx.notify();
+    }
+
+    fn restart_list(&mut self, cx: &App) {
+        self.list.reset(self.timeline_len(cx));
+        self.list.set_follow_mode(FollowMode::Tail);
+        self.list.scroll_to_end();
+    }
+
+    fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
+        match change {
+            Change::Timeline { session, change } if Some(session) == self.shown => {
+                let target = self.timeline_len(cx);
+                let current = self.list.item_count();
+                if target > current {
+                    self.list.splice(current..current, target - current);
+                } else if target < current {
+                    self.list.reset(target);
+                }
+                if let TimelineChange::Changed { at } = change
+                    && at < target
+                {
+                    self.list.remeasure_items(at..at + 1);
+                }
+            }
+            Change::TimelineReset(session) if Some(session) == self.shown => {
+                self.restart_list(cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn toggle(&mut self, key: EventId, ix: usize, cx: &mut Context<Self>) {
+        if !self.expanded.remove(&key) {
+            self.expanded.insert(key);
+        }
+        self.list.remeasure_items(ix..ix + 1);
+        cx.notify();
+    }
+
+    fn choose(&mut self, question: EventId, option: usize, cx: &mut Context<Self>) {
+        self.choices.insert(question, option);
+        cx.notify();
+    }
+
+    fn toggle_tasks(&mut self, cx: &mut Context<Self>) {
+        self.tasks_open = !self.tasks_open;
+        cx.notify();
+    }
+
+    fn reply(&self, reply: UserReply, cx: &App) {
+        self.cockpit.read(cx).reply(reply);
+    }
+
+    fn sync_placeholder(&mut self, agent: AgentKind, window: &mut Window, cx: &mut Context<Self>) {
+        if self.placeholder_for != agent {
+            self.placeholder_for = agent;
+            self.composer.update(cx, |composer, cx| {
+                composer.set_placeholder(placeholder(agent), window, cx);
+            });
+        }
+    }
+
+    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Option<&'static str>)> {
+        let cockpit = self.cockpit.read(cx);
+        let session = cockpit.state().session(self.shown?)?;
+        let items = cockpit.state().timeline(session.id)?.items();
+        let item = items.get(ix)?.clone();
+        let after_prompt = ix
+            .checked_sub(1)
+            .and_then(|before| items.get(before))
+            .is_none_or(TimelineItem::is_prompt);
+        let lead = (after_prompt && !item.is_prompt()).then(|| agent_name(session.agent));
+        Some((item, lead))
+    }
+
+    fn render_item(&mut self, ix: usize, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        match self.item_at(ix, cx) {
+            Some((item, lead)) => items::item(self, ix, &item, lead, cx),
+            None => div().into_any_element(),
+        }
+    }
+
+    fn header(&self, session: &TaskSession, project: Option<&Project>, cx: &App) -> Div {
+        let theme = cx.theme();
+        let view = self.cockpit.read(cx);
+        let id = session.id;
+        let pinned = view.is_pinned(id);
+        let collapsed = view.panel_collapsed();
+        let pin = self.cockpit.clone();
+        let panel = self.cockpit.clone();
+        let place = [
+            project.map(|project| project.name.clone()),
+            session.branch.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
+        h_flex()
+            .flex_none()
+            .h_11()
+            .pl_6()
+            .pr_3()
+            .gap_3()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_medium()
+                    .child(SharedString::from(session.title.clone())),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(SharedString::from(place)),
+            )
+            .child(div().flex_1())
+            .when(session.diff.files > 0, |header| {
+                header.child(diff_stat(
+                    session.diff.added,
+                    session.diff.removed,
+                    true,
+                    cx,
+                ))
+            })
+            .child(status_chip(
+                session.agent_status,
+                ids::pulse("header", id),
+                cx,
+            ))
+            .child(
+                h_flex()
+                    .flex_none()
+                    .gap_0p5()
+                    .child(
+                        Button::new(ids::SESSION_PIN)
+                            .ghost()
+                            .small()
+                            .icon(if pinned {
+                                IconName::PinOff
+                            } else {
+                                IconName::Pin
+                            })
+                            .tooltip(if pinned { "Unpin" } else { "Pin" })
+                            .on_click(move |_, _, cx| {
+                                pin.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
+                            }),
+                    )
+                    .child(
+                        Button::new(ids::SESSION_PANEL_TOGGLE)
+                            .ghost()
+                            .small()
+                            .icon(if collapsed {
+                                IconName::PanelRightOpen
+                            } else {
+                                IconName::PanelRightClose
+                            })
+                            .tooltip(if collapsed {
+                                "Show panel"
+                            } else {
+                                "Hide panel"
+                            })
+                            .on_click(move |_, _, cx| {
+                                panel.update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
+                            }),
+                    ),
+            )
+    }
+}
+
+impl Render for SessionView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.selected_session().cloned() else {
+            return quiet("Pick a session from the sidebar.", cx).into_any_element();
+        };
+        let project = view.state().project_of(&session).cloned();
+        self.sync_placeholder(session.agent, window, cx);
+        v_flex()
+            .size_full()
+            .bg(cx.theme().background)
+            .child(self.header(&session, project.as_deref(), cx))
+            .children(tasks::checklist(&session, self.tasks_open, cx).map(items::column))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
+                    .vertical_scrollbar(&self.list),
+            )
+            .child(
+                items::column(
+                    v_flex()
+                        .w_full()
+                        .gap_1p5()
+                        .children(composer::usage_line(&session, cx))
+                        .child(composer::composer(self, &session, cx)),
+                )
+                .flex_none()
+                .pt_2()
+                .pb_4(),
+            )
+            .into_any_element()
+    }
+}
+
+fn placeholder(agent: AgentKind) -> String {
+    format!("Reply to {}…", agent_name(agent))
+}

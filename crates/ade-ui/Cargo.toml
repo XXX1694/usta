@@ -8,5 +8,24 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ade-ui"
+path = "src/main.rs"
+
+[features]
+driver = ["gpui-kit/driver"]
+
 [dependencies]
+ade-core.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
 gpui-kit.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }

@@ -1,17 +1,14 @@
-use gpui_kit::component::label::Label;
-use gpui_kit::*;
+use std::process::ExitCode;
 
-struct Shell;
+use ade_ui::Launch;
 
-impl Render for Shell {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(Label::new("Usta"))
+fn main() -> ExitCode {
+    let outcome = Launch::from_args(std::env::args().skip(1)).and_then(ade_ui::run);
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("usta: {error:#}");
+            ExitCode::FAILURE
+        }
     }
-}
-
-fn main() {
-    application().with_assets(assets::Assets).run(|cx| {
-        init(cx);
-        open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Shell)).detach_and_log_err(cx);
-    });
 }

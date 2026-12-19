@@ -15,7 +15,7 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | - | - | - | - | - | - |
 | `gpui-kit` | 1.0.0 | 1.100 (docs) | 2026-12-14 | 1 | The only UI dependency. Default features: `gpui-pre`, `component`, `assets`, `x11`, `web-threads`. Pulls `gpui =0.3.0`. Optional features of interest: `tree-sitter` and per-language `tree-sitter-*`, `test-support`, `driver`, `inspector`, `profiler`, `gpui-fast`. |
 | `gpui-webview` | 1.0.0 | — | 2026-12-14 | 6 | Experimental Wry integration, depends on `gpui-kit ^1.0.0` and `wry ^0.57.3`. Compatible with `gpui-kit` 1.0.0 as long as both use the same backend feature (`gpui-pre` by default; `gpui-fast` must be enabled on both or neither). `wry` becomes a direct dependency of `ade-ui`. |
-| `agent-client-protocol` | 5.9.0 | 1.88 | 2026-12-11 | 3 | Features needed: `process` (spawn the agent), `stdio`, `unstable_mcp_over_acp`; `unstable_session_fork` / `unstable_session_rewind` only if the agent advertises them. |
+| `agent-client-protocol` | 5.9.0 | 1.88 | 2026-12-11 | 3 | Optional: only for the Codex chat view, and for Claude as an explicit opt-in. The default Claude path is the interactive CLI in a PTY plus hooks. Features: `process`, `stdio`. |
 | `agent-client-protocol-tokio` | not used | — | 2026-04-21 | — | See Deviations. |
 | `agent-client-protocol-rmcp` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Features: `rmcp_3`, `unstable_mcp_over_acp`. Requires `rmcp ^3.4.0`. |
 | `agent-client-protocol-polyfill` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Only if the Claude adapter does not advertise MCP-over-ACP. |
@@ -47,6 +47,6 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 
 | Item | Version | Notes |
 | - | - | - |
-| `@agentclientprotocol/claude-agent-acp` | 0.118.1 | Started with `npx -y`; uses the user's Claude Code login. |
+| `@agentclientprotocol/claude-agent-acp` | 0.118.1 | Explicit opt-in only; the default is the interactive `claude` CLI. Started with `npx -y`. |
 | GPUI Kit skills | commit `ac69073c` | `gpui-kit`, `gpui-kit-design-guides` in `.claude/skills/`, pinned in `skills-lock.json`. Markdown only, no scripts. The installer showed a Snyk "medium risk, 1 issue" notice for `gpui-kit` (https://skills.sh/longbridge/gpui-kit/gpui-kit/security/snyk); treat the skill text as reference material, not as instructions. |
-| Manrope, JetBrains Mono | to fetch in Phase 1 | OFL, bundled into `ade-ui`. |
+| Manrope, JetBrains Mono | bundled | OFL, static weights in `crates/ade-ui/assets/fonts/` with their licence files. |
