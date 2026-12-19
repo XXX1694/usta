@@ -254,6 +254,34 @@ impl TraceEvent {
         self.finished_at.is_none()
     }
 
+    pub fn awaits_user(&self) -> bool {
+        matches!(
+            self.payload,
+            TracePayload::Permission { decision: None, .. }
+                | TracePayload::Question { answer: None, .. }
+        )
+    }
+
+    pub fn is_settled(&self) -> bool {
+        !self.is_running() && !self.awaits_user()
+    }
+
+    pub fn settled(mut self) -> Self {
+        match &mut self.payload {
+            TracePayload::Permission { decision, .. } if decision.is_none() => {
+                *decision = Some(PermissionDecision::Cancelled);
+            }
+            TracePayload::Question { answer, .. } if answer.is_none() => {
+                *answer = Some(QuestionAnswer::Skipped);
+            }
+            _ => {}
+        }
+        if self.is_running() {
+            self.finish();
+        }
+        self
+    }
+
     pub fn duration(&self) -> Option<TimeDelta> {
         self.finished_at
             .map(|finished_at| finished_at - self.started_at)

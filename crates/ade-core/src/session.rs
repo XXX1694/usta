@@ -185,6 +185,10 @@ pub struct TaskSession {
     pub context: Option<ContextUsage>,
     #[serde(default)]
     pub plan: Option<PlanUsage>,
+    #[serde(default)]
+    pub agent_session: Option<String>,
+    #[serde(default)]
+    pub transcript: Option<PathBuf>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -216,6 +220,8 @@ impl TaskSession {
             tasks: Vec::new(),
             context: None,
             plan: None,
+            agent_session: None,
+            transcript: None,
             created_at,
             updated_at: created_at,
         }

@@ -97,7 +97,7 @@ async fn recorder_persists_everything_published_on_the_bus() {
     }
     drop(bus);
 
-    tokio::time::timeout(Duration::from_secs(10), recorder)
+    tokio::time::timeout(Duration::from_secs(10), recorder.finished())
         .await
         .unwrap()
         .unwrap();
@@ -107,4 +107,33 @@ async fn recorder_persists_everything_published_on_the_bus() {
     let stored = store.trace_events(session.id).unwrap();
     assert_eq!(stored.first().unwrap().summary, "event 0");
     assert_eq!(stored.last().unwrap().summary, "event 499");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_flush_returns_once_everything_published_before_it_is_stored() {
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let bus = EventBus::new(1024);
+    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+
+    let session = TaskSession::new("Flushed", "prompt", "/tmp/project");
+    bus.publish_session(session.clone());
+    for ix in 0..300 {
+        bus.publish_trace(trace(session.id, format!("event {ix}")));
+    }
+    let flushed = tokio::time::timeout(Duration::from_secs(10), recorder.flush())
+        .await
+        .unwrap();
+    assert!(flushed);
+    assert_eq!(store.trace_event_count(session.id).unwrap(), 300);
+
+    bus.publish_trace(trace(session.id, "one more".to_owned()));
+    assert!(recorder.flush().await);
+    assert_eq!(store.trace_event_count(session.id).unwrap(), 301);
+
+    drop(bus);
+    let task = recorder.finished();
+    tokio::time::timeout(Duration::from_secs(10), task)
+        .await
+        .unwrap()
+        .unwrap();
 }

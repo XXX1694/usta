@@ -14,7 +14,7 @@ use crate::telemetry::{ContextUsage, PlanUsage};
 const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, agent_status, \
      gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at, \
      project_id, agent, model, activity, attention, tasks, context_used, context_window, \
-     plan_five_hour, plan_weekly";
+     plan_five_hour, plan_weekly, agent_session, transcript";
 
 struct SessionRow {
     id: String,
@@ -38,6 +38,8 @@ struct SessionRow {
     tasks: String,
     context: Option<(i64, i64)>,
     plan: Option<(u8, u8)>,
+    agent_session: Option<String>,
+    transcript: Option<String>,
 }
 
 impl SessionRow {
@@ -72,6 +74,8 @@ impl SessionRow {
             tasks: row.get(20)?,
             context: context_used.zip(context_window),
             plan: plan_five_hour.zip(plan_weekly),
+            agent_session: row.get(25)?,
+            transcript: row.get(26)?,
         })
     }
 
@@ -104,6 +108,8 @@ impl SessionRow {
             five_hour_percent: five_hour,
             weekly_percent: weekly,
         });
+        session.agent_session = self.agent_session;
+        session.transcript = self.transcript.map(PathBuf::from);
         Ok(session)
     }
 }
@@ -112,7 +118,8 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
     connection.execute(
         &format!(
             "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
-             ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) \
+             ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, \
+             ?26, ?27) \
              ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
              project_root = excluded.project_root, branch = excluded.branch, \
              slot = excluded.slot, stage = excluded.stage, \
@@ -123,7 +130,8 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
              agent = excluded.agent, model = excluded.model, activity = excluded.activity, \
              attention = excluded.attention, tasks = excluded.tasks, \
              context_used = excluded.context_used, context_window = excluded.context_window, \
-             plan_five_hour = excluded.plan_five_hour, plan_weekly = excluded.plan_weekly"
+             plan_five_hour = excluded.plan_five_hour, plan_weekly = excluded.plan_weekly, \
+             agent_session = excluded.agent_session, transcript = excluded.transcript"
         ),
         params![
             session.id.to_string(),
@@ -151,6 +159,11 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
             session.context.map(|context| count(context.window_tokens)),
             session.plan.map(|plan| plan.five_hour_percent),
             session.plan.map(|plan| plan.weekly_percent),
+            session.agent_session,
+            session
+                .transcript
+                .as_ref()
+                .map(|path| path.to_string_lossy().into_owned()),
         ],
     )?;
     Ok(())

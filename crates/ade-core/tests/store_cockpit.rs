@@ -89,7 +89,7 @@ fn a_version_1_database_is_upgraded_in_place_and_keeps_its_rows() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 3);
+    assert_eq!(store.schema_version().unwrap(), 4);
     let session = store.session(session_id).unwrap().unwrap();
     assert_eq!(session.title, "Legacy");
     assert_eq!(session.agent_status, AgentStatus::NeedsYou);
@@ -167,6 +167,8 @@ fn sessions_keep_their_cockpit_fields_and_are_listed_per_project() {
         five_hour_percent: 41,
         weekly_percent: 18,
     });
+    rich.agent_session = Some("0b7c1f0e-5d0c-4c57-9a43-0f1f6f3c2a11".into());
+    rich.transcript = Some("/home/dev/.claude/projects/-work-harbor/0b7c1f0e.jsonl".into());
     let plain = TaskSession::new("Empty state", "prompt", "/work/atlas-web")
         .with_project(atlas.id)
         .with_timestamps(at(0), at(20));

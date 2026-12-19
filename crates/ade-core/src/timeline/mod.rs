@@ -125,6 +125,19 @@ impl Timeline {
         self.trimmed
     }
 
+    pub fn event(&self, id: EventId) -> Option<&Arc<TraceEvent>> {
+        let at = self.positions.get(&id).copied()?;
+        match self.items.get(at)? {
+            TimelineItem::Row(row) => row.events().iter().find(|event| event.id == id),
+            TimelineItem::Prompt(event)
+            | TimelineItem::Text(event)
+            | TimelineItem::Gate(event)
+            | TimelineItem::Permission(event)
+            | TimelineItem::Question(event)
+            | TimelineItem::Error(event) => Some(event),
+        }
+    }
+
     pub fn apply(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
         let output = matches!(RowKind::of(&event), Some(RowKind::Edit | RowKind::Device));
         let change = self.place(event)?;

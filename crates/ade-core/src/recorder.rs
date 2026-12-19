@@ -1,5 +1,7 @@
+use std::future::Future;
 use std::sync::Arc;
 
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::bus::{BusEvent, BusRecv, BusSubscription};
@@ -7,36 +9,82 @@ use crate::store::Store;
 
 const MAX_BATCH: usize = 256;
 
-pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> JoinHandle<()> {
-    tokio::spawn(async move {
+type Flushed = oneshot::Sender<()>;
+
+pub struct Recorder {
+    task: JoinHandle<()>,
+    asks: mpsc::UnboundedSender<Flushed>,
+}
+
+impl Recorder {
+    pub fn flush(&self) -> impl Future<Output = bool> + Send + use<> {
+        let (done, flushed) = oneshot::channel();
+        let asked = self.asks.send(done).is_ok();
+        async move { asked && flushed.await.is_ok() }
+    }
+
+    pub fn finished(self) -> JoinHandle<()> {
+        self.task
+    }
+}
+
+pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> Recorder {
+    let (asks, mut asked) = mpsc::unbounded_channel::<Flushed>();
+    let task = tokio::spawn(async move {
+        let mut listening = true;
         loop {
             let mut batch = Vec::new();
             let mut closed = false;
-            match subscription.recv().await {
-                BusRecv::Event(event) => batch.push(event),
-                BusRecv::Lagged(skipped) => {
-                    tracing::warn!(skipped, "recorder lagged behind the event bus");
-                }
-                BusRecv::Closed => closed = true,
+            let mut waiting = Vec::new();
+            tokio::select! {
+                biased;
+                heard = subscription.recv() => closed = take(heard, &mut batch),
+                ask = asked.recv(), if listening => match ask {
+                    Some(ask) => waiting.push(ask),
+                    None => listening = false,
+                },
             }
-            while batch.len() < MAX_BATCH && !closed {
-                match subscription.try_recv() {
-                    Some(BusRecv::Event(event)) => batch.push(event),
-                    Some(BusRecv::Lagged(skipped)) => {
-                        tracing::warn!(skipped, "recorder lagged behind the event bus");
+            loop {
+                while !closed {
+                    match subscription.try_recv() {
+                        Some(heard) => closed = take(heard, &mut batch),
+                        None => break,
                     }
-                    Some(BusRecv::Closed) => closed = true,
-                    None => break,
+                    if batch.len() >= MAX_BATCH {
+                        persist(&store, std::mem::take(&mut batch)).await;
+                    }
+                }
+                if !batch.is_empty() {
+                    persist(&store, std::mem::take(&mut batch)).await;
+                }
+                let known = waiting.len();
+                while let Ok(ask) = asked.try_recv() {
+                    waiting.push(ask);
+                }
+                if closed || waiting.len() == known {
+                    break;
                 }
             }
-            if !batch.is_empty() {
-                persist(&store, batch).await;
+            for ask in waiting {
+                let _ = ask.send(());
             }
             if closed {
                 break;
             }
         }
-    })
+    });
+    Recorder { task, asks }
+}
+
+fn take(heard: BusRecv, batch: &mut Vec<BusEvent>) -> bool {
+    match heard {
+        BusRecv::Event(event) => batch.push(event),
+        BusRecv::Lagged(skipped) => {
+            tracing::warn!(skipped, "recorder lagged behind the event bus");
+        }
+        BusRecv::Closed => return true,
+    }
+    false
 }
 
 async fn persist(store: &Arc<Store>, batch: Vec<BusEvent>) {

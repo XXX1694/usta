@@ -21,7 +21,7 @@ pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
 pub use project::{Project, Surface, reordered};
-pub use recorder::spawn_recorder;
+pub use recorder::{Recorder, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,

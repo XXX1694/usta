@@ -83,6 +83,8 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX activity_items_by_session ON activity_items (session_id, started_at, id);",
     "ALTER TABLE projects ADD COLUMN position INTEGER NOT NULL DEFAULT 0;",
+    "ALTER TABLE sessions ADD COLUMN agent_session TEXT;
+    ALTER TABLE sessions ADD COLUMN transcript TEXT;",
 ];
 
 pub(super) fn supported_version() -> u32 {
