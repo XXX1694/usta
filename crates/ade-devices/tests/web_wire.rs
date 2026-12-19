@@ -22,10 +22,13 @@ fn a_page_is_prepared_once_and_only_web_addresses_are_opened() {
         }
         _ => Reply::ok(json!({})),
     });
-    let setup: Vec<String> = peer.asked().into_iter().map(|(method, _)| method).collect();
+    let asked = peer.asked();
+    assert_eq!(asked[0].1, json!({ "behavior": "deny" }));
+    let setup: Vec<String> = asked.into_iter().map(|(method, _)| method).collect();
     assert_eq!(
         setup,
         [
+            "Browser.setDownloadBehavior",
             "Target.createTarget",
             "Target.attachToTarget",
             "Page.enable",

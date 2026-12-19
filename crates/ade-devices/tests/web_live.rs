@@ -2,11 +2,15 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
 use ade_devices::web::{WebDevice, locate};
-use ade_devices::{Device, FrameFormat, Key, Target};
+use ade_devices::{Device, FrameFormat, Key, Loans, Target};
+
+static ONE_BROWSER: Mutex<()> = Mutex::new(());
 
 const PAGE: &str = include_str!("fixtures/tip-calculator.html");
 const PNG: [u8; 4] = [0x89, b'P', b'N', b'G'];
@@ -51,6 +55,7 @@ fn a_real_browser_is_driven_through_its_accessibility_tree() {
         eprintln!("skipped: no Chrome on this machine");
         return;
     };
+    let _alone = ONE_BROWSER.lock().unwrap_or_else(PoisonError::into_inner);
     let port = site();
     let mut device = WebDevice::launch(&program).unwrap();
 
@@ -119,4 +124,40 @@ fn a_real_browser_is_driven_through_its_accessibility_tree() {
     assert!(!device.crashed());
     device.stop().unwrap();
     assert!(device.crashed());
+}
+
+fn profiles() -> Vec<PathBuf> {
+    std::fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("usta-chrome-"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_browser_is_ended_and_its_profile_removed_when_the_loans_are_called_in() {
+    let Ok(program) = locate() else {
+        eprintln!("skipped: no Chrome on this machine");
+        return;
+    };
+    let _alone = ONE_BROWSER.lock().unwrap_or_else(PoisonError::into_inner);
+    let before = profiles();
+    let loans = Loans::default();
+    let mut device = WebDevice::launch_lending(&program, &loans).unwrap();
+    let ours: Vec<PathBuf> = profiles()
+        .into_iter()
+        .filter(|profile| !before.contains(profile))
+        .collect();
+    assert_eq!(ours.len(), 1, "{ours:?}");
+    assert_eq!(loans.outstanding(), 1);
+
+    loans.call_in();
+
+    assert!(!ours[0].exists(), "the profile was left behind");
+    assert!(device.tree().is_err());
+    assert_eq!(loans.outstanding(), 0);
 }

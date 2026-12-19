@@ -99,6 +99,47 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
     assert!(notes.has("stop"));
 }
 
+#[gpui_kit::test]
+fn the_screen_comes_back_when_the_agent_starts_a_device_again(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(256);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let notes = Notes::default();
+    let machine = Arc::new(OnePage {
+        notes: notes.clone(),
+    });
+    let toolbox = Toolbox::on(bus.clone(), home.path(), machine);
+    let cockpit = cockpit(&shell, cx);
+    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_tools(toolbox.clone(), None, cx);
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+    let target = json!({ "target": "http://localhost:5173" });
+    call(&toolbox, running.id, "open_app", target.clone());
+    wait_until(cx, "the device to be known", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.device_surface(running.id)) == Some(Surface::Web)
+    });
+    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
+    wait_until(cx, "the live frame", |cx| {
+        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+    });
+
+    toolbox.close(running.id);
+    wait_until(cx, "the first device to stop", |_| notes.has("stop"));
+    let streamed = notes.frames();
+    call(&toolbox, running.id, "open_app", target);
+
+    wait_until(cx, "frames of the second device", |cx| {
+        notes.frames() > streamed && panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+    });
+    cx.update(|window, _| assert!(window.find(ids::PREVIEW_FRAME).visible()));
+}
+
 fn step(
     session: &ade_core::TaskSession,
     action: &str,

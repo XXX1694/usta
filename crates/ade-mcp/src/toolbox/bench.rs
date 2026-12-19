@@ -21,6 +21,7 @@ const MOST_DEVICES: usize = 4;
 pub(crate) struct Work {
     pub gate: Gatekeeper,
     pub device: Option<Box<dyn Device>>,
+    pub started_as: Option<String>,
     pub captures: u32,
 }
 
@@ -55,6 +56,7 @@ impl Bench {
             work: Mutex::new(Work {
                 gate: Gatekeeper::default(),
                 device: None,
+                started_as: None,
                 captures: 0,
             }),
             frames: watch::channel(None).0,
@@ -82,6 +84,10 @@ impl Bench {
 
     pub(crate) fn frames(&self) -> watch::Receiver<Option<Arc<Frame>>> {
         self.frames.subscribe()
+    }
+
+    pub(crate) fn is_open(&self) -> bool {
+        self.open.load(Ordering::SeqCst)
     }
 
     pub(crate) fn watch(&self, watched: bool) {
@@ -152,6 +158,7 @@ impl Bench {
         let Some(mut device) = work.device.take() else {
             return Ok(false);
         };
+        work.started_as = None;
         self.show(None);
         self.release();
         device.stop()?;

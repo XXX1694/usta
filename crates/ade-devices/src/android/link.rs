@@ -1,3 +1,4 @@
+use std::process::Stdio;
 use std::time::Duration;
 
 use crate::error::DeviceError;
@@ -39,6 +40,16 @@ impl Link {
     pub(super) fn shell(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
         let args: Vec<&str> = ["shell"].into_iter().chain(words.iter().copied()).collect();
         self.text(&args, patience)
+    }
+
+    pub(super) fn unwaited(&self, args: &[&str]) -> Result<(), DeviceError> {
+        self.adb
+            .command(&self.addressed(args))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        Ok(())
     }
 
     fn addressed<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {

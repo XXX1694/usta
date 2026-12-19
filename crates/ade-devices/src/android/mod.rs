@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::error::DeviceError;
+use crate::loans::Loans;
 use crate::program::{Program, find_program};
 
 pub use device::AndroidDevice;
@@ -35,6 +36,7 @@ pub struct Running {
 pub struct Sdk {
     adb: Program,
     emulator: Option<Program>,
+    loans: Loans,
 }
 
 impl Sdk {
@@ -52,7 +54,17 @@ impl Sdk {
     }
 
     pub fn with(adb: Program, emulator: Option<Program>) -> Sdk {
-        Sdk { adb, emulator }
+        Sdk {
+            adb,
+            emulator,
+            loans: Loans::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn lending(mut self, loans: Loans) -> Sdk {
+        self.loans = loans;
+        self
     }
 
     pub fn running(&self) -> Result<Vec<Running>, DeviceError> {
@@ -72,6 +84,10 @@ impl Sdk {
 
     pub fn shut_down(&self, serial: &str) -> Result<(), DeviceError> {
         self.link(serial)?.text(&["emu", "kill"], QUICK).map(drop)
+    }
+
+    pub fn shut_down_unwaited(&self, serial: &str) -> Result<(), DeviceError> {
+        self.link(serial)?.unwaited(&["emu", "kill"])
     }
 
     pub fn attach(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {

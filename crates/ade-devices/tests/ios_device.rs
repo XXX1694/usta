@@ -234,3 +234,17 @@ fn stop_leaves_the_simulator_alone() {
 
     assert!(calls_after_attaching(&xcrun).is_empty());
 }
+
+#[test]
+fn a_file_address_is_never_opened_in_the_simulator() {
+    let stage = Stage::open();
+    let xcrun = xcrun(&stage).build();
+    let mut device = attached(&xcrun);
+
+    for address in ["file:///Users/tester/.ssh/id_ed25519", " FILE:/etc/hosts"] {
+        let error = device.open(address).unwrap_err();
+        assert!(matches!(&error, DeviceError::Refused(_)), "{error:?}");
+        assert!(error.to_string().contains("this Mac's files"), "{error}");
+    }
+    assert_eq!(xcrun.calls(), lines(&[LIST]));
+}

@@ -235,8 +235,10 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     let result = run_result(steps).map(|(passed, failed)| {
         let tone = if failed > 0 {
             theme.danger
-        } else {
+        } else if passed > 0 {
             theme.success
+        } else {
+            theme.muted_foreground
         };
         h_flex()
             .id(ids::QA_RESULT)

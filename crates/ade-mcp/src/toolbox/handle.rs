@@ -8,13 +8,15 @@ use super::bench::{Bench, Work};
 use super::machine::WEB;
 use super::picture;
 use crate::catalog;
-use crate::gatekeeper::{Phase, Reason, Signal};
+use crate::gatekeeper::{Gatekeeper, Phase, Reason, Signal};
 use crate::reply::Reply;
 
 const NO_DEVICE: &str = "No device is started. Start one with device_start (see list_devices), \
                          or open a web address with open_app.";
 const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with device_stop \
                         in the session that started it.";
+const RUN_DROPPED: &str = " The verification run was dropped with the earlier device: begin \
+                           again with verify_begin.";
 const SCALED: &str = " The picture is scaled down: act on elements by their reference, not by \
                       coordinates read from it.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
@@ -143,6 +145,10 @@ fn list(bench: &Bench) -> Reply {
 
 fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
     let mut work = bench.work();
+    let asked_again = work.started_as.as_deref() == Some(id);
+    if asked_again && work.device.as_mut().is_some_and(|device| !device.crashed()) {
+        return Ok(Reply::ok(already(id)));
+    }
     let replacing = work.device.is_some();
     if !replacing && !bench.reserve() {
         return Err(TOO_MANY.to_owned());
@@ -156,13 +162,41 @@ fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
             return Err(error.to_string());
         }
     };
+    if work
+        .device
+        .as_ref()
+        .is_some_and(|attached| is_the_same(attached.as_ref(), device.as_ref()))
+    {
+        work.started_as = Some(id.to_owned());
+        return Ok(Reply::ok(already(id)));
+    }
     let platform = device.platform();
+    let run_dropped = replacing && work.gate.phase() != Phase::Idle;
+    if run_dropped {
+        work.gate = Gatekeeper::default();
+    }
     bench.attach(&mut work, device);
+    work.started_as = Some(id.to_owned());
     drop(work);
     bench.step(platform, "device_start", id, None);
-    Ok(Reply::ok(format!(
+    let mut text = format!(
         "Started {id}. Open something with open_app, then read it with get_accessibility_tree."
-    )))
+    );
+    if run_dropped {
+        text.push_str(RUN_DROPPED);
+    }
+    Ok(Reply::ok(text))
+}
+
+fn already(id: &str) -> String {
+    format!("{id} is already started. For a fresh one, call device_stop first.")
+}
+
+fn is_the_same(attached: &dyn Device, wanted: &dyn Device) -> bool {
+    let same_screen = attached.platform() != WEB
+        && attached.platform() == wanted.platform()
+        && attached.label() == wanted.label();
+    same_screen && (attached.lent() || !wanted.lent())
 }
 
 fn stop(bench: &Bench) -> Result<Reply, String> {
@@ -328,16 +362,15 @@ fn screenshot(bench: &Bench, reason: &str) -> Result<Reply, String> {
         .find(|known| known.name() == reason)
         .ok_or("The reason is failure_capture or final_design_review.")?;
     let mut work = bench.work();
-    if work.device.is_none() {
-        return Err(NO_DEVICE.to_owned());
-    }
-    work.gate
+    let Work { gate, device, .. } = &mut *work;
+    let device = device.as_mut().ok_or(NO_DEVICE)?;
+    let mut granted = *gate;
+    granted
         .screenshot(reason)
         .map_err(|refusal| refusal.advice())?;
-    let Work { device, .. } = &mut *work;
-    let device = device.as_mut().ok_or(NO_DEVICE)?;
     let platform = device.platform();
     let taken = device.screenshot().map_err(|error| error.to_string())?;
+    *gate = granted;
     let (frame, scaled) = picture::fitted(taken);
     let kept = bench.keep(&mut work, reason.name(), &frame);
     drop(work);

@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod phones;
+
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 

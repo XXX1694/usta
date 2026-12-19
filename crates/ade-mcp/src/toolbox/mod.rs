@@ -38,6 +38,7 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
+        self.machine.abandon();
         for bench in self.benches().values() {
             bench.close();
         }
@@ -51,7 +52,7 @@ pub struct Toolbox {
 
 impl Toolbox {
     pub fn new(bus: EventBus, home: &Path) -> Self {
-        Self::on(bus, home, Arc::new(ThisMac))
+        Self::on(bus, home, Arc::new(ThisMac::default()))
     }
 
     pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {
@@ -101,6 +102,7 @@ impl Toolbox {
     }
 
     pub fn close_all(&self) {
+        self.shared.machine.abandon();
         let benches: Vec<Arc<Bench>> = self
             .shared
             .benches()
@@ -139,6 +141,10 @@ impl Viewport {
 
     pub fn platform(&self) -> Option<&'static str> {
         self.bench.platform()
+    }
+
+    pub fn closed(&self) -> bool {
+        !self.bench.is_open()
     }
 
     pub fn frames(&self) -> Frames {

@@ -79,5 +79,9 @@ pub trait Device: Send {
         false
     }
 
+    fn lent(&self) -> bool {
+        false
+    }
+
     fn stop(&mut self) -> Result<(), DeviceError>;
 }

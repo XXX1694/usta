@@ -1,4 +1,4 @@
-use std::fs::File;
+use std::fs::{self, File};
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 use crate::error::DeviceError;
+use crate::loans::{Loan, Loans, kill_process};
 use crate::program::find_program;
 
 const APPLICATIONS: [&str; 4] = [
@@ -23,6 +24,8 @@ const COMMAND_PIPE: i32 = 3;
 const ANSWER_PIPE: i32 = 4;
 const SPARE_DESCRIPTORS_FROM: i32 = 10;
 const LAST_WORDS: Duration = Duration::from_secs(3);
+const CLEARING_TRIES: u32 = 4;
+const CLEARING_PAUSE: Duration = Duration::from_millis(25);
 
 pub const INSTALL_HINT: &str = "brew install --cask google-chrome";
 pub const VIEWPORT: (u32, u32) = (1280, 800);
@@ -39,6 +42,7 @@ pub fn locate() -> Result<PathBuf, DeviceError> {
 pub(crate) struct Chrome {
     child: Child,
     _profile: TempDir,
+    _loan: Loan,
 }
 
 pub(crate) struct Launched {
@@ -47,7 +51,7 @@ pub(crate) struct Launched {
     pub commands: File,
 }
 
-pub(crate) fn launch(program: &Path) -> Result<Launched, DeviceError> {
+pub(crate) fn launch(program: &Path, loans: &Loans) -> Result<Launched, DeviceError> {
     let profile = tempfile::Builder::new().prefix("usta-chrome-").tempdir()?;
     let (commands_for_chrome, commands) = pipe()?;
     let (answers, answers_from_chrome) = pipe()?;
@@ -78,14 +82,29 @@ pub(crate) fn launch(program: &Path) -> Result<Launched, DeviceError> {
     let child = command.spawn()?;
     drop(commands_for_chrome);
     drop(answers_from_chrome);
+    let (process, left_behind) = (child.id(), profile.path().to_owned());
+    let loan = loans.lend(move || {
+        kill_process(process);
+        cleared(&left_behind);
+    });
     Ok(Launched {
         chrome: Chrome {
             child,
             _profile: profile,
+            _loan: loan,
         },
         answers: File::from(answers),
         commands: File::from(commands),
     })
+}
+
+fn cleared(profile: &Path) {
+    for _ in 0..CLEARING_TRIES {
+        if fs::remove_dir_all(profile).is_ok() || !profile.exists() {
+            return;
+        }
+        thread::sleep(CLEARING_PAUSE);
+    }
 }
 
 fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {

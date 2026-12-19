@@ -19,11 +19,13 @@ pub use chrome::{INSTALL_HINT, VIEWPORT, locate};
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::loans::Loans;
 use crate::tree::Node;
 use chrome::Chrome;
 use wire::Wire;
 
 const DOMAINS: [&str; 6] = ["Page", "Runtime", "Network", "Log", "DOM", "Accessibility"];
+const KEEP_FILES_OUT: (&str, &str) = ("Browser.setDownloadBehavior", "deny");
 const LOAD_PATIENCE: Duration = Duration::from_secs(15);
 const SETTLE: Duration = Duration::from_millis(120);
 const GLANCE: Duration = Duration::from_millis(20);
@@ -42,8 +44,16 @@ impl WebDevice {
         Self::launch(&locate()?)
     }
 
+    pub fn start_lending(loans: &Loans) -> Result<Self, DeviceError> {
+        Self::launch_lending(&locate()?, loans)
+    }
+
     pub fn launch(program: &Path) -> Result<Self, DeviceError> {
-        let launched = chrome::launch(program)?;
+        Self::launch_lending(program, &Loans::default())
+    }
+
+    pub fn launch_lending(program: &Path, loans: &Loans) -> Result<Self, DeviceError> {
+        let launched = chrome::launch(program, loans)?;
         let mut device = Self::over(launched.answers, launched.commands)?;
         device.chrome = Some(launched.chrome);
         Ok(device)
@@ -54,6 +64,11 @@ impl WebDevice {
         commands: impl Write + Send + 'static,
     ) -> Result<Self, DeviceError> {
         let mut wire = Wire::over(answers, commands);
+        wire.call(
+            None,
+            KEEP_FILES_OUT.0,
+            json!({ "behavior": KEEP_FILES_OUT.1 }),
+        )?;
         let target = wire.call(None, "Target.createTarget", json!({ "url": "about:blank" }))?;
         let attached = wire.call(
             None,

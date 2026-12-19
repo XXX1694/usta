@@ -5,8 +5,8 @@ mod support;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use ade_devices::DeviceError;
 use ade_devices::android::Sdk;
+use ade_devices::{DeviceError, Loans};
 use support::{Fake, Stage, fails, lines, says, stalls};
 
 const AVD: &str = "Pixel_Test_API35";
@@ -27,7 +27,13 @@ const NEWCOMER_ONLINE: &str = "List of devices attached\n\
     emulator-5556\tdevice\n\
     \n";
 const AVD_NAME: &str = "-s emulator-5554 emu avd name";
+const NEWCOMER_NAME: &str = "-s emulator-5556 emu avd name";
+const STRANGER_NAME: &str = "-s emulator-5558 emu avd name";
 const BOOT_COMPLETED: &str = "-s emulator-5556 shell getprop sys.boot_completed";
+const TWO_NEWCOMERS: &str = "List of devices attached\n\
+    emulator-5558\tdevice\n\
+    emulator-5556\tdevice\n\
+    \n";
 const GENEROUS: Duration = Duration::from_secs(20);
 
 fn emulator_listing_avds(stage: &Stage) -> support::Script {
@@ -83,9 +89,10 @@ fn boot_starts_the_emulator_and_waits_until_android_has_booted() {
         )
         .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
         .in_turns(
-            BOOT_COMPLETED,
-            &[fails("adb: device offline"), says("\n"), says("1\n")],
+            NEWCOMER_NAME,
+            &[fails("adb: device offline"), says("Pixel_Test_API35\nOK\n")],
         )
+        .in_turns(BOOT_COMPLETED, &[says("\n"), says("1\n")])
         .build();
     let emulator = emulator_listing_avds(&stage).build();
     let sdk = Sdk::with(adb.program(), Some(emulator.program()));
@@ -99,10 +106,12 @@ fn boot_starts_the_emulator_and_waits_until_android_has_booted() {
             "devices",
             AVD_NAME,
             "devices",
+            NEWCOMER_NAME,
+            "devices",
+            NEWCOMER_NAME,
             BOOT_COMPLETED,
             "devices",
-            BOOT_COMPLETED,
-            "devices",
+            NEWCOMER_NAME,
             BOOT_COMPLETED,
         ])
     );
@@ -120,6 +129,7 @@ fn boot_gives_up_when_the_patience_runs_out() {
         .fake("adb")
         .in_turns("devices", &[says(PHONE_AND_TABLET), says(NEWCOMER_ONLINE)])
         .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
+        .on(NEWCOMER_NAME, says("Pixel_Test_API35\nOK\n"))
         .on(BOOT_COMPLETED, says("0\n"))
         .build();
     let emulator = emulator_listing_avds(&stage).on(START, stalls(5)).build();
@@ -144,6 +154,63 @@ fn boot_gives_up_when_the_patience_runs_out() {
         lines(&["-list-avds", START])
     );
     never_touches_the_phone(&adb);
+}
+
+#[test]
+fn boot_takes_only_the_newcomer_that_runs_its_own_avd() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .in_turns(
+            "devices",
+            &[says("List of devices attached\n\n"), says(TWO_NEWCOMERS)],
+        )
+        .on(STRANGER_NAME, says("Tablet_Test_API34\nOK\n"))
+        .on(NEWCOMER_NAME, says("Pixel_Test_API35\nOK\n"))
+        .on(BOOT_COMPLETED, says("1\n"))
+        .on(
+            "-s emulator-5558 shell getprop sys.boot_completed",
+            says("1\n"),
+        )
+        .build();
+    let emulator = emulator_listing_avds(&stage).on(START, stalls(5)).build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+
+    let serial = sdk.boot(AVD, GENEROUS).unwrap();
+
+    assert_eq!(serial, "emulator-5556");
+    let calls = adb.calls();
+    assert!(
+        !calls
+            .iter()
+            .any(|call| call.starts_with("-s emulator-5558 shell")),
+        "{calls:?}"
+    );
+}
+
+#[test]
+fn a_boot_under_way_is_ended_when_the_loans_are_called_in() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on("devices", says("List of devices attached\n\n"))
+        .build();
+    let emulator = emulator_listing_avds(&stage).on(START, stalls(30)).build();
+    let loans = Loans::default();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program())).lending(loans.clone());
+    let booting = std::thread::spawn(move || sdk.boot(AVD, GENEROUS));
+    let appeared_by = Instant::now() + Duration::from_secs(10);
+    while loans.outstanding() == 0 || !still_runs(&emulator) {
+        assert!(Instant::now() < appeared_by, "the emulator never started");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    loans.call_in();
+
+    let error = booting.join().unwrap().unwrap_err();
+    assert!(matches!(&error, DeviceError::Failed { .. }), "{error:?}");
+    assert!(!still_runs(&emulator));
+    assert_eq!(loans.outstanding(), 0);
 }
 
 #[test]

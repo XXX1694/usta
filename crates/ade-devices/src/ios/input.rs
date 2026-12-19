@@ -1,7 +1,14 @@
 use crate::device::Key;
 use crate::error::DeviceError;
 
+const HOST_FILES: &str = "file";
+
 pub(super) fn opening(target: &str) -> Result<&'static str, DeviceError> {
+    if reads_host_files(target) {
+        return Err(DeviceError::Refused(format!(
+            "cannot open {target:?}: a simulator reads this Mac's files through file addresses"
+        )));
+    }
     if is_address(target) {
         Ok("openurl")
     } else if is_bundle(target) {
@@ -32,6 +39,13 @@ fn is_address(target: &str) -> bool {
         && target
             .split_once(':')
             .is_some_and(|(scheme, rest)| is_scheme(scheme) && !rest.is_empty())
+}
+
+fn reads_host_files(target: &str) -> bool {
+    target
+        .trim_start()
+        .split_once(':')
+        .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case(HOST_FILES))
 }
 
 fn is_scheme(scheme: &str) -> bool {

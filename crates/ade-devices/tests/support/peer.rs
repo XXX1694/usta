@@ -89,6 +89,7 @@ fn serve(mut stream: UnixStream, script: &Script, heard: &Mutex<Vec<(String, Val
                 .unwrap()
                 .push((method.clone(), request["params"].clone()));
             let reply = match method.as_str() {
+                "Browser.setDownloadBehavior" => Reply::ok(json!({})),
                 "Target.createTarget" => Reply::ok(json!({ "targetId": "T1" })),
                 "Target.attachToTarget" => Reply::ok(json!({ "sessionId": "S1" })),
                 _ => script(&method, &request["params"]),

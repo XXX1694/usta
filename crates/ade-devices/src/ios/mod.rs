@@ -4,6 +4,7 @@ mod input;
 mod probe;
 mod ui;
 
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use crate::error::DeviceError;
@@ -57,6 +58,16 @@ impl Simctl {
 
     pub fn shut_down(&self, udid: &str) -> Result<(), DeviceError> {
         settled(self.simctl.text(&["shutdown", udid], SLOW), "shutdown")
+    }
+
+    pub fn shut_down_unwaited(&self, udid: &str) -> Result<(), DeviceError> {
+        self.simctl
+            .command(&["shutdown", udid])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        Ok(())
     }
 
     pub fn attach(&self, udid: &str) -> Result<IosDevice, DeviceError> {

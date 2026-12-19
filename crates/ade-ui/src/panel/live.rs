@@ -46,7 +46,11 @@ impl Panel {
             .map(|session| session.id)
             .filter(|_| shown);
         let surface = view.active_surface();
-        if self.live.as_ref().map(|live| live.session) != wanted {
+        let outlived = self
+            .live
+            .as_ref()
+            .is_some_and(|live| live.viewport.closed());
+        if outlived || self.live.as_ref().map(|live| live.session) != wanted {
             self.leave_device(window, cx);
             self.live = wanted.and_then(|session| self.face_device(session, window, cx));
         }
