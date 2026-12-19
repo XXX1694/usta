@@ -108,6 +108,19 @@ fn input(id: impl Into<ElementId>, state: &Entity<InputState>) -> impl IntoEleme
         .test_support()
 }
 
+fn command_input(
+    id: impl Into<ElementId>,
+    state: &Entity<InputState>,
+    cx: &App,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .w_full()
+        .font_family(cx.theme().mono_font_family.clone())
+        .child(Input::new(state).small())
+        .test_support()
+}
+
 fn labeled(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
     v_flex()
         .w_full()

@@ -220,6 +220,7 @@ name = "ade-project"
 version = "0.1.0"
 dependencies = [
  "ade-core",
+ "libc",
  "serde",
  "serde_json",
  "tempfile",

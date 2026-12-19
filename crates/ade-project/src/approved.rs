@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 
 use ade_core::ProjectId;
 
-use crate::config::Gates;
+use crate::config::{Gates, Run};
 use crate::error::ProjectError;
 use crate::safe::{private_folder, replace_as};
 
 const FOLDER: &str = "gates";
+const RUN_FOLDER: &str = "runs";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
@@ -31,12 +32,14 @@ pub fn standing(configured: Option<&Gates>, approved: Option<&Gates>) -> Standin
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Approvals {
     folder: PathBuf,
+    runs: PathBuf,
 }
 
 impl Approvals {
     pub fn at(home: &Path) -> Self {
         Self {
             folder: home.join(FOLDER),
+            runs: home.join(RUN_FOLDER),
         }
     }
 
@@ -83,5 +86,44 @@ impl Approvals {
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
             Err(source) => Err(ProjectError::Unwritable { path, source }),
         }
+    }
+
+    fn run_path(&self, project: ProjectId) -> PathBuf {
+        self.runs.join(format!("{project}.toml"))
+    }
+
+    pub fn load_run(&self, project: ProjectId) -> Result<Option<Run>, ProjectError> {
+        let path = self.run_path(project);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(source) => return Err(ProjectError::Unreadable { path, source }),
+        };
+        let run: Run = toml::from_str(&text).map_err(|error| ProjectError::Config {
+            path: path.clone(),
+            reason: error.message().to_owned(),
+        })?;
+        run.validate()
+            .map_err(|reason| ProjectError::Config { path, reason })?;
+        Ok(Some(run))
+    }
+
+    pub fn approve_run(&self, project: ProjectId, run: &Run) -> Result<(), ProjectError> {
+        let path = self.run_path(project);
+        let kept = Run {
+            preview: None,
+            ..run.clone()
+        };
+        kept.validate().map_err(|reason| ProjectError::Config {
+            path: path.clone(),
+            reason,
+        })?;
+        let text = toml::to_string_pretty(&kept).map_err(|error| ProjectError::Config {
+            path: path.clone(),
+            reason: error.to_string(),
+        })?;
+        private_folder(&self.runs)
+            .and_then(|()| replace_as(&path, text.as_bytes(), Some(0o600)))
+            .map_err(|source| ProjectError::Unwritable { path, source })
     }
 }

@@ -121,6 +121,7 @@ impl Live {
             Step::Nothing => {
                 if let Some(mut run) = self.gate.take() {
                     release(&mut run, None);
+                    self.session.gate_status = GateStatus::NotRun;
                     self.rest(run.said);
                 }
             }
@@ -154,9 +155,16 @@ impl Live {
                 };
                 let Some(failures) = report.for_agent() else {
                     release(&mut run, None);
-                    self.session.gate_status = GateStatus::Passed;
                     self.gate_tries = 0;
-                    self.rest(run.said);
+                    if report.passed() {
+                        self.session.gate_status = GateStatus::Passed;
+                        self.rest(run.said);
+                    } else {
+                        self.session.gate_status = GateStatus::Failed;
+                        self.session.agent_status = AgentStatus::GateFailed;
+                        self.session.activity = Some(run.said);
+                        self.session.attention = Some(could_not_run(&report));
+                    }
                     return;
                 };
                 self.session.gate_status = GateStatus::Failed;
@@ -231,6 +239,15 @@ fn settled(row: TraceEvent, checked: &Checked) -> TraceEvent {
         output,
     })
     .finished()
+}
+
+fn could_not_run(report: &Report) -> String {
+    let reasons = report
+        .failures()
+        .map(|checked| format!("{} {}", checked.check.name, checked.outcome.label()))
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!("The checks could not run: {reasons}")
 }
 
 fn still_failing(report: &Report, tries: u32) -> String {

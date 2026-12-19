@@ -177,6 +177,34 @@ impl Kit {
         Ok(path)
     }
 
+    pub fn rename(&self, kind: KitKind, old: &str, new: &str) -> Result<(), ProjectError> {
+        if old == new {
+            return Ok(());
+        }
+        let (from, to) = (self.path(kind, old)?, self.path(kind, new)?);
+        let (from, to) = match kind {
+            KitKind::Agent => (from, to),
+            KitKind::Skill => (
+                from.parent().map(Path::to_path_buf).unwrap_or(from),
+                to.parent().map(Path::to_path_buf).unwrap_or(to),
+            ),
+        };
+        if fs::symlink_metadata(&to).is_ok() {
+            return Err(ProjectError::Invalid(format!(
+                "a {} named {new} already exists",
+                kind.label()
+            )));
+        }
+        if leads_outside(&self.boundary, &from) || leads_outside(&self.boundary, &to) {
+            return Err(ProjectError::LeadsOutside { path: to });
+        }
+        match fs::rename(&from, &to) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(source) => Err(ProjectError::Unwritable { path: to, source }),
+        }
+    }
+
     pub fn remove(&self, kind: KitKind, name: &str) -> Result<(), ProjectError> {
         let path = self.path(kind, name)?;
         let target = match kind {
@@ -248,11 +276,18 @@ pub fn valid_name(name: &str) -> bool {
         && !name.contains("..")
 }
 
+pub fn plain_name(name: &str) -> bool {
+    let allowed = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-';
+    valid_name(name) && name.bytes().all(allowed) && !name.starts_with('-') && !name.ends_with('-')
+}
+
 pub fn slug(text: &str) -> String {
     let mut name = String::new();
-    for next in text.chars() {
+    for next in text.chars().flat_map(char::to_lowercase) {
         if next.is_ascii_alphanumeric() {
-            name.push(next.to_ascii_lowercase());
+            name.push(next);
+        } else if let Some(latin) = latin(next) {
+            name.push_str(latin);
         } else if !name.is_empty() && !name.ends_with('-') {
             name.push('-');
         }
@@ -263,5 +298,25 @@ pub fn slug(text: &str) -> String {
         "prompt".to_owned()
     } else {
         name
+    }
+}
+
+fn latin(letter: char) -> Option<&'static str> {
+    const CYRILLIC: [&str; 32] = [
+        "a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s",
+        "t", "u", "f", "h", "ts", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya",
+    ];
+    match letter {
+        'а'..='я' => CYRILLIC.get(letter as usize - 'а' as usize).copied(),
+        'ё' => Some("e"),
+        'ә' => Some("a"),
+        'ғ' => Some("g"),
+        'қ' => Some("q"),
+        'ң' => Some("n"),
+        'ө' => Some("o"),
+        'ұ' | 'ү' => Some("u"),
+        'һ' => Some("h"),
+        'і' => Some("i"),
+        _ => None,
     }
 }

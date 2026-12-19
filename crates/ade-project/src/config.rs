@@ -36,6 +36,25 @@ pub struct Run {
 }
 
 impl Run {
+    pub fn commands(&self) -> [Option<&str>; 2] {
+        [self.setup.as_deref(), self.dev.as_deref()]
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        let lines = [&self.setup, &self.dev, &self.preview];
+        if lines
+            .into_iter()
+            .flatten()
+            .any(|line| line.chars().any(char::is_control))
+        {
+            return Err(
+                "a run command has a line break or a control character: write it as one line"
+                    .to_owned(),
+            );
+        }
+        Ok(())
+    }
+
     pub fn is_empty(&self) -> bool {
         self.setup.is_none() && self.dev.is_none() && self.preview.is_none()
     }
@@ -99,6 +118,17 @@ impl Gates {
             if check.run.trim().is_empty() {
                 return Err(format!("the check {} has no command", check.name));
             }
+            if check
+                .name
+                .chars()
+                .chain(check.run.chars())
+                .any(char::is_control)
+            {
+                return Err(format!(
+                    "the check {} has a line break or a control character: write it as one line",
+                    check.name.escape_default()
+                ));
+            }
             if !names.insert(check.name.as_str()) {
                 return Err(format!("two checks are named {}", check.name));
             }
@@ -137,11 +167,13 @@ impl Config {
 
     pub fn parse(text: &str) -> Result<Self, String> {
         let config: Config = toml::from_str(text).map_err(|error| error.message().to_owned())?;
+        config.run.validate()?;
         config.gates.validate()?;
         Ok(config)
     }
 
     pub fn to_text(&self) -> Result<String, String> {
+        self.run.validate()?;
         self.gates.validate()?;
         toml::to_string_pretty(self).map_err(|error| error.to_string())
     }

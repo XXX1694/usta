@@ -1,12 +1,14 @@
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
+use ade_project::{ProjectError, Run};
 use gpui_kit::{App, Context, Window};
 
-use super::{CenterView, Cockpit, PanelTab};
+use super::{CenterView, Cockpit, PanelTab, ProjectSetup};
 use crate::terminals::{RUN_TAB, SETUP_TAB};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunState {
     NoCommand,
+    Unreviewed,
     Idle(String),
     Running(String),
 }
@@ -14,29 +16,54 @@ pub enum RunState {
 impl RunState {
     pub fn command(&self) -> Option<&str> {
         match self {
-            RunState::NoCommand => None,
+            RunState::NoCommand | RunState::Unreviewed => None,
             RunState::Idle(command) | RunState::Running(command) => Some(command),
         }
     }
 }
 
+const RUN_CHANGED_MEANWHILE: &str =
+    "The run commands in .ade/config.toml changed while you were looking. Read them again.";
+
+impl ProjectSetup {
+    pub fn run_reviewed(&self) -> bool {
+        let configured = self.config.run.commands();
+        configured == [None, None]
+            || self
+                .approved_run
+                .as_ref()
+                .is_some_and(|approved| approved.commands() == configured)
+    }
+}
+
 impl Cockpit {
-    fn run_config(&self, session: SessionId) -> Option<&ade_project::Run> {
+    fn setup_of(&self, session: SessionId) -> Option<&ProjectSetup> {
         let project = self.state.session(session)?.project_id?;
-        Some(&self.setup(project)?.config.run)
+        self.setup(project).map(|setup| &**setup)
+    }
+
+    fn reviewed_run(&self, session: SessionId) -> Option<&Run> {
+        let setup = self.setup_of(session)?;
+        setup.approved_run.as_ref().filter(|_| setup.run_reviewed())
     }
 
     pub fn preview_address(&self, session: SessionId) -> Option<&str> {
-        self.run_config(session)?.preview.as_deref()
+        self.setup_of(session)?.config.run.preview.as_deref()
     }
 
     pub fn setup_command(&self, session: SessionId) -> Option<&str> {
-        self.run_config(session)?.setup.as_deref()
+        self.reviewed_run(session)?.setup.as_deref()
     }
 
     pub fn run_state(&self, session: SessionId, cx: &App) -> RunState {
-        let Some(command) = self.run_config(session).and_then(|run| run.dev.clone()) else {
+        let Some(setup) = self.setup_of(session) else {
             return RunState::NoCommand;
+        };
+        if setup.config.run.dev.is_none() {
+            return RunState::NoCommand;
+        }
+        let Some(command) = self.reviewed_run(session).and_then(|run| run.dev.clone()) else {
+            return RunState::Unreviewed;
         };
         if self
             .terminals
@@ -117,6 +144,38 @@ impl Cockpit {
             terminals.stop_named(session, RUN_TAB, cx)
         });
         cx.notify();
+    }
+
+    pub fn save_run(&mut self, project: ProjectId, run: Run, cx: &mut Context<Self>) {
+        let reviewed = self
+            .setup(project)
+            .is_some_and(|setup| setup.run_reviewed());
+        self.change_setup(
+            project,
+            move |place| {
+                let mut config = place.config()?;
+                config.run = run;
+                config.save(&place.root)?;
+                if reviewed {
+                    place.approvals()?.approve_run(place.project, &config.run)?;
+                }
+                Ok(())
+            },
+            cx,
+        );
+    }
+
+    pub fn approve_run(&mut self, project: ProjectId, seen: Run, cx: &mut Context<Self>) {
+        self.change_setup(
+            project,
+            move |place| {
+                if place.config()?.run.commands() != seen.commands() {
+                    return Err(ProjectError::Invalid(RUN_CHANGED_MEANWHILE.to_owned()));
+                }
+                place.approvals()?.approve_run(place.project, &seen)
+            },
+            cx,
+        );
     }
 
     pub fn open_session_project(&mut self, session: SessionId, cx: &mut Context<Self>) {

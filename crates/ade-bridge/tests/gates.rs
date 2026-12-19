@@ -234,3 +234,23 @@ async fn checks_stop_when_the_hook_goes_away() {
         assert!(!alive.success(), "{file} {pid} is still running");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_that_cannot_start_is_the_users_problem_and_not_the_agents() {
+    let mut rig = rig().await;
+    let gone = tempfile::tempdir().unwrap().path().join("removed");
+    let gates = Gates::of([Check::new("lint", "echo fine")]);
+    in_project(&mut rig, &gone, Some(gates)).await;
+
+    let (status, body) = rig.send("/ask/Stop", &stop("Done.")).await;
+    assert_eq!((status, body.as_str()), (204, ""));
+    rig.quiet().await;
+    let session = rig.latest_session();
+    assert_eq!(session.agent_status, AgentStatus::GateFailed);
+    assert_eq!(session.gate_status, GateStatus::Failed);
+    let attention = session.attention.clone().unwrap_or_default();
+    assert!(
+        attention.starts_with("The checks could not run: lint could not start"),
+        "{attention}"
+    );
+}

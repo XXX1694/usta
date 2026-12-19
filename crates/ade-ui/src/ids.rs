@@ -101,6 +101,7 @@ pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
 pub const PREVIEW_RUN: &str = "preview-run";
 pub const PREVIEW_OPEN: &str = "preview-open";
+pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
 pub const PROJECT_TABS: &str = "project-tabs";
@@ -109,8 +110,11 @@ pub const PROJECT_PROBLEM: &str = "project-problem";
 pub const RUN_SETUP: &str = "run-setup";
 pub const RUN_DEV: &str = "run-dev";
 pub const RUN_PREVIEW: &str = "run-preview";
+pub const RUN_WAITING: &str = "run-waiting";
+pub const RUN_APPROVE: &str = "run-approve";
 pub const RUN_SAVE: &str = "run-save";
 pub const CHECKS_STANDING: &str = "checks-standing";
+pub const CHECKS_STILL_RUNNING: &str = "checks-still-running";
 pub const CHECKS_APPROVE: &str = "checks-approve";
 pub const CHECKS_REVOKE: &str = "checks-revoke";
 pub const CHECKS_USE_SUGGESTED: &str = "checks-use-suggested";
@@ -210,6 +214,10 @@ pub fn import_row(source: &str) -> ElementId {
 
 pub fn import_include(source: &str) -> ElementId {
     scoped("import-include", source.to_owned())
+}
+
+pub fn import_name(source: &str) -> ElementId {
+    scoped("import-name", source.to_owned())
 }
 
 pub fn import_description(source: &str) -> ElementId {

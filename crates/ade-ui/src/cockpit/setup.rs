@@ -20,6 +20,7 @@ const NO_HOME: &str = "Usta's data folder is not available, so checks cannot be 
 pub struct ProjectSetup {
     pub config: Config,
     pub approved: Option<Gates>,
+    pub approved_run: Option<Run>,
     pub suggestion: Suggestion,
     pub kit: Vec<KitItem>,
     pub library: Vec<KitItem>,
@@ -39,10 +40,10 @@ impl ProjectSetup {
 }
 
 #[derive(Clone, Debug)]
-struct Place {
+pub(super) struct Place {
     home: Option<PathBuf>,
-    project: ProjectId,
-    root: PathBuf,
+    pub(super) project: ProjectId,
+    pub(super) root: PathBuf,
 }
 
 impl Place {
@@ -54,14 +55,14 @@ impl Place {
         self.home.as_deref().map(Kit::library)
     }
 
-    fn approvals(&self) -> Result<Approvals, ProjectError> {
+    pub(super) fn approvals(&self) -> Result<Approvals, ProjectError> {
         self.home
             .as_deref()
             .map(Approvals::at)
             .ok_or_else(|| ProjectError::Invalid(NO_HOME.to_owned()))
     }
 
-    fn config(&self) -> Result<Config, ProjectError> {
+    pub(super) fn config(&self) -> Result<Config, ProjectError> {
         Ok(Config::load(&self.root)?.unwrap_or_default())
     }
 
@@ -83,6 +84,10 @@ impl Place {
         if let Ok(approvals) = self.approvals() {
             match approvals.load(self.project) {
                 Ok(approved) => setup.approved = approved,
+                Err(error) => problems.push(error.to_string()),
+            }
+            match approvals.load_run(self.project) {
+                Ok(approved) => setup.approved_run = approved,
                 Err(error) => problems.push(error.to_string()),
             }
         }
@@ -187,6 +192,9 @@ impl Cockpit {
                 if place.config()?.gates != seen {
                     return Err(ProjectError::Invalid(CHANGED_MEANWHILE.to_owned()));
                 }
+                if seen.checks.is_empty() {
+                    return place.approvals()?.revoke(place.project);
+                }
                 place.approvals()?.approve(place.project, &seen)
             },
             cx,
@@ -197,18 +205,6 @@ impl Cockpit {
         self.change_setup(
             project,
             |place| place.approvals()?.revoke(place.project),
-            cx,
-        );
-    }
-
-    pub fn save_run(&mut self, project: ProjectId, run: Run, cx: &mut Context<Self>) {
-        self.change_setup(
-            project,
-            move |place| {
-                let mut config = place.config()?;
-                config.run = run;
-                config.save(&place.root)
-            },
             cx,
         );
     }
@@ -253,16 +249,25 @@ impl Cockpit {
             project,
             move |place| {
                 let kit = place.kit();
+                match (&replaced, documents.first()) {
+                    (Some(old), Some(new)) => kit.rename(kind, old, &new.name)?,
+                    _ => {
+                        if let Some(known) = documents.iter().find(|new| kit.has(kind, &new.name)) {
+                            return Err(ProjectError::Invalid(format!(
+                                "a {} named {} already exists",
+                                kind.label(),
+                                known.name
+                            )));
+                        }
+                    }
+                }
                 for document in &documents {
                     kit.write(kind, document)?;
                     if let Some(library) = place.library().filter(|_| keep_in_library) {
                         library.write(kind, document)?;
                     }
                 }
-                match (replaced, documents.first()) {
-                    (Some(old), Some(new)) if old != new.name => kit.remove(kind, &old),
-                    _ => Ok(()),
-                }
+                Ok(())
             },
             cx,
         );
@@ -290,10 +295,24 @@ impl Cockpit {
 
     pub fn prompt_drafts(
         &self,
+        project: ProjectId,
         folder: PathBuf,
         cx: &mut Context<Self>,
     ) -> Task<Result<Vec<Draft>, String>> {
-        cx.background_spawn(async move { drafts(&folder).map_err(|error| error.to_string()) })
+        let taken: Vec<String> = self
+            .setup(project)
+            .map(|setup| {
+                setup
+                    .kit
+                    .iter()
+                    .filter(|item| item.kind == KitKind::Skill)
+                    .map(|item| item.name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        cx.background_spawn(
+            async move { drafts(&folder, &taken).map_err(|error| error.to_string()) },
+        )
     }
 
     pub fn approved_checks(&self, project: ProjectId) -> &[Check] {
@@ -311,7 +330,7 @@ impl Cockpit {
         })
     }
 
-    fn change_setup(
+    pub(super) fn change_setup(
         &mut self,
         project: ProjectId,
         work: impl FnOnce(&Place) -> Result<(), ProjectError> + Send + 'static,

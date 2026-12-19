@@ -17,7 +17,7 @@ pub struct Draft {
     pub document: Document,
 }
 
-pub fn drafts(folder: &Path) -> Result<Vec<Draft>, ProjectError> {
+pub fn drafts(folder: &Path, taken: &[String]) -> Result<Vec<Draft>, ProjectError> {
     if !folder.is_dir() {
         return Err(ProjectError::NotAFolder(folder.to_path_buf()));
     }
@@ -39,7 +39,7 @@ pub fn drafts(folder: &Path) -> Result<Vec<Draft>, ProjectError> {
         .collect();
     files.sort();
 
-    let mut taken = HashSet::new();
+    let mut taken: HashSet<String> = taken.iter().cloned().collect();
     let mut found = Vec::new();
     for source in files {
         let Ok(text) = fs::read_to_string(&source) else {
@@ -54,6 +54,7 @@ pub fn drafts(folder: &Path) -> Result<Vec<Draft>, ProjectError> {
             .unwrap_or_default();
         let mut document = Document::parse(&text, &stem);
         document.name = unique(slug(&document.name), &mut taken);
+        document.extra.clear();
         if document.description.trim().is_empty() {
             document.description = describe(&document.body);
         }

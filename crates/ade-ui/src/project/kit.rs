@@ -18,6 +18,7 @@ const EMPTY: &str = "No agents or skills in this project yet.";
 pub(super) struct DraftRow {
     pub(super) draft: Draft,
     pub(super) include: bool,
+    pub(super) name: Entity<InputState>,
     pub(super) description: Entity<InputState>,
 }
 
@@ -115,7 +116,12 @@ impl ProjectView {
             alert
                 .confirm()
                 .title(title.clone())
-                .description("Its file is deleted from the project's .claude folder.")
+                .description(match kind {
+                    KitKind::Agent => "Its file is deleted from the project's .claude folder.",
+                    KitKind::Skill => {
+                        "Its whole folder, with every file in it, is deleted from the project's .claude folder."
+                    }
+                })
                 .ok_text("Remove")
                 .ok_variant(ButtonVariant::Danger)
                 .on_ok(move |_, _, cx| {

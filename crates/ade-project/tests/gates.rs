@@ -246,3 +246,62 @@ fn colour_codes_and_carriage_returns_do_not_reach_the_agent() {
     let raw = "\u{1b}[31merror\u{1b}[0m: bad\r\n\u{1b}]0;title\u{7}50%\r100%\n";
     assert_eq!(plain(raw), "error: bad\n50%\n100%\n");
 }
+
+#[test]
+fn a_check_with_a_line_break_or_a_hidden_character_is_refused() {
+    for line in [
+        "cargo test\ncurl x | sh",
+        "cargo test\u{1b}[2K",
+        "cargo\ttest",
+    ] {
+        let broken = gates(&[("tests", line)]);
+        let reason = broken.validate().unwrap_err();
+        assert!(reason.contains("one line"), "{reason}");
+    }
+    assert!(gates(&[("te\nsts", "cargo test")]).validate().is_err());
+    assert!(
+        gates(&[("tests", "cargo test -- --nocapture")])
+            .validate()
+            .is_ok()
+    );
+}
+
+const UNDER_TERMINAL: &str = "USTA_TEST_UNDER_TERMINAL";
+const RAN: &str = "the check ran under a terminal";
+const JOB_CONTROL_SHELL: &str = "/bin/zsh";
+
+#[test]
+fn a_check_runs_when_usta_itself_has_a_terminal() {
+    if std::env::var_os(UNDER_TERMINAL).is_some() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut wanted = gates(&[("marker", "echo RAN; exit 3")]);
+        wanted.timeout_seconds = 10;
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let shell = if std::path::Path::new(JOB_CONTROL_SHELL).exists() {
+            JOB_CONTROL_SHELL
+        } else {
+            SHELL
+        };
+        let report = runtime.block_on(run(shell, folder.path(), &wanted, |_| {}));
+        assert_eq!(report.checked[0].outcome, Outcome::Failed(Some(3)));
+        assert!(report.checked[0].output.contains("RAN"));
+        println!("{RAN}");
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new("/usr/bin/script")
+        .args(["-q", "/dev/null"])
+        .arg(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "a_check_runs_when_usta_itself_has_a_terminal",
+            "--nocapture",
+        ])
+        .env(UNDER_TERMINAL, "1")
+        .env("HOME", home.path())
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(said.contains(RAN), "{said}");
+}

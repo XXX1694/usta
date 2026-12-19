@@ -1,19 +1,22 @@
 use std::path::PathBuf;
 
 use ade_core::ProjectId;
-use ade_project::{Document, Draft, KitKind};
+use ade_project::{Document, Draft, KitKind, plain_name};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::Input;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, PathPromptOptions, SharedString, TestSupportExt, Window, div};
 
 use super::kit::{DraftRow, Mode};
 use super::{ProjectView, field, input, written};
+use crate::cockpit::CenterView;
 use crate::format::counted;
 use crate::ids;
 use crate::widgets::mono;
 
+const NAME_RULE: &str = "use lowercase letters, digits and dashes.";
 const NOTHING_FOUND: &str = "That folder has no prompt files: .md, .markdown, .txt or .prompt.";
 
 fn file_name(draft: &Draft) -> String {
@@ -49,9 +52,12 @@ impl ProjectView {
     }
 
     pub fn import_prompts(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let CenterView::Project(project) = self.cockpit.read(cx).view() else {
+            return;
+        };
         let read = self
             .cockpit
-            .update(cx, |cockpit, cx| cockpit.prompt_drafts(folder, cx));
+            .update(cx, |cockpit, cx| cockpit.prompt_drafts(project, folder, cx));
         let view = cx.weak_entity();
         self.kit.loading = Some(window.spawn(cx, async move |cx| {
             let read = read.await;
@@ -78,9 +84,13 @@ impl ProjectView {
                         let description = field("When Claude Code should use it", window, cx);
                         let text = draft.document.description.clone();
                         description.update(cx, |state, cx| state.set_value(text, window, cx));
+                        let name = field("skill-name", window, cx);
+                        let text = draft.document.name.clone();
+                        name.update(cx, |state, cx| state.set_value(text, window, cx));
                         DraftRow {
                             draft,
                             include: true,
+                            name,
                             description,
                         }
                     })
@@ -110,10 +120,31 @@ impl ProjectView {
             .iter()
             .filter(|row| row.include)
             .map(|row| Document {
+                name: written(&row.name, cx),
                 description: written(&row.description, cx),
                 ..row.draft.document.clone()
             })
             .collect();
+        let known = self.cockpit.read(cx).setup(project);
+        let problem = documents.iter().enumerate().find_map(|(at, document)| {
+            let name = &document.name;
+            if !plain_name(name) {
+                Some(format!("{name:?} cannot be a skill name: {NAME_RULE}"))
+            } else if document.description.is_empty() {
+                Some(format!("The skill {name} needs a one-line description."))
+            } else if documents[..at].iter().any(|other| &other.name == name) {
+                Some(format!("Two of the chosen prompts are named {name}."))
+            } else if known.is_some_and(|setup| setup.in_project(KitKind::Skill, name)) {
+                Some(format!("This project already has the skill {name}."))
+            } else {
+                None
+            }
+        });
+        if problem.is_some() {
+            self.kit.note = problem;
+            cx.notify();
+            return;
+        }
         if !documents.is_empty() {
             self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.save_kit_items(project, KitKind::Skill, documents, None, false, cx);
@@ -146,9 +177,11 @@ fn draft_row(row: &DraftRow, cx: &Context<ProjectView>) -> impl IntoElement {
                 )
                 .child(
                     div()
+                        .id(ids::import_name(&source))
                         .flex_none()
-                        .font_medium()
-                        .child(SharedString::from(row.draft.document.name.clone())),
+                        .w_56()
+                        .child(Input::new(&row.name).small())
+                        .test_support(),
                 )
                 .child(
                     mono(source.clone(), cx)

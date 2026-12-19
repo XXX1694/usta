@@ -73,7 +73,9 @@ impl Report {
     }
 
     pub fn for_agent(&self) -> Option<String> {
-        if self.passed() {
+        let fixable =
+            |checked: &Checked| matches!(checked.outcome, Outcome::Failed(_) | Outcome::TimedOut);
+        if !self.failures().any(fixable) {
             return None;
         }
         let mut told = String::from(INTRODUCTION);
@@ -139,12 +141,12 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
         .stderr(Stdio::null())
         .kill_on_drop(true);
     #[cfg(unix)]
-    command.process_group(0);
+    own_session(&mut command);
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => return done(Outcome::Unstartable(error.to_string()), String::new()),
     };
-    let mut group = Group(child.id());
+    let group = Group(child.id());
     let Some(mut stdout) = child.stdout.take() else {
         return done(
             Outcome::Unstartable("the shell gave no output to read".to_owned()),
@@ -157,7 +159,6 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
     let mut limit = tokio::time::Instant::from_std(deadline);
     let mut exit = None;
     let mut reading = true;
-    let mut late = false;
     while reading || exit.is_none() {
         tokio::select! {
             read = stdout.read(&mut buffer), if reading => match read {
@@ -168,14 +169,8 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
                 exit = Some(status);
                 limit = limit.min(tokio::time::Instant::now() + DRAIN);
             }
-            () = tokio::time::sleep_until(limit) => {
-                late = true;
-                break;
-            }
+            () = tokio::time::sleep_until(limit) => break,
         }
-    }
-    if !late {
-        group.0 = None;
     }
     drop(group);
     let output = tail.text();
@@ -184,6 +179,18 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
         Some(Ok(status)) => done(Outcome::Failed(status.code()), output),
         Some(Err(error)) => done(Outcome::Unstartable(error.to_string()), output),
         None => done(Outcome::TimedOut, output),
+    }
+}
+
+#[cfg(unix)]
+fn own_session(command: &mut Command) {
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
     }
 }
 

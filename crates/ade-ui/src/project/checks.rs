@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, Window, div};
 
 use super::limits::limits;
-use super::{ProjectView, field, input, written};
+use super::{ProjectView, command_input, field, input, written};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
 use crate::widgets::{dot, mono, section_label};
@@ -197,6 +197,7 @@ fn check_line(check: &Check, cx: &App) -> Div {
     h_flex()
         .flex_1()
         .min_w_0()
+        .items_start()
         .gap_3()
         .child(
             div()
@@ -206,8 +207,8 @@ fn check_line(check: &Check, cx: &App) -> Div {
         )
         .child(
             mono(check.run.clone(), cx)
+                .flex_1()
                 .min_w_0()
-                .truncate()
                 .text_color(cx.theme().muted_foreground),
         )
 }
@@ -222,7 +223,8 @@ fn check_row(
     let name = check.name.clone();
     h_flex()
         .id(ids::check_row(&check.name))
-        .h_9()
+        .min_h_9()
+        .py_1p5()
         .gap_2()
         .border_b_1()
         .border_color(theme.border)
@@ -257,7 +259,7 @@ fn suggested(project: ProjectId, checks: &[Check], cx: &Context<ProjectView>) ->
         .children(
             checks
                 .iter()
-                .map(|check| h_flex().h_7().child(check_line(check, cx))),
+                .map(|check| h_flex().min_h_7().child(check_line(check, cx))),
         )
         .child(
             h_flex().child(
@@ -282,6 +284,15 @@ pub(super) fn checks_tab(
     let gates = &setup.config.gates;
     let approved = setup.approved.as_ref();
     let offer = gates.checks.is_empty() && !setup.suggestion.checks.is_empty();
+    let dropped: Vec<&Check> = approved
+        .map(|approved| {
+            approved
+                .checks
+                .iter()
+                .filter(|check| !gates.checks.contains(check))
+                .collect()
+        })
+        .unwrap_or_default();
     v_flex()
         .w_full()
         .gap_5()
@@ -293,6 +304,24 @@ pub(super) fn checks_tab(
                 check_row(project, check, unapproved, cx)
             })))
         })
+        .when(
+            standing == Standing::Changed && !dropped.is_empty(),
+            |body| {
+                body.child(
+                    v_flex()
+                        .id(ids::CHECKS_STILL_RUNNING)
+                        .w_full()
+                        .gap_2()
+                        .child(section_label("Approved earlier and still running", cx))
+                        .children(
+                            dropped
+                                .iter()
+                                .map(|check| h_flex().min_h_7().child(check_line(check, cx))),
+                        )
+                        .test_support(),
+                )
+            },
+        )
         .child(
             h_flex()
                 .w_full()
@@ -303,12 +332,11 @@ pub(super) fn checks_tab(
                         .flex_none()
                         .child(input(ids::CHECK_NAME, &view.checks.name)),
                 )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(input(ids::CHECK_COMMAND, &view.checks.command)),
-                )
+                .child(div().flex_1().min_w_0().child(command_input(
+                    ids::CHECK_COMMAND,
+                    &view.checks.command,
+                    cx,
+                )))
                 .child(
                     Button::new(ids::CHECK_ADD)
                         .outline()

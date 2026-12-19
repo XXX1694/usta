@@ -1,5 +1,5 @@
 use ade_core::ProjectId;
-use ade_project::{Document, KitKind, valid_name};
+use ade_project::{Document, KitKind, plain_name, valid_name};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
@@ -55,6 +55,7 @@ impl ProjectView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let listed = name.clone();
         let read = self.cockpit.update(cx, |cockpit, cx| {
             cockpit.read_kit_item(project, kind, name, false, cx)
         });
@@ -68,7 +69,7 @@ impl ProjectView {
                             this.fill_editor(&document, window, cx);
                             this.kit.mode = Mode::Edit {
                                 kind,
-                                original: Some(document.name),
+                                original: Some(listed.clone()),
                                 extra: document.extra,
                             };
                             this.kit.keep = false;
@@ -113,7 +114,8 @@ impl ProjectView {
                 .read(cx)
                 .setup(project)
                 .is_some_and(|setup| setup.in_project(kind, &name));
-        let problem = if !valid_name(&name) {
+        let renamed = original.as_deref() != Some(name.as_str());
+        let problem = if !valid_name(&name) || (renamed && !plain_name(&name)) {
             Some(BAD_NAME.to_owned())
         } else if description.is_empty() {
             Some(NO_DESCRIPTION.to_owned())
@@ -153,6 +155,13 @@ pub(super) fn editor(
 ) -> AnyElement {
     let fields = &view.kit;
     let theme = cx.theme();
+    let name = written(&fields.name, cx);
+    let in_library = view.cockpit.read(cx).setup(project).is_some_and(|setup| {
+        setup
+            .library
+            .iter()
+            .any(|item| item.kind == kind && item.name == name)
+    });
     let title = if existing {
         format!("Edit the {}", kind.label())
     } else {
@@ -195,7 +204,11 @@ pub(super) fn editor(
         .child(
             Checkbox::new(ids::KIT_KEEP)
                 .checked(fields.keep)
-                .label("Keep a copy in my library")
+                .label(if in_library {
+                    "Replace the copy in my library"
+                } else {
+                    "Keep a copy in my library"
+                })
                 .on_click(cx.listener(|this, keep: &bool, _, cx| {
                     this.set_keep_in_library(*keep, cx);
                 })),

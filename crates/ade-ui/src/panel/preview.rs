@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -45,6 +45,14 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
                 target.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
             }),
         ),
+        RunState::Unreviewed => (
+            None,
+            button
+                .label("Review the command")
+                .on_click(move |_, _, cx| {
+                    target.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
+                }),
+        ),
         RunState::Idle(command) => (
             Some(command.clone()),
             button.label("Run").on_click(move |_, window, cx| {
@@ -60,11 +68,29 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
             }),
         ),
     };
+    let setup = panel
+        .cockpit
+        .read(cx)
+        .setup_command(session)
+        .map(str::to_owned);
+    let prepared = panel.cockpit.clone();
     h_flex()
         .flex_1()
         .min_w_0()
         .justify_end()
         .gap_2()
+        .children(setup.map(|setup| {
+            Button::new(ids::PREVIEW_SETUP)
+                .ghost()
+                .small()
+                .label("Setup")
+                .tooltip(format!("Run the setup command: {setup}"))
+                .on_click(move |_, window, cx| {
+                    prepared.update(cx, |cockpit, cx| {
+                        cockpit.run_setup(session, window, cx);
+                    });
+                })
+        }))
         .children(command.map(|command| {
             mono(command, cx)
                 .min_w_0()

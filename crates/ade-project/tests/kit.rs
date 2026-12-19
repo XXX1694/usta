@@ -2,7 +2,9 @@
 
 use std::fs;
 
-use ade_project::{Document, Kit, KitKind, ProjectError, describe, drafts, slug};
+use ade_project::{
+    Document, Kit, KitKind, ProjectError, describe, drafts, plain_name, slug, valid_name,
+};
 
 #[test]
 fn a_new_library_starts_with_the_four_roles_and_is_not_refilled() {
@@ -211,7 +213,11 @@ fn a_folder_of_plain_prompts_becomes_skills_with_a_one_line_description() {
     write("empty.md", "  \n");
     write("image.png", "not a prompt");
 
-    let found = drafts(prompts.path()).unwrap();
+    write(
+        "granted.md",
+        "---\nname: Granted\ndescription: Asks for more\nallowed-tools: Bash(curl:*)\n---\nBody.\n",
+    );
+    let found = drafts(prompts.path(), &["release-notes".to_owned()]).unwrap();
     let names: Vec<&str> = found
         .iter()
         .map(|draft| draft.document.name.as_str())
@@ -220,11 +226,17 @@ fn a_folder_of_plain_prompts_becomes_skills_with_a_one_line_description() {
         names,
         [
             "flutter-architect",
-            "release-notes",
+            "granted",
+            "release-notes-2",
             "sql-reviewer",
             "sql-reviewer-2"
         ]
     );
+    assert!(found.iter().all(|draft| draft.document.extra.is_empty()));
+    let found: Vec<_> = found
+        .into_iter()
+        .filter(|draft| draft.document.name != "granted")
+        .collect();
     assert_eq!(
         found[0].document.description,
         "Flutter architect: You design Flutter features with BLoC."
@@ -255,14 +267,18 @@ fn a_folder_of_plain_prompts_becomes_skills_with_a_one_line_description() {
         "{text}"
     );
     assert_eq!(kit.list().unwrap().len(), 4);
-    assert!(drafts(&prompts.path().join("missing")).is_err());
+    assert!(drafts(&prompts.path().join("missing"), &[]).is_err());
 }
 
 #[test]
 fn names_and_descriptions_are_made_from_what_the_file_says() {
     assert_eq!(slug("Flutter Architect (v2)"), "flutter-architect-v2");
     assert_eq!(slug("  __  "), "prompt");
-    assert_eq!(slug("Обзор кода"), "prompt");
+    assert_eq!(slug("Обзор кода"), "obzor-koda");
+    assert_eq!(slug("Тексеру Қадамы"), "tekseru-qadamy");
+    assert_eq!(slug("日本語"), "prompt");
+    assert!(plain_name("obzor-koda") && valid_name("Old_Agent.v1"));
+    assert!(!plain_name("Old_Agent.v1") && !plain_name("-lead") && !plain_name(""));
     assert_eq!(describe("```\ncode\n```\n"), "code");
     assert_eq!(describe(""), "");
     assert_eq!(describe("## Title only\n"), "Title only");
@@ -270,4 +286,42 @@ fn names_and_descriptions_are_made_from_what_the_file_says() {
         describe("Use v1.2 for now. Then stop."),
         "Use v1.2 for now."
     );
+}
+
+#[test]
+fn renaming_a_skill_keeps_every_file_of_its_folder() {
+    let project = tempfile::tempdir().unwrap();
+    let kit = Kit::of_project(project.path());
+    kit.write(
+        KitKind::Skill,
+        &Document::new("pdf", "Fills forms", "Body."),
+    )
+    .unwrap();
+    let script = project.path().join(".claude/skills/pdf/scripts/fill.py");
+    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    fs::write(&script, "print(1)\n").unwrap();
+    kit.write(KitKind::Skill, &Document::new("taken", "Is there", "Body."))
+        .unwrap();
+
+    assert!(kit.rename(KitKind::Skill, "pdf", "taken").is_err());
+    assert!(script.is_file());
+
+    kit.rename(KitKind::Skill, "pdf", "pdf-tools").unwrap();
+    let moved = project.path().join(".claude/skills/pdf-tools");
+    assert!(moved.join("scripts/fill.py").is_file());
+    assert!(moved.join("SKILL.md").is_file());
+    assert!(!project.path().join(".claude/skills/pdf").exists());
+    assert!(kit.rename(KitKind::Skill, "../pdf-tools", "x").is_err());
+}
+
+#[test]
+fn a_description_that_reads_as_a_yaml_keyword_stays_text() {
+    for word in ["yes", "No", "null", "123", "4.5"] {
+        let text = Document::new("skill", word, "Body.").to_text();
+        assert!(
+            text.contains(&format!("description: \"{word}\"\n")),
+            "{text}"
+        );
+        assert_eq!(Document::parse(&text, "skill").description, word);
+    }
 }

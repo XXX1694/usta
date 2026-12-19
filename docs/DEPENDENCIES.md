@@ -25,6 +25,7 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `serde_json` | 1.0.157 | 1.71 | 2026-12-07 | 1 | Feature `preserve_order` since Phase 3: a project's `.claude/settings.local.json` is rewritten with the user's keys in their original order. |
 | `axum` | 0.8.9 | 1.80 | 2026-04-14 | 3 | The loopback hook endpoint in `ade-bridge`. `default-features = false`, features `http1`, `tokio`; no JSON, form or query extractors. Pulls `hyper` 1.x and `tower`. |
 | `toml` | 1.2.3 | 1.85 | 2026-11-25 | 5 | In use in `ade-project` with default features: `.ade/config.toml` and the approved checks kept in Usta's data folder. `Config` keeps tables it does not know through `#[serde(flatten)]`; comments in the file are not kept when Usta rewrites it. |
+| `libc` | 0.2.191 | 1.65 | checked 2026-12-20 with `cargo info` | 5 | `ade-project` only, unix only: `setsid` for the process that runs a check. Already in the lock file through other crates. |
 | `tracing` | 0.1.45 | 1.71 | 2026-12-14 | 1 | |
 | `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | |
 | `rusqlite` | 0.44.0 | 1.89 | 2026-12-10 | 1 | Feature `bundled`. |

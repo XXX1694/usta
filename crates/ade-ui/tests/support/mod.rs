@@ -1,5 +1,7 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
+pub mod settings;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;

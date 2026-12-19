@@ -2,18 +2,20 @@ use ade_core::ProjectId;
 use ade_project::Run;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Window, div};
+use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, Window, div};
 
-use super::{ProjectView, field, input, labeled, written};
+use super::{ProjectView, command_input, field, labeled, written};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
-use crate::widgets::mono;
+use crate::widgets::{dot, mono};
 
 const SETUP_HINT: &str =
     "Prepares a fresh copy of the project: install dependencies, generate code.";
 const DEV_HINT: &str = "Starts the app. The Run button of a session uses it.";
+const WAITING: &str = "Waiting for your approval";
+const WAITING_NOTE: &str = "These commands came with the project or changed outside Usta. Nothing runs them until you approve exactly this text.";
 const PREVIEW_HINT: &str = "Where the running app answers, such as http://localhost:3000.";
 
 pub(super) struct RunFields {
@@ -75,6 +77,67 @@ impl ProjectView {
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.save_run(project, run, cx));
     }
+
+    pub fn approve_run(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let Some(seen) = self
+            .cockpit
+            .read(cx)
+            .setup(project)
+            .map(|setup| setup.config.run.clone())
+        else {
+            return;
+        };
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.approve_run(project, seen, cx));
+    }
+}
+
+fn waiting(project: ProjectId, run: &Run, cx: &Context<ProjectView>) -> AnyElement {
+    let theme = cx.theme();
+    let line = |label: &'static str, command: &str| {
+        h_flex()
+            .items_start()
+            .gap_3()
+            .child(div().flex_none().w_12().font_medium().child(label))
+            .child(
+                mono(command.to_owned(), cx)
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(theme.muted_foreground),
+            )
+    };
+    v_flex()
+        .id(ids::RUN_WAITING)
+        .w_full()
+        .gap_2()
+        .pb_4()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(
+            h_flex()
+                .gap_2()
+                .child(dot(theme.warning))
+                .child(div().flex_1().font_medium().child(WAITING))
+                .child(
+                    Button::new(ids::RUN_APPROVE)
+                        .primary()
+                        .small()
+                        .label("Approve")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.approve_run(project, cx);
+                        })),
+                ),
+        )
+        .child(
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(WAITING_NOTE),
+        )
+        .children(run.setup.as_deref().map(|command| line("Setup", command)))
+        .children(run.dev.as_deref().map(|command| line("Dev", command)))
+        .test_support()
+        .into_any_element()
 }
 
 fn suggested(
@@ -123,12 +186,15 @@ pub(super) fn run_tab(
                suggestion: Option<&str>| {
         v_flex()
             .gap_1p5()
-            .child(labeled(label, hint, input(id, state), cx))
+            .child(labeled(label, hint, command_input(id, state, cx), cx))
             .children(suggested(id, state, suggestion, cx))
     };
     v_flex()
         .w_full()
         .gap_5()
+        .when(!setup.run_reviewed(), |body| {
+            body.child(waiting(project, &setup.config.run, cx))
+        })
         .child(row(
             ids::RUN_SETUP,
             "Setup",

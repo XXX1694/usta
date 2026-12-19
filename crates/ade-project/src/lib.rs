@@ -20,6 +20,6 @@ pub use detect::{Detection, detect, profile};
 pub use error::ProjectError;
 pub use frontmatter::Document;
 pub use import::{Draft, describe, drafts};
-pub use kit::{Kit, KitItem, KitKind, slug, valid_name};
+pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};
 pub use suggest::{Suggestion, suggest};

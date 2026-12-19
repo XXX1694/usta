@@ -1,5 +1,8 @@
 const FENCE: &str = "---";
 const NEEDS_QUOTES: &str = ":#'\"[]{}>|*&!%@,`";
+const KEYWORDS: [&str; 10] = [
+    "yes", "no", "true", "false", "null", "on", "off", "y", "n", "~",
+];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Document {
@@ -152,7 +155,10 @@ fn unquoted(value: &str) -> String {
 
 fn quoted(value: &str) -> String {
     let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let reserved =
+        KEYWORDS.contains(&value.to_ascii_lowercase().as_str()) || value.parse::<f64>().is_ok();
     let plain = !value.is_empty()
+        && !reserved
         && !value.starts_with(['-', '?', ' '])
         && !value.contains(|next: char| NEEDS_QUOTES.contains(next));
     if plain {

@@ -27,6 +27,7 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "toki
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
 gpui-kit = "1.0.0"
+libc = "0.2.191"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
