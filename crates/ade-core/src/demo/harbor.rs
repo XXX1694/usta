@@ -28,6 +28,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
             jobs: &[CURRENCY_PICKER, TRIP_TOTALS],
         },
     ],
+    past: None,
 };
 
 const AUTH_BLOC_DIFF: &str = "@@ -41,10 +41,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {\n-    on<SignInSubmitted>(_onSubmitted);\n+    on<SignInSubmitted>(_onSubmitted);\n+    on<BiometricUnlockRequested>(_onBiometricUnlock);\n   }\n+\n+  Future<void> _onBiometricUnlock(\n+    BiometricUnlockRequested event,\n+    Emitter<AuthState> emit,\n+  ) async {\n+    final unlocked = await _biometrics.authenticate(reason: event.reason);\n+    emit(unlocked ? const AuthState.unlocked() : const AuthState.locked());\n+  }";
@@ -46,6 +47,8 @@ const BIOMETRIC_UNLOCK: Job = Job {
     title: "Biometric unlock on the sign-in screen",
     prompt: "Add Face ID / fingerprint unlock to the sign-in screen and keep the password path as a fallback.",
     branch: "feature/biometric-unlock",
+    opening: "I'll read the sign-in flow first, then put biometrics behind a small port so AuthBloc stays testable. The password path stays as it is.",
+    closing: "Biometric unlock is in: a Biometrics port, two new AuthBloc events and a Face ID button on SignInScreen that only shows when the device supports it. Analyze and all 14 tests pass, and the flow was checked on iPhone 17 Pro.",
     tasks: &[
         "Add a Biometrics port over local_auth",
         "Handle BiometricUnlockRequested in AuthBloc",
@@ -75,6 +78,16 @@ const BIOMETRIC_UNLOCK: Job = Job {
             "Biometrics need a platform plugin behind a port, a bloc event and a visible entry point. The password path stays as the fallback.",
         ),
         Step::End("split the task into 4 parts"),
+        Step::Question {
+            question: "What should happen on a device with no biometrics enrolled?",
+            options: &[
+                "Hide the biometric button",
+                "Show it and explain how to enrol",
+                "Fall back to the passcode prompt",
+            ],
+            fallback: 0,
+            wait_millis: 22_000,
+        },
         Step::TaskStart(0),
         Step::Begin {
             role: "Implementer",
@@ -219,6 +232,8 @@ const OFFLINE_DRAFTS: Job = Job {
     title: "Offline queue for expense drafts",
     prompt: "Queue expense drafts while offline and flush them when the connection returns.",
     branch: "feature/offline-drafts",
+    opening: "I'll add a small persistent queue for drafts and flush it when connectivity comes back.",
+    closing: "Drafts are queued while offline and sent in order on reconnect. Nothing is dropped if the app is closed in between.",
     tasks: &[
         "Persist drafts in a local queue",
         "Flush the queue on reconnect",

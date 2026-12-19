@@ -43,6 +43,7 @@ impl Store {
                 BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
                 BusEvent::Project(project) => project::upsert(&transaction, project)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
+                BusEvent::Reply(_) => {}
             }
         }
         transaction.commit()?;

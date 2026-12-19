@@ -2,19 +2,28 @@ mod atlas;
 mod harbor;
 mod harbor_fixes;
 mod ledger;
+mod pulse;
 mod runner;
 mod script;
 
 use std::path::PathBuf;
 use std::time::Duration;
 
+use chrono::TimeDelta;
 use tokio::task::JoinSet;
 
 use crate::bus::EventBus;
 use crate::project::Project;
-use script::ProjectSpec;
+use crate::session::{DiffStat, TaskSession};
+use crate::time;
+use script::{PastSession, ProjectSpec};
 
-const PROJECTS: [&ProjectSpec; 3] = [&harbor::PROJECT, &atlas::PROJECT, &ledger::PROJECT];
+const PROJECTS: [&ProjectSpec; 4] = [
+    &harbor::PROJECT,
+    &atlas::PROJECT,
+    &ledger::PROJECT,
+    &pulse::PROJECT,
+];
 
 #[derive(Clone, Copy, Debug)]
 pub struct DemoConfig {
@@ -59,6 +68,9 @@ impl DemoFeed {
                 .with_surfaces(spec.surfaces.iter().copied())
                 .with_max_slots(spec.max_slots);
             self.bus.publish_project(project.clone());
+            if let Some(past) = &spec.past {
+                self.bus.publish_session(past_session(&project, past));
+            }
             for track in spec.tracks {
                 tracks.spawn(runner::run_track(
                     self.bus.clone(),
@@ -70,4 +82,20 @@ impl DemoFeed {
         }
         while tracks.join_next().await.is_some() {}
     }
+}
+
+fn past_session(project: &Project, past: &PastSession) -> TaskSession {
+    let ended_at = time::now() - TimeDelta::minutes(past.minutes_ago);
+    let (added, removed, files) = past.diff;
+    TaskSession::new(past.title, past.prompt, project.root.clone())
+        .with_project(project.id)
+        .with_model(past.model)
+        .with_branch(past.branch)
+        .with_agent_status(past.ended)
+        .with_diff(DiffStat {
+            added,
+            removed,
+            files,
+        })
+        .with_timestamps(ended_at - TimeDelta::minutes(18), ended_at)
 }

@@ -1,3 +1,5 @@
+mod requests;
+
 use std::time::Duration;
 
 use serde_json::json;
@@ -6,11 +8,11 @@ use tokio::time::sleep;
 use super::DemoConfig;
 use super::script::{CONTEXT_WINDOW, Job, Step, Track};
 use crate::activity::{ActivityItem, ActivityState};
-use crate::bus::EventBus;
+use crate::bus::{BusSubscription, EventBus};
 use crate::project::Project;
 use crate::session::{AgentStatus, GateStatus, Stage, TaskSession};
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskState};
-use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 const BASE_CONTEXT: u64 = 9_400;
 
@@ -22,6 +24,7 @@ pub(super) async fn run_track(
 ) {
     sleep(Duration::from_millis(track.start_after_millis)).await;
     let mut runner = Runner {
+        inbox: bus.subscribe(),
         bus,
         config,
         session: TaskSession::new("", "", project.root.clone()),
@@ -29,6 +32,8 @@ pub(super) async fn run_track(
         track,
         activity: None,
         touched: Vec::new(),
+        role: None,
+        denied: None,
     };
     for job in track.jobs.iter().cycle() {
         runner.run_job(job).await;
@@ -37,12 +42,15 @@ pub(super) async fn run_track(
 
 struct Runner {
     bus: EventBus,
+    inbox: BusSubscription,
     config: DemoConfig,
     project: Project,
     track: &'static Track,
     session: TaskSession,
     activity: Option<ActivityItem>,
     touched: Vec<&'static str>,
+    role: Option<&'static str>,
+    denied: Option<&'static str>,
 }
 
 impl Runner {
@@ -54,6 +62,7 @@ impl Runner {
             self.pause().await;
         }
         self.close_activity(ActivityState::Done, None);
+        self.note(TraceKind::Message, job.closing);
         self.session.agent_status = AgentStatus::ReadyForReview;
         self.session.activity = Some("Ready for review".to_owned());
         self.publish_session();
@@ -83,6 +92,8 @@ impl Runner {
         session.activity = Some("Reading the request".to_owned());
         self.session = session;
         self.activity = None;
+        self.role = None;
+        self.denied = None;
         self.touched.clear();
         self.publish_session();
         let prompt = TraceEvent::new(
@@ -96,6 +107,7 @@ impl Runner {
             text: job.prompt.to_owned(),
         });
         self.bus.publish_trace(prompt.finished());
+        self.note(TraceKind::Message, job.opening);
     }
 
     async fn play(&mut self, step: &'static Step) {
@@ -143,6 +155,9 @@ impl Runner {
                     exit_code,
                     output: output.to_owned(),
                 };
+                if self.denied.take_if(|denied| *denied == command).is_some() {
+                    return;
+                }
                 let running = self
                     .raw(TraceKind::Command, command)
                     .with_payload(payload(None, ""));
@@ -168,6 +183,15 @@ impl Runner {
                 detail,
                 wait_millis,
             } => self.ask(tool, detail, wait_millis).await,
+            Step::Question {
+                question,
+                options,
+                fallback,
+                wait_millis,
+            } => {
+                self.question(question, options, fallback, wait_millis)
+                    .await;
+            }
             Step::Device {
                 platform,
                 action,
@@ -197,6 +221,16 @@ impl Runner {
         self.bus.publish_activity(activity.clone());
         self.activity = Some(activity);
         self.publish_session();
+        self.announce(role);
+    }
+
+    fn announce(&mut self, role: &'static str) {
+        if role == "Gate" || self.role == Some(role) {
+            return;
+        }
+        self.role = Some(role);
+        let started = self.raw(TraceKind::Subagent, format!("{role} started"));
+        self.bus.publish_trace(started.finished());
     }
 
     fn close_activity(&mut self, state: ActivityState, text: Option<&str>) {
@@ -247,33 +281,6 @@ impl Runner {
             self.session.agent_status = AgentStatus::GateFailed;
         }
         self.close_activity(state, Some(verdict));
-    }
-
-    async fn ask(&mut self, tool: &'static str, detail: &'static str, wait_millis: u64) {
-        let payload = |decision| TracePayload::Permission {
-            request_id: format!("{tool}:{detail}"),
-            tool: tool.to_owned(),
-            detail: detail.to_owned(),
-            decision,
-        };
-        let request = self
-            .raw(
-                TraceKind::Permission,
-                format!("{tool} wants to run {detail}"),
-            )
-            .with_payload(payload(None));
-        self.bus.publish_trace(request.clone());
-        self.set_activity_state(ActivityState::NeedsYou);
-        self.session.agent_status = AgentStatus::NeedsYou;
-        self.session.attention = Some(format!("Allow {tool}: {detail}"));
-        self.publish_session();
-        sleep(Duration::from_millis(wait_millis)).await;
-        let allowed = request.with_payload(payload(Some(PermissionDecision::AllowOnce)));
-        self.bus.publish_trace(allowed.finished());
-        self.set_activity_state(ActivityState::Running);
-        self.session.agent_status = AgentStatus::Working;
-        self.session.attention = None;
-        self.publish_session();
     }
 
     fn set_activity_state(&mut self, state: ActivityState) {
@@ -346,8 +353,9 @@ impl Runner {
         self.bus.publish_session(self.session.clone());
     }
 
-    async fn pause(&self) {
+    async fn pause(&mut self) {
         sleep(self.config.pace * self.track.pace_percent / 100).await;
+        self.drain_inbox();
     }
 }
 

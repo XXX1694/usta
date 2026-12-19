@@ -102,3 +102,18 @@ Facts checked in the installed sources (`~/.cargo/registry/src/index.crates.io-*
 ## Test queries
 
 - `TestWindowExt` (K/src/test.rs:33): `find(id) -> ElementSnapshot`, `try_find(id) -> Option<..>`, `find_all(id)`, `within(id)`, `render_frame(cx)`, `click(id, cx)`, `hover`, `scroll`, `press(key, cx)`, `input(text, cx)`. Only elements that report to the test layer are found; a plain `div().id(..)` adds `.test_support()` (`gpui_kit::TestSupportExt`, a no-op without the `test-support` feature).
+
+## Inputs, motion, menus
+
+`GB` state file is `gpui-base-1.0.0/src/input/base/state.rs`.
+
+- Multi-line: `gpui_kit::component::input::{Textarea, TextareaState, InputEvent}`. `TextareaState::new(window, cx)` needs `&mut Window`; builders `.auto_grow(min_rows, max_rows)`, `.placeholder(..)`, `.submit_on_enter(bool)`; `value() -> SharedString`, `set_value(text, window, cx)` (no `Change` event), `clean(window, cx)`, `set_disabled(bool, cx)`, `focus(window, cx)`. Element: `Textarea::new(&entity).appearance(false)` drops background, border and focus ring so it can sit in an own container; `.disabled(bool)` is inherent.
+- `InputEvent { Change, PressEnter { secondary, shift }, Focus, Blur }`. With `submit_on_enter(true)` plain Enter emits `PressEnter { shift: false, .. }` without a newline and Shift+Enter inserts a newline and also emits `PressEnter { shift: true, .. }`, so handlers check `!shift`. Subscribe with `cx.subscribe_in(&entity, window, |this, state, event: &InputEvent, window, cx| ..)` and keep the `Subscription`.
+- Single line: `InputState::new(window, cx).placeholder(..)`, `Input::new(&entity)` with `.prefix(..)`, `.suffix(..)`, `.appearance(bool)`, `.bordered(bool)`, `.focus_bordered(bool)`, `.cleanable(bool)`, `Sizable`.
+- `gpui_kit::component::checkbox::Checkbox::new(id).checked(bool).label(..).on_click(Fn(&bool, &mut Window, &mut App))` and `gpui_kit::component::switch::Switch::new(id)` with the same shape are controlled: the `&bool` is the requested value and the owner stores it. Switch `small` is a 28x16 track.
+- Pulse: `gpui_kit::{Animation, AnimationExt, pulsating_between}`; `element.with_animation(id, Animation::new(duration).repeat().with_easing(pulsating_between(min, max)), |element, delta| element.opacity(delta))` returns `AnimationElement<E>`, usable as a child. The id is unique per animated instance. It honours `App::reduce_motion()` (static at delta 0) and repaints every frame while visible; `.with_max_fps(30.)` exists.
+- `Icon` sizes through `Sizable`: `xsmall` 12 px, `small` 14 px, default 16 px, `large` 24 px, `.with_size(px(n))` exact. The bundled Lucide files use `stroke-width="2"` on a 24 px grid, so the effective stroke is about 1.33 px at 16 px and 1.17 px at 14 px; `Icon` cannot change it.
+- Menu on a button: `use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem}`; `Button::new(id).dropdown_caret(true).dropdown_menu(move |menu, _, _| menu.item(PopupMenuItem::new(label).checked(bool).on_click(Fn(&ClickEvent, &mut Window, &mut App))))`. The closure runs on every open, so it captures clones. Nothing to register beyond `gpui_kit::init`.
+- Tooltip on a plain element: `div().id(..).tooltip(|window, cx| gpui_kit::component::tooltip::Tooltip::new("Pin").build(window, cx))`; only after `.id(..)`, once per element.
+- `gpui_kit::component::kbd::Kbd::label("⌘K")`, `gpui_kit::component::separator::Separator::horizontal()|vertical()` (give it `.w_full()` / `.h_4()`).
+- Lucide names missing from the bundle: `message-circle-question` (use `MessageCircleQuestionMark`), `circle-help` (use `CircleQuestionMark`).

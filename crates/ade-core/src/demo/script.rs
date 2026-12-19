@@ -1,5 +1,5 @@
 use crate::project::Surface;
-use crate::session::AgentKind;
+use crate::session::{AgentKind, AgentStatus};
 
 pub(super) const CONTEXT_WINDOW: u64 = 200_000;
 
@@ -9,6 +9,17 @@ pub(super) struct ProjectSpec {
     pub surfaces: &'static [Surface],
     pub max_slots: u8,
     pub tracks: &'static [Track],
+    pub past: Option<PastSession>,
+}
+
+pub(super) struct PastSession {
+    pub title: &'static str,
+    pub prompt: &'static str,
+    pub branch: &'static str,
+    pub model: &'static str,
+    pub ended: AgentStatus,
+    pub minutes_ago: i64,
+    pub diff: (u32, u32, u32),
 }
 
 pub(super) struct Track {
@@ -25,6 +36,8 @@ pub(super) struct Job {
     pub title: &'static str,
     pub prompt: &'static str,
     pub branch: &'static str,
+    pub opening: &'static str,
+    pub closing: &'static str,
     pub tasks: &'static [&'static str],
     pub steps: &'static [Step],
 }
@@ -67,6 +80,12 @@ pub(super) enum Step {
     Ask {
         tool: &'static str,
         detail: &'static str,
+        wait_millis: u64,
+    },
+    Question {
+        question: &'static str,
+        options: &'static [&'static str],
+        fallback: usize,
         wait_millis: u64,
     },
     Device {

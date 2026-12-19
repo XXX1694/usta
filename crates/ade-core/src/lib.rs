@@ -6,10 +6,12 @@ pub mod handoff;
 pub mod ids;
 pub mod project;
 pub mod recorder;
+pub mod reply;
 pub mod session;
 pub mod store;
 pub mod telemetry;
 pub mod time;
+pub mod timeline;
 pub mod trace;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
@@ -20,9 +22,15 @@ pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
 pub use project::{Project, Surface};
 pub use recorder::spawn_recorder;
+pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
 pub use store::Store;
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
-pub use trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+pub use timeline::{
+    FileChange, RowKind, RowLabel, Timeline, TimelineChange, TimelineItem, ToolRow,
+};
+pub use trace::{
+    PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
+};

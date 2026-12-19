@@ -1,87 +1,20 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod common;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    ActivityItem, ActivityState, AgentKind, AgentStatus, BusEvent, BusRecv, BusSubscription,
-    DemoFeed, DetailLevel, EventBus, EventId, GateStatus, PermissionDecision, Project, ProjectId,
-    SessionId, Surface, TaskSession, TaskState, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    ActivityItem, ActivityState, AgentKind, AgentStatus, BusEvent, DetailLevel, EventId,
+    GateStatus, PermissionDecision, ProjectId, SessionId, Surface, TaskSession, TaskState,
+    ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
-use tokio::time::{Instant, timeout_at};
-
-async fn collect(subscription: &mut BusSubscription, simulated: Duration) -> Vec<BusEvent> {
-    let deadline = Instant::now() + simulated;
-    let mut events = Vec::new();
-    loop {
-        match timeout_at(deadline, subscription.recv()).await {
-            Ok(BusRecv::Event(event)) => events.push(event),
-            Ok(BusRecv::Lagged(skipped)) => panic!("test subscriber lagged by {skipped}"),
-            Ok(BusRecv::Closed) | Err(_) => return events,
-        }
-    }
-}
-
-async fn feed(simulated: Duration) -> Vec<BusEvent> {
-    let bus = EventBus::new(1 << 16);
-    let mut subscription = bus.subscribe();
-    let player = tokio::spawn(DemoFeed::new(bus).run());
-    let events = collect(&mut subscription, simulated).await;
-    player.abort();
-    events
-}
-
-fn projects(events: &[BusEvent]) -> Vec<Arc<Project>> {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            BusEvent::Project(project) => Some(Arc::clone(project)),
-            _ => None,
-        })
-        .collect()
-}
-
-fn sessions(events: &[BusEvent]) -> Vec<Arc<TaskSession>> {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            BusEvent::Session(session) => Some(Arc::clone(session)),
-            _ => None,
-        })
-        .collect()
-}
-
-fn activities(events: &[BusEvent]) -> Vec<Arc<ActivityItem>> {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            BusEvent::Activity(item) => Some(Arc::clone(item)),
-            _ => None,
-        })
-        .collect()
-}
-
-fn traces(events: &[BusEvent]) -> Vec<Arc<TraceEvent>> {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            BusEvent::Trace(trace) => Some(Arc::clone(trace)),
-            _ => None,
-        })
-        .collect()
-}
-
-fn session_titled(events: &[BusEvent], title: &str) -> SessionId {
-    sessions(events)
-        .iter()
-        .find(|session| session.title == title)
-        .unwrap()
-        .id
-}
+use common::{activities, feed, projects, session_titled, sessions, traces};
 
 #[tokio::test(start_paused = true)]
-async fn three_projects_with_different_profiles_are_announced_first() {
+async fn projects_with_different_profiles_are_announced_first() {
     let events = feed(Duration::from_secs(1)).await;
     let projects = projects(&events);
 
@@ -89,7 +22,10 @@ async fn three_projects_with_different_profiles_are_announced_first() {
         .iter()
         .map(|project| project.name.as_str())
         .collect();
-    assert_eq!(names, ["harbor_app", "atlas-web", "ledger-api"]);
+    assert_eq!(
+        names,
+        ["harbor_app", "atlas-web", "ledger-api", "pulse-ios"]
+    );
     assert_eq!(projects[0].surfaces, [Surface::IosSim, Surface::Android]);
     assert_eq!(projects[1].surfaces, [Surface::Web]);
     assert_eq!(projects[2].surfaces, [Surface::Runtime]);
@@ -105,14 +41,23 @@ async fn several_sessions_run_at_once_across_projects() {
     for session in sessions(&events) {
         latest.insert(session.id, session);
     }
+    let quiet: Vec<Arc<TaskSession>> = latest
+        .values()
+        .filter(|session| !session.is_active())
+        .cloned()
+        .collect();
+    assert_eq!(quiet.len(), 1);
+    assert_eq!(quiet[0].project_id, Some(project_ids[3]));
+    assert_eq!(quiet[0].agent_status, AgentStatus::Done);
+    assert_eq!(quiet[0].diff.files, 3);
+    latest.retain(|_, session| session.is_active());
     assert_eq!(latest.len(), 4);
-    assert!(latest.values().all(|session| session.is_active()));
 
     let used: HashSet<ProjectId> = latest
         .values()
         .map(|session| session.project_id.unwrap())
         .collect();
-    assert_eq!(used, project_ids.iter().copied().collect());
+    assert_eq!(used, project_ids[..3].iter().copied().collect());
 
     let in_harbor = latest
         .values()

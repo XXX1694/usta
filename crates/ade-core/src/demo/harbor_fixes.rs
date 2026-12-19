@@ -4,6 +4,8 @@ pub(super) const CURRENCY_PICKER: Job = Job {
     title: "Currency picker remembers the last choice",
     prompt: "Persist the last selected currency per trip and preselect it in the picker.",
     branch: "fix/currency-picker-default",
+    opening: "I'll store the last currency per trip in TripPreferences and preselect it when the picker opens.",
+    closing: "The picker now opens on the currency last used for that trip. Checked on Pixel 9 Pro with two trips.",
     tasks: &[
         "Store the last currency per trip",
         "Preselect it in the picker",
@@ -77,6 +79,8 @@ pub(super) const TRIP_TOTALS: Job = Job {
     title: "Trip summary shows totals per currency",
     prompt: "Show one total per currency in the trip summary instead of a single mixed sum.",
     branch: "feature/trip-totals",
+    opening: "I'll group expenses by currency in the summary and render one total per currency.",
+    closing: "The trip summary shows one total per currency, sorted by amount, instead of a mixed sum.",
     tasks: &[
         "Group expenses by currency",
         "Render one total per currency",

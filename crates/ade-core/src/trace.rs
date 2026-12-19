@@ -22,6 +22,8 @@ pub enum TraceKind {
     DeviceAction,
     Usage,
     Error,
+    Question,
+    Subagent,
 }
 
 impl TraceKind {
@@ -33,7 +35,9 @@ impl TraceKind {
             | TraceKind::GateCheck
             | TraceKind::Permission
             | TraceKind::Handoff
-            | TraceKind::Error => DetailLevel::Activity,
+            | TraceKind::Error
+            | TraceKind::Question
+            | TraceKind::Subagent => DetailLevel::Activity,
             TraceKind::Thought
             | TraceKind::ToolCall
             | TraceKind::FileEdit
@@ -58,6 +62,8 @@ impl TraceKind {
             TraceKind::DeviceAction => "Device",
             TraceKind::Usage => "Usage",
             TraceKind::Error => "Error",
+            TraceKind::Question => "Question",
+            TraceKind::Subagent => "Subagent",
         }
     }
 }
@@ -79,6 +85,13 @@ pub enum PermissionDecision {
     AllowAlways,
     Deny,
     Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestionAnswer {
+    Chosen { index: usize },
+    Skipped,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -136,6 +149,12 @@ pub enum TracePayload {
     },
     Json {
         value: serde_json::Value,
+    },
+    Question {
+        request_id: String,
+        question: String,
+        options: Vec<String>,
+        answer: Option<QuestionAnswer>,
     },
 }
 

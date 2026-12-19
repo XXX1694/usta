@@ -1,0 +1,202 @@
+mod row;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+pub use row::{RowKind, RowLabel, ToolRow, event_label, file_name, target_of};
+
+use crate::ids::EventId;
+use crate::trace::{TraceEvent, TraceKind, TracePayload};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum TimelineItem {
+    Prompt(Arc<TraceEvent>),
+    Text(Arc<TraceEvent>),
+    Row(ToolRow),
+    Gate(Arc<TraceEvent>),
+    Permission(Arc<TraceEvent>),
+    Question(Arc<TraceEvent>),
+    Error(Arc<TraceEvent>),
+}
+
+impl TimelineItem {
+    fn of(event: Arc<TraceEvent>) -> Option<Self> {
+        match event.kind {
+            TraceKind::Prompt => Some(TimelineItem::Prompt(event)),
+            TraceKind::Message => Some(TimelineItem::Text(event)),
+            TraceKind::GateCheck => Some(TimelineItem::Gate(event)),
+            TraceKind::Permission => Some(TimelineItem::Permission(event)),
+            TraceKind::Question => Some(TimelineItem::Question(event)),
+            TraceKind::Error => Some(TimelineItem::Error(event)),
+            _ => RowKind::of(&event).map(|kind| TimelineItem::Row(ToolRow::new(kind, event))),
+        }
+    }
+
+    pub fn key(&self) -> EventId {
+        match self {
+            TimelineItem::Row(row) => row.key(),
+            TimelineItem::Prompt(event)
+            | TimelineItem::Text(event)
+            | TimelineItem::Gate(event)
+            | TimelineItem::Permission(event)
+            | TimelineItem::Question(event)
+            | TimelineItem::Error(event) => event.id,
+        }
+    }
+
+    pub fn is_prompt(&self) -> bool {
+        matches!(self, TimelineItem::Prompt(_))
+    }
+
+    pub fn awaits_user(&self) -> bool {
+        match self {
+            TimelineItem::Permission(event) => matches!(
+                event.payload,
+                TracePayload::Permission { decision: None, .. }
+            ),
+            TimelineItem::Question(event) => {
+                matches!(event.payload, TracePayload::Question { answer: None, .. })
+            }
+            _ => false,
+        }
+    }
+
+    fn replace(&mut self, event: Arc<TraceEvent>) {
+        match self {
+            TimelineItem::Row(row) => row.replace(event),
+            TimelineItem::Prompt(known)
+            | TimelineItem::Text(known)
+            | TimelineItem::Gate(known)
+            | TimelineItem::Permission(known)
+            | TimelineItem::Question(known)
+            | TimelineItem::Error(known) => *known = event,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineChange {
+    Added { at: usize },
+    Changed { at: usize },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct FileChange {
+    pub path: String,
+    pub added: u32,
+    pub removed: u32,
+    pub hunks: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Timeline {
+    items: Vec<TimelineItem>,
+    positions: HashMap<EventId, usize>,
+}
+
+impl Timeline {
+    pub fn from_events(events: impl IntoIterator<Item = Arc<TraceEvent>>) -> Self {
+        let mut timeline = Self::default();
+        for event in events {
+            timeline.apply(event);
+        }
+        timeline
+    }
+
+    pub fn items(&self) -> &[TimelineItem] {
+        &self.items
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    pub fn apply(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
+        if let Some(at) = self.positions.get(&event.id).copied() {
+            self.items.get_mut(at)?.replace(event);
+            return Some(TimelineChange::Changed { at });
+        }
+        let id = event.id;
+        let item = TimelineItem::of(event)?;
+        if let TimelineItem::Row(fresh) = &item
+            && fresh.kind().merges()
+            && let Some(TimelineItem::Row(open)) = self.items.last_mut()
+            && open.kind() == fresh.kind()
+        {
+            open.push(Arc::clone(&fresh.events()[0]));
+            let at = self.items.len() - 1;
+            self.positions.insert(id, at);
+            return Some(TimelineChange::Changed { at });
+        }
+        let at = self.items.len();
+        self.positions.insert(id, at);
+        self.items.push(item);
+        Some(TimelineChange::Added { at })
+    }
+
+    pub fn keep_last(&mut self, limit: usize) -> bool {
+        let surplus = self.items.len().saturating_sub(limit);
+        if surplus == 0 {
+            return false;
+        }
+        self.items.drain(..surplus);
+        self.positions.clear();
+        for (at, item) in self.items.iter().enumerate() {
+            match item {
+                TimelineItem::Row(row) => {
+                    for event in row.events() {
+                        self.positions.insert(event.id, at);
+                    }
+                }
+                other => {
+                    self.positions.insert(other.key(), at);
+                }
+            }
+        }
+        true
+    }
+
+    pub fn awaiting_user(&self) -> Option<&TimelineItem> {
+        self.items.iter().rev().find(|item| item.awaits_user())
+    }
+
+    pub fn rows(&self, kind: RowKind) -> impl Iterator<Item = &ToolRow> {
+        self.items.iter().filter_map(move |item| match item {
+            TimelineItem::Row(row) if row.kind() == kind => Some(row),
+            _ => None,
+        })
+    }
+
+    pub fn file_changes(&self) -> Vec<FileChange> {
+        let mut changes: Vec<FileChange> = Vec::new();
+        for event in self.rows(RowKind::Edit).flat_map(ToolRow::events) {
+            let TracePayload::FileEdit {
+                path,
+                added,
+                removed,
+                diff,
+            } = &event.payload
+            else {
+                continue;
+            };
+            match changes.iter_mut().find(|change| change.path == *path) {
+                Some(change) => {
+                    change.added += added;
+                    change.removed += removed;
+                    change.hunks.push(diff.clone());
+                }
+                None => changes.push(FileChange {
+                    path: path.clone(),
+                    added: *added,
+                    removed: *removed,
+                    hunks: vec![diff.clone()],
+                }),
+            }
+        }
+        changes
+    }
+}

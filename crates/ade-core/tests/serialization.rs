@@ -233,3 +233,52 @@ fn empty_handoff_prompt_omits_optional_sections() {
     }
     assert!(packet.is_gate_passed());
 }
+
+#[test]
+fn question_payloads_and_user_replies_round_trip() {
+    let session_id = SessionId::new();
+    let question = TraceEvent::new(
+        session_id,
+        Stage::Planner,
+        "Planner",
+        TraceKind::Question,
+        "How should it be triggered?",
+    )
+    .with_payload(TracePayload::Question {
+        request_id: "question:trigger".to_owned(),
+        question: "How should it be triggered?".to_owned(),
+        options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
+        answer: Some(ade_core::QuestionAnswer::Chosen { index: 1 }),
+    });
+    let text = serde_json::to_string(&question).unwrap();
+    assert_eq!(serde_json::from_str::<TraceEvent>(&text).unwrap(), question);
+    assert_eq!(
+        serde_json::to_value(TraceKind::Subagent).unwrap(),
+        json!("subagent")
+    );
+
+    let replies = [
+        ade_core::UserReply::Permission {
+            session_id,
+            request_id: "Bash:npm install".to_owned(),
+            decision: PermissionDecision::AllowAlways,
+        },
+        ade_core::UserReply::Question {
+            session_id,
+            request_id: "question:trigger".to_owned(),
+            answer: ade_core::QuestionAnswer::Skipped,
+        },
+        ade_core::UserReply::PermissionMode {
+            session_id,
+            mode: PermissionMode::Plan,
+        },
+    ];
+    for reply in replies {
+        let text = serde_json::to_string(&reply).unwrap();
+        assert_eq!(
+            serde_json::from_str::<ade_core::UserReply>(&text).unwrap(),
+            reply
+        );
+        assert_eq!(reply.session_id(), session_id);
+    }
+}

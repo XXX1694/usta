@@ -16,6 +16,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
         plan: (27, 9),
         jobs: &[IDEMPOTENCY_KEYS, RATE_LIMIT_HEADERS],
     }],
+    past: None,
 };
 
 const HANDLER_DIFF: &str = "@@ -48,6 +48,47 @@ func (h *Handler) CreateTransfer(w http.ResponseWriter, r *http.Request) {\n+\tkey := r.Header.Get(\"Idempotency-Key\")\n+\tif key == \"\" {\n+\t\thttpx.Error(w, http.StatusBadRequest, \"missing Idempotency-Key\")\n+\t\treturn\n+\t}\n+\tif stored, ok, err := h.keys.Lookup(r.Context(), key); err != nil {\n+\t\thttpx.Internal(w, err)\n+\t\treturn\n+\t} else if ok {\n+\t\thttpx.Replay(w, stored)\n+\t\treturn\n+\t}";
@@ -24,6 +25,8 @@ const IDEMPOTENCY_KEYS: Job = Job {
     title: "Idempotency keys for POST /transfers",
     prompt: "Retried POST /transfers must not create a second transfer. Accept an Idempotency-Key header and replay the stored response.",
     branch: "feature/idempotency-keys",
+    opening: "I'll add an idempotency_keys table, look the key up inside the transfer transaction and replay the stored response on a repeat.",
+    closing: "POST /transfers accepts Idempotency-Key. A repeated request returns the stored 201 and creates no second transfer.",
     tasks: &[
         "Add the idempotency_keys table",
         "Check the key in the transfers handler",
@@ -109,6 +112,8 @@ const RATE_LIMIT_HEADERS: Job = Job {
     title: "Rate limit headers on /accounts",
     prompt: "Return X-RateLimit-Limit, X-RateLimit-Remaining and Retry-After from the accounts endpoints.",
     branch: "feature/rate-limit-headers",
+    opening: "I'll expose the limiter state from the middleware and write the three headers on every accounts response.",
+    closing: "The accounts endpoints now return X-RateLimit-Limit, X-RateLimit-Remaining and Retry-After on 429.",
     tasks: &[
         "Expose the limiter state",
         "Write the headers in the middleware",

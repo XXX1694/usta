@@ -16,6 +16,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
         plan: (41, 18),
         jobs: &[INVOICE_TABLE, PAYMENTS_EMPTY_STATE],
     }],
+    past: None,
 };
 
 const VIRTUAL_ROWS_DIFF: &str = "@@ -12,21 +12,48 @@ export function InvoiceTable({ invoices }: Props) {\n-  return (\n-    <tbody>{invoices.map((invoice) => <InvoiceRow key={invoice.id} invoice={invoice} />)}</tbody>\n-  );\n+  const parentRef = useRef<HTMLDivElement>(null);\n+  const rows = useVirtualizer({\n+    count: invoices.length,\n+    getScrollElement: () => parentRef.current,\n+    estimateSize: () => 44,\n+    overscan: 12,\n+  });";
@@ -24,6 +25,8 @@ const INVOICE_TABLE: Job = Job {
     title: "Invoice table: sticky header and column resize",
     prompt: "The invoice table janks past 2,000 rows. Virtualise it, keep the header pinned and let people resize columns.",
     branch: "feature/invoice-table",
+    opening: "I'll virtualise the rows with @tanstack/react-virtual, pin the header with position: sticky and keep column widths in localStorage. The package is not installed yet, so I need to add it first.",
+    closing: "The invoice table renders about 30 rows at a time, the header stays pinned and resized columns survive a reload. Lint and 38 tests pass.",
     tasks: &[
         "Virtualise the invoice rows",
         "Sticky header with resize handles",
@@ -141,6 +144,8 @@ const PAYMENTS_EMPTY_STATE: Job = Job {
     title: "Empty state for the payments list",
     prompt: "When a customer has no payments yet, show an empty state with a link to record one.",
     branch: "feature/payments-empty-state",
+    opening: "I'll reuse the shared EmptyState component and link it to the new payment form.",
+    closing: "Customers without payments now see an empty state with a Record a payment link. One test covers the link target.",
     tasks: &["Add the empty state component", "Cover it with a test"],
     steps: &[
         Step::TaskStart(0),
