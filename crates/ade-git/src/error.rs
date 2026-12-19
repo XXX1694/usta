@@ -14,6 +14,8 @@ pub enum GitError {
     NothingToCommit,
     #[error("the file changed since this diff was taken")]
     Stale,
+    #[error("{0} is staged with other edits of these lines, take it out of the next commit first")]
+    PartlyStaged(String),
     #[error("{0} has merge conflicts, resolve them first")]
     Conflicted(String),
     #[error("the repository has no remote named origin")]

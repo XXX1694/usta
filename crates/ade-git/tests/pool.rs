@@ -123,7 +123,8 @@ fn a_released_slot_is_recycled_with_its_caches_but_without_its_leftovers() {
     support::write(&first.path, "tmp/deep/leftover.txt", b"forgotten too\n");
     assert!(!pool.recyclable(1, "main").unwrap());
 
-    pool.release(1).unwrap();
+    assert!(!pool.release(1, "someone-else").unwrap());
+    assert!(pool.release(1, "session-a").unwrap());
     assert!(pool.recyclable(1, "main").unwrap());
     assert_eq!(pool.slots().unwrap()[0].holder, None);
     repo.write("src/new.txt", "arrived on main meanwhile\n");
@@ -166,8 +167,8 @@ fn slots_with_edits_or_unmerged_commits_are_not_recycled() {
     support::write(&ahead.path, "src/feature.txt", b"feature\n");
     support::git(&ahead.path, &["add", "-A"]);
     support::git(&ahead.path, &["commit", "--quiet", "-m", "feature"]);
-    pool.release(1).unwrap();
-    pool.release(2).unwrap();
+    pool.release(1, "session-a").unwrap();
+    pool.release(2, "session-b").unwrap();
 
     assert!(!pool.recyclable(1, "main").unwrap());
     assert!(!pool.recyclable(2, "main").unwrap());
@@ -190,7 +191,10 @@ fn slots_with_edits_or_unmerged_commits_are_not_recycled() {
         pool.recyclable(4, "main"),
         Err(GitError::NoSuchSlot(4))
     ));
-    assert!(matches!(pool.release(4), Err(GitError::NoSuchSlot(4))));
+    assert!(matches!(
+        pool.release(4, "session-a"),
+        Err(GitError::NoSuchSlot(4))
+    ));
 }
 
 #[test]
@@ -208,7 +212,7 @@ fn an_existing_branch_is_checked_out_as_it_is() {
         (Some("resumed"), 1)
     );
     support::git(&created.path, &["switch", "--quiet", "--detach", "main"]);
-    pool.release(1).unwrap();
+    pool.release(1, "session-a").unwrap();
     let recycled = pool.acquire("session-b", "resumed", "main", &[]).unwrap();
 
     assert_eq!((recycled.index, recycled.ahead), (1, 1));

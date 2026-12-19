@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use ade_git::{Collected, GitError, MergeOutcome, Pool, Slot, snapshot};
+use ade_git::{Collected, GitError, Holders, MergeOutcome, Pool, Slot, snapshot};
 use support::Repo;
 
 const NOW: Duration = Duration::ZERO;
@@ -18,6 +18,10 @@ fn project() -> Repo {
     repo.write("shared.txt", "base\n");
     repo.commit_all("project");
     repo
+}
+
+fn nobody() -> Holders {
+    Holders::now(Vec::new())
 }
 
 fn pool(repo: &Repo, max_slots: u8) -> Pool {
@@ -69,7 +73,7 @@ fn a_finished_slot_merges_into_the_main_worktree() {
     );
     assert_eq!(pool.slots().unwrap()[0].ahead, 0);
     assert_eq!(pool.merge(1, "main").unwrap(), MergeOutcome::UpToDate);
-    pool.release(1).unwrap();
+    pool.release(1, "session-a").unwrap();
     assert!(pool.recyclable(1, "main").unwrap());
 }
 
@@ -154,10 +158,10 @@ fn collecting_removes_free_clean_merged_slots_and_keeps_the_rest() {
     support::write(&free.path, "target/cache.bin", b"only an ignored cache");
     support::write(&dirty.path, "shared.txt", b"edited and never committed\n");
     commit_in(&unmerged, "feature.txt", "feature\n", "Not merged yet");
-    for index in [1, 2, 4] {
-        pool.release(index).unwrap();
+    for (index, holder) in [(1, "session-a"), (2, "session-b"), (4, "session-d")] {
+        pool.release(index, holder).unwrap();
     }
-    let in_use = ["session-c".to_owned()];
+    let in_use = Holders::now(vec!["session-c".to_owned()]);
 
     let patient = pool.collect(&in_use, A_DAY).unwrap();
     assert_eq!(patient, Collected::default());
@@ -204,14 +208,14 @@ fn a_slot_of_a_vanished_session_is_collected_once_it_is_clean() {
         .unwrap();
     commit_in(&slot, "feature.txt", "feature\n", "Add the feature");
 
-    assert_eq!(pool.collect(&[], NOW).unwrap().kept_dirty, [1]);
+    assert_eq!(pool.collect(&nobody(), NOW).unwrap().kept_dirty, [1]);
     assert_eq!(
         pool.merge(1, "main").unwrap(),
         MergeOutcome::Merged {
             commit: repo.git(&["rev-parse", "--short=7", "HEAD"]),
         }
     );
-    let collected = pool.collect(&[], NOW).unwrap();
+    let collected = pool.collect(&nobody(), NOW).unwrap();
 
     assert_eq!(collected.removed, [1]);
     assert!(!slot.path.exists());
@@ -239,7 +243,7 @@ fn leftover_folders_are_removed_only_when_they_hold_no_git_entry() {
     support::write(&outside, "precious.txt", b"must survive");
     std::os::unix::fs::symlink(&outside, home.join("slot-3")).unwrap();
 
-    let collected = pool.collect(&[], NOW).unwrap();
+    let collected = pool.collect(&nobody(), NOW).unwrap();
 
     assert_eq!(
         collected,
@@ -301,12 +305,12 @@ fn a_session_gets_its_own_slot_back_unless_another_took_it() {
     ));
 
     pool.merge(1, "main").unwrap();
-    pool.release(1).unwrap();
+    pool.release(1, "session-a").unwrap();
     let back = pool.reacquire(1, "session-a", "usta/a", "main").unwrap();
     assert_eq!(back.holder.as_deref(), Some("session-a"));
     assert_eq!(back.branch.as_deref(), Some("usta/a"));
 
-    pool.release(1).unwrap();
+    pool.release(1, "session-a").unwrap();
     let other = pool.acquire("session-b", "usta/b", "main", &[]).unwrap();
     assert_eq!(other.index, 1);
     assert!(matches!(

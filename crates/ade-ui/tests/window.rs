@@ -86,7 +86,7 @@ fn review_opens_the_session_with_the_changes_panel(cx: &mut TestAppContext) {
             !shell
                 .panel()
                 .read(cx)
-                .is_viewed(ready.id, "lib/trip/picker.dart")
+                .has_viewed(ready.id, "lib/trip/picker.dart")
         );
     });
 
@@ -105,7 +105,7 @@ fn review_opens_the_session_with_the_changes_panel(cx: &mut TestAppContext) {
             shell
                 .panel()
                 .read(cx)
-                .is_viewed(ready.id, "lib/trip/picker.dart")
+                .has_viewed(ready.id, "lib/trip/picker.dart")
         );
     });
 

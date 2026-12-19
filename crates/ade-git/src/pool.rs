@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::error::GitError;
-use crate::lease::{self, Lease};
+use crate::lease::{self, Holders, Lease};
 use crate::recycle;
 use crate::repo;
 use crate::run::Git;
@@ -32,6 +32,13 @@ pub struct Slot {
     pub holder: Option<String>,
     pub dirty: bool,
     pub ahead: u32,
+    pub published: bool,
+}
+
+impl Slot {
+    pub fn keeps_only_saved_work(&self) -> bool {
+        !self.dirty && (self.ahead == 0 || self.published)
+    }
 }
 
 impl Pool {
@@ -135,11 +142,38 @@ impl Pool {
         self.lease_out(index, holder, branch, base)
     }
 
-    pub fn release(&self, index: u8) -> Result<(), GitError> {
+    pub fn release(&self, index: u8, holder: &str) -> Result<bool, GitError> {
         let _guard = self.lock()?;
         let path = self.existing(index)?;
+        let lease = lease::read(&self.lease_path(index))?;
+        if !lease.is_some_and(|lease| lease.holder == holder) {
+            return Ok(false);
+        }
+        self.let_go(index, &path)?;
+        Ok(true)
+    }
+
+    pub fn settle(&self, holders: &Holders) -> Result<Vec<u8>, GitError> {
+        let _guard = self.lock()?;
+        let base = self.base()?;
+        let mut released = Vec::new();
+        for index in self.indices()? {
+            let lease = lease::read(&self.lease_path(index))?;
+            if !lease.is_some_and(|lease| !holders.keeps(&lease)) {
+                continue;
+            }
+            let slot = self.describe(index, base.as_deref())?;
+            if slot.keeps_only_saved_work() {
+                self.let_go(index, &slot.path)?;
+                released.push(index);
+            }
+        }
+        Ok(released)
+    }
+
+    fn let_go(&self, index: u8, path: &Path) -> Result<(), GitError> {
         lease::clear(&self.lease_path(index))?;
-        if let Ok(folder) = File::open(&path) {
+        if let Ok(folder) = File::open(path) {
             let _ = folder.set_modified(SystemTime::now());
         }
         Ok(())
@@ -235,6 +269,7 @@ impl Pool {
                 holder,
                 dirty: false,
                 ahead: 0,
+                published: false,
             });
         };
         let ahead = match base {
@@ -248,6 +283,7 @@ impl Pool {
             holder,
             dirty: !snapshot::statuses(&repo)?.is_empty(),
             ahead,
+            published: ahead > 0 && snapshot::published(&repo)?,
         })
     }
 
@@ -261,7 +297,8 @@ impl Pool {
         let has_tracked_changes = snapshot::statuses(&repo)?
             .iter()
             .any(|file| !file.is_untracked());
-        Ok(!has_tracked_changes && snapshot::ahead(&repo, base)? == 0)
+        Ok(!has_tracked_changes
+            && (snapshot::ahead(&repo, base)? == 0 || snapshot::published(&repo)?))
     }
 
     fn create(&self, index: u8, branch: &str, base: &str, seed: &[String]) -> Result<(), GitError> {

@@ -86,12 +86,43 @@ fn revert_lines(root: &Path, path: &str, hunk: &Hunk) -> Result<Reverted, GitErr
         fs::remove_file(&backup)?;
         return Err(applies.err().unwrap_or(GitError::Stale));
     }
-    let fully_staged = literal.succeeds(&["diff", "--no-ext-diff", "--quiet", "--", path])?;
+    let staged = match staged_side(&git, &literal, path, patch_file) {
+        Ok(staged) => staged,
+        Err(error) => {
+            fs::remove_file(&backup)?;
+            return Err(error);
+        }
+    };
     git.run(&args(&[&reverse, &[patch_file]]))?;
-    if fully_staged {
-        literal.run(&["add", "--", path])?;
+    if staged == Staged::WithTheHunk {
+        git.run(&args(&[&reverse, &["--cached", patch_file]]))?;
     }
     Ok(Reverted { backup })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Staged {
+    WithoutTheHunk,
+    WithTheHunk,
+}
+
+fn staged_side(
+    git: &Git<'_>,
+    literal: &Git<'_>,
+    path: &str,
+    patch_file: &str,
+) -> Result<Staged, GitError> {
+    if !literal.succeeds(&["ls-files", "--error-unmatch", "--", path])? {
+        return Ok(Staged::WithoutTheHunk);
+    }
+    let check = ["apply", "--cached", "--check", "--whitespace=nowarn"];
+    if git.succeeds(&args(&[&check, &["--reverse", patch_file]]))? {
+        return Ok(Staged::WithTheHunk);
+    }
+    if git.succeeds(&args(&[&check, &[patch_file]]))? {
+        return Ok(Staged::WithoutTheHunk);
+    }
+    Err(GitError::PartlyStaged(path.to_owned()))
 }
 
 fn same_change(current: &FileDiff, seen: &FileDiff) -> bool {

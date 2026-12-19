@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ade_bridge::Installer;
-use ade_git::{GitError, MergeOutcome, Pool, Slot};
+use ade_git::{GitError, Holders, MergeOutcome, Pool, Slot};
 
 use super::{SlotRow, Worktrees};
 use crate::cockpit::review::{GitNote, sentence};
@@ -28,6 +28,11 @@ pub(super) fn explain(error: &GitError) -> String {
         GitError::MainNotReady(reason) => {
             format!("Not merged. The project folder is not ready: {reason}.")
         }
+        GitError::SlotTaken(_) => {
+            "This worktree holds another session's work now. Merge or finish that one first."
+                .to_owned()
+        }
+        GitError::NoSuchSlot(_) => "This session's worktree was removed.".to_owned(),
         other => sentence(&other.to_string()),
     }
 }
@@ -37,19 +42,6 @@ fn base_of(root: &Path) -> Result<String, GitError> {
         return Ok(base);
     }
     ade_git::snapshot(root)?.branch.ok_or(GitError::Detached)
-}
-
-fn settle(pool: &Pool, in_use: &[String]) -> Result<(), GitError> {
-    for slot in pool.slots()? {
-        let left = slot
-            .holder
-            .as_ref()
-            .is_some_and(|holder| !in_use.contains(holder));
-        if left && !slot.dirty && slot.ahead == 0 {
-            pool.release(slot.index)?;
-        }
-    }
-    Ok(())
 }
 
 fn equip(slot: &Slot, hooks: Option<&Installer>) {
@@ -64,7 +56,7 @@ fn equip(slot: &Slot, hooks: Option<&Installer>) {
     }
 }
 
-pub(super) fn survey(yard: &Yard, in_use: &[String], measure: bool) -> Result<Worktrees, GitError> {
+pub(super) fn survey(yard: &Yard, in_use: &Holders, measure: bool) -> Result<Worktrees, GitError> {
     if !ade_git::is_repository(&yard.root) {
         return Ok(Worktrees::default());
     }
@@ -76,7 +68,7 @@ pub(super) fn survey(yard: &Yard, in_use: &[String], measure: bool) -> Result<Wo
             slots: Vec::new(),
         });
     };
-    settle(&pool, in_use)?;
+    pool.settle(in_use)?;
     pool.collect(in_use, STALE)?;
     let slots = pool
         .slots()?
@@ -97,11 +89,11 @@ pub(super) fn prepare(
     yard: &Yard,
     holder: &str,
     branch: &str,
-    in_use: &[String],
+    in_use: &Holders,
     hooks: Option<&Installer>,
 ) -> Result<Slot, GitError> {
     let pool = Pool::new(&yard.root, &yard.home, yard.limit)?;
-    settle(&pool, in_use)?;
+    pool.settle(in_use)?;
     let base = base_of(&yard.root)?;
     let seed = ade_git::ignored_directories(&yard.root)?;
     let slot = pool.acquire(holder, branch, &base, &seed)?;
@@ -158,10 +150,10 @@ pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
     Ok(note)
 }
 
-pub(super) fn tidy(yard: &Yard, in_use: &[String]) -> Result<(), GitError> {
+pub(super) fn tidy(yard: &Yard, in_use: &Holders) -> Result<(), GitError> {
     let Some(pool) = Pool::find(&yard.root, &yard.home, yard.limit)? else {
         return Ok(());
     };
-    settle(&pool, in_use)?;
+    pool.settle(in_use)?;
     pool.collect(in_use, Duration::ZERO).map(|_| ())
 }

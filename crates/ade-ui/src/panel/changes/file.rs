@@ -54,7 +54,8 @@ pub(super) fn file_section(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let viewed = panel.is_viewed(session, &file.path);
+    let content = crate::panel::content_mark((&file.hunks, file.binary, file.too_large));
+    let viewed = panel.is_viewed(session, &file.path, content);
     let (directory, name) = split_path(&file.path);
     let (seen, staged, dropped) = (file.path.clone(), file.path.clone(), file.clone());
     let was_staged = file.staged;
@@ -119,7 +120,7 @@ pub(super) fn file_section(
                         .label("Viewed")
                         .checked(viewed)
                         .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                            this.set_viewed(session, seen.clone(), *checked, cx);
+                            this.set_viewed(session, seen.clone(), checked.then_some(content), cx);
                         })),
                 )
                 .child(
@@ -212,6 +213,7 @@ fn hunk_header(
 ) -> impl IntoElement {
     let theme = cx.theme();
     let reverted = file.clone();
+    let whole_file = !matches!(file.kind, ChangeKind::Modified | ChangeKind::Renamed);
     h_flex()
         .h_7()
         .px_3()
@@ -233,9 +235,17 @@ fn hunk_header(
                         .ghost()
                         .xsmall()
                         .label("Revert")
-                        .tooltip("Undo this change in the file")
+                        .tooltip(if whole_file {
+                            "Discard this file"
+                        } else {
+                            "Undo this change in the file"
+                        })
                         .disabled(busy || file.binary)
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if whole_file {
+                                this.confirm_discard(session, reverted.clone(), window, cx);
+                                return;
+                            }
                             let action = GitAction::RevertHunk {
                                 file: reverted.clone(),
                                 hunk: index,

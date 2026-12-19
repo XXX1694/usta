@@ -1,9 +1,12 @@
 use std::fmt::Write;
 use std::path::Path;
+use std::time::Duration;
 
 use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
+
+const PUSH_LIMIT: Duration = Duration::from_secs(120);
 
 pub fn push(root: &Path) -> Result<(), GitError> {
     let repo = repo::open(root)?;
@@ -13,8 +16,12 @@ pub fn push(root: &Path) -> Result<(), GitError> {
     }
     let root = repo::root(&repo)?;
     let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
-    Git::at(&root).run(&["push", "--quiet", "--set-upstream", "origin", &refspec])?;
-    Ok(())
+    let push = ["push", "--quiet", "--set-upstream", "origin", &refspec];
+    Git::at(&root).runs_within(&push, PUSH_LIMIT)
+}
+
+pub fn has_origin(root: &Path) -> Result<bool, GitError> {
+    Ok(origin(&repo::open(root)?).is_some())
 }
 
 pub fn compare_url(root: &Path, base: &str) -> Result<Option<String>, GitError> {

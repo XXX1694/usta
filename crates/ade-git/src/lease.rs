@@ -12,22 +12,44 @@ pub(crate) struct Lease {
     pub(crate) holder: String,
     pub(crate) branch: String,
     pub(crate) since: u64,
+    #[serde(default)]
+    pub(crate) nanos: u32,
 }
 
 impl Lease {
     pub(crate) fn new(holder: &str, branch: &str) -> Self {
-        let since = SystemTime::now()
+        let elapsed = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_secs());
+            .unwrap_or(Duration::ZERO);
         Lease {
             holder: holder.to_owned(),
             branch: branch.to_owned(),
-            since,
+            since: elapsed.as_secs(),
+            nanos: elapsed.subsec_nanos(),
         }
     }
 
     pub(crate) fn taken_at(&self) -> SystemTime {
-        UNIX_EPOCH + Duration::from_secs(self.since)
+        UNIX_EPOCH + Duration::new(self.since, self.nanos)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Holders {
+    in_use: Vec<String>,
+    seen_at: SystemTime,
+}
+
+impl Holders {
+    pub fn now(in_use: Vec<String>) -> Self {
+        Holders {
+            in_use,
+            seen_at: SystemTime::now(),
+        }
+    }
+
+    pub(crate) fn keeps(&self, lease: &Lease) -> bool {
+        self.in_use.contains(&lease.holder) || lease.taken_at() >= self.seen_at
     }
 }
 

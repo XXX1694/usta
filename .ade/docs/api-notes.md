@@ -202,3 +202,13 @@ Facts checked in the installed sources (`~/.cargo/registry/src/index.crates.io-*
 - Global `cx.on_action` handlers run inside the update of the window that received the key: `handle.update(cx, ..)` fails there. Use `cx.defer(|cx| handle.update(cx, ..))`. Dispatch from a menu item does not have the problem, which is why it is easy to miss.
 - `Context::subscribe_in(&entity, window, |this, entity, event, window, cx| ..)`; `InputState::set_value(value, window, cx)`; `InputEvent::PressEnter { shift, .. }`; `PopupMenuItem::new(label).checked(bool).disabled(bool).on_click(..)`.
 - `TestWindowExt` snapshots: `disabled()` is `None` for an enabled control and `Some(true)` for a disabled one; `label()`, `visible()`, `value()`. `VisualTestContext::simulate_keystrokes("cmd-q")` goes through the key bindings. Timers from `background_executor().timer(..)` fire in tests only after `cx.executor().advance_clock(..)`.
+
+## Images and live frames (gpui 0.3.0 through `gpui_kit::`, read from source, not yet compiled here)
+
+- `gpui_kit::{img, Image, ImageFormat, RenderImage, ImageSource, ObjectFit, StyledImage}`; `StyledImage` is in `gpui_kit::prelude`. The `image` crate is not re-exported: a direct dependency pinned to the locked 0.25.10 (`default-features = false`, `jpeg`, `png`) is needed to build frames.
+- `img(source)` accepts `Arc<RenderImage>`, `Arc<Image>`, `PathBuf` / `Arc<Path>` / `&Path` (a file), and `&str` / `String` / `SharedString` (a URL or an embedded asset key, never a file path).
+- `ObjectFit::Contain` is the default and centres the picture; give the element both dimensions (`.size_full()`), otherwise it takes the picture's pixel size.
+- Live stream: decode on a background thread into `Arc<RenderImage>` (`RenderImage::new(vec![image::Frame::new(rgba)])`, pixels BGRA: swap bytes 0 and 2 of every RGBA pixel), keep only the latest in the view, `cx.drop_image(old, Some(window))` when it is replaced. No async load, no flicker, the atlas tile is reaped when the `Arc` is dropped.
+- `Arc<Image>` (encoded bytes, `Image::from_bytes(ImageFormat::Jpeg, bytes)`, id = hash of the bytes) decodes off the main thread but paints nothing while it loads and its decoded copy stays in `App::loading_assets` until `image.remove_asset(cx)`: unbounded growth for a stream, do not use it for frames.
+- `img(PathBuf)` loads the file off the main thread (cap 128 MiB), keyed by path and never evicted: after the file changes call `ImageSource::from(path).remove_asset(cx)`. `with_fallback(|| element)` covers a failed load.
+- No id is required on `img`; the headless test window paints images through a headless atlas.

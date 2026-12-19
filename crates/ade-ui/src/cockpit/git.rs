@@ -7,6 +7,7 @@ use ade_git::{FileDiff, GitError, Snapshot, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+use super::slots::Standing;
 use super::{Change, Cockpit};
 
 const DETACHED: &str = "detached";
@@ -36,6 +37,7 @@ pub struct GitView {
     pub files: Vec<FileDiff>,
     pub base: Option<String>,
     pub unmerged: u32,
+    pub remote: bool,
 }
 
 impl GitView {
@@ -54,6 +56,7 @@ impl GitView {
             files,
             base,
             unmerged,
+            remote: ade_git::has_origin(root).unwrap_or_default(),
         })
     }
 
@@ -118,6 +121,22 @@ impl Cockpit {
     }
 
     pub fn left_its_worktree(&self, session: &TaskSession) -> bool {
+        match self.slot_standing(session) {
+            Some(Standing::Own | Standing::Free) => false,
+            Some(Standing::Elsewhere | Standing::Taken | Standing::Gone) => true,
+            None => self.was_followed_in_its_folder(session),
+        }
+    }
+
+    pub fn can_return_to_its_worktree(&self, session: &TaskSession) -> bool {
+        match self.slot_standing(session) {
+            Some(Standing::Taken | Standing::Gone) => false,
+            Some(Standing::Own | Standing::Free | Standing::Elsewhere) => true,
+            None => !self.was_followed_in_its_folder(session),
+        }
+    }
+
+    fn was_followed_in_its_folder(&self, session: &TaskSession) -> bool {
         session.slot.is_some()
             && self.state.sessions().iter().any(|other| {
                 other.id != session.id

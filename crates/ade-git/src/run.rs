@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -108,6 +109,43 @@ impl<'a> Git<'a> {
             }
             thread::sleep(POLL);
         }
+    }
+
+    pub(crate) fn runs_within(&self, args: &[&str], limit: Duration) -> Result<(), GitError> {
+        let mut child = self
+            .command(args)
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let complaints = child.stderr.take();
+        let reader = thread::spawn(move || {
+            let mut text = Vec::new();
+            if let Some(mut complaints) = complaints {
+                let _ = complaints.read_to_end(&mut text);
+            }
+            text
+        });
+        let deadline = Instant::now() + limit;
+        let status = loop {
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if Instant::now() >= deadline {
+                child.kill()?;
+                child.wait()?;
+                return Err(GitError::TimedOut(args.join(" ")));
+            }
+            thread::sleep(POLL);
+        };
+        if status.success() {
+            return Ok(());
+        }
+        let output = Output {
+            status,
+            stdout: Vec::new(),
+            stderr: reader.join().unwrap_or_default(),
+        };
+        Err(failure(args, &output))
     }
 
     fn command(&self, args: &[&str]) -> Command {

@@ -9,7 +9,7 @@ use ade_ui::ids;
 use ade_ui::new_session::{NewSessionForm, Place};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ParentElement as _, TestAppContext};
+use gpui_kit::{AppContext as _, ParentElement as _, TestAppContext, VisualTestContext};
 
 use support::repo::{commit_all, write};
 use support::settings::click;
@@ -179,4 +179,34 @@ fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
     frame(cx);
     cx.update(|window, _| assert!(window.try_find(ids::NEW_SESSION_FORM).is_none()));
     assert!(desk.home.path().exists());
+}
+
+#[gpui_kit::test]
+fn removing_unused_worktrees_while_a_session_starts_leaves_its_worktree_alone(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let tidy = |cx: &mut VisualTestContext| {
+        desk.cockpit
+            .update(cx, |cockpit, cx| cockpit.tidy_worktrees(desk.project, cx));
+    };
+
+    assert!(desk.start("usta/racing", cx));
+    tidy(cx);
+    let (session, slot) = desk.started(None, cx);
+    frame(cx);
+    assert!(slot.is_dir());
+    assert_eq!(branch_of(&slot), "usta/racing");
+
+    tidy(cx);
+    frame(cx);
+    assert!(slot.is_dir());
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.worktrees(desk.project).unwrap();
+        assert_eq!(
+            known.slots[0].slot.holder.as_deref(),
+            Some(session.to_string().as_str())
+        );
+    });
 }

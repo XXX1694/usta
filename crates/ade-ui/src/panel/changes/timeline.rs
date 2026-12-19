@@ -93,7 +93,8 @@ fn file_section(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let viewed = panel.is_viewed(session, &file.path);
+    let content = crate::panel::content_mark((file.added, file.removed, file.lines.len()));
+    let viewed = panel.is_viewed(session, &file.path, content);
     let (directory, name) = split_path(&file.path);
     let path = file.path.clone();
     v_flex()
@@ -125,7 +126,7 @@ fn file_section(
                         .label("Viewed")
                         .checked(viewed)
                         .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                            this.set_viewed(session, path.clone(), *checked, cx);
+                            this.set_viewed(session, path.clone(), checked.then_some(content), cx);
                         })),
                 ),
         )

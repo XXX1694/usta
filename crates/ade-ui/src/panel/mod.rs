@@ -4,7 +4,8 @@ mod preview;
 mod runtime;
 mod terminal;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use ade_core::{SessionId, Surface};
@@ -20,7 +21,7 @@ use crate::widgets::quiet;
 
 pub struct Panel {
     cockpit: Entity<Cockpit>,
-    viewed: HashSet<(SessionId, String)>,
+    viewed: HashMap<(SessionId, String), u64>,
     outputs: Outputs,
     watched: Option<(EntityId, Subscription)>,
     review: changes::ReviewState,
@@ -37,13 +38,13 @@ impl Panel {
         let docks = cx.observe(&terminals, |_, _, cx| cx.notify());
         let removals = cx.subscribe(&cockpit, |this: &mut Self, _, change: &Change, _| {
             if let Change::SessionRemoved(removed) = *change {
-                this.viewed.retain(|(session, _)| *session != removed);
+                this.viewed.retain(|(session, _), _| *session != removed);
                 this.review.forget(removed);
             }
         });
         Self {
             cockpit,
-            viewed: HashSet::new(),
+            viewed: HashMap::new(),
             outputs: Outputs::default(),
             watched: None,
             review: changes::ReviewState::new(window, cx),
@@ -66,24 +67,33 @@ impl Panel {
         }
     }
 
-    pub fn is_viewed(&self, session: SessionId, path: &str) -> bool {
-        self.viewed.contains(&(session, path.to_owned()))
+    pub fn has_viewed(&self, session: SessionId, path: &str) -> bool {
+        self.viewed.contains_key(&(session, path.to_owned()))
+    }
+
+    pub fn is_viewed(&self, session: SessionId, path: &str, content: u64) -> bool {
+        self.viewed.get(&(session, path.to_owned())) == Some(&content)
     }
 
     fn set_viewed(
         &mut self,
         session: SessionId,
         path: String,
-        viewed: bool,
+        content: Option<u64>,
         cx: &mut Context<Self>,
     ) {
-        if viewed {
-            self.viewed.insert((session, path));
-        } else {
-            self.viewed.remove(&(session, path));
-        }
+        match content {
+            Some(content) => self.viewed.insert((session, path), content),
+            None => self.viewed.remove(&(session, path)),
+        };
         cx.notify();
     }
+}
+
+fn content_mark(content: impl Hash) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    content.hash(&mut hasher);
+    hasher.finish()
 }
 
 impl Render for Panel {

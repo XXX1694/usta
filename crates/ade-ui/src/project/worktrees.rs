@@ -27,8 +27,9 @@ fn state_of(row: &SlotRow) -> String {
         (true, _) => "uncommitted changes".to_owned(),
         (false, 0) => "nothing to merge".to_owned(),
         (false, ahead) => format!(
-            "{} to merge",
-            counted(usize::try_from(ahead).unwrap_or(usize::MAX), "commit")
+            "{} to merge{}",
+            counted(usize::try_from(ahead).unwrap_or(usize::MAX), "commit"),
+            if row.slot.published { ", pushed" } else { "" }
         ),
     }
 }

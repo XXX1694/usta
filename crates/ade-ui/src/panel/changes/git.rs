@@ -18,6 +18,8 @@ const CLEAN: &str = "No uncommitted changes.";
 const NO_REMOTE_BRANCH: &str = "Switch to a branch of your own to open a pull request";
 const ON_BASE: &str = "This is the base branch: a pull request needs a branch of its own";
 const PUSHES: &str = "Push this branch and open a pull request";
+const NO_ORIGIN: &str = "This repository has no remote named origin to push to";
+const NO_BASE: &str = "The base branch of this repository is not known";
 
 pub(super) fn review(
     panel: &Panel,
@@ -167,10 +169,12 @@ fn footer(
     let branch = view.snapshot.branch.clone();
     let pr_hint = match &branch {
         None => NO_REMOTE_BRANCH,
+        Some(_) if !view.remote => NO_ORIGIN,
+        Some(_) if view.base.is_none() => NO_BASE,
         Some(_) if view.on_base() => ON_BASE,
         Some(_) => PUSHES,
     };
-    let can_open = branch.is_some() && !view.on_base() && !busy;
+    let can_open = pr_hint == PUSHES && !busy;
     let merging = panel.cockpit.read(cx).can_merge_slot(id);
     let base = view.base.clone().unwrap_or_default();
     let merge_title = format!("Merge {} into {base}?", view.branch_label());

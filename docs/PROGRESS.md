@@ -10,7 +10,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | 1 Walking skeleton and cockpit shell | Done | `fa8b8b0`, `f7dc2d8`, `a49a08e` | `ade-core` (55 tests) and `ade-ui` in the Paradev-style layout (28 tests). Reviewed by `phase-reviewer`: every criterion met, its three required fixes and five of the optional ones are in `a49a08e`. |
 | 2 Session terminals | Done | `058e439`, `c15a77e`, `fc4f0a0`, `dd8aad9`, `e04311b` + review fixes | `ade-terminal` (PTY, grid model, input encoding, 38 tests), `ade-project` (stack detection, 8 tests), project order and removal in `ade-core`, and in `ade-ui` the terminal view, session terminal tabs, Add project, New session and the SQLite store behind the window. Reviewed by `phase-reviewer`: pass with one required fix (an ended session with a running terminal was evicted), fixed with five of the optional ones. `htop` is not installed, see Needs the user 6. |
 | 3 Claude Code bridge and live chat view | Partial | `428dd9e`, `d77cf17`, `a679323` + review fixes | `ade-bridge` (hook endpoint, installer, status line, transcript tail, engine; 35 tests) and in `ade-ui` the live chat, composer into the PTY, mode picker, permission and question cards answered through hooks, Resume, notifications, quit warning with a store flush, history from the store, resync after a lag. Checked live against the real `claude` 2.1.353 (see Phase 3 state). Partial for one reason: Codex chat mode through ACP is not built, see Needs the user 5. |
-| 4 Git and worktree pool | In progress | `fbdd9f4` | The library is built: `ade-git` (status and Git Pulse numbers, diffs by file and hunk, stage, commit, hunk revert with a backup patch, file discard, watcher, push and compare link, the worktree slot pool with seeding, recycle, merge, GC and disk usage; 74 tests on temporary repositories). The window does not use it yet: the Changes panel on git, slots in New session and the Worktrees settings are next. |
+| 4 Git and worktree pool | Done | `fbdd9f4`, `8a43927` + review fixes | `ade-git` (status and Git Pulse numbers, diffs by file and hunk, stage, commit, hunk revert with a backup patch, file discard, watcher, push and compare link, the worktree pool with seeding, recycle, merge, GC and disk usage; 83 tests on temporary repositories) and in `ade-ui` the Changes panel on git (unified and side by side, `Viewed`, Stage, Commit, Revert, Open PR, comments on a line into the composer), worktrees in New session, Merge, Resume in a worktree and the Worktrees tab of Project settings. Reviewed by `phase-reviewer`: seven required findings, all fixed with three of the optional ones. Looked at under the offscreen driver on a throwaway repository (see Phase 4 state). |
 | 5 Project profiles, agent kit and gates | Done | `8363b4b`, `c8618b3` + review fixes | `ade-project` (config, approved checks and run commands, check runner, agent kit, prompt importer, suggestions per stack), the Stop hook in `ade-bridge`, and in `ade-ui` Project settings (Run, Checks, Agents and skills), Run / Setup, the Runtime tab and the web preview. Reviewed by `phase-reviewer`: six required findings, all fixed with nine of the optional ones. Seen live with the real `claude` 2.1.353 (see Phase 5 state). |
 | 6 MCP server and devices | Not started | | AXe and scrcpy are missing (Needs the user), so parts will be Partial. |
 | 7 Polish and dogfooding | Not started | | |
@@ -19,7 +19,7 @@ Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-Phases 3 and 5 are built, reviewed and checked live (Phase 3 is `Partial` only for Codex chat mode). Now the window side of Phase 4: the Changes panel on `ade-git`, worktree slots in New session, the Worktrees settings.
+Phases 1 to 5 are built and reviewed (Phase 3 is `Partial` only for Codex chat mode). Now Phase 6: `ade-mcp` (the MCP server Claude Code talks to, the screenshot gatekeeper) and `ade-devices` (web through headless Chrome, Android through `adb`, iOS through `simctl`).
 
 How to run: `cargo run -p ade-ui` opens the real store in `~/Library/Application Support/Usta/usta.db`; `--demo` plays the scripted feed with no store; `--data <file>` uses another store; folders given as arguments are added as projects; `--smoke` never opens the user's store.
 
@@ -39,6 +39,8 @@ Working notes for whoever resumes:
 - UI tests that need an agent use `support::use_fake_agent`: a shell script in the place of the login shell that records its arguments and `USTA_SESSION` to files and then echoes its input with `cat -v` in raw mode, so `^M` and `^[[Z` are visible on the screen.
 - Verified Claude Code facts (hook payloads, decisions, modes, transcript lines) are in `.ade/docs/claude-code-notes.md`.
 - A global `cx.on_action` handler runs while the window that got the key is being updated, so it cannot update that window through its handle; wrap the work in `cx.defer` (`crates/ade-ui/src/shortcuts.rs`).
+- Stale build output of `ade-ui` grows fast (22 GiB after a day of rebuilding with and without `--features driver`); `cargo clean -p ade-ui` gives it back and costs one rebuild of that crate.
+- Worktree tests use `support/yard.rs` (a repository, a data folder and a pool under a temporary folder); the pool never touches `~/.ade` in tests.
 
 ## Phase 1 state
 
@@ -52,7 +54,7 @@ Working notes for whoever resumes:
 Placeholders the roadmap allows in Phase 1, each visible in the UI as a disabled control with a tooltip or one quiet sentence:
 
 - Composer send and attach, and `New session`: disabled until the session PTY exists (Phases 2 and 3). The permission-mode picker works against the demo.
-- `Commit`, `Open PR`, `Merge slot`: disabled until `ade-git` (Phase 4). `Changes` is built from the session's file-edit events until then.
+- `Commit`, `Open PR`, `Merge slot`: disabled until `ade-git` (Phase 4, since built). `Changes` was built from the session's file-edit events until then; a folder without git still shows that list.
 - `Preview` surfaces and `Terminal`: one sentence each until Phases 2 and 6.
 - Data is the scripted demo feed; the SQLite store is tested in `ade-core` and gets wired to the UI with real sessions in Phase 3. Pins live in memory.
 
@@ -71,6 +73,17 @@ Placeholders the roadmap allows in Phase 1, each visible in the UI as a disabled
 | Quit warning and store flush | Met, seen live | `cmd-q` with a running terminal opened `Quit Usta?`; the first live try quit without asking, which is how the shortcut bug in Decisions was found. Flush: `ade-core/tests/bus.rs`. |
 
 What the live check cost: two short prompts and one resume on the user's plan, on top of the two probe sessions and one resume / `/clear` run used earlier to record the payloads. The temporary `.claude/settings.local.json` in this repository and the file the agent was asked to create (`target/usta-e2e.txt`) were removed afterwards.
+
+## Phase 4 state
+
+| Criterion | State | Evidence |
+| - | - | - |
+| An agent edit appears in the diff live | Met, seen in the app | 2026-12-20, a throwaway repository under the offscreen driver with a temporary store: files edited from outside appeared in `Changes` with the counts in the header, the sidebar row and the tab (`+6 -1`, `2 files`). Tests: `ade-git/tests/watch.rs`, `ade-ui/tests/changes.rs::an_edit_made_by_someone_else_shows_up_and_one_hunk_is_taken_back`, `ade-bridge/tests/git.rs` (a turn that changed files ends `Ready for review`). Not seen with the real `claude`: the edit path is the same file watcher. |
+| A hunk can be reverted | Met, seen in the app | `Revert` on one of two hunks took only that hunk back and the panel said where the old text is kept (`.git/usta/reverted/<time>.patch`). Tests: `ade-git/tests/revert.rs`, `revert_staged.rs` (a staged hunk leaves the index too, a hunk staged in another form is refused), `changes.rs::undoing_the_only_hunk_of_a_new_file_asks_before_the_file_goes`. |
+| A comment lands in the agent's input | Met, seen in the app | A click on a diff line opened the comment field; Enter put `@src/rates.rs:7 why round here and not in the view` into the composer and sent nothing. Test: `changes.rs::a_comment_on_a_line_lands_in_the_message_box_and_is_not_sent`. |
+| Slots recycle without losing caches | Met, seen in the app | New session with `New worktree` started a shell session in `worktree 2` on `usta/readme`; a commit made there showed `Ready to merge`, `Merge` refused while the main folder had uncommitted changes and said so, and merged once it was clean. Tests: `ade-git/tests/pool.rs`, `pool_lifecycle.rs`, `pool_holders.rs` (an ignored cache file survives the recycle; the branch stays), `ade-ui/tests/worktrees.rs`, `worktree_resume.rs`. |
+| Stage, Commit, Open PR | Met; Open PR in tests only | Commit was seen in the app (`Committed as <hash>`). `Open PR` pushes to a remote, so it was never clicked in a visual check: `ade-git/tests/remote.rs` pushes to a local bare repository and builds the compare link. |
+| Disk usage, GC, limit | Met | The Worktrees tab lists each worktree with its branch, holder, state and size, `Keep up to N` (1 to 4) and `Remove unused`: `ade-ui/tests/worktrees_tab.rs`, seen in the app. |
 
 ## Phase 5 state
 
@@ -151,6 +164,13 @@ What the live checks cost: one short prompt in the gate run and one one-word pro
 - 2026-12-20. **Agent kit.** Agents are `.claude/agents/<name>.md`, skills `.claude/skills/<name>/SKILL.md`; the personal library is `<data folder>/library` and starts with `planner`, `implementer`, `reviewer`. New names take lowercase letters, digits and dashes; existing files with other names stay readable. Renaming a skill renames its folder, so its other files stay. The importer makes unique names against the project's skills, lets the user edit name and description, turns Cyrillic file names into Latin and drops front matter keys other than `name` and `description`, so an imported prompt cannot bring `allowed-tools` with it.
 - 2026-12-20. **Phase 5 review (fresh-context reviewer on `8363b4b` and `c8618b3`): six required findings, all fixed.** (1) Checks never ran when Usta had a controlling terminal (`setsid`, test under `script`). (2) Renaming a skill deleted its other files. (3) The importer overwrote project skills of the same name. (4) The setup command had no button. (5) A check could be approved without its full text being visible, and could hide a second line. (6) This file. From its optional list: the same approval for run commands, unknown front matter dropped on import, leftover processes of a check killed, `Checks failed` no longer stays after the approval is dropped, approved-but-removed checks listed, the editor keeps the listed file name, the name rule matches its hint, YAML keywords quoted, Cyrillic slugs, an honest label when the library copy is replaced.
 
+- 2026-12-20. **Phase 4: where the worktree numbers live.** Disk usage, the holder and the state of each worktree are in the Worktrees tab of Project settings, not in the left rail as `docs/VISION.md` C words it: the rail stays one line per session, and a number per slot there would be the only figure in it that is not about a session. A session in a worktree shows `worktree N` after its branch in the header.
+- 2026-12-20. **Phase 4: what keeps a recycled worktree warm.** The stable folder (`~/.ade/worktrees/<project hash>/slot-N`, or `worktrees/` next to the store when `--data` is given), a recycle that never removes ignored files, and seeding the folders named in the project's config from the main folder with `cp -c -R` (APFS copy on write) are the cache mechanism. The shared cache variables (`PUB_CACHE`, `GRADLE_USER_HOME`) are set to the value Usta itself was started with, else to the tool's own default under the home folder, so they add nothing a tool would not do by itself; they only pin the location for every slot. `CARGO_TARGET_DIR` and Xcode DerivedData are deliberately not shared: two agents building at once would wait on each other's lock and rebuild each other's artefacts, and DerivedData is already keyed by path. Disk usage is `du` of the folder, so it overstates a freshly cloned slot whose blocks are still shared.
+- 2026-12-20. **Phase 4: a comment is text for the user to send.** `Send to agent` writes `@<path>:<line> <comment>` on its own line into the composer and focuses it; nothing is typed into the terminal. The `@path` form is the one Claude Code resolves as a file mention. A path with a space breaks the mention (Known issues).
+- 2026-12-20. **Phase 4: nothing is thrown away without a copy.** Reverting a hunk and recycling a slot first write a patch of what goes into `.git/usta/reverted/` of that repository (ignored by git by its place); discarding a whole new file asks first. These patches are never cleaned up by Usta.
+- 2026-12-20. **Phase 4: who holds a worktree.** A lease file in the pool names the session. Usta lets a lease go only for a session that is gone and only when the worktree holds nothing unsaved: no uncommitted change and no commit that is neither merged nor pushed. The list of live sessions carries the time it was taken, and a lease younger than that list is never released or collected, so a session that is still starting cannot lose its folder to `Remove unused`.
+- 2026-12-20. **Phase 4 review.** Verdict: needs fixes, seven required. Fixed: a reverted hunk also leaves the index when it was staged, and a hunk staged in another form is refused with the reason; the lease race above (in the library and in the window, with tests that fail without the fix); `Viewed` is remembered with a fingerprint of the file's diff and opens again when the file changes; a worktree whose commits were pushed (`Open PR`) counts as saved and is recycled; Resume asks the pool where the session's worktree stands and says `Another session works in this worktree now` or `This session's worktree was removed` when it cannot return; this document. Optional ones done: `Revert` on a new or deleted file asks before the file goes; `Open PR` is disabled with the reason when there is no `origin` or no known base branch; a push gives up after two minutes. Left as known issues: the rest of the list.
+
 ## Needs the user
 
 Each entry: what is blocked, why, the exact command or action that unblocks it.
@@ -174,7 +194,6 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - Option always acts as Meta in a terminal, so characters that need Option on some keyboard layouts cannot be typed there. A setting belongs to Phase 7.
 - A drag that leaves the terminal stops selecting at its edge.
 - Nothing in the store forbids two projects with one root; the window refuses the second one, which is the only writer today.
-- New session shows where it will run as one line (`Runs in <root>`); choosing a worktree slot arrives with Phase 4.
 - A hook install made before Phase 5 has no `Stop` question. Usta rewrites an outdated install by itself the next time it looks at the project's hooks; until then that project's checks do not run.
 - `Stop` in the Preview header closes the Run tab together with its output.
 - Runtime reads requests from the visible screen of the Run terminal only, in the common `METHOD /path status` forms; there is no proxy.
@@ -186,10 +205,15 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - A subagent's own tool calls appear as rows of the main timeline. Tasks of the checklist are matched by title, so two tasks with the same title show as one.
 - A failing shell command was never seen live: `PostToolUseFailure` is handled from the field names found in the binary, and the row shows exit code 1 because the payload carries none.
 - Until the first prompt of a session no hook payload carries the permission mode, so the picker shows the mode the session was started with.
-- A file the agent changes through a shell command is not counted as an edit, so such a turn ends `Idle`, not `Ready for review`. Phase 4 reads the real git status.
+- In a folder without git, a file the agent changes through a shell command is not counted as an edit, so such a turn ends `Idle`, not `Ready for review`. In a repository the status comes from git.
 - A second tab with the `Claude Code` preset in the same session carries the same `USTA_SESSION`, so both agents write into one timeline.
 - A question with several selectable answers is not answered from the card; `Answer in terminal` hands it to Claude Code's own dialog.
 - Right after `Resume` the terminal shows the restored conversation laid out for 80 columns for a moment, until Claude Code redraws it for the real width.
 - An ended session leaves the sidebar and is reached from Home (`Resume`, or the project row once it is running again); only the most recent ended session of a project is kept in the window.
 - `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
-
+- `Commit` and `Stage` take the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
+- A commit has no time limit (a hook that waits for input would hang it); a push gives up after two minutes.
+- A file watch that fails to start is logged only; the panel then refreshes on session events and on `Refresh`.
+- A comment on a file whose path has a space is written as `@path with space:line`, which Claude Code does not resolve as a file mention.
+- Ids of diff lines use the line's place inside its hunk, so a click that lands while the diff is being replaced can hit the neighbouring line.
+- Patches kept in `.git/usta/reverted/` are never removed by Usta.

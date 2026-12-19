@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use crate::error::GitError;
-use crate::lease::{self, Lease};
+use crate::lease::{self, Holders, Lease};
 use crate::pool::Pool;
 use crate::repo;
 use crate::run::Git;
@@ -21,7 +21,7 @@ enum Verdict {
 }
 
 impl Pool {
-    pub fn collect(&self, in_use: &[String], older_than: Duration) -> Result<Collected, GitError> {
+    pub fn collect(&self, holders: &Holders, older_than: Duration) -> Result<Collected, GitError> {
         let _guard = self.lock()?;
         let main = Git::at(&self.repo);
         main.run(&["worktree", "prune"])?;
@@ -32,9 +32,7 @@ impl Pool {
                 continue;
             };
             let lease = lease::read(&self.lease_path(index))?;
-            let held = lease
-                .as_ref()
-                .is_some_and(|lease| in_use.contains(&lease.holder));
+            let held = lease.as_ref().is_some_and(|lease| holders.keeps(lease));
             if held || age(&path, lease.as_ref())? < older_than {
                 continue;
             }
@@ -65,7 +63,7 @@ impl Pool {
         };
         let dirty = !snapshot::statuses(&repo)?.is_empty();
         let unmerged = match base {
-            Some(base) => snapshot::ahead(&repo, base)? > 0,
+            Some(base) => snapshot::ahead(&repo, base)? > 0 && !snapshot::published(&repo)?,
             None => false,
         };
         Ok(if dirty || unmerged {

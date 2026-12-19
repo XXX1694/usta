@@ -5,11 +5,15 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
-use crate::cockpit::{Cockpit, Link};
+use crate::cockpit::{Cockpit, Link, Standing};
 use crate::ids;
 
 const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
 const NOTHING_LEFT: &str = "This session left no messages.";
+const WORKTREE_TAKEN: &str =
+    "Another session works in this worktree now. This one can be resumed when that one is done.";
+const WORKTREE_GONE: &str =
+    "This session's worktree was removed. Its branch is still in the repository.";
 const NO_HOOKS: &str =
     "Claude Code hooks are not installed in this project, so nothing shows here.";
 const BROKEN_SETTINGS: &str =
@@ -37,7 +41,11 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (&'static str, O
         return match cockpit.can_resume(session.id, cx) {
             true => (RESUMABLE, Some(Action::Resume)),
             false if session.is_active() => (IN_TERMINAL, Some(Action::Terminal)),
-            false => (NOTHING_LEFT, None),
+            false => match cockpit.slot_standing(session) {
+                Some(Standing::Taken) => (WORKTREE_TAKEN, None),
+                Some(Standing::Gone) => (WORKTREE_GONE, None),
+                _ => (NOTHING_LEFT, None),
+            },
         };
     }
     if session.agent != AgentKind::Claude {

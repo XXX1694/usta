@@ -1,3 +1,4 @@
+mod merging;
 mod work;
 
 use std::collections::{HashMap, HashSet};
@@ -5,12 +6,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{AgentKind, BusEvent, PermissionMode, ProjectId, SessionId, TaskSession};
-use ade_git::{GitError, Slot};
+use ade_git::{GitError, Holders, Slot};
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use self::work::Yard;
 use super::Cockpit;
-use super::review::GitNote;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotRow {
@@ -31,7 +31,17 @@ pub(super) struct Slots {
     known: HashMap<ProjectId, Arc<Worktrees>>,
     reading: HashSet<ProjectId>,
     preparing: Option<ProjectId>,
+    arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    Own,
+    Free,
+    Elsewhere,
+    Taken,
+    Gone,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,16 +82,45 @@ impl Cockpit {
         })
     }
 
-    fn holders(&self, cx: &App) -> Vec<String> {
+    fn holders(&self, cx: &App) -> Holders {
         let busy = self.terminals.read(cx).busy_sessions(cx);
-        self.state
+        let in_use = self
+            .state
             .sessions()
             .iter()
             .filter(|session| session.is_active())
             .map(|session| session.id)
             .chain(busy)
+            .chain(self.slots.arriving.iter().copied())
             .map(|id| id.to_string())
-            .collect()
+            .collect();
+        Holders::now(in_use)
+    }
+
+    pub fn slot_standing(&self, session: &TaskSession) -> Option<Standing> {
+        let index = session.slot?;
+        let known = self.worktrees(session.project_id?)?;
+        let Some(row) = known.slots.iter().find(|row| row.slot.index == index) else {
+            return Some(Standing::Gone);
+        };
+        let own = session.id.to_string();
+        Some(match row.slot.holder.as_deref() {
+            Some(holder) if holder == own => Standing::Own,
+            Some(_) => Standing::Taken,
+            None if row.slot.branch == session.branch => Standing::Free,
+            None => Standing::Elsewhere,
+        })
+    }
+
+    pub(super) fn review_its_worktree(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let project = self
+            .state
+            .session(session)
+            .filter(|session| session.slot.is_some())
+            .and_then(|session| session.project_id);
+        if let Some(project) = project {
+            self.review_worktrees(project, false, cx);
+        }
     }
 
     pub fn review_worktrees(&mut self, project: ProjectId, measure: bool, cx: &mut Context<Self>) {
@@ -127,6 +166,7 @@ impl Cockpit {
         self.slots.preparing = Some(wanted.project);
         self.slots.problems.remove(&wanted.project);
         let session = SessionId::new();
+        self.slots.arriving.insert(session);
         let holder = session.to_string();
         let branch = wanted.branch.trim().to_owned();
         let in_use = self.holders(cx);
@@ -158,6 +198,7 @@ impl Cockpit {
         let slot = match slot {
             Ok(slot) => slot,
             Err(error) => {
+                self.slots.arriving.remove(&id);
                 self.slots
                     .problems
                     .insert(wanted.project, work::explain(&error));
@@ -166,6 +207,7 @@ impl Cockpit {
             }
         };
         if self.state.project(wanted.project).is_none() {
+            self.slots.arriving.remove(&id);
             cx.notify();
             return;
         }
@@ -177,6 +219,7 @@ impl Cockpit {
             .with_slot(slot.index);
         session.branch = slot.branch;
         self.launch(session, window, cx);
+        self.slots.arriving.remove(&id);
         if wanted.setup {
             self.run_setup(id, window, cx);
         }
@@ -204,6 +247,7 @@ impl Cockpit {
             return false;
         }
         self.slots.preparing = Some(project);
+        self.slots.arriving.insert(id);
         let holder = id.to_string();
         let hooks = self.hooks.clone();
         let job = cx.background_spawn(async move {
@@ -219,6 +263,7 @@ impl Cockpit {
                     }
                     Err(error) => this.say_slot_is_gone(id, &error, cx),
                 }
+                this.slots.arriving.remove(&id);
                 this.review_worktrees(project, false, cx);
             })
             .ok();
@@ -239,86 +284,6 @@ impl Cockpit {
         session.activity = Some(format!("Not resumed: {}", work::explain(error)));
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-    }
-
-    pub fn can_merge_slot(&self, session: SessionId) -> bool {
-        self.state.session(session).is_some_and(|session| {
-            session.slot.is_some()
-                && self
-                    .git_of(session)
-                    .is_some_and(|view| view.review() == super::Review::ReadyToMerge)
-        })
-    }
-
-    pub fn merge_slot(&mut self, session: SessionId, cx: &mut Context<Self>) -> bool {
-        let Some(known) = self.state.session(session) else {
-            return false;
-        };
-        let (Some(project), Some(index)) = (known.project_id, known.slot) else {
-            return false;
-        };
-        let slot_root = known.project_root.clone();
-        self.merge_at(project, index, slot_root, false, cx)
-    }
-
-    pub fn merge_worktree(
-        &mut self,
-        project: ProjectId,
-        index: u8,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let listed = self.worktrees(project).and_then(|known| {
-            known
-                .slots
-                .iter()
-                .find(|row| row.slot.index == index)
-                .map(|row| row.slot.path.clone())
-        });
-        match listed {
-            Some(slot_root) => self.merge_at(project, index, slot_root, true, cx),
-            None => false,
-        }
-    }
-
-    fn merge_at(
-        &mut self,
-        project: ProjectId,
-        index: u8,
-        slot_root: PathBuf,
-        from_the_list: bool,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(yard) = self.yard(project) else {
-            return false;
-        };
-        if !self.begin_review(&slot_root) {
-            return false;
-        }
-        let main_root = yard.root.clone();
-        let job = cx.background_spawn(async move { work::merge(&yard, index) });
-        cx.spawn(async move |this, cx| {
-            let merged = job.await;
-            this.update(cx, |this, cx| {
-                let note = merged.unwrap_or_else(|error| GitNote {
-                    text: work::explain(&error),
-                    failed: true,
-                });
-                if from_the_list && note.failed {
-                    this.slots.problems.insert(project, note.text.clone());
-                } else if from_the_list {
-                    this.slots.problems.remove(&project);
-                }
-                this.finish_review(&slot_root, Some(note));
-                this.refresh_git(&slot_root, cx);
-                this.refresh_git(&main_root, cx);
-                this.review_worktrees(project, from_the_list, cx);
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-        cx.notify();
-        true
     }
 
     pub fn tidy_worktrees(&mut self, project: ProjectId, cx: &mut Context<Self>) {

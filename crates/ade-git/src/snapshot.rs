@@ -132,6 +132,23 @@ pub(crate) fn ahead_between(
     Ok(count(repo.ahead_behind_counts(tip, base)?.ahead))
 }
 
+pub(crate) fn published(repo: &gix::Repository) -> Result<bool, GitError> {
+    let Some(tip) = repo.head()?.id() else {
+        return Ok(false);
+    };
+    let tip = tip.detach();
+    let names = [repo::branch(repo)?, default_branch_in(repo)?];
+    for name in names.into_iter().flatten() {
+        let remote = format!("refs/remotes/origin/{name}");
+        if repo.try_find_reference(remote.as_str())?.is_some()
+            && ahead_between(repo, tip, &remote)? == 0
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) fn statuses(repo: &gix::Repository) -> Result<Vec<FileStatus>, GitError> {
     let platform = repo
         .status(gix::progress::Discard)?

@@ -28,7 +28,7 @@ pub use link::{Link, SendBlock};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::ProjectSetup;
-pub use slots::{SlotRow, SlotStart, Worktrees};
+pub use slots::{SlotRow, SlotStart, Standing, Worktrees};
 pub use state::{Change, CockpitState, is_pending};
 
 use crate::bridge;
@@ -274,6 +274,7 @@ impl Cockpit {
         self.view = CenterView::Session;
         self.load_history(id, cx);
         self.follow_git(&[], cx);
+        self.review_its_worktree(id, cx);
         cx.notify();
     }
 

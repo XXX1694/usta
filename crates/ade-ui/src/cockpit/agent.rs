@@ -110,7 +110,7 @@ impl Cockpit {
         self.state.session(id).is_some_and(|session| {
             session.agent == AgentKind::Claude
                 && session.agent_session.is_some()
-                && !self.left_its_worktree(session)
+                && self.can_return_to_its_worktree(session)
         }) && self.terminals.read(cx).running_agent(id, cx).is_none()
     }
 

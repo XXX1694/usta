@@ -13,7 +13,7 @@ pub enum LineKind {
     Added,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DiffLine {
     pub kind: LineKind,
     pub old_line: Option<u32>,
@@ -22,7 +22,7 @@ pub struct DiffLine {
     pub missing_newline: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Hunk {
     pub old_start: u32,
     pub old_len: u32,

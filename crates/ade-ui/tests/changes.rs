@@ -331,3 +331,46 @@ fn a_folder_without_git_keeps_the_plain_list_of_edits(cx: &mut TestAppContext) {
         assert!(window.try_find(ids::CHANGES_MESSAGE).is_none());
     });
 }
+
+#[gpui_kit::test]
+fn a_file_marked_viewed_opens_again_when_it_changes(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let view = desk.edit(cx);
+    let first = view.files[0].hunks[0].old_start;
+    cx.update(|window, _| assert!(window.find(ids::hunk_revert(FILE, first)).visible()));
+
+    click(ids::viewed(FILE), cx);
+    cx.update(|window, _| assert!(window.try_find(ids::hunk_revert(FILE, first)).is_none()));
+
+    let again = desk.repo.read(FILE).replace("line 14\n", "line fourteen\n");
+    desk.repo.write(FILE, &again);
+    desk.wait_for(cx, "the later edit to show", |view| {
+        view.files.first().is_some_and(|file| file.hunks.len() == 3)
+    });
+    frame(cx);
+    cx.update(|window, _| assert!(window.find(ids::hunk_revert(FILE, first)).visible()));
+}
+
+#[gpui_kit::test]
+fn undoing_the_only_hunk_of_a_new_file_asks_before_the_file_goes(cx: &mut TestAppContext) {
+    const FRESH: &str = "src/fresh.txt";
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.repo.write(FRESH, "one\ntwo\n");
+    let view = desk.wait_for(cx, "the new file to show", |view| {
+        view.files.iter().any(|file| file.path == FRESH)
+    });
+    let fresh = view.files.iter().find(|file| file.path == FRESH).unwrap();
+
+    click(ids::hunk_revert(FRESH, fresh.hunks[0].old_start), cx);
+    frame(cx);
+    assert_eq!(desk.repo.read(FRESH), "one\ntwo\n");
+
+    cx.update(|window, cx| window.press("enter", cx));
+    wait_until(cx, "the file to be discarded", |cx| {
+        frame(cx);
+        !desk.repo.root.join(FRESH).exists()
+    });
+    assert!(note(&desk, cx).starts_with("Undone"), "{}", note(&desk, cx));
+}
