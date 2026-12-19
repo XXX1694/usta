@@ -192,7 +192,7 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
         let session = cockpit.selected_session().expect("the new session is open");
         assert_eq!(session.project_id, Some(project));
         assert_eq!(session.agent, AgentKind::Shell);
-        assert_eq!(session.permission_mode, PermissionMode::Plan);
+        assert_eq!(session.permission_mode, PermissionMode::Default);
         assert_eq!(session.project_root, folder.path());
         assert_eq!(cockpit.view(), CenterView::Session);
         assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);

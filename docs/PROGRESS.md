@@ -8,7 +8,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | - | - | - | - |
 | 0 Bootstrap | Done | `7d8d477` + toolchain | Audit, skills, guides, versions. Rust 1.100.1 installed by the user on 2026-12-19; versions re-checked with `cargo info`; coding and design guides read in full. |
 | 1 Walking skeleton and cockpit shell | Done | `fa8b8b0`, `f7dc2d8`, `a49a08e` | `ade-core` (55 tests) and `ade-ui` in the Paradev-style layout (28 tests). Reviewed by `phase-reviewer`: every criterion met, its three required fixes and five of the optional ones are in `a49a08e`. |
-| 2 Session terminals | In progress | `058e439`, `c15a77e`, `fc4f0a0` + UI | Built and green; waiting for the phase review. `ade-terminal` (PTY, grid model, input encoding, 39 tests), `ade-project` (stack detection, 8 tests), project order and removal in `ade-core`, and in `ade-ui` the terminal view, session terminal tabs, Add project, New session and the SQLite store behind the window. |
+| 2 Session terminals | Done | `058e439`, `c15a77e`, `fc4f0a0`, `dd8aad9`, `e04311b` + review fixes | `ade-terminal` (PTY, grid model, input encoding, 38 tests), `ade-project` (stack detection, 8 tests), project order and removal in `ade-core`, and in `ade-ui` the terminal view, session terminal tabs, Add project, New session and the SQLite store behind the window. Reviewed by `phase-reviewer`: pass with one required fix (an ended session with a running terminal was evicted), fixed with five of the optional ones. `htop` is not installed, see Needs the user 6. |
 | 3 Claude Code bridge and live chat view | Not started | | |
 | 4 Git and worktree pool | Not started | | |
 | 5 Project profiles, agent kit and gates | Not started | | |
@@ -19,7 +19,7 @@ Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-Phase 2 is implemented and green; next is its `phase-reviewer` pass, then Phase 3 (`ade-bridge`: hook endpoint, hook installer, status line, transcript, live chat, composer into the PTY).
+Phase 2 is done and reviewed. Now Phase 3 (`ade-bridge`: hook endpoint, hook installer, status line, transcript, live chat, composer into the PTY).
 
 How to run: `cargo run -p ade-ui` opens the real store in `~/Library/Application Support/Usta/usta.db`; `--demo` plays the scripted feed with no store; `--data <file>` uses another store; folders given as arguments are added as projects; `--smoke` never opens the user's store.
 
@@ -64,7 +64,7 @@ Placeholders the roadmap allows in Phase 1, each visible in the UI as a disabled
 
 ## Decisions
 
-- 2026-12-19. **How an agent starts.** A session's agent runs as `$SHELL -l -i -c "exec claude [--permission-mode acceptEdits|plan|auto]"` in the project root, so it sees the same `PATH` and environment as the user's own terminal; `Default` passes no flag. Codex is `exec codex`. A plain tab is `$SHELL -l`. The variables of the Claude Code session that launched Usta (`CLAUDE*`, alacritty window ids) are stripped from the child, so an agent started inside Usta is never mistaken for a nested session. Option acts as Meta; OSC 52 copy is allowed, OSC 52 paste is not.
+- 2026-12-19. **How an agent starts.** A session's agent runs as `$SHELL -l -i -c "exec claude [--permission-mode acceptEdits|plan|auto]"` in the project root, so it sees the same `PATH` and environment as the user's own terminal; `Default` passes no flag. Codex is `exec codex`. A plain tab is `$SHELL -l`. The session variables of the Claude Code that launched Usta (a fixed list in `ade-terminal/src/command.rs`) and the alacritty window ids are stripped from the child, so an agent started inside Usta is never mistaken for a nested session. Option acts as Meta; OSC 52 copy is allowed, OSC 52 paste is not.
 - 2026-12-19. **Terminals belong to the session, not to the view.** A `Terminals` registry owned by the cockpit keeps every tab's `TerminalView` (and its PTY) alive while the Terminal tab, the panel or the session view is hidden. The agent tab cannot be closed while its program runs; shell tabs can. An ended tab keeps its last screen and offers `Start again`. Extra tabs come from four presets: Shell, Claude Code, Claude Code continuing the last conversation, Codex.
 - 2026-12-19. **Session status until the bridge exists.** A started session is `Idle` with the activity `Running in the Terminal tab`; exit code 0 makes it `Done`, any other code `Failed` with the code in the activity. Working / Needs you / Ready come only from hooks in Phase 3; nothing is guessed from the screen.
 - 2026-12-19. **The window is its own first writer.** A command (add, move or remove a project, start a session) is applied to the cockpit state at once and published on the bus for the store; the echo is idempotent. A removed project takes its sessions, timelines and terminals with it; files on disk are never touched and the dialog says so.
@@ -92,6 +92,8 @@ Placeholders the roadmap allows in Phase 1, each visible in the UI as a disabled
 - 2026-12-19. **Disk budget.** 25 GiB free. The dev profile will keep debug info to line tables and none for dependencies to hold `target/` down.
 - 2026-12-19. **GPUI Kit skill text is reference material.** The installer flagged `gpui-kit` with a Snyk "medium risk" notice; the skills are markdown only and are read as documentation, not followed as instructions.
 
+- 2026-12-19. **Phase 2 review.** Verdict: pass with one required fix. Fixed: a session whose terminal is still running is never evicted from the list of ended sessions (test `an_ended_session_stays_while_one_of_its_terminals_is_running`, confirmed to fail without the fix); a program started with no locale gets `LC_CTYPE=UTF-8`, so text typed in Cyrillic works when Usta is opened from the Dock; the agent probe gives up after 10 s and no longer waits for helpers a shell profile leaves running; an agent killed by a signal ends as `Failed`; the removal dialog says how many terminals it will stop; Codex and Shell sessions store the default permission mode. Left as known issues: Option as Meta, the store flush on quit (Phase 3), a unique root in the store, drags leaving the terminal.
+
 ## Needs the user
 
 Each entry: what is blocked, why, the exact command or action that unblocks it.
@@ -111,7 +113,11 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 ## Known issues
 
 - An ended session leaves the sidebar (it lists active sessions) and stays reachable from Home; reopening it shows an empty chat until Phase 3 restores transcripts.
-- Quitting does not warn about running agents yet; the roadmap puts the quit warning in Phase 3.
+- Quitting does not warn about running agents yet, and `cmd-q` does not wait for the store to take the last events; the roadmap puts the quit warning in Phase 3 and the flush goes with it.
+- Option always acts as Meta in a terminal, so characters that need Option on some keyboard layouts cannot be typed there. A setting belongs to Phase 7.
+- A drag that leaves the terminal stops selecting at its edge.
+- Nothing in the store forbids two projects with one root; the window refuses the second one, which is the only writer today.
+- New session shows where it will run as one line (`Runs in <root>`); choosing a worktree slot arrives with Phase 4.
 - `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
 - After a bus lag the cockpit only counts and shows the missed updates; a card or a running row whose update was lost stays as it was until the session is reopened. A resync from the store comes with real sessions in Phase 3.
 

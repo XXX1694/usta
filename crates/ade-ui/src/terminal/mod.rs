@@ -171,7 +171,7 @@ impl TerminalView {
 
     pub fn screen_text(&self) -> Option<String> {
         match &self.link {
-            Link::Live(terminal) => Some(terminal.snapshot().text()),
+            Link::Live(terminal) => Some(terminal.screen_text()),
             _ => None,
         }
     }

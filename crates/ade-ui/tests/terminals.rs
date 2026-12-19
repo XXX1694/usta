@@ -2,7 +2,11 @@
 
 mod support;
 
-use ade_core::{AgentKind, AgentStatus, PermissionMode, Project, SessionId};
+use std::sync::Arc;
+
+use ade_core::{
+    AgentKind, AgentStatus, BusEvent, BusRecv, PermissionMode, Project, SessionId, TaskSession,
+};
 use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
 use ade_ui::ids;
 use ade_ui::terminals::Preset;
@@ -225,5 +229,65 @@ fn the_terminal_shortcut_hides_and_shows_the_session_terminal(cx: &mut TestAppCo
     cockpit.read_with(cx, |cockpit, _| {
         assert!(!cockpit.panel_collapsed());
         assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
+    });
+}
+
+#[gpui_kit::test]
+fn an_ended_session_stays_while_one_of_its_terminals_is_running(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_plain_shell(&shell, cx);
+    let cockpit = cockpit(&shell, cx);
+    let first = start_shell(&cockpit, folder.path(), cx);
+    let terminals = cockpit.read_with(cx, |cockpit, _| cockpit.terminals().clone());
+    let agent_tab = terminals.read_with(cx, |terminals, _| terminals.tabs(first)[0].id);
+    wait_until(cx, "the shell to start", |cx| {
+        status(&cockpit, first, cx).0 == AgentStatus::Idle
+    });
+    cx.update(|window, cx| {
+        window.input("exit", cx);
+        window.press("enter", cx);
+    });
+    wait_until(cx, "the session to end", |cx| {
+        status(&cockpit, first, cx).0 == AgentStatus::Done
+    });
+    let extra = cx.update(|window, cx| {
+        terminals.update(cx, |terminals, cx| {
+            terminals.open_preset(first, folder.path(), Preset::Shell, window, cx)
+        })
+    });
+    wait_until(cx, "the extra shell to start", |cx| {
+        terminals.read_with(cx, |terminals, cx| terminals.running_in(first, cx) == 1)
+    });
+    start_shell(&cockpit, folder.path(), cx);
+
+    let project = cockpit.read_with(cx, |cockpit, _| cockpit.state().projects()[0].id);
+    let end_another = |cx: &mut VisualTestContext| {
+        let mut ended = TaskSession::new("Finished earlier", "", folder.path());
+        ended.project_id = Some(project);
+        ended.agent_status = AgentStatus::Done;
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.receive(vec![BusRecv::Event(BusEvent::Session(Arc::new(ended)))], cx);
+        });
+    };
+    for _ in 0..12 {
+        end_another(cx);
+    }
+    cockpit.read_with(cx, |cockpit, cx| {
+        assert!(cockpit.state().session(first).is_some());
+        let terminals = cockpit.terminals().read(cx);
+        assert_eq!(terminals.tabs(first).len(), 2);
+        assert_eq!(terminals.running_in(first, cx), 1);
+        assert!(terminals.busy_sessions(cx).contains(&first));
+    });
+
+    terminals.update(cx, |terminals, cx| {
+        terminals.close(first, extra, cx);
+        terminals.close(first, agent_tab, cx);
+    });
+    end_another(cx);
+    cockpit.read_with(cx, |cockpit, cx| {
+        assert!(cockpit.state().session(first).is_none());
+        assert!(cockpit.terminals().read(cx).tabs(first).is_empty());
     });
 }

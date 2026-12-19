@@ -11,6 +11,14 @@ use crate::cockpit::Cockpit;
 const REMOVE_NOTE: &str =
     "Its sessions and their history leave Usta. The files on disk stay as they are.";
 
+fn removal_note(running: usize) -> String {
+    match running {
+        0 => REMOVE_NOTE.to_owned(),
+        1 => format!("One terminal is still running and will be stopped. {REMOVE_NOTE}"),
+        many => format!("{many} terminals are still running and will be stopped. {REMOVE_NOTE}"),
+    }
+}
+
 pub fn pick(
     cockpit: &Entity<Cockpit>,
     window: &mut Window,
@@ -66,21 +74,30 @@ pub fn confirm_removal(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let Some(name) = cockpit
-        .read(cx)
+    let view = cockpit.read(cx);
+    let Some(name) = view
         .state()
         .project(project)
         .map(|project| project.name.clone())
     else {
         return;
     };
+    let terminals = view.terminals().read(cx);
+    let running = view
+        .state()
+        .sessions()
+        .iter()
+        .filter(|session| session.project_id == Some(project))
+        .map(|session| terminals.running_in(session.id, cx))
+        .sum::<usize>();
+    let note = removal_note(running);
     let cockpit = cockpit.clone();
     window.open_alert_dialog(cx, move |alert, _, _| {
         let cockpit = cockpit.clone();
         alert
             .confirm()
             .title(format!("Remove {name} from Usta?"))
-            .description(REMOVE_NOTE)
+            .description(note.clone())
             .ok_text("Remove")
             .ok_variant(ButtonVariant::Danger)
             .on_ok(move |_, _, cx| {

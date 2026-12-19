@@ -12,6 +12,7 @@ use crate::terminals::{Terminals, TerminalsEvent};
 const NEW_SESSION_TITLE: &str = "New session";
 const IN_TERMINAL: &str = "Running in the Terminal tab";
 const EXITED: &str = "The agent exited";
+const STOPPED: &str = "The agent was stopped by a signal";
 const NOT_STARTED: &str = "The agent did not start";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -170,8 +171,9 @@ impl Cockpit {
             }
             TerminalsEvent::AgentExited { session, code } => {
                 let (status, note) = match code {
-                    Some(0) | None => (AgentStatus::Done, EXITED.to_owned()),
+                    Some(0) => (AgentStatus::Done, EXITED.to_owned()),
                     Some(code) => (AgentStatus::Failed, format!("{EXITED} with code {code}")),
+                    None => (AgentStatus::Failed, STOPPED.to_owned()),
                 };
                 self.settle(session, status, note, cx);
             }

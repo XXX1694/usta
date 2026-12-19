@@ -173,8 +173,14 @@ impl Cockpit {
 
     pub fn receive(&mut self, batch: Vec<BusRecv>, cx: &mut Context<Self>) {
         let mut changes = Vec::new();
-        self.state
-            .protect(self.selected.iter().chain(&self.pinned).copied());
+        let busy = self.terminals.read(cx).busy_sessions(cx);
+        self.state.protect(
+            self.selected
+                .iter()
+                .chain(&self.pinned)
+                .copied()
+                .chain(busy),
+        );
         for message in &batch {
             match message {
                 BusRecv::Event(event) => self.state.apply(event, &mut changes),

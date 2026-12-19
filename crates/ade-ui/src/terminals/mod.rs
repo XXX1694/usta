@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use ade_core::{SessionId, TaskSession};
 use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EventEmitter, Focusable, Subscription, Window};
+use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 pub use self::preset::{Preset, agent_command, agent_program};
 use crate::terminal::palette::palette;
@@ -104,12 +104,26 @@ impl Terminals {
         self.tabs(session).iter().find(|tab| tab.agent)
     }
 
-    pub fn running(&self, cx: &Context<Self>) -> usize {
+    pub fn running(&self, cx: &App) -> usize {
         self.docks
-            .values()
-            .flat_map(|dock| &dock.tabs)
+            .keys()
+            .map(|session| self.running_in(*session, cx))
+            .sum()
+    }
+
+    pub fn running_in(&self, session: SessionId, cx: &App) -> usize {
+        self.tabs(session)
+            .iter()
             .filter(|tab| tab.view.read(cx).is_running())
             .count()
+    }
+
+    pub fn busy_sessions(&self, cx: &App) -> Vec<SessionId> {
+        self.docks
+            .keys()
+            .copied()
+            .filter(|session| self.running_in(*session, cx) > 0)
+            .collect()
     }
 
     pub fn open_agent(

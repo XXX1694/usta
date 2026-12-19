@@ -92,7 +92,11 @@ impl NewSessionForm {
         let Some(project) = self.project else {
             return;
         };
-        let (agent, mode) = (self.agent, self.mode);
+        let agent = self.agent;
+        let mode = match agent {
+            AgentKind::Claude => self.mode,
+            AgentKind::Codex | AgentKind::Shell => PermissionMode::Default,
+        };
         window.close_dialog(cx);
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.start_session(project, agent, mode, window, cx);

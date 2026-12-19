@@ -218,3 +218,35 @@ fn a_login_shell_tells_which_programs_it_can_find() {
     assert_eq!(found, [true, false]);
     assert!(ade_terminal::installed("/usta/no/such/shell", &["sh"]).is_err());
 }
+
+fn stand_in_shell(folder: &std::path::Path, script: &str) -> String {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = folder.join("shell");
+    std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path.to_string_lossy().into_owned()
+}
+
+#[test]
+fn a_shell_that_never_answers_is_given_up_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let shell = stand_in_shell(folder.path(), "sleep 30");
+    let started = Instant::now();
+    let answer = ade_terminal::installed_within(&shell, &["sh"], Duration::from_millis(300));
+    assert_eq!(answer.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+#[test]
+fn a_shell_whose_startup_leaves_a_helper_running_still_answers() {
+    let folder = tempfile::tempdir().unwrap();
+    let shell = stand_in_shell(
+        folder.path(),
+        "sleep 30 &\necho usta-has:sh\necho usta-probe-finished",
+    );
+    let started = Instant::now();
+    let found = ade_terminal::installed_within(&shell, &["sh", "vim"], PATIENCE).unwrap();
+    assert_eq!(found, [true, false]);
+    assert!(started.elapsed() < Duration::from_secs(5));
+}

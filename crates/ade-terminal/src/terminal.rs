@@ -18,6 +18,7 @@ use crate::input::{
     InputModes, KeyPress, MouseReport, encode_focus, encode_key, encode_mouse, encode_paste,
     wheel_as_keys,
 };
+use crate::locale;
 use crate::proxy::{Proxy, Shared};
 use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
@@ -108,6 +109,11 @@ impl Terminal {
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect();
         env.extend(options.env);
+        if let Some((name, value)) = locale::fallback(|name| {
+            env.contains_key(name) || std::env::var_os(name).is_some_and(|value| !value.is_empty())
+        }) {
+            env.insert(name.to_owned(), value.to_owned());
+        }
         let pty_options = Options {
             shell: Some(Shell::new(command.program, command.args)),
             working_directory: options.working_directory,
@@ -187,6 +193,10 @@ impl Terminal {
     pub fn snapshot(&self) -> Snapshot {
         self.shared.take_dirty();
         snapshot::capture(&self.term.lock(), self.shared.palette())
+    }
+
+    pub fn screen_text(&self) -> String {
+        snapshot::capture(&self.term.lock(), self.shared.palette()).text()
     }
 
     pub fn modes(&self) -> InputModes {
