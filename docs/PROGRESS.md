@@ -8,7 +8,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | - | - | - | - |
 | 0 Bootstrap | Done | `7d8d477` + toolchain | Audit, skills, guides, versions. Rust 1.100.1 installed by the user on 2026-12-19; versions re-checked with `cargo info`; coding and design guides read in full. |
 | 1 Walking skeleton and cockpit shell | Done | `fa8b8b0`, `f7dc2d8`, `a49a08e` | `ade-core` (55 tests) and `ade-ui` in the Paradev-style layout (28 tests). Reviewed by `phase-reviewer`: every criterion met, its three required fixes and five of the optional ones are in `a49a08e`. |
-| 2 Session terminals | In progress | | `ade-terminal` is being written (input encoding, palette, grid size done as drafts). |
+| 2 Session terminals | In progress | `058e439`, `c15a77e`, `fc4f0a0` + UI | Built and green; waiting for the phase review. `ade-terminal` (PTY, grid model, input encoding, 39 tests), `ade-project` (stack detection, 8 tests), project order and removal in `ade-core`, and in `ade-ui` the terminal view, session terminal tabs, Add project, New session and the SQLite store behind the window. |
 | 3 Claude Code bridge and live chat view | Not started | | |
 | 4 Git and worktree pool | Not started | | |
 | 5 Project profiles, agent kit and gates | Not started | | |
@@ -19,7 +19,9 @@ Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-Phase 2: `ade-terminal` (PTY, alacritty grid as the model, snapshot for painting), the terminal view in `ade-ui`, Add project, New session, and the real store behind the UI with the demo feed behind `--demo`.
+Phase 2 is implemented and green; next is its `phase-reviewer` pass, then Phase 3 (`ade-bridge`: hook endpoint, hook installer, status line, transcript, live chat, composer into the PTY).
+
+How to run: `cargo run -p ade-ui` opens the real store in `~/Library/Application Support/Usta/usta.db`; `--demo` plays the scripted feed with no store; `--data <file>` uses another store; folders given as arguments are added as projects; `--smoke` never opens the user's store.
 
 Working notes for whoever resumes:
 
@@ -29,6 +31,9 @@ Working notes for whoever resumes:
 - Look at the app without taking focus: build with `--features driver`, then `GPUI_KIT_DRIVER=stdin GPUI_KIT_DRIVER_SIZE=1440x900 target/debug/ade-ui < script.txt` with `wait <ms>`, `click <x> <y>` or `click id:<element id>`, `type <text>`, `screenshot <file.png>`, `quit`. Element ids are in `crates/ade-ui/src/ids.rs`.
 - `ade-ui` is a library plus a thin binary so that window tests can build the real `Shell`. Shared window-test helpers are in `crates/ade-ui/tests/support/mod.rs`.
 - Verified `alacritty_terminal` 0.26.0 and GPUI painting / key / IME / mouse facts are in the two Terminal sections of `.ade/docs/api-notes.md`.
+- The driver also takes `key <keystroke>`; `type` goes through the input handler, so it reaches a focused terminal exactly like typing.
+- A UI test that runs a real PTY calls `support::use_plain_shell` first: it allows wakeups from the PTY thread (`cx.executor().allow_parking()`), binds the terminal keys and makes sessions use `/bin/sh` instead of the login shell. Tests never start `claude`: they start sessions with `AgentKind::Shell`.
+- Test windows are built under the kit's `Root` (`support::open`), because dialogs and notifications need it.
 
 ## Phase 1 state
 
@@ -59,6 +64,15 @@ Placeholders the roadmap allows in Phase 1, each visible in the UI as a disabled
 
 ## Decisions
 
+- 2026-12-19. **How an agent starts.** A session's agent runs as `$SHELL -l -i -c "exec claude [--permission-mode acceptEdits|plan|auto]"` in the project root, so it sees the same `PATH` and environment as the user's own terminal; `Default` passes no flag. Codex is `exec codex`. A plain tab is `$SHELL -l`. The variables of the Claude Code session that launched Usta (`CLAUDE*`, alacritty window ids) are stripped from the child, so an agent started inside Usta is never mistaken for a nested session. Option acts as Meta; OSC 52 copy is allowed, OSC 52 paste is not.
+- 2026-12-19. **Terminals belong to the session, not to the view.** A `Terminals` registry owned by the cockpit keeps every tab's `TerminalView` (and its PTY) alive while the Terminal tab, the panel or the session view is hidden. The agent tab cannot be closed while its program runs; shell tabs can. An ended tab keeps its last screen and offers `Start again`. Extra tabs come from four presets: Shell, Claude Code, Claude Code continuing the last conversation, Codex.
+- 2026-12-19. **Session status until the bridge exists.** A started session is `Idle` with the activity `Running in the Terminal tab`; exit code 0 makes it `Done`, any other code `Failed` with the code in the activity. Working / Needs you / Ready come only from hooks in Phase 3; nothing is guessed from the screen.
+- 2026-12-19. **The window is its own first writer.** A command (add, move or remove a project, start a session) is applied to the cockpit state at once and published on the bus for the store; the echo is idempotent. A removed project takes its sessions, timelines and terminals with it; files on disk are never touched and the dialog says so.
+- 2026-12-19. **Store location and flags.** `~/Library/Application Support/Usta/usta.db` on macOS (XDG data dir elsewhere). `--demo` runs the scripted feed and opens no store; `--data <file>` chooses the file; `--smoke` opens no store unless `--data` is given, so an agent's smoke run never touches the user's data. On start the stored projects and the 48 most recent sessions are published; a session that was still active is restored as `Done` with `Ended when Usta quit`, because its process is gone. Resuming it is Phase 3 (`claude --resume`).
+- 2026-12-19. **Which agents are offered.** After the window opens, one background probe asks the login shell for `claude` and `codex`; an agent the shell cannot find is listed as `not installed` and cannot be started. Unknown (probe not finished or failed) does not block anything.
+- 2026-12-19. **Shortcuts.** ``ctrl-` `` shows or hides the session terminal, `cmd-n` opens New session, `cmd-c` / `cmd-v` copy and paste inside a terminal, shift+PageUp / PageDown scroll the scrollback, shift+click selects while a program holds the mouse. The maximize button swaps the chat for the terminal; the blank chat of a fresh session offers the same through `Open the terminal`.
+- 2026-12-19. **Terminal colours.** ANSI colours are fixed constants in `theme.rs` (`ansi::NORMAL`, `ansi::BRIGHT`): the kit's palette roles are private, and a terminal needs colours that do not move with the accent. Black, white and the default colours come from the theme.
+- 2026-12-19. **A shell redraw after a resize can eat a line.** Widening the panel reflows the grid correctly; zsh then redraws its two-line prompt and may overwrite the line above it. Alacritty behaves the same; it is the shell, not the grid.
 - 2026-12-19. **Phase 1 review outcome.** Fixed: the open session and pinned sessions are never evicted; the right panel renders from a cache keyed by the timeline's outputs revision instead of re-parsing every diff per frame; a bus lag is logged and shown in the title bar as `N updates missed`; a permission or question card takes one reply and disables its buttons until the echo arrives; trimming a long timeline keeps the reader's scroll position; traces for a session that was never announced are dropped; the `Viewed` set is pruned with its session; the accent is no longer a status colour (Working is neutral and pulses). Deferred with a reason: edits that arrive as raw `Edit` / `Write` tool calls do not reach `Changes` — the bridge in Phase 3 must publish them as file edits with a diff; the empty Home gets its one action with `New session` in Phase 2.
 - 2026-12-19. **A session is announced before its events.** `CockpitState` ignores trace events for unknown sessions, so every producer (demo, PTY sessions, the bridge) publishes `BusEvent::Session` first.
 - 2026-12-19. **Sidebar groups are exclusive**: a session sits in Pinned, else Working, else its project. Project groups stay listed when empty so the project is always reachable.
@@ -90,7 +104,14 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 
 4. **scrcpy — needed for the Android live stream in Phase 6.** Unblock: `brew install scrcpy`, then `scrcpy --version`.
 
+5. **Codex CLI — needed to start Codex sessions.** `codex` is not on the login shell's `PATH`, so New session lists it as `not installed`. Unblock: install the Codex CLI (`npm install -g @openai/codex` or `brew install codex`), then `codex --version`; Usta picks it up on the next launch.
+
+6. **htop — optional.** Phase 2 names `htop` as a check; it is not installed. Unblock: `brew install htop`.
+
 ## Known issues
 
+- An ended session leaves the sidebar (it lists active sessions) and stays reachable from Home; reopening it shows an empty chat until Phase 3 restores transcripts.
+- Quitting does not warn about running agents yet; the roadmap puts the quit warning in Phase 3.
+- `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
 - After a bus lag the cockpit only counts and shows the missed updates; a card or a running row whose update was lost stays as it was until the session is reopened. A resync from the store comes with real sessions in Phase 3.
 

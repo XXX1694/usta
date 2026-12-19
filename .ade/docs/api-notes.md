@@ -172,3 +172,20 @@ Facts checked in the installed sources (`~/.cargo/registry/src/index.crates.io-*
 - `gpui_kit::component::radio::{Radio, RadioGroup}`: `RadioGroup::horizontal(id).selected_index(Some(ix)).on_click(Fn(&usize, &mut Window, &mut App)).child(Radio::new(id).label(..))`, controlled.
 - `window.push_notification(Notification::error(message), cx)` (`gpui_kit::component::notification::Notification`).
 
+
+## Phase 2 UI facts (gpui 0.3.0, gpui-component 1.0.0)
+
+- Ligatures off for a grid: `Font { features: FontFeatures::disable_ligatures(), ..font(family) }`. `force_width` places glyphs by glyph index and handles combining marks.
+- Key repeat and IME: implement the platform trait `gpui::InputHandler` directly (methods take `&mut Window, &mut App`) and return `false` from `apple_press_and_hold_enabled`; `EntityInputHandler` has no such hook, so a held key would open the accent popup. Register with `window.handle_input(&focus, handler, cx)` in paint.
+- macOS key flow: a key with `key_char == None` and no ctrl / fn / cmd goes to the IME first; otherwise bindings and `on_key_down` run, and an unhandled key (no `cx.stop_propagation()`) reaches the input handler as text.
+- `ScrollDelta::{Pixels(Point<Pixels>), Lines(Point<f32>)}`; positive y scrolls into history.
+- `Window::spawn(&self, cx: &App, async move |cx: &mut AsyncWindowContext| ..) -> Task<R>`; `cx.update(|window, cx| ..)` inside it.
+- `gpui_kit::component::WindowExt`: `open_dialog`, `open_alert_dialog(cx, |alert, window, cx| alert.confirm().title(..).description(..).ok_text(..).ok_variant(ButtonVariant::Danger).on_ok(|_, window, cx| -> bool))`, `close_dialog(cx)`, `push_notification(note, cx)`, `notifications(cx) -> Rc<Vec<Entity<Notification>>>`. `Dialog`: `.title()`, `.w(px)`, `.child()`, `.footer()`.
+- `Notification::{info, warning, error}(message)`, `.title()`, `.autohide(bool)`.
+- Menus: `Button::new(id).dropdown_menu(|menu, window, cx| menu.item(PopupMenuItem::new(label).checked(bool).disabled(bool).on_click(|_, window, cx| ..)).separator())` (`gpui_kit::component::menu::{DropdownMenu, PopupMenuItem}`), `.dropdown_caret(true)`. The builder runs on every open: read fresh state inside it.
+- `ThemeConfigColors` has no public palette roles (`red`, `green`, ..): ANSI colours cannot come from the theme config.
+- `Keystroke::parse(&'static str)`.
+- Icons are generated from `gpui-kit-assets/assets/icons/*.svg`: `IconName::{FolderPlus, Ellipsis, Plus, X, Maximize2, Minimize2, SquarePen}` exist; there is no `Trash2`.
+- A global shortcut that must work wherever focus is: bind with `None` context and handle with `cx.on_action(move |_: &Name, cx| window_handle.update(cx, |_, window, cx| ..))` registered while the window is built.
+- Tests: `gpui_kit::test::TestWindowExt` has `find`, `try_find`, `find_all`, `click`, `press("enter")`, `input("text")` (goes through the input handler), `scroll`, `drag`. A window that opens dialogs or notifications must be rooted: `cx.add_window_view(|window, cx| { let view = cx.new(..); gpui_kit::base::Root::new(view, window, cx) })`.
+- Tests with real threads: the test scheduler rejects wakeups from another thread (`Detected activity on thread .. Your test is not deterministic`) unless `cx.executor().allow_parking()` was called; then poll with `sleep` + `run_until_parked` + `render_frame`.
