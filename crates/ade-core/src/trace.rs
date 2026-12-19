@@ -1,0 +1,207 @@
+use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{EventId, HandoffId, SessionId};
+use crate::session::{GateStatus, Stage};
+use crate::time;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TraceKind {
+    StageTransition,
+    Prompt,
+    Message,
+    Thought,
+    ToolCall,
+    FileEdit,
+    Command,
+    GateCheck,
+    Permission,
+    Handoff,
+    DeviceAction,
+    Usage,
+    Error,
+}
+
+impl TraceKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            TraceKind::StageTransition => "Stage",
+            TraceKind::Prompt => "Prompt",
+            TraceKind::Message => "Message",
+            TraceKind::Thought => "Thought",
+            TraceKind::ToolCall => "Tool",
+            TraceKind::FileEdit => "Edit",
+            TraceKind::Command => "Command",
+            TraceKind::GateCheck => "Gate",
+            TraceKind::Permission => "Permission",
+            TraceKind::Handoff => "Handoff",
+            TraceKind::DeviceAction => "Device",
+            TraceKind::Usage => "Usage",
+            TraceKind::Error => "Error",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolStatus {
+    #[default]
+    Pending,
+    Running,
+    Completed,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionDecision {
+    AllowOnce,
+    AllowAlways,
+    Deny,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum TracePayload {
+    #[default]
+    None,
+    Text {
+        text: String,
+    },
+    Tool {
+        tool: String,
+        input: serde_json::Value,
+        output: Option<String>,
+        status: ToolStatus,
+    },
+    FileEdit {
+        path: String,
+        added: u32,
+        removed: u32,
+        diff: String,
+    },
+    Command {
+        command: String,
+        exit_code: Option<i32>,
+        output: String,
+    },
+    Gate {
+        check: String,
+        command: String,
+        status: GateStatus,
+        output: String,
+    },
+    Permission {
+        request_id: String,
+        tool: String,
+        detail: String,
+        decision: Option<PermissionDecision>,
+    },
+    Usage {
+        used_tokens: u64,
+        context_window: u64,
+    },
+    Transition {
+        from: Stage,
+        to: Stage,
+    },
+    Handoff {
+        handoff_id: HandoffId,
+    },
+    Device {
+        platform: String,
+        action: String,
+        detail: String,
+    },
+    Json {
+        value: serde_json::Value,
+    },
+}
+
+#[non_exhaustive]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TraceEvent {
+    pub id: EventId,
+    pub session_id: SessionId,
+    pub parent_id: Option<EventId>,
+    pub stage: Stage,
+    pub agent: String,
+    pub kind: TraceKind,
+    pub summary: String,
+    pub payload: TracePayload,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
+
+impl TraceEvent {
+    pub fn new(
+        session_id: SessionId,
+        stage: Stage,
+        agent: impl Into<String>,
+        kind: TraceKind,
+        summary: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: EventId::new(),
+            session_id,
+            parent_id: None,
+            stage,
+            agent: agent.into(),
+            kind,
+            summary: summary.into(),
+            payload: TracePayload::None,
+            started_at: time::now(),
+            finished_at: None,
+        }
+    }
+
+    pub fn with_id(mut self, id: EventId) -> Self {
+        self.id = id;
+        self
+    }
+
+    pub fn with_parent(mut self, parent_id: EventId) -> Self {
+        self.parent_id = Some(parent_id);
+        self
+    }
+
+    pub fn with_payload(mut self, payload: TracePayload) -> Self {
+        self.payload = payload;
+        self
+    }
+
+    pub fn with_summary(mut self, summary: impl Into<String>) -> Self {
+        self.summary = summary.into();
+        self
+    }
+
+    pub fn with_timestamps(
+        mut self,
+        started_at: DateTime<Utc>,
+        finished_at: Option<DateTime<Utc>>,
+    ) -> Self {
+        self.started_at = started_at;
+        self.finished_at = finished_at;
+        self
+    }
+
+    pub fn finished(mut self) -> Self {
+        self.finish();
+        self
+    }
+
+    pub fn finish(&mut self) {
+        self.finished_at = Some(time::now());
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.finished_at.is_none()
+    }
+
+    pub fn duration(&self) -> Option<TimeDelta> {
+        self.finished_at
+            .map(|finished_at| finished_at - self.started_at)
+    }
+}

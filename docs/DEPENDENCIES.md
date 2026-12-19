@@ -1,6 +1,6 @@
 # Usta — Dependencies
 
-Resolved 2026-12-19 from the crates.io API (`https://crates.io/api/v1/crates/<name>`), because `cargo` is not installed on the dev Mac yet. Nothing here has been compiled. Re-check with `cargo info <crate>` once Rust is available, then pin the versions in `[workspace.dependencies]`.
+Resolved 2026-12-19 from the crates.io API and re-checked with `cargo info` on Rust 1.100.1. Versions in use are pinned in `[workspace.dependencies]`; a crate is added there in the phase that first needs it.
 
 ## Toolchain floor
 
