@@ -1,0 +1,248 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use gix::bstr::BString;
+use gix::diff::index::ChangeRef;
+use gix::index::entry::Mode;
+use gix::object::tree::EntryKind;
+use gix::status::index_worktree::iter::Summary;
+use gix::status::tree_index::TrackRenames;
+use gix::status::{Item, UntrackedFiles};
+
+use crate::error::GitError;
+use crate::repo;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ChangeKind {
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+    TypeChanged,
+    Untracked,
+    Conflicted,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileStatus {
+    pub path: String,
+    pub old_path: Option<String>,
+    pub staged: Option<ChangeKind>,
+    pub unstaged: Option<ChangeKind>,
+}
+
+impl FileStatus {
+    pub fn is_conflicted(&self) -> bool {
+        self.unstaged == Some(ChangeKind::Conflicted) || self.staged == Some(ChangeKind::Conflicted)
+    }
+
+    pub fn is_untracked(&self) -> bool {
+        self.staged.is_none() && self.unstaged == Some(ChangeKind::Untracked)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    pub root: PathBuf,
+    pub branch: Option<String>,
+    pub head: Option<String>,
+    pub upstream: Option<String>,
+    pub ahead: u32,
+    pub behind: u32,
+    pub files: Vec<FileStatus>,
+}
+
+impl Snapshot {
+    pub fn is_clean(&self) -> bool {
+        self.files.is_empty()
+    }
+
+    pub fn has_conflicts(&self) -> bool {
+        self.files.iter().any(FileStatus::is_conflicted)
+    }
+}
+
+struct Tracking {
+    upstream: String,
+    ahead: u32,
+    behind: u32,
+}
+
+pub fn is_repository(path: &Path) -> bool {
+    repo::open(path).is_ok()
+}
+
+pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
+    let repo = repo::open(root)?;
+    let head = repo.head()?.id().map(|id| id.detach());
+    let tracking = tracking(&repo, head)?;
+    Ok(Snapshot {
+        root: repo::root(&repo)?,
+        branch: repo::branch(&repo)?,
+        head: head.map(|id| id.to_hex_with_len(7).to_string()),
+        ahead: tracking.as_ref().map_or(0, |found| found.ahead),
+        behind: tracking.as_ref().map_or(0, |found| found.behind),
+        upstream: tracking.map(|found| found.upstream),
+        files: statuses(&repo)?,
+    })
+}
+
+pub fn ahead_of(root: &Path, base: &str) -> Result<u32, GitError> {
+    ahead(&repo::open(root)?, base)
+}
+
+pub fn default_branch(root: &Path) -> Result<Option<String>, GitError> {
+    default_branch_in(&repo::open(root)?)
+}
+
+pub(crate) fn default_branch_in(repo: &gix::Repository) -> Result<Option<String>, GitError> {
+    if let Some(reference) = repo.try_find_reference("refs/remotes/origin/HEAD")?
+        && let gix::refs::TargetRef::Symbolic(target) = reference.target()
+        && let Some(name) = repo::text(target.shorten()).strip_prefix("origin/")
+    {
+        return Ok(Some(name.to_owned()));
+    }
+    for name in ["main", "master"] {
+        if has_branch(repo, name)? {
+            return Ok(Some(name.to_owned()));
+        }
+    }
+    Ok(None)
+}
+
+pub(crate) fn has_branch(repo: &gix::Repository, name: &str) -> Result<bool, GitError> {
+    let full = format!("refs/heads/{name}");
+    Ok(repo.try_find_reference(full.as_str())?.is_some())
+}
+
+pub(crate) fn ahead(repo: &gix::Repository, base: &str) -> Result<u32, GitError> {
+    let Some(tip) = repo.head()?.id() else {
+        return Ok(0);
+    };
+    ahead_between(repo, tip.detach(), base)
+}
+
+pub(crate) fn ahead_between(
+    repo: &gix::Repository,
+    tip: gix::ObjectId,
+    base: &str,
+) -> Result<u32, GitError> {
+    let spec = format!("{}^{{commit}}", repo::revision(base)?);
+    let base = repo.rev_parse_single(spec.as_str())?.detach();
+    Ok(count(repo.ahead_behind_counts(tip, base)?.ahead))
+}
+
+pub(crate) fn statuses(repo: &gix::Repository) -> Result<Vec<FileStatus>, GitError> {
+    let platform = repo
+        .status(gix::progress::Discard)?
+        .untracked_files(UntrackedFiles::Files)
+        .index_worktree_rewrites(None)
+        .tree_index_track_renames(TrackRenames::Given(gix::diff::Rewrites::default()));
+    let mut files: BTreeMap<String, FileStatus> = BTreeMap::new();
+    for item in platform.into_iter(Vec::<BString>::new())? {
+        match item? {
+            Item::TreeIndex(change) => {
+                let (kind, old_path) = staged(&change);
+                let entry = entry(&mut files, repo::text(change.location()));
+                entry.staged = Some(kind);
+                entry.old_path = old_path;
+            }
+            Item::IndexWorktree(item) => {
+                let Some(summary) = item.summary() else {
+                    continue;
+                };
+                entry(&mut files, repo::text(item.rela_path())).unstaged = Some(unstaged(summary));
+            }
+        }
+    }
+    Ok(files.into_values().map(settle).collect())
+}
+
+fn tracking(
+    repo: &gix::Repository,
+    head: Option<gix::ObjectId>,
+) -> Result<Option<Tracking>, GitError> {
+    let (Some(tip), Some(branch)) = (head, repo.head_ref()?) else {
+        return Ok(None);
+    };
+    let Some(Ok(name)) = branch.remote_tracking_ref_name(gix::remote::Direction::Fetch) else {
+        return Ok(None);
+    };
+    let Some(mut upstream) = repo.try_find_reference(name.as_ref())? else {
+        return Ok(None);
+    };
+    let base = upstream.peel_to_id()?.detach();
+    let counts = repo.ahead_behind_counts(tip, base)?;
+    Ok(Some(Tracking {
+        upstream: repo::text(name.shorten()),
+        ahead: count(counts.ahead),
+        behind: count(counts.behind),
+    }))
+}
+
+fn entry(files: &mut BTreeMap<String, FileStatus>, path: String) -> &mut FileStatus {
+    files.entry(path.clone()).or_insert(FileStatus {
+        path,
+        old_path: None,
+        staged: None,
+        unstaged: None,
+    })
+}
+
+fn settle(mut file: FileStatus) -> FileStatus {
+    if file.is_conflicted() {
+        file.staged = None;
+        file.unstaged = Some(ChangeKind::Conflicted);
+        file.old_path = None;
+    }
+    file
+}
+
+fn staged(change: &gix::diff::index::Change) -> (ChangeKind, Option<String>) {
+    match change {
+        ChangeRef::Addition { .. } => (ChangeKind::Added, None),
+        ChangeRef::Deletion { .. } => (ChangeKind::Deleted, None),
+        ChangeRef::Modification {
+            previous_entry_mode,
+            entry_mode,
+            ..
+        } if same_type(*previous_entry_mode, *entry_mode) => (ChangeKind::Modified, None),
+        ChangeRef::Modification { .. } => (ChangeKind::TypeChanged, None),
+        ChangeRef::Rewrite {
+            copy: false,
+            source_location,
+            ..
+        } => (
+            ChangeKind::Renamed,
+            Some(repo::text(source_location.as_ref())),
+        ),
+        ChangeRef::Rewrite { .. } => (ChangeKind::Added, None),
+    }
+}
+
+fn unstaged(summary: Summary) -> ChangeKind {
+    match summary {
+        Summary::Removed => ChangeKind::Deleted,
+        Summary::Added => ChangeKind::Untracked,
+        Summary::Modified => ChangeKind::Modified,
+        Summary::TypeChange => ChangeKind::TypeChanged,
+        Summary::Renamed => ChangeKind::Renamed,
+        Summary::Copied | Summary::IntentToAdd => ChangeKind::Added,
+        Summary::Conflict => ChangeKind::Conflicted,
+    }
+}
+
+fn same_type(before: Mode, after: Mode) -> bool {
+    file_type(before) == file_type(after)
+}
+
+fn file_type(mode: Mode) -> Option<EntryKind> {
+    mode.to_tree_entry_mode().map(|mode| match mode.kind() {
+        EntryKind::BlobExecutable => EntryKind::Blob,
+        kind => kind,
+    })
+}
+
+fn count(value: usize) -> u32 {
+    u32::try_from(value).unwrap_or(u32::MAX)
+}

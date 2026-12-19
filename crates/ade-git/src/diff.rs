@@ -1,0 +1,185 @@
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use crate::error::GitError;
+use crate::hunk::{self, Hunk, LineKind};
+use crate::repo;
+use crate::snapshot::{self, ChangeKind, FileStatus};
+
+const BINARY_PROBE: usize = 8000;
+const LARGEST: u64 = 1024 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileDiff {
+    pub path: String,
+    pub old_path: Option<String>,
+    pub kind: ChangeKind,
+    pub staged: bool,
+    pub added: u32,
+    pub removed: u32,
+    pub binary: bool,
+    pub too_large: bool,
+    pub hunks: Vec<Hunk>,
+}
+
+enum Side {
+    Missing,
+    Text(String),
+    Binary,
+    TooLarge,
+    Opaque,
+}
+
+struct Reader<'repo> {
+    repo: &'repo gix::Repository,
+    root: PathBuf,
+    tree: Option<gix::Tree<'repo>>,
+}
+
+pub fn changes(root: &Path) -> Result<Vec<FileDiff>, GitError> {
+    let repo = repo::open(root)?;
+    let reader = Reader::new(&repo)?;
+    snapshot::statuses(&repo)?
+        .into_iter()
+        .map(|status| reader.diff(status))
+        .collect()
+}
+
+pub(crate) fn change(repo: &gix::Repository, path: &str) -> Result<Option<FileDiff>, GitError> {
+    let reader = Reader::new(repo)?;
+    snapshot::statuses(repo)?
+        .into_iter()
+        .find(|status| status.path == path)
+        .map(|status| reader.diff(status))
+        .transpose()
+}
+
+pub(crate) fn is_committed(repo: &gix::Repository, path: &str) -> Result<bool, GitError> {
+    let reader = Reader::new(repo)?;
+    Ok(!matches!(reader.committed(path)?, Side::Missing))
+}
+
+impl<'repo> Reader<'repo> {
+    fn new(repo: &'repo gix::Repository) -> Result<Self, GitError> {
+        let tree = if repo::is_unborn(repo)? {
+            None
+        } else {
+            Some(repo.head_commit()?.tree()?)
+        };
+        Ok(Reader {
+            repo,
+            root: repo::root(repo)?,
+            tree,
+        })
+    }
+
+    fn diff(&self, status: FileStatus) -> Result<FileDiff, GitError> {
+        let old = self.committed(status.old_path.as_deref().unwrap_or(&status.path))?;
+        let new = self.working(&status.path)?;
+        let kind = kind(&status, &old, &new);
+        let hunks = match (&old, &new) {
+            _ if kind == ChangeKind::TypeChanged => Vec::new(),
+            (Side::Text(before), Side::Text(after)) => hunk::hunks(before, after),
+            (Side::Missing, Side::Text(after)) => hunk::hunks("", after),
+            (Side::Text(before), Side::Missing) => hunk::hunks(before, ""),
+            _ => Vec::new(),
+        };
+        Ok(FileDiff {
+            staged: status.staged.is_some() && status.unstaged.is_none(),
+            path: status.path,
+            old_path: status.old_path,
+            kind,
+            added: count(&hunks, LineKind::Added),
+            removed: count(&hunks, LineKind::Removed),
+            binary: matches!(old, Side::Binary) || matches!(new, Side::Binary),
+            too_large: matches!(old, Side::TooLarge) || matches!(new, Side::TooLarge),
+            hunks,
+        })
+    }
+
+    fn committed(&self, path: &str) -> Result<Side, GitError> {
+        let Some(tree) = &self.tree else {
+            return Ok(Side::Missing);
+        };
+        let Some(entry) = tree.lookup_entry_by_path(path)? else {
+            return Ok(Side::Missing);
+        };
+        let mode = entry.mode();
+        if mode.is_commit() {
+            return Ok(Side::Opaque);
+        }
+        if !mode.is_blob_or_symlink() {
+            return Ok(Side::Missing);
+        }
+        let id = entry.object_id();
+        if self.repo.find_header(id)?.size() > LARGEST {
+            return Ok(Side::TooLarge);
+        }
+        Ok(classify(self.repo.find_blob(id)?.take_data()))
+    }
+
+    fn working(&self, path: &str) -> Result<Side, GitError> {
+        let full = self.root.join(path);
+        let meta = match fs::symlink_metadata(&full) {
+            Ok(meta) => meta,
+            Err(error) if is_absent(&error) => return Ok(Side::Missing),
+            Err(error) => return Err(error.into()),
+        };
+        if meta.is_symlink() {
+            let target = fs::read_link(&full)?;
+            return Ok(classify(target.into_os_string().into_encoded_bytes()));
+        }
+        if !meta.is_file() {
+            return Ok(Side::Opaque);
+        }
+        if meta.len() > LARGEST {
+            return Ok(Side::TooLarge);
+        }
+        match fs::read(&full) {
+            Ok(bytes) => Ok(classify(bytes)),
+            Err(error) if is_absent(&error) => Ok(Side::Missing),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
+fn kind(status: &FileStatus, old: &Side, new: &Side) -> ChangeKind {
+    let type_changed = [status.staged, status.unstaged].contains(&Some(ChangeKind::TypeChanged));
+    if status.is_conflicted() {
+        ChangeKind::Conflicted
+    } else if matches!(new, Side::Missing) {
+        ChangeKind::Deleted
+    } else if matches!(old, Side::Missing) && status.is_untracked() {
+        ChangeKind::Untracked
+    } else if matches!(old, Side::Missing) {
+        ChangeKind::Added
+    } else if status.staged == Some(ChangeKind::Renamed) {
+        ChangeKind::Renamed
+    } else if type_changed {
+        ChangeKind::TypeChanged
+    } else {
+        ChangeKind::Modified
+    }
+}
+
+fn classify(bytes: Vec<u8>) -> Side {
+    let probe = &bytes[..bytes.len().min(BINARY_PROBE)];
+    if probe.contains(&0) {
+        return Side::Binary;
+    }
+    String::from_utf8(bytes).map_or(Side::Binary, Side::Text)
+}
+
+fn count(hunks: &[Hunk], kind: LineKind) -> u32 {
+    let lines = hunks
+        .iter()
+        .flat_map(|hunk| &hunk.lines)
+        .filter(|line| line.kind == kind)
+        .count();
+    u32::try_from(lines).unwrap_or(u32::MAX)
+}
+
+fn is_absent(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+}

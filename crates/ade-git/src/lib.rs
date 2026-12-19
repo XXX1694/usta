@@ -1,0 +1,38 @@
+mod actions;
+mod backup;
+mod collect;
+mod diff;
+mod error;
+mod hunk;
+mod ignored;
+mod lease;
+mod merge;
+mod patch;
+mod pool;
+mod recycle;
+mod relevance;
+mod remote;
+mod repo;
+mod revert;
+mod run;
+mod seed;
+mod snapshot;
+mod usage;
+mod watch;
+
+pub use actions::{commit, exclude, stage, unstage};
+pub use collect::Collected;
+pub use diff::{FileDiff, changes};
+pub use error::GitError;
+pub use hunk::{DiffLine, Hunk, LineKind};
+pub use ignored::ignored_directories;
+pub use merge::MergeOutcome;
+pub use pool::{Pool, Slot};
+pub use remote::{compare_url, push};
+pub use revert::{Reverted, discard_file, revert_hunk};
+pub use run::isolate;
+pub use seed::cache_env;
+pub use snapshot::{
+    ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, is_repository, snapshot,
+};
+pub use watch::{Watch, watch};

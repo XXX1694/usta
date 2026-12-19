@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/ade-bridge",
     "crates/ade-core",
+    "crates/ade-git",
     "crates/ade-project",
     "crates/ade-terminal",
     "crates/ade-ui",
@@ -17,16 +18,20 @@ publish = false
 [workspace.dependencies]
 ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
+ade-git = { path = "crates/ade-git" }
 ade-project = { path = "crates/ade-project" }
 ade-terminal = { path = "crates/ade-terminal" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
+gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
 gpui-kit = "1.0.0"
+notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+similar = { version = "3.3.0", features = ["inline"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "sync", "time"] }

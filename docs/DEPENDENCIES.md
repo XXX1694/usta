@@ -32,9 +32,9 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `thiserror` | 2.0.21 | 1.77 | 2026-09-23 | 1 | Libraries. |
 | `uuid` | 1.29.3 | 1.89 | 2026-11-17 | 1 | Features `v7`, `serde`. |
 | `chrono` | 0.4.46 | 1.62 | 2026-12-10 | 1 | Feature `serde`. |
-| `gix` | 0.91.0 | 1.95 | 2026-11-22 | 4 | |
-| `similar` | 3.3.0 | 1.85 | 2026-12-12 | 4 | |
-| `notify` | 9.0.1 | 1.91 | 2026-12-19 | 4 | |
+| `gix` | 0.91.0 | 1.95 | 2026-11-22 | 4 | In use in `ade-git` for reading only: open, branch, head, upstream, ahead / behind, status, blobs. `default-features = false`, features `status`, `revision`, `sha1`, `parallel`. Everything that writes goes through the `git` command line. |
+| `similar` | 3.3.0 | 1.85 | 2026-12-12 | 4 | In use in `ade-git` for the line diff behind the review hunks (Myers with a deadline, 3 lines of context). Feature `inline`. |
+| `notify` | 9.0.1 | 1.91 | 2026-12-19 | 4 | In use in `ade-git` for the worktree watcher. `default-features = false`, feature `macos_fsevent`; events are filtered and debounced on the consumer side. |
 | `alacritty_terminal` | 0.26.0 | 1.85 | 2026-04-06 | 2 | In use, `default-features = false` (the default feature only adds serde derives). Its `tty`, `event_loop` and `vte` 0.15.0 re-export cover the PTY, the reader thread and the parser. |
 | `portable-pty` | not used | — | 2025-02-11 | — | `alacritty_terminal::tty` was sufficient. |
 | `screencapturekit` | 12.0.2 | 1.82 | 2026-12-10 | 6 | Behind `#[cfg(target_os = "macos")]`. Features `async`, `macos_15_0` / `macos_26_0` as needed. |

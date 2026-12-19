@@ -1,0 +1,79 @@
+use std::path::{Component, Path, PathBuf};
+
+use gix::bstr::{BStr, ByteSlice};
+
+use crate::error::GitError;
+use crate::run;
+
+pub(crate) fn open(path: &Path) -> Result<gix::Repository, GitError> {
+    let options = if run::isolated() {
+        gix::open::Options::isolated()
+    } else {
+        gix::open::Options::default()
+    };
+    let repo = gix::discover_opts(path, Default::default(), options)
+        .map_err(|_| GitError::NotARepository(path.to_path_buf()))?;
+    if repo.workdir().is_none() {
+        return Err(GitError::NotARepository(path.to_path_buf()));
+    }
+    Ok(repo)
+}
+
+pub(crate) fn root(repo: &gix::Repository) -> Result<PathBuf, GitError> {
+    let workdir = repo
+        .workdir()
+        .ok_or_else(|| GitError::NotARepository(repo.git_dir().to_path_buf()))?;
+    Ok(workdir.canonicalize()?)
+}
+
+pub(crate) fn worktree(path: &Path) -> Result<PathBuf, GitError> {
+    root(&open(path)?)
+}
+
+pub(crate) fn git_dir(repo: &gix::Repository) -> Result<PathBuf, GitError> {
+    Ok(repo.git_dir().canonicalize()?)
+}
+
+pub(crate) fn common_dir(repo: &gix::Repository) -> Result<PathBuf, GitError> {
+    Ok(repo.common_dir().canonicalize()?)
+}
+
+pub(crate) fn branch(repo: &gix::Repository) -> Result<Option<String>, GitError> {
+    let head = repo.head()?;
+    if head.is_detached() {
+        return Ok(None);
+    }
+    Ok(head.referent_name().map(|name| text(name.shorten())))
+}
+
+pub(crate) fn is_unborn(repo: &gix::Repository) -> Result<bool, GitError> {
+    Ok(repo.head()?.is_unborn())
+}
+
+pub(crate) fn text(bytes: &BStr) -> String {
+    bytes.to_str_lossy().into_owned()
+}
+
+pub(crate) fn utf8(path: &Path) -> Result<&str, GitError> {
+    path.to_str()
+        .ok_or_else(|| GitError::InvalidPath(path.to_string_lossy().into_owned()))
+}
+
+pub(crate) fn relative(path: &str) -> Result<&str, GitError> {
+    let mut components = Path::new(path).components().peekable();
+    let plain = components.peek().is_some()
+        && components.all(|part| matches!(part, Component::Normal(name) if name != ".git"));
+    if plain && !path.contains('\0') {
+        Ok(path)
+    } else {
+        Err(GitError::InvalidPath(path.to_owned()))
+    }
+}
+
+pub(crate) fn revision(name: &str) -> Result<&str, GitError> {
+    if name.is_empty() || name.starts_with('-') || name.contains(['\0', '\n']) {
+        Err(GitError::InvalidName(name.to_owned()))
+    } else {
+        Ok(name)
+    }
+}
