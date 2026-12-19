@@ -1,6 +1,6 @@
 # Usta
 
-Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written in Rust on GPUI Kit, built for AI-first mobile (iOS / Android / Flutter) and web engineering. It is not a VS Code clone: the center of gravity is multi-agent orchestration, full subagent observability, git diff review and live device verification.
+Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written in Rust on GPUI Kit. The brain is the user's real interactive Claude Code CLI running in an embedded terminal dock; Usta surrounds it with a cross-project overview, a human-language activity feed, git review, live device / web / backend previews and deterministic gates. Usta observes the agent through Claude Code hooks, the status line, the transcript and git, and never types into an agent session on its own.
 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
@@ -27,10 +27,10 @@ cargo run -p ade-ui -- --smoke
 | - | - |
 | `ade-core` | Domain models, `TraceEvent`, `TaskSession`, `HandoffPacket`, SQLite persistence (rusqlite), typed tokio broadcast `EventBus` |
 | `ade-ui` | GPUI Kit desktop app, Mission Control layout, views only |
-| `ade-terminal` | Embedded PTY and terminal grid model |
-| `ade-acp` | Agent Client Protocol client, Claude adapter process manager |
+| `ade-terminal` | Embedded PTY, terminal grid model, agent dock sessions |
+| `ade-bridge` | Claude Code bridge: local hook endpoint, hook installer, status line forwarder, transcript tailing, activity mapping |
 | `ade-git` | gix status, similar diffs, worktree slot pool and GC |
-| `ade-orchestrator` | Pipeline, skills registry, handoffs, deterministic gates |
+| `ade-project` | Stack detection, project profiles, agent kit (`.claude/agents`, `.claude/skills`), gates via Stop hook |
 | `ade-mcp` | Built-in MCP server, screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
 

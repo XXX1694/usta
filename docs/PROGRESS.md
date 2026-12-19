@@ -7,11 +7,11 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Phase | Status | Commit | Notes |
 | - | - | - | - |
 | 0 Bootstrap | Done | `7d8d477` + toolchain | Audit, skills, guides, versions. Rust 1.100.1 installed by the user on 2026-12-19; versions re-checked with `cargo info`; coding and design guides read in full. |
-| 1 Skeleton + Mission Control | In progress | | `ade-core` done (21 tests). `ade-ui` in progress. |
-| 2 Terminal | Not started | | |
-| 3 ACP | Not started | | |
+| 1 Skeleton + cockpit shell | In progress | | `ade-core` done (21 tests). `ade-ui` in progress. |
+| 2 Agent dock terminal | Not started | | |
+| 3 Claude Code bridge | Not started | | |
 | 4 Git + worktree pool | Not started | | |
-| 5 Orchestrator | Not started | | |
+| 5 Profiles, agent kit, gates | Not started | | |
 | 6 MCP + devices | Not started | | AXe and scrcpy are missing (Needs the user), so parts will be Partial. |
 | 7 Polish + dogfooding | Not started | | |
 
@@ -39,6 +39,8 @@ Working notes for whoever resumes:
 | Crate versions resolved | Done | `docs/DEPENDENCIES.md`; re-checked with `cargo info`, workspace resolves and builds |
 
 ## Decisions
+
+- 2026-12-19. **Direction change by the user.** The brain is the real interactive Claude Code CLI in an embedded terminal dock, not an ACP client. Usta observes through hooks, status line, transcript and git, and never types into sessions on its own. The terminal is a dock, not the whole window; all visual regions stay. `docs/VISION.md` and `docs/ROADMAP.md` were rewritten; re-read both before continuing. Phase 1 layout changes: Home cards across projects, human-language Activity feed with three detail levels, adaptive right viewport, agent dock with status strip instead of the old orchestrator bar.
 
 - 2026-12-19. **Rust floor is 1.100**, not 1.88: GPUI Kit 1.0.0 requires it, and `gix` 0.91 needs 1.95.
 - 2026-12-19. **`agent-client-protocol-tokio` is dropped.** It is stuck at 0.11.1 and incompatible with `agent-client-protocol` 5.9.0, which now has its own `process` and `stdio` features. Details in `docs/DEPENDENCIES.md`.
