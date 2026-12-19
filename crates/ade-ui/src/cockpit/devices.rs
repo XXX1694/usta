@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use ade_core::{BusEvent, BusRecv, SessionId, Surface, TaskSession, TracePayload};
-use ade_mcp::{Listed, Machine, ThisMac, Toolbox, Viewport};
+use ade_mcp::{Listed, ThisMac, Toolbox, Viewport};
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
@@ -51,7 +51,7 @@ impl Cockpit {
     }
 
     pub fn probe_devices(&mut self, cx: &mut Context<Self>) {
-        let listing = cx.background_spawn(async { ThisMac.list() });
+        let listing = cx.background_spawn(async { ThisMac::lacking() });
         self.devices._listing = Some(cx.spawn(async move |this, cx| {
             let listed = listing.await;
             let _ = this.update(cx, |this, cx| this.use_devices(listed, cx));

@@ -16,6 +16,7 @@ pub struct Notes {
     pub calls: Arc<Mutex<Vec<String>>>,
     pub crashed: Arc<AtomicBool>,
     pub frames: Arc<AtomicU8>,
+    pub shot: Arc<Mutex<Option<Vec<u8>>>>,
 }
 
 impl Notes {
@@ -93,7 +94,8 @@ impl Device for FakeDevice {
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
         self.notes.note("screenshot");
-        Ok(Frame::png(PNG.to_vec()))
+        let shot = self.notes.shot.lock().unwrap().clone();
+        Ok(Frame::png(shot.unwrap_or_else(|| PNG.to_vec())))
     }
 
     fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {

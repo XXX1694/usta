@@ -6,12 +6,17 @@ use serde_json::Value;
 
 use super::bench::{Bench, Work};
 use super::machine::WEB;
+use super::picture;
 use crate::catalog;
 use crate::gatekeeper::{Phase, Reason, Signal};
 use crate::reply::Reply;
 
 const NO_DEVICE: &str = "No device is started. Start one with device_start (see list_devices), \
                          or open a web address with open_app.";
+const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with device_stop \
+                        in the session that started it.";
+const SCALED: &str = " The picture is scaled down: act on elements by their reference, not by \
+                      coordinates read from it.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
 const SHOWN: usize = 80;
 
@@ -137,9 +142,23 @@ fn list(bench: &Bench) -> Reply {
 }
 
 fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
-    let device = bench.machine.start(id).map_err(|error| error.to_string())?;
+    let mut work = bench.work();
+    let replacing = work.device.is_some();
+    if !replacing && !bench.reserve() {
+        return Err(TOO_MANY.to_owned());
+    }
+    let device = match bench.machine.start(id) {
+        Ok(device) => device,
+        Err(error) => {
+            if !replacing {
+                bench.release();
+            }
+            return Err(error.to_string());
+        }
+    };
     let platform = device.platform();
-    bench.attach(&mut bench.work(), device);
+    bench.attach(&mut work, device);
+    drop(work);
     bench.step(platform, "device_start", id, None);
     Ok(Reply::ok(format!(
         "Started {id}. Open something with open_app, then read it with get_accessibility_tree."
@@ -318,11 +337,16 @@ fn screenshot(bench: &Bench, reason: &str) -> Result<Reply, String> {
     let Work { device, .. } = &mut *work;
     let device = device.as_mut().ok_or(NO_DEVICE)?;
     let platform = device.platform();
-    let frame = device.screenshot().map_err(|error| error.to_string())?;
+    let taken = device.screenshot().map_err(|error| error.to_string())?;
+    let (frame, scaled) = picture::fitted(taken);
     let kept = bench.keep(&mut work, reason.name(), &frame);
     drop(work);
     bench.step(platform, "screenshot", reason.name(), kept);
-    Ok(Reply::ok(format!("Screenshot taken for {}.", reason.name())).with_picture(&frame))
+    let mut said = format!("Screenshot taken for {}.", reason.name());
+    if scaled {
+        said.push_str(SCALED);
+    }
+    Ok(Reply::ok(said).with_picture(&frame))
 }
 
 fn console(bench: &Bench) -> Result<Reply, String> {

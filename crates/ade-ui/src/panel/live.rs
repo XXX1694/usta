@@ -141,9 +141,26 @@ pub(super) fn screen(
     Some(
         div()
             .id(ids::PREVIEW_FRAME)
+            .relative()
             .size_full()
-            .p_3()
-            .child(img(picture).size_full())
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .top_3()
+                    .bottom_3()
+                    .left_3()
+                    .right_3()
+                    .child(
+                        img(picture)
+                            .id(ids::PREVIEW_PICTURE)
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .test_support(),
+                    ),
+            )
             .test_support()
             .into_any_element(),
     )

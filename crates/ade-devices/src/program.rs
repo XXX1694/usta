@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::error::DeviceError;
+use crate::error::{DeviceError, SILENT};
 
 const POLL: Duration = Duration::from_millis(20);
 const USUAL_PLACES: [&str; 3] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
@@ -135,7 +135,7 @@ fn last_lines(text: &str) -> String {
     let from = lines.len().saturating_sub(4);
     let kept = lines[from..].join(" / ");
     if kept.is_empty() {
-        "no output".to_owned()
+        SILENT.to_owned()
     } else {
         kept
     }

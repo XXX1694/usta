@@ -1,0 +1,210 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use ade_devices::DeviceError;
+use ade_devices::android::Sdk;
+use support::{Fake, Stage, fails, lines, says, stalls};
+
+const AVD: &str = "Pixel_Test_API35";
+const AVDS: &str = "Pixel_Test_API35\nTablet_Test_API34\n";
+const START: &str = "-avd Pixel_Test_API35 -no-window -no-audio -no-boot-anim -no-snapshot-save";
+const PHONE_AND_TABLET: &str = "List of devices attached\n\
+    R58N12ABCDE\tdevice\n\
+    emulator-5554\tdevice\n\
+    \n";
+const NEWCOMER_OFFLINE: &str = "List of devices attached\n\
+    R58N12ABCDE\tdevice\n\
+    emulator-5554\tdevice\n\
+    emulator-5556\toffline\n\
+    \n";
+const NEWCOMER_ONLINE: &str = "List of devices attached\n\
+    R58N12ABCDE\tdevice\n\
+    emulator-5554\tdevice\n\
+    emulator-5556\tdevice\n\
+    \n";
+const AVD_NAME: &str = "-s emulator-5554 emu avd name";
+const BOOT_COMPLETED: &str = "-s emulator-5556 shell getprop sys.boot_completed";
+const GENEROUS: Duration = Duration::from_secs(20);
+
+fn emulator_listing_avds(stage: &Stage) -> support::Script {
+    stage.fake("emulator").on("-list-avds", says(AVDS))
+}
+
+fn still_runs(emulator: &Fake) -> bool {
+    let started = format!("{} -avd", emulator.program().path().display());
+    Command::new("pgrep")
+        .args(["-f", &started])
+        .status()
+        .is_ok_and(|found| found.success())
+}
+
+fn never_touches_the_phone(adb: &Fake) {
+    let calls = adb.calls();
+    assert!(
+        calls.iter().all(|call| !call.contains("R58N12ABCDE")),
+        "{calls:?}"
+    );
+}
+
+#[test]
+fn boot_returns_the_emulator_that_already_runs_the_avd() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on("devices", says(PHONE_AND_TABLET))
+        .on(AVD_NAME, says("Pixel_Test_API35\r\nOK\r\n"))
+        .build();
+    let emulator = emulator_listing_avds(&stage).build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+
+    let serial = sdk.boot(AVD, GENEROUS).unwrap();
+
+    assert_eq!(serial, "emulator-5554");
+    assert_eq!(adb.calls(), lines(&["devices", AVD_NAME]));
+    assert_eq!(emulator.calls(), lines(&["-list-avds"]));
+}
+
+#[test]
+fn boot_starts_the_emulator_and_waits_until_android_has_booted() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .in_turns(
+            "devices",
+            &[
+                says(PHONE_AND_TABLET),
+                says(NEWCOMER_OFFLINE),
+                says(NEWCOMER_ONLINE),
+            ],
+        )
+        .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
+        .in_turns(
+            BOOT_COMPLETED,
+            &[fails("adb: device offline"), says("\n"), says("1\n")],
+        )
+        .build();
+    let emulator = emulator_listing_avds(&stage).build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+
+    let serial = sdk.boot(AVD, GENEROUS).unwrap();
+
+    assert_eq!(serial, "emulator-5556");
+    assert_eq!(
+        adb.calls(),
+        lines(&[
+            "devices",
+            AVD_NAME,
+            "devices",
+            BOOT_COMPLETED,
+            "devices",
+            BOOT_COMPLETED,
+            "devices",
+            BOOT_COMPLETED,
+        ])
+    );
+    assert_eq!(
+        emulator.calls_once_there_are(2),
+        lines(&["-list-avds", START])
+    );
+    never_touches_the_phone(&adb);
+}
+
+#[test]
+fn boot_gives_up_when_the_patience_runs_out() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .in_turns("devices", &[says(PHONE_AND_TABLET), says(NEWCOMER_ONLINE)])
+        .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
+        .on(BOOT_COMPLETED, says("0\n"))
+        .build();
+    let emulator = emulator_listing_avds(&stage).on(START, stalls(5)).build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+    let begun = Instant::now();
+
+    let error = sdk.boot(AVD, Duration::from_millis(300)).unwrap_err();
+
+    assert!(matches!(&error, DeviceError::TimedOut(_)), "{error:?}");
+    let gone_by = Instant::now() + Duration::from_secs(2);
+    while still_runs(&emulator) {
+        assert!(Instant::now() < gone_by, "the emulator was left running");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(
+        error.to_string(),
+        "the emulator Pixel_Test_API35 did not answer in time"
+    );
+    assert!(begun.elapsed() < GENEROUS);
+    assert_eq!(
+        emulator.calls_once_there_are(2),
+        lines(&["-list-avds", START])
+    );
+    never_touches_the_phone(&adb);
+}
+
+#[test]
+fn boot_reports_an_emulator_that_stops_before_the_device_appears() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on("devices", says(PHONE_AND_TABLET))
+        .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
+        .build();
+    let emulator = emulator_listing_avds(&stage)
+        .on(START, fails("PANIC: Broken AVD system path"))
+        .build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+
+    let error = sdk.boot(AVD, GENEROUS).unwrap_err();
+
+    assert!(matches!(&error, DeviceError::Failed { .. }), "{error:?}");
+    assert!(
+        error.to_string().starts_with(
+            "emulator -avd Pixel_Test_API35 failed: it stopped before the device appeared"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn boot_refuses_an_avd_the_emulator_does_not_list() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on("devices", says(PHONE_AND_TABLET))
+        .build();
+    let emulator = emulator_listing_avds(&stage).build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+
+    let error = sdk
+        .boot("Pixel_Test_API35 -wipe-data", GENEROUS)
+        .unwrap_err();
+
+    assert!(matches!(&error, DeviceError::Refused(_)), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        "there is no Android virtual device named Pixel_Test_API35 -wipe-data"
+    );
+    assert_eq!(emulator.calls(), lines(&["-list-avds"]));
+    assert!(adb.calls().is_empty());
+}
+
+#[test]
+fn boot_names_the_missing_emulator() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on("devices", says(PHONE_AND_TABLET))
+        .build();
+    let sdk = Sdk::with(adb.program(), None);
+
+    let error = sdk.boot(AVD, GENEROUS).unwrap_err();
+
+    assert!(error.is_missing_tool());
+    assert!(error.to_string().starts_with("emulator is not installed."));
+    assert!(adb.calls().is_empty());
+}

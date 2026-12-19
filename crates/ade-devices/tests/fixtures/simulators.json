@@ -1,0 +1,53 @@
+{
+  "devices" : {
+    "com.apple.CoreSimulator.SimRuntime.iOS-26-4" : [
+      {
+        "lastBootedAt" : "2026-11-02T09:14:51Z",
+        "dataPath" : "\/Users\/tester\/Library\/Developer\/CoreSimulator\/Devices\/0A1B2C3D-1111-4AAA-8BBB-000000000001\/data",
+        "dataPathSize" : 2457817088,
+        "logPath" : "\/Users\/tester\/Library\/Logs\/CoreSimulator\/0A1B2C3D-1111-4AAA-8BBB-000000000001",
+        "udid" : "0A1B2C3D-1111-4AAA-8BBB-000000000001",
+        "isAvailable" : true,
+        "logPathSize" : 364544,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "state" : "Booted",
+        "name" : "Shop iPhone 17 Pro"
+      },
+      {
+        "lastBootedAt" : "2026-10-30T17:40:03Z",
+        "dataPath" : "\/Users\/tester\/Library\/Developer\/CoreSimulator\/Devices\/0A1B2C3D-2222-4AAA-8BBB-000000000002\/data",
+        "dataPathSize" : 1787138048,
+        "logPath" : "\/Users\/tester\/Library\/Logs\/CoreSimulator\/0A1B2C3D-2222-4AAA-8BBB-000000000002",
+        "udid" : "0A1B2C3D-2222-4AAA-8BBB-000000000002",
+        "isAvailable" : true,
+        "logPathSize" : 368640,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+        "state" : "Shutdown",
+        "name" : "Shop SE"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-18-6" : [
+      {
+        "dataPath" : "\/Users\/tester\/Library\/Developer\/CoreSimulator\/Devices\/0A1B2C3D-3333-4AAA-8BBB-000000000003\/data",
+        "dataPathSize" : 18337792,
+        "logPath" : "\/Users\/tester\/Library\/Logs\/CoreSimulator\/0A1B2C3D-3333-4AAA-8BBB-000000000003",
+        "udid" : "0A1B2C3D-3333-4AAA-8BBB-000000000003",
+        "isAvailable" : false,
+        "availabilityError" : "runtime profile not found using \"System\" match policy",
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-16",
+        "state" : "Shutdown",
+        "name" : "Old iPhone 16"
+      },
+      {
+        "dataPath" : "\/Users\/tester\/Library\/Developer\/CoreSimulator\/Devices\/0A1B2C3D-4444-4AAA-8BBB-000000000004\/data",
+        "dataPathSize" : 18337792,
+        "logPath" : "\/Users\/tester\/Library\/Logs\/CoreSimulator\/0A1B2C3D-4444-4AAA-8BBB-000000000004",
+        "udid" : "0A1B2C3D-4444-4AAA-8BBB-000000000004",
+        "isAvailable" : true,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M2",
+        "state" : "Shutdown",
+        "name" : "Shop iPad Air"
+      }
+    ]
+  }
+}

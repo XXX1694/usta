@@ -1,5 +1,5 @@
 use std::io::Cursor;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ade_devices::{Device, DeviceError, Frame, Key, Node, Target};
@@ -9,11 +9,24 @@ use ade_mcp::{Listed, Machine};
 pub struct Notes {
     calls: Arc<Mutex<Vec<String>>>,
     frames: Arc<AtomicUsize>,
+    phone: Arc<AtomicBool>,
 }
 
 impl Notes {
     fn note(&self, call: &str) {
         self.calls.lock().unwrap().push(call.to_owned());
+    }
+
+    pub fn show_a_phone_screen(&self) {
+        self.phone.store(true, Ordering::SeqCst);
+    }
+
+    fn shot(&self) -> Vec<u8> {
+        if self.phone.load(Ordering::SeqCst) {
+            sized(90, 400)
+        } else {
+            picture()
+        }
     }
 
     pub fn has(&self, call: &str) -> bool {
@@ -26,7 +39,11 @@ impl Notes {
 }
 
 pub fn picture() -> Vec<u8> {
-    let pixels = image::RgbaImage::from_pixel(16, 10, image::Rgba([24, 96, 200, 255]));
+    sized(16, 10)
+}
+
+fn sized(width: u32, height: u32) -> Vec<u8> {
+    let pixels = image::RgbaImage::from_pixel(width, height, image::Rgba([24, 96, 200, 255]));
     let mut encoded = Cursor::new(Vec::new());
     pixels
         .write_to(&mut encoded, image::ImageFormat::Png)
@@ -78,7 +95,7 @@ impl Device for Page {
 
     fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
         self.notes.frames.fetch_add(1, Ordering::SeqCst);
-        Ok(Some(Frame::png(picture())))
+        Ok(Some(Frame::png(self.notes.shot())))
     }
 
     fn rest(&mut self) {

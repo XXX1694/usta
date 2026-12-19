@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -16,6 +16,7 @@ const AGENT: &str = "usta";
 const WEB_PACE: Duration = Duration::from_millis(50);
 const DEVICE_PACE: Duration = Duration::from_millis(700);
 const IDLE_PACE: Duration = Duration::from_millis(150);
+const MOST_DEVICES: usize = 4;
 
 pub(crate) struct Work {
     pub gate: Gatekeeper,
@@ -28,6 +29,7 @@ pub(crate) struct Bench {
     pub machine: Arc<dyn Machine>,
     bus: EventBus,
     captures: PathBuf,
+    started: Arc<AtomicUsize>,
     work: Mutex<Work>,
     frames: watch::Sender<Option<Arc<Frame>>>,
     platform: Mutex<Option<&'static str>>,
@@ -42,12 +44,14 @@ impl Bench {
         machine: Arc<dyn Machine>,
         bus: EventBus,
         captures: PathBuf,
+        started: Arc<AtomicUsize>,
     ) -> Arc<Self> {
         Arc::new(Self {
             session,
             machine,
             bus,
             captures,
+            started,
             work: Mutex::new(Work {
                 gate: Gatekeeper::default(),
                 device: None,
@@ -63,6 +67,17 @@ impl Bench {
 
     pub(crate) fn work(&self) -> MutexGuard<'_, Work> {
         self.work.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn reserve(&self) -> bool {
+        let taken = |started: usize| (started < MOST_DEVICES).then_some(started + 1);
+        self.started
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, taken)
+            .is_ok()
+    }
+
+    pub(crate) fn release(&self) {
+        self.started.fetch_sub(1, Ordering::SeqCst);
     }
 
     pub(crate) fn frames(&self) -> watch::Receiver<Option<Arc<Frame>>> {
@@ -138,6 +153,7 @@ impl Bench {
             return Ok(false);
         };
         self.show(None);
+        self.release();
         device.stop()?;
         Ok(true)
     }

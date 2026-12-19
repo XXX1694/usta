@@ -199,6 +199,12 @@ mod tests {
             )
         );
         assert!(line.contains("/data/o'\\''neil"));
+        let through_a_shell = std::process::Command::new("/bin/sh")
+            .args(["-c", &line.replacen("exec claude", "printf '%s\\n'", 1)])
+            .output()
+            .unwrap();
+        let words = String::from_utf8(through_a_shell.stdout).unwrap();
+        assert_eq!(words.lines().last(), Some(config.as_str()));
         assert!(resumed.args[3].starts_with(&format!(
             "exec claude --permission-mode default --resume {id} --mcp-config '"
         )));

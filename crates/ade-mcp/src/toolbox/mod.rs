@@ -1,9 +1,11 @@
 mod bench;
 mod handle;
 mod machine;
+mod picture;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_bridge::{Answering, Tools};
@@ -24,6 +26,7 @@ struct Shared {
     bus: EventBus,
     captures: PathBuf,
     machine: Arc<dyn Machine>,
+    started: Arc<AtomicUsize>,
     benches: Mutex<HashMap<SessionId, Arc<Bench>>>,
 }
 
@@ -57,6 +60,7 @@ impl Toolbox {
                 bus,
                 captures: home.join(CAPTURES),
                 machine,
+                started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
             }),
         }
@@ -70,6 +74,7 @@ impl Toolbox {
                 Arc::clone(&shared.machine),
                 shared.bus.clone(),
                 shared.captures.clone(),
+                Arc::clone(&shared.started),
             )
         }))
     }

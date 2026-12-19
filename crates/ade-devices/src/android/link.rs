@@ -1,0 +1,50 @@
+use std::time::Duration;
+
+use crate::error::DeviceError;
+use crate::program::Program;
+
+use super::is_emulator;
+
+#[derive(Clone, Debug)]
+pub(super) struct Link {
+    adb: Program,
+    serial: String,
+}
+
+impl Link {
+    pub(super) fn to(adb: &Program, serial: &str) -> Result<Link, DeviceError> {
+        if !is_emulator(serial) {
+            return Err(DeviceError::Refused(format!(
+                "Usta drives emulators only, {serial} is not one"
+            )));
+        }
+        Ok(Link {
+            adb: adb.clone(),
+            serial: serial.to_owned(),
+        })
+    }
+
+    pub(super) fn serial(&self) -> &str {
+        &self.serial
+    }
+
+    pub(super) fn text(&self, args: &[&str], patience: Duration) -> Result<String, DeviceError> {
+        self.adb.text(&self.addressed(args), patience)
+    }
+
+    pub(super) fn bytes(&self, args: &[&str], patience: Duration) -> Result<Vec<u8>, DeviceError> {
+        self.adb.output(&self.addressed(args), patience)
+    }
+
+    pub(super) fn shell(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
+        let args: Vec<&str> = ["shell"].into_iter().chain(words.iter().copied()).collect();
+        self.text(&args, patience)
+    }
+
+    fn addressed<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {
+        ["-s", self.serial.as_str()]
+            .into_iter()
+            .chain(args.iter().copied())
+            .collect()
+    }
+}

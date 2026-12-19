@@ -257,3 +257,57 @@ fn the_agent_is_given_the_tools_and_its_device_stops_when_it_leaves(cx: &mut Tes
     });
     wait_until(cx, "the device to stop", |_| notes.has("stop"));
 }
+
+#[gpui_kit::test]
+fn a_phone_screen_fits_into_the_preview_above_the_verification_card(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(256);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let notes = Notes::default();
+    notes.show_a_phone_screen();
+    let machine = Arc::new(OnePage {
+        notes: notes.clone(),
+    });
+    let toolbox = Toolbox::on(bus.clone(), home.path(), machine);
+    let cockpit = cockpit(&shell, cx);
+    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_tools(toolbox.clone(), None, cx);
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+
+    let target = json!({ "target": "http://localhost:5173" });
+    call(&toolbox, running.id, "open_app", target);
+    call(
+        &toolbox,
+        running.id,
+        "verify_begin",
+        json!({ "name": "sign in" }),
+    );
+    wait_until(cx, "the device to be known", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.device_surface(running.id)) == Some(Surface::Web)
+    });
+    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
+    wait_until(cx, "the live frame", |cx| {
+        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+    });
+    wait_until(cx, "the verification card", |cx| {
+        cx.update(|window, _| window.try_find(ids::QA_CARD).is_some())
+    });
+
+    cx.update(|window, _| {
+        let area = window.find(ids::PREVIEW_FRAME).bounds();
+        let picture = window.find(ids::PREVIEW_PICTURE).bounds();
+        let card = window.find(ids::QA_CARD).bounds();
+        assert!(picture.size.height > gpui_kit::px(100.), "{picture:?}");
+        assert!(
+            picture.top() >= area.top() && picture.bottom() <= area.bottom(),
+            "{picture:?} leaves {area:?}"
+        );
+        assert!(area.bottom() <= card.top(), "{area:?} covers {card:?}");
+    });
+}

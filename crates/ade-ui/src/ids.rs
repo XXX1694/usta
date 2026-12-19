@@ -112,6 +112,7 @@ pub const PREVIEW_RUN: &str = "preview-run";
 pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const PREVIEW_FRAME: &str = "preview-frame";
+pub const PREVIEW_PICTURE: &str = "preview-picture";
 pub const PREVIEW_MISSING: &str = "preview-missing";
 pub const QA_RESULT: &str = "qa-result";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";

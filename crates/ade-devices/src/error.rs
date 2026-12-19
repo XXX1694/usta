@@ -26,7 +26,13 @@ pub enum DeviceError {
     Io(#[from] io::Error),
 }
 
+pub(crate) const SILENT: &str = "no output";
+
 impl DeviceError {
+    pub(crate) fn failed_silently(&self) -> bool {
+        matches!(self, Self::Failed { detail, .. } if detail == SILENT)
+    }
+
     pub fn missing(tool: &str, hint: &str) -> Self {
         Self::Missing {
             tool: tool.to_owned(),

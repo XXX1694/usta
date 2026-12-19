@@ -1,0 +1,145 @@
+[
+  {
+    "AXFrame": "{{0, 0}, {393, 852}}",
+    "AXUniqueId": null,
+    "frame": { "y": 0, "x": 0, "width": 393, "height": 852 },
+    "role_description": "application",
+    "AXLabel": "Shop",
+    "content_required": false,
+    "type": "Application",
+    "title": null,
+    "help": null,
+    "custom_actions": [],
+    "AXValue": null,
+    "enabled": true,
+    "role": "AXApplication",
+    "subrole": null,
+    "pid": 4242,
+    "children": [
+      {
+        "AXFrame": "{{0, 59}, {393, 759}}",
+        "AXUniqueId": null,
+        "frame": { "y": 59, "x": 0, "width": 393, "height": 759 },
+        "role_description": "group",
+        "AXLabel": null,
+        "content_required": false,
+        "type": "Group",
+        "title": null,
+        "help": null,
+        "custom_actions": [],
+        "AXValue": null,
+        "enabled": true,
+        "role": "AXGroup",
+        "subrole": null,
+        "children": [
+          {
+            "AXFrame": "{{136.5, 80}, {120, 120}}",
+            "AXUniqueId": "logo",
+            "frame": { "y": 80, "x": 136.5, "width": 120, "height": 120 },
+            "role_description": "image",
+            "AXLabel": null,
+            "title": "Shop logo",
+            "AXValue": null,
+            "enabled": true,
+            "role": "AXImage",
+            "children": []
+          },
+          {
+            "AXFrame": "{{16, 220.33}, {361, 40.67}}",
+            "AXUniqueId": null,
+            "frame": { "y": 220.33, "x": 16, "width": 361, "height": 40.67 },
+            "role_description": "text",
+            "AXLabel": "Welcome back",
+            "type": "StaticText",
+            "title": null,
+            "AXValue": null,
+            "enabled": true,
+            "role": "AXStaticText",
+            "children": []
+          },
+          {
+            "AXFrame": "{{16, 280}, {361, 44}}",
+            "AXUniqueId": "email",
+            "frame": { "y": 280, "x": 16, "width": 361, "height": 44 },
+            "role_description": "text field",
+            "AXLabel": "Email",
+            "type": "TextField",
+            "title": null,
+            "AXValue": "pat@example.com",
+            "enabled": true,
+            "role": "AXTextField",
+            "children": []
+          },
+          {
+            "AXFrame": "{{16, 336}, {361, 44}}",
+            "AXUniqueId": "password",
+            "frame": { "y": 336, "x": 16, "width": 361, "height": 44 },
+            "role_description": "secure text field",
+            "AXLabel": "Password",
+            "type": "SecureTextField",
+            "title": null,
+            "AXValue": null,
+            "enabled": true,
+            "role": "AXSecureTextField",
+            "children": []
+          },
+          {
+            "AXFrame": "{{16, 392}, {361, 31}}",
+            "frame": { "y": 392, "x": 16, "width": 361, "height": 31 },
+            "AXLabel": null,
+            "type": "Other",
+            "enabled": true,
+            "role": "AXGroup",
+            "children": [
+              {
+                "AXFrame": "{{326, 392}, {51, 31}}",
+                "AXUniqueId": "remember",
+                "frame": { "y": 392, "x": 326, "width": 51, "height": 31 },
+                "role_description": "switch",
+                "label": "Remember me",
+                "type": "Switch",
+                "value": 1,
+                "enabled": true,
+                "role": "AXSwitch",
+                "children": []
+              }
+            ]
+          },
+          {
+            "AXFrame": "{{16, 120}, {343, 44}}",
+            "AXUniqueId": "signin",
+            "frame": { "x": 16, "y": 120, "width": 343, "height": 44 },
+            "role_description": "button",
+            "AXLabel": "Sign in",
+            "type": "Button",
+            "title": null,
+            "AXValue": null,
+            "enabled": true,
+            "role": "AXButton",
+            "children": []
+          },
+          {
+            "AXFrame": "{{16, 500}, {361, 44}}",
+            "AXUniqueId": "sso",
+            "frame": { "x": 16, "y": 500, "width": 361, "height": 44 },
+            "role_description": "button",
+            "AXLabel": "Continue with SSO",
+            "type": "Button",
+            "title": null,
+            "AXValue": null,
+            "enabled": false,
+            "role": "AXButton",
+            "children": []
+          },
+          {
+            "AXUniqueId": "spinner",
+            "AXLabel": "Loading",
+            "type": "ActivityIndicator",
+            "enabled": true,
+            "role": "AXProgressIndicator"
+          }
+        ]
+      }
+    ]
+  }
+]

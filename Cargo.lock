@@ -207,10 +207,12 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "libc",
+ "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -235,6 +237,7 @@ dependencies = [
  "ade-core",
  "ade-devices",
  "base64 0.23.1",
+ "image",
  "rmcp",
  "serde",
  "serde_json",
