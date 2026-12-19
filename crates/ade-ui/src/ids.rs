@@ -30,6 +30,22 @@ pub const CHANGES_OPEN_PR: &str = "changes-open-pr";
 pub const CHANGES_MERGE_SLOT: &str = "changes-merge-slot";
 pub const PREVIEW_SURFACES: &str = "preview-surfaces";
 pub const QA_CARD: &str = "qa-card";
+pub const TERMINAL_TABS: &str = "terminal-tabs";
+pub const TERMINAL_NEW: &str = "terminal-new";
+pub const TERMINAL_MAXIMIZE: &str = "terminal-maximize";
+pub const TERMINAL_OPEN_SHELL: &str = "terminal-open-shell";
+pub const TERMINAL_RESTART: &str = "terminal-restart";
+pub const TERMINAL_ENDED: &str = "terminal-ended";
+pub const SIDEBAR_ADD_PROJECT: &str = "sidebar-add-project";
+pub const HOME_NEW_SESSION: &str = "home-new-session";
+pub const HOME_START: &str = "home-start";
+pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
+pub const NEW_SESSION_FORM: &str = "new-session-form";
+pub const NEW_SESSION_PROJECT: &str = "new-session-project";
+pub const NEW_SESSION_AGENT: &str = "new-session-agent";
+pub const NEW_SESSION_MODE: &str = "new-session-mode";
+pub const NEW_SESSION_START: &str = "new-session-start";
+pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
 
 pub fn sidebar_session(id: SessionId) -> ElementId {
     scoped("sidebar-session", id.to_string())
@@ -99,6 +115,18 @@ pub fn changed_file(path: &str) -> ElementId {
 
 pub fn viewed(path: &str) -> ElementId {
     scoped("viewed", path.to_owned())
+}
+
+pub fn terminal_tab(tab: u64) -> ElementId {
+    ElementId::from(("terminal-tab", tab))
+}
+
+pub fn terminal_close(tab: u64) -> ElementId {
+    ElementId::from(("terminal-close", tab))
+}
+
+pub fn project_menu(id: ProjectId) -> ElementId {
+    scoped("project-menu", id.to_string())
 }
 
 fn scoped(scope: &'static str, key: String) -> ElementId {

@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
@@ -36,6 +37,10 @@ impl CockpitState {
 
     pub fn project(&self, id: ProjectId) -> Option<&Arc<Project>> {
         self.projects.iter().find(|project| project.id == id)
+    }
+
+    pub fn project_at(&self, root: &Path) -> Option<&Arc<Project>> {
+        self.projects.iter().find(|project| project.root == root)
     }
 
     pub fn project_of(&self, session: &TaskSession) -> Option<&Arc<Project>> {
@@ -129,8 +134,11 @@ impl CockpitState {
                     Some(known) => *known = Arc::clone(project),
                     None => self.projects.push(Arc::clone(project)),
                 }
+                self.projects
+                    .sort_by_key(|project| (project.position, project.created_at, project.id));
                 changes.push(Change::Projects);
             }
+            BusEvent::ProjectRemoved(id) => self.remove_project(*id, changes),
             BusEvent::Session(session) => self.upsert_session(session, changes),
             BusEvent::Trace(trace) => {
                 let session = trace.session_id;
@@ -152,6 +160,22 @@ impl CockpitState {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn remove_project(&mut self, id: ProjectId, changes: &mut Vec<Change>) {
+        let before = self.projects.len();
+        self.projects.retain(|project| project.id != id);
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.sessions)
+            .into_iter()
+            .partition(|session| session.project_id == Some(id));
+        self.sessions = kept;
+        for session in gone {
+            self.timelines.remove(&session.id);
+            changes.push(Change::SessionRemoved(session.id));
+        }
+        if self.projects.len() != before {
+            changes.push(Change::Projects);
         }
     }
 

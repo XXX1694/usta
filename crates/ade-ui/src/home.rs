@@ -12,10 +12,10 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
 use crate::format::{age, counted};
-use crate::ids;
 use crate::status::status_label;
 use crate::theme::layout;
 use crate::widgets::{diff_stat, inline_icon, mono, row_icon, section_label, status_chip};
+use crate::{ids, new_session, projects};
 
 pub fn home(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
     let view = cockpit.read(cx);
@@ -76,6 +76,7 @@ pub fn home(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
 
 fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &App) -> Div {
     let toggle = cockpit.clone();
+    let launcher = cockpit.clone();
     h_flex()
         .items_end()
         .justify_between()
@@ -93,38 +94,69 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
                 ),
         )
         .child(
-            Switch::new(ids::HOME_PENDING)
-                .small()
-                .label("Pending")
-                .checked(pending_only)
-                .on_click(move |checked, _, cx| {
-                    toggle.update(cx, |cockpit, cx| cockpit.set_pending_only(*checked, cx));
-                }),
+            h_flex()
+                .flex_none()
+                .gap_4()
+                .child(
+                    Switch::new(ids::HOME_PENDING)
+                        .small()
+                        .label("Pending")
+                        .checked(pending_only)
+                        .on_click(move |checked, _, cx| {
+                            toggle.update(cx, |cockpit, cx| {
+                                cockpit.set_pending_only(*checked, cx);
+                            });
+                        }),
+                )
+                .child(
+                    Button::new(ids::HOME_NEW_SESSION)
+                        .primary()
+                        .small()
+                        .label("New session")
+                        .on_click(move |_, window, cx| {
+                            new_session::open(&launcher, None, window, cx);
+                        }),
+                ),
         )
 }
 
 fn empty(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Div {
     let show_all = cockpit.clone();
+    let start = cockpit.clone();
+    let has_projects = !cockpit.read(cx).state().projects().is_empty();
+    let sentence = match (pending_only, has_projects) {
+        (true, _) => "Nothing is waiting for you.",
+        (false, true) => "No sessions are running.",
+        (false, false) => "Add a project folder to start a session in it.",
+    };
     v_flex()
         .items_center()
         .gap_3()
         .py_12()
         .text_color(cx.theme().muted_foreground)
+        .child(sentence)
         .child(if pending_only {
-            "Nothing is waiting for you."
+            Button::new(ids::HOME_SHOW_ALL)
+                .ghost()
+                .small()
+                .label("Show all sessions")
+                .on_click(move |_, _, cx| {
+                    show_all.update(cx, |cockpit, cx| cockpit.set_pending_only(false, cx));
+                })
+        } else if has_projects {
+            Button::new(ids::HOME_START)
+                .ghost()
+                .small()
+                .label("New session")
+                .on_click(move |_, window, cx| new_session::open(&start, None, window, cx))
         } else {
-            "No sessions are running."
-        })
-        .when(pending_only, |empty| {
-            empty.child(
-                Button::new(ids::HOME_SHOW_ALL)
-                    .ghost()
-                    .small()
-                    .label("Show all sessions")
-                    .on_click(move |_, _, cx| {
-                        show_all.update(cx, |cockpit, cx| cockpit.set_pending_only(false, cx));
-                    }),
-            )
+            Button::new(ids::HOME_START)
+                .ghost()
+                .small()
+                .label("Add project")
+                .on_click(move |_, window, cx| {
+                    projects::pick(&start, window, cx, |_, _, _| {});
+                })
         })
 }
 

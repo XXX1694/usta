@@ -127,4 +127,16 @@ pub mod layout {
     pub const DETAIL_LINES: usize = 28;
     pub const DIFF_LINES: usize = 60;
     pub const QA_STEPS: usize = 6;
+    pub const TERMINAL_PADDING: Pixels = px(8.);
+    pub const TERMINAL_LINE_HEIGHT: f32 = 1.4;
+    pub const TERMINAL_CELL_ASPECT: f32 = 0.6;
+    pub const WHEEL_BURST: u32 = 12;
+    pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
+    pub const HAIRLINE: Pixels = px(1.);
+    pub const DIALOG_WIDTH: Pixels = px(440.);
+}
+
+pub mod ansi {
+    pub const NORMAL: [u32; 6] = [0xe5636b, 0x46c08a, 0xe2a646, 0x5b9cf5, 0xb58ae6, 0x4fb8c9];
+    pub const BRIGHT: [u32; 6] = [0xf08a90, 0x7ad4ab, 0xedc27a, 0x8bbaf8, 0xcdaef0, 0x84d0dc];
 }

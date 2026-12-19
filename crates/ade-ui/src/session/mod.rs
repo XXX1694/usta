@@ -1,3 +1,4 @@
+mod blank;
 mod cards;
 mod composer;
 mod items;
@@ -324,14 +325,17 @@ impl Render for SessionView {
             .bg(cx.theme().background)
             .child(self.header(&session, project.as_deref(), cx))
             .children(tasks::checklist(&session, self.tasks_open, cx).map(items::column))
-            .child(
+            .child(if self.list.item_count() == 0 {
+                blank::blank(&self.cockpit, &session, cx)
+            } else {
                 div()
                     .relative()
                     .flex_1()
                     .min_h_0()
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
-                    .vertical_scrollbar(&self.list),
-            )
+                    .vertical_scrollbar(&self.list)
+                    .into_any_element()
+            })
             .child(
                 items::column(
                     v_flex()

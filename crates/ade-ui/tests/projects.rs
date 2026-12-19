@@ -1,0 +1,205 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{
+    AgentKind, AgentStatus, BusEvent, BusRecv, EventBus, PermissionMode, Project, ProjectId,
+};
+use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
+use ade_ui::new_session::NewSessionForm;
+use ade_ui::{ids, projects};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+
+use support::{cockpit, feed, frame, open, open_on, session, use_plain_shell};
+
+fn names(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<String> {
+    cockpit.read_with(cx, |cockpit, _| {
+        cockpit
+            .state()
+            .projects()
+            .iter()
+            .map(|project| project.name.clone())
+            .collect()
+    })
+}
+
+fn register(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext, name: &str) -> ProjectId {
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.register_project(Project::new(name, format!("/work/{name}")), cx)
+    })
+}
+
+#[gpui_kit::test]
+fn projects_are_registered_once_reordered_and_removed_with_their_sessions(cx: &mut TestAppContext) {
+    let bus = EventBus::new(64);
+    let mut published = bus.subscribe();
+    let (shell, cx) = open_on(cx, &bus);
+    let cockpit = cockpit(&shell, cx);
+
+    let harbor = register(&cockpit, cx, "harbor_app");
+    let ledger = register(&cockpit, cx, "ledger_api");
+    let atlas = register(&cockpit, cx, "atlas_web");
+    assert_eq!(register(&cockpit, cx, "harbor_app"), harbor);
+    frame(cx);
+    assert_eq!(
+        names(&cockpit, cx),
+        ["harbor_app", "ledger_api", "atlas_web"]
+    );
+    cx.update(|window, _| {
+        assert!(window.find(ids::project_menu(harbor)).visible());
+        assert!(window.find(ids::SIDEBAR_ADD_PROJECT).visible());
+    });
+
+    cockpit.update(cx, |cockpit, cx| cockpit.move_project(atlas, 0, cx));
+    frame(cx);
+    assert_eq!(
+        names(&cockpit, cx),
+        ["atlas_web", "harbor_app", "ledger_api"]
+    );
+    cockpit.update(cx, |cockpit, cx| cockpit.move_project(atlas, 2, cx));
+    frame(cx);
+    assert_eq!(
+        names(&cockpit, cx),
+        ["harbor_app", "ledger_api", "atlas_web"]
+    );
+
+    let kept = cockpit.read_with(cx, |cockpit, _| {
+        Project::clone(cockpit.state().project(ledger).unwrap())
+    });
+    let doomed = cockpit.read_with(cx, |cockpit, _| {
+        Project::clone(cockpit.state().project(harbor).unwrap())
+    });
+    let staying = session(&kept, "Rate limits", AgentStatus::Working);
+    let leaving = session(&doomed, "Biometric unlock", AgentStatus::Working);
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Session(Arc::new(staying.clone())),
+            BusEvent::Session(Arc::new(leaving.clone())),
+        ],
+    );
+    cockpit.update(cx, |cockpit, cx| cockpit.open_session(leaving.id, cx));
+    frame(cx);
+
+    cockpit.update(cx, |cockpit, cx| cockpit.remove_project(harbor, cx));
+    frame(cx);
+    assert_eq!(names(&cockpit, cx), ["ledger_api", "atlas_web"]);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert!(cockpit.state().session(leaving.id).is_none());
+        assert!(cockpit.state().session(staying.id).is_some());
+        assert_eq!(cockpit.view(), CenterView::Home);
+        assert_eq!(cockpit.selected(), None);
+    });
+
+    let mut removed = Vec::new();
+    let mut stored = 0;
+    while let Some(BusRecv::Event(event)) = published.try_recv() {
+        match event {
+            BusEvent::ProjectRemoved(id) => removed.push(id),
+            BusEvent::Project(_) => stored += 1,
+            _ => {}
+        }
+    }
+    assert_eq!(removed, [harbor]);
+    assert!(
+        stored >= 3,
+        "every project and every move reaches the store"
+    );
+}
+
+#[gpui_kit::test]
+fn adding_a_folder_detects_its_stack_and_a_missing_folder_is_reported(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(
+        folder.path().join("Cargo.toml"),
+        "[package]\nname = \"quay\"\n",
+    )
+    .unwrap();
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+    cx.update(|window, _| assert!(window.find(ids::HOME_START).visible()));
+
+    let root = folder.path().to_path_buf();
+    let added = cx.update(|window, cx| projects::add(&cockpit, root, window, cx, |_, _, _| {}));
+    cx.run_until_parked();
+    drop(added);
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        let projects = cockpit.state().projects();
+        assert_eq!(projects.len(), 1);
+        assert_eq!(projects[0].stack.as_deref(), Some("Rust"));
+        assert_eq!(projects[0].root, folder.path().canonicalize().unwrap());
+    });
+
+    let again = folder.path().to_path_buf();
+    let added = cx.update(|window, cx| projects::add(&cockpit, again, window, cx, |_, _, _| {}));
+    cx.run_until_parked();
+    drop(added);
+    assert_eq!(names(&cockpit, cx).len(), 1);
+
+    let missing = folder.path().join("nowhere");
+    let added = cx.update(|window, cx| projects::add(&cockpit, missing, window, cx, |_, _, _| {}));
+    cx.run_until_parked();
+    drop(added);
+    frame(cx);
+    assert_eq!(names(&cockpit, cx).len(), 1);
+    cx.update(|window, cx| assert_eq!(window.notifications(cx).len(), 1));
+}
+
+#[gpui_kit::test]
+fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_plain_shell(&shell, cx);
+    let cockpit = cockpit(&shell, cx);
+
+    cx.update(|window, cx| window.click(ids::SIDEBAR_NEW_SESSION, cx));
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::NEW_SESSION_FORM).visible());
+        assert_eq!(window.find(ids::NEW_SESSION_START).disabled(), Some(true));
+    });
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_CANCEL, cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::NEW_SESSION_FORM).is_none()));
+
+    let project = cockpit.update(cx, |cockpit, cx| {
+        cockpit.register_project(Project::new("harbor_app", folder.path()), cx)
+    });
+    let form = cx.update(|_, cx| {
+        let cockpit = cockpit.clone();
+        cx.new(|cx| NewSessionForm::new(cockpit, None, cx))
+    });
+    form.read_with(cx, |form, _| {
+        assert_eq!(form.project(), Some(project));
+        assert_eq!(form.agent(), AgentKind::Claude);
+        assert_eq!(form.mode(), PermissionMode::Default);
+    });
+    cx.update(|window, cx| {
+        form.update(cx, |form, cx| {
+            form.set_agent(AgentKind::Shell, cx);
+            form.set_mode(PermissionMode::Plan, cx);
+            form.start(window, cx);
+        });
+    });
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, cx| {
+        let session = cockpit.selected_session().expect("the new session is open");
+        assert_eq!(session.project_id, Some(project));
+        assert_eq!(session.agent, AgentKind::Shell);
+        assert_eq!(session.permission_mode, PermissionMode::Plan);
+        assert_eq!(session.project_root, folder.path());
+        assert_eq!(cockpit.view(), CenterView::Session);
+        assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
+        assert_eq!(cockpit.terminals().read(cx).tabs(session.id).len(), 1);
+    });
+    cx.update(|window, _| assert!(window.find(ids::SESSION_OPEN_TERMINAL).visible()));
+    cx.update(|window, cx| window.click(ids::SESSION_OPEN_TERMINAL, cx));
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, _| assert!(cockpit.terminal_maximized()));
+}

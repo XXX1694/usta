@@ -1,0 +1,114 @@
+use ade_core::{AgentKind, PermissionMode};
+use ade_terminal::Command;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Preset {
+    Shell,
+    Claude,
+    ClaudeContinue,
+    Codex,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 4] = [
+        Preset::Shell,
+        Preset::Claude,
+        Preset::ClaudeContinue,
+        Preset::Codex,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Preset::Shell => "Shell",
+            Preset::Claude => "Claude Code",
+            Preset::ClaudeContinue => "Claude Code, continue the last conversation",
+            Preset::Codex => "Codex",
+        }
+    }
+
+    pub fn tab_name(self) -> &'static str {
+        match self {
+            Preset::Shell => "Shell",
+            Preset::Claude | Preset::ClaudeContinue => "Claude Code",
+            Preset::Codex => "Codex",
+        }
+    }
+
+    pub fn agent(self) -> AgentKind {
+        match self {
+            Preset::Shell => AgentKind::Shell,
+            Preset::Claude | Preset::ClaudeContinue => AgentKind::Claude,
+            Preset::Codex => AgentKind::Codex,
+        }
+    }
+
+    pub fn command(self, shell: &str) -> Command {
+        match self {
+            Preset::Shell => Command::login_shell(shell),
+            Preset::Claude => Command::in_login_shell(shell, "exec claude"),
+            Preset::ClaudeContinue => Command::in_login_shell(shell, "exec claude --continue"),
+            Preset::Codex => Command::in_login_shell(shell, "exec codex"),
+        }
+    }
+}
+
+pub fn agent_program(agent: AgentKind) -> Option<&'static str> {
+    match agent {
+        AgentKind::Claude => Some("claude"),
+        AgentKind::Codex => Some("codex"),
+        AgentKind::Shell => None,
+    }
+}
+
+pub fn agent_command(shell: &str, agent: AgentKind, mode: PermissionMode) -> Command {
+    match agent {
+        AgentKind::Shell => Command::login_shell(shell),
+        AgentKind::Codex => Command::in_login_shell(shell, "exec codex"),
+        AgentKind::Claude => Command::in_login_shell(shell, claude_line(mode)),
+    }
+}
+
+fn claude_line(mode: PermissionMode) -> String {
+    let flag = match mode {
+        PermissionMode::Default => return "exec claude".to_owned(),
+        PermissionMode::AcceptEdits => "acceptEdits",
+        PermissionMode::Plan => "plan",
+        PermissionMode::Auto => "auto",
+    };
+    format!("exec claude --permission-mode {flag}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_starts_through_the_login_shell_with_its_permission_mode() {
+        let claude = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::Default);
+        assert_eq!(claude.display(), "/bin/zsh -l -i -c 'exec claude'");
+        let planning = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::Plan);
+        assert_eq!(
+            planning.display(),
+            "/bin/zsh -l -i -c 'exec claude --permission-mode plan'"
+        );
+        let edits = agent_command("/bin/zsh", AgentKind::Claude, PermissionMode::AcceptEdits);
+        assert!(edits.display().ends_with("--permission-mode acceptEdits'"));
+        let codex = agent_command("/bin/zsh", AgentKind::Codex, PermissionMode::Auto);
+        assert_eq!(codex.display(), "/bin/zsh -l -i -c 'exec codex'");
+        let shell = agent_command("/bin/zsh", AgentKind::Shell, PermissionMode::Plan);
+        assert_eq!(shell.display(), "/bin/zsh -l");
+    }
+
+    #[test]
+    fn presets_cover_a_plain_shell_and_both_agents() {
+        assert_eq!(Preset::Shell.command("/bin/zsh").display(), "/bin/zsh -l");
+        assert_eq!(
+            Preset::ClaudeContinue.command("/bin/zsh").display(),
+            "/bin/zsh -l -i -c 'exec claude --continue'"
+        );
+        assert_eq!(Preset::Codex.agent(), AgentKind::Codex);
+        assert_eq!(agent_program(AgentKind::Claude), Some("claude"));
+        assert_eq!(agent_program(AgentKind::Shell), None);
+        assert_eq!(Preset::ClaudeContinue.tab_name(), "Claude Code");
+    }
+}

@@ -1,17 +1,22 @@
+mod commands;
 mod groups;
 mod state;
 
 use std::sync::Arc;
 
 use ade_core::{
-    BusRecv, BusSubscription, EventBus, Project, SessionId, Surface, TaskSession, UserReply,
+    AgentKind, BusRecv, BusSubscription, EventBus, Project, SessionId, Surface, TaskSession,
+    UserReply,
 };
-use gpui_kit::{Context, EventEmitter, Task};
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
+pub use commands::Availability;
 pub use groups::{GroupKey, SidebarGroup, sidebar_groups};
 pub use state::{Change, CockpitState, is_pending};
 
 use crate::bridge;
+use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CenterView {
@@ -42,16 +47,22 @@ impl PanelTab {
 
 pub struct Cockpit {
     state: CockpitState,
-    replies: Option<EventBus>,
+    bus: Option<EventBus>,
+    terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
     pinned: Vec<SessionId>,
     pending_only: bool,
     panel_tab: PanelTab,
     panel_collapsed: bool,
+    terminal_maximized: bool,
     surface: Option<Surface>,
     skipped: u64,
+    claude: Availability,
+    codex: Availability,
     _pump: Option<Task<()>>,
+    _probe: Option<Task<()>>,
+    _terminal_events: Subscription,
 }
 
 impl EventEmitter<Change> for Cockpit {}
@@ -59,21 +70,48 @@ impl EventEmitter<Change> for Cockpit {}
 impl Cockpit {
     pub fn new(
         subscription: Option<BusSubscription>,
-        replies: Option<EventBus>,
+        bus: Option<EventBus>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let terminals = cx.new(|_| Terminals::default());
+        let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
         Self {
             state: CockpitState::default(),
-            replies,
+            bus,
+            terminals,
             selected: None,
             view: CenterView::Home,
             pinned: Vec::new(),
             pending_only: false,
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
+            terminal_maximized: false,
             surface: None,
             skipped: 0,
+            claude: Availability::Unknown,
+            codex: Availability::Unknown,
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
+            _probe: None,
+            _terminal_events: terminal_events,
+        }
+    }
+
+    pub fn terminals(&self) -> &Entity<Terminals> {
+        &self.terminals
+    }
+
+    pub fn terminal_maximized(&self) -> bool {
+        self.terminal_maximized
+            && !self.panel_collapsed
+            && self.panel_tab == PanelTab::Terminal
+            && self.view == CenterView::Session
+    }
+
+    pub fn availability(&self, agent: AgentKind) -> Availability {
+        match agent {
+            AgentKind::Claude => self.claude,
+            AgentKind::Codex => self.codex,
+            AgentKind::Shell => Availability::Found,
         }
     }
 
@@ -158,6 +196,8 @@ impl Cockpit {
                     self.selected = None;
                     self.view = CenterView::Home;
                 }
+                self.terminals
+                    .update(cx, |terminals, cx| terminals.forget(id, cx));
             }
             cx.emit(*change);
         }
@@ -224,7 +264,7 @@ impl Cockpit {
     }
 
     pub fn reply(&self, reply: UserReply) -> bool {
-        match &self.replies {
+        match &self.bus {
             Some(bus) => {
                 bus.publish_reply(reply);
                 true

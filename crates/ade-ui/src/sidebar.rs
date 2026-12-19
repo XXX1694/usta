@@ -1,13 +1,14 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, TaskSession, time};
+use ade_core::{AgentStatus, ProjectId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::Div;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -16,12 +17,9 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, SidebarGroup, sidebar_groups};
 use crate::format::age;
-use crate::ids;
 use crate::theme::layout;
 use crate::widgets::{diff_stat, dot, inline_icon, pulsing_dot, row_icon};
-
-const NEW_SESSION_HINT: &str = "Starting a session arrives with the session terminal";
-const DIMMED: f32 = 0.5;
+use crate::{ids, new_session, projects};
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
@@ -78,15 +76,12 @@ impl Sidebar {
         } else {
             IconName::ChevronDown
         };
-        h_flex()
+        let title = h_flex()
             .id(ids::sidebar_group(key))
-            .h_7()
-            .mt_3()
-            .px_2()
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .gap_1()
-            .text_sm()
-            .font_medium()
-            .text_color(cx.theme().muted_foreground)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)))
             .child(
@@ -98,8 +93,74 @@ impl Sidebar {
             .when(!group.sessions.is_empty(), |header| {
                 header.child(Icon::new(chevron).xsmall())
             })
-            .test_support()
+            .test_support();
+        h_flex()
+            .h_7()
+            .mt_3()
+            .pl_2()
+            .pr_1()
+            .gap_1()
+            .text_sm()
+            .font_medium()
+            .text_color(cx.theme().muted_foreground)
+            .child(title)
+            .children(match key {
+                GroupKey::Project(project) => Some(self.project_menu(project, cx)),
+                _ => None,
+            })
             .into_any_element()
+    }
+
+    fn project_menu(&self, project: ProjectId, cx: &Context<Self>) -> impl IntoElement {
+        let cockpit = self.cockpit.clone();
+        let projects = self.cockpit.read(cx).state().projects();
+        let at = projects
+            .iter()
+            .position(|known| known.id == project)
+            .unwrap_or_default();
+        let last = at + 1 >= projects.len();
+        Button::new(ids::project_menu(project))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Ellipsis)
+            .dropdown_menu(move |menu, _, _| {
+                let (start, up, down, remove) = (
+                    cockpit.clone(),
+                    cockpit.clone(),
+                    cockpit.clone(),
+                    cockpit.clone(),
+                );
+                menu.item(
+                    PopupMenuItem::new("New session").on_click(move |_, window, cx| {
+                        new_session::open(&start, Some(project), window, cx);
+                    }),
+                )
+                .separator()
+                .item(
+                    PopupMenuItem::new("Move up")
+                        .disabled(at == 0)
+                        .on_click(move |_, _, cx| {
+                            up.update(cx, |cockpit, cx| {
+                                cockpit.move_project(project, at.saturating_sub(1), cx);
+                            });
+                        }),
+                )
+                .item(
+                    PopupMenuItem::new("Move down")
+                        .disabled(last)
+                        .on_click(move |_, _, cx| {
+                            down.update(cx, |cockpit, cx| {
+                                cockpit.move_project(project, at + 1, cx);
+                            });
+                        }),
+                )
+                .separator()
+                .item(
+                    PopupMenuItem::new("Remove from Usta…").on_click(move |_, window, cx| {
+                        projects::confirm_removal(&remove, project, window, cx);
+                    }),
+                )
+            })
     }
 
     fn session_row(
@@ -182,7 +243,25 @@ impl Render for Sidebar {
             }
         }
         let home = self.cockpit.clone();
+        let launcher = self.cockpit.clone();
+        let adder = self.cockpit.clone();
         let active = theme.sidebar_accent;
+        rows.push(
+            Self::nav_row(
+                ids::SIDEBAR_ADD_PROJECT,
+                IconName::FolderPlus,
+                "Add project",
+            )
+            .mt_3()
+            .text_color(theme.muted_foreground)
+            .cursor_pointer()
+            .hover(move |style| style.bg(active))
+            .on_click(move |_, window, cx| {
+                projects::pick(&adder, window, cx, |_, _, _| {});
+            })
+            .test_support()
+            .into_any_element(),
+        );
         v_flex()
             .size_full()
             .bg(theme.sidebar)
@@ -220,8 +299,11 @@ impl Render for Sidebar {
                     )
                     .child(
                         Self::nav_row(ids::SIDEBAR_NEW_SESSION, IconName::SquarePen, "New session")
-                            .opacity(DIMMED)
-                            .tooltip(|window, cx| Tooltip::new(NEW_SESSION_HINT).build(window, cx))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(active))
+                            .on_click(move |_, window, cx| {
+                                new_session::open(&launcher, None, window, cx);
+                            })
                             .test_support(),
                     ),
             )

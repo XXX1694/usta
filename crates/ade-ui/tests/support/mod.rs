@@ -1,5 +1,7 @@
-#![allow(dead_code)]
+#![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
@@ -7,25 +9,42 @@ use ade_core::{
     Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use ade_ui::Shell;
+use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 pub fn open(
     cx: &mut TestAppContext,
     bus: Option<EventBus>,
 ) -> (Entity<Shell>, &mut VisualTestContext) {
-    cx.update(gpui_kit::init);
-    cx.add_window_view(|window, cx| Shell::new(None, bus, window, cx))
+    open_rooted(cx, None, bus)
 }
 
 pub fn open_on<'a>(
     cx: &'a mut TestAppContext,
     bus: &EventBus,
 ) -> (Entity<Shell>, &'a mut VisualTestContext) {
+    open_rooted(cx, Some(bus.subscribe()), Some(bus.clone()))
+}
+
+fn open_rooted(
+    cx: &mut TestAppContext,
+    subscription: Option<BusSubscription>,
+    bus: Option<EventBus>,
+) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.update(gpui_kit::init);
-    let subscription = bus.subscribe();
-    let replies = bus.clone();
-    cx.add_window_view(|window, cx| Shell::new(Some(subscription), Some(replies), window, cx))
+    let built = Rc::new(RefCell::new(None));
+    let slot = built.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let shell = cx.new(|cx| Shell::new(subscription, bus, window, cx));
+        *slot.borrow_mut() = Some(shell.clone());
+        Root::new(shell, window, cx)
+    });
+    let shell = built
+        .borrow_mut()
+        .take()
+        .expect("the window built its shell");
+    (shell, cx)
 }
 
 pub fn feed(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<BusEvent>) {
@@ -88,5 +107,42 @@ pub fn next_reply(subscription: &mut BusSubscription) -> UserReply {
     match subscription.try_recv() {
         Some(BusRecv::Event(BusEvent::Reply(reply))) => (*reply).clone(),
         other => panic!("expected a reply on the bus, got {other:?}"),
+    }
+}
+
+pub fn cockpit(
+    shell: &Entity<Shell>,
+    cx: &mut VisualTestContext,
+) -> Entity<ade_ui::cockpit::Cockpit> {
+    shell.read_with(cx, |shell, _| shell.cockpit().clone())
+}
+
+pub fn use_plain_shell(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    cx.executor().allow_parking();
+    cx.update(|_, cx| ade_ui::terminal::bind_keys(cx));
+    let cockpit = cockpit(shell, cx);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit
+            .terminals()
+            .update(cx, |terminals, _| terminals.set_shell("/bin/sh"));
+    });
+}
+
+pub fn wait_until(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        frame(cx);
+        if done(cx) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }

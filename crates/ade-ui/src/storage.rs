@@ -1,0 +1,66 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, EventBus, Store, spawn_recorder};
+use anyhow::{Context as _, Result};
+use tokio::runtime::Handle;
+use tokio::task::JoinHandle;
+
+const FILE_NAME: &str = "usta.db";
+const RESTORED_SESSIONS: usize = 48;
+const ENDED_WITH_USTA: &str = "Ended when Usta quit";
+
+pub fn default_path() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    Some(data_directory(&home).join(FILE_NAME))
+}
+
+#[cfg(target_os = "macos")]
+fn data_directory(home: &Path) -> PathBuf {
+    home.join("Library/Application Support/Usta")
+}
+
+#[cfg(not(target_os = "macos"))]
+fn data_directory(home: &Path) -> PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share"))
+        .join("usta")
+}
+
+pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Result<()>> {
+    let recorder = bus.subscribe();
+    runtime.spawn_blocking(move || {
+        let store = open(&path)?;
+        restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
+        drop(spawn_recorder(store, recorder));
+        Ok(())
+    })
+}
+
+fn open(path: &Path) -> Result<Arc<Store>> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)
+            .with_context(|| format!("creating {}", folder.display()))?;
+    }
+    let store = Store::open(path).with_context(|| format!("opening {}", path.display()))?;
+    Ok(Arc::new(store))
+}
+
+pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
+    for project in store.projects()? {
+        bus.publish_project(project);
+    }
+    let mut sessions = store.sessions()?;
+    sessions.sort_by_key(|session| session.updated_at);
+    let skipped = sessions.len().saturating_sub(RESTORED_SESSIONS);
+    for mut session in sessions.into_iter().skip(skipped) {
+        if session.is_active() {
+            session.agent_status = AgentStatus::Done;
+            session.activity = Some(ENDED_WITH_USTA.to_owned());
+            session.attention = None;
+        }
+        bus.publish_session(session);
+    }
+    Ok(())
+}

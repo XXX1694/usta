@@ -1,21 +1,84 @@
-use anyhow::{Result, bail};
+use std::path::PathBuf;
 
-pub const USAGE: &str = "usage: ade-ui [--smoke]";
+use anyhow::{Context as _, Result, bail};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+use crate::storage;
+
+pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo] [--data <file>] [project folder]...";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
     pub smoke: bool,
+    pub demo: bool,
+    pub data: Option<PathBuf>,
+    pub projects: Vec<PathBuf>,
 }
 
 impl Launch {
     pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut launch = Self::default();
-        for arg in args {
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--smoke" => launch.smoke = true,
-                other => bail!("unknown argument `{other}`\n{USAGE}"),
+                "--demo" => launch.demo = true,
+                "--data" => {
+                    let file = args
+                        .next()
+                        .with_context(|| format!("`--data` needs a file\n{USAGE}"))?;
+                    launch.data = Some(PathBuf::from(file));
+                }
+                flag if flag.starts_with('-') => bail!("unknown argument `{flag}`\n{USAGE}"),
+                folder => launch.projects.push(PathBuf::from(folder)),
             }
         }
         Ok(launch)
+    }
+
+    pub fn store_path(&self) -> Option<PathBuf> {
+        if self.demo {
+            return None;
+        }
+        match &self.data {
+            Some(file) => Some(file.clone()),
+            None if self.smoke => None,
+            None => storage::default_path(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> Result<Launch> {
+        Launch::from_args(args.iter().map(|arg| (*arg).to_owned()))
+    }
+
+    #[test]
+    fn flags_choose_the_feed_and_the_store() {
+        let plain = parse(&[]).unwrap_or_default();
+        assert!(!plain.demo && !plain.smoke);
+        assert_eq!(plain.store_path(), storage::default_path());
+
+        let smoke = parse(&["--smoke"]).unwrap_or_default();
+        assert!(smoke.smoke);
+        assert_eq!(smoke.store_path(), None);
+
+        let kept = parse(&["--smoke", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        assert_eq!(kept.store_path(), Some(PathBuf::from("/tmp/usta/test.db")));
+
+        let demo = parse(&["--demo", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        assert!(demo.demo);
+        assert_eq!(demo.store_path(), None);
+
+        let opened = parse(&["/work/harbor_app", "--demo", "."]).unwrap_or_default();
+        assert_eq!(
+            opened.projects,
+            [PathBuf::from("/work/harbor_app"), PathBuf::from(".")]
+        );
+
+        assert!(parse(&["--data"]).is_err());
+        assert!(parse(&["--verbose"]).is_err());
     }
 }

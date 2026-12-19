@@ -20,6 +20,8 @@ driver = ["gpui-kit/driver"]
 
 [dependencies]
 ade-core.workspace = true
+ade-project.workspace = true
+ade-terminal.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 gpui-kit.workspace = true
@@ -29,3 +31,4 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true

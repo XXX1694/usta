@@ -7,12 +7,17 @@ mod format;
 mod home;
 pub mod ids;
 mod launch;
+pub mod new_session;
 mod panel;
+pub mod projects;
 mod session;
 mod shell;
 mod sidebar;
 mod smoke;
 mod status;
+pub mod storage;
+pub mod terminal;
+pub mod terminals;
 mod theme;
 mod widgets;
 

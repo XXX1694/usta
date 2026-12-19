@@ -1,6 +1,7 @@
 mod changes;
 mod outputs;
 mod preview;
+mod terminal;
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -16,18 +17,18 @@ use crate::cockpit::{Change, Cockpit, PanelTab};
 use crate::ids;
 use crate::widgets::quiet;
 
-const TERMINAL_HINT: &str = "The session terminal is not connected yet.";
-
 pub struct Panel {
     cockpit: Entity<Cockpit>,
     viewed: HashSet<(SessionId, String)>,
     outputs: Outputs,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl Panel {
     pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
         let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        let terminals = cockpit.read(cx).terminals().clone();
+        let docks = cx.observe(&terminals, |_, _, cx| cx.notify());
         let removals = cx.subscribe(&cockpit, |this: &mut Self, _, change: &Change, _| {
             if let Change::SessionRemoved(removed) = *change {
                 this.viewed.retain(|(session, _)| *session != removed);
@@ -37,7 +38,7 @@ impl Panel {
             cockpit,
             viewed: HashSet::new(),
             outputs: Outputs::default(),
-            _subscriptions: [observer, removals],
+            _subscriptions: [observer, removals, docks],
         }
     }
 
@@ -81,7 +82,7 @@ impl Render for Panel {
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, &files, cx),
             PanelTab::Preview => preview::preview(self, &session, &steps, cx),
-            PanelTab::Terminal => quiet(TERMINAL_HINT, cx).into_any_element(),
+            PanelTab::Terminal => terminal::terminal(self, &session, cx),
         };
         v_flex()
             .size_full()

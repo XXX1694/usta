@@ -105,8 +105,11 @@ impl Render for Shell {
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let in_session = view.view() == CenterView::Session && view.selected_session().is_some();
-        let panel_open = in_session && !view.panel_collapsed();
-        let center = if in_session {
+        let maximized = in_session && view.terminal_maximized();
+        let panel_open = in_session && !view.panel_collapsed() && !maximized;
+        let center = if maximized {
+            self.panel.clone().into_any_element()
+        } else if in_session {
             self.session.clone().into_any_element()
         } else {
             home::home(&self.cockpit, cx)

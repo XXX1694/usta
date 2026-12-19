@@ -211,9 +211,12 @@ name = "ade-ui"
 version = "0.1.0"
 dependencies = [
  "ade-core",
+ "ade-project",
+ "ade-terminal",
  "anyhow",
  "chrono",
  "gpui-kit",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
