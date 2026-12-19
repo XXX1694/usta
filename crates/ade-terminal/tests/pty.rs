@@ -211,3 +211,10 @@ fn session_variables_are_stripped_with_env() {
     assert_eq!(ade_terminal::quote("it's"), "'it'\\''s'");
     assert_eq!(ade_terminal::quote(""), "''");
 }
+
+#[test]
+fn a_login_shell_tells_which_programs_it_can_find() {
+    let found = ade_terminal::installed("/bin/sh", &["sh", "usta-no-such-program"]).unwrap();
+    assert_eq!(found, [true, false]);
+    assert!(ade_terminal::installed("/usta/no/such/shell", &["sh"]).is_err());
+}
