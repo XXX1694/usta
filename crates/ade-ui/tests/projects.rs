@@ -10,7 +10,6 @@ use ade_core::{
 use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
 use ade_ui::new_session::NewSessionForm;
 use ade_ui::{ids, projects};
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
@@ -148,7 +147,7 @@ fn adding_a_folder_detects_its_stack_and_a_missing_folder_is_reported(cx: &mut T
     drop(added);
     frame(cx);
     assert_eq!(names(&cockpit, cx).len(), 1);
-    cx.update(|window, cx| assert_eq!(window.notifications(cx).len(), 1));
+    cx.update(|_, cx| assert_eq!(ade_ui::toasts::shown(cx).len(), 1));
 }
 
 #[gpui_kit::test]

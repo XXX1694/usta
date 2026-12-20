@@ -13,7 +13,7 @@ pub fn column() -> Div {
         .px(space::S8)
         .pt(space::S8)
         .pb(space::S12)
-        .gap(space::S6)
+        .gap(space::S8)
 }
 
 pub fn title(text: impl Into<SharedString>, subtitle: Option<AnyElement>) -> Div {

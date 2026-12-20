@@ -23,12 +23,12 @@ pub mod size {
     pub const ICON: Pixels = px(16.);
     pub const ICON_SM: Pixels = px(14.);
     pub const DOT: Pixels = px(8.);
-    pub const ROW_SM: Pixels = px(24.);
-    pub const ROW: Pixels = px(28.);
-    pub const ROW_LG: Pixels = px(32.);
-    pub const ROW_XL: Pixels = px(36.);
-    pub const SUBBAR: Pixels = px(40.);
-    pub const BAR: Pixels = px(44.);
+    pub const ROW_SM: Pixels = px(28.);
+    pub const ROW: Pixels = px(32.);
+    pub const ROW_LG: Pixels = px(36.);
+    pub const ROW_XL: Pixels = px(40.);
+    pub const SUBBAR: Pixels = px(44.);
+    pub const BAR: Pixels = px(48.);
     pub const NUMBER: Pixels = px(40.);
     pub const STRIPE: Pixels = px(2.);
     pub const LOGO: Pixels = px(28.);
@@ -51,27 +51,27 @@ pub mod radius {
 
 pub trait Type: Styled + Sized {
     fn type_caption(self) -> Self {
-        self.text_size(px(11.)).line_height(px(16.))
-    }
-
-    fn type_meta(self) -> Self {
         self.text_size(px(12.)).line_height(px(16.))
     }
 
+    fn type_meta(self) -> Self {
+        self.text_size(px(13.)).line_height(px(18.))
+    }
+
     fn type_body(self) -> Self {
-        self.text_size(px(13.)).line_height(px(20.))
+        self.text_size(px(14.)).line_height(px(22.))
     }
 
     fn type_title(self) -> Self {
-        self.text_size(px(15.)).line_height(px(22.))
+        self.text_size(px(16.)).line_height(px(24.))
     }
 
     fn type_heading(self) -> Self {
-        self.text_size(px(20.)).line_height(px(28.))
+        self.text_size(px(22.)).line_height(px(28.))
     }
 
     fn type_code(self) -> Self {
-        self.text_size(px(12.)).line_height(px(18.))
+        self.text_size(px(13.)).line_height(px(20.))
     }
 }
 
@@ -153,6 +153,7 @@ pub mod width {
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
     pub const POPOVER: Pixels = px(288.);
+    pub const TOAST: Pixels = px(360.);
     pub const COMPOSER_ROOMY: Pixels = px(600.);
     pub const COMPOSER_TIGHT: Pixels = px(460.);
 }
@@ -162,8 +163,8 @@ pub mod field {
 
     use gpui_kit::{Pixels, px};
 
-    pub const FONT: Pixels = px(12.);
-    pub const LINE: Pixels = px(18.);
+    pub const FONT: Pixels = px(13.);
+    pub const LINE: Pixels = px(20.);
     pub const MARGIN: Pixels = px(12.);
     pub const GAP: Pixels = px(60.);
     pub const RADIUS: Pixels = px(150.);

@@ -1,6 +1,6 @@
 use ade_core::{BusSubscription, EventBus};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
+use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, TitleBar, h_flex, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
@@ -18,6 +18,7 @@ use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
+use crate::toasts::{self, Toast};
 use crate::tokens::{Type, space};
 use crate::widgets::dot;
 
@@ -83,22 +84,31 @@ impl Shell {
         }
         let cockpit = self.cockpit.clone();
         let toast = if note.urgent {
-            Notification::warning(note.message)
+            Toast::warning(note.message.clone()).sticky()
         } else {
-            Notification::info(note.message)
+            Toast::info(note.message.clone())
         };
-        let toast = toast
-            .id1::<SessionNote>(ids::session_note(id))
-            .title(note.title)
-            .on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-            });
-        let toast = if prefs::current(cx).system_notifications {
-            toast.in_app_and_system()
-        } else {
+        let opener = cockpit.clone();
+        toasts::push(
             toast
-        };
-        window.push_notification(toast, cx);
+                .key(format!("session-{id}"))
+                .title(note.title.clone())
+                .on_click(move |_, cx| {
+                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                }),
+            window,
+            cx,
+        );
+        if prefs::current(cx).system_notifications {
+            let system = Notification::info(note.message)
+                .id1::<SessionNote>(ids::session_note(id))
+                .title(note.title)
+                .delivery(NotificationDelivery::System)
+                .on_click(move |_, _, cx| {
+                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                });
+            window.push_notification(system, cx);
+        }
     }
 
     pub fn cockpit(&self) -> &Entity<Cockpit> {
@@ -206,23 +216,28 @@ impl Render for Shell {
             .text_color(theme.foreground)
             .child(self.title_bar(cx))
             .child(
-                div().flex_1().min_h_0().child(
-                    h_resizable(ids::SHELL_COLUMNS)
-                        .child(
-                            resizable_panel()
-                                .size(layout::SIDEBAR_WIDTH)
-                                .size_range(layout::SIDEBAR_RANGE)
-                                .child(self.sidebar.clone()),
-                        )
-                        .child(resizable_panel().child(center))
-                        .child(
-                            resizable_panel()
-                                .size(layout::PANEL_WIDTH)
-                                .size_range(layout::PANEL_RANGE)
-                                .visible(panel_open)
-                                .child(self.panel.clone()),
-                        ),
-                ),
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        h_resizable(ids::SHELL_COLUMNS)
+                            .child(
+                                resizable_panel()
+                                    .size(layout::SIDEBAR_WIDTH)
+                                    .size_range(layout::SIDEBAR_RANGE)
+                                    .child(self.sidebar.clone()),
+                            )
+                            .child(resizable_panel().child(center))
+                            .child(
+                                resizable_panel()
+                                    .size(layout::PANEL_WIDTH)
+                                    .size_range(layout::PANEL_RANGE)
+                                    .visible(panel_open)
+                                    .child(self.panel.clone()),
+                            ),
+                    )
+                    .children(toasts::layer(in_session, cx)),
             )
     }
 }

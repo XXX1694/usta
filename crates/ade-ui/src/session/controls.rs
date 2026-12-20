@@ -109,7 +109,7 @@ impl Controls<'_> {
         let button = Button::new(ids::COMPOSER_MODE)
             .ghost()
             .icon(IconName::ShieldCheck)
-            .dropdown_caret(true)
+            .dropdown_caret(self.room > Room::Tight)
             .idle(cx, locked)
             .tooltip(MODE_HINT);
         let button = if self.room > Room::Tight {
@@ -143,7 +143,7 @@ impl Controls<'_> {
         let button = Button::new(ids::COMPOSER_MODEL)
             .ghost()
             .icon(IconName::Cpu)
-            .dropdown_caret(true)
+            .dropdown_caret(self.room > Room::Tight)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
         let button = if self.room > Room::Tight {

@@ -37,6 +37,7 @@ pub mod syntax;
 pub mod terminal;
 pub mod terminals;
 mod theme;
+pub mod toasts;
 mod tokens;
 mod tools;
 mod widgets;

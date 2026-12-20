@@ -10,6 +10,7 @@ use crate::session::effort::{face, notches};
 use crate::session::goal_card;
 use crate::session::slash::{COMMANDS, Effort, picks};
 use crate::session::slash_list;
+use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, radius, space, width};
 use crate::widgets::{Idle as _, lit_primary};
 
@@ -179,5 +180,22 @@ pub fn goal(cx: &App) -> AnyElement {
             )),
             cx,
         ))
+        .into_any_element()
+}
+
+pub fn toasts(cx: &App) -> AnyElement {
+    let samples = [
+        Toast::warning("Allow Bash: flutter test").title("Biometric unlock on the sign-in screen"),
+        Toast::info("Ready for review").title("Invoice table: sticky header"),
+        Toast::error("Nothing will be saved: the store is locked"),
+    ];
+    v_flex()
+        .gap(space::S2)
+        .children(samples.iter().enumerate().map(|(index, toast)| {
+            let close = Button::new(gallery_id("toast-close", index))
+                .ghost()
+                .icon(IconName::X);
+            toast_card(gallery_id("toast", index), toast, close, cx)
+        }))
         .into_any_element()
 }

@@ -1,15 +1,13 @@
 use std::rc::Rc;
 
 use gpui_kit::App;
-use gpui_kit::component::{TITLE_BAR_HEIGHT, Theme, ThemeConfig, ThemeMode};
-
-use crate::tokens::{size, space};
+use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 
 pub const UI_FONT: &str = "Manrope";
 pub const MONO_FONT: &str = "JetBrains Mono";
 
-const UI_FONT_SIZE: f32 = 13.0;
-const MONO_FONT_SIZE: f32 = 12.0;
+const UI_FONT_SIZE: f32 = 14.0;
+const MONO_FONT_SIZE: f32 = 13.0;
 
 macro_rules! palette {
     ($colors:expr, { $($role:ident: $hex:literal,)* }) => {
@@ -22,7 +20,6 @@ pub fn apply(cx: &mut App, bundled_fonts: bool) {
     let config = Rc::new(usta_dark(bundled_fonts));
     Theme::update(cx, |theme| {
         theme.apply_config(&config);
-        theme.notification.margins.top = TITLE_BAR_HEIGHT + size::BAR + space::S2;
     });
 }
 
@@ -118,8 +115,8 @@ pub mod layout {
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(1040.);
     pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
-    pub const SIDEBAR_WIDTH: Pixels = px(248.);
-    pub const SIDEBAR_RANGE: Range<Pixels> = px(200.)..px(360.);
+    pub const SIDEBAR_WIDTH: Pixels = px(264.);
+    pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(440.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
@@ -129,6 +126,7 @@ pub mod layout {
     pub const BUBBLE_SHARE: f32 = 0.82;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
+    pub const TOAST_LINES: usize = 3;
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;

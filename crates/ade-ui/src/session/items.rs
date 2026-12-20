@@ -60,7 +60,7 @@ pub(super) fn item(
         v_flex()
             .w_full()
             .when(opens_turn, |turn| {
-                turn.mt(space::S4)
+                turn.mt(space::S6)
                     .pt(space::S4)
                     .border_t(layout::HAIRLINE)
                     .border_color(cx.theme().border)
@@ -172,8 +172,8 @@ fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
         .child(
             div()
                 .max_w(relative(layout::BUBBLE_SHARE))
-                .px(space::S3)
-                .py(space::S2)
+                .px(space::S4)
+                .py(space::S3)
                 .rounded(radius::LG)
                 .border_1()
                 .border_color(theme.border)

@@ -16,7 +16,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 15] = [
+const SECTIONS: [(&str, &str, Sample); 16] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -63,6 +63,11 @@ const SECTIONS: [(&str, &str, Sample); 15] = [
         composer::goal,
     ),
     (
+        "Toasts",
+        "A column with a gap, newest first, three at most. Under the session header in a session, in the bottom corner on Home. A problem stays until it is closed; a passing note leaves by itself.",
+        composer::toasts,
+    ),
+    (
         "Rows",
         "Selected is stronger than hovered. A row never draws a leading bar. An empty state says one sentence and offers one action.",
         components::rows,
@@ -99,8 +104,8 @@ pub struct Gallery;
 fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
-        .gap(space::S4)
-        .pb(space::S8)
+        .gap(space::S5)
+        .pb(space::S10)
         .border_b_1()
         .border_color(theme.border)
         .child(
@@ -147,7 +152,7 @@ impl Render for Gallery {
                             .mx_auto()
                             .px(space::S8)
                             .py(space::S10)
-                            .gap(space::S8)
+                            .gap(space::S10)
                             .children(sections),
                     )
                     .overflow_y_scrollbar(),

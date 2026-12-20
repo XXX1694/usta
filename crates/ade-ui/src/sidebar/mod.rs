@@ -83,7 +83,7 @@ impl Sidebar {
             .id(id)
             .group(ROW_GROUP)
             .h(size::ROW)
-            .px(space::S2)
+            .px(space::S3)
             .gap(space::S2)
             .rounded(radius::MD)
             .cursor_pointer()
@@ -144,8 +144,8 @@ impl Sidebar {
             .test_support();
         h_flex()
             .h(size::ROW)
-            .mt(space::S3)
-            .pl(space::S2)
+            .mt(space::S4)
+            .pl(space::S3)
             .pr(space::S1)
             .gap(space::S1)
             .type_meta()
@@ -184,7 +184,7 @@ impl Sidebar {
             .id(ids::sidebar_session(id))
             .group(ROW_GROUP)
             .h(size::ROW)
-            .px(space::S2)
+            .px(space::S3)
             .gap(space::S2)
             .rounded(radius::MD)
             .cursor_pointer()
@@ -335,7 +335,7 @@ impl Render for Sidebar {
                     .flex_none()
                     .px(space::S2)
                     .pt(space::S2)
-                    .gap(space::S0_5)
+                    .gap(space::S1)
                     .child(
                         home_row
                             .on_click(move |_, _, cx| {

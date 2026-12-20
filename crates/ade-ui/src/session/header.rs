@@ -7,7 +7,7 @@ use gpui_kit::{App, Div, SharedString, TestSupportExt, div};
 
 use super::{SessionView, run};
 use crate::ids;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{agent_mark, diff_stat, gate_chip, status_chip};
 
 impl SessionView {
@@ -45,7 +45,7 @@ impl SessionView {
             ))
             .child(
                 div()
-                    .min_w_0()
+                    .min_w(width::NAME)
                     .truncate()
                     .font_medium()
                     .child(SharedString::from(session.title.clone())),

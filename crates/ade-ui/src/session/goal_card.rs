@@ -152,6 +152,7 @@ pub(super) fn card(
         }));
     Some(
         face(&goal.condition, &spent, [status, stop], cx)
+            .mt(space::S3)
             .id(ids::GOAL_CARD)
             .test_support()
             .into_any_element(),

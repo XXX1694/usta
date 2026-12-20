@@ -179,7 +179,7 @@ pub(super) fn composer(
             div()
                 .w_full()
                 .px(space::S1)
-                .child(Textarea::new(&view.composer).appearance(false)),
+                .child(Textarea::new(&view.composer).appearance(false).type_body()),
         )
         .child(
             h_flex()

@@ -114,23 +114,23 @@ pub fn typography(cx: &App) -> AnyElement {
     v_flex()
         .gap(space::S3)
         .child(type_row(
-            "heading · 20/28",
+            "heading · 22/28",
             div().type_heading().font_semibold(),
             cx,
         ))
         .child(type_row(
-            "title · 15/22",
+            "title · 16/24",
             div().type_title().font_medium(),
             cx,
         ))
-        .child(type_row("body · 13/20", div().type_body(), cx))
+        .child(type_row("body · 14/22", div().type_body(), cx))
         .child(type_row(
-            "meta · 12/16",
+            "meta · 13/18",
             div().type_meta().text_color(theme.muted_foreground),
             cx,
         ))
         .child(type_row(
-            "caption · 11/16",
+            "caption · 12/16",
             div()
                 .type_caption()
                 .font_medium()
@@ -138,7 +138,7 @@ pub fn typography(cx: &App) -> AnyElement {
             cx,
         ))
         .child(type_row(
-            "code · 12/18",
+            "code · 13/20",
             div()
                 .font_family(theme.mono_font_family.clone())
                 .type_code(),

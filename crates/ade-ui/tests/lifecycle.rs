@@ -196,7 +196,7 @@ fn a_session_that_needs_the_user_is_announced_and_a_click_opens_it(cx: &mut Test
     let cockpit = cockpit(&shell, cx);
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
-    cx.update(|window, cx| assert!(window.notifications(cx).is_empty()));
+    cx.update(|_, cx| assert!(ade_ui::toasts::shown(cx).is_empty()));
     assert!(cx.shown_system_notifications().is_empty());
 
     let mut waiting = running.clone();
@@ -207,7 +207,7 @@ fn a_session_that_needs_the_user_is_announced_and_a_click_opens_it(cx: &mut Test
         cx,
         vec![BusEvent::Session(Arc::new(waiting.clone()))],
     );
-    cx.update(|window, cx| assert_eq!(window.notifications(cx).len(), 1));
+    cx.update(|_, cx| assert_eq!(ade_ui::toasts::shown(cx).len(), 1));
     let shown = cx.shown_system_notifications();
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].title.as_ref(), "Biometric unlock");

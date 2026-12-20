@@ -86,3 +86,15 @@ Acceptance: Claude Code in the dock can drive a sample app on at least one platf
 - FPS / RAM profiling with numbers recorded in PROGRESS, fixes for hot spots.
 - E2E tests for the critical flows.
 - Self-hosting: one real Usta improvement built with Claude Code running inside Usta, documented in PROGRESS.
+
+## Later — the composer, from design pass 2
+
+From `docs/research/agent-ide-review.md`; not part of any phase yet.
+
+- A message queue while the agent works: Enter queues, a modifier sends at once (Cursor, Zed, opencode).
+- Effort levels per model, hiding `xhigh` where the model lacks it, and the chosen level kept across restarts.
+- Keys for the permission mode, the model and the effort (Claude Code desktop: Cmd+Shift+M, I, E).
+- A context bar with tokens and the model's limit in place of the bare percentage (Cline, Goose).
+- An interface text-size setting next to the terminal's (Zed, Cursor).
+- The goal card's verdict (Achieved, Couldn't be achieved) read from the transcript once its `goal_status` record is documented.
+- A checkpoint before a goal starts, to go back to in one click (opcode).

@@ -16,7 +16,8 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | - | - |
 | `crates/ade-ui/src/theme.rs` | The palette, written once, and window geometry (`layout`) |
 | `crates/ade-ui/src/tokens.rs` | Spacing, sizes, radii, type scale, motion, glow and halo |
-| `crates/ade-ui/src/fill.rs` | Colour roles that the kit has no name for: hover, selected, waiting ring |
+| `crates/ade-ui/src/fill.rs` | Colour roles that the kit has no name for: hover, selected, waiting ring, idle |
+| `crates/ade-ui/src/toasts.rs` | The toast column: in-app notices, one per card, newest first |
 | `crates/ade-ui/src/page.rs` | The page column and the page title |
 | `crates/ade-ui/src/widgets.rs` | Small shared pieces: icons, dots, status chips, diff stats, section labels, mono text, the lit primary button |
 | `crates/ade-ui/src/embers.rs` | The agent mark, breathing on a canvas or resting as an icon |
@@ -41,28 +42,33 @@ Read colours from `cx.theme()` or `fill::*` by role. Raw hex lives only in `them
 | Text | `theme.foreground` | `#ececee` | body text |
 | Quiet text | `theme.muted_foreground` | `#8c8c95` | meta, hints, labels (5.7:1 on the canvas) |
 | Accent | `theme.primary`, `theme.ring` | `#2fd3c1` | focus, the commit that Enter runs, the working agent, glow |
-| Waiting ring | `fill::ring(cx)` | accent at 55 % | the border of what waits for you and of the focused composer |
+| Waiting ring | `fill::ring(cx)` | accent at 55 % | the border of what waits for you, of the focused composer and of an active goal card |
+| Idle | `fill::idle(cx)` | `#6d6d74`, quiet text 75 % over the canvas | the text of a disabled button (3.7:1), through `widgets::Idle` |
 | Status | `theme.success`, `theme.warning`, `theme.danger` | `#6fcf73`, `#e2a646`, `#e5636b` | dots, short words, diffs |
 
 Selected is always stronger than hovered. A selected row shows it with its own fill and brighter text, never with a leading bar. Status is never colour alone: a dot comes with a word, or with a tooltip that says it.
 
 ## Type
 
-`Type` in `tokens.rs`: `type_heading` 20/28 (page titles, weight 600), `type_title` 15/22, `type_body` 13/20 (text, card and row titles at 500), `type_meta` 12/16 (meta, chips, hints), `type_caption` 11/16 (section labels at 500), `type_code` 12/18 with the mono font (code, paths, branches, figures). Sentence case. No final period on labels, buttons and titles.
+`Type` in `tokens.rs`: `type_heading` 22/28 (page titles, weight 600), `type_title` 16/24 (card and gallery section titles, 600), `type_body` 14/22 (text, card and row titles at 500), `type_meta` 13/18 (meta, chips, hints), `type_caption` 12/16 (section labels at 500), `type_code` 13/20 with the mono font (code, paths, branches, figures). The window's base size (theme `font_size`, also the `rem`) is 14 and the mono size 13, so text that sets no size of its own is body. The composer field sets `type_body` itself, because the kit's field writes at `text_sm`. Sentence case. No final period on labels, buttons and titles.
 
 ## Spacing and size
 
 `space::S0_5` … `space::S12` = 2, 4, 8, 12, 16, 20, 24, 32, 40, 48. Parts of one control sit closer than related controls, groups closer than sections:
 
 - inside a control or a row: `S1`–`S2`;
-- row padding: `S2` horizontally;
-- card padding: `S3`, `S4` for Home cards;
-- between sections of a page: `S6`; between groups on Home: `S8`;
-- page: `page::column()` gives the width (`INBOX_WIDTH`), `S8` margins and `S6` between blocks.
+- row padding: `S3` horizontally in the sidebar and the task list, `S4` in the user's bubble (`S3` vertically);
+- card padding: `space::CARD` (`S4`) on every card (Home, permission, question, goal, toast), `space::CARD_GAP` (`S2`) between its lines;
+- the composer: `S3` around the field, `S2` under the row of controls and between them;
+- between turns of the feed: `S6` above the hairline, `S4` below;
+- between sections of a page: `S8`; between groups on Home: `S8`;
+- page: `page::column()` gives the width (`INBOX_WIDTH`), `S8` margins and `S8` between blocks.
 
-Heights come from `size`, never from `space`: `ROW_SM` 24, `ROW` 28, `ROW_LG` 32, `ROW_XL` 36, `SUBBAR` 40, `BAR` 44.
+Heights come from `size`, never from `space`: `ROW_SM` 28, `ROW` 32, `ROW_LG` 36, `ROW_XL` 40, `SUBBAR` 44, `BAR` 48. A row of body text is 5 + 22 + 5; a chip of meta text 5 + 18 + 5; a bar 10 + 28 + 10.
 
-Controls use the kit's medium size, the default: do not call `.small()` on a `Button` or an `Input`. The theme's base font is 13 px, which is also the window's `rem`, so the kit's sizes come out at 13/16 of their nominal value: medium is 26 px, small only 19.5 px with an 11 px icon. The only exceptions are the sidebar search field, which sits on the nav column, and the close button inside a terminal tab, which lives in a 24 px chip and stays extra small.
+Controls use the kit's medium size, the default: do not call `.small()` on a `Button` or an `Input`. The theme's base font is 14 px, which is also the window's `rem`, so the kit's sizes come out at 14/16 of their nominal value: medium is 28 px with a 12.25 px label. The only exceptions are the sidebar search field, which sits on the nav column, and the close button inside a terminal tab, which lives in a chip and stays extra small.
+
+Widths: `SIDEBAR_WIDTH` 264 (216–360), `PANEL_WIDTH` 440 (320–760), the session column `CONTENT_WIDTH` 52 rem (728 px), the minimum window 1040. A session title keeps at least `width::NAME` 184 px; the branch and worktree beside it give way first.
 
 ## Radius
 
@@ -99,7 +105,13 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word |
 | Added and removed lines | `diff_stat`, coloured in headers, quiet in lists |
 | Code | `code::code_block`: surface, hairline, `LG` |
-| A notification | the kit's `Notification`, top right, 86 px from the top (`theme.rs`): on a session it sits under the header and over the top of the side panel |
+| A notification | `toasts::push(Toast::info / warning / error(..))`: a column at the right edge with `S2` between cards, newest first, three at most. In a session it starts `S2` under the session header; on Home and other pages it sits in the bottom corner, newest nearest the corner, so it never covers New session. Card: `CARD` padding, `LG`, popover surface, hairline; the tone's icon, the title in body 500, the message in meta (quiet when there is a title), a close button. Info leaves by itself after 6 s; a warning or an error stays until closed. OS notices still go through the kit with `NotificationDelivery::System` |
+| A disabled button | `.idle(cx, disabled)` from `widgets::Idle`: text in `fill::idle`, the outline in `theme.border`; filled variants use `.idle_solid(cx, ..)`, which adds the hover surface in place of the turquoise or red tint. Never `.disabled(..)` alone |
+| Composer controls | `+` (Mention files, the commands with their `/text` in mono, then Clear the conversation… in red behind a confirmation), the permission mode, the model, the effort chip, then Goal (outline, accent border) and Send. When the composer is narrower than `width::COMPOSER_ROOMY` 600 the Goal label goes; under `COMPOSER_TIGHT` 460 the mode, model and effort keep only their icons and lose the caret. `+` and Send never hide |
+| The effort chip and slider | the chip shows five notches (`size::NOTCH` 3 wide, 4 to 12 tall) filled up to the level, then the level's name. It opens a `width::POPOVER` 288 popover above it: caption Effort with the model, the level in `type_title` 600, its hint in meta, a `size::TRACK` 4 track (quiet text 30 % over the popover) filled in the accent, five stops, a `size::THUMB` 16 thumb in `foreground` with a 2 px popover ring, Low and Max under the ends, the keys in caption. The level glides over `motion::BASE` (`transition`), and the label fades as it passes between stops; Reduce motion jumps. A click or a released drag applies at once (`/effort <level>`); ← → Home End preview and the hint says "Not applied yet"; Enter applies; closing without Enter keeps the applied level |
+| The command list | typing a bare `/word` opens it right above the composer, as wide as the composer: popover surface, hairline, `XL`, `S1` padding; rows `ROW_LG` 36 with the icon, the name in body 500 and the `/text` in mono meta; the chosen row in `fill::selected`; Clear sits last behind a hairline in red; a caption with the keys at the bottom. It matches the command's start first, then the start of a word in its name. ↑ ↓ choose, Enter or Tab run, Escape closes and keeps the text; Goal enters goal mode, Effort opens the slider, Clear asks first |
+| Goal mode | the composer's whole border in `theme.primary` with the glow, even without focus; a strip on top with the Target icon, "Goal" in the accent, a quiet one-line explanation and Cancel; the placeholder "Describe what done means…"; Send becomes "Start goal" (primary with the Target icon), disabled until something is written and over 4,000 characters. Escape, Cancel or Goal again leave it |
+| The goal card | under the task list, `CARD` padding, `LG`, the waiting ring as its border; Target icon, "Goal · Active · 12 min" ("just now" in the first minute), then Status (ghost, sends `/goal`) and Stop (outline, sends `/goal clear`); the condition in body, two lines at most. It shows only what Usta saw: that the goal was sent and how long ago. It goes when Stop or `/clear` is sent or the agent stops |
 | A dialog | `window.open_dialog` / `open_alert_dialog` with `.rounded(radius::XL)`; the title names the decision, the button names the result |
 | Nothing to show | one quiet sentence and one `outline` button |
 | The git actions of a session | Merge (outline) · Open PR (outline) · Commit (primary), at the right edge, the same in every place |
@@ -114,15 +126,20 @@ From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), no
 
 - one diff view: the Changes panel still draws git diffs with line numbers and no wrap, and timeline diffs wrapped without numbers;
 - `Card` and `ListRow` as components instead of repeated `h_flex` chains;
-- disabled buttons read too faintly, and a disabled primary keeps a turquoise tint;
 - the selected segmented tab is close to its track (`#26262b` on `#18181b`);
 - the dialog scrim leaves the sidebar bright;
 - a working session shows both breathing embers and a white Running dot;
 - Add project and Settings use quiet text, Home and New session full text;
-- a toast shows its second line in full text with no close button and no action (the kit's `Notification`);
-- toasts stack on top of each other instead of in a column, and on Home the top-right toast covers New session;
-- card paddings differ between Home rows, question cards and task cards;
 - sidebar titles truncate at different widths depending on the meta beside them;
 - tight fits: a 26 px button in a 28 px group header, the terminal "+" (26) next to 24 px chips, a small segmented tab bar next to medium buttons in a subbar;
 - `border_1` and `border(HAIRLINE)` both appear for the same 1 px line;
 - the brands test keeps its own copy of the detector's labels, because `ade-project` keeps them private; a new label shows the folder until someone adds it.
+
+From design pass 2 (`team/projects/usta/design-pass-2/`, research in `docs/research/agent-ide-review.md`):
+
+- in a session the kit's resizable layout shrinks the sidebar to 216 and the panel to 320 when the panel is shown (`revealing_a_panel_fits…` in `gpui-base`), so sidebar titles truncate earlier there than on Home;
+- labelled buttons still write at the kit's `text_sm` (12.25 px); `.large()` would give body size at the same height but changes every button;
+- the goal card cannot yet say Achieved or Failed: the transcript's `goal_status` record is not documented (see `docs/PROGRESS.md` → Open questions);
+- effort levels are the same five for every model; models without `xhigh` should hide it;
+- no message queue while the agent works, no keys for mode, model and effort, no context bar with tokens;
+- the gallery has no table of contents and no ids per section.

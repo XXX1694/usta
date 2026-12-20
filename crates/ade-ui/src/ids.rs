@@ -154,6 +154,16 @@ pub fn thinking(id: SessionId) -> ElementId {
     scoped("thinking", id.to_string())
 }
 
+pub const TOASTS: &str = "toasts";
+
+pub fn toast(id: u64) -> ElementId {
+    scoped("toast", id.to_string())
+}
+
+pub fn toast_close(id: u64) -> ElementId {
+    scoped("toast-close", id.to_string())
+}
+
 pub fn slash_row(text: &str) -> ElementId {
     scoped("slash-row", text.to_owned())
 }

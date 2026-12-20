@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use ade_core::ProjectId;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Styled as _, Task, Window};
 
 use crate::cockpit::Cockpit;
+use crate::toasts::{self, Toast};
 use crate::tokens::radius;
 
 const REMOVE_NOTE: &str =
@@ -63,7 +63,7 @@ pub fn add(
                 let id = cockpit.update(cx, |cockpit, cx| cockpit.register_project(project, cx));
                 then(id, window, cx);
             }
-            Err(error) => window.push_notification(Notification::error(error.to_string()), cx),
+            Err(error) => toasts::push(Toast::error(error.to_string()), window, cx),
         })
         .ok();
     })

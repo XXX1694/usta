@@ -8,8 +8,6 @@ use ade_core::{BusSubscription, DemoFeed, EventBus};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::component::TitleBar;
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
 use gpui_kit::{
     App, AppContext as _, Bounds, Entity, Menu, MenuItem, TaskExt as _, Window, WindowBounds,
     WindowOptions, size,
@@ -22,6 +20,7 @@ use crate::shell::Shell;
 use crate::storage::Stored;
 use crate::terminals::ToolServer;
 use crate::theme::layout;
+use crate::toasts::{self, Toast};
 use crate::{assets, gallery, prefs, projects, shortcuts, smoke, storage, terminal, theme, tools};
 
 const APP_ID: &str = "dev.usta.app";
@@ -160,8 +159,11 @@ fn connect(
         }
         Some(Err(problem)) => {
             tracing::error!(%problem, "the store is not available");
-            let note = Notification::error(format!("Nothing will be saved: {problem}"));
-            window.push_notification(note.autohide(false), cx);
+            toasts::push(
+                Toast::error(format!("Nothing will be saved: {problem}")).sticky(),
+                window,
+                cx,
+            );
         }
         None => {}
     }
@@ -181,8 +183,11 @@ fn connect(
         }
         Some(Err(problem)) => {
             tracing::error!(%problem, "the Claude Code bridge did not start");
-            let note = Notification::error(format!("Claude Code events are off: {problem}"));
-            window.push_notification(note.autohide(false), cx);
+            toasts::push(
+                Toast::error(format!("Claude Code events are off: {problem}")).sticky(),
+                window,
+                cx,
+            );
         }
         None => {}
     }
@@ -236,8 +241,11 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         }
         shortcuts::bind(&shell, window, cx);
         if let Some(problem) = prefs::problem(cx) {
-            let note = Notification::error(format!("Settings were not read: {problem}"));
-            window.push_notification(note.autohide(false), cx);
+            toasts::push(
+                Toast::error(format!("Settings were not read: {problem}")).sticky(),
+                window,
+                cx,
+            );
         }
         shell
     });

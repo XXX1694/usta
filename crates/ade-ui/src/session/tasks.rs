@@ -29,7 +29,7 @@ pub(super) fn checklist(
             h_flex()
                 .id(ids::TASKS_TOGGLE)
                 .h(size::ROW_LG)
-                .px(space::S2)
+                .px(space::S3)
                 .gap(space::S2)
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_tasks(cx)))
@@ -54,8 +54,8 @@ pub(super) fn checklist(
             list.child(
                 v_flex()
                     .id(ids::TASKS_LIST)
-                    .px(space::S2)
-                    .pb(space::S1)
+                    .px(space::S3)
+                    .pb(space::S2)
                     .children(session.tasks.iter().map(|task| task_row(task, cx)))
                     .test_support(),
             )
