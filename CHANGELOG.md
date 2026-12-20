@@ -18,7 +18,7 @@
 - The command palette shows the embers mark for sessions instead of a sparkle; the Working group shows embers too.
 - The command palette lists projects by name alone, under Projects.
 - The Changes panel no longer repeats the session's status; the session header already shows it.
-- Notifications appear under the session header instead of over its buttons.
+- On a session, notifications appear under the header instead of over its buttons.
 - The user's message and code blocks have a hairline border; the sidebar search lines up with the nav; dots in the sidebar say what they mean in a tooltip.
 
 ## 0.1.0-beta, 2026-12-20

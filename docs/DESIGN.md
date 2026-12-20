@@ -99,7 +99,7 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word |
 | Added and removed lines | `diff_stat`, coloured in headers, quiet in lists |
 | Code | `code::code_block`: surface, hairline, `LG` |
-| A notification | the kit's `Notification`, top right under the session header (`theme.rs` sets the margin), so it never covers the header's buttons |
+| A notification | the kit's `Notification`, top right, 86 px from the top (`theme.rs`): on a session it sits under the header and over the top of the side panel |
 | A dialog | `window.open_dialog` / `open_alert_dialog` with `.rounded(radius::XL)`; the title names the decision, the button names the result |
 | Nothing to show | one quiet sentence and one `outline` button |
 | The git actions of a session | Merge (outline) · Open PR (outline) · Commit (primary), at the right edge, the same in every place |
@@ -120,6 +120,7 @@ From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), no
 - a working session shows both breathing embers and a white Running dot;
 - Add project and Settings use quiet text, Home and New session full text;
 - a toast shows its second line in full text with no close button and no action (the kit's `Notification`);
+- toasts stack on top of each other instead of in a column, and on Home the top-right toast covers New session;
 - card paddings differ between Home rows, question cards and task cards;
 - sidebar titles truncate at different widths depending on the meta beside them;
 - tight fits: a 26 px button in a 28 px group header, the terminal "+" (26) next to 24 px chips, a small segmented tab bar next to medium buttons in a subbar;
