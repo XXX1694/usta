@@ -23,7 +23,10 @@ actions!(
         NextSession,
         PreviousSession,
         NextNeedsYou,
-        FocusComposer
+        FocusComposer,
+        CycleMode,
+        CycleModel,
+        OpenEffort
     ]
 );
 
@@ -72,6 +75,24 @@ pub fn commands() -> Vec<Command> {
             IconName::MessageSquare,
             &["composer", "reply", "prompt", "focus"],
             || Box::new(FocusComposer),
+        ),
+        command(
+            "Switch the permission mode",
+            IconName::ShieldCheck,
+            &["mode", "auto", "plan", "accept edits"],
+            || Box::new(CycleMode),
+        ),
+        command(
+            "Switch the model",
+            IconName::Cpu,
+            &["model", "opus", "sonnet", "fable", "haiku"],
+            || Box::new(CycleModel),
+        ),
+        command(
+            "Change the effort",
+            IconName::Gauge,
+            &["effort", "thinking", "level"],
+            || Box::new(OpenEffort),
         ),
         command(
             "Show changes",
@@ -134,6 +155,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
         KeyBinding::new("cmd-shift-a", NextNeedsYou, None),
         KeyBinding::new("cmd-l", FocusComposer, None),
+        KeyBinding::new("cmd-shift-m", CycleMode, None),
+        KeyBinding::new("cmd-shift-i", CycleModel, None),
+        KeyBinding::new("cmd-shift-e", OpenEffort, None),
     ]);
 }
 
@@ -198,6 +222,18 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<FocusComposer>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.focus_composer(window, cx));
+    });
+    on::<CycleMode>(shell, handle, cx, |shell, _, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.cycle_mode(cx));
+    });
+    on::<CycleModel>(shell, handle, cx, |shell, _, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.cycle_model(cx));
+    });
+    on::<OpenEffort>(shell, handle, cx, |shell, window, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.open_effort(window, cx));
     });
     in_cockpit::<ToggleTerminal>(shell, handle, cx, |cockpit, window, cx| {
         cockpit.toggle_terminal(window, cx);

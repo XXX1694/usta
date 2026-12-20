@@ -12,6 +12,7 @@ pub(crate) mod goal_card;
 mod header;
 mod input;
 mod items;
+mod keys;
 mod run;
 mod said;
 pub(crate) mod slash;
