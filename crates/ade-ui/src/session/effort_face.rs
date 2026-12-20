@@ -3,7 +3,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
 
 use super::slash::{Effort, Scale};
-use crate::tokens::{DIM_ALPHA, Type, mix, size, space, width};
+use crate::tokens::{DIM_ALPHA, TRACK_MIX, Type, mix, size, space, width};
 use crate::widgets::dot;
 
 pub const LABEL: &str = "Effort";
@@ -11,7 +11,6 @@ const KEYS: &str = "← → to choose · Enter to apply";
 const UNSENT: &str = "Not applied yet";
 const UNKNOWN: &str = "Not known";
 const UNKNOWN_HINT: &str = "Choose a level to apply it";
-const TRACK_MIX: f32 = 0.3;
 
 pub fn notches(position: Option<f32>, scale: Scale, cx: &App) -> Div {
     let theme = cx.theme();

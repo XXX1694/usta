@@ -19,7 +19,7 @@ pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod tasks;
 mod thinking;
-mod usage;
+pub(crate) mod usage;
 
 use composer_state::{EffortState, GoalState, SlashState};
 

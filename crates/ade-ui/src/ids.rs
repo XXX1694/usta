@@ -35,6 +35,7 @@ pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const USAGE_COMPACT: &str = "usage-compact";
 pub const COMPOSER_GOAL: &str = "composer-goal";
+pub const USAGE_CONTEXT: &str = "usage-context";
 pub const USAGE_LINE: &str = "usage-line";
 pub const PANEL_TABS: &str = "panel-tabs";
 pub const PANEL_BODY: &str = "panel-body";

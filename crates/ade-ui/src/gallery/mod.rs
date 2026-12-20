@@ -18,7 +18,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 18] = [
+const SECTIONS: [(&str, &str, Sample); 19] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -51,8 +51,13 @@ const SECTIONS: [(&str, &str, Sample); 18] = [
     ),
     (
         "Effort",
-        "The chip shows five notches and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
+        "The chip shows five notches (four for a model without xhigh) and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
         composer::effort,
+    ),
+    (
+        "Context",
+        "How full the conversation is, as a bar and in tokens, at the right of the line above the composer. The bar turns amber from 70 %, when Compact appears.",
+        composer::context,
     ),
     (
         "Commands",

@@ -93,7 +93,6 @@ From `docs/research/agent-ide-review.md`; not part of any phase yet.
 
 - A message queue while the agent works: Enter queues, a modifier sends at once (Cursor, Zed, opencode).
 - The chosen effort level kept across restarts (levels per model and hiding `xhigh` are done, 2026-12-21).
-- A context bar with tokens and the model's limit in place of the bare percentage (Cline, Goose).
 - An interface text-size setting next to the terminal's (Zed, Cursor).
 - The goal card's verdict (Achieved, Couldn't be achieved) read from the transcript once its `goal_status` record is documented.
 - A checkpoint before a goal starts, to go back to in one click (opcode).

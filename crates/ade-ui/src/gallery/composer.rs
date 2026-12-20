@@ -1,3 +1,4 @@
+use ade_core::ContextUsage;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -10,6 +11,7 @@ use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
 use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
 use crate::session::slash_list;
+use crate::session::usage::context_bar;
 use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, size, space, width};
@@ -261,5 +263,30 @@ pub fn toasts(cx: &App) -> AnyElement {
                 .icon(IconName::X);
             toast_card(gallery_id("toast", index), toast, close, cx)
         }))
+        .into_any_element()
+}
+
+pub fn context(cx: &App) -> AnyElement {
+    let bar = |used: u64, full: bool| {
+        context_bar(
+            ContextUsage {
+                used_tokens: used,
+                window_tokens: 200_000,
+            },
+            full,
+            cx,
+        )
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+    };
+    h_flex()
+        .flex_wrap()
+        .gap(space::S6)
+        .child(labelled("calm", bar(28_400, false), cx))
+        .child(labelled(
+            "from 70 %, with Compact beside it",
+            bar(151_000, true),
+            cx,
+        ))
         .into_any_element()
 }
