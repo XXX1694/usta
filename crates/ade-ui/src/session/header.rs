@@ -57,14 +57,16 @@ impl SessionView {
                     .font_medium()
                     .child(SharedString::from(session.title.clone())),
             )
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(place)),
-            )
+            .when(room > Room::Tight, |header| {
+                header.child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .type_meta()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(place.clone())),
+                )
+            })
             .child(div().flex_1())
             .when(session.diff.files > 0 && room > Room::Tight, |header| {
                 header.child(diff_stat(

@@ -91,7 +91,7 @@ Inside the session column the composer's measured width (`composer::room`) also 
 | - | - | - | - |
 | Roomy, from `COMPOSER_ROOMY` 600 | every label | title, place, diff, Checks with its word, status | thinking line, Context bar with its word, tokens, 5h and Week |
 | Snug, from `COMPOSER_TIGHT` 460 | no Goal label | the Checks dot keeps its word in a tooltip | as Roomy |
-| Tight, under 460 | icons, no carets | no diff stat; the status word only when it is not Running (the embers already say it) | the bar and the tokens; Context, 5h and Week move into the bar's tooltip |
+| Tight, under 460 | icons, no carets | no place and no diff stat; the status word only when it is not Running (the embers already say it) | the bar and the tokens; Context, 5h and Week move into the bar's tooltip |
 
 The place (project, branch, worktree) truncates first and can shrink to nothing; the title keeps `width::NAME`; the header's buttons never shrink.
 
