@@ -23,12 +23,12 @@ const KEYWORD: u32 = 0xb4a1f0;
 const STRING: u32 = 0x9fd19a;
 const NUMBER: u32 = 0xe5b87c;
 const FUNCTION: u32 = 0x7fb2f2;
-const TYPE: u32 = 0x72cfc1;
+const TYPE: u32 = 0xe8d58e;
 const PROPERTY: u32 = 0xe6a3be;
 const TAG: u32 = 0xec9a8a;
 const COMMENT: u32 = 0x9a9aa4;
 const OPERATOR: u32 = 0xa1a1aa;
-const ADDED: u32 = 0x46c08a;
+const ADDED: u32 = 0x6fcf73;
 const REMOVED: u32 = 0xe5636b;
 
 const PAINT_CACHE: usize = 4_096;

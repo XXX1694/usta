@@ -6,6 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
 
 use crate::cockpit::{CenterView, Change, Cockpit};
+use crate::field;
 use crate::format::counted;
 use crate::home;
 use crate::ids;
@@ -169,6 +170,15 @@ impl Render for Shell {
         let in_session = shown == CenterView::Session && view.selected_session().is_some();
         let maximized = in_session && view.terminal_maximized();
         let panel_open = in_session && !view.panel_collapsed() && !maximized;
+        let live = view.state().anyone_working();
+        let column = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings)
+        {
+            None
+        } else if in_session {
+            Some(layout::CONTENT_WIDTH)
+        } else {
+            Some(layout::INBOX_WIDTH)
+        };
         let center = if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
@@ -180,6 +190,15 @@ impl Render for Shell {
         } else {
             home::home(&self.cockpit, window, cx)
         };
+        let backdrop = column.map(|column| {
+            let column = column.to_pixels(window.rem_size());
+            field::field(column, live, window, cx)
+        });
+        let center = div()
+            .relative()
+            .size_full()
+            .children(backdrop)
+            .child(div().size_full().child(center));
         let theme = cx.theme();
         v_flex()
             .size_full()

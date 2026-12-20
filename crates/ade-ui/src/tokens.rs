@@ -1,4 +1,4 @@
-use gpui_kit::{BoxShadow, Hsla, Pixels, Styled, point, px};
+use gpui_kit::{BoxShadow, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod space {
     use gpui_kit::{Pixels, px};
@@ -71,12 +71,26 @@ pub mod motion {
 
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(180);
-    pub const BREATH: Duration = Duration::from_millis(1_800);
-    pub const DOTS: Duration = Duration::from_millis(1_200);
-    pub const FPS: f32 = 24.;
+    pub const STEP: Duration = Duration::from_millis(40);
+    pub const EMBERS: Duration = Duration::from_millis(2_400);
+    pub const SHIMMER: Duration = Duration::from_millis(2_400);
+    pub const VERB: Duration = Duration::from_millis(3_200);
     pub const SLIDE: f32 = 6.;
     pub const FRESH: Duration = Duration::from_millis(600);
     pub const CALM: Duration = Duration::from_millis(120);
+}
+
+pub fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
+    let (from, to): (Rgba, Rgba) = (from.into(), to.into());
+    let share = share.clamp(0.0, 1.0);
+    let lerp = |a: f32, b: f32| a + (b - a) * share;
+    Rgba {
+        r: lerp(from.r, to.r),
+        g: lerp(from.g, to.g),
+        b: lerp(from.b, to.b),
+        a: lerp(from.a, to.a),
+    }
+    .into()
 }
 
 pub fn ease_out(t: f32) -> f32 {
@@ -125,4 +139,26 @@ pub mod width {
     pub const NAME: Pixels = px(184.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
+}
+
+pub mod field {
+    use std::time::Duration;
+
+    use gpui_kit::{Pixels, px};
+
+    pub const FONT: Pixels = px(12.);
+    pub const LINE: Pixels = px(18.);
+    pub const MARGIN: Pixels = px(12.);
+    pub const GAP: Pixels = px(60.);
+    pub const RADIUS: Pixels = px(150.);
+    pub const DENSITY: f32 = 0.35;
+    pub const OPACITY: f32 = 0.06;
+    pub const PULSE: f32 = 0.7;
+    pub const PERIOD: Duration = Duration::from_secs(4);
+    pub const TRAIL: Duration = Duration::from_millis(600);
+    pub const REST: f32 = 0.5;
+    pub const GLOW: f32 = 0.55;
+    pub const TINT: f32 = 1.4;
+    pub const CEILING: f32 = 0.85;
+    pub const SCRAMBLE: f32 = 0.35;
 }

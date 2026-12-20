@@ -7,14 +7,18 @@ mod items;
 mod run;
 mod said;
 mod tasks;
+mod thinking;
 
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use ade_core::{AgentKind, EventId, SessionId, TimelineChange, TimelineItem, UserReply};
+use ade_core::{
+    AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineChange, TimelineItem,
+    UserReply,
+};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, FollowMode, ListAlignment, ListState, Subscription,
@@ -39,6 +43,7 @@ pub struct SessionView {
     replied: HashSet<EventId>,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
+    working: Option<(SessionId, Instant)>,
     last_arrival: Option<Instant>,
     folds: Toggles<EventId>,
     tasks_open: bool,
@@ -86,6 +91,7 @@ impl SessionView {
             replied: HashSet::new(),
             trimmed: 0,
             fresh: HashMap::new(),
+            working: None,
             last_arrival: None,
             folds: Toggles::default(),
             tasks_open: true,
@@ -260,6 +266,21 @@ impl SessionView {
             .is_some_and(|since| now.saturating_duration_since(*since) < timing::FRESH)
     }
 
+    fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
+        if session.agent_status != AgentStatus::Working {
+            self.working = None;
+            return None;
+        }
+        match self.working {
+            Some((id, since)) if id == session.id => Some(since),
+            _ => {
+                let since = motion::now(cx);
+                self.working = Some((session.id, since));
+                Some(since)
+            }
+        }
+    }
+
     fn render_item(
         &mut self,
         ix: usize,
@@ -294,9 +315,9 @@ impl Render for SessionView {
         };
         let project = view.state().project_of(&session).cloned();
         self.sync_placeholder(session.agent, window, cx);
+        let since = self.working_since(&session, cx);
         v_flex()
             .size_full()
-            .bg(cx.theme().background)
             .child(self.header(&session, project.as_deref(), cx))
             .children(tasks::checklist(&session, self.tasks_open, cx).map(items::column))
             .child(if self.list.item_count() == 0 {
@@ -327,7 +348,7 @@ impl Render for SessionView {
                                 .then(|| blank::silent_bar(&self.cockpit, &session, cx))
                                 .flatten(),
                         )
-                        .children(blank::thinking_bar(&session, cx))
+                        .children(thinking::thinking_bar(&session, since, cx))
                         .children(composer::usage_line(&session, cx))
                         .child(composer::composer(self, &session, window, cx)),
                 )

@@ -58,6 +58,9 @@ pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
 pub const SESSION_BLANK: &str = "session-blank";
 pub const SESSION_THINKING: &str = "session-thinking";
+pub const FIELD: &str = "field";
+pub const FIELD_TICK: &str = "field-tick";
+pub const FIELD_TRAIL: &str = "field-trail";
 pub const SESSION_RESUME: &str = "session-resume";
 pub const SESSION_SILENT: &str = "session-silent";
 pub const SESSION_SILENT_TERMINAL: &str = "session-silent-terminal";
@@ -136,6 +139,10 @@ pub fn entered(id: EventId) -> ElementId {
 
 pub fn thinking(id: SessionId) -> ElementId {
     scoped("thinking", id.to_string())
+}
+
+pub fn verb(id: SessionId) -> ElementId {
+    scoped("verb", id.to_string())
 }
 
 pub fn qa_capture(id: EventId) -> ElementId {

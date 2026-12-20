@@ -114,6 +114,11 @@ impl CockpitState {
         self.protected.extend(sessions);
     }
 
+    pub fn anyone_working(&self) -> bool {
+        self.active_sessions()
+            .any(|session| session.agent_status == AgentStatus::Working)
+    }
+
     pub fn needs_you_count(&self) -> usize {
         self.active_sessions()
             .filter(|session| session.agent_status == AgentStatus::NeedsYou)
