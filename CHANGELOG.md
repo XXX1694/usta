@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a link preview image for the repository (`assets/social`).
+- The license: MIT or Apache-2.0, at your option.
+
 ## 0.1.0-beta, 2026-12-20
 
 The first version: phases 0 to 7 of [`docs/ROADMAP.md`](docs/ROADMAP.md) (3 and 6 in part), the design pass and the living look.

@@ -1,8 +1,19 @@
-# Usta
+<p align="center">
+  <img src="assets/icon/usta-dark.png" width="128" alt="Usta icon: seven turquoise embers">
+</p>
 
-**A native, GPU-accelerated agentic development environment built around your own Claude Code.**
+<h1 align="center">Usta</h1>
 
-`0.1.0-beta` · macOS on Apple Silicon · Rust and GPUI Kit · early and changing fast
+<p align="center"><b>A native, GPU-accelerated agentic development environment built around your own Claude Code.</b></p>
+
+<p align="center">
+  <a href="https://github.com/XXX1694/usta/releases/tag/v0.1.0-beta"><img src="https://img.shields.io/badge/version-0.1.0--beta-2fd3c1?style=flat-square" alt="Version 0.1.0-beta"></a>
+  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon-18181b?style=flat-square&logo=apple" alt="macOS on Apple Silicon">
+  <img src="https://img.shields.io/badge/Rust-1.100-18181b?style=flat-square&logo=rust" alt="Rust 1.100">
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-18181b?style=flat-square" alt="MIT or Apache-2.0"></a>
+</p>
+
+<p align="center">Early and changing fast.</p>
 
 ![Home: every session in attention order](docs/screens/home.png)
 
@@ -80,4 +91,6 @@ The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and 
 
 ## License
 
-There is no license file yet.
+Usta is licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option. Unless you state otherwise, any contribution you intentionally submit for inclusion in Usta, as defined in the Apache-2.0 license, is dual licensed as above, without any additional terms or conditions.
+
+The bundled Manrope and JetBrains Mono fonts are under the SIL Open Font License 1.1 (`crates/ade-ui/assets/fonts`).
