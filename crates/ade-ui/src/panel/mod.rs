@@ -4,6 +4,7 @@ mod outputs;
 mod preview;
 mod runtime;
 mod terminal;
+mod touch;
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};

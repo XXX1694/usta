@@ -189,6 +189,7 @@ impl Lineup {
     }
 }
 
+#[derive(Clone)]
 pub struct ScreenView {
     screen: Arc<screen::Screen>,
 }
@@ -212,6 +213,16 @@ impl ScreenView {
 
     pub fn watch(&self, watched: bool) {
         self.screen.watch(watched);
+    }
+
+    pub fn touch(&self, at: (f32, f32)) -> Result<(), String> {
+        self.screen.touch(at).map_err(|error| error.to_string())
+    }
+
+    pub fn drag(&self, from: (f32, f32), to: (f32, f32)) -> Result<(), String> {
+        self.screen
+            .drag(from, to)
+            .map_err(|error| error.to_string())
     }
 
     pub fn frames(&self) -> Frames {

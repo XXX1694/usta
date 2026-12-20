@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use super::Panel;
+use super::touch::{self, Gesture};
 use crate::cockpit::{PanelTab, surface_of};
 use crate::ids;
 use crate::tokens::{Type, space, width};
@@ -32,6 +33,7 @@ struct LiveScreen {
     label: String,
     view: ScreenView,
     picture: Option<Arc<RenderImage>>,
+    gesture: Arc<Gesture>,
     _feed: Task<()>,
 }
 
@@ -204,6 +206,7 @@ impl Panel {
             label: view.label().to_owned(),
             view,
             picture: None,
+            gesture: Arc::default(),
             _feed: feed,
         }
     }
@@ -303,15 +306,24 @@ pub(super) fn screen(
                                 )
                             })
                             .child(
-                                div().relative().flex_1().min_h_0().child(
-                                    img(picture)
-                                        .id(ids::preview_screen(index))
-                                        .absolute()
-                                        .top_0()
-                                        .left_0()
-                                        .size_full()
-                                        .test_support(),
-                                ),
+                                div()
+                                    .relative()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .child(
+                                        img(picture.clone())
+                                            .id(ids::preview_screen(index))
+                                            .absolute()
+                                            .top_0()
+                                            .left_0()
+                                            .size_full()
+                                            .test_support(),
+                                    )
+                                    .child(touch::layer(
+                                        screen.view.clone(),
+                                        &picture,
+                                        Arc::clone(&screen.gesture),
+                                    )),
                             )
                     }),
             )
