@@ -75,7 +75,7 @@ impl Shell {
         };
         let active = window.is_window_active();
         let watching = active && view.view() == CenterView::Session && view.selected() == Some(id);
-        let listed = active && view.view() == CenterView::Home;
+        let listed = view.view() == CenterView::Home;
         let Some(note) = self.notifier.session(&session) else {
             return;
         };
