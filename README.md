@@ -51,11 +51,15 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 
 | Keys | Does |
 | - | - |
-| `⌘K` | Command palette |
+| `⌘K`, `⌘⇧P`, `⌘P` | Command palette |
 | `⌘N` | New session |
-| `⌘,` | Settings |
-| `⌘⇧G` | Changes |
-| ``⌃` `` | Terminal |
+| `⌘1` … `⌘9` | The first to ninth session in the sidebar |
+| `⌃Tab`, `⌘⇧]` / `⌃⇧Tab`, `⌘⇧[` | Next / previous session |
+| `⌘⇧F` | Search the sessions |
+| `⌘B` / `⌘J` | Sidebar / side panel |
+| `⌘R` / `⌘.` | Run / stop the project |
+| ``⌃` `` / ``⌃⇧` `` | Terminal / new terminal tab |
+| `⌘,` | Settings, with every shortcut |
 
 ## Workspace
 

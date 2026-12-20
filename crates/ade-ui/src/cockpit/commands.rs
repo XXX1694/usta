@@ -7,7 +7,7 @@ use ade_core::{
 use gpui_kit::{AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, PanelTab};
-use crate::terminals::{Terminals, TerminalsEvent};
+use crate::terminals::{Preset, Terminals, TerminalsEvent};
 
 pub(super) const NEW_SESSION_TITLE: &str = "New session";
 const IN_TERMINAL: &str = "Running in the Terminal tab";
@@ -156,6 +156,22 @@ impl Cockpit {
                 terminals.focus_active(session, window, cx);
             });
         }
+        cx.notify();
+    }
+
+    pub fn new_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self
+            .selected_session()
+            .filter(|_| self.view == CenterView::Session)
+        else {
+            return;
+        };
+        let (id, root) = (session.id, session.project_root.clone());
+        self.terminals.update(cx, |terminals, cx| {
+            terminals.open_preset(id, &root, Preset::Shell, window, cx);
+        });
+        self.panel_tab = PanelTab::Terminal;
+        self.reveal_panel();
         cx.notify();
     }
 

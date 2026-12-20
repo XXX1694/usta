@@ -29,6 +29,9 @@ impl NewSessionForm {
             .outline()
             .label(label)
             .dropdown_caret(true)
+            .flex_shrink_1()
+            .min_w_0()
+            .max_w(width::NOTE)
             .dropdown_menu(move |menu, _, cx| {
                 let projects: Vec<(ProjectId, String)> = cockpit
                     .read(cx)

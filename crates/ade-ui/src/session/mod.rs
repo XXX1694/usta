@@ -45,7 +45,6 @@ use gpui_kit::{
 use crate::cockpit::{Change, Cockpit};
 use crate::ids;
 use crate::motion::{self, Reveal, Toggles};
-use crate::status::agent_name;
 use crate::theme::layout;
 use crate::tokens::motion as timing;
 use crate::tokens::space;
@@ -239,7 +238,7 @@ impl SessionView {
         }
     }
 
-    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Option<&'static str>)> {
+    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Option<AgentKind>)> {
         let cockpit = self.cockpit.read(cx);
         let session = cockpit.state().session(self.shown?)?;
         let items = cockpit.state().timeline(session.id)?.items();
@@ -248,7 +247,7 @@ impl SessionView {
             .checked_sub(1)
             .and_then(|before| items.get(before))
             .is_none_or(TimelineItem::is_prompt);
-        let lead = (after_prompt && !item.is_prompt()).then(|| agent_name(session.agent));
+        let lead = (after_prompt && !item.is_prompt()).then_some(session.agent);
         Some((item, lead))
     }
 

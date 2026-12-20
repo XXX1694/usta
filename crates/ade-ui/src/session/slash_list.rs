@@ -147,6 +147,8 @@ pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
         .child(
             div()
                 .flex_1()
+                .min_w_0()
+                .truncate()
                 .type_body()
                 .font_weight(FontWeight::MEDIUM)
                 .when(danger, |label| label.text_color(theme.danger))
@@ -154,6 +156,7 @@ pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
         )
         .child(
             div()
+                .flex_none()
                 .type_meta()
                 .font_family(theme.mono_font_family.clone())
                 .text_color(theme.muted_foreground)

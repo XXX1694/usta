@@ -23,6 +23,12 @@ impl Cockpit {
         listed
     }
 
+    pub fn open_listed(&mut self, place: usize, cx: &mut Context<Self>) {
+        if let Some(id) = self.listed_sessions().get(place).copied() {
+            self.open_session(id, cx);
+        }
+    }
+
     pub fn step_session(&mut self, by: isize, cx: &mut Context<Self>) {
         let listed = self.listed_sessions();
         if let Some(next) = stepped(&listed, self.shown_session(), by) {

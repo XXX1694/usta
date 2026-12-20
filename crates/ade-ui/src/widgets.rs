@@ -134,6 +134,14 @@ pub fn mono(text: impl Into<SharedString>, cx: &App) -> Div {
         .child(text.into())
 }
 
+fn figure(count: u32, exact: bool) -> String {
+    if exact {
+        count.to_string()
+    } else {
+        crate::format::tokens(u64::from(count))
+    }
+}
+
 pub fn diff_stat(added: u32, removed: u32, colored: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let (plus, minus) = if colored {
@@ -150,14 +158,14 @@ pub fn diff_stat(added: u32, removed: u32, colored: bool, cx: &App) -> Div {
             stat.child(
                 div()
                     .text_color(plus)
-                    .child(SharedString::from(format!("+{added}"))),
+                    .child(SharedString::from(format!("+{}", figure(added, colored)))),
             )
         })
         .when(removed > 0, |stat| {
             stat.child(
                 div()
                     .text_color(minus)
-                    .child(SharedString::from(format!("−{removed}"))),
+                    .child(SharedString::from(format!("−{}", figure(removed, colored)))),
             )
         })
 }

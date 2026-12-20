@@ -100,7 +100,7 @@ pub(super) fn file_section(
                                 .truncate()
                                 .text_color(theme.muted_foreground),
                         )
-                        .child(mono(name.to_owned(), cx).flex_none()),
+                        .child(mono(name.to_owned(), cx).min_w_0().truncate()),
                 )
                 .child(diff_stat(file.added, file.removed, true, cx))
                 .child(

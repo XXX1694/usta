@@ -1,20 +1,21 @@
 mod menu;
+mod signal;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, GateStatus, TaskSession, time};
+use ade_core::{TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::Div;
+use gpui_kit::Focusable as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, ElementId, Entity, SharedString, Stateful, Subscription,
-    TestSupportExt, Window, div,
+    AnyElement, App, Context, Entity, SharedString, Stateful, Subscription, TestSupportExt, Window,
+    div,
 };
 
 use crate::brands::stack_mark;
@@ -24,10 +25,9 @@ use crate::format::age;
 use crate::motion::{Reveal, Toggles};
 use crate::surface::list_row;
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{
-    ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, gate_label, glyph, inline_icon, row_icon,
-};
+use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, glyph, inline_icon, row_icon};
 use crate::{ids, new_session, projects};
+use signal::{flagged, signal};
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
@@ -55,6 +55,15 @@ impl Sidebar {
             folds: Toggles::default(),
             _subscriptions: subscriptions,
         }
+    }
+
+    pub fn searching(&self, cx: &App) -> gpui_kit::FocusHandle {
+        self.search.read(cx).focus_handle(cx)
+    }
+
+    pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search
+            .update(cx, |search, cx| search.focus(window, cx));
     }
 
     pub fn is_collapsed(&self, key: GroupKey) -> bool {
@@ -355,41 +364,4 @@ impl Render for Sidebar {
                 ),
             )
     }
-}
-
-fn flagged(session: &TaskSession) -> bool {
-    session.agent_status == AgentStatus::NeedsYou || session.gate_status == GateStatus::Failed
-}
-
-fn signal(session: &TaskSession, cx: &App) -> Option<AnyElement> {
-    let id = session.id;
-    if session.agent_status == AgentStatus::NeedsYou {
-        return Some(
-            said_dot(
-                ids::sidebar_waiting(id),
-                dot(cx.theme().warning),
-                "Needs you",
-            )
-            .into_any_element(),
-        );
-    }
-    (session.gate_status == GateStatus::Failed).then(|| {
-        let failed = gate_dot(session.gate_status, cx).unwrap_or_else(|| dot(cx.theme().danger));
-        said_dot(
-            ids::sidebar_checks(id),
-            failed,
-            gate_label(session.gate_status),
-        )
-        .into_any_element()
-    })
-}
-
-fn said_dot(id: ElementId, dot: Div, word: impl Into<SharedString>) -> impl IntoElement {
-    let word = word.into();
-    div()
-        .id(id)
-        .flex_none()
-        .child(dot)
-        .tooltip(move |window, cx| Tooltip::new(word.clone()).build(window, cx))
-        .test_support()
 }

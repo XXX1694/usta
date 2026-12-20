@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ade_core::{PermissionDecision, QuestionAnswer, RowLabel, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div};
@@ -17,10 +18,11 @@ use crate::fill;
 use crate::ids;
 use crate::status::agent_name;
 use crate::syntax::Lang;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{radius, size, space};
 use crate::widgets::{lit_primary, mono, row_icon};
 
 const SHELL_TOOL: &str = "Bash";
+const QUESTION: &str = "Question";
 
 fn decision_word(decision: PermissionDecision) -> &'static str {
     match decision {
@@ -100,10 +102,13 @@ pub(super) fn permission(
         .waiting_card(!sent, cx)
         .child(
             h_flex()
+                .w_full()
+                .items_start()
                 .gap(space::S2)
                 .child(row_icon(IconName::Shield).text_color(theme.muted_foreground))
                 .child(
                     div()
+                        .min_w_0()
                         .font_medium()
                         .child(SharedString::from(format!("{agent} wants to use {tool}"))),
                 ),
@@ -229,16 +234,24 @@ pub(super) fn question(
         .gap(space::S2)
         .waiting_card(!sent, cx)
         .child(
-            v_flex()
-                .gap(space::S1)
+            h_flex()
+                .w_full()
+                .items_start()
+                .gap(space::S2)
                 .child(
                     div()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child("Question"),
+                        .id(ids::question_mark(id))
+                        .flex_none()
+                        .pt(space::S0_5)
+                        .child(
+                            row_icon(IconName::MessageCircleQuestionMark)
+                                .text_color(theme.muted_foreground),
+                        )
+                        .tooltip(|window, cx| Tooltip::new(QUESTION).build(window, cx)),
                 )
                 .child(
                     div()
+                        .min_w_0()
                         .font_medium()
                         .child(SharedString::from(question.clone())),
                 ),

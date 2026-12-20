@@ -16,7 +16,7 @@ use crate::ids;
 use crate::motion::hover_fill;
 use crate::status::status_label;
 use crate::surface::Card as _;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, inline_icon, mono, status_chip};
 
 pub(super) fn card(
@@ -91,7 +91,12 @@ pub(super) fn card(
                 .gap(space::S3)
                 .type_meta()
                 .text_color(theme.muted_foreground)
-                .children(project.map(|project| SharedString::from(project.name.clone())))
+                .children(project.map(|project| {
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(SharedString::from(project.name.clone()))
+                }))
                 .when(progress.total > 0, |meta| {
                     meta.child(
                         h_flex()
@@ -157,7 +162,9 @@ pub(super) fn project_row(
         ))
         .child(
             div()
-                .flex_none()
+                .min_w_0()
+                .max_w(width::NAME)
+                .truncate()
                 .font_medium()
                 .child(SharedString::from(project.name.clone())),
         )

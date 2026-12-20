@@ -175,6 +175,14 @@ pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
 }
 
+pub fn question_mark(id: EventId) -> ElementId {
+    scoped("question-mark", id.to_string())
+}
+
+pub fn speaker(id: EventId) -> ElementId {
+    scoped("speaker", id.to_string())
+}
+
 pub fn entered(id: EventId) -> ElementId {
     scoped("entered", id.to_string())
 }
