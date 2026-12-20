@@ -232,7 +232,6 @@ impl NewSessionForm {
             .child(
                 TabBar::new(ids::NEW_SESSION_PLACE_TABS)
                     .segmented()
-                    .small()
                     .selected_index(usize::from(place == Place::Worktree))
                     .on_click(cx.listener(|form, index: &usize, _, cx| {
                         let place = if *index == 1 {

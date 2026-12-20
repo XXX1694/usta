@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use super::Target;
-use crate::code::{DIFF_TINT, line_spans, painted, shifted, text_color};
+use crate::code::{DIFF_TINT, line_number, line_spans, painted, shifted, text_color};
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::{Lang, Token};
@@ -30,15 +30,7 @@ fn sides(kind: LineKind, cx: &Context<Panel>) -> (Hsla, Option<Hsla>) {
 }
 
 fn number(line: Option<u32>, cx: &Context<Panel>) -> Div {
-    div()
-        .flex_none()
-        .w(size::NUMBER)
-        .pr(space::S2)
-        .text_right()
-        .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(
-            line.map(|line| line.to_string()).unwrap_or_default(),
-        ))
+    line_number(line, cx)
 }
 
 fn text_of(line: &DiffLine, lang: Option<Lang>) -> StyledText {
@@ -57,12 +49,7 @@ fn text_of(line: &DiffLine, lang: Option<Lang>) -> StyledText {
 }
 
 fn code(line: Option<&DiffLine>, lang: Option<Lang>, cx: &Context<Panel>) -> Div {
-    let cell = div()
-        .flex_1()
-        .min_w_0()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .border_l(size::STRIPE);
+    let cell = div().flex_1().min_w_0().border_l(size::STRIPE);
     match line {
         Some(line) => {
             let (stripe, tint) = sides(line.kind, cx);
@@ -183,7 +170,9 @@ impl Shown<'_> {
     }
 
     fn row(&self, at: usize) -> Stateful<Div> {
-        h_flex().id(ids::diff_line(&self.file.path, self.hunk.old_start, at))
+        h_flex()
+            .id(ids::diff_line(&self.file.path, self.hunk.old_start, at))
+            .items_start()
     }
 
     fn commented(

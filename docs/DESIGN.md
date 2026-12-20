@@ -8,7 +8,7 @@ See every token and component in one window:
 cargo run -p ade-ui -- --gallery
 ```
 
-The gallery opens without a store, a bridge or settings, so it is safe to run next to a real Usta.
+The gallery opens without a store, a bridge or settings, so it is safe to run next to a real Usta. It starts with a table of contents; each section has an id (`ids::gallery_section`), and a click on its name scrolls to it.
 
 ## Where it lives
 
@@ -40,6 +40,8 @@ Read colours from `cx.theme()` or `fill::*` by role. Raw hex lives only in `them
 | Selected | `fill::selected(cx)` | `#26262b` | the current row, tab or option, with the text in `foreground` |
 | Hairline | `theme.border` | `#232327` | every 1 px line, always written `border_1()` or `border_t_1()` / `border_b_1()` / `border_l_1()` / `border_r_1()`, never `border(layout::HAIRLINE)` |
 | Control line | `theme.input` | `#2a2a2f` | fields and outline buttons |
+| Segmented track | `theme.tab_bar_segmented` | `#2a2a2f`, the control line | the track of segmented tabs; the kit draws the selected tab in the canvas, so it reads as a cut-out (1.33:1 against the track, was 1.07:1) |
+| Scrim | `theme.overlay` | black at 55 % | under every dialog, over the whole window, the sidebar included (the kit's 20 % left the sidebar and the canvas looking undimmed) |
 | Text | `theme.foreground` | `#ececee` | body text |
 | Quiet text | `theme.muted_foreground` | `#8c8c95` | meta, hints, labels (5.7:1 on the canvas) |
 | Accent | `theme.primary`, `theme.ring` | `#2fd3c1` | focus, the commit that Enter runs, the working agent, glow |
@@ -67,7 +69,9 @@ Selected is always stronger than hovered. A selected row shows it with its own f
 
 Heights come from `size`, never from `space`: `ROW_SM` 28, `ROW` 32, `ROW_LG` 36, `ROW_XL` 40, `SUBBAR` 44, `BAR` 48. A row of body text is 5 + 22 + 5; a chip of meta text 5 + 18 + 5; a bar 10 + 28 + 10.
 
-Controls use the kit's medium size, the default: do not call `.small()` on a `Button` or an `Input`. The theme's base font is 14 px, which is also the window's `rem`, so the kit's sizes come out at 14/16 of their nominal value: medium is 28 px with a 12.25 px label. The only exceptions are the sidebar search field, which sits on the nav column, and the close button inside a terminal tab, which lives in a chip and stays extra small.
+Controls use the kit's medium size, the default: do not call `.small()` on a `Button`, an `Input` or a segmented `TabBar`, so a tab bar in a subbar is as tall as the buttons beside it. At the 14 px rem a medium button is 28 px, which sits in a `ROW` 32 group header and next to `ROW_SM` 28 terminal chips without crowding. The theme's base font is 14 px, which is also the window's `rem`, so the kit's sizes come out at 14/16 of their nominal value: medium is 28 px with a 12.25 px label. The only exceptions are the sidebar search field, which sits on the nav column, and the close button inside a terminal tab, which lives in a chip and stays extra small.
+
+A sidebar session row keeps its meta (the diff or the age) in a slot at least `width::ROW_META` 56 px wide, right-aligned, so every title truncates at the same place whatever its meta says.
 
 Widths: `SIDEBAR_WIDTH` 264 (216–360), `PANEL_WIDTH` 440 (320–760), the session column `CONTENT_WIDTH` 52 rem (728 px), the minimum window 1040. A session title keeps at least `width::NAME` 184 px; the branch and worktree beside it give way first.
 
@@ -105,11 +109,13 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | An action | kit `Button`, always with a variant: `primary` only for the commit that Enter runs, `outline` for a clear boundary (empty states, secondary decisions), `ghost` for toolbars, `danger` for destruction. The kit's default (no variant) is not used |
 | An action without a label | `Button::new(id).ghost().icon(..).tooltip(..)` |
 | Secondary commands | a `dropdown_menu` behind a visible trigger; a destructive item gets `.danger()` and an ellipsis if it asks first |
-| A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word |
+| A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word. A working session shows one signal, its breathing embers, so its chip is the word Running without a dot |
+| A diff | `code::code_block` with `detail::diff_lines` in the feed, the Changes rows in the panel: the same look in both, the old and the new line number in `size::NUMBER` columns, the 2 px stripe and 10 % tint, and long lines wrap |
 | Added and removed lines | `diff_stat`, coloured in headers, quiet in lists |
 | Code | `code::code_block`: surface, hairline, `LG` |
 | A notification | `toasts::push(Toast::info / warning / error(..))`: a column at the right edge with `S2` between cards, newest first, three at most. In a session it starts `S2` under the session header; on other pages it sits in the bottom corner, newest nearest the corner. On Home a session note is not toasted, because Home already shows that session as a card. Card: `CARD` padding, `LG`, popover surface, hairline; the tone's icon, the title in body 500, the message in meta (quiet when there is a title), a close button. Info leaves by itself after 6 s; a warning or an error stays until closed. OS notices still go through the kit with `NotificationDelivery::System` |
 | A disabled button | `.idle(cx, disabled)` from `widgets::Idle`: text in `fill::idle`, the outline in `theme.border`; filled variants use `.idle_solid(cx, ..)`, which adds the hover surface in place of the turquoise or red tint. Never `.disabled(..)` alone |
+| Status and usage | one line right above the composer: the thinking line (the embers, the verb, the clock, the activity) on the left, truncating, and the usage (Context, 5h, Week, Compact from 70 %) on the right |
 | Composer controls | `+` (Mention files, the commands with their `/text` in mono, then Clear the conversation… in red behind a confirmation), the permission mode, the model, the effort chip, then Goal (outline, accent border) and Send. When the composer is narrower than `width::COMPOSER_ROOMY` 600 the Goal label goes; under `COMPOSER_TIGHT` 460 the model and effort keep only their icons and every caret goes. The permission mode keeps its label at every width, since Auto lets the agent act on its own; `+` and Send never hide |
 | The effort chip and slider | the chip shows five notches (`size::NOTCH` 3 wide, 4 to 12 tall) filled up to the level, then the level's name. It opens a `width::POPOVER` 288 popover above it: caption Effort with the model, the level in `type_title` 600 in foreground (it fades only while it passes between stops), its hint in meta, or, after the arrows, a `warning` dot and "Not applied yet", a `size::TRACK` 4 track (quiet text 30 % over the popover) filled in the accent, five stops, a `size::THUMB` 16 thumb in `foreground` with a 2 px popover ring, Low and Max under the ends, the keys in caption. The level glides over `motion::BASE` (`transition`), and the label fades as it passes between stops; Reduce motion jumps. A click or a released drag applies at once (`/effort <level>`); ← → Home End preview and the hint says "Not applied yet"; Enter applies; closing without Enter keeps the applied level. A level Usta has not seen opens with no stop chosen: "Not known" as the title, "Choose a level to apply it", no thumb, nothing lit, and Enter sends nothing; the arrows start from Medium. A model without `xhigh` (Opus 4.6, Sonnet 4.6) gets four stops and four notches (`slash::Scale`) |
 | The command list | typing a bare `/word` opens it right above the composer, as wide as the composer: popover surface, hairline, `XL`, `S1` padding; rows `ROW_LG` 36 with the icon, the name in body 500 and the `/text` in mono meta; the chosen row in `fill::selected`; Clear sits last behind a hairline in red; a caption with the keys at the bottom. It matches the command's start first, then the start of a word in its name. ↑ ↓ choose, Tab runs the chosen row; Enter runs it only when the text starts a command name or a row was chosen with the arrows, otherwise Enter sends the text as written (`/context` never becomes `/compact`); Escape closes and keeps the text; Goal enters goal mode, Effort opens the slider, Clear asks first |
@@ -127,13 +133,6 @@ Nouns for places (`Home`, `Settings`), verbs for commands (`Commit`, `Open the t
 
 From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), not done yet:
 
-- one diff view: the Changes panel still draws git diffs with line numbers and no wrap, and timeline diffs wrapped without numbers;
-- the selected segmented tab is close to its track (`#26262b` on `#18181b`);
-- the dialog scrim leaves the sidebar bright;
-- a working session shows both breathing embers and a white Running dot;
-- Add project and Settings use quiet text, Home and New session full text;
-- sidebar titles truncate at different widths depending on the meta beside them;
-- tight fits: a 26 px button in a 28 px group header, the terminal "+" (26) next to 24 px chips, a small segmented tab bar next to medium buttons in a subbar;
 
 From design pass 2 (`team/projects/usta/design-pass-2/`, research in `docs/research/agent-ide-review.md`):
 
@@ -141,6 +140,5 @@ From design pass 2 (`team/projects/usta/design-pass-2/`, research in `docs/resea
 - labelled buttons still write at the kit's `text_sm` (12.25 px); `.large()` would give body size at the same height but changes every button;
 - the goal card cannot yet say Achieved or Failed: the transcript's `goal_status` record is not documented (see `docs/PROGRESS.md` → Open questions);
 - no message queue while the agent works, no keys for mode, model and effort, no context bar with tokens;
-- the gallery has no table of contents and no ids per section.
-- from the acceptance (Aigerim, Polina), not done: status and usage in one line above the composer; the goal-mode hint line may go once the mode is known; body 15/24 instead of 14/22; the model keeps its label down to a narrower composer;
+- from the acceptance (Aigerim, Polina), not done: the goal-mode hint line may go once the mode is known; body 15/24 instead of 14/22; the model keeps its label down to a narrower composer;
 - from the review (Ruslan): a typed command that starts a listed name (`/security`) still runs the listed one on Enter, as Claude Code's own completion does;

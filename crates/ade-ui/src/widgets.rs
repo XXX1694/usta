@@ -79,7 +79,7 @@ pub fn status_chip(status: AgentStatus, cx: &App) -> Div {
         .gap(space::S1)
         .type_meta()
         .text_color(label)
-        .child(dot(tone.color(cx)))
+        .when(tone != Tone::Active, |chip| chip.child(dot(tone.color(cx))))
         .child(status_label(status))
 }
 

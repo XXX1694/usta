@@ -1,5 +1,5 @@
 use ade_core::{EventId, ProjectId, SessionId};
-use gpui_kit::ElementId;
+use gpui_kit::{ElementId, SharedString};
 
 use crate::cockpit::{GroupKey, HomeKey};
 
@@ -89,6 +89,20 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
+
+pub fn gallery_section(title: &str) -> ElementId {
+    ElementId::Name(SharedString::from(format!(
+        "gallery-section-{}",
+        title.to_lowercase().replace(' ', "-")
+    )))
+}
+
+pub fn gallery_contents(title: &str) -> ElementId {
+    ElementId::Name(SharedString::from(format!(
+        "gallery-contents-{}",
+        title.to_lowercase().replace(' ', "-")
+    )))
+}
 
 pub fn sidebar_session(id: SessionId) -> ElementId {
     scoped("sidebar-session", id.to_string())

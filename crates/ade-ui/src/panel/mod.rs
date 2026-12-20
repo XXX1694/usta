@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use ade_core::{SessionId, Surface};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 
@@ -147,7 +147,6 @@ impl Render for Panel {
                     .child(
                         TabBar::new(ids::PANEL_TABS)
                             .segmented()
-                            .small()
                             .selected_index(selected)
                             .on_click(move |index: &usize, _, cx| {
                                 if let Some(tab) = PanelTab::ALL.get(*index).copied() {

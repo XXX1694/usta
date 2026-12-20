@@ -109,10 +109,7 @@ pub(super) fn permission(
                 ),
         )
         .child(code_block(
-            &[DetailLine {
-                text: detail.clone(),
-                tone: LineTone::Plain,
-            }],
+            &[DetailLine::new(detail, LineTone::Plain)],
             (tool == SHELL_TOOL).then_some(Lang::Shell),
             cx,
         ))

@@ -33,6 +33,7 @@ pub(super) fn usage_line(
     (!parts.is_empty()).then(|| {
         h_flex()
             .id(ids::USAGE_LINE)
+            .flex_none()
             .justify_end()
             .gap(space::S2)
             .px(space::S1)
@@ -55,4 +56,21 @@ pub(super) fn usage_line(
             .test_support()
             .into_any_element()
     })
+}
+
+pub(super) fn status_line(
+    status: Option<AnyElement>,
+    usage: Option<AnyElement>,
+) -> Option<AnyElement> {
+    if status.is_none() && usage.is_none() {
+        return None;
+    }
+    Some(
+        h_flex()
+            .w_full()
+            .gap(space::S2)
+            .child(div().flex_1().min_w_0().overflow_hidden().children(status))
+            .children(usage)
+            .into_any_element(),
+    )
 }

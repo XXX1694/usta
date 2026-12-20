@@ -2,11 +2,13 @@ mod components;
 mod composer;
 mod foundations;
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, StyledExt, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Div, Window, WindowBounds, WindowOptions, div, size,
+    AnyElement, App, Bounds, Context, Div, ScrollHandle, Stateful, Window, WindowBounds,
+    WindowOptions, div, size,
 };
 
 use crate::ids;
@@ -16,7 +18,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 17] = [
+const SECTIONS: [(&str, &str, Sample); 18] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -98,17 +100,54 @@ const SECTIONS: [(&str, &str, Sample); 17] = [
         components::tools,
     ),
     (
+        "Diffs",
+        "One look in the feed and in Changes: the old and the new line number, a 2 px stripe, a 10 % tint, and long lines wrap.",
+        components::diffs,
+    ),
+    (
         "Text helpers",
         "Section labels and inline code.",
         components::text,
     ),
 ];
 
-pub struct Gallery;
+const CONTENTS: &str = "Contents";
 
-fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App) -> Div {
+pub struct Gallery {
+    scroll: ScrollHandle,
+}
+
+fn column() -> Div {
+    v_flex().w_full().max_w(layout::GALLERY_WIDTH).px(space::S8)
+}
+
+fn contents(cx: &mut Context<Gallery>) -> Div {
+    let links = SECTIONS.iter().enumerate().map(|(index, (title, _, _))| {
+        Button::new(ids::gallery_contents(title))
+            .ghost()
+            .label(*title)
+            .on_click(cx.listener(move |gallery, _, _, cx| {
+                gallery.scroll.scroll_to_item(index + 1);
+                cx.notify();
+            }))
+    });
+    column().gap(space::S2).child(
+        v_flex()
+            .gap(space::S2)
+            .child(
+                div()
+                    .type_caption()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(CONTENTS),
+            )
+            .child(h_flex().flex_wrap().gap(space::S1).children(links)),
+    )
+}
+
+fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    v_flex()
+    column()
+        .id(ids::gallery_section(title))
         .gap(space::S5)
         .pb(space::S10)
         .border_b_1()
@@ -129,10 +168,12 @@ fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App
 
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let index = contents(cx);
         let theme = cx.theme();
-        let sections = SECTIONS
+        let sections: Vec<Stateful<Div>> = SECTIONS
             .iter()
-            .map(|(title, note, sample)| section(title, note, sample(cx), cx));
+            .map(|(title, note, sample)| section(title, note, sample(cx), cx))
+            .collect();
         v_flex()
             .size_full()
             .bg(theme.background)
@@ -147,20 +188,18 @@ impl Render for Gallery {
                 ),
             )
             .child(
-                div()
+                v_flex()
                     .id(ids::GALLERY_SCROLL)
                     .flex_1()
                     .min_h_0()
-                    .child(
-                        v_flex()
-                            .max_w(layout::GALLERY_WIDTH)
-                            .mx_auto()
-                            .px(space::S8)
-                            .py(space::S10)
-                            .gap(space::S10)
-                            .children(sections),
-                    )
-                    .overflow_y_scrollbar(),
+                    .items_center()
+                    .py(space::S10)
+                    .gap(space::S10)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(index)
+                    .children(sections)
+                    .vertical_scrollbar(&self.scroll),
             )
     }
 }
@@ -178,7 +217,9 @@ pub fn open(smoking: bool, cx: &mut App) {
         if smoking {
             smoke::arm(window, cx);
         }
-        cx.new(|_| Gallery)
+        cx.new(|_| Gallery {
+            scroll: ScrollHandle::new(),
+        })
     });
     cx.spawn(async move |_| opened.await.map(|_| ()))
         .detach_and_log_err(cx);

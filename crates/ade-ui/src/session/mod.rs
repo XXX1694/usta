@@ -361,8 +361,10 @@ impl Render for SessionView {
                                 .then(|| blank::silent_bar(&self.cockpit, &session, cx))
                                 .flatten(),
                         )
-                        .children(thinking::thinking_bar(&session, since, cx))
-                        .children(usage::usage_line(&session, block.is_none(), cx))
+                        .children(usage::status_line(
+                            thinking::thinking_bar(&session, since, cx),
+                            usage::usage_line(&session, block.is_none(), cx),
+                        ))
                         .child(composer::composer(self, &session, window, cx)),
                 )
                 .flex_none()

@@ -150,8 +150,10 @@ pub mod width {
     pub const LABEL: Pixels = px(80.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
+    pub const ROW_META: Pixels = px(56.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
+    pub const SAMPLE: Pixels = px(480.);
     pub const POPOVER: Pixels = px(288.);
     pub const TOAST: Pixels = px(360.);
     pub const COMPOSER_ROOMY: Pixels = px(600.);

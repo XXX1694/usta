@@ -24,7 +24,7 @@ use crate::format::age;
 use crate::motion::{Reveal, Toggles};
 use crate::status::gate_word;
 use crate::surface::list_row;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{
     ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon, row_icon,
 };
@@ -193,15 +193,20 @@ impl Sidebar {
                 let word = format!("Checks {}", gate_word(session.gate_status));
                 said_dot(ids::sidebar_checks(id), dot, word)
             }))
-            .child(if session.diff.files > 0 {
-                diff_stat(session.diff.added, session.diff.removed, false, cx)
-            } else {
-                div()
+            .child(
+                h_flex()
                     .flex_none()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(age(session.updated_at, now)))
-            })
+                    .min_w(width::ROW_META)
+                    .justify_end()
+                    .child(if session.diff.files > 0 {
+                        diff_stat(session.diff.added, session.diff.removed, false, cx)
+                    } else {
+                        div()
+                            .type_meta()
+                            .text_color(theme.muted_foreground)
+                            .child(SharedString::from(age(session.updated_at, now)))
+                    }),
+            )
             .test_support()
             .into_any_element()
     }
@@ -290,7 +295,6 @@ impl Render for Sidebar {
         rows.push(
             add_row
                 .mt(space::S3)
-                .text_color(theme.muted_foreground)
                 .on_click(move |_, window, cx| {
                     projects::pick(&adder, window, cx, |_, _, _| {});
                 })
@@ -300,7 +304,6 @@ impl Render for Sidebar {
         let opener = self.cockpit.clone();
         rows.push(
             settings_row
-                .when(!in_settings, |row| row.text_color(theme.muted_foreground))
                 .on_click(move |_, _, cx| {
                     opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
                 })

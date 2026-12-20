@@ -6,9 +6,12 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
 
 use crate::brands::{command_icon, stack_mark};
+use crate::code::code_block;
+use crate::detail::{DetailLine, diff_lines};
 use crate::fill;
 use crate::marks::tool_icon;
 use crate::surface::{Card as _, row_frame};
+use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{
     Idle as _, agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label,
@@ -372,4 +375,14 @@ pub fn cards(cx: &App) -> AnyElement {
         ),
     ])
     .into_any_element()
+}
+
+const DIFF_SAMPLE: &str = "@@ -12,4 +12,5 @@\n fn total(items: &[Item]) -> u64 {\n-    items.iter().map(|item| item.price).sum()\n+    items\n+        .iter()\n+        .map(|item| item.price * u64::from(item.amount)).sum()\n }";
+
+pub fn diffs(cx: &App) -> AnyElement {
+    let lines: Vec<DetailLine> = diff_lines(DIFF_SAMPLE).collect();
+    div()
+        .w(width::SAMPLE)
+        .child(code_block(&lines, Some(Lang::Rust), cx))
+        .into_any_element()
 }
