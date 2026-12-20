@@ -3,7 +3,7 @@ mod menu;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, TaskSession, time};
+use ade_core::{AgentStatus, GateStatus, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::Div;
 use gpui_kit::assets::IconName;
@@ -22,11 +22,10 @@ use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::embers::embers;
 use crate::format::age;
 use crate::motion::{Reveal, Toggles};
-use crate::status::gate_word;
 use crate::surface::list_row;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{
-    ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon, row_icon,
+    ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, gate_label, glyph, inline_icon, row_icon,
 };
 use crate::{ids, new_session, projects};
 
@@ -182,23 +181,15 @@ impl Sidebar {
                     .truncate()
                     .child(SharedString::from(session.title.clone())),
             )
-            .when(session.agent_status == AgentStatus::NeedsYou, |row| {
-                row.child(said_dot(
-                    ids::sidebar_waiting(id),
-                    dot(theme.warning),
-                    "Needs you",
-                ))
-            })
-            .children(gate_dot(session.gate_status, cx).map(|dot| {
-                let word = format!("Checks {}", gate_word(session.gate_status));
-                said_dot(ids::sidebar_checks(id), dot, word)
-            }))
             .child(
                 h_flex()
                     .flex_none()
-                    .min_w(width::ROW_META)
+                    .w(width::ROW_META)
+                    .gap(space::S1)
                     .justify_end()
-                    .child(if session.diff.files > 0 {
+                    .overflow_hidden()
+                    .children(signal(session, cx))
+                    .child(if session.diff.files > 0 && !flagged(session) {
                         diff_stat(session.diff.added, session.diff.removed, false, cx)
                     } else {
                         div()
@@ -364,6 +355,33 @@ impl Render for Sidebar {
                 ),
             )
     }
+}
+
+fn flagged(session: &TaskSession) -> bool {
+    session.agent_status == AgentStatus::NeedsYou || session.gate_status == GateStatus::Failed
+}
+
+fn signal(session: &TaskSession, cx: &App) -> Option<AnyElement> {
+    let id = session.id;
+    if session.agent_status == AgentStatus::NeedsYou {
+        return Some(
+            said_dot(
+                ids::sidebar_waiting(id),
+                dot(cx.theme().warning),
+                "Needs you",
+            )
+            .into_any_element(),
+        );
+    }
+    (session.gate_status == GateStatus::Failed).then(|| {
+        let failed = gate_dot(session.gate_status, cx).unwrap_or_else(|| dot(cx.theme().danger));
+        said_dot(
+            ids::sidebar_checks(id),
+            failed,
+            gate_label(session.gate_status),
+        )
+        .into_any_element()
+    })
 }
 
 fn said_dot(id: ElementId, dot: Div, word: impl Into<SharedString>) -> impl IntoElement {
