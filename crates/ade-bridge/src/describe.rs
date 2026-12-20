@@ -23,7 +23,7 @@ pub fn said_line(text: &str, limit: usize) -> String {
         .lines()
         .map(|line| {
             let line = line.trim();
-            if line.starts_with("```") {
+            if line.starts_with("```") || line.starts_with("~~~") {
                 in_code = !in_code;
                 String::new()
             } else if in_code {
@@ -285,6 +285,10 @@ mod tests {
             "print(f\"**{name}**\")"
         );
         assert_eq!(said_line("```sh\n# install it\n```", 80), "# install it");
+        assert_eq!(
+            said_line("~~~\n# kept as it is\n~~~", 80),
+            "# kept as it is"
+        );
         assert_eq!(
             said_line("call f(**kwargs) with 2 ** 10", 80),
             "call f(**kwargs) with 2 ** 10"

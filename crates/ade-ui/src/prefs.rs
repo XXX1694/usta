@@ -130,3 +130,60 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     cx.default_global::<AppPrefs>().saving = saving;
     cx.refresh_windows();
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    use ade_core::Prefs;
+    use tempfile::TempDir;
+
+    use super::{Outbox, held};
+
+    fn chosen(size: f32) -> Prefs {
+        Prefs {
+            terminal_font_size: size,
+            ..Prefs::default()
+        }
+    }
+
+    #[test]
+    fn the_newest_choice_is_written_once() {
+        let home = TempDir::new().unwrap();
+        let file = home.path().join("settings.json");
+        let outbox = Outbox::default();
+        assert!(outbox.write().is_none());
+
+        outbox.put(file.clone(), chosen(12.));
+        outbox.put(file.clone(), chosen(16.));
+
+        assert!(matches!(outbox.write(), Some(Ok(()))));
+        assert_eq!(Prefs::load(&file).unwrap().terminal_font_size, 16.);
+        assert!(outbox.write().is_none());
+    }
+
+    #[test]
+    fn a_write_waits_for_the_one_that_is_running() {
+        let home = TempDir::new().unwrap();
+        let file = home.path().join("settings.json");
+        let outbox = Outbox::default();
+        outbox.put(file.clone(), chosen(16.));
+        let running = held(&outbox.writing);
+        let (done, finished) = mpsc::channel();
+        let at_quit = outbox.clone();
+        let quitting = thread::spawn(move || {
+            let written = at_quit.write();
+            done.send(()).unwrap();
+            written
+        });
+
+        assert!(finished.recv_timeout(Duration::from_millis(100)).is_err());
+        assert!(!file.exists());
+        drop(running);
+
+        assert!(matches!(quitting.join().unwrap(), Some(Ok(()))));
+        assert_eq!(Prefs::load(&file).unwrap().terminal_font_size, 16.);
+    }
+}
