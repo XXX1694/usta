@@ -146,7 +146,31 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | The goal card | under the task list, a plain `card`: an active goal does not wait for the person, so its border is the hairline and the accent is only on the Target icon and the word "Active"; Target icon, "Goal · Active · 12 min" ("just now" in the first minute), then Status (ghost with the Info icon, sends `/goal`) and Stop (outline, sends `/goal clear`); the condition in body, two lines at most. It shows only what Usta saw: that the goal was sent and how long ago. It goes when Stop, `/clear` (any name), `/reset` or `/new` is sent, when Claude Code reports a `/clear` typed in the terminal (`SessionStart` with `source: "clear"`), or when the agent stops |
 | A dialog | `window.open_dialog` / `open_alert_dialog` with `.rounded(radius::XL)`; the title names the decision, the button names the result |
 | Nothing to show | one quiet sentence and one `outline` button |
+| Who speaks in the feed | an icon, not a word: the agent's resting mark above the first reply of a turn, a quiet `CircleUserRound` above the person's bubble, each with its name in a tooltip (`items::speaker`). A question card leads with the question mark icon, Question in its tooltip. Text stays for actions and states |
+| Text in a row | a name, a path, a command, an output line or a label from outside never pushes its row: it gets `min_w_0().truncate()` (or wraps with `min_w_0()` in a card), and what must stay whole beside it is `flex_none`. A name beside other meta also gets a `max_w` (`width::NAME`, a terminal tab `width::FIELD`, a command row's note `width::NOTE`). A button with outside text (the project picker, Set a dev command) may shrink (`flex_shrink_1().min_w_0()`): the kit ellipsizes its label. Quiet diff figures over 999 read 1.2k |
 | The git actions of a session | Merge (outline) · Open PR (outline) · Commit (primary), at the right edge, the same in every place |
+
+## Keys
+
+One command, one key, the same in the palette, the app menu and Settings (`shortcuts::commands`). Where a popular editor already has a key for the same idea, Usta takes it, so the hands do not have to learn a second map:
+
+| Keys | Command | From |
+| - | - | - |
+| ⌘K, ⌘⇧P, ⌘P | Command palette (sessions, projects, commands) | Linear and Zed, VS Code, Cursor |
+| ⌘1 … ⌘9 | The first to ninth session in the sidebar's order | browser and editor tabs |
+| ⌃Tab, ⌘⇧] / ⌃⇧Tab, ⌘⇧[ | Next / previous session | browsers, VS Code |
+| ⌘⇧A | Next session that needs you | Usta |
+| ⌘⇧F | Search the sessions (shows the sidebar first) | VS Code, Zed |
+| ⌘B | Show or hide the sidebar | VS Code, Cursor, Zed |
+| ⌘J | Show or hide the side panel | VS Code, Cursor |
+| ⌘⇧G, ⌘⇧V | Changes, Preview | VS Code's source control |
+| ⌃\`, ⌃⇧\` | The terminal, a new terminal tab | VS Code |
+| ⌘R, ⌘. | Run the project (sets it up first when there is no approved command), stop it | Xcode |
+| ⌘L | Write to the agent | Cursor, VS Code chat |
+| ⌘⇧M, ⌘⇧I, ⌘⇧E | Permission mode, model, effort | Claude Code desktop |
+| ⌘N, ⌘O, ⌘,, ⌘⇧H, ⌘Q | New session, add project, Settings, Home, quit | macOS |
+
+Keys that a terminal program needs (Ctrl+R, F-keys) are left to the terminal.
 
 ## Words
 
