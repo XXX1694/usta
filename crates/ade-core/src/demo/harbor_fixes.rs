@@ -4,7 +4,7 @@ pub(super) const CURRENCY_PICKER: Job = Job {
     title: "Currency picker remembers the last choice",
     prompt: "Persist the last selected currency per trip and preselect it in the picker.",
     branch: "fix/currency-picker-default",
-    opening: "I'll store the last currency per trip in TripPreferences and preselect it when the picker opens.",
+    opening: "I'll store the last currency per trip in TripPreferences and preselect it when the picker opens:\n\n```dart\nfinal code = preferences.lastCurrency(tripId) ?? currencies.first; // per trip\n```",
     closing: "The picker now opens on the currency last used for that trip. Checked on Pixel 9 Pro with two trips.",
     tasks: &[
         "Store the last currency per trip",

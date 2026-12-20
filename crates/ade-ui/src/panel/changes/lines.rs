@@ -4,22 +4,27 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Hsla, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, Context, Div, Hsla, SharedString, Stateful, StyledText, TestSupportExt, div,
+    transparent_black,
+};
 
 use super::Target;
+use crate::code::{DIFF_TINT, line_spans, shifted, styled, text_color};
 use crate::ids;
 use crate::panel::Panel;
-use crate::theme::layout;
+use crate::syntax::{Lang, Token};
 use crate::tokens::{size, space};
 
 const TAB: &str = "    ";
+const SIGN_WIDTH: usize = 2;
 
-fn tint(kind: LineKind, cx: &Context<Panel>) -> Option<Hsla> {
+fn sides(kind: LineKind, cx: &Context<Panel>) -> (Hsla, Option<Hsla>) {
     let theme = cx.theme();
     match kind {
-        LineKind::Added => Some(theme.success.opacity(layout::DIFF_TINT)),
-        LineKind::Removed => Some(theme.danger.opacity(layout::DIFF_TINT)),
-        LineKind::Context => None,
+        LineKind::Added => (theme.success, Some(theme.success.opacity(DIFF_TINT))),
+        LineKind::Removed => (theme.danger, Some(theme.danger.opacity(DIFF_TINT))),
+        LineKind::Context => (transparent_black(), None),
     }
 }
 
@@ -35,26 +40,35 @@ fn number(line: Option<u32>, cx: &Context<Panel>) -> Div {
         ))
 }
 
-fn text_of(line: &DiffLine) -> SharedString {
-    let sign = match line.kind {
-        LineKind::Added => '+',
-        LineKind::Removed => '-',
-        LineKind::Context => ' ',
+fn text_of(line: &DiffLine, lang: Option<Lang>) -> StyledText {
+    let (sign, mark) = match line.kind {
+        LineKind::Added => ('+', Some(Token::Added)),
+        LineKind::Removed => ('-', Some(Token::Removed)),
+        LineKind::Context => (' ', None),
     };
-    SharedString::from(format!("{sign} {}", line.text.replace('\t', TAB)))
+    let body = line.text.replace('\t', TAB);
+    let mut spans = shifted(line_spans(lang, &body), SIGN_WIDTH);
+    spans.extend(mark.map(|mark| (0..1, mark)));
+    spans.sort_by_key(|(range, _)| range.start);
+    styled(SharedString::from(format!("{sign} {body}")), spans)
 }
 
-fn code(line: Option<&DiffLine>, cx: &Context<Panel>) -> Div {
+fn code(line: Option<&DiffLine>, lang: Option<Lang>, cx: &Context<Panel>) -> Div {
     let cell = div()
         .flex_1()
         .min_w_0()
         .overflow_hidden()
-        .whitespace_nowrap();
+        .whitespace_nowrap()
+        .border_l(size::STRIPE);
     match line {
-        Some(line) => cell
-            .when_some(tint(line.kind, cx), |cell, tint| cell.bg(tint))
-            .child(text_of(line)),
-        None => cell.bg(cx.theme().muted),
+        Some(line) => {
+            let (stripe, tint) = sides(line.kind, cx);
+            cell.border_color(stripe)
+                .when_some(tint, |cell, tint| cell.bg(tint))
+                .text_color(text_color())
+                .child(text_of(line, lang))
+        }
+        None => cell.border_color(transparent_black()).bg(cx.theme().muted),
     }
 }
 
@@ -162,6 +176,10 @@ pub(super) struct Shown<'a> {
 }
 
 impl Shown<'_> {
+    fn lang(&self) -> Option<Lang> {
+        Lang::of_path(&self.file.path)
+    }
+
     fn row(&self, at: usize) -> Stateful<Div> {
         h_flex().id(ids::diff_line(&self.file.path, self.hunk.old_start, at))
     }
@@ -185,7 +203,7 @@ impl Shown<'_> {
             .row(at)
             .child(number(line.old_line, cx))
             .child(number(line.new_line, cx))
-            .child(code(Some(line), cx));
+            .child(code(Some(line), self.lang(), cx));
         self.commented(row, &[Some(line)], cx)
     }
 
@@ -199,9 +217,9 @@ impl Shown<'_> {
         let row = self
             .row(at)
             .child(number(old.and_then(|line| line.old_line), cx))
-            .child(code(old, cx))
+            .child(code(old, self.lang(), cx))
             .child(number(new.and_then(|line| line.new_line), cx))
-            .child(code(new, cx));
+            .child(code(new, self.lang(), cx));
         self.commented(row, &[old, new], cx)
     }
 }

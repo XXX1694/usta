@@ -9,10 +9,9 @@ use gpui_kit::{
     pulsating_between, svg,
 };
 
-use crate::detail::{DetailLine, LineTone};
 use crate::marks::agent_icon;
 use crate::status::{Tone, gate_word, status_label};
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, size, space};
 
 const PULSE: Duration = Duration::from_millis(1_400);
 const PULSE_FPS: f32 = 24.;
@@ -138,33 +137,6 @@ pub fn diff_stat(added: u32, removed: u32, colored: bool, cx: &App) -> Div {
                     .child(SharedString::from(format!("−{removed}"))),
             )
         })
-}
-
-pub fn code_block(lines: &[DetailLine], cx: &App) -> Div {
-    let theme = cx.theme();
-    v_flex()
-        .w_full()
-        .min_w_0()
-        .px(space::S2)
-        .py(space::S2)
-        .rounded(radius::MD)
-        .bg(theme.muted)
-        .font_family(theme.mono_font_family.clone())
-        .type_code()
-        .children(lines.iter().map(|line| {
-            let color = match line.tone {
-                LineTone::Plain => theme.foreground,
-                LineTone::Quiet => theme.muted_foreground,
-                LineTone::Added => theme.success,
-                LineTone::Removed => theme.danger,
-            };
-            let text = if line.text.is_empty() {
-                SharedString::from(" ")
-            } else {
-                SharedString::from(line.text.clone())
-            };
-            div().w_full().text_color(color).child(text)
-        }))
 }
 
 pub fn paragraphs(text: &str) -> Div {

@@ -5,12 +5,14 @@ use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
+use crate::code::code_block;
 use crate::format::{counted, split_path};
 use crate::ids;
 use crate::panel::Panel;
 use crate::panel::outputs::FileView;
+use crate::syntax::Lang;
 use crate::tokens::{Type, size, space};
-use crate::widgets::{code_block, diff_stat, mono, quiet, status_chip};
+use crate::widgets::{diff_stat, mono, quiet, status_chip};
 
 const GIT_HINT: &str = "This folder is not a git repository";
 const EMPTY: &str = "No changes yet.";
@@ -115,12 +117,11 @@ pub(super) fn file_section(
                 ),
         )
         .when(!viewed, |section| {
-            section.child(
-                div()
-                    .px(space::S3)
-                    .pb(space::S3)
-                    .child(code_block(&file.lines, cx)),
-            )
+            section.child(div().px(space::S3).pb(space::S3).child(code_block(
+                &file.lines,
+                Lang::of_path(&file.path),
+                cx,
+            )))
         })
         .test_support()
         .into_any_element()

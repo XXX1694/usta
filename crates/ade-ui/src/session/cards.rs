@@ -9,11 +9,15 @@ use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, di
 
 use super::SessionView;
 use super::items::head;
+use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
 use crate::ids;
 use crate::status::agent_name;
+use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{code_block, mono, row_icon};
+use crate::widgets::{mono, row_icon};
+
+const SHELL_TOOL: &str = "Bash";
 
 fn decision_word(decision: PermissionDecision) -> &'static str {
     match decision {
@@ -109,6 +113,7 @@ pub(super) fn permission(
                 text: detail.clone(),
                 tone: LineTone::Plain,
             }],
+            (tool == SHELL_TOOL).then_some(Lang::Shell),
             cx,
         ))
         .child(

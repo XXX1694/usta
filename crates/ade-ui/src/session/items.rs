@@ -11,13 +11,14 @@ use gpui_kit::{
 
 use super::said::said;
 use super::{SessionView, cards};
+use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, has_detail, last_line};
 use crate::ids;
 use crate::marks::tool_icon;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{ROW_GROUP, code_block, diff_stat, dot, glyph, mono, paragraphs, row_icon};
+use crate::widgets::{ROW_GROUP, diff_stat, dot, glyph, mono, paragraphs, row_icon};
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -243,7 +244,7 @@ fn detail(
                     )
                 })
                 .when(!lines.is_empty(), |block| {
-                    block.child(code_block(&lines, cx))
+                    block.child(code_block(&lines, lang_of(event), cx))
                 })
         }))
         .test_support()

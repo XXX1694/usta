@@ -1,0 +1,170 @@
+use std::ops::Range;
+use std::sync::{Arc, OnceLock};
+
+use ade_core::timeline::target_of;
+use ade_core::{TraceEvent, TracePayload};
+use gpui_kit::base::text::CodeBlock;
+use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, Div, HighlightStyle, Hsla, SharedString, StyledText, div, rgb, transparent_black,
+};
+
+use crate::detail::{DetailLine, LineTone};
+use crate::syntax::{Lang, Lexer, Spans, Token, highlight};
+use crate::tokens::{Type, radius, size, space};
+
+const TEXT: u32 = 0xd4d4d8;
+const KEYWORD: u32 = 0xb4a1f0;
+const STRING: u32 = 0x9fd19a;
+const NUMBER: u32 = 0xe5b87c;
+const FUNCTION: u32 = 0x7fb2f2;
+const TYPE: u32 = 0x72cfc1;
+const PROPERTY: u32 = 0xe6a3be;
+const TAG: u32 = 0xec9a8a;
+const COMMENT: u32 = 0x868690;
+const OPERATOR: u32 = 0xa1a1aa;
+const ADDED: u32 = 0x46c08a;
+const REMOVED: u32 = 0xe5636b;
+
+pub const DIFF_TINT: f32 = 0.10;
+const COMMAND_MARK: &str = "$ ";
+
+type Highlighter = dyn Fn(&CodeBlock) -> Vec<(Range<usize>, HighlightStyle)> + Send + Sync;
+
+pub fn text_color() -> Hsla {
+    rgb(TEXT).into()
+}
+
+pub fn color(token: Token) -> Hsla {
+    rgb(match token {
+        Token::Keyword => KEYWORD,
+        Token::String => STRING,
+        Token::Number | Token::Constant => NUMBER,
+        Token::Function => FUNCTION,
+        Token::Type => TYPE,
+        Token::Property | Token::Attribute => PROPERTY,
+        Token::Tag => TAG,
+        Token::Comment => COMMENT,
+        Token::Operator | Token::Punctuation => OPERATOR,
+        Token::Added => ADDED,
+        Token::Removed => REMOVED,
+    })
+    .into()
+}
+
+fn style(token: Token) -> HighlightStyle {
+    HighlightStyle {
+        color: Some(color(token)),
+        ..HighlightStyle::default()
+    }
+}
+
+pub fn shifted(spans: Spans, by: usize) -> Spans {
+    spans
+        .into_iter()
+        .map(|(range, token)| (range.start + by..range.end + by, token))
+        .collect()
+}
+
+pub fn line_spans(lang: Option<Lang>, text: &str) -> Spans {
+    lang.map(|lang| Lexer::new(lang).line(text))
+        .unwrap_or_default()
+}
+
+pub fn styled(text: impl Into<SharedString>, spans: Spans) -> StyledText {
+    StyledText::new(text).with_highlights(
+        spans
+            .into_iter()
+            .map(|(range, token)| (range, style(token))),
+    )
+}
+
+pub fn markdown_highlighter() -> Arc<Highlighter> {
+    static SHARED: OnceLock<Arc<Highlighter>> = OnceLock::new();
+    SHARED
+        .get_or_init(|| {
+            Arc::new(|block: &CodeBlock| {
+                block
+                    .lang()
+                    .and_then(|lang| Lang::named(&lang))
+                    .map(|lang| {
+                        highlight(lang, block.code().as_ref())
+                            .into_iter()
+                            .map(|(range, token)| (range, style(token)))
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            })
+        })
+        .clone()
+}
+
+fn sides(tone: LineTone, cx: &App) -> (Hsla, Option<Hsla>) {
+    let theme = cx.theme();
+    match tone {
+        LineTone::Added => (theme.success, Some(theme.success.opacity(DIFF_TINT))),
+        LineTone::Removed => (theme.danger, Some(theme.danger.opacity(DIFF_TINT))),
+        LineTone::Plain | LineTone::Quiet => (transparent_black(), None),
+    }
+}
+
+fn line_text(line: &DetailLine, lang: Option<Lang>, cx: &App) -> (Hsla, StyledText) {
+    let theme = cx.theme();
+    let text = if line.text.is_empty() {
+        " "
+    } else {
+        line.text.as_str()
+    };
+    let (color, spans) = match line.tone {
+        LineTone::Quiet => match text.strip_prefix(COMMAND_MARK) {
+            Some(command) => (
+                theme.muted_foreground,
+                shifted(line_spans(Some(Lang::Shell), command), COMMAND_MARK.len()),
+            ),
+            None => (theme.muted_foreground, Spans::new()),
+        },
+        LineTone::Plain => (text_color(), line_spans(lang, text)),
+        LineTone::Added | LineTone::Removed if lang.is_some() => {
+            let sign = text.chars().next().map_or(0, char::len_utf8);
+            (text_color(), shifted(line_spans(lang, &text[sign..]), sign))
+        }
+        LineTone::Added => (theme.success, Spans::new()),
+        LineTone::Removed => (theme.danger, Spans::new()),
+    };
+    (color, styled(SharedString::from(text.to_owned()), spans))
+}
+
+pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
+    let theme = cx.theme();
+    v_flex()
+        .w_full()
+        .min_w_0()
+        .py(space::S2)
+        .rounded(radius::LG)
+        .overflow_hidden()
+        .bg(theme.muted)
+        .font_family(theme.mono_font_family.clone())
+        .type_code()
+        .children(lines.iter().map(|line| {
+            let (stripe, tint) = sides(line.tone, cx);
+            let (color, text) = line_text(line, lang, cx);
+            div()
+                .w_full()
+                .pl(space::S3 - size::STRIPE)
+                .pr(space::S3)
+                .border_l(size::STRIPE)
+                .border_color(stripe)
+                .when_some(tint, |row, tint| row.bg(tint))
+                .text_color(color)
+                .child(text)
+        }))
+}
+
+pub fn lang_of(event: &TraceEvent) -> Option<Lang> {
+    match &event.payload {
+        TracePayload::FileEdit { path, .. } => Lang::of_path(path),
+        TracePayload::Tool { .. } => target_of(event).and_then(Lang::of_path),
+        _ => None,
+    }
+}
