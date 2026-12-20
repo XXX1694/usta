@@ -1,14 +1,16 @@
-use ade_core::{Project, TaskSession};
+use ade_core::{AgentStatus, Project, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, TestSupportExt, div};
 
-use super::{SessionView, run};
+use super::controls::Room;
+use super::{SessionView, composer, run};
 use crate::ids;
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{agent_mark, diff_stat, gate_chip, status_chip};
+use crate::widgets::{agent_mark, diff_stat, gate_chip, gate_label, status_chip};
 
 impl SessionView {
     pub(super) fn header(&self, session: &TaskSession, project: Option<&Project>, cx: &App) -> Div {
@@ -16,7 +18,8 @@ impl SessionView {
         let view = self.cockpit.read(cx);
         let id = session.id;
         let pinned = view.is_pinned(id);
-        let collapsed = view.panel_collapsed();
+        let collapsed = !view.panel_shown();
+        let room = composer::room(self.composer_width.get());
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
         let place = [
@@ -59,7 +62,7 @@ impl SessionView {
                     .child(SharedString::from(place)),
             )
             .child(div().flex_1())
-            .when(session.diff.files > 0, |header| {
+            .when(session.diff.files > 0 && room > Room::Tight, |header| {
                 header.child(diff_stat(
                     session.diff.added,
                     session.diff.removed,
@@ -68,10 +71,21 @@ impl SessionView {
                 ))
             })
             .children(
-                gate_chip(session.gate_status, cx)
-                    .map(|chip| chip.id(ids::SESSION_CHECKS).test_support()),
+                gate_chip(session.gate_status, room == Room::Roomy, cx).map(|chip| {
+                    let label = gate_label(session.gate_status);
+                    chip.id(ids::SESSION_CHECKS)
+                        .when(room < Room::Roomy, |chip| {
+                            chip.tooltip(move |window, cx| {
+                                Tooltip::new(label.clone()).build(window, cx)
+                            })
+                        })
+                        .test_support()
+                }),
             )
-            .child(status_chip(session.agent_status, cx))
+            .when(
+                room > Room::Tight || session.agent_status != AgentStatus::Working,
+                |header| header.child(status_chip(session.agent_status, cx)),
+            )
             .child(
                 h_flex()
                     .flex_none()

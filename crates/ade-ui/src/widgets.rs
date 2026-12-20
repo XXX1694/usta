@@ -88,7 +88,7 @@ pub fn gate_dot(status: GateStatus, cx: &App) -> Option<Div> {
         .then(|| dot(Tone::from(status).color(cx)))
 }
 
-pub fn gate_chip(status: GateStatus, cx: &App) -> Option<Div> {
+pub fn gate_chip(status: GateStatus, worded: bool, cx: &App) -> Option<Div> {
     (status != GateStatus::NotRun).then(|| {
         h_flex()
             .flex_none()
@@ -96,8 +96,14 @@ pub fn gate_chip(status: GateStatus, cx: &App) -> Option<Div> {
             .type_meta()
             .text_color(cx.theme().muted_foreground)
             .child(dot(Tone::from(status).color(cx)))
-            .child(SharedString::from(format!("Checks {}", gate_word(status))))
+            .when(worded, |chip| {
+                chip.child(SharedString::from(gate_label(status)))
+            })
     })
+}
+
+pub fn gate_label(status: GateStatus) -> String {
+    format!("Checks {}", gate_word(status))
 }
 
 pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {

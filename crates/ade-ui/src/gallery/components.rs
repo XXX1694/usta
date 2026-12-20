@@ -200,7 +200,12 @@ pub fn statuses(cx: &App) -> AnyElement {
             h_flex()
                 .flex_wrap()
                 .gap(space::S6)
-                .children(gates.into_iter().filter_map(|gate| gate_chip(gate, cx)))
+                .children(
+                    gates
+                        .into_iter()
+                        .filter_map(|gate| gate_chip(gate, true, cx)),
+                )
+                .children(gate_chip(GateStatus::Failed, false, cx))
                 .child(diff_stat(42, 7, true, cx))
                 .child(diff_stat(42, 7, false, cx)),
         )

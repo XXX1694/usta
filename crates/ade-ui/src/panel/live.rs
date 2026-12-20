@@ -41,7 +41,7 @@ fn decode(frame: &Frame) -> Option<Arc<RenderImage>> {
 impl Panel {
     pub(super) fn follow_device(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
-        let shown = view.panel_tab() == PanelTab::Preview && !view.panel_collapsed();
+        let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
         let wanted = view
             .selected_session()
             .map(|session| session.id)

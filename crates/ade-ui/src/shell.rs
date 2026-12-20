@@ -1,9 +1,15 @@
 use ade_core::{BusSubscription, EventBus, SessionId};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
-use gpui_kit::component::{ActiveTheme, TitleBar, h_flex, h_resizable, resizable_panel, v_flex};
+use gpui_kit::component::{
+    ActiveTheme, ResizableState, TitleBar, h_flex, h_resizable, resizable_panel, v_flex,
+};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
+use gpui_kit::{
+    App, Context, Entity, Pixels, SharedString, Subscription, TestSupportExt, Window, div,
+};
 
 use crate::cockpit::{CenterView, Change, Cockpit};
 use crate::field;
@@ -28,9 +34,14 @@ pub struct Shell {
     session: Entity<SessionView>,
     panel: Entity<Panel>,
     project: Entity<ProjectView>,
+    columns: Entity<ResizableState>,
+    panel_sized: bool,
     notifier: Notifier,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 4],
 }
+
+const SIDEBAR_COLUMN: usize = 0;
+const PANEL_COLUMN: usize = 2;
 
 struct SessionNote;
 
@@ -46,11 +57,20 @@ impl Shell {
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
+        let columns = cx.new(|_| ResizableState::default());
+        let width = window.viewport_size().width;
+        cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                 this.announce(*change, window, cx);
             }),
+            cx.observe_window_bounds(window, |this, window, cx| {
+                let width = window.viewport_size().width;
+                this.cockpit
+                    .update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
+            }),
+            cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
         ];
         Self {
             cockpit,
@@ -58,9 +78,37 @@ impl Shell {
             session,
             panel,
             project,
+            columns,
+            panel_sized: false,
             notifier: Notifier::default(),
             _subscriptions: subscriptions,
         }
+    }
+
+    fn columns_changed(&mut self, cx: &mut Context<Self>) {
+        let sizes = self.columns.read(cx).sizes().clone();
+        let measured =
+            |ix: usize, least: Pixels| sizes.get(ix).copied().filter(|size| *size >= least);
+        let widths = self.cockpit.read(cx).fit_widths();
+        let sidebar =
+            measured(SIDEBAR_COLUMN, layout::SIDEBAR_RANGE.start).unwrap_or(widths.sidebar);
+        let panel = measured(PANEL_COLUMN, layout::PANEL_RANGE.start).unwrap_or(widths.panel);
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.set_column_widths(sidebar, panel, cx)
+        });
+    }
+
+    fn size_revealed_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.panel_sized {
+            return;
+        }
+        self.panel_sized = true;
+        let columns = self.columns.clone();
+        window.defer(cx, move |window, cx| {
+            columns.update(cx, |columns, cx| {
+                columns.resize_panel(PANEL_COLUMN, layout::PANEL_WIDTH, window, cx);
+            });
+        });
     }
 
     fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
@@ -146,12 +194,31 @@ impl Shell {
         } else {
             format!("{waiting} need you")
         };
+        let shown = self.cockpit.read(cx).sidebar_shown();
+        let cockpit = self.cockpit.clone();
         TitleBar::new().child(
             h_flex()
                 .w_full()
                 .pr(space::S3)
-                .justify_end()
                 .gap(space::S4)
+                .child(
+                    Button::new(ids::SIDEBAR_TOGGLE)
+                        .ghost()
+                        .icon(if shown {
+                            IconName::PanelLeftClose
+                        } else {
+                            IconName::PanelLeftOpen
+                        })
+                        .tooltip(if shown {
+                            "Hide sidebar"
+                        } else {
+                            "Show sidebar"
+                        })
+                        .on_click(move |_, _, cx| {
+                            cockpit.update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
+                        }),
+                )
+                .child(div().flex_1())
                 .type_meta()
                 .text_color(theme.muted_foreground)
                 .when(missed > 0, |bar| {
@@ -185,7 +252,11 @@ impl Render for Shell {
         let shown = view.view();
         let in_session = shown == CenterView::Session && view.selected_session().is_some();
         let maximized = in_session && view.terminal_maximized();
-        let panel_open = in_session && !view.panel_collapsed() && !maximized;
+        let fit = view.fit();
+        if fit.panel {
+            self.size_revealed_panel(window, cx);
+        }
+        let view = self.cockpit.read(cx);
         let live = view.state().anyone_working();
         let column = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings)
         {
@@ -228,11 +299,13 @@ impl Render for Shell {
                     .min_h_0()
                     .child(
                         h_resizable(ids::SHELL_COLUMNS)
+                            .with_state(&self.columns)
                             .child(
                                 resizable_panel()
                                     .size(layout::SIDEBAR_WIDTH)
                                     .size_range(layout::SIDEBAR_RANGE)
                                     .fixed()
+                                    .visible(fit.sidebar)
                                     .child(self.sidebar.clone()),
                             )
                             .child(resizable_panel().child(center))
@@ -241,7 +314,7 @@ impl Render for Shell {
                                     .size(layout::PANEL_WIDTH)
                                     .size_range(layout::PANEL_RANGE)
                                     .fixed()
-                                    .visible(panel_open)
+                                    .visible(fit.panel)
                                     .child(self.panel.clone()),
                             ),
                     )

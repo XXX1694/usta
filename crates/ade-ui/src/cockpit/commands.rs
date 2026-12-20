@@ -136,7 +136,7 @@ impl Cockpit {
         self.selected = Some(id);
         self.view = CenterView::Session;
         self.panel_tab = PanelTab::Terminal;
-        self.panel_collapsed = false;
+        self.reveal_panel();
         self.follow_git(&[], cx);
         cx.notify();
         id
@@ -146,12 +146,12 @@ impl Cockpit {
         let Some(session) = self.selected.filter(|_| self.view == CenterView::Session) else {
             return;
         };
-        let shown = !self.panel_collapsed && self.panel_tab == PanelTab::Terminal;
+        let shown = self.panel_shown() && self.panel_tab == PanelTab::Terminal;
         if shown {
             self.panel_collapsed = true;
         } else {
             self.panel_tab = PanelTab::Terminal;
-            self.panel_collapsed = false;
+            self.reveal_panel();
             self.terminals.update(cx, |terminals, cx| {
                 terminals.focus_active(session, window, cx);
             });
@@ -164,7 +164,7 @@ impl Cockpit {
             return;
         };
         self.panel_tab = PanelTab::Terminal;
-        self.panel_collapsed = false;
+        self.reveal_panel();
         self.terminal_maximized = true;
         self.terminals.update(cx, |terminals, cx| {
             terminals.focus_active(session, window, cx);

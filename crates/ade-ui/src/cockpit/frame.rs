@@ -1,0 +1,164 @@
+use gpui_kit::{Context, Pixels};
+
+use super::{CenterView, Cockpit};
+use crate::theme::layout;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Lead {
+    Sidebar,
+    #[default]
+    Panel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Want {
+    pub sidebar: bool,
+    pub panel: bool,
+    pub lead: Lead,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fit {
+    pub sidebar: bool,
+    pub panel: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Widths {
+    pub window: Pixels,
+    pub sidebar: Pixels,
+    pub panel: Pixels,
+}
+
+impl Default for Widths {
+    fn default() -> Self {
+        Self {
+            window: layout::WINDOW_WIDTH,
+            sidebar: layout::SIDEBAR_WIDTH,
+            panel: layout::PANEL_WIDTH,
+        }
+    }
+}
+
+pub fn fit(want: Want, widths: Widths) -> Fit {
+    let room = |sidebar: bool, panel: bool| {
+        let mut taken = layout::CENTER_MIN;
+        if sidebar {
+            taken += widths.sidebar;
+        }
+        if panel {
+            taken += widths.panel;
+        }
+        widths.window >= taken
+    };
+    if !(want.sidebar && want.panel) || room(true, true) {
+        return Fit {
+            sidebar: want.sidebar,
+            panel: want.panel,
+        };
+    }
+    match want.lead {
+        Lead::Panel => Fit {
+            sidebar: false,
+            panel: true,
+        },
+        Lead::Sidebar => Fit {
+            sidebar: true,
+            panel: false,
+        },
+    }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Frame {
+    widths: Widths,
+    sidebar_hidden: bool,
+    lead: Lead,
+}
+
+impl Cockpit {
+    fn want(&self) -> Want {
+        let in_session = self.view == CenterView::Session && self.selected_session().is_some();
+        Want {
+            sidebar: !self.frame.sidebar_hidden,
+            panel: in_session && !self.panel_collapsed && !self.terminal_maximized(),
+            lead: self.frame.lead,
+        }
+    }
+
+    pub fn fit(&self) -> Fit {
+        fit(self.want(), self.frame.widths)
+    }
+
+    pub fn fit_widths(&self) -> Widths {
+        self.frame.widths
+    }
+
+    pub fn sidebar_shown(&self) -> bool {
+        self.fit().sidebar
+    }
+
+    pub fn panel_shown(&self) -> bool {
+        self.fit().panel
+    }
+
+    pub fn panel_collapsed(&self) -> bool {
+        self.panel_collapsed
+    }
+
+    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        if self.sidebar_shown() {
+            self.frame.sidebar_hidden = true;
+        } else {
+            self.frame.sidebar_hidden = false;
+            self.frame.lead = Lead::Sidebar;
+        }
+        cx.notify();
+    }
+
+    pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
+        if self.panel_shown() {
+            self.panel_collapsed = true;
+        } else {
+            self.reveal_panel();
+        }
+        cx.notify();
+    }
+
+    pub(super) fn reveal_panel(&mut self) {
+        self.panel_collapsed = false;
+        self.frame.lead = Lead::Panel;
+    }
+
+    pub fn set_window_width(&mut self, window: Pixels, cx: &mut Context<Self>) {
+        self.set_widths(
+            Widths {
+                window,
+                ..self.frame.widths
+            },
+            cx,
+        );
+    }
+
+    pub fn set_column_widths(&mut self, sidebar: Pixels, panel: Pixels, cx: &mut Context<Self>) {
+        self.set_widths(
+            Widths {
+                sidebar,
+                panel,
+                ..self.frame.widths
+            },
+            cx,
+        );
+    }
+
+    fn set_widths(&mut self, widths: Widths, cx: &mut Context<Self>) {
+        if self.frame.widths == widths {
+            return;
+        }
+        let before = self.fit();
+        self.frame.widths = widths;
+        if self.fit() != before {
+            cx.notify();
+        }
+    }
+}

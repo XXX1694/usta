@@ -119,7 +119,7 @@ impl Cockpit {
             return false;
         }
         self.panel_tab = PanelTab::Preview;
-        self.panel_collapsed = false;
+        self.reveal_panel();
         cx.notify();
         true
     }
@@ -135,7 +135,7 @@ impl Cockpit {
             return false;
         }
         self.panel_tab = PanelTab::Terminal;
-        self.panel_collapsed = false;
+        self.reveal_panel();
         let shown = self
             .terminals
             .read(cx)

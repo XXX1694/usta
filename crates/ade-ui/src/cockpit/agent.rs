@@ -176,7 +176,7 @@ impl Cockpit {
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
         self.view = CenterView::Session;
         self.panel_tab = PanelTab::Terminal;
-        self.panel_collapsed = false;
+        self.reveal_panel();
         cx.notify();
         true
     }
