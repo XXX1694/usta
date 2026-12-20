@@ -31,6 +31,7 @@ pub const OBSERVED: [&str; 18] = [
 const SETTINGS: &str = ".claude/settings.local.json";
 const WAITING: &str = "Waiting for your answer in Usta";
 const CHECKING: &str = "Running the project's checks in Usta";
+const GUARDING: &str = "Checking the command in Usta";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Health {
@@ -159,6 +160,10 @@ impl Installer {
         groups.push((
             "PreToolUse".to_owned(),
             json!({ "matcher": "AskUserQuestion", "hooks": [ask("PreToolUse", WAITING)] }),
+        ));
+        groups.push((
+            "PreToolUse".to_owned(),
+            json!({ "matcher": "Bash", "hooks": [ask("PreToolUse", GUARDING)] }),
         ));
         groups.push((
             "Stop".to_owned(),

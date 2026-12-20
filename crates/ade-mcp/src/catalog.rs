@@ -1,7 +1,13 @@
 use serde_json::{Value, json};
 
 pub const SERVER: &str = "usta";
-pub const INSTRUCTIONS: &str = "Device tools of Usta. Read the screen with \
+pub const INSTRUCTIONS: &str = "Device tools of Usta. When the user asks to start, open or check \
+an emulator, a simulator, a phone or an app on one, use only these tools: list_devices, then \
+device_start, then open_app. The device then shows inside Usta's Preview panel. Never start an \
+emulator or the Simulator app from the shell (open -a Simulator, emulator -avd, xcrun simctl \
+boot, flutter emulators --launch): Usta refuses such commands. Install your own build on the \
+started device with adb -s <serial> install or xcrun simctl install <udid>. If list_devices says \
+a platform is missing, tell the user what to install instead of opening a window. Read the screen with \
 get_accessibility_tree and act on an element by the reference in square brackets. Do not \
 navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
 failure_capture) and once after verify_finish when every check passed (reason \

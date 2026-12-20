@@ -62,6 +62,12 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
     let question = &written["hooks"]["PreToolUse"][1];
     assert_eq!(question["matcher"], "AskUserQuestion");
     assert_eq!(question["hooks"][0]["timeout"], 3_660);
+    let guard = &written["hooks"]["PreToolUse"][2];
+    assert_eq!(guard["matcher"], "Bash");
+    assert_eq!(
+        guard["hooks"][0]["command"],
+        forwarder.command("ask", "PreToolUse")
+    );
     assert_eq!(
         written["hooks"]["SessionStart"][0]["hooks"][0]["async"],
         true
@@ -109,7 +115,7 @@ fn settings_the_user_already_has_are_kept_in_place_and_come_back_on_removal() {
     assert_eq!(commands(&merged, "Stop")[0], "say done");
     assert_eq!(commands(&merged, "Stop").len(), 2);
     assert_eq!(commands(&merged, "PreToolUse")[0], "./guard.sh");
-    assert_eq!(commands(&merged, "PreToolUse").len(), 3);
+    assert_eq!(commands(&merged, "PreToolUse").len(), 4);
     assert_eq!(installer.health(project.path()), Health::Installed);
 
     installer.remove(project.path()).unwrap();

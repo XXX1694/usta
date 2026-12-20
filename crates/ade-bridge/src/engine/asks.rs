@@ -140,6 +140,12 @@ impl Live {
             HookKind::PreToolUse(call) if call.tool_name == "AskUserQuestion" => {
                 self.questions(ask, call.tool_input, answer, bus);
             }
+            HookKind::PreToolUse(call) => {
+                let _ = answer.send(crate::window_guard::verdict(
+                    &call.tool_name,
+                    &call.tool_input,
+                ));
+            }
             _ => {
                 let _ = answer.send(None);
             }

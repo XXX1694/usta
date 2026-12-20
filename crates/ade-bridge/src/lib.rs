@@ -10,6 +10,7 @@ mod server;
 mod status;
 mod tools;
 mod transcript;
+mod window_guard;
 
 use std::path::Path;
 use std::sync::Arc;
