@@ -137,7 +137,7 @@ fn contents(cx: &mut Context<Gallery>) -> Div {
             .ghost()
             .label(*title)
             .on_click(cx.listener(move |gallery, _, _, cx| {
-                gallery.scroll.scroll_to_item(index + 1);
+                gallery.scroll.scroll_to_top_of_item(index + 1);
                 cx.notify();
             }))
     });
