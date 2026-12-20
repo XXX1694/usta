@@ -147,10 +147,11 @@ fn commented(
         .any(|line| targeted(panel, session, path, line));
     let picked = lines.iter().rev().flatten().find_map(|line| place_of(line));
     let path = path.to_owned();
+    let hover = crate::fill::hover(cx);
     let row = row
         .w_full()
         .cursor_pointer()
-        .hover(|row| row.bg(cx.theme().muted))
+        .hover(move |row| row.bg(hover))
         .on_click(cx.listener(move |this, _, window, cx| {
             if let Some((line, removed)) = picked {
                 this.comment_on(session, path.clone(), line, removed, window, cx);

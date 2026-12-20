@@ -8,16 +8,16 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, Window, div};
 
+use crate::brands::stack_tile;
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::format::{age, counted};
 use crate::ids;
-use crate::marks::stack_icon;
 use crate::motion::hover_fill;
 use crate::status::status_label;
 use crate::tokens::{Type, glow, radius, size, space};
 use crate::widgets::{
-    ROW_GROUP, agent_mark, diff_stat, glyph, inline_icon, mono, status_chip, waiting_border,
+    ROW_GROUP, agent_mark, diff_stat, inline_icon, mono, status_chip, waiting_border,
 };
 
 pub(super) fn card(
@@ -156,10 +156,10 @@ pub(super) fn project_row(
         .border_b_1()
         .border_color(theme.border)
         .group(ROW_GROUP)
-        .child(glyph(
-            stack_icon(project.stack.as_deref()),
+        .child(stack_tile(
+            project.stack.as_deref(),
+            size::ROW_SM,
             size::ICON,
-            false,
             cx,
         ))
         .child(

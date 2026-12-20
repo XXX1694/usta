@@ -1,4 +1,4 @@
-use ade_core::{SessionId, TaskSession};
+use ade_core::SessionId;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
@@ -12,17 +12,12 @@ use crate::panel::Panel;
 use crate::panel::outputs::FileView;
 use crate::syntax::Lang;
 use crate::tokens::{Type, size, space};
-use crate::widgets::{diff_stat, mono, quiet, status_chip};
+use crate::widgets::{diff_stat, mono, quiet};
 
 const GIT_HINT: &str = "This folder is not a git repository";
 const EMPTY: &str = "No changes yet.";
 
-pub(super) fn changes(
-    panel: &Panel,
-    session: &TaskSession,
-    files: &[FileView],
-    cx: &Context<Panel>,
-) -> AnyElement {
+pub(super) fn changes(panel: &Panel, files: &[FileView], cx: &Context<Panel>) -> AnyElement {
     if files.is_empty() {
         return quiet(EMPTY, cx).into_any_element();
     }
@@ -43,9 +38,7 @@ pub(super) fn changes(
                         .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(counted(files.len(), "file"))),
-                )
-                .child(div().flex_1())
-                .child(status_chip(session.agent_status, cx)),
+                ),
         )
         .child(div().flex_1().min_h_0().child(super::file_rows(panel, cx)))
         .child(

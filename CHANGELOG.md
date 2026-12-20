@@ -7,6 +7,7 @@
 - The app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a link preview image for the repository (`assets/social`).
 - The license: MIT or Apache-2.0, at your option.
 - The design system: `docs/DESIGN.md` (colour roles, type, spacing, radius, depth, motion, icons, components and words) and `ade-ui --gallery`, a window that shows every token and component and touches no data.
+- A project shows the colour logo of its stack (Flutter, Swift, Next.js, Go and 25 more) in the sidebar, on Home and in the project header, and its silhouette in the command palette.
 
 ### Changed
 
@@ -15,6 +16,8 @@
 - Pages share one column and one title; dialogs and the command palette have the 12 px radius; the kit's own large radius is 8.
 - Every git footer reads Merge, Open PR, Commit, in that order; empty states offer one outline button.
 - The command palette shows the embers mark for sessions instead of a sparkle; the Working group shows embers too.
+- The command palette lists projects by name alone, under Projects.
+- The Changes panel no longer repeats the session's status; the session header already shows it.
 - The user's message and code blocks have a hairline border; the sidebar search lines up with the nav; dots in the sidebar say what they mean in a tooltip.
 
 ## 0.1.0-beta, 2026-12-20

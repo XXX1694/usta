@@ -38,7 +38,7 @@ const SECTIONS: [(&str, &str, Sample); 12] = [
     ),
     (
         "Elevation",
-        "The window is flat. Glow marks what needs the person, halo the agent at work.",
+        "The window is flat. Glow marks what needs the person; the halo belongs only to the mark of a working agent (Agent marks).",
         foundations::elevation,
     ),
     (
@@ -63,7 +63,7 @@ const SECTIONS: [(&str, &str, Sample); 12] = [
     ),
     (
         "Stacks",
-        "The glyph a project shows for its stack.",
+        "The logo a project shows for its stack.",
         components::stacks,
     ),
     (

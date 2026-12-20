@@ -1,5 +1,6 @@
 mod app;
 mod assets;
+mod brands;
 mod bridge;
 pub mod cockpit;
 mod code;

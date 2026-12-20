@@ -57,6 +57,7 @@ pub(super) fn composer(
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
     let theme = cx.theme();
     let ring = theme.ring;
+    let border = fill::ring(cx);
     let cockpit = view.cockpit.clone();
     let session_id = session.id;
     let current = session.permission_mode;
@@ -100,7 +101,7 @@ pub(super) fn composer(
                 .shadow(glow(theme.ring))
         })
         .drag_over::<ExternalPaths>(move |style, _, _, _| {
-            style.border_color(ring).shadow(glow(ring))
+            style.border_color(border).shadow(glow(ring))
         })
         .child(
             div()

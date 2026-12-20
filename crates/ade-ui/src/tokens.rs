@@ -29,6 +29,8 @@ pub mod size {
     pub const BAR: Pixels = px(44.);
     pub const NUMBER: Pixels = px(40.);
     pub const STRIPE: Pixels = px(2.);
+    pub const LOGO: Pixels = px(28.);
+    pub const TILE: Pixels = px(40.);
 }
 
 pub mod radius {

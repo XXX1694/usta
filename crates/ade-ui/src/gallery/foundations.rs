@@ -4,7 +4,7 @@ use gpui_kit::{AnyElement, App, Div, Hsla, Pixels, Rgba, SharedString, div};
 
 use crate::fill;
 use crate::theme::layout;
-use crate::tokens::{Type, glow, halo, radius, space};
+use crate::tokens::{Type, glow, radius, space};
 use crate::widgets::mono;
 
 const SWATCH: Pixels = space::S10;
@@ -252,7 +252,6 @@ pub fn elevation(cx: &App) -> AnyElement {
         .p(space::S4)
         .child(lifted("flat", Vec::new(), cx))
         .child(lifted("glow · needs you", glow(theme.ring), cx))
-        .child(lifted("halo · working", halo(theme.ring, 1.6), cx))
         .child(
             v_flex()
                 .gap(space::S3)

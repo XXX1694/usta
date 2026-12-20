@@ -5,8 +5,9 @@ use gpui_kit::component::{ActiveTheme, Disableable, Selectable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
 
+use crate::brands::stack_mark;
 use crate::fill;
-use crate::marks::{stack_icon, tool_icon};
+use crate::marks::tool_icon;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{
     agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label, status_chip,
@@ -55,7 +56,7 @@ const STATUSES: [AgentStatus; 7] = [
     AgentStatus::Failed,
 ];
 
-const TOOLS: [RowKind; 8] = [
+const TOOLS: [RowKind; 9] = [
     RowKind::Read,
     RowKind::Edit,
     RowKind::Command,
@@ -64,6 +65,7 @@ const TOOLS: [RowKind; 8] = [
     RowKind::Subagent,
     RowKind::Device,
     RowKind::Tool,
+    RowKind::Work,
 ];
 
 fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
@@ -97,11 +99,6 @@ pub fn buttons(cx: &App) -> AnyElement {
             labelled(
                 "primary",
                 Button::new(id("primary")).label("Create").primary(),
-                cx,
-            ),
-            labelled(
-                "default",
-                Button::new(id("default")).label("Add project"),
                 cx,
             ),
             labelled(
@@ -203,10 +200,14 @@ pub fn agents(cx: &App) -> AnyElement {
 }
 
 fn named_icon(name: impl Into<SharedString>, icon: IconName, cx: &App) -> Div {
+    named(name, row_icon(icon).text_color(cx.theme().foreground))
+}
+
+fn named(name: impl Into<SharedString>, mark: impl IntoElement) -> Div {
     h_flex()
         .gap(space::S2)
         .w(width::NAME)
-        .child(row_icon(icon).text_color(cx.theme().foreground))
+        .child(mark)
         .child(div().type_meta().child(name.into()))
 }
 
@@ -217,9 +218,9 @@ pub fn stacks(cx: &App) -> AnyElement {
         .children(
             STACKS
                 .into_iter()
-                .map(|stack| named_icon(stack, stack_icon(Some(stack)), cx)),
+                .map(|stack| named(stack, stack_mark(Some(stack), size::ICON, cx))),
         )
-        .child(named_icon("No stack", stack_icon(None), cx))
+        .child(named("No stack", stack_mark(None, size::ICON, cx)))
         .into_any_element()
 }
 
@@ -232,6 +233,7 @@ pub fn tools(cx: &App) -> AnyElement {
                 .into_iter()
                 .map(|kind| named_icon(format!("{kind:?}"), tool_icon(kind), cx)),
         )
+        .child(named_icon("Check".to_string(), IconName::ShieldCheck, cx))
         .into_any_element()
 }
 

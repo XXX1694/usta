@@ -96,7 +96,13 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
         let sessions: Vec<&str> = sections[0].rows.iter().map(|row| &*row.label).collect();
         assert_eq!(sessions, [&*running.title, &*ready.title]);
         assert_eq!(sections[0].rows[0].keywords, ["harbor_app"]);
-        assert_eq!(&*sections[1].rows[0].label, "harbor_app project");
+        assert_eq!(&*sections[1].rows[0].label, "harbor_app");
+        assert!(
+            sections[1].rows[0]
+                .keywords
+                .iter()
+                .any(|word| word == "project")
+        );
         assert_eq!(sections[2].rows.len(), shortcuts::commands().len());
     });
 }

@@ -17,10 +17,10 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 
+use crate::brands::stack_mark;
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::embers::embers;
 use crate::format::age;
-use crate::marks::stack_icon;
 use crate::motion::{Reveal, Toggles, hover_fill};
 use crate::status::gate_word;
 use crate::tokens::{Type, radius, size, space};
@@ -73,9 +73,12 @@ impl Sidebar {
         id: &'static str,
         icon: IconName,
         label: &'static str,
-        lit: bool,
-        cx: &App,
+        selected: bool,
+        window: &mut Window,
+        cx: &mut App,
     ) -> Stateful<Div> {
+        let (shown, track) = hover_fill(&ElementId::from(id), fill::hover(cx), window, cx);
+        let theme = cx.theme();
         h_flex()
             .id(id)
             .group(ROW_GROUP)
@@ -83,7 +86,15 @@ impl Sidebar {
             .px(space::S2)
             .gap(space::S2)
             .rounded(radius::MD)
-            .child(glyph(icon, size::ICON, lit, cx))
+            .cursor_pointer()
+            .bg(if selected { fill::selected(cx) } else { shown })
+            .text_color(if selected {
+                theme.foreground
+            } else {
+                theme.sidebar_foreground
+            })
+            .on_hover(track)
+            .child(glyph(icon, size::ICON, selected, cx))
             .child(label)
     }
 
@@ -99,21 +110,19 @@ impl Sidebar {
         } else {
             IconName::ChevronDown
         };
-        let icon = match key {
-            GroupKey::Pinned => Some(IconName::Pin),
-            GroupKey::Working => None,
-            GroupKey::Project(project) => Some(stack_icon(
-                self.cockpit
-                    .read(cx)
-                    .state()
+        let mark = match key {
+            GroupKey::Pinned => glyph(IconName::Pin, size::ICON_SM, false, cx).into_any_element(),
+            GroupKey::Working => {
+                embers(size::ICON_SM, cx.theme().muted_foreground, None, 0).into_any_element()
+            }
+            GroupKey::Project(project) => {
+                let state = self.cockpit.read(cx).state();
+                let stack = state
                     .project(project)
-                    .and_then(|project| project.stack.as_deref()),
-            )),
-            GroupKey::Other => Some(IconName::Folder),
-        };
-        let mark = match icon {
-            Some(icon) => glyph(icon, size::ICON_SM, false, cx).into_any_element(),
-            None => embers(size::ICON_SM, cx.theme().muted_foreground, None, 0).into_any_element(),
+                    .and_then(|project| project.stack.as_deref());
+                stack_mark(stack, size::ICON, cx)
+            }
+            GroupKey::Other => glyph(IconName::Folder, size::ICON_SM, false, cx).into_any_element(),
         };
         let title = h_flex()
             .id(ids::sidebar_group(key))
@@ -260,50 +269,62 @@ impl Render for Sidebar {
                 rows.push(reveal.clip(v_flex().w_full().children(body), natural));
             }
         }
+        let in_settings = self.cockpit.read(cx).view() == CenterView::Settings;
+        let home_row = Self::nav_row(
+            ids::SIDEBAR_HOME,
+            IconName::House,
+            "Home",
+            at_home,
+            window,
+            cx,
+        );
+        let new_row = Self::nav_row(
+            ids::SIDEBAR_NEW_SESSION,
+            IconName::SquarePen,
+            "New session",
+            false,
+            window,
+            cx,
+        );
+        let add_row = Self::nav_row(
+            ids::SIDEBAR_ADD_PROJECT,
+            IconName::FolderPlus,
+            "Add project",
+            false,
+            window,
+            cx,
+        );
+        let settings_row = Self::nav_row(
+            ids::SIDEBAR_SETTINGS,
+            IconName::Settings,
+            "Settings",
+            in_settings,
+            window,
+            cx,
+        );
         let theme = cx.theme();
-        let view = self.cockpit.read(cx);
         let home = self.cockpit.clone();
         let launcher = self.cockpit.clone();
         let adder = self.cockpit.clone();
-        let active = fill::selected(cx);
-        let hover = fill::hover(cx);
         rows.push(
-            Self::nav_row(
-                ids::SIDEBAR_ADD_PROJECT,
-                IconName::FolderPlus,
-                "Add project",
-                false,
-                cx,
-            )
-            .mt(space::S3)
-            .text_color(theme.muted_foreground)
-            .cursor_pointer()
-            .hover(move |style| style.bg(hover))
-            .on_click(move |_, window, cx| {
-                projects::pick(&adder, window, cx, |_, _, _| {});
-            })
-            .test_support()
-            .into_any_element(),
+            add_row
+                .mt(space::S3)
+                .text_color(theme.muted_foreground)
+                .on_click(move |_, window, cx| {
+                    projects::pick(&adder, window, cx, |_, _, _| {});
+                })
+                .test_support()
+                .into_any_element(),
         );
-        let in_settings = view.view() == CenterView::Settings;
         let opener = self.cockpit.clone();
         rows.push(
-            Self::nav_row(
-                ids::SIDEBAR_SETTINGS,
-                IconName::Settings,
-                "Settings",
-                in_settings,
-                cx,
-            )
-            .text_color(theme.muted_foreground)
-            .cursor_pointer()
-            .when(in_settings, |row| row.bg(active))
-            .hover(move |style| style.bg(hover))
-            .on_click(move |_, _, cx| {
-                opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
-            })
-            .test_support()
-            .into_any_element(),
+            settings_row
+                .when(!in_settings, |row| row.text_color(theme.muted_foreground))
+                .on_click(move |_, _, cx| {
+                    opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+                })
+                .test_support()
+                .into_any_element(),
         );
         v_flex()
             .size_full()
@@ -316,10 +337,7 @@ impl Render for Sidebar {
                     .pt(space::S2)
                     .gap(space::S0_5)
                     .child(
-                        Self::nav_row(ids::SIDEBAR_HOME, IconName::House, "Home", at_home, cx)
-                            .cursor_pointer()
-                            .when(at_home, |row| row.bg(active))
-                            .hover(move |style| style.bg(hover))
+                        home_row
                             .on_click(move |_, _, cx| {
                                 home.update(cx, |cockpit, cx| cockpit.show_home(cx));
                             })
@@ -343,19 +361,11 @@ impl Render for Sidebar {
                             .test_support(),
                     )
                     .child(
-                        Self::nav_row(
-                            ids::SIDEBAR_NEW_SESSION,
-                            IconName::SquarePen,
-                            "New session",
-                            false,
-                            cx,
-                        )
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(hover))
-                        .on_click(move |_, window, cx| {
-                            new_session::open(&launcher, None, window, cx);
-                        })
-                        .test_support(),
+                        new_row
+                            .on_click(move |_, window, cx| {
+                                new_session::open(&launcher, None, window, cx);
+                            })
+                            .test_support(),
                     ),
             )
             .child(

@@ -21,6 +21,7 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | `crates/ade-ui/src/widgets.rs` | Small shared pieces: icons, dots, status chips, diff stats, section labels, mono text, the lit primary button |
 | `crates/ade-ui/src/embers.rs` | The agent mark, breathing on a canvas or resting as an icon |
 | `crates/ade-ui/src/marks.rs` | Which glyph a stack, an agent and a kind of action gets |
+| `crates/ade-ui/src/brands.rs`, `crates/ade-ui/assets/brands/` | Stack logos: which logo a stack shows, the mark and the tile |
 | `crates/ade-ui/src/code.rs` | Code blocks and diff lines |
 | `crates/ade-ui/src/gallery/` | The gallery behind `--gallery` |
 
@@ -77,14 +78,14 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 
 ## Motion
 
-`motion::FAST` 120 ms for hover fills (through `motion::hover_fill`, so one list never mixes two speeds), `BASE` 180 ms for rows that arrive and groups that open, one shared 40 ms clock (`STEP`) for everything that repeats, `EMBERS` and `SHIMMER` 2.4 s, `VERB` 3.2 s. Reduce motion leaves only state changes.
+`motion::FAST` 120 ms for hover fills on navigation rows and cards (through `motion::hover_fill`, so one list never mixes two speeds). Dense rows inside a panel (feed steps, diff lines, terminal tabs, question options) change fill at once, as the kit's buttons do, and always with `fill::hover`. `BASE` 180 ms for rows that arrive and groups that open, one shared 40 ms clock (`STEP`) for everything that repeats, `EMBERS` and `SHIMMER` 2.4 s, `VERB` 3.2 s. Reduce motion leaves only state changes.
 
 ## Icons
 
 - Lucide from the kit, outline: `row_icon` 16 in rows, `inline_icon` 14 inside text; quiet by default, full contrast on hover or selection.
 - Each kind of action has its own glyph (`marks::tool_icon`).
 - The agent is the embers mark: `widgets::agent_mark` in lists and headers, `embers::resting_icon()` where only an `Icon` fits (the palette). A Shell session shows `SHELL_ICON`. Never `Sparkle` or `Sparkles`.
-- A project shows its stack (`marks::stack_icon`). Planned exception to "one outline icon set": the stack becomes the brand's own colour logo, in a 16 px slot without a tile in the sidebar and the palette, in a 24 px tile on Home and a 40 px tile in the project header. Until the logo files are in the repository the Lucide stand-ins stay.
+- A project shows its stack as the brand's own colour logo, the one exception to "one outline icon set": `brands::stack_mark` 16 px without a tile in the sidebar, `brands::stack_tile` 24 px on Home and 40 px with a 28 px logo in the project header, `brands::command_icon` as a single-colour silhouette in the palette (a `CommandItem` takes only a mono `Icon`). The files come from devicon under MIT (`assets/brands/NOTICE.md`); logos that vanish on the dark canvas are recoloured there. A composite stack shows its client first, then the web framework, the server framework, the language. Hono, Koa and a project without a stack keep the Lucide stand-in from `marks::stack_icon`.
 
 ## Components
 
@@ -92,7 +93,7 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | - | - |
 | A page | `page::column()` + `page::title(text, Some(page::subtitle(..)))` |
 | A section on a page | `widgets::section_label` + its rows, `S2` apart |
-| An action | kit `Button`: `primary` only for the commit that Enter runs, `outline` for a clear boundary (empty states, secondary decisions), `ghost` for toolbars, `danger` for destruction |
+| An action | kit `Button`, always with a variant: `primary` only for the commit that Enter runs, `outline` for a clear boundary (empty states, secondary decisions), `ghost` for toolbars, `danger` for destruction. The kit's default (no variant) is not used |
 | An action without a label | `Button::new(id).ghost().icon(..).tooltip(..)` |
 | Secondary commands | a `dropdown_menu` behind a visible trigger; a destructive item gets `.danger()` and an ellipsis if it asks first |
 | A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word |
@@ -110,7 +111,6 @@ Nouns for places (`Home`, `Settings`), verbs for commands (`Commit`, `Open the t
 
 From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), not done yet:
 
-- brand logos for the 30 stacks the detector reports (waits for the logo files);
 - one diff view: the Changes panel still draws git diffs with line numbers and no wrap, and timeline diffs wrapped without numbers;
 - `Card` and `ListRow` as components instead of repeated `h_flex` chains;
 - disabled buttons read too faintly, and a disabled primary keeps a turquoise tint;
@@ -118,4 +118,8 @@ From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), no
 - the dialog scrim leaves the sidebar bright;
 - a working session shows both breathing embers and a white Running dot;
 - Add project and Settings use quiet text, Home and New session full text;
-- a composite stack shows the logo of its first part, so `Go + Flutter` shows Go.
+- a toast shows its second line in full text with no close button and no action (the kit's `Notification`);
+- card paddings differ between Home rows, question cards and task cards;
+- sidebar titles truncate at different widths depending on the meta beside them;
+- tight fits: a 26 px button in a 28 px group header, the terminal "+" (26) next to 24 px chips, a small segmented tab bar next to medium buttons in a subbar;
+- `border_1` and `border(HAIRLINE)` both appear for the same 1 px line.

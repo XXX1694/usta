@@ -54,7 +54,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         primary_foreground: "#0b0d10",
         secondary: "#18181b",
         secondary_hover: "#1d1d21",
-        secondary_active: "#222226",
+        secondary_active: "#26262b",
         secondary_foreground: "#ececee",
         danger: "#e5636b",
         danger_hover: "#eb7b82",

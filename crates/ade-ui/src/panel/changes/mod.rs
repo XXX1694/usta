@@ -94,7 +94,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         None => {
             let files = panel.edited_files();
             panel.follow_files(session.id, Shown::Edits(files.clone()));
-            timeline::changes(panel, session, &files, cx)
+            timeline::changes(panel, &files, cx)
         }
     }
 }

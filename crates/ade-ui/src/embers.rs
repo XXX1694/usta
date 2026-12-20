@@ -121,5 +121,19 @@ mod tests {
         assert_eq!(drawn.matches("<circle").count(), RING + 1);
         assert!(drawn.contains(r#"cx="50.00" cy="50.00""#));
         assert!(drawn.contains(r#"cx="77.00" cy="50.00""#));
+        for circle in drawn.split("<circle").skip(1) {
+            let value = |name: &str| -> f32 {
+                circle
+                    .split(&format!(" {name}=\""))
+                    .nth(1)
+                    .and_then(|rest| rest.split('"').next())
+                    .and_then(|text| text.parse().ok())
+                    .unwrap_or(f32::NAN)
+            };
+            let (x, y, r) = (value("cx"), value("cy"), value("r"));
+            assert!(r > 0.0, "{circle}");
+            assert!(x - r >= 0.0 && x + r <= VIEW, "{circle}");
+            assert!(y - r >= 0.0 && y + r <= VIEW, "{circle}");
+        }
     }
 }

@@ -16,10 +16,11 @@ use gpui_kit::{
     App, Context, Div, ElementId, Entity, SharedString, Subscription, TestSupportExt, Window, div,
 };
 
+use crate::brands::stack_tile;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::ids;
 use crate::page;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, size, space};
 use crate::widgets::{mono, quiet};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -177,7 +178,18 @@ impl Render for ProjectView {
             .text_color(theme.muted_foreground)
             .into_any_element();
         let column = page::column()
-            .child(page::title(project.name.clone(), Some(path)))
+            .child(
+                h_flex()
+                    .gap(space::S4)
+                    .items_center()
+                    .child(stack_tile(
+                        project.stack.as_deref(),
+                        size::TILE,
+                        size::LOGO,
+                        cx,
+                    ))
+                    .child(page::title(project.name.clone(), Some(path))),
+            )
             .child(
                 h_flex().child(
                     TabBar::new(ids::PROJECT_TABS)
