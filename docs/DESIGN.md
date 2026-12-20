@@ -73,7 +73,7 @@ Controls use the kit's medium size, the default: do not call `.small()` on a `Bu
 
 A sidebar session row keeps its meta (the diff or the age) in a slot at least `width::ROW_META` 56 px wide, right-aligned, so every title truncates at the same place whatever its meta says.
 
-Widths: `SIDEBAR_WIDTH` 264 (216–360), `PANEL_WIDTH` 440 (320–760), the session column `CONTENT_WIDTH` 52 rem (728 px), the minimum window 1040. A session title keeps at least `width::NAME` 184 px; the branch and worktree beside it give way first.
+Widths: `SIDEBAR_WIDTH` 264 (216–360) and `PANEL_WIDTH` 440 (320–760), both `fixed` in the kit's resizable row, so a resized window or a revealed panel changes only the session column, the session column `CONTENT_WIDTH` 52 rem (728 px), the minimum window 1040. A session title keeps at least `width::NAME` 184 px; the branch and worktree beside it give way first.
 
 ## Radius
 
@@ -136,7 +136,7 @@ From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), no
 
 From design pass 2 (`team/projects/usta/design-pass-2/`, research in `docs/research/agent-ide-review.md`):
 
-- in a session the kit's resizable layout shrinks the sidebar to 216 and the panel to 320 when the panel is shown (`revealing_a_panel_fits…` in `gpui-base`), so sidebar titles truncate earlier there than on Home;
+- the side panel opens at 320 instead of 440 when it was hidden on the first frame. The sidebar no longer shrinks (both panels are `.fixed()`, see `docs/PROGRESS.md` → Decisions), but the kit's `ResizableState::sync_panel_visibility` gives a panel it never measured `PANEL_MIN_SIZE`, which the 320 minimum then raises, because the state does not know the panel's `size(..)`. What Usta needs from the kit: a revealed panel without a measured size starts at its `ResizablePanel::size`, or a public way to set a panel's preferred size before it is first shown (`adopt_sizes` is `pub(crate)`). Until then Usta could call the public `ResizableState::resize_panel` once after the first reveal, through `h_resizable(..).with_state(..)`;
 - labelled buttons still write at the kit's `text_sm` (12.25 px); `.large()` would give body size at the same height but changes every button;
 - the goal card cannot yet say Achieved or Failed: the transcript's `goal_status` record is not documented (see `docs/PROGRESS.md` → Open questions);
 - no message queue while the agent works, no keys for mode, model and effort, no context bar with tokens;
