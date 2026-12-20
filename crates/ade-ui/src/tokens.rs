@@ -1,0 +1,66 @@
+use gpui_kit::{Styled, px};
+
+pub mod space {
+    use gpui_kit::{Pixels, px};
+
+    pub const S0_5: Pixels = px(2.);
+    pub const S1: Pixels = px(4.);
+    pub const S2: Pixels = px(8.);
+    pub const S3: Pixels = px(12.);
+    pub const S4: Pixels = px(16.);
+    pub const S5: Pixels = px(20.);
+    pub const S6: Pixels = px(24.);
+    pub const S8: Pixels = px(32.);
+    pub const S10: Pixels = px(40.);
+    pub const S12: Pixels = px(48.);
+}
+
+pub mod size {
+    use gpui_kit::{Pixels, px};
+
+    pub const ICON: Pixels = px(16.);
+    pub const ICON_SM: Pixels = px(14.);
+    pub const DOT: Pixels = px(8.);
+    pub const ROW_SM: Pixels = px(24.);
+    pub const ROW: Pixels = px(28.);
+    pub const ROW_LG: Pixels = px(32.);
+    pub const ROW_XL: Pixels = px(36.);
+    pub const BAR: Pixels = px(44.);
+    pub const NUMBER: Pixels = px(40.);
+}
+
+pub mod radius {
+    use gpui_kit::{Pixels, px};
+
+    pub const MD: Pixels = px(6.);
+    pub const LG: Pixels = px(8.);
+    pub const XL: Pixels = px(12.);
+}
+
+pub trait Type: Styled + Sized {
+    fn type_caption(self) -> Self {
+        self.text_size(px(11.)).line_height(px(16.))
+    }
+
+    fn type_meta(self) -> Self {
+        self.text_size(px(12.)).line_height(px(16.))
+    }
+
+    fn type_body(self) -> Self {
+        self.text_size(px(13.)).line_height(px(20.))
+    }
+
+    fn type_title(self) -> Self {
+        self.text_size(px(15.)).line_height(px(22.))
+    }
+
+    fn type_heading(self) -> Self {
+        self.text_size(px(20.)).line_height(px(28.))
+    }
+
+    fn type_code(self) -> Self {
+        self.text_size(px(12.)).line_height(px(18.))
+    }
+}
+
+impl<T: Styled> Type for T {}

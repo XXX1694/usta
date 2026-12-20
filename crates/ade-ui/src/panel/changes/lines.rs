@@ -10,6 +10,7 @@ use super::Target;
 use crate::ids;
 use crate::panel::Panel;
 use crate::theme::layout;
+use crate::tokens::{size, space};
 
 const TAB: &str = "    ";
 
@@ -25,8 +26,8 @@ fn tint(kind: LineKind, cx: &Context<Panel>) -> Option<Hsla> {
 fn number(line: Option<u32>, cx: &Context<Panel>) -> Div {
     div()
         .flex_none()
-        .w_9()
-        .pr_2()
+        .w(size::NUMBER)
+        .pr(space::S2)
         .text_right()
         .text_color(cx.theme().muted_foreground)
         .child(SharedString::from(
@@ -83,9 +84,9 @@ fn comment_box(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement {
     v_flex()
         .id(ids::COMMENT_BOX)
         .w_full()
-        .px_3()
-        .py_2()
-        .gap_2()
+        .px(space::S3)
+        .py(space::S2)
+        .gap(space::S2)
         .font_family(theme.font_family.clone())
         .child(
             div()
@@ -97,7 +98,7 @@ fn comment_box(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement {
         .child(
             h_flex()
                 .justify_end()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     Button::new(ids::COMMENT_CANCEL)
                         .ghost()

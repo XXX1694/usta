@@ -18,6 +18,7 @@ use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab};
 use crate::ids;
+use crate::tokens::{size, space};
 use crate::widgets::quiet;
 
 pub struct Panel {
@@ -139,8 +140,8 @@ impl Render for Panel {
             .child(
                 h_flex()
                     .flex_none()
-                    .h_11()
-                    .px_3()
+                    .h(size::BAR)
+                    .px(space::S3)
                     .border_b_1()
                     .border_color(theme.border)
                     .child(

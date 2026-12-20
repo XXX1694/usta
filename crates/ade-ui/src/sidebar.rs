@@ -18,7 +18,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, SidebarGroup, sidebar_groups};
 use crate::format::age;
-use crate::theme::layout;
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{diff_stat, dot, gate_dot, inline_icon, pulsing_dot, row_icon};
 use crate::{ids, new_session, projects};
 
@@ -62,10 +62,10 @@ impl Sidebar {
     fn nav_row(id: &'static str, icon: IconName, label: &'static str) -> Stateful<Div> {
         h_flex()
             .id(id)
-            .h_8()
-            .px_2()
-            .gap_2()
-            .rounded_md()
+            .h(size::ROW)
+            .px(space::S2)
+            .gap(space::S2)
+            .rounded(radius::MD)
             .child(row_icon(icon))
             .child(label)
     }
@@ -82,7 +82,7 @@ impl Sidebar {
             .flex_1()
             .min_w_0()
             .h_full()
-            .gap_1()
+            .gap(space::S1)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)))
             .child(
@@ -96,12 +96,12 @@ impl Sidebar {
             })
             .test_support();
         h_flex()
-            .h_7()
-            .mt_3()
-            .pl_2()
-            .pr_1()
-            .gap_1()
-            .text_sm()
+            .h(size::ROW)
+            .mt(space::S3)
+            .pl(space::S2)
+            .pr(space::S1)
+            .gap(space::S1)
+            .type_meta()
             .font_medium()
             .text_color(cx.theme().muted_foreground)
             .child(title)
@@ -194,7 +194,7 @@ impl Sidebar {
         let cockpit = self.cockpit.clone();
         let leading = if session.agent_status == AgentStatus::Working {
             div()
-                .size(layout::ICON_ROW)
+                .size(size::ICON)
                 .flex()
                 .flex_none()
                 .items_center()
@@ -208,10 +208,10 @@ impl Sidebar {
         };
         h_flex()
             .id(ids::sidebar_session(id))
-            .h_8()
-            .px_2()
-            .gap_2()
-            .rounded_md()
+            .h(size::ROW)
+            .px(space::S2)
+            .gap(space::S2)
+            .rounded(radius::MD)
             .cursor_pointer()
             .when(selected, |row| row.bg(active))
             .hover(move |style| style.bg(active))
@@ -241,7 +241,7 @@ impl Sidebar {
             } else {
                 div()
                     .flex_none()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(age(session.updated_at, now)))
             })
@@ -277,7 +277,7 @@ impl Render for Sidebar {
                 IconName::FolderPlus,
                 "Add project",
             )
-            .mt_3()
+            .mt(space::S3)
             .text_color(theme.muted_foreground)
             .cursor_pointer()
             .hover(move |style| style.bg(active))
@@ -308,9 +308,9 @@ impl Render for Sidebar {
             .child(
                 v_flex()
                     .flex_none()
-                    .px_2()
-                    .pt_2()
-                    .gap_0p5()
+                    .px(space::S2)
+                    .pt(space::S2)
+                    .gap(space::S0_5)
                     .child(
                         Self::nav_row(ids::SIDEBAR_HOME, IconName::House, "Home")
                             .cursor_pointer()
@@ -351,8 +351,8 @@ impl Render for Sidebar {
                     v_flex()
                         .id(ids::SIDEBAR_GROUPS)
                         .size_full()
-                        .px_2()
-                        .pb_3()
+                        .px(space::S2)
+                        .pb(space::S3)
                         .children(rows)
                         .overflow_y_scrollbar(),
                 ),

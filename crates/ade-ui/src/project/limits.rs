@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 
 use super::ProjectView;
 use crate::ids;
+use crate::tokens::{Type, space};
 
 const RETRY_CHOICES: [u32; 6] = [0, 1, 2, 3, 5, 10];
 const TIME_LIMITS: [u64; 6] = [60, 300, 600, 1_200, 1_800, 3_000];
@@ -60,8 +61,8 @@ pub(super) fn limits(
         many => format!("{many} more tries"),
     };
     h_flex()
-        .gap_2()
-        .text_sm()
+        .gap(space::S2)
+        .type_meta()
         .text_color(theme.muted_foreground)
         .child("After a failure the agent gets")
         .child(choice(

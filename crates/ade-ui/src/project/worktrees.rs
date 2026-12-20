@@ -11,6 +11,7 @@ use super::limits::choice;
 use crate::cockpit::{ProjectSetup, SlotRow};
 use crate::format::{counted, disk};
 use crate::ids;
+use crate::tokens::{Type, size, space};
 use crate::widgets::mono;
 
 const INTRO: &str = "A session can run in its own copy of the repository, on its own branch. \
@@ -58,8 +59,8 @@ fn slot_row(
     };
     h_flex()
         .id(ids::worktree(row.slot.index))
-        .h_9()
-        .gap_3()
+        .h(size::ROW_XL)
+        .gap(space::S3)
         .border_t_1()
         .border_color(theme.border)
         .child(
@@ -91,7 +92,7 @@ fn slot_row(
         .child(
             div()
                 .flex_none()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(state_of(row))),
         )
@@ -111,7 +112,7 @@ fn slot_row(
                 .flex_none()
                 .w_16()
                 .text_right()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(row.bytes.map(disk).unwrap_or_default())),
         )
@@ -146,12 +147,12 @@ pub(super) fn worktrees_tab(
     v_flex()
         .id(ids::WORKTREES)
         .w_full()
-        .gap_4()
+        .gap(space::S4)
         .child(quiet(INTRO))
         .child(
             h_flex()
-                .gap_2()
-                .text_sm()
+                .gap(space::S2)
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child("Keep up to")
                 .child(choice(
@@ -172,7 +173,7 @@ pub(super) fn worktrees_tab(
         .children(problem.map(|problem| {
             div()
                 .id(ids::WORKTREES_PROBLEM)
-                .text_sm()
+                .type_meta()
                 .text_color(theme.danger)
                 .child(SharedString::from(problem))
                 .test_support()
@@ -194,7 +195,7 @@ pub(super) fn worktrees_tab(
         })
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     Button::new(ids::WORKTREES_TIDY)
                         .outline()

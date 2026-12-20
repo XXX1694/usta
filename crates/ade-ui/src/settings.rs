@@ -13,6 +13,7 @@ use crate::ids;
 use crate::prefs;
 use crate::shortcuts;
 use crate::theme::layout;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{inline_icon, mono, section_label};
 
 const FONT_STEP: f32 = 1.;
@@ -21,20 +22,20 @@ fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &
     let theme = cx.theme();
     h_flex()
         .w_full()
-        .py_2p5()
-        .gap_6()
+        .py(space::S2)
+        .gap(space::S6)
         .justify_between()
         .border_b(layout::HAIRLINE)
         .border_color(theme.border)
         .child(
             v_flex()
                 .min_w_0()
-                .gap_0p5()
+                .gap(space::S0_5)
                 .child(label)
                 .when(!hint.is_empty(), |text| {
                     text.child(
                         div()
-                            .text_sm()
+                            .type_meta()
                             .text_color(theme.muted_foreground)
                             .child(hint),
                     )
@@ -46,7 +47,7 @@ fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &
 fn section(title: &'static str, rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
     v_flex()
         .w_full()
-        .child(section_label(title, cx).pb_1())
+        .child(section_label(title, cx).pb(space::S1))
         .children(rows)
 }
 
@@ -108,7 +109,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
             })
     };
     h_flex()
-        .gap_1()
+        .gap(space::S1)
         .child(step(
             ids::SETTINGS_FONT_SMALLER,
             IconName::Minus,
@@ -140,7 +141,7 @@ fn shortcut_rows(window: &Window, cx: &App) -> Vec<Div> {
             Some(
                 h_flex()
                     .w_full()
-                    .h_8()
+                    .h(size::ROW_LG)
                     .justify_between()
                     .border_b(layout::HAIRLINE)
                     .border_color(theme.border)
@@ -159,15 +160,15 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
         .w_full()
         .max_w(layout::CONTENT_WIDTH)
         .mx_auto()
-        .px_6()
-        .py_5()
-        .gap_6()
-        .child(div().text_lg().font_medium().child("Settings"))
+        .px(space::S6)
+        .py(space::S5)
+        .gap(space::S6)
+        .child(div().type_title().font_medium().child("Settings"))
         .when_some(prefs::problem(cx), |column, problem| {
             column.child(
                 div()
                     .id(ids::SETTINGS_PROBLEM)
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.danger)
                     .child(problem)
                     .test_support(),

@@ -7,6 +7,7 @@ use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
 use crate::cockpit::{Cockpit, Link, Standing};
 use crate::ids;
+use crate::tokens::{Type, space};
 
 const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
 const NOTHING_LEFT: &str = "This session left no messages.";
@@ -82,9 +83,9 @@ pub(super) fn silent_bar(
     Some(
         h_flex()
             .id(ids::SESSION_SILENT)
-            .px_1p5()
-            .gap_2()
-            .text_sm()
+            .px(space::S1)
+            .gap(space::S2)
+            .type_meta()
             .text_color(cx.theme().muted_foreground)
             .child(div().flex_1().child(SILENT))
             .child(
@@ -113,9 +114,9 @@ pub(super) fn resume_bar(
     let cockpit = cockpit.clone();
     Some(
         h_flex()
-            .px_1p5()
-            .gap_2()
-            .text_sm()
+            .px(space::S1)
+            .gap(space::S2)
+            .type_meta()
             .text_color(cx.theme().muted_foreground)
             .child(div().flex_1().child(RESUMABLE))
             .child(
@@ -144,7 +145,7 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .min_h_0()
         .items_center()
         .justify_center()
-        .gap_3()
+        .gap(space::S3)
         .text_color(cx.theme().muted_foreground)
         .child(sentence)
         .children(action.map(|action| {

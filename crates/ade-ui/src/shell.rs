@@ -17,6 +17,7 @@ use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
+use crate::tokens::{Type, space};
 use crate::widgets::dot;
 
 pub struct Shell {
@@ -131,10 +132,10 @@ impl Shell {
         TitleBar::new().child(
             h_flex()
                 .w_full()
-                .pr_3()
+                .pr(space::S3)
                 .justify_end()
-                .gap_4()
-                .text_sm()
+                .gap(space::S4)
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .when(missed > 0, |bar| {
                     bar.child(
@@ -151,7 +152,7 @@ impl Shell {
                     bar.child(
                         h_flex()
                             .id(ids::TITLE_WAITING)
-                            .gap_1p5()
+                            .gap(space::S1)
                             .child(dot(theme.warning))
                             .child(SharedString::from(text))
                             .test_support(),

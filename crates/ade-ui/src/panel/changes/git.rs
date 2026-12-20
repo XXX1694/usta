@@ -10,6 +10,7 @@ use crate::cockpit::{GitNote, GitView, Review};
 use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
+use crate::tokens::{Type, space};
 use crate::widgets::{diff_stat, dot, mono, quiet};
 
 const CLEAN: &str = "No uncommitted changes.";
@@ -54,15 +55,15 @@ fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElemen
     };
     h_flex()
         .flex_none()
-        .h_10()
-        .px_3()
-        .gap_3()
+        .h(space::S10)
+        .px(space::S3)
+        .gap(space::S3)
         .when(!view.files.is_empty(), |row| {
             row.child(diff_stat(stat.added, stat.removed, true, cx))
                 .child(
                     div()
                         .flex_none()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(counted(view.files.len(), "file"))),
                 )
@@ -99,8 +100,8 @@ fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElemen
             h_flex()
                 .id(ids::CHANGES_REVIEW)
                 .flex_none()
-                .gap_1p5()
-                .text_sm()
+                .gap(space::S1)
+                .type_meta()
                 .child(dot(tone))
                 .child(review.label())
                 .test_support(),
@@ -118,12 +119,12 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
         .id(ids::CHANGES_NOTE)
         .flex_none()
         .items_start()
-        .px_3()
-        .py_2()
-        .gap_2()
+        .px(space::S3)
+        .py(space::S2)
+        .gap(space::S2)
         .border_t_1()
         .border_color(theme.border)
-        .text_sm()
+        .type_meta()
         .child(
             div()
                 .flex_1()
@@ -195,9 +196,9 @@ fn footer(
         .on_click(cx.listener(move |this, _, window, cx| this.commit(id, window, cx)));
     v_flex()
         .flex_none()
-        .px_3()
-        .py_2()
-        .gap_2()
+        .px(space::S3)
+        .py(space::S2)
+        .gap(space::S2)
         .border_t_1()
         .border_color(theme.border)
         .child(
@@ -210,7 +211,7 @@ fn footer(
         .child(
             h_flex()
                 .justify_end()
-                .gap_2()
+                .gap(space::S2)
                 .when(session.slot.is_some(), |row| row.child(merge))
                 .child(open_pr)
                 .child(commit),

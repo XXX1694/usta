@@ -9,6 +9,7 @@ use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, W
 use super::{ProjectView, command_input, field, labeled, written};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
+use crate::tokens::{Type, space};
 use crate::widgets::{dot, mono};
 
 const SETUP_HINT: &str =
@@ -97,7 +98,7 @@ fn waiting(project: ProjectId, run: &Run, cx: &Context<ProjectView>) -> AnyEleme
     let line = |label: &'static str, command: &str| {
         h_flex()
             .items_start()
-            .gap_3()
+            .gap(space::S3)
             .child(div().flex_none().w_12().font_medium().child(label))
             .child(
                 mono(command.to_owned(), cx)
@@ -109,13 +110,13 @@ fn waiting(project: ProjectId, run: &Run, cx: &Context<ProjectView>) -> AnyEleme
     v_flex()
         .id(ids::RUN_WAITING)
         .w_full()
-        .gap_2()
-        .pb_4()
+        .gap(space::S2)
+        .pb(space::S4)
         .border_b_1()
         .border_color(theme.border)
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(dot(theme.warning))
                 .child(div().flex_1().font_medium().child(WAITING))
                 .child(
@@ -130,7 +131,7 @@ fn waiting(project: ProjectId, run: &Run, cx: &Context<ProjectView>) -> AnyEleme
         )
         .child(
             div()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(WAITING_NOTE),
         )
@@ -150,8 +151,8 @@ fn suggested(
     let (state, text) = (state.clone(), suggestion.to_owned());
     Some(
         h_flex()
-            .gap_2()
-            .text_sm()
+            .gap(space::S2)
+            .type_meta()
             .text_color(cx.theme().muted_foreground)
             .child("Suggested")
             .child(mono(suggestion.to_owned(), cx).min_w_0().truncate())
@@ -185,13 +186,13 @@ pub(super) fn run_tab(
                state: &Entity<InputState>,
                suggestion: Option<&str>| {
         v_flex()
-            .gap_1p5()
+            .gap(space::S1)
             .child(labeled(label, hint, command_input(id, state, cx), cx))
             .children(suggested(id, state, suggestion, cx))
     };
     v_flex()
         .w_full()
-        .gap_5()
+        .gap(space::S5)
         .when(!setup.run_reviewed(), |body| {
             body.child(waiting(project, &setup.config.run, cx))
         })
@@ -217,7 +218,7 @@ pub(super) fn run_tab(
             hints.preview.as_deref(),
         ))
         .child(
-            h_flex().gap_3().child(
+            h_flex().gap(space::S3).child(
                 Button::new(ids::RUN_SAVE)
                     .primary()
                     .small()
@@ -228,7 +229,7 @@ pub(super) fn run_tab(
         )
         .child(
             div()
-                .text_sm()
+                .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .child(SharedString::from(format!(
                     "Kept in {} inside the project.",

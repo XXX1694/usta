@@ -5,31 +5,26 @@ use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, StyledExt, h_flex, v
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt, AnyElement, App, Div, ElementId, Hsla, SharedString, div,
-    pulsating_between, relative,
+    pulsating_between,
 };
 
 use crate::detail::{DetailLine, LineTone};
 use crate::status::{Tone, gate_word, status_label};
-use crate::theme::layout;
+use crate::tokens::{Type, radius, size, space};
 
 const PULSE: Duration = Duration::from_millis(1_400);
 const PULSE_FPS: f32 = 24.;
-const CODE_LINE_HEIGHT: f32 = 1.5;
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
-    Icon::new(icon).with_size(Size::Size(layout::ICON_ROW))
+    Icon::new(icon).with_size(Size::Size(size::ICON))
 }
 
 pub fn inline_icon(icon: impl Into<Icon>) -> Icon {
-    Icon::new(icon).with_size(Size::Size(layout::ICON_INLINE))
+    Icon::new(icon).with_size(Size::Size(size::ICON_SM))
 }
 
 pub fn dot(color: Hsla) -> Div {
-    div()
-        .size(layout::STATUS_DOT)
-        .flex_none()
-        .rounded_full()
-        .bg(color)
+    div().size(size::DOT).flex_none().rounded_full().bg(color)
 }
 
 pub fn pulsing_dot(id: impl Into<ElementId>, color: Hsla) -> AnyElement {
@@ -62,8 +57,8 @@ pub fn status_chip(status: AgentStatus, pulse: impl Into<ElementId>, cx: &App) -
     };
     h_flex()
         .flex_none()
-        .gap_1p5()
-        .text_sm()
+        .gap(space::S1)
+        .type_meta()
         .text_color(label)
         .child(status_dot(status, pulse, cx))
         .child(status_label(status))
@@ -78,8 +73,8 @@ pub fn gate_chip(status: GateStatus, cx: &App) -> Option<Div> {
     (status != GateStatus::NotRun).then(|| {
         h_flex()
             .flex_none()
-            .gap_1p5()
-            .text_sm()
+            .gap(space::S1)
+            .type_meta()
             .text_color(cx.theme().muted_foreground)
             .child(dot(Tone::from(status).color(cx)))
             .child(SharedString::from(format!("Checks {}", gate_word(status))))
@@ -92,7 +87,7 @@ pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .p_6()
+        .p(space::S6)
         .text_center()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
@@ -100,7 +95,7 @@ pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
 
 pub fn section_label(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
-        .text_sm()
+        .type_caption()
         .font_medium()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
@@ -110,7 +105,7 @@ pub fn mono(text: impl Into<SharedString>, cx: &App) -> Div {
     let theme = cx.theme();
     div()
         .font_family(theme.mono_font_family.clone())
-        .text_size(theme.mono_font_size)
+        .type_code()
         .child(text.into())
 }
 
@@ -122,10 +117,10 @@ pub fn diff_stat(added: u32, removed: u32, colored: bool, cx: &App) -> Div {
         (theme.muted_foreground, theme.muted_foreground)
     };
     h_flex()
-        .gap_1p5()
+        .gap(space::S1)
         .flex_none()
         .font_family(theme.mono_font_family.clone())
-        .text_size(theme.mono_font_size)
+        .type_code()
         .when(added > 0, |stat| {
             stat.child(
                 div()
@@ -147,13 +142,12 @@ pub fn code_block(lines: &[DetailLine], cx: &App) -> Div {
     v_flex()
         .w_full()
         .min_w_0()
-        .px_2p5()
-        .py_2()
-        .rounded_md()
+        .px(space::S2)
+        .py(space::S2)
+        .rounded(radius::MD)
         .bg(theme.muted)
         .font_family(theme.mono_font_family.clone())
-        .text_size(theme.mono_font_size)
-        .line_height(relative(CODE_LINE_HEIGHT))
+        .type_code()
         .children(lines.iter().map(|line| {
             let color = match line.tone {
                 LineTone::Plain => theme.foreground,
@@ -171,7 +165,7 @@ pub fn code_block(lines: &[DetailLine], cx: &App) -> Div {
 }
 
 pub fn paragraphs(text: &str) -> Div {
-    v_flex().w_full().gap_1p5().children(
+    v_flex().w_full().gap(space::S1).children(
         text.lines()
             .filter(|line| !line.trim().is_empty())
             .map(|line| div().w_full().child(SharedString::from(line.to_owned()))),

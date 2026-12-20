@@ -11,6 +11,7 @@ use super::limits::limits;
 use super::{ProjectView, command_input, field, input, written};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{dot, mono, section_label};
 
 const NOT_APPROVED: &str = "not approved";
@@ -148,16 +149,16 @@ fn standing_row(
     let revoke = matches!(standing, Standing::Approved | Standing::Changed);
     v_flex()
         .w_full()
-        .gap_1p5()
+        .gap(space::S1)
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     h_flex()
                         .id(ids::CHECKS_STANDING)
                         .flex_1()
                         .min_w_0()
-                        .gap_2()
+                        .gap(space::S2)
                         .child(dot(tone))
                         .child(div().font_medium().child(text.label))
                         .test_support(),
@@ -187,7 +188,7 @@ fn standing_row(
         )
         .child(
             div()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(text.note),
         )
@@ -198,7 +199,7 @@ fn check_line(check: &Check, cx: &App) -> Div {
         .flex_1()
         .min_w_0()
         .items_start()
-        .gap_3()
+        .gap(space::S3)
         .child(
             div()
                 .flex_none()
@@ -223,9 +224,9 @@ fn check_row(
     let name = check.name.clone();
     h_flex()
         .id(ids::check_row(&check.name))
-        .min_h_9()
-        .py_1p5()
-        .gap_2()
+        .min_h(size::ROW_XL)
+        .py(space::S1)
+        .gap(space::S2)
         .border_b_1()
         .border_color(theme.border)
         .child(check_line(check, cx))
@@ -233,7 +234,7 @@ fn check_row(
             row.child(
                 div()
                     .flex_none()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.warning)
                     .child(NOT_APPROVED),
             )
@@ -254,12 +255,12 @@ fn check_row(
 fn suggested(project: ProjectId, checks: &[Check], cx: &Context<ProjectView>) -> impl IntoElement {
     v_flex()
         .w_full()
-        .gap_2()
+        .gap(space::S2)
         .child(section_label("Suggested for this project", cx))
         .children(
             checks
                 .iter()
-                .map(|check| h_flex().min_h_7().child(check_line(check, cx))),
+                .map(|check| h_flex().min_h(size::ROW).child(check_line(check, cx))),
         )
         .child(
             h_flex().child(
@@ -295,7 +296,7 @@ pub(super) fn checks_tab(
         .unwrap_or_default();
     v_flex()
         .w_full()
-        .gap_5()
+        .gap(space::S5)
         .child(standing_row(project, standing, cx))
         .when(!gates.checks.is_empty(), |body| {
             body.child(v_flex().w_full().children(gates.checks.iter().map(|check| {
@@ -311,12 +312,12 @@ pub(super) fn checks_tab(
                     v_flex()
                         .id(ids::CHECKS_STILL_RUNNING)
                         .w_full()
-                        .gap_2()
+                        .gap(space::S2)
                         .child(section_label("Approved earlier and still running", cx))
                         .children(
-                            dropped
-                                .iter()
-                                .map(|check| h_flex().min_h_7().child(check_line(check, cx))),
+                            dropped.iter().map(|check| {
+                                h_flex().min_h(size::ROW).child(check_line(check, cx))
+                            }),
                         )
                         .test_support(),
                 )
@@ -325,7 +326,7 @@ pub(super) fn checks_tab(
         .child(
             h_flex()
                 .w_full()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     div()
                         .w_48()

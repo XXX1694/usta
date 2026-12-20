@@ -14,6 +14,7 @@ use crate::cockpit::RunState;
 use crate::format::{counted, is_web_address};
 use crate::ids;
 use crate::theme::layout;
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{dot, mono, quiet, row_icon};
 
 const NO_ADDRESS: &str = "Set a preview address in the project settings to open the running app.";
@@ -70,7 +71,7 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
         .flex_1()
         .min_w_0()
         .justify_end()
-        .gap_2()
+        .gap(space::S2)
         .children(setup.map(|setup| {
             Button::new(ids::PREVIEW_SETUP)
                 .ghost()
@@ -114,8 +115,8 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyElement {
         .size_full()
         .items_center()
         .justify_center()
-        .gap_3()
-        .p_6()
+        .gap(space::S3)
+        .p(space::S6)
         .child(mono(address, cx))
         .child(
             Button::new(ids::PREVIEW_OPEN)
@@ -126,7 +127,7 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyElement {
         )
         .child(
             div()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(NOT_OPENED),
         )
@@ -166,9 +167,9 @@ pub(super) fn preview(
         .child(
             h_flex()
                 .flex_none()
-                .h_10()
-                .px_3()
-                .gap_3()
+                .h(space::S10)
+                .px(space::S3)
+                .gap(space::S3)
                 .child(
                     TabBar::new(ids::PREVIEW_SURFACES)
                         .segmented()
@@ -222,7 +223,7 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     let hidden = steps.len().saturating_sub(layout::QA_STEPS);
     let quiet_label = |text: String| {
         div()
-            .text_sm()
+            .type_meta()
             .text_color(theme.muted_foreground)
             .child(SharedString::from(text))
     };
@@ -236,7 +237,7 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
         };
         h_flex()
             .id(ids::QA_RESULT)
-            .gap_2()
+            .gap(space::S2)
             .child(dot(tone))
             .child(quiet_label(format!("{passed} passed · {failed} failed")))
             .test_support()
@@ -244,16 +245,16 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     v_flex()
         .id(ids::QA_CARD)
         .flex_none()
-        .m_3()
-        .p_3()
-        .gap_1()
-        .rounded_lg()
+        .m(space::S3)
+        .p(space::S3)
+        .gap(space::S1)
+        .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
         .child(
             h_flex()
-                .gap_2()
-                .pb_1()
+                .gap(space::S2)
+                .pb(space::S1)
                 .child(div().font_medium().child("QA verification"))
                 .child(quiet_label(counted(steps.len(), "step")))
                 .child(div().flex_1())
@@ -262,15 +263,15 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
         .children(steps.iter().skip(hidden).map(|step| {
             let (action, detail, capture) = step_of(step);
             let mark = match action {
-                CHECK_FAILED => dot(theme.danger).mx_1().into_any_element(),
-                CHECK_PASSED => dot(theme.success).mx_1().into_any_element(),
+                CHECK_FAILED => dot(theme.danger).mx(space::S1).into_any_element(),
+                CHECK_PASSED => dot(theme.success).mx(space::S1).into_any_element(),
                 _ => row_icon(IconName::Check)
                     .text_color(theme.muted_foreground)
                     .into_any_element(),
             };
             let row = h_flex()
-                .h_7()
-                .gap_2()
+                .h(size::ROW)
+                .gap(space::S2)
                 .child(mark)
                 .child(
                     div()
@@ -281,18 +282,18 @@ fn qa_card(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
                     div()
                         .min_w_0()
                         .truncate()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(detail.replace('_', " "))),
                 );
             v_flex().child(row).children(capture.map(|capture| {
                 div()
                     .id(ids::qa_capture(step.id))
-                    .ml_6()
-                    .mb_1()
+                    .ml(space::S6)
+                    .mb(space::S1)
                     .w(px(CAPTURE_WIDTH))
                     .h(px(CAPTURE_HEIGHT))
-                    .rounded_md()
+                    .rounded(radius::MD)
                     .border_1()
                     .border_color(theme.border)
                     .overflow_hidden()

@@ -6,6 +6,7 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div}
 
 use super::SessionView;
 use crate::ids;
+use crate::tokens::{radius, size, space};
 use crate::widgets::{mono, row_icon};
 
 pub(super) fn checklist(
@@ -20,16 +21,16 @@ pub(super) fn checklist(
     let progress = session.task_progress();
     let list = v_flex()
         .w_full()
-        .mt_3()
-        .rounded_lg()
+        .mt(space::S3)
+        .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
         .child(
             h_flex()
                 .id(ids::TASKS_TOGGLE)
-                .h_8()
-                .px_2p5()
-                .gap_2()
+                .h(size::ROW_LG)
+                .px(space::S2)
+                .gap(space::S2)
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_tasks(cx)))
                 .child(row_icon(IconName::ListChecks).text_color(theme.muted_foreground))
@@ -54,8 +55,8 @@ pub(super) fn checklist(
             list.child(
                 v_flex()
                     .id(ids::TASKS_LIST)
-                    .px_2p5()
-                    .pb_1p5()
+                    .px(space::S2)
+                    .pb(space::S1)
                     .children(session.tasks.iter().map(|task| task_row(task, cx)))
                     .test_support(),
             )
@@ -75,8 +76,8 @@ fn task_row(task: &SessionTask, cx: &App) -> Div {
         TaskState::Pending => (IconName::Circle, theme.muted_foreground, theme.foreground),
     };
     h_flex()
-        .h_7()
-        .gap_2()
+        .h(size::ROW_SM)
+        .gap(space::S2)
         .child(row_icon(icon).text_color(tint))
         .child(
             div()

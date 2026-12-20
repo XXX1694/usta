@@ -9,6 +9,7 @@ use crate::format::{counted, split_path};
 use crate::ids;
 use crate::panel::Panel;
 use crate::panel::outputs::FileView;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{code_block, diff_stat, mono, quiet, status_chip};
 
 const GIT_HINT: &str = "This folder is not a git repository";
@@ -31,13 +32,13 @@ pub(super) fn changes(
         .child(
             h_flex()
                 .flex_none()
-                .h_10()
-                .px_3()
-                .gap_3()
+                .h(space::S10)
+                .px(space::S3)
+                .gap(space::S3)
                 .child(diff_stat(added, removed, true, cx))
                 .child(
                     div()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(counted(files.len(), "file"))),
                 )
@@ -52,9 +53,9 @@ pub(super) fn changes(
         .child(
             h_flex()
                 .flex_none()
-                .h_12()
-                .px_3()
-                .gap_2()
+                .h(space::S12)
+                .px(space::S3)
+                .gap(space::S2)
                 .border_t_1()
                 .border_color(theme.border)
                 .child(action(ids::CHANGES_COMMIT, "Commit"))
@@ -91,9 +92,9 @@ pub(super) fn file_section(
         .border_color(theme.border)
         .child(
             h_flex()
-                .h_9()
-                .px_3()
-                .gap_3()
+                .h(size::ROW_XL)
+                .px(space::S3)
+                .gap(space::S3)
                 .child(
                     h_flex()
                         .flex_1()
@@ -118,7 +119,12 @@ pub(super) fn file_section(
                 ),
         )
         .when(!viewed, |section| {
-            section.child(div().px_3().pb_3().child(code_block(&file.lines, cx)))
+            section.child(
+                div()
+                    .px(space::S3)
+                    .pb(space::S3)
+                    .child(code_block(&file.lines, cx)),
+            )
         })
         .test_support()
         .into_any_element()

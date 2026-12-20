@@ -11,6 +11,7 @@ use super::SessionView;
 use crate::cockpit::SendBlock;
 use crate::ids;
 use crate::status::agent_name;
+use crate::tokens::{Type, radius, space};
 
 const SEND_HINT: &str = "Send to the agent";
 const ATTACH_HINT: &str = "Mention files";
@@ -31,8 +32,8 @@ pub(super) fn usage_line(session: &TaskSession, cx: &App) -> Option<AnyElement> 
         h_flex()
             .id(ids::USAGE_LINE)
             .justify_end()
-            .px_1p5()
-            .text_sm()
+            .px(space::S1)
+            .type_meta()
             .text_color(cx.theme().muted_foreground)
             .child(SharedString::from(parts.join(" · ")))
             .test_support()
@@ -67,23 +68,23 @@ pub(super) fn composer(
     v_flex()
         .id(ids::COMPOSER)
         .w_full()
-        .px_2()
-        .pt_2()
-        .pb_1p5()
-        .gap_1()
-        .rounded_xl()
+        .px(space::S2)
+        .pt(space::S2)
+        .pb(space::S1)
+        .gap(space::S1)
+        .rounded(radius::XL)
         .border_1()
         .border_color(theme.border)
         .bg(theme.secondary)
         .child(
             div()
                 .w_full()
-                .px_1()
+                .px(space::S1)
                 .child(Textarea::new(&view.composer).appearance(false)),
         )
         .child(
             h_flex()
-                .gap_1()
+                .gap(space::S1)
                 .child(
                     Button::new(ids::COMPOSER_ATTACH)
                         .ghost()
@@ -121,8 +122,8 @@ pub(super) fn composer(
                 .child(div().flex_1())
                 .child(
                     div()
-                        .px_1()
-                        .text_sm()
+                        .px(space::S1)
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(agent)),
                 )

@@ -14,6 +14,7 @@ use crate::cockpit::Cockpit;
 use crate::format::{age, counted};
 use crate::status::status_label;
 use crate::theme::layout;
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{diff_stat, inline_icon, mono, row_icon, section_label, status_chip};
 use crate::{ids, new_session, projects};
 
@@ -48,20 +49,20 @@ pub fn home(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
         .w_full()
         .max_w(layout::INBOX_WIDTH)
         .mx_auto()
-        .px_8()
-        .pt_8()
-        .pb_12()
-        .gap_6()
+        .px(space::S8)
+        .pt(space::S8)
+        .pb(space::S12)
+        .gap(space::S6)
         .child(header(cockpit, summary, view.pending_only(), cx))
         .child(if cards.is_empty() {
             empty(cockpit, view.pending_only(), cx)
         } else {
-            v_flex().gap_2().children(cards)
+            v_flex().gap(space::S2).children(cards)
         })
         .when(!quiet.is_empty(), |body| {
             body.child(
                 v_flex()
-                    .gap_1()
+                    .gap(space::S1)
                     .child(section_label("Projects", cx))
                     .children(quiet),
             )
@@ -80,15 +81,15 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
     h_flex()
         .items_end()
         .justify_between()
-        .gap_4()
+        .gap(space::S4)
         .child(
             v_flex()
                 .min_w_0()
-                .gap_1()
-                .child(div().text_xl().font_semibold().child("Home"))
+                .gap(space::S1)
+                .child(div().type_heading().font_semibold().child("Home"))
                 .child(
                     div()
-                        .text_sm()
+                        .type_meta()
                         .text_color(cx.theme().muted_foreground)
                         .child(SharedString::from(summary)),
                 ),
@@ -96,7 +97,7 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
         .child(
             h_flex()
                 .flex_none()
-                .gap_4()
+                .gap(space::S4)
                 .child(
                     Switch::new(ids::HOME_PENDING)
                         .small()
@@ -131,8 +132,8 @@ fn empty(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Div {
     };
     v_flex()
         .items_center()
-        .gap_3()
-        .py_12()
+        .gap(space::S3)
+        .py(space::S12)
         .text_color(cx.theme().muted_foreground)
         .child(sentence)
         .child(if pending_only {
@@ -183,10 +184,10 @@ fn card(
     v_flex()
         .id(ids::home_card(id))
         .w_full()
-        .px_4()
-        .py_3()
-        .gap_1p5()
-        .rounded_lg()
+        .px(space::S4)
+        .py(space::S3)
+        .gap(space::S1)
+        .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
         .cursor_pointer()
@@ -194,7 +195,7 @@ fn card(
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
             h_flex()
-                .gap_3()
+                .gap(space::S3)
                 .child(
                     div()
                         .flex_1()
@@ -211,7 +212,7 @@ fn card(
                 .child(
                     div()
                         .flex_none()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(age(session.updated_at, now))),
                 ),
@@ -225,15 +226,15 @@ fn card(
         )
         .child(
             h_flex()
-                .h_6()
-                .gap_3()
-                .text_sm()
+                .h(size::ROW_SM)
+                .gap(space::S3)
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .children(project.map(|project| SharedString::from(project.name.clone())))
                 .when(progress.total > 0, |meta| {
                     meta.child(
                         h_flex()
-                            .gap_1()
+                            .gap(space::S1)
                             .child(inline_icon(IconName::ListChecks))
                             .child(SharedString::from(format!(
                                 "{} / {}",
@@ -283,8 +284,8 @@ fn project_row(
     let resume = cockpit.clone();
     h_flex()
         .id(ids::home_project(project.id))
-        .h_9()
-        .gap_3()
+        .h(size::ROW_XL)
+        .gap(space::S3)
         .border_b_1()
         .border_color(theme.border)
         .child(row_icon(IconName::Folder).text_color(theme.muted_foreground))
@@ -297,7 +298,7 @@ fn project_row(
         .children(project.stack.clone().map(|stack| {
             div()
                 .flex_none()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(stack))
         }))
@@ -308,7 +309,7 @@ fn project_row(
                     div()
                         .min_w_0()
                         .truncate()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(last.title.clone())),
                 )
@@ -322,7 +323,7 @@ fn project_row(
                     row.child(
                         div()
                             .flex_none()
-                            .text_sm()
+                            .type_meta()
                             .text_color(theme.muted_foreground)
                             .child(SharedString::from(format!(
                                 "{} changed",
@@ -333,7 +334,7 @@ fn project_row(
                 .child(
                     div()
                         .flex_none()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(format!(
                             "{} {} ago",
@@ -344,7 +345,7 @@ fn project_row(
             None => row.child(
                 div()
                     .flex_none()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.muted_foreground)
                     .child("No sessions yet"),
             ),

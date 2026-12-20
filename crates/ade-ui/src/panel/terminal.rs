@@ -12,6 +12,7 @@ use super::Panel;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::terminals::{Preset, TerminalTab, Terminals};
+use crate::tokens::{Type, radius, size, space};
 
 const NO_TERMINAL: &str = "No terminal is open for this session.";
 
@@ -54,9 +55,9 @@ fn strip(
     h_flex()
         .id(ids::TERMINAL_TABS)
         .flex_none()
-        .h_9()
-        .px_2()
-        .gap_0p5()
+        .h(size::ROW_XL)
+        .px(space::S2)
+        .gap(space::S0_5)
         .border_b_1()
         .border_color(theme.border)
         .children(tabs.iter().map(|tab| {
@@ -108,12 +109,12 @@ fn chip(
     h_flex()
         .id(ids::terminal_tab(id.value()))
         .flex_none()
-        .h_6()
-        .pl_2()
-        .pr_1()
-        .gap_1()
-        .rounded_md()
-        .text_sm()
+        .h(size::ROW_SM)
+        .pl(space::S2)
+        .pr(space::S1)
+        .gap(space::S1)
+        .rounded(radius::MD)
+        .type_meta()
         .cursor_pointer()
         .text_color(if active {
             theme.foreground
@@ -150,7 +151,7 @@ fn chip(
                     }),
             )
         })
-        .when(tab.agent && !ended, |chip| chip.pr_2())
+        .when(tab.agent && !ended, |chip| chip.pr(space::S2))
         .test_support()
         .into_any_element()
 }
@@ -192,7 +193,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
         .min_h_0()
         .items_center()
         .justify_center()
-        .gap_3()
+        .gap(space::S3)
         .text_color(cx.theme().muted_foreground)
         .child(NO_TERMINAL)
         .child(
@@ -237,12 +238,12 @@ fn ended(
         h_flex()
             .id(ids::TERMINAL_ENDED)
             .flex_none()
-            .h_9()
-            .px_3()
-            .gap_3()
+            .h(size::ROW_XL)
+            .px(space::S3)
+            .gap(space::S3)
             .border_t_1()
             .border_color(theme.border)
-            .text_sm()
+            .type_meta()
             .text_color(theme.muted_foreground)
             .child(
                 div()

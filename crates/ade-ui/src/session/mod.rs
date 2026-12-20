@@ -27,6 +27,7 @@ use crate::cockpit::{Change, Cockpit};
 use crate::ids;
 use crate::status::agent_name;
 use crate::theme::layout;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{diff_stat, gate_chip, quiet, status_chip};
 
 pub struct SessionView {
@@ -249,10 +250,10 @@ impl SessionView {
         .join(" · ");
         h_flex()
             .flex_none()
-            .h_11()
-            .pl_6()
-            .pr_3()
-            .gap_3()
+            .h(size::BAR)
+            .pl(space::S6)
+            .pr(space::S3)
+            .gap(space::S3)
             .border_b_1()
             .border_color(theme.border)
             .child(
@@ -266,7 +267,7 @@ impl SessionView {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(place)),
             )
@@ -291,7 +292,7 @@ impl SessionView {
             .child(
                 h_flex()
                     .flex_none()
-                    .gap_0p5()
+                    .gap(space::S0_5)
                     .children(project.map(|_| run::run_button(&self.cockpit, id, cx)))
                     .child(
                         Button::new(ids::SESSION_PIN)
@@ -359,7 +360,7 @@ impl Render for SessionView {
                 items::column(
                     v_flex()
                         .w_full()
-                        .gap_1p5()
+                        .gap(space::S1)
                         .children(
                             (self.list.item_count() > 0)
                                 .then(|| blank::resume_bar(&self.cockpit, &session, cx))
@@ -374,8 +375,8 @@ impl Render for SessionView {
                         .child(composer::composer(self, &session, cx)),
                 )
                 .flex_none()
-                .pt_2()
-                .pb_4(),
+                .pt(space::S2)
+                .pb(space::S4),
             )
             .into_any_element()
     }

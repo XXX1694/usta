@@ -26,6 +26,7 @@ pub mod storage;
 pub mod terminal;
 pub mod terminals;
 mod theme;
+mod tokens;
 mod tools;
 mod widgets;
 

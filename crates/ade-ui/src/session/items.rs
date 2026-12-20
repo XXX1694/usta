@@ -15,9 +15,8 @@ use crate::detail::{event_detail, has_detail, last_line};
 use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{code_block, diff_stat, dot, mono, paragraphs, row_icon};
-
-const TEXT_LINE_HEIGHT: f32 = 1.55;
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -26,7 +25,7 @@ pub(super) struct Toggle {
 }
 
 pub(super) fn column(child: impl IntoElement) -> Div {
-    div().w_full().px_6().child(
+    div().w_full().px(space::S6).child(
         div()
             .w_full()
             .max_w(layout::CONTENT_WIDTH)
@@ -56,10 +55,10 @@ pub(super) fn item(
             .w_full()
             .children(lead.map(|lead| {
                 div()
-                    .px_1p5()
-                    .pt_2()
-                    .pb_1()
-                    .text_sm()
+                    .px(space::S1)
+                    .pt(space::S2)
+                    .pb(space::S1)
+                    .type_meta()
                     .text_color(cx.theme().muted_foreground)
                     .child(lead)
             }))
@@ -83,10 +82,10 @@ pub(super) fn head(
     h_flex()
         .id(id)
         .w_full()
-        .h_7()
-        .px_1p5()
-        .gap_2()
-        .rounded_md()
+        .h(size::ROW)
+        .px(space::S1)
+        .gap(space::S2)
+        .rounded(radius::MD)
         .text_color(theme.muted_foreground)
         .child(row_icon(icon).text_color(tint.unwrap_or(theme.muted_foreground)))
         .child(
@@ -148,23 +147,23 @@ fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
     v_flex()
         .w_full()
         .items_end()
-        .gap_1()
-        .pt_5()
-        .pb_1()
+        .gap(space::S1)
+        .pt(space::S5)
+        .pb(space::S1)
         .child(
             div()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child("You"),
         )
         .child(
             div()
                 .max_w(relative(layout::BUBBLE_SHARE))
-                .px_3p5()
-                .py_2p5()
-                .rounded_lg()
+                .px(space::S3)
+                .py(space::S2)
+                .rounded(radius::LG)
                 .bg(theme.secondary)
-                .line_height(relative(TEXT_LINE_HEIGHT))
+                .type_body()
                 .child(paragraphs(body_of(event))),
         )
         .into_any_element()
@@ -174,9 +173,9 @@ fn text(event: &TraceEvent) -> AnyElement {
     div()
         .id(ids::timeline_event(event.id))
         .w_full()
-        .px_1p5()
-        .py_1p5()
-        .line_height(relative(TEXT_LINE_HEIGHT))
+        .px(space::S1)
+        .py(space::S1)
+        .type_body()
         .child(said(event.id, body_of(event)))
         .test_support()
         .into_any_element()
@@ -232,20 +231,20 @@ fn detail(
         .id(ids::timeline_detail(key))
         .w_full()
         .pl_7()
-        .pt_1()
-        .pb_2()
-        .gap_2()
+        .pt(space::S1)
+        .pb(space::S2)
+        .gap(space::S2)
         .children(events.iter().map(|event| {
             let lines = event_detail(event, layout::DETAIL_LINES);
             let label = event_label(kind, event);
             v_flex()
                 .w_full()
-                .gap_1()
+                .gap(space::S1)
                 .when(merged, |block| {
                     block.child(
                         h_flex()
-                            .gap_2()
-                            .text_sm()
+                            .gap(space::S2)
+                            .type_meta()
                             .text_color(theme.muted_foreground)
                             .child(SharedString::from(label.text))
                             .children(label.code.map(|code| mono(code, cx).min_w_0().truncate())),
@@ -283,7 +282,7 @@ fn gate(
             Some(
                 h_flex()
                     .flex_none()
-                    .gap_1p5()
+                    .gap(space::S1)
                     .child(dot(Tone::from(*status).color(cx)))
                     .child(gate_word(*status))
                     .into_any_element(),

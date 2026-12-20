@@ -12,6 +12,7 @@ use super::items::head;
 use crate::detail::{DetailLine, LineTone};
 use crate::ids;
 use crate::status::agent_name;
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{code_block, mono, row_icon};
 
 fn decision_word(decision: PermissionDecision) -> &'static str {
@@ -87,15 +88,15 @@ pub(super) fn permission(
     v_flex()
         .id(ids::permission_card(id))
         .w_full()
-        .my_2()
-        .p_3()
-        .gap_3()
-        .rounded_lg()
+        .my(space::S2)
+        .p(space::S3)
+        .gap(space::S3)
+        .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(row_icon(IconName::Shield).text_color(theme.muted_foreground))
                 .child(
                     div()
@@ -112,7 +113,7 @@ pub(super) fn permission(
         ))
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     Button::new(ids::permission_action(id, "allow"))
                         .primary()
@@ -223,18 +224,18 @@ pub(super) fn question(
     v_flex()
         .id(ids::question_card(id))
         .w_full()
-        .my_2()
-        .p_3()
-        .gap_2p5()
-        .rounded_lg()
+        .my(space::S2)
+        .p(space::S3)
+        .gap(space::S2)
+        .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
         .child(
             v_flex()
-                .gap_1()
+                .gap(space::S1)
                 .child(
                     div()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child("Question"),
                 )
@@ -246,17 +247,16 @@ pub(super) fn question(
         )
         .child(
             v_flex()
-                .gap_0p5()
+                .gap(space::S0_5)
                 .children(options.iter().enumerate().map(|(index, option)| {
                     let selected = choice == Some(index);
                     h_flex()
                         .id(ids::question_option(id, index))
                         .w_full()
-                        .min_h_8()
-                        .px_2()
-                        .py_1()
-                        .gap_2p5()
-                        .rounded_md()
+                        .min_h(size::ROW_LG)
+                        .px(space::S2)
+                        .gap(space::S2)
+                        .rounded(radius::MD)
                         .cursor_pointer()
                         .when(selected, |row| row.bg(active))
                         .hover(move |style| style.bg(active))
@@ -275,7 +275,7 @@ pub(super) fn question(
         .child(
             h_flex()
                 .justify_end()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     Button::new(ids::question_action(id, "skip"))
                         .ghost()

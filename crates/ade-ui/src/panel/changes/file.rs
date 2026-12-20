@@ -5,7 +5,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div, relative};
+use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
 
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
@@ -14,9 +14,8 @@ use crate::format::{counted, split_path};
 use crate::ids;
 use crate::panel::Panel;
 use crate::theme::layout;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{diff_stat, mono};
-
-const LINE_HEIGHT: f32 = 1.5;
 
 fn marker(file: &FileDiff) -> Option<String> {
     let kind = kind_of(file);
@@ -68,9 +67,9 @@ pub(super) fn file_section(
         .border_color(theme.border)
         .child(
             h_flex()
-                .h_9()
-                .px_3()
-                .gap_3()
+                .h(size::ROW_XL)
+                .px(space::S3)
+                .gap(space::S3)
                 .child(
                     h_flex()
                         .flex_1()
@@ -85,8 +84,8 @@ pub(super) fn file_section(
                         .children(marker(file).map(|marker| {
                             div()
                                 .flex_none()
-                                .pl_2()
-                                .text_sm()
+                                .pl(space::S2)
+                                .type_meta()
                                 .text_color(theme.muted_foreground)
                                 .child(SharedString::from(marker))
                         })),
@@ -158,10 +157,9 @@ fn hunks(
     let mut left = layout::REVIEW_LINES;
     let mut body = v_flex()
         .w_full()
-        .pb_2()
+        .pb(space::S2)
         .font_family(theme.mono_font_family.clone())
-        .text_size(theme.mono_font_size)
-        .line_height(relative(LINE_HEIGHT));
+        .type_code();
     let mut hidden = 0;
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
@@ -197,8 +195,8 @@ fn hunks(
     body.when(hidden > 0, |body| {
         body.child(
             div()
-                .px_3()
-                .pt_1()
+                .px(space::S3)
+                .pt(space::S1)
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(format!(
                     "{} more not shown",
@@ -221,9 +219,9 @@ fn hunk_header(
     let reverted = drawn.clone();
     let whole_file = !matches!(file.kind, ChangeKind::Modified | ChangeKind::Renamed);
     h_flex()
-        .h_7()
-        .px_3()
-        .gap_2()
+        .h(size::ROW)
+        .px(space::S3)
+        .gap(space::S2)
         .child(
             div()
                 .flex_1()

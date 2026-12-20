@@ -14,6 +14,7 @@ use super::{ProjectView, field, input, written};
 use crate::cockpit::CenterView;
 use crate::format::counted;
 use crate::ids;
+use crate::tokens::{Type, space};
 use crate::widgets::mono;
 
 const NAME_RULE: &str = "use lowercase letters, digits and dashes.";
@@ -161,13 +162,13 @@ fn draft_row(row: &DraftRow, cx: &Context<ProjectView>) -> impl IntoElement {
     v_flex()
         .id(ids::import_row(&source))
         .w_full()
-        .py_2()
-        .gap_1p5()
+        .py(space::S2)
+        .gap(space::S1)
         .border_b_1()
         .border_color(theme.border)
         .child(
             h_flex()
-                .gap_3()
+                .gap(space::S3)
                 .child(
                     Checkbox::new(ids::import_include(&source))
                         .checked(row.include)
@@ -203,14 +204,14 @@ pub(super) fn import(
     let chosen = rows.iter().filter(|row| row.include).count();
     v_flex()
         .w_full()
-        .gap_4()
+        .gap(space::S4)
         .child(
             v_flex()
-                .gap_1()
+                .gap(space::S1)
                 .child(div().font_medium().child("Import prompts as skills"))
                 .child(
                     div()
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.muted_foreground)
                         .child("Each file becomes a skill. Check the one-line descriptions: Claude Code picks a skill by them."),
                 ),
@@ -218,7 +219,7 @@ pub(super) fn import(
         .child(v_flex().w_full().children(rows.iter().map(|row| draft_row(row, cx))))
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     Button::new(ids::IMPORT_SAVE)
                         .primary()

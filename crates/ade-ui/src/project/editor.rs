@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 use super::kit::{Mode, kind_title};
 use super::{ProjectView, input, labeled, written};
 use crate::ids;
+use crate::tokens::{radius, space};
 
 const NAME_HINT: &str = "Lowercase letters, digits and dashes. It is the file's name.";
 const DESCRIPTION_HINT: &str = "One line. Claude Code reads it to decide when to use this.";
@@ -169,7 +170,7 @@ pub(super) fn editor(
     };
     v_flex()
         .w_full()
-        .gap_5()
+        .gap(space::S5)
         .child(div().font_medium().child(SharedString::from(title)))
         .child(labeled(
             "Name",
@@ -186,15 +187,15 @@ pub(super) fn editor(
         .child(
             v_flex()
                 .w_full()
-                .gap_1p5()
+                .gap(space::S1)
                 .child(div().font_medium().child(kind_title(kind)))
                 .child(
                     div()
                         .id(ids::KIT_BODY)
                         .w_full()
-                        .px_2()
-                        .py_1p5()
-                        .rounded_md()
+                        .px(space::S2)
+                        .py(space::S1)
+                        .rounded(radius::MD)
                         .border_1()
                         .border_color(theme.border)
                         .child(Textarea::new(&fields.body).appearance(false))
@@ -215,7 +216,7 @@ pub(super) fn editor(
         )
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(
                     Button::new(ids::KIT_SAVE)
                         .primary()

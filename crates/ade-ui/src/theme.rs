@@ -118,9 +118,6 @@ pub mod layout {
     pub const PANEL_WIDTH: Pixels = px(440.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
-    pub const ICON_ROW: Pixels = px(16.);
-    pub const ICON_INLINE: Pixels = px(14.);
-    pub const STATUS_DOT: Pixels = px(7.);
     pub const CONTENT_WIDTH: Rems = rems(52.);
     pub const INBOX_WIDTH: Rems = rems(56.);
     pub const BUBBLE_SHARE: f32 = 0.82;

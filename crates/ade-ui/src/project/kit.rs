@@ -12,6 +12,7 @@ use gpui_kit::{AnyElement, Context, Entity, SharedString, Task, TestSupportExt, 
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
+use crate::tokens::{Type, size, space};
 
 const EMPTY: &str = "No agents or skills in this project yet.";
 
@@ -215,15 +216,15 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> im
     let (edited, removed) = (item.name.clone(), item.name.clone());
     h_flex()
         .id(ids::kit_row(kind.label(), &item.name))
-        .h_9()
-        .gap_3()
+        .h(size::ROW_XL)
+        .gap(space::S3)
         .border_b_1()
         .border_color(theme.border)
         .child(
             div()
                 .w_12()
                 .flex_none()
-                .text_sm()
+                .type_meta()
                 .text_color(theme.muted_foreground)
                 .child(kind_title(kind)),
         )
@@ -269,10 +270,10 @@ fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> 
     let missing = missing_agents(setup);
     v_flex()
         .w_full()
-        .gap_4()
+        .gap(space::S4)
         .child(
             h_flex()
-                .gap_2()
+                .gap(space::S2)
                 .child(library_menu(project, setup, cx))
                 .child(new_menu(cx))
                 .child(
@@ -298,8 +299,8 @@ fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> 
         .when(!missing.is_empty(), |body| {
             body.child(
                 h_flex()
-                    .gap_2()
-                    .text_sm()
+                    .gap(space::S2)
+                    .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(format!(
                         "Suggested for this project: {}",
@@ -335,12 +336,12 @@ pub(super) fn kit_tab(
     };
     v_flex()
         .w_full()
-        .gap_4()
+        .gap(space::S4)
         .when_some(view.kit.note.clone(), |column, note| {
             column.child(
                 div()
                     .id(ids::KIT_NOTE)
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.warning)
                     .child(SharedString::from(note))
                     .test_support(),

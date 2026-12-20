@@ -19,6 +19,7 @@ use gpui_kit::{
 use crate::cockpit::{CenterView, Cockpit};
 use crate::ids;
 use crate::theme::layout;
+use crate::tokens::{Type, space};
 use crate::widgets::{mono, quiet};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -137,12 +138,12 @@ fn command_input(
 fn labeled(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
     v_flex()
         .w_full()
-        .gap_1p5()
+        .gap(space::S1)
         .child(div().font_medium().child(label))
         .child(control)
         .child(
             div()
-                .text_sm()
+                .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .child(hint),
         )
@@ -175,15 +176,15 @@ impl Render for ProjectView {
             .w_full()
             .max_w(layout::CONTENT_WIDTH)
             .mx_auto()
-            .px_6()
-            .py_5()
-            .gap_5()
+            .px(space::S6)
+            .py(space::S5)
+            .gap(space::S5)
             .child(
                 v_flex()
-                    .gap_1()
+                    .gap(space::S1)
                     .child(
                         div()
-                            .text_lg()
+                            .type_title()
                             .font_medium()
                             .child(SharedString::from(project.name.clone())),
                     )
@@ -215,7 +216,7 @@ impl Render for ProjectView {
                 column.child(
                     div()
                         .id(ids::PROJECT_PROBLEM)
-                        .text_sm()
+                        .type_meta()
                         .text_color(theme.danger)
                         .child(SharedString::from(problem))
                         .test_support(),

@@ -12,6 +12,7 @@ use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::terminal::TerminalView;
 use crate::terminals::RUN_TAB;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{dot, mono, quiet, section_label};
 
 const RECENT_REQUESTS: usize = 6;
@@ -32,9 +33,9 @@ pub(super) fn run_view(
 fn block(title: &'static str, cx: &App) -> Div {
     v_flex()
         .flex_none()
-        .px_3()
-        .py_2()
-        .gap_1()
+        .px(space::S3)
+        .py(space::S2)
+        .gap(space::S1)
         .border_t_1()
         .border_color(cx.theme().border)
         .child(section_label(title, cx))
@@ -55,8 +56,8 @@ fn request_row(request: &Request, cx: &App) -> Div {
         other => other.color(cx),
     };
     h_flex()
-        .h_6()
-        .gap_2()
+        .h(size::ROW_SM)
+        .gap(space::S2)
         .child(
             mono(request.method.clone(), cx)
                 .w_12()
@@ -91,8 +92,8 @@ fn check_row(event: &TraceEvent, cx: &App) -> Option<Div> {
     let theme = cx.theme();
     Some(
         h_flex()
-            .h_6()
-            .gap_2()
+            .h(size::ROW_SM)
+            .gap(space::S2)
             .child(dot(Tone::from(*status).color(cx)))
             .child(
                 div()
@@ -105,7 +106,7 @@ fn check_row(event: &TraceEvent, cx: &App) -> Option<Div> {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(last_line(output).unwrap_or_default())),
             ),

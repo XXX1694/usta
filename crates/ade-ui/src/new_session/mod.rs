@@ -16,6 +16,7 @@ use crate::ids;
 use crate::prefs;
 use crate::terminals::agent_program;
 use crate::theme::layout;
+use crate::tokens::{Type, space};
 use crate::widgets::mono;
 
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
@@ -285,7 +286,7 @@ impl Render for NewSessionForm {
         v_flex()
             .id(ids::NEW_SESSION_FORM)
             .w_full()
-            .gap_1()
+            .gap(space::S1)
             .child(field(
                 "Project",
                 self.project_field(chosen.as_ref(), cx),
@@ -316,7 +317,7 @@ impl Render for NewSessionForm {
                     h_flex()
                         .flex_1()
                         .min_w_0()
-                        .gap_2()
+                        .gap(space::S2)
                         .child(
                             Checkbox::new(ids::NEW_SESSION_SETUP)
                                 .small()
@@ -338,27 +339,27 @@ impl Render for NewSessionForm {
             }))
             .children(note.map(|note| {
                 div()
-                    .pt_2()
+                    .pt(space::S2)
                     .w_full()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(note))
             }))
             .children(problem.map(|problem| {
                 div()
                     .id(ids::NEW_SESSION_PROBLEM)
-                    .pt_1()
+                    .pt(space::S1)
                     .w_full()
-                    .text_sm()
+                    .type_meta()
                     .text_color(theme.danger)
                     .child(SharedString::from(problem))
                     .test_support()
             }))
             .child(
                 h_flex()
-                    .pt_4()
+                    .pt(space::S4)
                     .justify_end()
-                    .gap_2()
+                    .gap(space::S2)
                     .child(
                         Button::new(ids::NEW_SESSION_CANCEL)
                             .ghost()
