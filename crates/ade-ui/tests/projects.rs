@@ -178,7 +178,7 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     form.read_with(cx, |form, _| {
         assert_eq!(form.project(), Some(project));
         assert_eq!(form.agent(), AgentKind::Claude);
-        assert_eq!(form.mode(), PermissionMode::Default);
+        assert_eq!(form.mode(), PermissionMode::Auto);
     });
     cx.update(|window, cx| {
         form.update(cx, |form, cx| {

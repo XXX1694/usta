@@ -227,7 +227,7 @@ fn an_ended_conversation_is_resumed_by_its_claude_code_id(cx: &mut TestAppContex
     assert_eq!(agent.session(), ended.id.to_string());
     assert!(
         agent.arguments().ends_with(&format!(
-            "exec claude --permission-mode default --resume {conversation}"
+            "exec claude --permission-mode auto --resume {conversation}"
         )),
         "{}",
         agent.arguments()

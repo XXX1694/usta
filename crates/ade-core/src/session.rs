@@ -216,7 +216,7 @@ impl TaskSession {
             stage: Stage::Direct,
             agent_status: AgentStatus::Idle,
             gate_status: GateStatus::NotRun,
-            permission_mode: PermissionMode::Default,
+            permission_mode: PermissionMode::Auto,
             diff: DiffStat::default(),
             model: None,
             activity: None,

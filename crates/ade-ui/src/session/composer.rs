@@ -15,7 +15,7 @@ use super::controls::Controls;
 use crate::cockpit::SendBlock;
 use crate::fill;
 use crate::ids;
-use crate::status::agent_name;
+use crate::status::agent_with_model;
 use crate::theme::layout;
 use crate::tokens::{Type, glow, radius, size, space};
 use crate::widgets::lit_primary;
@@ -72,10 +72,7 @@ pub(super) fn composer(
     let picks_mode = session.agent == AgentKind::Claude;
     let modes = view.cockpit.read(cx).offered_modes(current);
     let mode_locked = !view.cockpit.read(cx).can_switch_mode(session_id);
-    let agent = match &session.model {
-        Some(model) => format!("{} · {model}", agent_name(session.agent)),
-        None => agent_name(session.agent).to_owned(),
-    };
+    let agent = agent_with_model(session.agent, session.model.as_deref());
     let written = !view.composer.read(cx).value().trim().is_empty();
     let controls = Controls {
         view: cx.entity(),

@@ -62,6 +62,16 @@ pub fn agent_name(agent: AgentKind) -> &'static str {
     }
 }
 
+pub fn agent_with_model(agent: AgentKind, model: Option<&str>) -> String {
+    let name = agent_name(agent);
+    match model.map(str::trim) {
+        Some(model) if !model.is_empty() && !name.eq_ignore_ascii_case(model) => {
+            format!("{name} · {model}")
+        }
+        _ => name.to_owned(),
+    }
+}
+
 pub fn gate_word(status: GateStatus) -> &'static str {
     match status {
         GateStatus::NotRun => "not run",
@@ -87,5 +97,16 @@ mod tests {
         assert_eq!(agent_name(AgentKind::Claude), "Claude Code");
         assert_eq!(Tone::from(AgentStatus::NeedsYou), Tone::Caution);
         assert_eq!(Tone::from(GateStatus::Failed), Tone::Critical);
+    }
+
+    #[test]
+    fn a_model_that_repeats_the_agent_name_is_not_shown_twice() {
+        assert_eq!(agent_with_model(AgentKind::Codex, Some("codex")), "Codex");
+        assert_eq!(agent_with_model(AgentKind::Codex, Some(" ")), "Codex");
+        assert_eq!(agent_with_model(AgentKind::Codex, None), "Codex");
+        assert_eq!(
+            agent_with_model(AgentKind::Codex, Some("gpt-5.5")),
+            "Codex · gpt-5.5"
+        );
     }
 }

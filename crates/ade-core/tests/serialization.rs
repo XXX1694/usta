@@ -283,3 +283,9 @@ fn question_payloads_and_user_replies_round_trip() {
         assert_eq!(reply.session_id(), session_id);
     }
 }
+
+#[test]
+fn a_new_session_starts_in_auto_mode() {
+    let session = TaskSession::new("Fix the cart", "", "/work/shop");
+    assert_eq!(session.permission_mode, PermissionMode::Auto);
+}

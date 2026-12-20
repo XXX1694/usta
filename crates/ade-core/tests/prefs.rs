@@ -14,7 +14,7 @@ fn a_missing_file_means_the_defaults() {
     assert!(prefs.option_as_meta);
     assert!(prefs.system_notifications);
     assert!(!prefs.allow_device_tools);
-    assert_eq!(prefs.default_mode, PermissionMode::Default);
+    assert_eq!(prefs.default_mode, PermissionMode::Auto);
 }
 
 #[test]
@@ -97,4 +97,21 @@ fn a_broken_file_is_an_error_that_names_it_and_is_left_alone() {
     assert!(matches!(&error, PrefsError::Parse { .. }), "{error:?}");
     assert!(error.to_string().contains("settings.json"), "{error}");
     assert_eq!(fs::read_to_string(&file).unwrap(), "{ not json");
+}
+
+#[test]
+fn a_saved_default_mode_is_kept_and_a_file_without_one_starts_in_auto() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+
+    fs::write(&file, r#"{ "default_mode": "default" }"#).unwrap();
+    assert_eq!(
+        Prefs::load(&file).unwrap().default_mode,
+        PermissionMode::Default
+    );
+    fs::write(&file, r#"{ "option_as_meta": true }"#).unwrap();
+    assert_eq!(
+        Prefs::load(&file).unwrap().default_mode,
+        PermissionMode::Auto
+    );
 }

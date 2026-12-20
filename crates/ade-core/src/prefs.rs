@@ -47,7 +47,7 @@ impl Default for Prefs {
             terminal_font_size: USUAL_FONT,
             system_notifications: true,
             allow_device_tools: false,
-            default_mode: PermissionMode::Default,
+            default_mode: PermissionMode::Auto,
             reduce_motion: None,
         }
     }
