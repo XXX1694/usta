@@ -2,11 +2,13 @@ mod bench;
 mod handle;
 mod machine;
 mod picture;
+mod sweep;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 use ade_bridge::{Answering, Tools};
 use ade_core::{EventBus, SessionId};
@@ -28,6 +30,7 @@ struct Shared {
     machine: Arc<dyn Machine>,
     started: Arc<AtomicUsize>,
     benches: Mutex<HashMap<SessionId, Arc<Bench>>>,
+    swept: AtomicBool,
 }
 
 impl Shared {
@@ -63,6 +66,7 @@ impl Toolbox {
                 machine,
                 started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
+                swept: AtomicBool::new(false),
             }),
         }
     }
@@ -83,9 +87,16 @@ impl Toolbox {
     pub async fn call(&self, session: SessionId, tool: &str, arguments: Value) -> Reply {
         let bench = self.bench(session);
         let tool = tool.to_owned();
-        tokio::task::spawn_blocking(move || handle::handle(&bench, &tool, &arguments))
-            .await
-            .unwrap_or_else(|_| Reply::refused(STOPPED))
+        let first_call = !self.shared.swept.swap(true, Ordering::SeqCst);
+        let captures = self.shared.captures.clone();
+        tokio::task::spawn_blocking(move || {
+            if first_call {
+                sweep::sweep(&captures, session, SystemTime::now());
+            }
+            handle::handle(&bench, &tool, &arguments)
+        })
+        .await
+        .unwrap_or_else(|_| Reply::refused(STOPPED))
     }
 
     pub fn viewport(&self, session: SessionId) -> Viewport {
