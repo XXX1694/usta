@@ -18,6 +18,8 @@ pub enum StoreError {
     NotATag(String),
     #[error("store lock poisoned")]
     Poisoned,
+    #[error("project folder {root} already belongs to project {owner}")]
+    RootTaken { root: String, owner: String },
     #[error("database schema version {found} is newer than supported version {supported}")]
     SchemaTooNew { found: u32, supported: u32 },
 }

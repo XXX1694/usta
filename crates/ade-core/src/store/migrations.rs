@@ -85,6 +85,20 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE projects ADD COLUMN position INTEGER NOT NULL DEFAULT 0;",
     "ALTER TABLE sessions ADD COLUMN agent_session TEXT;
     ALTER TABLE sessions ADD COLUMN transcript TEXT;",
+    "UPDATE sessions SET project_id = (
+        SELECT keeper.id FROM projects AS taken
+        JOIN projects AS keeper ON keeper.root = taken.root
+        WHERE taken.id = sessions.project_id
+        ORDER BY keeper.created_at, keeper.id LIMIT 1
+    ) WHERE project_id IN (SELECT id FROM projects);
+    DELETE FROM projects WHERE id NOT IN (
+        SELECT (
+            SELECT keeper.id FROM projects AS keeper
+            WHERE keeper.root = listed.root
+            ORDER BY keeper.created_at, keeper.id LIMIT 1
+        ) FROM projects AS listed
+    );
+    CREATE UNIQUE INDEX projects_by_root ON projects (root);",
 ];
 
 pub(super) fn supported_version() -> u32 {

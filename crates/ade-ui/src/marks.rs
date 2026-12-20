@@ -30,6 +30,7 @@ pub fn tool_icon(kind: RowKind) -> IconName {
         RowKind::Subagent => IconName::Bot,
         RowKind::Device => IconName::Smartphone,
         RowKind::Tool => IconName::Wrench,
+        RowKind::Work => IconName::Layers,
     }
 }
 
@@ -87,6 +88,7 @@ mod tests {
             RowKind::Subagent,
             RowKind::Device,
             RowKind::Tool,
+            RowKind::Work,
         ];
         let glyphs: std::collections::HashSet<_> = kinds
             .iter()

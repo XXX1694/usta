@@ -6,7 +6,8 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Disableable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, ExternalPaths, Focusable, SharedString, TestSupportExt, Window,
+    div,
 };
 
 use super::SessionView;
@@ -54,6 +55,7 @@ pub(super) fn composer(
 ) -> AnyElement {
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
     let theme = cx.theme();
+    let ring = theme.ring;
     let cockpit = view.cockpit.clone();
     let session_id = session.id;
     let current = session.permission_mode;
@@ -87,6 +89,9 @@ pub(super) fn composer(
             composer
                 .border_color(fill::ring(cx))
                 .shadow(glow(theme.ring))
+        })
+        .drag_over::<ExternalPaths>(move |style, _, _, _| {
+            style.border_color(ring).shadow(glow(ring))
         })
         .child(
             div()

@@ -3,9 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{
-    RowKind, SessionId, TaskSession, Timeline, TimelineItem, ToolRow, TraceEvent, TracePayload,
-};
+use ade_core::{RowKind, SessionId, TaskSession, Timeline, TimelineItem, TraceEvent, TracePayload};
 
 use crate::detail::{DetailLine, clip, diff_lines};
 use crate::theme::layout;
@@ -75,11 +73,7 @@ fn display_path(path: &str, project_root: &Path) -> String {
 }
 
 fn steps(timeline: &Timeline) -> Vec<Arc<TraceEvent>> {
-    timeline
-        .rows(RowKind::Device)
-        .flat_map(ToolRow::events)
-        .cloned()
-        .collect()
+    timeline.events_of(RowKind::Device).cloned().collect()
 }
 
 fn checks(timeline: &Timeline) -> Vec<Arc<TraceEvent>> {

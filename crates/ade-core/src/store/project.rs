@@ -55,7 +55,23 @@ impl ProjectRow {
     }
 }
 
+fn owner_of_root(connection: &Connection, project: &Project) -> Result<Option<String>, StoreError> {
+    Ok(connection
+        .query_row(
+            "SELECT id FROM projects WHERE root = ?1 AND id != ?2",
+            params![project.root.to_string_lossy(), project.id.to_string()],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
 pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), StoreError> {
+    if let Some(owner) = owner_of_root(connection, project)? {
+        return Err(StoreError::RootTaken {
+            root: project.root.to_string_lossy().into_owned(),
+            owner,
+        });
+    }
     connection.execute(
         "INSERT INTO projects \
          (id, name, root, stack, surfaces, max_slots, created_at, updated_at, position) \
