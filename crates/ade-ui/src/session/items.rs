@@ -54,9 +54,16 @@ pub(super) fn item(
         TimelineItem::Question(event) => cards::question(view, event, cx),
         TimelineItem::Error(event) => error(view, ix, event, reveal, cx),
     };
+    let opens_turn = item.is_prompt() && ix > 0;
     column(
         v_flex()
             .w_full()
+            .when(opens_turn, |turn| {
+                turn.mt(space::S4)
+                    .pt(space::S4)
+                    .border_t(layout::HAIRLINE)
+                    .border_color(cx.theme().border)
+            })
             .children(lead.map(|lead| {
                 div()
                     .px(space::S1)

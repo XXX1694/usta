@@ -86,3 +86,67 @@ pub fn sidebar_groups<'a>(
     }
     groups
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HomeKey {
+    NeedsYou,
+    Working,
+    Review,
+    Idle,
+}
+
+impl HomeKey {
+    pub const ORDER: [HomeKey; 4] = [
+        HomeKey::NeedsYou,
+        HomeKey::Working,
+        HomeKey::Review,
+        HomeKey::Idle,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            HomeKey::NeedsYou => "Needs you",
+            HomeKey::Working => "Working",
+            HomeKey::Review => "Ready for review",
+            HomeKey::Idle => "Idle",
+        }
+    }
+
+    pub fn of(status: AgentStatus) -> Self {
+        match status {
+            AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed => {
+                HomeKey::NeedsYou
+            }
+            AgentStatus::Working => HomeKey::Working,
+            AgentStatus::ReadyForReview => HomeKey::Review,
+            AgentStatus::Idle | AgentStatus::Done => HomeKey::Idle,
+        }
+    }
+
+    fn waits_for_you(self) -> bool {
+        matches!(self, HomeKey::NeedsYou | HomeKey::Review)
+    }
+}
+
+#[derive(Debug)]
+pub struct HomeSection<'a> {
+    pub key: HomeKey,
+    pub sessions: Vec<&'a Arc<TaskSession>>,
+}
+
+pub fn home_sections(state: &CockpitState, pending_only: bool) -> Vec<HomeSection<'_>> {
+    let sessions = state.by_project();
+    HomeKey::ORDER
+        .into_iter()
+        .filter(|key| !pending_only || key.waits_for_you())
+        .map(|key| HomeSection {
+            key,
+            sessions: sessions
+                .iter()
+                .copied()
+                .filter(|session| HomeKey::of(session.agent_status) == key)
+                .collect(),
+        })
+        .filter(|section| !section.sessions.is_empty())
+        .collect()
+}

@@ -1,7 +1,7 @@
 use ade_core::{EventId, ProjectId, SessionId};
 use gpui_kit::ElementId;
 
-use crate::cockpit::GroupKey;
+use crate::cockpit::{GroupKey, HomeKey};
 
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
@@ -13,6 +13,7 @@ pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";
 pub const HOME_PENDING: &str = "home-pending";
 pub const HOME_SCROLL: &str = "home-scroll";
+pub const HOME_PROJECTS: &str = "home-projects";
 pub const SESSION_PIN: &str = "session-pin";
 pub const SESSION_TIMELINE: &str = "session-timeline";
 pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
@@ -89,6 +90,16 @@ pub fn sidebar_group(key: GroupKey) -> ElementId {
 
 pub fn pulse(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("pulse", id.to_string()), place))
+}
+
+pub fn home_section(key: HomeKey) -> ElementId {
+    let name = match key {
+        HomeKey::NeedsYou => "needs-you",
+        HomeKey::Working => "working",
+        HomeKey::Review => "review",
+        HomeKey::Idle => "idle",
+    };
+    scoped("home-section", name.to_owned())
 }
 
 pub fn home_card(id: SessionId) -> ElementId {

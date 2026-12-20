@@ -5,13 +5,17 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Focusable, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Focusable, SharedString, TestSupportExt, Window, div,
+};
 
 use super::SessionView;
 use crate::cockpit::SendBlock;
 use crate::ids;
 use crate::status::agent_name;
-use crate::tokens::{Type, glow, radius, space};
+use crate::theme::layout;
+use crate::tokens::{Type, glow, radius, size, space};
+use crate::widgets::lit_primary;
 
 const SEND_HINT: &str = "Send to the agent";
 const FOCUS_RING: f32 = 0.6;
@@ -103,7 +107,7 @@ pub(super) fn composer(
                         .on_click(cx.listener(|view, _, window, cx| view.attach(window, cx))),
                 )
                 .when(picks_mode, |row| {
-                    row.child(
+                    row.child(divider(cx)).child(
                         Button::new(ids::COMPOSER_MODE)
                             .ghost()
                             .small()
@@ -135,7 +139,7 @@ pub(super) fn composer(
                         .text_color(theme.muted_foreground)
                         .child(SharedString::from(agent)),
                 )
-                .child(
+                .child(lit_primary(
                     Button::new(ids::COMPOSER_SEND)
                         .primary()
                         .small()
@@ -143,8 +147,18 @@ pub(super) fn composer(
                         .disabled(!can_send)
                         .tooltip(hint(SEND_HINT))
                         .on_click(cx.listener(|view, _, window, cx| view.send(window, cx))),
-                ),
+                    can_send,
+                    cx,
+                )),
         )
         .test_support()
         .into_any_element()
+}
+
+fn divider(cx: &App) -> Div {
+    div()
+        .flex_none()
+        .w(layout::HAIRLINE)
+        .h(size::ICON)
+        .bg(cx.theme().border)
 }

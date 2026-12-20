@@ -164,22 +164,23 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
         let view = self.cockpit.read(cx);
-        let in_session = view.view() == CenterView::Session && view.selected_session().is_some();
+        let shown = view.view();
+        let in_session = shown == CenterView::Session && view.selected_session().is_some();
         let maximized = in_session && view.terminal_maximized();
         let panel_open = in_session && !view.panel_collapsed() && !maximized;
         let center = if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
             self.session.clone().into_any_element()
-        } else if matches!(view.view(), CenterView::Project(_)) {
+        } else if matches!(shown, CenterView::Project(_)) {
             self.project.clone().into_any_element()
-        } else if view.view() == CenterView::Settings {
+        } else if shown == CenterView::Settings {
             settings::settings(window, cx)
         } else {
-            home::home(&self.cockpit, cx)
+            home::home(&self.cockpit, window, cx)
         };
+        let theme = cx.theme();
         v_flex()
             .size_full()
             .bg(theme.background)

@@ -69,6 +69,16 @@ fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElemen
                 )
         })
         .child(
+            h_flex()
+                .id(ids::CHANGES_REVIEW)
+                .flex_none()
+                .gap(space::S1)
+                .type_meta()
+                .child(dot(tone))
+                .child(review.label())
+                .test_support(),
+        )
+        .child(
             div()
                 .id(ids::CHANGES_BRANCH)
                 .flex_1()
@@ -95,16 +105,6 @@ fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElemen
                     "Show old and new side by side"
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.set_split(!split, cx))),
-        )
-        .child(
-            h_flex()
-                .id(ids::CHANGES_REVIEW)
-                .flex_none()
-                .gap(space::S1)
-                .type_meta()
-                .child(dot(tone))
-                .child(review.label())
-                .test_support(),
         )
 }
 

@@ -26,7 +26,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 pub use commands::Availability;
 pub use devices::surface_of;
 pub use git::{GitView, Review};
-pub use groups::{GroupKey, SidebarGroup, sidebar_groups};
+pub use groups::{GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, sidebar_groups};
 pub use link::{Link, SendBlock};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
