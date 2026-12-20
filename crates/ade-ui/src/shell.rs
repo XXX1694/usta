@@ -1,4 +1,4 @@
-use ade_core::{BusSubscription, EventBus};
+use ade_core::{BusSubscription, EventBus, SessionId};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, TitleBar, h_flex, h_resizable, resizable_panel, v_flex};
@@ -10,7 +10,7 @@ use crate::field;
 use crate::format::counted;
 use crate::home;
 use crate::ids;
-use crate::notify::Notifier;
+use crate::notify::{Note, Notifier};
 use crate::panel::Panel;
 use crate::prefs;
 use crate::project::ProjectView;
@@ -73,9 +73,9 @@ impl Shell {
         let Some(session) = view.state().session(id).cloned() else {
             return;
         };
-        let watching = window.is_window_active()
-            && view.view() == CenterView::Session
-            && view.selected() == Some(id);
+        let active = window.is_window_active();
+        let watching = active && view.view() == CenterView::Session && view.selected() == Some(id);
+        let listed = active && view.view() == CenterView::Home;
         let Some(note) = self.notifier.session(&session) else {
             return;
         };
@@ -83,22 +83,9 @@ impl Shell {
             return;
         }
         let cockpit = self.cockpit.clone();
-        let toast = if note.urgent {
-            Toast::warning(note.message.clone()).sticky()
-        } else {
-            Toast::info(note.message.clone())
-        };
-        let opener = cockpit.clone();
-        toasts::push(
-            toast
-                .key(format!("session-{id}"))
-                .title(note.title.clone())
-                .on_click(move |_, cx| {
-                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-                }),
-            window,
-            cx,
-        );
+        if !listed {
+            self.toast(&note, id, window, cx);
+        }
         if prefs::current(cx).system_notifications {
             let system = Notification::info(note.message)
                 .id1::<SessionNote>(ids::session_note(id))
@@ -109,6 +96,25 @@ impl Shell {
                 });
             window.push_notification(system, cx);
         }
+    }
+
+    fn toast(&self, note: &Note, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        let opener = self.cockpit.clone();
+        let toast = if note.urgent {
+            Toast::warning(note.message.clone()).sticky()
+        } else {
+            Toast::info(note.message.clone())
+        };
+        toasts::push(
+            toast
+                .key(format!("session-{id}"))
+                .title(note.title.clone())
+                .on_click(move |_, cx| {
+                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                }),
+            window,
+            cx,
+        );
     }
 
     pub fn cockpit(&self) -> &Entity<Cockpit> {

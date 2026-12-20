@@ -135,6 +135,7 @@ pub(super) fn card(
     let spent = goal::elapsed(goal.since, motion::now(cx));
     let status = Button::new(ids::GOAL_STATUS)
         .ghost()
+        .icon(IconName::Info)
         .label(STATUS)
         .idle(cx, !enabled)
         .tooltip(STATUS_HINT)

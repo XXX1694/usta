@@ -69,6 +69,7 @@ pub struct SessionView {
     effort_preview: Option<slash::Effort>,
     effort_pointer: bool,
     slash_pick: usize,
+    slash_chosen: bool,
     slash_closed: Option<String>,
     goal_mode: bool,
     goals: HashMap<SessionId, Goal>,
@@ -105,6 +106,7 @@ impl SessionView {
                         InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
                         InputEvent::Change => {
                             this.slash_pick = 0;
+                            this.slash_chosen = false;
                             cx.notify();
                         }
                         _ => {}
@@ -136,6 +138,7 @@ impl SessionView {
             effort_preview: None,
             effort_pointer: false,
             slash_pick: 0,
+            slash_chosen: false,
             slash_closed: None,
             goal_mode: false,
             goals: HashMap::new(),

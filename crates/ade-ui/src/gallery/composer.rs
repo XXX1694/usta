@@ -150,6 +150,7 @@ pub fn goal(cx: &App) -> AnyElement {
         [
             Button::new(gallery_id("goal-status", name))
                 .ghost()
+                .icon(IconName::Info)
                 .label("Status"),
             Button::new(gallery_id("goal-stop", name))
                 .outline()
@@ -163,6 +164,12 @@ pub fn goal(cx: &App) -> AnyElement {
         .child(div().px(space::S1).type_body().child(GOAL_SAMPLE))
         .child(
             h_flex()
+                .gap(space::S1)
+                .child(
+                    Button::new(gallery_id("goal", "plus-written"))
+                        .ghost()
+                        .icon(IconName::Plus),
+                )
                 .child(div().flex_1())
                 .child(lit_primary(start_goal(), true, cx)),
         );

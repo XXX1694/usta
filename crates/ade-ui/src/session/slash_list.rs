@@ -37,7 +37,14 @@ impl SessionView {
         }
         let at = self.slash_pick.min(count - 1) as isize;
         self.slash_pick = (at + step).rem_euclid(count as isize) as usize;
+        self.slash_chosen = true;
         cx.notify();
+    }
+
+    pub(super) fn slash_enter_takes(&self, cx: &Context<Self>) -> bool {
+        let written = self.composer.read(cx).value();
+        self.slash_open(cx)
+            && (self.slash_chosen || slash::slash_query(&written).is_some_and(slash::named))
     }
 
     pub(super) fn slash_close(&mut self, cx: &mut Context<Self>) {
@@ -54,6 +61,7 @@ impl SessionView {
 
     pub(super) fn take_pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         self.slash_pick = 0;
+        self.slash_chosen = false;
         self.slash_closed = None;
         self.composer
             .update(cx, |composer, cx| composer.set_value("", window, cx));

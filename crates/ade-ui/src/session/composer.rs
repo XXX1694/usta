@@ -147,7 +147,7 @@ pub(super) fn composer(
             }
         }))
         .capture_action(cx.listener(|view, enter: &Enter, window, cx| {
-            if !enter.shift && view.slash_open(cx) {
+            if !enter.shift && view.slash_enter_takes(cx) {
                 view.slash_accept(window, cx);
                 cx.stop_propagation();
             }

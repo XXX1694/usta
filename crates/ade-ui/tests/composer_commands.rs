@@ -133,6 +133,34 @@ fn a_slash_opens_the_command_list_and_enter_runs_the_chosen_command(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn enter_sends_a_command_that_only_shares_a_word_with_the_list_as_written(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("/context", cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::slash_row("/compact")).is_some());
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the command to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("/context")
+    });
+    assert!(!agent_screen(&shell, id, cx).contains("/compact"));
+}
+
+#[gpui_kit::test]
 fn the_command_buttons_wait_while_a_card_is_open(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     let (shell, cx) = open(cx, None);

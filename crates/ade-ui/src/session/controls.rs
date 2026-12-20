@@ -109,14 +109,10 @@ impl Controls<'_> {
         let button = Button::new(ids::COMPOSER_MODE)
             .ghost()
             .icon(IconName::ShieldCheck)
+            .label(current.label())
             .dropdown_caret(self.room > Room::Tight)
             .idle(cx, locked)
             .tooltip(MODE_HINT);
-        let button = if self.room > Room::Tight {
-            button.label(current.label())
-        } else {
-            button
-        };
         button
             .dropdown_menu(move |menu, _, _| {
                 modes.iter().fold(menu, |menu, mode| {

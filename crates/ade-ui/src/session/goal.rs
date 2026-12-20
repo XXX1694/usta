@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+const CONVERSATION_CLEARS: [&str; 3] = ["/clear", "/reset", "/new"];
 const CLEAR_WORDS: [&str; 6] = ["clear", "stop", "off", "reset", "none", "cancel"];
 pub const LIMIT: usize = 4_000;
 
@@ -12,7 +13,11 @@ pub enum GoalSignal {
 
 pub fn signal(sent: &str) -> Option<GoalSignal> {
     let sent = sent.trim();
-    if sent == "/clear" {
+    if sent
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| CONVERSATION_CLEARS.contains(&word))
+    {
         return Some(GoalSignal::Clear);
     }
     let rest = sent.strip_prefix("/goal")?;
@@ -66,6 +71,11 @@ mod tests {
             assert_eq!(signal(&format!("/goal {word}")), Some(GoalSignal::Clear));
         }
         assert_eq!(signal("/clear"), Some(GoalSignal::Clear));
+        for cleared in ["/reset", "/new", "/clear before-refactor"] {
+            assert_eq!(signal(cleared), Some(GoalSignal::Clear));
+        }
+        assert_eq!(signal("/clearly"), None);
+        assert_eq!(signal("/newsletter"), None);
         assert_eq!(signal("/goal"), Some(GoalSignal::Status));
         assert_eq!(signal(" /goal \n"), Some(GoalSignal::Status));
         assert_eq!(signal("/goals"), None);

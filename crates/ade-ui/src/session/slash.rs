@@ -158,21 +158,27 @@ impl Pick {
     }
 }
 
+fn every() -> impl Iterator<Item = Pick> {
+    [Pick::Goal, Pick::Effort]
+        .into_iter()
+        .chain(COMMANDS.into_iter().map(Pick::Run))
+        .chain([Pick::Clear])
+}
+
+pub fn named(query: &str) -> bool {
+    let query = query.trim().trim_start_matches('/').to_lowercase();
+    every().any(|pick| pick.command().text[1..].starts_with(&query))
+}
+
 pub fn picks(query: &str) -> Vec<Pick> {
     let query = query.trim().trim_start_matches('/').to_lowercase();
-    let all = || {
-        [Pick::Goal, Pick::Effort]
-            .into_iter()
-            .chain(COMMANDS.into_iter().map(Pick::Run))
-            .chain([Pick::Clear])
-    };
-    let named: Vec<Pick> = all()
+    let named: Vec<Pick> = every()
         .filter(|pick| pick.command().text[1..].starts_with(&query))
         .collect();
     if !named.is_empty() {
         return named;
     }
-    all()
+    every()
         .filter(|pick| {
             pick.command()
                 .label
@@ -240,6 +246,9 @@ mod tests {
         assert_eq!(picks("/go"), vec![Pick::Goal]);
         assert_eq!(picks("/conv"), vec![Pick::Clear]);
         assert!(picks("/zzz").is_empty());
+        assert!(named("/rev"));
+        assert!(!named("/context"));
+        assert_eq!(picks("/context"), vec![Pick::Run(COMMANDS[0])]);
     }
 
     #[test]
