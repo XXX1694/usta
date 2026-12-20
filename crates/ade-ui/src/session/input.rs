@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use ade_core::AgentKind;
-use gpui_kit::{Context, PathPromptOptions, Window};
+use gpui_kit::{Context, ExternalPaths, PathPromptOptions, Window};
 
 use super::SessionView;
 use crate::status::agent_name;
@@ -54,12 +54,25 @@ impl SessionView {
         }
     }
 
-    pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let root = self
-            .cockpit
+    fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
+        self.cockpit
             .read(cx)
             .selected_session()
-            .map(|session| session.project_root.clone());
+            .map(|session| session.project_root.clone())
+    }
+
+    pub(super) fn drop_files(
+        &mut self,
+        dropped: &ExternalPaths,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let root = self.project_root(cx);
+        self.mention(dropped.paths(), root.as_deref(), window, cx);
+    }
+
+    pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let root = self.project_root(cx);
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,

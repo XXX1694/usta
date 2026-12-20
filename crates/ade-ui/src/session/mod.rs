@@ -21,8 +21,8 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FollowMode, ListAlignment, ListState, Subscription,
-    TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
+    Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
@@ -318,6 +318,9 @@ impl Render for SessionView {
         let since = self.working_since(&session, cx);
         v_flex()
             .size_full()
+            .on_drop(cx.listener(|view, dropped: &ExternalPaths, window, cx| {
+                view.drop_files(dropped, window, cx);
+            }))
             .child(self.header(&session, project.as_deref(), cx))
             .children(tasks::checklist(&session, self.tasks_open, cx).map(items::column))
             .child(if self.list.item_count() == 0 {
