@@ -30,6 +30,7 @@ pub mod size {
     pub const NUMBER: Pixels = px(40.);
     pub const STRIPE: Pixels = px(2.);
     pub const LOGO: Pixels = px(28.);
+    pub const TILE_SM: Pixels = px(24.);
     pub const TILE: Pixels = px(40.);
 }
 

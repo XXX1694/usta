@@ -1,7 +1,9 @@
 use std::rc::Rc;
 
 use gpui_kit::App;
-use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
+use gpui_kit::component::{TITLE_BAR_HEIGHT, Theme, ThemeConfig, ThemeMode};
+
+use crate::tokens::{size, space};
 
 pub const UI_FONT: &str = "Manrope";
 pub const MONO_FONT: &str = "JetBrains Mono";
@@ -18,7 +20,10 @@ macro_rules! palette {
 pub fn apply(cx: &mut App, bundled_fonts: bool) {
     Theme::change(ThemeMode::Dark, None, cx);
     let config = Rc::new(usta_dark(bundled_fonts));
-    Theme::update(cx, |theme| theme.apply_config(&config));
+    Theme::update(cx, |theme| {
+        theme.apply_config(&config);
+        theme.notification.margins.top = TITLE_BAR_HEIGHT + size::BAR + space::S2;
+    });
 }
 
 fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
@@ -138,6 +143,7 @@ pub mod layout {
 }
 
 pub mod ansi {
+    pub const BLACK: u32 = 0x222226;
     pub const NORMAL: [u32; 6] = [0xe5636b, 0x46c08a, 0xe2a646, 0x5b9cf5, 0xb58ae6, 0x4fb8c9];
     pub const BRIGHT: [u32; 6] = [0xf08a90, 0x7ad4ab, 0xedc27a, 0x8bbaf8, 0xcdaef0, 0x84d0dc];
 }

@@ -111,9 +111,9 @@ impl Sidebar {
             IconName::ChevronDown
         };
         let mark = match key {
-            GroupKey::Pinned => glyph(IconName::Pin, size::ICON_SM, false, cx).into_any_element(),
+            GroupKey::Pinned => glyph(IconName::Pin, size::ICON, false, cx).into_any_element(),
             GroupKey::Working => {
-                embers(size::ICON_SM, cx.theme().muted_foreground, None, 0).into_any_element()
+                embers(size::ICON, cx.theme().muted_foreground, None, 0).into_any_element()
             }
             GroupKey::Project(project) => {
                 let state = self.cockpit.read(cx).state();
@@ -122,7 +122,7 @@ impl Sidebar {
                     .and_then(|project| project.stack.as_deref());
                 stack_mark(stack, size::ICON, cx)
             }
-            GroupKey::Other => glyph(IconName::Folder, size::ICON_SM, false, cx).into_any_element(),
+            GroupKey::Other => glyph(IconName::Folder, size::ICON, false, cx).into_any_element(),
         };
         let title = h_flex()
             .id(ids::sidebar_group(key))

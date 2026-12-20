@@ -9,7 +9,7 @@ pub fn palette(cx: &App) -> Palette {
     let foreground = rgb(theme.foreground);
     let quiet = rgb(theme.muted_foreground);
     let mut colors = [foreground; 16];
-    colors[0] = rgb(theme.secondary_active);
+    colors[0] = Rgb::hex(ansi::BLACK);
     colors[7] = between(foreground, quiet);
     colors[8] = quiet;
     for (index, (normal, bright)) in ansi::NORMAL.into_iter().zip(ansi::BRIGHT).enumerate() {

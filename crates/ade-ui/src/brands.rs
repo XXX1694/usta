@@ -1,9 +1,10 @@
 use std::sync::{Arc, LazyLock};
 
-use gpui_kit::component::{ActiveTheme, Icon};
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Image, ImageFormat, Pixels, div, img};
 
+use crate::fill;
 use crate::marks::stack_icon;
 use crate::tokens::{radius, size};
 use crate::widgets::glyph;
@@ -40,6 +41,8 @@ const VITE: &[u8] = include_bytes!("../assets/brands/vite.svg");
 const NESTJS: &[u8] = include_bytes!("../assets/brands/nestjs.svg");
 const EXPRESS: &[u8] = include_bytes!("../assets/brands/express.svg");
 const FASTIFY: &[u8] = include_bytes!("../assets/brands/fastify.svg");
+const HONO: &[u8] = include_bytes!("../assets/brands/hono.svg");
+const KOA: &[u8] = include_bytes!("../assets/brands/koa.svg");
 const NODE: &[u8] = include_bytes!("../assets/brands/node.svg");
 const RUST: &[u8] = include_bytes!("../assets/brands/rust.svg");
 const GO: &[u8] = include_bytes!("../assets/brands/go.svg");
@@ -66,8 +69,9 @@ const PYTHON_MONO: &[u8] = include_bytes!("../assets/brands/mono/python.svg");
 const RUBY_MONO: &[u8] = include_bytes!("../assets/brands/mono/ruby.svg");
 const PHP_MONO: &[u8] = include_bytes!("../assets/brands/mono/php.svg");
 const MAVEN_MONO: &[u8] = include_bytes!("../assets/brands/mono/maven.svg");
+const GO_MONO: &[u8] = include_bytes!("../assets/brands/mono/go.svg");
 
-const ART: [Art; 29] = [
+const ART: [Art; 31] = [
     art("Flutter", FLUTTER, FLUTTER_MONO),
     art("Dart", DART, DART_MONO),
     art("Xcode", XCODE, XCODE_MONO),
@@ -89,9 +93,11 @@ const ART: [Art; 29] = [
     art("NestJS", NESTJS, NESTJS),
     art("Express", EXPRESS, EXPRESS),
     art("Fastify", FASTIFY, FASTIFY_MONO),
+    art("Hono", HONO, HONO),
+    art("Koa", KOA, KOA),
     art("Node", NODE, NODE_MONO),
     art("Rust", RUST, RUST),
-    art("Go", GO, GO),
+    art("Go", GO, GO_MONO),
     art("Python", PYTHON, PYTHON_MONO),
     art("Django", DJANGO, DJANGO),
     art("Ruby", RUBY, RUBY_MONO),
@@ -120,6 +126,7 @@ const WEB: [&str; 9] = [
     "React",
 ];
 const SERVER: [&str; 6] = ["NestJS", "Express", "Fastify", "Hono", "Koa", "Django"];
+const APP_ICON: [&str; 4] = ["Swift", "SwiftUI", "Xcode", "Go"];
 
 static IMAGES: LazyLock<Vec<Arc<Image>>> = LazyLock::new(|| {
     ART.iter()
@@ -163,19 +170,28 @@ pub fn stack_mark(stack: Option<&str>, size: Pixels, cx: &App) -> AnyElement {
 }
 
 pub fn stack_tile(stack: Option<&str>, tile: Pixels, mark: Pixels, cx: &App) -> Div {
-    div()
+    let slot = div()
         .flex_none()
         .size(tile)
         .flex()
         .items_center()
-        .justify_center()
-        .rounded(if tile > size::ROW_SM {
-            radius::LG
-        } else {
-            radius::MD
-        })
-        .bg(cx.theme().accent)
-        .child(stack_mark(stack, mark, cx))
+        .justify_center();
+    if draws_its_own_tile(stack) {
+        return slot.child(stack_mark(stack, tile, cx));
+    }
+    slot.rounded(if tile > size::TILE_SM {
+        radius::LG
+    } else {
+        radius::MD
+    })
+    .bg(fill::hover(cx))
+    .child(stack_mark(stack, mark, cx))
+}
+
+fn draws_its_own_tile(stack: Option<&str>) -> bool {
+    lead(stack)
+        .and_then(|index| ART.get(index))
+        .is_some_and(|art| APP_ICON.contains(&art.label))
 }
 
 pub fn command_icon(stack: Option<&str>) -> Icon {
@@ -229,10 +245,9 @@ mod tests {
     }
 
     #[test]
-    fn every_detected_stack_but_hono_and_koa_has_a_logo() {
+    fn every_detected_stack_has_a_logo() {
         for label in DETECTED {
-            let expected = !["Hono", "Koa"].contains(&label);
-            assert_eq!(shown(label).is_some(), expected, "{label}");
+            assert_eq!(shown(label), Some(label));
         }
     }
 
@@ -241,9 +256,23 @@ mod tests {
         assert_eq!(shown("Go + Flutter"), Some("Flutter"));
         assert_eq!(shown("Rust + NestJS + React"), Some("React"));
         assert_eq!(shown("Python + Django"), Some("Django"));
-        assert_eq!(shown("Hono + Node"), Some("Node"));
-        assert_eq!(shown("Hono"), None);
+        assert_eq!(shown("Hono + Node"), Some("Hono"));
         assert_eq!(lead(None), None);
+        assert_eq!(lead(Some("Elixir")), None);
+    }
+
+    #[test]
+    fn two_parts_of_one_kind_keep_the_order_of_the_stack() {
+        assert_eq!(shown("Vue + React"), Some("Vue"));
+        assert_eq!(shown("React + Vue"), Some("React"));
+    }
+
+    #[test]
+    fn app_icon_marks_skip_the_tile() {
+        assert!(draws_its_own_tile(Some("SwiftUI")));
+        assert!(draws_its_own_tile(Some("Go + Python")));
+        assert!(!draws_its_own_tile(Some("Flutter + Go")));
+        assert!(!draws_its_own_tile(None));
     }
 
     #[test]

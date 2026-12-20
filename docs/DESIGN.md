@@ -78,14 +78,14 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 
 ## Motion
 
-`motion::FAST` 120 ms for hover fills on navigation rows and cards (through `motion::hover_fill`, so one list never mixes two speeds). Dense rows inside a panel (feed steps, diff lines, terminal tabs, question options) change fill at once, as the kit's buttons do, and always with `fill::hover`. `BASE` 180 ms for rows that arrive and groups that open, one shared 40 ms clock (`STEP`) for everything that repeats, `EMBERS` and `SHIMMER` 2.4 s, `VERB` 3.2 s. Reduce motion leaves only state changes.
+`motion::FAST` 120 ms for hover fills on navigation rows and cards (through `motion::hover_fill`, so one list never mixes two speeds). Dense rows in the feed and the side panel (feed steps, question options, diff lines, terminal tabs) change fill at once, as the kit's buttons do, and always with `fill::hover`. `BASE` 180 ms for rows that arrive and groups that open, one shared 40 ms clock (`STEP`) for everything that repeats, `EMBERS` and `SHIMMER` 2.4 s, `VERB` 3.2 s. Reduce motion leaves only state changes.
 
 ## Icons
 
 - Lucide from the kit, outline: `row_icon` 16 in rows, `inline_icon` 14 inside text; quiet by default, full contrast on hover or selection.
 - Each kind of action has its own glyph (`marks::tool_icon`).
 - The agent is the embers mark: `widgets::agent_mark` in lists and headers, `embers::resting_icon()` where only an `Icon` fits (the palette). A Shell session shows `SHELL_ICON`. Never `Sparkle` or `Sparkles`.
-- A project shows its stack as the brand's own colour logo, the one exception to "one outline icon set": `brands::stack_mark` 16 px without a tile in the sidebar, `brands::stack_tile` 24 px on Home and 40 px with a 28 px logo in the project header, `brands::command_icon` as a single-colour silhouette in the palette (a `CommandItem` takes only a mono `Icon`). The files come from devicon under MIT (`assets/brands/NOTICE.md`); logos that vanish on the dark canvas are recoloured there. A composite stack shows its client first, then the web framework, the server framework, the language. Hono, Koa and a project without a stack keep the Lucide stand-in from `marks::stack_icon`.
+- A project shows its stack as the brand's own colour logo, the one exception to "one outline icon set": `brands::stack_mark` 16 px without a tile in the sidebar, `brands::stack_tile` on a `TILE_SM` 24 px tile on Home and a `TILE` 40 px tile with a `LOGO` 28 px logo in the project header, `brands::command_icon` as a single-colour silhouette in the palette (a `CommandItem` takes only a mono `Icon`). Marks shaped like an app icon (Swift, Xcode, the Go plate) fill the tile themselves, so there is never a tile inside a tile. Every file is trimmed to its mark, so a logo fills the slot by its larger side; wide wordmarks stay short. The files come from devicon (MIT) and simple-icons (CC0) (`assets/brands/NOTICE.md`); logos that vanish on the dark canvas are recoloured there. A composite stack shows its client first, then the web framework, the server framework, the language; two parts of one kind keep the order of the stack. A project without a stack keeps the outline folder.
 
 ## Components
 
@@ -99,6 +99,7 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word |
 | Added and removed lines | `diff_stat`, coloured in headers, quiet in lists |
 | Code | `code::code_block`: surface, hairline, `LG` |
+| A notification | the kit's `Notification`, top right under the session header (`theme.rs` sets the margin), so it never covers the header's buttons |
 | A dialog | `window.open_dialog` / `open_alert_dialog` with `.rounded(radius::XL)`; the title names the decision, the button names the result |
 | Nothing to show | one quiet sentence and one `outline` button |
 | The git actions of a session | Merge (outline) · Open PR (outline) · Commit (primary), at the right edge, the same in every place |
@@ -122,4 +123,5 @@ From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), no
 - card paddings differ between Home rows, question cards and task cards;
 - sidebar titles truncate at different widths depending on the meta beside them;
 - tight fits: a 26 px button in a 28 px group header, the terminal "+" (26) next to 24 px chips, a small segmented tab bar next to medium buttons in a subbar;
-- `border_1` and `border(HAIRLINE)` both appear for the same 1 px line.
+- `border_1` and `border(HAIRLINE)` both appear for the same 1 px line;
+- the brands test keeps its own copy of the detector's labels, because `ade-project` keeps them private; a new label shows the folder until someone adds it.

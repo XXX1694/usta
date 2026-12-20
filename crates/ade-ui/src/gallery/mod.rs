@@ -63,7 +63,7 @@ const SECTIONS: [(&str, &str, Sample); 12] = [
     ),
     (
         "Stacks",
-        "The logo a project shows for its stack.",
+        "The logo a project shows for its stack, and its silhouette in the command palette.",
         components::stacks,
     ),
     (

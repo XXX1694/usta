@@ -158,7 +158,7 @@ pub(super) fn project_row(
         .group(ROW_GROUP)
         .child(stack_tile(
             project.stack.as_deref(),
-            size::ROW_SM,
+            size::TILE_SM,
             size::ICON,
             cx,
         ))

@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, Disableable, Selectable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
 
-use crate::brands::stack_mark;
+use crate::brands::{command_icon, stack_mark};
 use crate::fill;
 use crate::marks::tool_icon;
 use crate::tokens::{Type, radius, size, space, width};
@@ -218,10 +218,22 @@ pub fn stacks(cx: &App) -> AnyElement {
         .children(
             STACKS
                 .into_iter()
-                .map(|stack| named(stack, stack_mark(Some(stack), size::ICON, cx))),
+                .map(|stack| named(stack, both_marks(Some(stack), cx))),
         )
-        .child(named("No stack", stack_mark(None, size::ICON, cx)))
+        .child(named("No stack", both_marks(None, cx)))
         .into_any_element()
+}
+
+fn both_marks(stack: Option<&str>, cx: &App) -> Div {
+    h_flex()
+        .flex_none()
+        .gap(space::S1)
+        .child(stack_mark(stack, size::ICON, cx))
+        .child(
+            command_icon(stack)
+                .size(size::ICON)
+                .text_color(cx.theme().muted_foreground),
+        )
 }
 
 pub fn tools(cx: &App) -> AnyElement {
