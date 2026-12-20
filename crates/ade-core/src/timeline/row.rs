@@ -27,6 +27,7 @@ pub enum RowKind {
     Subagent,
     Device,
     Tool,
+    Work,
 }
 
 impl RowKind {
@@ -58,11 +59,8 @@ impl RowKind {
         }
     }
 
-    pub fn merges(self) -> bool {
-        matches!(
-            self,
-            RowKind::Read | RowKind::Edit | RowKind::Search | RowKind::Device | RowKind::Tool
-        )
+    pub fn joins(self, next: RowKind) -> bool {
+        self != RowKind::Subagent && next != RowKind::Subagent
     }
 }
 
@@ -89,7 +87,10 @@ impl ToolRow {
         }
     }
 
-    pub(super) fn push(&mut self, event: Arc<TraceEvent>) {
+    pub(super) fn push(&mut self, kind: RowKind, event: Arc<TraceEvent>) {
+        if kind != self.kind {
+            self.kind = RowKind::Work;
+        }
         self.events.push(event);
     }
 
@@ -109,6 +110,12 @@ impl ToolRow {
 
     pub fn events(&self) -> &[Arc<TraceEvent>] {
         &self.events
+    }
+
+    pub fn events_of(&self, kind: RowKind) -> impl Iterator<Item = &Arc<TraceEvent>> {
+        self.events
+            .iter()
+            .filter(move |event| RowKind::of(event) == Some(kind))
     }
 
     pub fn is_merged(&self) -> bool {
@@ -144,6 +151,9 @@ impl ToolRow {
     }
 
     fn merged_label(&self, events: &[Arc<TraceEvent>]) -> RowLabel {
+        if self.kind == RowKind::Work {
+            return work_label(events);
+        }
         let mut targets: Vec<&str> = events.iter().filter_map(|event| target_of(event)).collect();
         targets.sort_unstable();
         targets.dedup();
@@ -157,7 +167,7 @@ impl ToolRow {
             RowKind::Device => format!("{} device actions", events.len()),
             RowKind::Command | RowKind::Git => format!("Ran {} commands", events.len()),
             RowKind::Subagent => format!("{} subagents", events.len()),
-            RowKind::Tool => format!("{} tool calls", events.len()),
+            RowKind::Tool | RowKind::Work => format!("{} tool calls", events.len()),
         };
         let code = match (self.kind, targets.as_slice()) {
             (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
@@ -171,10 +181,80 @@ impl ToolRow {
     }
 }
 
+fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
+    let count = |kinds: &[RowKind]| {
+        events
+            .iter()
+            .filter(|event| RowKind::of(event).is_some_and(|kind| kinds.contains(&kind)))
+            .count()
+    };
+    let files = |kind: RowKind| {
+        let mut targets: Vec<&str> = events
+            .iter()
+            .filter(|event| RowKind::of(event) == Some(kind))
+            .map(|event| target_of(event).unwrap_or_default())
+            .collect();
+        targets.sort_unstable();
+        targets.dedup();
+        targets.len()
+    };
+    let parts: Vec<String> = [
+        (files(RowKind::Edit), "edited", "file", "files"),
+        (
+            count(&[RowKind::Command, RowKind::Git]),
+            "ran",
+            "command",
+            "commands",
+        ),
+        (files(RowKind::Read), "read", "file", "files"),
+        (count(&[RowKind::Search]), "ran", "search", "searches"),
+        (
+            count(&[RowKind::Device]),
+            "made",
+            "device action",
+            "device actions",
+        ),
+        (count(&[RowKind::Tool]), "used", "tool", "tools"),
+    ]
+    .into_iter()
+    .filter(|(number, ..)| *number > 0)
+    .map(|(number, verb, one, many)| {
+        let noun = if number == 1 { one } else { many };
+        format!("{verb} {number} {noun}")
+    })
+    .collect();
+    let note = events
+        .iter()
+        .rev()
+        .find(|event| event.is_running())
+        .and_then(|event| RowKind::of(event).map(|kind| event_label(kind, event)))
+        .map(|label| match label.code {
+            Some(code) => format!("{} {code}", label.text),
+            None => label.text,
+        });
+    RowLabel {
+        text: capitalized(&parts.join(", ")),
+        code: None,
+        note,
+    }
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
 pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
     let running = event.is_running();
     let target = target_of(event);
     match kind {
+        RowKind::Work => {
+            let own = RowKind::of(event).filter(|own| *own != RowKind::Work);
+            event_label(own.unwrap_or(RowKind::Tool), event)
+        }
         RowKind::Read => RowLabel {
             text: if running { "Reading" } else { "Read" }.to_owned(),
             code: target.map(|path| file_name(path).to_owned()),

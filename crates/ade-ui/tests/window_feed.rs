@@ -4,13 +4,17 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, EventBus, TraceKind, TracePayload};
+use ade_core::{AgentStatus, BusEvent, EventBus, TaskSession, TraceEvent, TraceKind, TracePayload};
 use ade_ui::cockpit::CenterView;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
-use support::{command, feed, frame, open, open_on, open_session, project, session, trace, world};
+use support::{feed, frame, open, open_on, open_session, project, session, trace, world};
+
+fn said(session: &TaskSession, text: &str) -> TraceEvent {
+    trace(session, TraceKind::Message, text).finished()
+}
 
 #[gpui_kit::test]
 fn events_published_on_the_bus_reach_the_window(cx: &mut TestAppContext) {
@@ -28,8 +32,8 @@ fn events_published_on_the_bus_reach_the_window(cx: &mut TestAppContext) {
         assert!(window.try_find(ids::TITLE_MISSED).is_none());
     });
 
-    bus.publish_trace(command(&running, "flutter analyze"));
-    bus.publish_trace(command(&running, "flutter test"));
+    bus.publish_trace(said(&running, "flutter analyze"));
+    bus.publish_trace(said(&running, "flutter test"));
     open_session(&shell, cx, running.id);
     shell.read_with(cx, |shell, cx| {
         assert_eq!(shell.session().read(cx).row_count(), 2);
@@ -48,7 +52,7 @@ fn a_window_that_falls_behind_says_how_much_it_missed(cx: &mut TestAppContext) {
     frame(cx);
 
     for index in 0..12 {
-        bus.publish_trace(command(&running, &format!("step {index}")));
+        bus.publish_trace(said(&running, &format!("step {index}")));
     }
     frame(cx);
 
@@ -114,7 +118,7 @@ fn a_trimmed_timeline_keeps_one_row_per_item(cx: &mut TestAppContext) {
         let events = (0..batch)
             .map(|_| {
                 step += 1;
-                BusEvent::Trace(Arc::new(command(&running, &format!("step {step}"))))
+                BusEvent::Trace(Arc::new(said(&running, &format!("step {step}"))))
             })
             .collect();
         feed(&shell, cx, events);

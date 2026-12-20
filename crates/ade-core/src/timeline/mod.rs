@@ -8,6 +8,8 @@ pub use row::{RowKind, RowLabel, ToolRow, event_label, file_name, target_of};
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
+const GROUP_LIMIT: usize = 50;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum TimelineItem {
     Prompt(Arc<TraceEvent>),
@@ -156,11 +158,11 @@ impl Timeline {
         let id = event.id;
         let item = TimelineItem::of(event)?;
         if let TimelineItem::Row(fresh) = &item
-            && fresh.kind().merges()
             && let Some(TimelineItem::Row(open)) = self.items.last_mut()
-            && open.kind() == fresh.kind()
+            && open.kind().joins(fresh.kind())
+            && open.events().len() < GROUP_LIMIT
         {
-            open.push(Arc::clone(&fresh.events()[0]));
+            open.push(fresh.kind(), Arc::clone(&fresh.events()[0]));
             let at = self.items.len() - 1;
             self.positions.insert(id, at);
             return Some(TimelineChange::Changed { at });
@@ -206,9 +208,16 @@ impl Timeline {
         })
     }
 
+    pub fn events_of(&self, kind: RowKind) -> impl Iterator<Item = &Arc<TraceEvent>> {
+        self.items.iter().flat_map(move |item| match item {
+            TimelineItem::Row(row) => row.events_of(kind).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        })
+    }
+
     pub fn file_changes(&self) -> Vec<FileChange> {
         let mut changes: Vec<FileChange> = Vec::new();
-        for event in self.rows(RowKind::Edit).flat_map(ToolRow::events) {
+        for event in self.events_of(RowKind::Edit) {
             let TracePayload::FileEdit {
                 path,
                 added,

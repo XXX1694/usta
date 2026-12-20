@@ -34,6 +34,16 @@ fn session(
     session
 }
 
+fn said(session: SessionId, text: &str) -> TraceEvent {
+    TraceEvent::new(
+        session,
+        Stage::Implementer,
+        "claude",
+        TraceKind::Message,
+        text,
+    )
+}
+
 fn command(session: SessionId, text: &str) -> TraceEvent {
     TraceEvent::new(
         session,
@@ -332,7 +342,7 @@ fn a_very_long_timeline_is_trimmed_from_the_top() {
     for index in 0..1_501 {
         let changes = apply(
             &mut state,
-            BusEvent::Trace(Arc::new(command(long.id, &format!("step {index}")))),
+            BusEvent::Trace(Arc::new(said(long.id, &format!("step {index}")))),
         );
         resets += changes
             .iter()

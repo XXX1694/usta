@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use ade_core::timeline::event_label;
 use ade_core::{
     GateStatus, PermissionDecision, QuestionAnswer, RowKind, SessionId, Stage, Timeline,
     TimelineChange, TimelineItem, ToolStatus, TraceEvent, TraceKind, TracePayload,
@@ -111,30 +112,36 @@ fn a_session_reads_as_prompt_text_and_one_line_rows() {
             TimelineItem::Prompt(_) => "prompt",
             TimelineItem::Text(_) => "text",
             TimelineItem::Row(row) => match row.kind() {
-                RowKind::Read => "read",
-                RowKind::Edit => "edit",
-                RowKind::Command => "command",
+                RowKind::Work => "work",
                 _ => "row",
             },
             _ => "other",
         })
         .collect();
-    assert_eq!(kinds, ["prompt", "text", "read", "edit", "command"]);
+    assert_eq!(kinds, ["prompt", "text", "work"]);
 
-    let read = row(&timeline.items()[2]).label();
+    let work = row(&timeline.items()[2]);
+    assert_eq!(
+        work.label().text,
+        "Edited 1 file, ran 1 command, read 1 file"
+    );
+    assert_eq!(work.diff_stat(), (86, 0));
+    assert!(work.failed());
+    let [read, edited, ran] = work.events() else {
+        panic!("expected three events");
+    };
+    let read = event_label(RowKind::Work, read);
     assert_eq!(
         (read.text.as_str(), read.code.as_deref()),
         ("Read", Some("SettingsPage.tsx"))
     );
-    let edited = row(&timeline.items()[3]);
-    assert_eq!(edited.label().text, "Edited");
-    assert_eq!(edited.label().code.as_deref(), Some("SettingsDialog.tsx"));
-    assert_eq!(edited.diff_stat(), (86, 0));
-    let ran = row(&timeline.items()[4]);
-    assert_eq!(ran.label().text, "Ran");
-    assert_eq!(ran.label().code.as_deref(), Some("bun test settings"));
-    assert_eq!(ran.label().note.as_deref(), Some("14 passed · 1 failed"));
-    assert!(ran.failed());
+    let edited = event_label(RowKind::Work, edited);
+    assert_eq!(edited.text, "Edited");
+    assert_eq!(edited.code.as_deref(), Some("SettingsDialog.tsx"));
+    let ran = event_label(RowKind::Work, ran);
+    assert_eq!(ran.text, "Ran");
+    assert_eq!(ran.code.as_deref(), Some("bun test settings"));
+    assert_eq!(ran.note.as_deref(), Some("14 passed · 1 failed"));
     assert!(timeline.items()[0].is_prompt());
 }
 
@@ -176,23 +183,79 @@ fn consecutive_similar_actions_merge_into_one_row() {
     push(&mut timeline, tool(session, "Glob", "lib/**/*.dart"));
     push(&mut timeline, tool(session, "Read", "pubspec.yaml"));
 
-    assert_eq!(timeline.len(), 4);
-    let reads = row(&timeline.items()[0]);
-    assert_eq!(reads.label().text, "Read 3 files");
-    assert_eq!(reads.events().len(), 3);
-    assert!(reads.is_merged());
-    let edits = row(&timeline.items()[1]);
-    assert_eq!(edits.label().text, "Edited 2 files");
-    assert_eq!(edits.diff_stat(), (22, 5));
-    assert_eq!(row(&timeline.items()[2]).label().text, "Ran 2 searches");
+    assert_eq!(timeline.len(), 1);
+    let work = row(&timeline.items()[0]);
+    assert_eq!(work.kind(), RowKind::Work);
+    assert_eq!(work.events().len(), 9);
     assert_eq!(
-        row(&timeline.items()[3]).label().code.as_deref(),
+        work.label().text,
+        "Edited 2 files, read 4 files, ran 2 searches"
+    );
+    assert_eq!(work.diff_stat(), (22, 5));
+    assert_eq!(timeline.events_of(RowKind::Read).count(), 4);
+}
+
+#[test]
+fn a_message_from_the_agent_closes_the_group_and_one_kind_keeps_its_own_label() {
+    let session = SessionId::new();
+    let mut timeline = Timeline::default();
+    push(&mut timeline, tool(session, "Read", "lib/a.dart"));
+    push(&mut timeline, tool(session, "Read", "lib/b.dart"));
+    push(&mut timeline, tool(session, "Read", "lib/c.dart"));
+    push(
+        &mut timeline,
+        event(session, TraceKind::Message, "The bloc owns the state."),
+    );
+    assert_eq!(
+        push(&mut timeline, tool(session, "Read", "pubspec.yaml")),
+        Some(TimelineChange::Added { at: 2 })
+    );
+
+    assert_eq!(timeline.len(), 3);
+    let reads = row(&timeline.items()[0]);
+    assert_eq!(reads.kind(), RowKind::Read);
+    assert_eq!(reads.label().text, "Read 3 files");
+    assert!(reads.is_merged());
+    assert_eq!(
+        row(&timeline.items()[2]).label().code.as_deref(),
         Some("pubspec.yaml")
     );
 }
 
 #[test]
-fn commands_stay_separate_and_git_gets_its_own_kind() {
+fn a_long_run_without_messages_is_cut_into_groups_of_fifty() {
+    let session = SessionId::new();
+    let mut timeline = Timeline::default();
+    for index in 0..120 {
+        push(
+            &mut timeline,
+            command(session, &format!("step {index}"), Some(0), "ok"),
+        );
+    }
+
+    let sizes: Vec<usize> = timeline
+        .items()
+        .iter()
+        .map(|item| row(item).events().len())
+        .collect();
+    assert_eq!(sizes, [50, 50, 20]);
+}
+
+#[test]
+fn a_running_step_inside_a_group_is_named_in_its_note() {
+    let session = SessionId::new();
+    let mut timeline = Timeline::default();
+    push(&mut timeline, tool(session, "Read", "Cargo.toml"));
+    push(&mut timeline, command(session, "cargo test", None, ""));
+
+    let work = row(&timeline.items()[0]);
+    assert!(work.is_running());
+    assert_eq!(work.label().text, "Ran 1 command, read 1 file");
+    assert_eq!(work.label().note.as_deref(), Some("Running cargo test"));
+}
+
+#[test]
+fn commands_join_one_row_and_subagents_stay_apart() {
     let session = SessionId::new();
     let mut timeline = Timeline::default();
     push(
@@ -221,22 +284,18 @@ fn commands_stay_separate_and_git_gets_its_own_kind() {
         .iter()
         .map(|item| row(item).kind())
         .collect();
+    assert_eq!(kinds, [RowKind::Work, RowKind::Subagent, RowKind::Subagent]);
+    let work = row(&timeline.items()[0]);
+    assert_eq!(work.label().text, "Ran 3 commands");
+    assert_eq!(work.events_of(RowKind::Git).count(), 1);
     assert_eq!(
-        kinds,
-        [
-            RowKind::Command,
-            RowKind::Command,
-            RowKind::Git,
-            RowKind::Subagent,
-            RowKind::Subagent
-        ]
-    );
-    assert_eq!(
-        row(&timeline.items()[0]).label().note.as_deref(),
+        event_label(RowKind::Work, &work.events()[0])
+            .note
+            .as_deref(),
         Some("No issues found!")
     );
-    assert_eq!(row(&timeline.items()[2]).label().note, None);
-    assert_eq!(row(&timeline.items()[3]).label().text, "Reviewer started");
+    assert_eq!(event_label(RowKind::Work, &work.events()[2]).note, None);
+    assert_eq!(row(&timeline.items()[1]).label().text, "Reviewer started");
 }
 
 #[test]
@@ -368,9 +427,17 @@ fn old_items_can_be_dropped_without_losing_later_updates() {
     for index in 0..10 {
         push(
             &mut timeline,
+            event(session, TraceKind::Message, &format!("Step {index} next")),
+        );
+        push(
+            &mut timeline,
             command(session, &format!("step {index}"), Some(0), "ok"),
         );
     }
+    push(
+        &mut timeline,
+        event(session, TraceKind::Message, "Now the tests"),
+    );
     let running = command(session, "cargo test", None, "");
     push(&mut timeline, running.clone());
 
@@ -378,15 +445,15 @@ fn old_items_can_be_dropped_without_losing_later_updates() {
     assert!(!timeline.keep_last(4));
     assert_eq!(timeline.len(), 4);
     assert_eq!(
-        row(&timeline.items()[0]).label().code.as_deref(),
-        Some("step 7")
+        row(&timeline.items()[1]).label().code.as_deref(),
+        Some("step 9")
     );
     assert_eq!(
         push(&mut timeline, running.finished()),
         Some(TimelineChange::Changed { at: 3 })
     );
     assert_eq!(
-        push(&mut timeline, command(session, "cargo fmt", Some(0), "")),
+        push(&mut timeline, event(session, TraceKind::Message, "Done")),
         Some(TimelineChange::Added { at: 4 })
     );
 }
