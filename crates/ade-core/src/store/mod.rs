@@ -13,10 +13,21 @@ use rusqlite::Connection;
 
 use crate::bus::BusEvent;
 use crate::error::StoreError;
+use crate::project::Project;
 
 #[derive(Debug)]
 pub struct Store {
     connection: Mutex<Connection>,
+}
+
+fn keep_project(connection: &Connection, project: &Project) -> Result<(), StoreError> {
+    match project::upsert(connection, project) {
+        Err(StoreError::RootTaken { root, owner }) => {
+            tracing::warn!(%root, %owner, project = %project.id, "project not stored: its folder belongs to another project");
+            Ok(())
+        }
+        other => other,
+    }
 }
 
 impl Store {
@@ -41,7 +52,7 @@ impl Store {
                 BusEvent::Trace(event) => trace::upsert(&transaction, event)?,
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
                 BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
-                BusEvent::Project(project) => project::upsert(&transaction, project)?,
+                BusEvent::Project(project) => keep_project(&transaction, project)?,
                 BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
                 BusEvent::Reply(_) => {}
