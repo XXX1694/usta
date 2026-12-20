@@ -1,0 +1,307 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, BusEvent, PermissionMode, Prefs, SessionId};
+use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
+use ade_ui::prefs::{self, Loaded};
+use ade_ui::{Shell, command_palette, ids, shortcuts};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::prelude::*;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, Focusable as _, TestAppContext, VisualTestContext};
+use support::{cockpit, feed, frame, open, project, session, wait_until, world};
+use tempfile::TempDir;
+
+fn with_keys(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Cockpit> {
+    let shell = shell.clone();
+    cx.update(|window, cx| {
+        shortcuts::bind_keys(cx);
+        shortcuts::bind(&shell, window, cx);
+    });
+    cockpit(&shell, cx)
+}
+
+fn press(cx: &mut VisualTestContext, keys: &str) {
+    cx.update(|window, cx| window.press(keys, cx));
+    frame(cx);
+}
+
+fn shown(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> (CenterView, Option<SessionId>) {
+    cockpit.read_with(cx, |cockpit, _| (cockpit.view(), cockpit.shown_session()))
+}
+
+#[gpui_kit::test]
+fn the_palette_goes_to_a_session_by_its_name(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, _, ready, events) = world();
+    feed(&shell, cx, events);
+    let cockpit = with_keys(&shell, cx);
+
+    press(cx, "cmd-k");
+    cx.update(|window, cx| {
+        assert!(window.has_active_dialog(cx));
+        assert!(window.try_find(ids::PALETTE).is_some());
+        window.input("currency", cx);
+    });
+    frame(cx);
+    press(cx, "enter");
+
+    assert_eq!(shown(&cockpit, cx), (CenterView::Session, Some(ready.id)));
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn the_palette_runs_a_command_and_escape_leaves_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, _, _, events) = world();
+    feed(&shell, cx, events);
+    let cockpit = with_keys(&shell, cx);
+
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input("settings", cx));
+    frame(cx);
+    press(cx, "enter");
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+
+    press(cx, "cmd-k");
+    press(cx, "cmd-k");
+    cx.update(|window, cx| assert!(window.has_active_dialog(cx)));
+    press(cx, "escape");
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+}
+
+#[gpui_kit::test]
+fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+    let empty: Vec<&str> = cockpit.read_with(cx, |cockpit, _| {
+        command_palette::sections(cockpit)
+            .iter()
+            .map(|section| section.title)
+            .collect()
+    });
+    assert_eq!(empty, ["Commands"]);
+
+    let (_, running, ready, events) = world();
+    feed(&shell, cx, events);
+    cockpit.read_with(cx, |cockpit, _| {
+        let sections = command_palette::sections(cockpit);
+        let titles: Vec<&str> = sections.iter().map(|section| section.title).collect();
+        assert_eq!(titles, ["Sessions", "Projects", "Commands"]);
+        let sessions: Vec<&str> = sections[0].rows.iter().map(|row| &*row.label).collect();
+        assert_eq!(sessions, [&*running.title, &*ready.title]);
+        assert_eq!(sections[0].rows[0].keywords, ["harbor_app"]);
+        assert_eq!(&*sections[1].rows[0].label, "harbor_app project");
+        assert_eq!(sections[2].rows.len(), shortcuts::commands().len());
+    });
+}
+
+#[gpui_kit::test]
+fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let ledger = project("ledger_web");
+    let idle = session(&harbor, "Tidy the theme", AgentStatus::Idle);
+    let working = session(&ledger, "Export to CSV", AgentStatus::Working);
+    let asking = session(&ledger, "Rename the invoice", AgentStatus::NeedsYou);
+    let failed = session(&harbor, "Fix the login", AgentStatus::GateFailed);
+    let mut events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Project(Arc::new(ledger)),
+    ];
+    events.extend(
+        [&idle, &working, &asking, &failed]
+            .map(|session| BusEvent::Session(Arc::new(session.clone()))),
+    );
+    feed(&shell, cx, events);
+    let cockpit = with_keys(&shell, cx);
+    let listed = cockpit.read_with(cx, |cockpit, _| cockpit.listed_sessions());
+    assert_eq!(listed.len(), 4);
+    assert_eq!(listed[0], working.id, "working sessions lead the sidebar");
+
+    press(cx, "ctrl-tab");
+    assert_eq!(shown(&cockpit, cx), (CenterView::Session, Some(listed[0])));
+    press(cx, "ctrl-tab");
+    assert_eq!(shown(&cockpit, cx).1, Some(listed[1]));
+    press(cx, "ctrl-shift-tab");
+    press(cx, "ctrl-shift-tab");
+    assert_eq!(
+        shown(&cockpit, cx).1,
+        Some(listed[3]),
+        "stepping wraps around"
+    );
+    press(cx, "ctrl-tab");
+    assert_eq!(shown(&cockpit, cx).1, Some(listed[0]));
+
+    let waiting: Vec<SessionId> = listed
+        .iter()
+        .copied()
+        .filter(|id| *id == asking.id || *id == failed.id)
+        .collect();
+    press(cx, "cmd-shift-a");
+    assert_eq!(shown(&cockpit, cx).1, Some(waiting[0]));
+    press(cx, "cmd-shift-a");
+    assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
+    press(cx, "cmd-shift-a");
+    assert_eq!(
+        shown(&cockpit, cx).1,
+        Some(waiting[0]),
+        "and wraps around too"
+    );
+
+    press(cx, "cmd-shift-h");
+    assert_eq!(shown(&cockpit, cx), (CenterView::Home, None));
+    press(cx, "ctrl-shift-tab");
+    assert_eq!(shown(&cockpit, cx).1, Some(listed[3]));
+}
+
+#[gpui_kit::test]
+fn keys_reach_the_panel_the_composer_and_the_settings(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    let cockpit = with_keys(&shell, cx);
+    support::open_session(&shell, cx, running.id);
+    let panel = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, _| {
+            (cockpit.panel_tab(), cockpit.panel_collapsed())
+        })
+    };
+
+    press(cx, "cmd-shift-v");
+    assert_eq!(panel(cx), (PanelTab::Preview, false));
+    press(cx, "cmd-j");
+    assert_eq!(panel(cx), (PanelTab::Preview, true));
+    press(cx, "cmd-shift-g");
+    assert_eq!(panel(cx), (PanelTab::Changes, false));
+
+    let composer = shell.read_with(cx, |shell, cx| shell.session().read(cx).composer().clone());
+    let focused = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| composer.focus_handle(cx).is_focused(window))
+    };
+    assert!(!focused(cx));
+    press(cx, "cmd-l");
+    assert!(focused(cx));
+    cx.update(|window, cx| window.input("ship it", cx));
+    frame(cx);
+    assert_eq!(
+        composer.read_with(cx, |composer, _| composer.value()),
+        "ship it"
+    );
+
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input("write to", cx));
+    frame(cx);
+    press(cx, "enter");
+    assert!(focused(cx), "the composer has the focus after the palette");
+
+    press(cx, "cmd-,");
+    assert_eq!(shown(&cockpit, cx), (CenterView::Settings, None));
+    cx.update(|window, _| assert!(window.try_find(ids::SETTINGS).is_some()));
+    press(cx, "cmd-l");
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+}
+
+#[gpui_kit::test]
+fn settings_change_at_once_and_are_kept_in_their_file(cx: &mut TestAppContext) {
+    let home = TempDir::new().unwrap();
+    let file = home.path().join("settings.json");
+    let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
+    cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
+    let cockpit = with_keys(&shell, cx);
+    assert_eq!(cx.update(|_, cx| prefs::current(cx)), Prefs::default());
+
+    press(cx, "cmd-,");
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::SETTINGS_PROBLEM).is_none());
+        window.click(ids::SETTINGS_DEVICE_TOOLS, cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SETTINGS_OPTION_META, cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SETTINGS_FONT_LARGER, cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SETTINGS_FONT_LARGER, cx));
+    frame(cx);
+
+    let wanted = Prefs {
+        allow_device_tools: true,
+        option_as_meta: false,
+        terminal_font_size: 14.,
+        ..Prefs::default()
+    };
+    assert_eq!(cx.update(|_, cx| prefs::current(cx)), wanted);
+    cx.update(|window, _| assert!(window.find(ids::SETTINGS_FONT_SIZE).visible()));
+    assert!(!file.exists(), "saving waits for the changes to settle");
+    cx.executor().advance_clock(prefs::SAVE_DELAY);
+    wait_until(cx, "the settings file", |_| {
+        Prefs::load(&file).is_ok_and(|kept| kept == wanted)
+    });
+
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.terminal_font_size = 64.));
+    assert_eq!(
+        cx.update(|_, cx| prefs::current(cx)).terminal_font_size,
+        20.
+    );
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SETTINGS_FONT_LARGER, cx));
+    frame(cx);
+    assert_eq!(
+        cx.update(|_, cx| prefs::current(cx)).terminal_font_size,
+        20.
+    );
+}
+
+#[gpui_kit::test]
+fn a_settings_file_that_cannot_be_read_is_said_and_left_alone(cx: &mut TestAppContext) {
+    let home = TempDir::new().unwrap();
+    let file = home.path().join("settings.json");
+    std::fs::write(&file, "{ not json").unwrap();
+    let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
+    cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
+    let cockpit = with_keys(&shell, cx);
+
+    press(cx, "cmd-,");
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+    cx.update(|window, cx| {
+        assert!(window.find(ids::SETTINGS_PROBLEM).visible());
+        let problem = prefs::problem(cx).unwrap_or_default();
+        assert!(problem.contains("is not valid"), "{problem}");
+        assert!(problem.contains("not kept"), "{problem}");
+        window.click(ids::SETTINGS_SYSTEM_NOTES, cx);
+    });
+    frame(cx);
+
+    assert!(!cx.update(|_, cx| prefs::current(cx)).system_notifications);
+    cx.executor()
+        .advance_clock(prefs::SAVE_DELAY + prefs::SAVE_DELAY);
+    frame(cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ not json");
+}
+
+#[gpui_kit::test]
+fn a_new_session_starts_with_the_permissions_chosen_in_settings(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (harbor, _, _, events) = world();
+    feed(&shell, cx, events);
+    let cockpit = cockpit(&shell, cx);
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.default_mode = PermissionMode::Plan));
+
+    let form = cx.update(|window, cx| {
+        cx.new(|cx| {
+            ade_ui::new_session::NewSessionForm::new(cockpit.clone(), Some(harbor.id), window, cx)
+        })
+    });
+    assert_eq!(
+        form.read_with(cx, |form, _| form.mode()),
+        PermissionMode::Plan
+    );
+}

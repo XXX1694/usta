@@ -1,0 +1,232 @@
+use ade_core::PermissionMode;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::kbd::Kbd;
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, Window, div};
+
+use crate::ids;
+use crate::prefs;
+use crate::shortcuts;
+use crate::theme::layout;
+use crate::widgets::{inline_icon, mono, section_label};
+
+const FONT_STEP: f32 = 1.;
+
+fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
+    let theme = cx.theme();
+    h_flex()
+        .w_full()
+        .py_2p5()
+        .gap_6()
+        .justify_between()
+        .border_b(layout::HAIRLINE)
+        .border_color(theme.border)
+        .child(
+            v_flex()
+                .min_w_0()
+                .gap_0p5()
+                .child(label)
+                .when(!hint.is_empty(), |text| {
+                    text.child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(hint),
+                    )
+                }),
+        )
+        .child(div().flex_none().child(control))
+}
+
+fn section(title: &'static str, rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
+    v_flex()
+        .w_full()
+        .child(section_label(title, cx).pb_1())
+        .children(rows)
+}
+
+fn switch(
+    id: &'static str,
+    on: bool,
+    set: impl Fn(&mut ade_core::Prefs, bool) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .child(
+            Switch::new(ElementId::from((ElementId::from(id), "switch")))
+                .checked(on)
+                .small()
+                .on_click(move |wanted: &bool, _, cx| {
+                    let wanted = *wanted;
+                    prefs::change(cx, |prefs| set(prefs, wanted));
+                }),
+        )
+        .test_support()
+}
+
+fn mode_choice(current: PermissionMode) -> impl IntoElement {
+    Button::new(ids::SETTINGS_MODE)
+        .outline()
+        .small()
+        .label(current.label())
+        .dropdown_caret(true)
+        .dropdown_menu(move |menu, _, _| {
+            PermissionMode::ALL.into_iter().fold(menu, |menu, mode| {
+                menu.item(
+                    PopupMenuItem::new(mode.label())
+                        .checked(mode == current)
+                        .on_click(move |_, _, cx| {
+                            prefs::change(cx, |prefs| prefs.default_mode = mode);
+                        }),
+                )
+            })
+        })
+}
+
+fn font_size(current: f32, cx: &App) -> impl IntoElement {
+    let step = |id: &'static str, icon: IconName, by: f32| {
+        let wanted = current + by;
+        let allowed = ade_core::Prefs {
+            terminal_font_size: wanted,
+            ..ade_core::Prefs::default()
+        }
+        .within_limits()
+        .terminal_font_size
+            == wanted;
+        Button::new(id)
+            .ghost()
+            .xsmall()
+            .icon(inline_icon(icon))
+            .disabled(!allowed)
+            .on_click(move |_, _, cx| {
+                prefs::change(cx, |prefs| prefs.terminal_font_size = wanted);
+            })
+    };
+    h_flex()
+        .gap_1()
+        .child(step(
+            ids::SETTINGS_FONT_SMALLER,
+            IconName::Minus,
+            -FONT_STEP,
+        ))
+        .child(
+            mono(SharedString::from(format!("{current:.0} px")), cx)
+                .id(ids::SETTINGS_FONT_SIZE)
+                .w_12()
+                .text_center()
+                .test_support(),
+        )
+        .child(step(ids::SETTINGS_FONT_LARGER, IconName::Plus, FONT_STEP))
+}
+
+fn shortcut_rows(window: &Window, cx: &App) -> Vec<Div> {
+    let theme = cx.theme();
+    shortcuts::commands()
+        .into_iter()
+        .chain([shortcuts::Command {
+            label: "Command palette",
+            icon: IconName::Search,
+            keywords: &[],
+            action: || Box::new(shortcuts::OpenPalette),
+        }])
+        .filter_map(|command| {
+            let action = (command.action)();
+            let keys = Kbd::binding_for_action(action.as_ref(), None, window)?;
+            Some(
+                h_flex()
+                    .w_full()
+                    .h_8()
+                    .justify_between()
+                    .border_b(layout::HAIRLINE)
+                    .border_color(theme.border)
+                    .child(command.label)
+                    .child(keys),
+            )
+        })
+        .collect()
+}
+
+pub fn settings(window: &Window, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let chosen = prefs::current(cx);
+    let column = v_flex()
+        .id(ids::SETTINGS)
+        .w_full()
+        .max_w(layout::CONTENT_WIDTH)
+        .mx_auto()
+        .px_6()
+        .py_5()
+        .gap_6()
+        .child(div().text_lg().font_medium().child("Settings"))
+        .when_some(prefs::problem(cx), |column, problem| {
+            column.child(
+                div()
+                    .id(ids::SETTINGS_PROBLEM)
+                    .text_sm()
+                    .text_color(theme.danger)
+                    .child(problem)
+                    .test_support(),
+            )
+        })
+        .child(section(
+            "Claude Code",
+            [
+                row(
+                    "Permissions of a new session",
+                    "What Claude Code may do without asking. Each session can still choose its own.",
+                    mode_choice(chosen.default_mode),
+                    cx,
+                ),
+                row(
+                    "Use Usta's device tools without asking",
+                    "Claude Code opens devices, reads screens and reports checks without a permission card. Applies to agents started from now on.",
+                    switch(ids::SETTINGS_DEVICE_TOOLS, chosen.allow_device_tools, |prefs, on| {
+                        prefs.allow_device_tools = on;
+                    }),
+                    cx,
+                ),
+            ],
+            cx,
+        ))
+        .child(section(
+            "Terminal",
+            [
+                row(
+                    "Option is Meta",
+                    "Option sends Esc sequences, as shells and Claude Code expect. Off: Option types characters.",
+                    switch(ids::SETTINGS_OPTION_META, chosen.option_as_meta, |prefs, on| {
+                        prefs.option_as_meta = on;
+                    }),
+                    cx,
+                ),
+                row("Font size", "", font_size(chosen.terminal_font_size, cx), cx),
+            ],
+            cx,
+        ))
+        .child(section(
+            "Notifications",
+            [row(
+                "System notifications",
+                "Also tell macOS when a session needs you and you are looking elsewhere.",
+                switch(ids::SETTINGS_SYSTEM_NOTES, chosen.system_notifications, |prefs, on| {
+                    prefs.system_notifications = on;
+                }),
+                cx,
+            )],
+            cx,
+        ))
+        .child(section("Shortcuts", shortcut_rows(window, cx), cx))
+        .test_support();
+    div()
+        .id(ids::SETTINGS_SCROLL)
+        .size_full()
+        .bg(theme.background)
+        .child(column)
+        .overflow_y_scrollbar()
+        .into_any_element()
+}

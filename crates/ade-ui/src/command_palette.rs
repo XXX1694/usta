@@ -1,0 +1,145 @@
+use std::rc::Rc;
+
+use ade_core::{ProjectId, SessionId};
+use gpui_kit::assets::IconName;
+use gpui_kit::base::IndexPath;
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
+use gpui_kit::prelude::*;
+use gpui_kit::{Action, App, Entity, SharedString, TestSupportExt, Window, div};
+
+use crate::cockpit::{Cockpit, sidebar_groups};
+use crate::ids;
+use crate::shortcuts;
+use crate::theme::layout;
+
+pub enum Target {
+    Run(fn() -> Box<dyn Action>),
+    Session(SessionId),
+    Project(ProjectId),
+}
+
+pub struct Row {
+    pub label: SharedString,
+    pub icon: IconName,
+    pub keywords: Vec<SharedString>,
+    pub target: Target,
+}
+
+pub struct Section {
+    pub title: &'static str,
+    pub rows: Vec<Row>,
+}
+
+pub fn sections(cockpit: &Cockpit) -> Vec<Section> {
+    let state = cockpit.state();
+    let mut sessions = Vec::new();
+    for group in sidebar_groups(state, cockpit.pinned(), "") {
+        for session in group.sessions {
+            let project = session
+                .project_id
+                .and_then(|id| state.project(id))
+                .map(|project| SharedString::from(project.name.clone()));
+            sessions.push(Row {
+                label: SharedString::from(session.title.clone()),
+                icon: IconName::MessageSquare,
+                keywords: project.into_iter().collect(),
+                target: Target::Session(session.id),
+            });
+        }
+    }
+    let projects = state
+        .projects()
+        .iter()
+        .map(|project| Row {
+            label: SharedString::from(format!("{} project", project.name)),
+            icon: IconName::Folder,
+            keywords: vec!["run".into(), "checks".into(), "worktrees".into()],
+            target: Target::Project(project.id),
+        })
+        .collect();
+    let commands = shortcuts::commands()
+        .into_iter()
+        .map(|command| Row {
+            label: command.label.into(),
+            icon: command.icon,
+            keywords: command
+                .keywords
+                .iter()
+                .map(|word| SharedString::from(*word))
+                .collect(),
+            target: Target::Run(command.action),
+        })
+        .collect();
+    [
+        ("Sessions", sessions),
+        ("Projects", projects),
+        ("Commands", commands),
+    ]
+    .into_iter()
+    .filter(|(_, rows)| !rows.is_empty())
+    .map(|(title, rows)| Section { title, rows })
+    .collect()
+}
+
+pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
+    if window.has_active_dialog(cx) {
+        return;
+    }
+    let sections = Rc::new(sections(cockpit.read(cx)));
+    let state = cx.new(|cx| CommandState::new(window, cx));
+    let cockpit = cockpit.clone();
+    let focused = state.clone();
+    window.open_dialog(cx, move |dialog, _, _| {
+        let chosen = sections.clone();
+        let cockpit = cockpit.clone();
+        let list = Command::new(&state)
+            .placeholder("Go to a session, a project or a command")
+            .bordered(false)
+            .max_h(layout::PALETTE_HEIGHT)
+            .on_confirm(move |at: IndexPath, window, cx| {
+                window.close_dialog(cx);
+                let target = chosen
+                    .get(at.section)
+                    .and_then(|section| section.rows.get(at.row))
+                    .map(|row| &row.target);
+                go(&cockpit, target, cx);
+            });
+        let list = sections.iter().fold(list, |list, section| {
+            list.group(
+                CommandGroup::new()
+                    .label(section.title)
+                    .items(section.rows.iter().map(item)),
+            )
+        });
+        dialog
+            .w(layout::PALETTE_WIDTH)
+            .close_button(false)
+            .p_0()
+            .child(div().id(ids::PALETTE).child(list).test_support())
+    });
+    focused.update(cx, |state, cx| state.focus(window, cx));
+}
+
+fn item(row: &Row) -> CommandItem {
+    let item = CommandItem::new()
+        .label(row.label.clone())
+        .icon(row.icon)
+        .keywords(row.keywords.iter().cloned());
+    match &row.target {
+        Target::Run(action) => item.action(action()),
+        Target::Session(_) | Target::Project(_) => item,
+    }
+}
+
+fn go(cockpit: &Entity<Cockpit>, target: Option<&Target>, cx: &mut App) {
+    match target {
+        Some(Target::Session(id)) => {
+            cockpit.update(cx, |cockpit, cx| cockpit.open_session(*id, cx));
+        }
+        Some(Target::Project(id)) => {
+            cockpit.update(cx, |cockpit, cx| cockpit.open_project(*id, cx));
+        }
+        Some(Target::Run(_)) | None => {}
+    }
+}

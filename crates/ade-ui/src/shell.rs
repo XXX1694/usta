@@ -11,8 +11,10 @@ use crate::home;
 use crate::ids;
 use crate::notify::Notifier;
 use crate::panel::Panel;
+use crate::prefs;
 use crate::project::ProjectView;
 use crate::session::SessionView;
+use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
 use crate::widgets::dot;
@@ -83,16 +85,18 @@ impl Shell {
         } else {
             Notification::info(note.message)
         };
-        window.push_notification(
+        let toast = toast
+            .id1::<SessionNote>(ids::session_note(id))
+            .title(note.title)
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+            });
+        let toast = if prefs::current(cx).system_notifications {
+            toast.in_app_and_system()
+        } else {
             toast
-                .id1::<SessionNote>(ids::session_note(id))
-                .title(note.title)
-                .in_app_and_system()
-                .on_click(move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-                }),
-            cx,
-        );
+        };
+        window.push_notification(toast, cx);
     }
 
     pub fn cockpit(&self) -> &Entity<Cockpit> {
@@ -158,7 +162,7 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let in_session = view.view() == CenterView::Session && view.selected_session().is_some();
@@ -170,6 +174,8 @@ impl Render for Shell {
             self.session.clone().into_any_element()
         } else if matches!(view.view(), CenterView::Project(_)) {
             self.project.clone().into_any_element()
+        } else if view.view() == CenterView::Settings {
+            settings::settings(window, cx)
         } else {
             home::home(&self.cockpit, cx)
         };

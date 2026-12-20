@@ -167,7 +167,7 @@ fn quitting_asks_first_while_a_terminal_is_running(cx: &mut TestAppContext) {
 
     cx.update(|window, cx| {
         shortcuts::bind_keys(cx);
-        shortcuts::bind(&cockpit, window, cx);
+        shortcuts::bind(&shell, window, cx);
     });
     cx.simulate_keystrokes("cmd-q");
     frame(cx);

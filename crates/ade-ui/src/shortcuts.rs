@@ -1,25 +1,179 @@
-use gpui_kit::{App, Entity, KeyBinding, Window, actions};
+use std::rc::Rc;
 
-use crate::cockpit::Cockpit;
-use crate::{new_session, quit};
+use gpui_kit::assets::IconName;
+use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
-actions!(usta, [Quit, ToggleTerminal, NewSession]);
+use crate::cockpit::{Cockpit, PanelTab};
+use crate::shell::Shell;
+use crate::{command_palette, new_session, projects, quit};
+
+actions!(
+    usta,
+    [
+        Quit,
+        ToggleTerminal,
+        NewSession,
+        OpenPalette,
+        OpenSettings,
+        GoHome,
+        AddProject,
+        TogglePanel,
+        ShowChanges,
+        ShowPreview,
+        NextSession,
+        PreviousSession,
+        NextNeedsYou,
+        FocusComposer
+    ]
+);
+
+pub struct Command {
+    pub label: &'static str,
+    pub icon: IconName,
+    pub keywords: &'static [&'static str],
+    pub action: fn() -> Box<dyn Action>,
+}
+
+pub fn commands() -> Vec<Command> {
+    fn command(
+        label: &'static str,
+        icon: IconName,
+        keywords: &'static [&'static str],
+        action: fn() -> Box<dyn Action>,
+    ) -> Command {
+        Command {
+            label,
+            icon,
+            keywords,
+            action,
+        }
+    }
+    vec![
+        command(
+            "New session",
+            IconName::SquarePen,
+            &["start", "agent"],
+            || Box::new(NewSession),
+        ),
+        command(
+            "Go to the next session that needs you",
+            IconName::Bell,
+            &["waiting", "attention", "inbox", "review"],
+            || Box::new(NextNeedsYou),
+        ),
+        command("Next session", IconName::ArrowDown, &["switch"], || {
+            Box::new(NextSession)
+        }),
+        command("Previous session", IconName::ArrowUp, &["switch"], || {
+            Box::new(PreviousSession)
+        }),
+        command(
+            "Write to the agent",
+            IconName::MessageSquare,
+            &["composer", "reply", "prompt", "focus"],
+            || Box::new(FocusComposer),
+        ),
+        command(
+            "Show changes",
+            IconName::GitBranch,
+            &["diff", "review", "git", "commit"],
+            || Box::new(ShowChanges),
+        ),
+        command(
+            "Show preview",
+            IconName::Smartphone,
+            &["device", "web", "simulator", "emulator"],
+            || Box::new(ShowPreview),
+        ),
+        command(
+            "Show or hide the terminal",
+            IconName::Terminal,
+            &["shell", "toggle"],
+            || Box::new(ToggleTerminal),
+        ),
+        command(
+            "Show or hide the side panel",
+            IconName::PanelRightOpen,
+            &["toggle", "collapse"],
+            || Box::new(TogglePanel),
+        ),
+        command("Home", IconName::House, &["overview", "inbox"], || {
+            Box::new(GoHome)
+        }),
+        command(
+            "Add project",
+            IconName::FolderPlus,
+            &["folder", "repository", "open"],
+            || Box::new(AddProject),
+        ),
+        command(
+            "Settings",
+            IconName::Settings,
+            &["preferences", "options", "shortcuts"],
+            || Box::new(OpenSettings),
+        ),
+        command("Quit Usta", IconName::X, &["exit", "close"], || {
+            Box::new(Quit)
+        }),
+    ]
+}
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-n", NewSession, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
+        KeyBinding::new("cmd-k", OpenPalette, None),
+        KeyBinding::new("cmd-,", OpenSettings, None),
+        KeyBinding::new("cmd-shift-h", GoHome, None),
+        KeyBinding::new("cmd-o", AddProject, None),
+        KeyBinding::new("cmd-j", TogglePanel, None),
+        KeyBinding::new("cmd-shift-g", ShowChanges, None),
+        KeyBinding::new("cmd-shift-v", ShowPreview, None),
+        KeyBinding::new("ctrl-tab", NextSession, None),
+        KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
+        KeyBinding::new("cmd-shift-a", NextNeedsYou, None),
+        KeyBinding::new("cmd-l", FocusComposer, None),
     ]);
 }
 
-pub fn bind(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
+fn on<A: Action>(
+    shell: &Entity<Shell>,
+    handle: AnyWindowHandle,
+    cx: &mut App,
+    run: impl Fn(&Entity<Shell>, &mut Window, &mut App) + 'static,
+) {
+    let shell = shell.clone();
+    let run = Rc::new(run);
+    cx.on_action(move |_: &A, cx| {
+        let (shell, run) = (shell.clone(), run.clone());
+        cx.defer(move |cx| {
+            handle
+                .update(cx, |_, window, cx| run(&shell, window, cx))
+                .ok();
+        });
+    });
+}
+
+fn in_cockpit<A: Action>(
+    shell: &Entity<Shell>,
+    handle: AnyWindowHandle,
+    cx: &mut App,
+    run: impl Fn(&mut Cockpit, &mut Window, &mut Context<Cockpit>) + 'static,
+) {
+    on::<A>(shell, handle, cx, move |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| run(cockpit, window, cx));
+    });
+}
+
+pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
-    let quitting = cockpit.clone();
     cx.on_action(move |_: &Quit, cx| {
-        let cockpit = quitting.clone();
+        let cockpit = cockpit.clone();
         cx.defer(move |cx| {
             let asked = handle.update(cx, |_, window, cx| {
                 quit::request(&cockpit, window, cx);
@@ -29,26 +183,45 @@ pub fn bind(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
             }
         });
     });
-    let toggled = cockpit.clone();
-    cx.on_action(move |_: &ToggleTerminal, cx| {
-        let cockpit = toggled.clone();
-        cx.defer(move |cx| {
-            handle
-                .update(cx, |_, window, cx| {
-                    cockpit.update(cx, |cockpit, cx| cockpit.toggle_terminal(window, cx));
-                })
-                .ok();
-        });
+    on::<NewSession>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        new_session::open(&cockpit, None, window, cx);
     });
-    let starting = cockpit.clone();
-    cx.on_action(move |_: &NewSession, cx| {
-        let cockpit = starting.clone();
-        cx.defer(move |cx| {
-            handle
-                .update(cx, |_, window, cx| {
-                    new_session::open(&cockpit, None, window, cx);
-                })
-                .ok();
-        });
+    on::<OpenPalette>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        command_palette::open(&cockpit, window, cx);
+    });
+    on::<AddProject>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        projects::pick(&cockpit, window, cx, |_, _, _| {});
+    });
+    on::<FocusComposer>(shell, handle, cx, |shell, window, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.focus_composer(window, cx));
+    });
+    in_cockpit::<ToggleTerminal>(shell, handle, cx, |cockpit, window, cx| {
+        cockpit.toggle_terminal(window, cx);
+    });
+    in_cockpit::<OpenSettings>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.show_settings(cx);
+    });
+    in_cockpit::<GoHome>(shell, handle, cx, |cockpit, _, cx| cockpit.show_home(cx));
+    in_cockpit::<TogglePanel>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.toggle_panel(cx);
+    });
+    in_cockpit::<ShowChanges>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    in_cockpit::<ShowPreview>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+    in_cockpit::<NextSession>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.step_session(1, cx);
+    });
+    in_cockpit::<PreviousSession>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.step_session(-1, cx);
+    });
+    in_cockpit::<NextNeedsYou>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.open_next_pending(cx);
     });
 }

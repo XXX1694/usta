@@ -287,6 +287,20 @@ impl Render for Sidebar {
             .test_support()
             .into_any_element(),
         );
+        let in_settings = view.view() == CenterView::Settings;
+        let opener = self.cockpit.clone();
+        rows.push(
+            Self::nav_row(ids::SIDEBAR_SETTINGS, IconName::Settings, "Settings")
+                .text_color(theme.muted_foreground)
+                .cursor_pointer()
+                .when(in_settings, |row| row.bg(active))
+                .hover(move |style| style.bg(active))
+                .on_click(move |_, _, cx| {
+                    opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+                })
+                .test_support()
+                .into_any_element(),
+        );
         v_flex()
             .size_full()
             .bg(theme.sidebar)

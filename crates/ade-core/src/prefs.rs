@@ -1,0 +1,118 @@
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::session::PermissionMode;
+
+pub const PREFS_FILE: &str = "settings.json";
+pub const SMALLEST_FONT: f32 = 10.0;
+pub const LARGEST_FONT: f32 = 20.0;
+const USUAL_FONT: f32 = 12.0;
+
+static WRITES: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Debug, Error)]
+pub enum PrefsError {
+    #[error("the settings file {path} could not be read: {source}")]
+    Read { path: PathBuf, source: io::Error },
+    #[error("the settings file {path} is not valid: {source}")]
+    Parse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+    #[error("the settings could not be saved to {path}: {source}")]
+    Write { path: PathBuf, source: io::Error },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    pub option_as_meta: bool,
+    pub terminal_font_size: f32,
+    pub system_notifications: bool,
+    pub allow_device_tools: bool,
+    pub default_mode: PermissionMode,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            option_as_meta: true,
+            terminal_font_size: USUAL_FONT,
+            system_notifications: true,
+            allow_device_tools: false,
+            default_mode: PermissionMode::Default,
+        }
+    }
+}
+
+impl Prefs {
+    pub fn load(path: &Path) -> Result<Self, PrefsError> {
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(missing) if missing.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
+            Err(source) => {
+                return Err(PrefsError::Read {
+                    path: path.to_owned(),
+                    source,
+                });
+            }
+        };
+        let prefs: Prefs = serde_json::from_str(&text).map_err(|source| PrefsError::Parse {
+            path: path.to_owned(),
+            source,
+        })?;
+        Ok(prefs.within_limits())
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), PrefsError> {
+        let failed = |source| PrefsError::Write {
+            path: path.to_owned(),
+            source,
+        };
+        let text = serde_json::to_string_pretty(&self.within_limits())
+            .map_err(|problem| failed(io::Error::other(problem)))?;
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder).map_err(failed)?;
+        }
+        let staged = staging(path);
+        let written = write_new(&staged, &text).and_then(|()| fs::rename(&staged, path));
+        if written.is_err() {
+            let _ = fs::remove_file(&staged);
+        }
+        written.map_err(failed)
+    }
+
+    #[must_use]
+    pub fn within_limits(mut self) -> Self {
+        self.terminal_font_size = if self.terminal_font_size.is_finite() {
+            self.terminal_font_size
+                .round()
+                .clamp(SMALLEST_FONT, LARGEST_FONT)
+        } else {
+            USUAL_FONT
+        };
+        self
+    }
+}
+
+fn staging(path: &Path) -> PathBuf {
+    let turn = WRITES.fetch_add(1, Ordering::Relaxed);
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}-{turn}.new", process::id()));
+    path.with_file_name(name)
+}
+
+fn write_new(path: &Path, text: &str) -> io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    file.write_all(text.as_bytes())?;
+    file.write_all(b"\n")?;
+    file.sync_all()
+}

@@ -22,7 +22,7 @@ use crate::shell::Shell;
 use crate::storage::Stored;
 use crate::terminals::ToolServer;
 use crate::theme::layout;
-use crate::{assets, projects, shortcuts, smoke, storage, terminal, theme, tools};
+use crate::{assets, prefs, projects, shortcuts, smoke, storage, terminal, theme, tools};
 
 const APP_ID: &str = "dev.usta.app";
 const APP_NAME: &str = "Usta";
@@ -84,9 +84,10 @@ pub fn run(launch: Launch) -> Result<()> {
         bridge,
         tooling,
     };
+    let chosen = prefs::Loaded::read(launch.prefs_file());
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
-        .run(move |cx| start(launch, feeds, cx));
+        .run(move |cx| start(launch, feeds, chosen, cx));
     if let Some(demo) = demo {
         demo.abort();
     }
@@ -102,9 +103,10 @@ fn init_tracing() {
     }
 }
 
-fn start(launch: Launch, feeds: Feeds, cx: &mut App) {
+fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     cx.set_app_identity(APP_ID, APP_NAME);
     gpui_kit::init(cx);
+    prefs::install(chosen, cx);
     let bundled_fonts = match assets::register_fonts(cx) {
         Ok(()) => true,
         Err(error) => {
@@ -117,7 +119,12 @@ fn start(launch: Launch, feeds: Feeds, cx: &mut App) {
     shortcuts::bind_keys(cx);
     cx.set_menus([Menu {
         name: APP_NAME.into(),
-        items: vec![MenuItem::action("Quit Usta", shortcuts::Quit)],
+        items: vec![
+            MenuItem::action("Settings…", shortcuts::OpenSettings),
+            MenuItem::action("Command Palette…", shortcuts::OpenPalette),
+            MenuItem::separator(),
+            MenuItem::action("Quit Usta", shortcuts::Quit),
+        ],
         disabled: false,
     }]);
     cx.on_window_closed(|cx, _| {
@@ -223,7 +230,11 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         if !launch.smoke {
             cockpit.update(cx, |cockpit, cx| cockpit.probe_agents(cx));
         }
-        shortcuts::bind(&cockpit, window, cx);
+        shortcuts::bind(&shell, window, cx);
+        if let Some(problem) = prefs::problem(cx) {
+            let note = Notification::error(format!("Settings were not read: {problem}"));
+            window.push_notification(note.autohide(false), cx);
+        }
         shell
     });
     cx.spawn(async move |cx| {

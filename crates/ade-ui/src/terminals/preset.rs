@@ -69,19 +69,37 @@ pub struct ToolServer {
 }
 
 impl ToolServer {
-    fn flag(&self, session: SessionId) -> String {
+    fn flags(&self, session: SessionId, unasked: bool) -> String {
         let config = ade_mcp::registration(&self.program, &self.home, &session.to_string());
-        format!(" --mcp-config {}", ade_bridge::quote(&config))
+        let mut flags = format!(" --mcp-config {}", ade_bridge::quote(&config));
+        if unasked {
+            let every_tool = format!("mcp__{}__*", ade_mcp::catalog::SERVER);
+            flags.push_str(" --allowedTools ");
+            flags.push_str(&ade_bridge::quote(&every_tool));
+        }
+        flags
     }
 }
 
-pub fn agent_command(shell: &str, session: &TaskSession, tools: Option<&ToolServer>) -> Command {
+#[derive(Clone, Copy, Debug)]
+pub struct Offer<'a> {
+    pub server: &'a ToolServer,
+    pub unasked: bool,
+}
+
+impl Offer<'_> {
+    fn flags(self, session: SessionId) -> String {
+        self.server.flags(session, self.unasked)
+    }
+}
+
+pub fn agent_command(shell: &str, session: &TaskSession, tools: Option<Offer<'_>>) -> Command {
     match session.agent {
         AgentKind::Shell => Command::login_shell(shell),
         AgentKind::Codex => Command::in_login_shell(shell, "exec codex"),
         AgentKind::Claude => {
             let mut line = claude_line(session.permission_mode);
-            line.extend(tools.map(|tools| tools.flag(session.id)));
+            line.extend(tools.map(|tools| tools.flags(session.id)));
             Command::in_login_shell(shell, line)
         }
     }
@@ -101,13 +119,13 @@ pub fn resume_command(
     shell: &str,
     session: &TaskSession,
     conversation: &str,
-    tools: Option<&ToolServer>,
+    tools: Option<Offer<'_>>,
 ) -> Option<Command> {
     is_conversation_id(conversation).then(|| {
         let mut line = claude_line(session.permission_mode);
         line.push_str(" --resume ");
         line.push_str(conversation);
-        line.extend(tools.map(|tools| tools.flag(session.id)));
+        line.extend(tools.map(|tools| tools.flags(session.id)));
         Command::in_login_shell(shell, line)
     })
 }
@@ -184,8 +202,12 @@ mod tests {
         let asking = claude(PermissionMode::Default);
         let id = "6020c294-1a2b-4c3d-8e9f-001122334455";
 
-        let started = agent_command("/bin/zsh", &asking, Some(&tools));
-        let resumed = resume_command("/bin/zsh", &asking, id, Some(&tools)).unwrap();
+        let asked = Offer {
+            server: &tools,
+            unasked: false,
+        };
+        let started = agent_command("/bin/zsh", &asking, Some(asked));
+        let resumed = resume_command("/bin/zsh", &asking, id, Some(asked)).unwrap();
 
         let line = &started.args[3];
         let config = ade_mcp::registration(&tools.program, &tools.home, &asking.id.to_string());
@@ -210,9 +232,42 @@ mod tests {
         )));
         let codex = session(AgentKind::Codex, PermissionMode::Default);
         assert_eq!(
-            agent_command("/bin/zsh", &codex, Some(&tools)).args[3],
+            agent_command("/bin/zsh", &codex, Some(asked)).args[3],
             "exec codex"
         );
+    }
+
+    #[test]
+    fn the_tools_are_allowed_ahead_only_when_the_user_chose_so() {
+        let tools = ToolServer {
+            program: PathBuf::from("/opt/usta/ade-ui"),
+            home: PathBuf::from("/data/usta"),
+        };
+        let asking = claude(PermissionMode::Default);
+        let offer = |unasked| Offer {
+            server: &tools,
+            unasked,
+        };
+
+        let asked = agent_command("/bin/zsh", &asking, Some(offer(false)));
+        let unasked = agent_command("/bin/zsh", &asking, Some(offer(true)));
+        let resumed =
+            resume_command("/bin/zsh", &asking, "6020c294-1a2b", Some(offer(true))).unwrap();
+
+        assert!(!asked.args[3].contains("--allowedTools"));
+        assert!(unasked.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
+        assert!(resumed.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
+        let through_a_shell = std::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                &unasked.args[3].replacen("exec claude", "printf '%s\\n'", 1),
+            ])
+            .current_dir("/")
+            .output()
+            .unwrap();
+        let words = String::from_utf8(through_a_shell.stdout).unwrap();
+        let words: Vec<&str> = words.lines().collect();
+        assert_eq!(words[words.len() - 2..], ["--allowedTools", "mcp__usta__*"]);
     }
 
     #[test]

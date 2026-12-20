@@ -1,0 +1,73 @@
+use ade_core::SessionId;
+use gpui_kit::Context;
+
+use super::{CenterView, Cockpit, is_pending, sidebar_groups};
+
+impl Cockpit {
+    pub fn show_settings(&mut self, cx: &mut Context<Self>) {
+        if self.view != CenterView::Settings {
+            self.view = CenterView::Settings;
+            cx.notify();
+        }
+    }
+
+    pub fn listed_sessions(&self) -> Vec<SessionId> {
+        let mut listed = Vec::new();
+        for group in sidebar_groups(&self.state, &self.pinned, "") {
+            for session in group.sessions {
+                if !listed.contains(&session.id) {
+                    listed.push(session.id);
+                }
+            }
+        }
+        listed
+    }
+
+    pub fn step_session(&mut self, by: isize, cx: &mut Context<Self>) {
+        let listed = self.listed_sessions();
+        if let Some(next) = stepped(&listed, self.shown_session(), by) {
+            self.open_session(next, cx);
+        }
+    }
+
+    pub fn open_next_pending(&mut self, cx: &mut Context<Self>) {
+        let listed = self.listed_sessions();
+        let waiting: Vec<SessionId> = listed
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.state
+                    .session(*id)
+                    .is_some_and(|session| is_pending(session.agent_status))
+            })
+            .collect();
+        let after = self
+            .shown_session()
+            .and_then(|shown| listed.iter().position(|id| *id == shown));
+        let next = waiting
+            .iter()
+            .copied()
+            .find(|id| listed.iter().position(|known| known == id) > after)
+            .or_else(|| waiting.first().copied());
+        if let Some(next) = next {
+            self.open_session(next, cx);
+        }
+    }
+
+    pub fn shown_session(&self) -> Option<SessionId> {
+        self.selected.filter(|_| self.view == CenterView::Session)
+    }
+}
+
+fn stepped(listed: &[SessionId], from: Option<SessionId>, by: isize) -> Option<SessionId> {
+    let count = isize::try_from(listed.len())
+        .ok()
+        .filter(|count| *count > 0)?;
+    let at = from.and_then(|from| listed.iter().position(|id| *id == from));
+    let next = match at.and_then(|at| isize::try_from(at).ok()) {
+        Some(at) => (at + by).rem_euclid(count),
+        None if by < 0 => count - 1,
+        None => 0,
+    };
+    listed.get(usize::try_from(next).ok()?).copied()
+}

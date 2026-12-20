@@ -72,6 +72,14 @@ impl Launch {
         }
     }
 
+    pub fn prefs_file(&self) -> Option<PathBuf> {
+        if self.smoke {
+            return None;
+        }
+        self.store_path()
+            .map(|store| storage::home_of(&store).join(ade_core::PREFS_FILE))
+    }
+
     pub fn store_path(&self) -> Option<PathBuf> {
         if self.demo {
             return None;
@@ -135,6 +143,13 @@ mod tests {
                 .worktrees_home()
                 .is_none_or(|home| home.ends_with(".ade/worktrees"))
         );
+        assert_eq!(
+            own.prefs_file(),
+            Some(PathBuf::from("/tmp/usta/settings.json"))
+        );
+        assert_eq!(smoke.prefs_file(), None);
+        assert_eq!(kept.prefs_file(), None);
+        assert_eq!(demo.prefs_file(), None);
         assert!(parse(&["--data"]).is_err());
         assert!(parse(&["--verbose"]).is_err());
     }

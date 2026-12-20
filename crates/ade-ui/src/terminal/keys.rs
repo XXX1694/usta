@@ -1,7 +1,7 @@
 use ade_terminal::input::{Key, KeyPress, Mods};
 use gpui_kit::Keystroke;
 
-pub fn key_press(keystroke: &Keystroke) -> Option<KeyPress> {
+pub fn key_press(keystroke: &Keystroke, option_as_meta: bool) -> Option<KeyPress> {
     let held = keystroke.modifiers;
     if held.platform {
         return None;
@@ -13,7 +13,8 @@ pub fn key_press(keystroke: &Keystroke) -> Option<KeyPress> {
         cmd: false,
     };
     let key = named(&keystroke.key).or_else(|| single(&keystroke.key))?;
-    let typed_as_text = matches!(key, Key::Char(_) | Key::Space) && !mods.ctrl && !mods.alt;
+    let sent_as_meta = mods.alt && option_as_meta;
+    let typed_as_text = matches!(key, Key::Char(_) | Key::Space) && !mods.ctrl && !sent_as_meta;
     (!typed_as_text).then(|| KeyPress::new(key, mods))
 }
 
@@ -56,8 +57,15 @@ mod tests {
     use super::*;
 
     fn bytes(keystroke: &'static str) -> Option<Vec<u8>> {
+        encoded(keystroke, true)
+    }
+
+    fn encoded(keystroke: &'static str, option_as_meta: bool) -> Option<Vec<u8>> {
         let keystroke = Keystroke::parse(keystroke).ok()?;
-        encode_key(&key_press(&keystroke)?, InputModes::default())
+        encode_key(
+            &key_press(&keystroke, option_as_meta)?,
+            InputModes::default(),
+        )
     }
 
     #[test]
@@ -82,5 +90,16 @@ mod tests {
         assert_eq!(bytes("cmd-c"), None);
         assert_eq!(bytes("cmd-enter"), None);
         assert_eq!(bytes("f13"), None);
+    }
+
+    #[test]
+    fn option_types_its_own_characters_when_it_is_not_meta() {
+        assert_eq!(encoded("alt-b", true), Some(b"\x1bb".to_vec()));
+        assert_eq!(encoded("alt-b", false), None);
+        assert_eq!(encoded("alt-space", false), None);
+        assert_eq!(encoded("alt-left", false), encoded("alt-left", true));
+        assert!(encoded("alt-left", false).is_some());
+        assert_eq!(encoded("ctrl-alt-b", false), encoded("ctrl-alt-b", true));
+        assert!(encoded("ctrl-alt-b", false).is_some());
     }
 }

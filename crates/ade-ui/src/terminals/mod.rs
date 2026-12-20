@@ -9,8 +9,9 @@ use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
-pub use self::preset::{Preset, ToolServer, agent_command, agent_program, resume_command};
+pub use self::preset::{Offer, Preset, ToolServer, agent_command, agent_program, resume_command};
 pub use self::run::{RUN_TAB, SETUP_TAB};
+use crate::prefs;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 
@@ -95,6 +96,13 @@ impl Terminals {
         self.tools = Some(tools);
     }
 
+    fn offer(&self, cx: &App) -> Option<Offer<'_>> {
+        self.tools.as_ref().map(|server| Offer {
+            server,
+            unasked: prefs::current(cx).allow_device_tools,
+        })
+    }
+
     pub fn shell(&self) -> &str {
         &self.shell
     }
@@ -161,7 +169,7 @@ impl Terminals {
                 .map_or("Agent", Preset::tab_name),
             agent: true,
             front: true,
-            command: agent_command(&self.shell, session, self.tools.as_ref()),
+            command: agent_command(&self.shell, session, self.offer(cx)),
             directory: session.project_root.clone(),
         };
         self.open(session.id, start, window, cx)
@@ -174,7 +182,7 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
-        let command = resume_command(&self.shell, session, conversation, self.tools.as_ref())?;
+        let command = resume_command(&self.shell, session, conversation, self.offer(cx))?;
         let known = self.agent(session.id).map(|tab| tab.id);
         let Some(tab) = known else {
             let start = Start {

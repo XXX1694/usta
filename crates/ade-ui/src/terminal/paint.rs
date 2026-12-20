@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::palette::hsla;
+use crate::prefs;
 use crate::theme::layout;
 
 #[derive(Clone)]
@@ -21,7 +22,7 @@ impl Metrics {
         let theme = cx.theme();
         let mut face = font(theme.mono_font_family.clone());
         face.features = FontFeatures::disable_ligatures();
-        let font_size = theme.mono_font_size;
+        let font_size = px(prefs::current(cx).terminal_font_size);
         let text = window.text_system();
         let advance = text
             .advance(text.resolve_font(&face), font_size, 'm')

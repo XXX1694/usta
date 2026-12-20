@@ -5,6 +5,7 @@ mod git;
 mod groups;
 mod history;
 mod link;
+mod navigation;
 mod review;
 mod run;
 mod setup;
@@ -42,6 +43,7 @@ pub enum CenterView {
     Home,
     Session,
     Project(ade_core::ProjectId),
+    Settings,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

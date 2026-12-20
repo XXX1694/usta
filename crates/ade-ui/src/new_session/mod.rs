@@ -13,6 +13,7 @@ use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt,
 use self::fields::field;
 use crate::cockpit::{Availability, Cockpit, SlotStart};
 use crate::ids;
+use crate::prefs;
 use crate::terminals::agent_program;
 use crate::theme::layout;
 use crate::widgets::mono;
@@ -79,7 +80,7 @@ impl NewSessionForm {
             cockpit,
             project,
             agent: AgentKind::Claude,
-            mode: PermissionMode::Default,
+            mode: prefs::current(cx).default_mode,
             place: Place::default(),
             branch,
             setup: false,

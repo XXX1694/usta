@@ -35,6 +35,14 @@ impl SessionView {
         }
     }
 
+    pub fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cockpit.read(cx).shown_session().is_none() {
+            return;
+        }
+        self.composer
+            .update(cx, |composer, cx| composer.focus(window, cx));
+    }
+
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).value();
         let sent = self

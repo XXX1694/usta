@@ -18,6 +18,7 @@ use gpui_kit::{
 
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
+use crate::prefs;
 use crate::theme::layout;
 use crate::widgets::quiet;
 
@@ -257,7 +258,8 @@ impl TerminalView {
         let Link::Live(terminal) = &self.link else {
             return;
         };
-        let Some(press) = keys::key_press(&event.keystroke) else {
+        let option_as_meta = prefs::current(cx).option_as_meta;
+        let Some(press) = keys::key_press(&event.keystroke, option_as_meta) else {
             return;
         };
         let pages = press.mods.shift && !press.mods.ctrl && !press.mods.alt;
