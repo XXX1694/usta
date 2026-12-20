@@ -232,6 +232,18 @@ fn a_session_that_needs_the_user_is_announced_and_a_click_opens_it(cx: &mut Test
     asking.attention = Some("Which currency list?".to_owned());
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(asking))]);
     assert_eq!(cx.shown_system_notifications().len(), 1);
+    cx.update(|_, cx| assert!(ade_ui::toasts::shown(cx).is_empty()));
+
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Session(Arc::new(running.clone()))],
+    );
+    let mut again = running.clone();
+    again.agent_status = AgentStatus::NeedsYou;
+    again.attention = Some("Allow Bash: flutter analyze".to_owned());
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(again))]);
+    cx.update(|_, cx| assert_eq!(ade_ui::toasts::shown(cx).len(), 1));
 }
 
 #[gpui_kit::test]
