@@ -1,6 +1,7 @@
 mod blank;
 mod cards;
 mod composer;
+mod header;
 mod input;
 mod items;
 mod run;
@@ -8,27 +9,26 @@ mod said;
 mod tasks;
 
 use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
-use ade_core::{
-    AgentKind, EventId, Project, SessionId, TaskSession, TimelineChange, TimelineItem, UserReply,
-};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use ade_core::{AgentKind, EventId, SessionId, TimelineChange, TimelineItem, UserReply};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, FollowMode, ListAlignment, ListState, SharedString,
-    Subscription, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Entity, FollowMode, ListAlignment, ListState, Subscription,
+    TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
 use crate::ids;
+use crate::motion;
 use crate::status::agent_name;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space};
-use crate::widgets::{agent_mark, diff_stat, gate_chip, quiet, status_chip};
+use crate::tokens::motion as timing;
+use crate::tokens::space;
+use crate::widgets::quiet;
 
 pub struct SessionView {
     cockpit: Entity<Cockpit>,
@@ -38,6 +38,7 @@ pub struct SessionView {
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
     trimmed: u64,
+    fresh: HashMap<EventId, Instant>,
     tasks_open: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
@@ -82,6 +83,7 @@ impl SessionView {
             choices: HashMap::new(),
             replied: HashSet::new(),
             trimmed: 0,
+            fresh: HashMap::new(),
             tasks_open: true,
             composer,
             placeholder_for,
@@ -170,10 +172,13 @@ impl SessionView {
                 trimmed_before,
             } if Some(session) == self.shown => {
                 self.sync_list(cx);
-                if let TimelineChange::Changed { at } = change
-                    && let Some(row) = self.row_now(at, trimmed_before)
-                {
-                    self.list.remeasure_items(row..row + 1);
+                match change {
+                    TimelineChange::Changed { at } => {
+                        if let Some(row) = self.row_now(at, trimmed_before) {
+                            self.list.remeasure_items(row..row + 1);
+                        }
+                    }
+                    TimelineChange::Added { at } => self.arrived(at, trimmed_before, cx),
                 }
             }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {
@@ -224,112 +229,46 @@ impl SessionView {
         Some((item, lead))
     }
 
-    fn render_item(&mut self, ix: usize, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        match self.item_at(ix, cx) {
-            Some((item, lead)) => items::item(self, ix, &item, lead, cx),
-            None => div().into_any_element(),
+    fn arrived(&mut self, at: usize, trimmed_before: u64, cx: &App) {
+        let now = Instant::now();
+        self.fresh
+            .retain(|_, since| now.duration_since(*since) < timing::FRESH);
+        if let Some((item, _)) = self
+            .row_now(at, trimmed_before)
+            .and_then(|row| self.item_at(row, cx))
+        {
+            self.fresh.insert(item.key(), now);
         }
     }
 
-    fn header(&self, session: &TaskSession, project: Option<&Project>, cx: &App) -> Div {
-        let theme = cx.theme();
-        let view = self.cockpit.read(cx);
-        let id = session.id;
-        let pinned = view.is_pinned(id);
-        let collapsed = view.panel_collapsed();
-        let pin = self.cockpit.clone();
-        let panel = self.cockpit.clone();
-        let place = [
-            project.map(|project| project.name.clone()),
-            session.branch.clone(),
-            session.slot.map(|slot| format!("worktree {slot}")),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
-        h_flex()
-            .flex_none()
-            .h(size::BAR)
-            .pl(space::S6)
-            .pr(space::S3)
-            .gap(space::S3)
-            .border_b_1()
-            .border_color(theme.border)
-            .child(agent_mark(
-                session.agent,
-                session.agent_status,
-                true,
-                ids::pulse("header", id),
-                cx,
-            ))
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .font_medium()
-                    .child(SharedString::from(session.title.clone())),
-            )
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(place)),
-            )
-            .child(div().flex_1())
-            .when(session.diff.files > 0, |header| {
-                header.child(diff_stat(
-                    session.diff.added,
-                    session.diff.removed,
-                    true,
-                    cx,
-                ))
-            })
-            .children(
-                gate_chip(session.gate_status, cx)
-                    .map(|chip| chip.id(ids::SESSION_CHECKS).test_support()),
-            )
-            .child(status_chip(session.agent_status, cx))
-            .child(
-                h_flex()
-                    .flex_none()
-                    .gap(space::S0_5)
-                    .children(project.map(|_| run::run_button(&self.cockpit, id, cx)))
-                    .child(
-                        Button::new(ids::SESSION_PIN)
-                            .ghost()
-                            .small()
-                            .icon(if pinned {
-                                IconName::PinOff
-                            } else {
-                                IconName::Pin
-                            })
-                            .tooltip(if pinned { "Unpin" } else { "Pin" })
-                            .on_click(move |_, _, cx| {
-                                pin.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
-                            }),
-                    )
-                    .child(
-                        Button::new(ids::SESSION_PANEL_TOGGLE)
-                            .ghost()
-                            .small()
-                            .icon(if collapsed {
-                                IconName::PanelRightOpen
-                            } else {
-                                IconName::PanelRightClose
-                            })
-                            .tooltip(if collapsed {
-                                "Show panel"
-                            } else {
-                                "Hide panel"
-                            })
-                            .on_click(move |_, _, cx| {
-                                panel.update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
-                            }),
-                    ),
-            )
+    fn is_fresh(&self, key: EventId) -> bool {
+        self.fresh
+            .get(&key)
+            .is_some_and(|since| since.elapsed() < timing::FRESH)
+    }
+
+    fn render_item(
+        &mut self,
+        ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some((item, lead)) = self.item_at(ix, cx) else {
+            return div().into_any_element();
+        };
+        let key = item.key();
+        let reveal = motion::reveal(
+            &ids::timeline_detail(key),
+            self.is_expanded(key),
+            window,
+            cx,
+        );
+        let body = items::item(self, ix, &item, lead, reveal, cx);
+        if self.is_fresh(key) {
+            motion::entering(body, ids::entered(key), cx)
+        } else {
+            body
+        }
     }
 }
 
@@ -374,8 +313,9 @@ impl Render for SessionView {
                                 .then(|| blank::silent_bar(&self.cockpit, &session, cx))
                                 .flatten(),
                         )
+                        .children(blank::thinking_bar(&session, cx))
                         .children(composer::usage_line(&session, cx))
-                        .child(composer::composer(self, &session, cx)),
+                        .child(composer::composer(self, &session, window, cx)),
                 )
                 .flex_none()
                 .pt(space::S2)

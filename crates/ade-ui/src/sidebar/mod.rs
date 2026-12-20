@@ -1,14 +1,13 @@
+mod menu;
+
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_bridge::Health;
-use ade_core::{AgentStatus, ProjectId, TaskSession, time};
+use ade_core::{AgentStatus, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::Div;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -17,9 +16,10 @@ use gpui_kit::{
     div,
 };
 
-use crate::cockpit::{CenterView, Cockpit, GroupKey, SidebarGroup, sidebar_groups};
+use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::format::age;
 use crate::marks::stack_icon;
+use crate::motion::{self, hover_fill};
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon};
 use crate::{ids, new_session, projects};
@@ -79,8 +79,13 @@ impl Sidebar {
             .child(label)
     }
 
-    fn group_header(&self, group: &SidebarGroup<'_>, cx: &Context<Self>) -> AnyElement {
-        let key = group.key;
+    fn group_header(
+        &self,
+        key: GroupKey,
+        title: &str,
+        empty: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let chevron = if self.is_collapsed(key) {
             IconName::ChevronRight
         } else {
@@ -112,11 +117,9 @@ impl Sidebar {
                 div()
                     .min_w_0()
                     .truncate()
-                    .child(SharedString::from(group.title.clone())),
+                    .child(SharedString::from(title.to_owned())),
             )
-            .when(!group.sessions.is_empty(), |header| {
-                header.child(Icon::new(chevron).xsmall())
-            })
+            .when(!empty, |header| header.child(Icon::new(chevron).xsmall()))
             .test_support();
         h_flex()
             .h(size::ROW)
@@ -135,85 +138,18 @@ impl Sidebar {
             .into_any_element()
     }
 
-    fn project_menu(&self, project: ProjectId, cx: &Context<Self>) -> impl IntoElement {
-        let cockpit = self.cockpit.clone();
-        let projects = self.cockpit.read(cx).state().projects();
-        let at = projects
-            .iter()
-            .position(|known| known.id == project)
-            .unwrap_or_default();
-        let last = at + 1 >= projects.len();
-        let health = self.cockpit.read(cx).hook_health(project);
-        Button::new(ids::project_menu(project))
-            .ghost()
-            .xsmall()
-            .icon(IconName::Ellipsis)
-            .dropdown_menu(move |menu, _, _| {
-                let (start, up, down, remove, hooks, settings) = (
-                    cockpit.clone(),
-                    cockpit.clone(),
-                    cockpit.clone(),
-                    cockpit.clone(),
-                    cockpit.clone(),
-                    cockpit.clone(),
-                );
-                menu.item(
-                    PopupMenuItem::new("New session").on_click(move |_, window, cx| {
-                        new_session::open(&start, Some(project), window, cx);
-                    }),
-                )
-                .item(
-                    PopupMenuItem::new("Project settings").on_click(move |_, _, cx| {
-                        settings.update(cx, |cockpit, cx| cockpit.open_project(project, cx));
-                    }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new("Move up")
-                        .disabled(at == 0)
-                        .on_click(move |_, _, cx| {
-                            up.update(cx, |cockpit, cx| {
-                                cockpit.move_project(project, at.saturating_sub(1), cx);
-                            });
-                        }),
-                )
-                .item(
-                    PopupMenuItem::new("Move down")
-                        .disabled(last)
-                        .on_click(move |_, _, cx| {
-                            down.update(cx, |cockpit, cx| {
-                                cockpit.move_project(project, at + 1, cx);
-                            });
-                        }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new(hooks_label(health))
-                        .checked(health == Some(Health::Installed))
-                        .disabled(matches!(health, None | Some(Health::Unreadable)))
-                        .on_click(move |_, _, cx| {
-                            hooks.update(cx, |cockpit, cx| cockpit.install_hooks(project, cx));
-                        }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new("Remove from Usta…").on_click(move |_, window, cx| {
-                        projects::confirm_removal(&remove, project, window, cx);
-                    }),
-                )
-            })
-    }
-
     fn session_row(
         &self,
         session: &Arc<TaskSession>,
         selected: bool,
         now: DateTime<Utc>,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = cx.theme();
         let id = session.id;
-        let active = theme.sidebar_accent;
+        let active = cx.theme().sidebar_accent;
+        let (fill, track) = hover_fill(&ids::sidebar_session(id), active, window, cx);
+        let theme = cx.theme();
         let cockpit = self.cockpit.clone();
         let leading = agent_mark(
             session.agent,
@@ -230,8 +166,8 @@ impl Sidebar {
             .gap(space::S2)
             .rounded(radius::MD)
             .cursor_pointer()
-            .when(selected, |row| row.bg(active))
-            .hover(move |style| style.bg(active))
+            .bg(if selected { active } else { fill })
+            .on_hover(track)
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx))
             })
@@ -268,22 +204,49 @@ impl Sidebar {
 }
 
 impl Render for Sidebar {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let view = self.cockpit.read(cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.search.read(cx).value();
         let now = time::now();
+        let view = self.cockpit.read(cx);
         let at_home = view.view() == CenterView::Home;
         let selected = view.selected().filter(|_| !at_home);
+        let groups: Vec<(GroupKey, String, Vec<Arc<TaskSession>>)> =
+            sidebar_groups(view.state(), view.pinned(), &query)
+                .into_iter()
+                .map(|group| {
+                    (
+                        group.key,
+                        group.title,
+                        group.sessions.into_iter().cloned().collect(),
+                    )
+                })
+                .collect();
         let mut rows = Vec::new();
-        for group in sidebar_groups(view.state(), view.pinned(), &query) {
-            rows.push(self.group_header(&group, cx));
-            if !self.is_collapsed(group.key) {
-                rows.extend(group.sessions.iter().map(|session| {
-                    self.session_row(session, selected == Some(session.id), now, cx)
-                }));
+        for (key, title, sessions) in groups {
+            rows.push(self.group_header(key, &title, sessions.is_empty(), cx));
+            let reveal = motion::reveal(
+                &ids::sidebar_group(key),
+                !self.is_collapsed(key),
+                window,
+                cx,
+            );
+            if reveal.shown() && !sessions.is_empty() {
+                let mut body = Vec::with_capacity(sessions.len());
+                for session in &sessions {
+                    body.push(self.session_row(
+                        session,
+                        selected == Some(session.id),
+                        now,
+                        window,
+                        cx,
+                    ));
+                }
+                let natural = size::ROW * body.len() as f32;
+                rows.push(reveal.clip(v_flex().w_full().children(body), natural));
             }
         }
+        let theme = cx.theme();
+        let view = self.cockpit.read(cx);
         let home = self.cockpit.clone();
         let launcher = self.cockpit.clone();
         let adder = self.cockpit.clone();
@@ -388,14 +351,5 @@ impl Render for Sidebar {
                         .overflow_y_scrollbar(),
                 ),
             )
-    }
-}
-
-fn hooks_label(health: Option<Health>) -> &'static str {
-    match health {
-        Some(Health::Installed) => "Claude Code hooks installed",
-        Some(Health::Missing | Health::Outdated) => "Install Claude Code hooks",
-        Some(Health::Unreadable) => "Claude Code settings cannot be read",
-        None => "Claude Code hooks are off",
     }
 }

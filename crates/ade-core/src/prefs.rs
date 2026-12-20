@@ -37,6 +37,7 @@ pub struct Prefs {
     pub system_notifications: bool,
     pub allow_device_tools: bool,
     pub default_mode: PermissionMode,
+    pub reduce_motion: Option<bool>,
 }
 
 impl Default for Prefs {
@@ -47,6 +48,7 @@ impl Default for Prefs {
             system_notifications: true,
             allow_device_tools: false,
             default_mode: PermissionMode::Default,
+            reduce_motion: None,
         }
     }
 }

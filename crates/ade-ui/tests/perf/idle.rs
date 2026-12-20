@@ -1,66 +1,18 @@
-use std::cell::Cell;
-use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent};
 use ade_ui::Shell;
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{App, Entity, Subscription, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use super::{Frames, within_budget};
+use crate::support::wakeups::{TICK, nudge, pass, watch};
 use crate::support::{feed, open, open_session, project, session};
 
-const TICK: Duration = Duration::from_micros(16_667);
 const SETTLE_TICKS: usize = 90;
 const IDLE_TICKS: usize = 120;
 
-struct Wakeups {
-    count: Rc<Cell<usize>>,
-    _watching: Vec<Subscription>,
-}
-
-fn tally<W: 'static>(entity: &Entity<W>, count: &Rc<Cell<usize>>, cx: &mut App) -> Subscription {
-    let count = count.clone();
-    cx.observe(entity, move |_, _| count.set(count.get() + 1))
-}
-
-fn watch(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Wakeups {
-    let count = Rc::new(Cell::new(0));
-    let (sidebar, center, panel, project) = shell.read_with(cx, |shell, _| {
-        (
-            shell.sidebar().clone(),
-            shell.session().clone(),
-            shell.panel().clone(),
-            shell.project().clone(),
-        )
-    });
-    let watching = cx.update(|_, cx| {
-        vec![
-            tally(shell, &count, cx),
-            tally(&sidebar, &count, cx),
-            tally(&center, &count, cx),
-            tally(&panel, &count, cx),
-            tally(&project, &count, cx),
-        ]
-    });
-    Wakeups {
-        count,
-        _watching: watching,
-    }
-}
-
-fn nudge(cx: &mut VisualTestContext) -> usize {
-    cx.executor().advance_clock(TICK);
-    cx.update(|window, cx| window.simulate_next_frame(cx))
-}
-
 fn settle(cx: &mut VisualTestContext) {
-    for _ in 0..SETTLE_TICKS {
-        nudge(cx);
-        cx.run_until_parked();
-        cx.update(|window, cx| window.render_frame(cx));
-    }
+    pass(SETTLE_TICKS, cx);
 }
 
 fn idle(name: &'static str, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> (usize, usize) {
@@ -71,7 +23,7 @@ fn idle(name: &'static str, shell: &Entity<Shell>, cx: &mut VisualTestContext) -
     for _ in 0..IDLE_TICKS {
         frames.frame(cx, |cx| requested += nudge(cx));
     }
-    let woke = wakeups.count.get();
+    let woke = wakeups.count();
     println!(
         "PERF {name} ticks={IDLE_TICKS} view_wakeups={woke} frames_requested={requested} seconds={:.1}",
         TICK.as_secs_f64() * IDLE_TICKS as f64

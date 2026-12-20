@@ -14,8 +14,9 @@ use crate::detail::{DetailLine, LineTone};
 use crate::ids;
 use crate::status::agent_name;
 use crate::syntax::Lang;
+use crate::tokens::glow;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{mono, row_icon};
+use crate::widgets::{lit_primary, mono, row_icon, waiting_border};
 
 const SHELL_TOOL: &str = "Bash";
 
@@ -97,7 +98,9 @@ pub(super) fn permission(
         .gap(space::S3)
         .rounded(radius::LG)
         .border_1()
-        .border_color(theme.border)
+        .border_color(waiting_border(!sent, cx))
+        .bg(theme.background)
+        .when(!sent, |card| card.shadow(glow(theme.ring)))
         .child(
             h_flex()
                 .gap(space::S2)
@@ -119,14 +122,16 @@ pub(super) fn permission(
         .child(
             h_flex()
                 .gap(space::S2)
-                .child(
+                .child(lit_primary(
                     Button::new(ids::permission_action(id, "allow"))
                         .primary()
                         .small()
                         .label("Allow")
                         .disabled(sent)
                         .on_click(decide(PermissionDecision::AllowOnce)),
-                )
+                    !sent,
+                    cx,
+                ))
                 .child(
                     Button::new(ids::permission_action(id, "always"))
                         .outline()
@@ -234,7 +239,9 @@ pub(super) fn question(
         .gap(space::S2)
         .rounded(radius::LG)
         .border_1()
-        .border_color(theme.border)
+        .border_color(waiting_border(!sent, cx))
+        .bg(theme.background)
+        .when(!sent, |card| card.shadow(glow(theme.ring)))
         .child(
             v_flex()
                 .gap(space::S1)

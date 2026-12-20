@@ -15,6 +15,7 @@ use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, has_detail, last_line};
 use crate::ids;
 use crate::marks::tool_icon;
+use crate::motion::Reveal;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
@@ -41,16 +42,17 @@ pub(super) fn item(
     ix: usize,
     item: &TimelineItem,
     lead: Option<&'static str>,
+    reveal: Reveal,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let body = match item {
         TimelineItem::Prompt(event) => prompt(event, cx),
         TimelineItem::Text(event) => text(event),
-        TimelineItem::Row(row) => tool_row(view, ix, row, cx),
-        TimelineItem::Gate(event) => gate(view, ix, event, cx),
+        TimelineItem::Row(row) => tool_row(view, ix, row, reveal, cx),
+        TimelineItem::Gate(event) => gate(view, ix, event, reveal, cx),
         TimelineItem::Permission(event) => cards::permission(view, event, cx),
         TimelineItem::Question(event) => cards::question(view, event, cx),
-        TimelineItem::Error(event) => error(view, ix, event, cx),
+        TimelineItem::Error(event) => error(view, ix, event, reveal, cx),
     };
     column(
         v_flex()
@@ -187,7 +189,13 @@ fn text(event: &TraceEvent) -> AnyElement {
         .into_any_element()
 }
 
-fn tool_row(view: &SessionView, ix: usize, row: &ToolRow, cx: &Context<SessionView>) -> AnyElement {
+fn tool_row(
+    view: &SessionView,
+    ix: usize,
+    row: &ToolRow,
+    reveal: Reveal,
+    cx: &Context<SessionView>,
+) -> AnyElement {
     let key = row.key();
     let open = view.is_expanded(key);
     let expandable = row.is_merged() || row.events().iter().any(|event| has_detail(event));
@@ -206,8 +214,8 @@ fn tool_row(view: &SessionView, ix: usize, row: &ToolRow, cx: &Context<SessionVi
             expandable.then_some(Toggle { key, ix, open }),
             cx,
         ))
-        .when(open && expandable, |body| {
-            body.child(detail(key, row.kind(), row.events(), row.is_merged(), cx))
+        .when(expandable && reveal.shown(), |body| {
+            body.child(reveal.wrap(detail(key, row.kind(), row.events(), row.is_merged(), cx)))
         })
         .into_any_element()
 }
@@ -255,6 +263,7 @@ fn gate(
     view: &SessionView,
     ix: usize,
     event: &Arc<TraceEvent>,
+    reveal: Reveal,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let key = event.id;
@@ -300,14 +309,14 @@ fn gate(
             expandable.then_some(Toggle { key, ix, open }),
             cx,
         ))
-        .when(open && expandable, |body| {
-            body.child(detail(
+        .when(expandable && reveal.shown(), |body| {
+            body.child(reveal.wrap(detail(
                 key,
                 RowKind::Command,
                 std::slice::from_ref(event),
                 false,
                 cx,
-            ))
+            )))
         })
         .into_any_element()
 }
@@ -316,6 +325,7 @@ fn error(
     view: &SessionView,
     ix: usize,
     event: &Arc<TraceEvent>,
+    reveal: Reveal,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let key = event.id;
@@ -335,14 +345,14 @@ fn error(
             expandable.then_some(Toggle { key, ix, open }),
             cx,
         ))
-        .when(open && expandable, |body| {
-            body.child(detail(
+        .when(expandable && reveal.shown(), |body| {
+            body.child(reveal.wrap(detail(
                 key,
                 RowKind::Tool,
                 std::slice::from_ref(event),
                 false,
                 cx,
-            ))
+            )))
         })
         .into_any_element()
 }

@@ -10,6 +10,7 @@ mod home;
 pub mod ids;
 mod launch;
 mod marks;
+mod motion;
 pub mod new_session;
 pub mod notify;
 mod panel;

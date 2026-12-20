@@ -27,6 +27,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         system_notifications: false,
         allow_device_tools: true,
         default_mode: PermissionMode::Plan,
+        reduce_motion: Some(true),
     };
 
     chosen.save(&file).unwrap();

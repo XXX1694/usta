@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use ade_core::{Prefs, PrefsError};
+use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::{App, AppContext as _, Global, SharedString, Task};
 
 pub const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -72,6 +73,7 @@ struct AppPrefs {
 impl Global for AppPrefs {}
 
 pub fn install(loaded: Loaded, cx: &mut App) {
+    follow_motion(loaded.prefs.reduce_motion, cx);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
@@ -88,6 +90,15 @@ pub fn install(loaded: Loaded, cx: &mut App) {
         })
     })
     .detach();
+}
+
+fn follow_motion(chosen: Option<bool>, cx: &mut App) {
+    let preference = match chosen {
+        None => ReduceMotionPreference::System,
+        Some(true) => ReduceMotionPreference::Reduce,
+        Some(false) => ReduceMotionPreference::Allow,
+    };
+    set_reduce_motion_preference(preference, cx);
 }
 
 pub fn current(cx: &App) -> Prefs {
@@ -108,7 +119,12 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     if wanted == prefs.current {
         return;
     }
+    let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
     prefs.current = wanted;
+    if motion_changed {
+        follow_motion(wanted.reduce_motion, cx);
+    }
+    let prefs = cx.default_global::<AppPrefs>();
     let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());
     let saving = file.map(|file| {
         outbox.put(file, wanted);

@@ -15,9 +15,10 @@ use crate::format::{age, counted};
 use crate::marks::stack_icon;
 use crate::status::status_label;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, glow, radius, size, space};
 use crate::widgets::{
-    ROW_GROUP, agent_mark, diff_stat, glyph, inline_icon, mono, section_label, status_chip,
+    ROW_GROUP, agent_mark, diff_stat, glyph, inline_icon, lit_primary, mono, section_label,
+    status_chip, waiting_border,
 };
 use crate::{ids, new_session, projects};
 
@@ -112,7 +113,7 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
                             });
                         }),
                 )
-                .child(
+                .child(lit_primary(
                     Button::new(ids::HOME_NEW_SESSION)
                         .primary()
                         .small()
@@ -120,7 +121,9 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
                         .on_click(move |_, window, cx| {
                             new_session::open(&launcher, None, window, cx);
                         }),
-                ),
+                    true,
+                    cx,
+                )),
         )
 }
 
@@ -192,7 +195,9 @@ fn card(
         .gap(space::S1)
         .rounded(radius::LG)
         .border_1()
-        .border_color(theme.border)
+        .border_color(waiting_border(waiting, cx))
+        .bg(theme.background)
+        .when(waiting, |card| card.shadow(glow(theme.ring)))
         .cursor_pointer()
         .hover(move |style| style.bg(hover))
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))

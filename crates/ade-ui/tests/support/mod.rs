@@ -4,6 +4,7 @@ pub mod device;
 pub mod repo;
 pub mod scripted;
 pub mod settings;
+pub mod wakeups;
 pub mod yard;
 
 use std::cell::RefCell;

@@ -5,15 +5,16 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, Focusable, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
 use crate::cockpit::SendBlock;
 use crate::ids;
 use crate::status::agent_name;
-use crate::tokens::{Type, radius, space};
+use crate::tokens::{Type, glow, radius, space};
 
 const SEND_HINT: &str = "Send to the agent";
+const FOCUS_RING: f32 = 0.6;
 const ATTACH_HINT: &str = "Mention files";
 const NOT_RUNNING: &str = "The agent is not running";
 const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
@@ -44,8 +45,10 @@ pub(super) fn usage_line(session: &TaskSession, cx: &App) -> Option<AnyElement> 
 pub(super) fn composer(
     view: &SessionView,
     session: &TaskSession,
+    window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
+    let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
     let theme = cx.theme();
     let cockpit = view.cockpit.clone();
     let session_id = session.id;
@@ -76,6 +79,11 @@ pub(super) fn composer(
         .border_1()
         .border_color(theme.border)
         .bg(theme.secondary)
+        .when(focused, |composer| {
+            composer
+                .border_color(theme.ring.opacity(FOCUS_RING))
+                .shadow(glow(theme.ring))
+        })
         .child(
             div()
                 .w_full()

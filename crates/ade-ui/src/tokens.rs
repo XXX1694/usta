@@ -1,4 +1,4 @@
-use gpui_kit::{Styled, px};
+use gpui_kit::{BoxShadow, Hsla, Pixels, Styled, point, px};
 
 pub mod space {
     use gpui_kit::{Pixels, px};
@@ -65,3 +65,49 @@ pub trait Type: Styled + Sized {
 }
 
 impl<T: Styled> Type for T {}
+
+pub mod motion {
+    use std::time::Duration;
+
+    pub const FAST: Duration = Duration::from_millis(120);
+    pub const BASE: Duration = Duration::from_millis(180);
+    pub const BREATH: Duration = Duration::from_millis(1_800);
+    pub const DOTS: Duration = Duration::from_millis(1_200);
+    pub const FPS: f32 = 30.;
+    pub const SLIDE: f32 = 6.;
+    pub const FRESH: Duration = Duration::from_millis(600);
+}
+
+pub fn ease_out(t: f32) -> f32 {
+    1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
+}
+
+const GLOW_ALPHA: f32 = 0.32;
+const RING_ALPHA: f32 = 0.55;
+const GLOW_BLUR: Pixels = px(14.);
+const RING: Pixels = px(1.);
+
+fn shadow(color: Hsla, blur: Pixels, spread: Pixels) -> BoxShadow {
+    BoxShadow {
+        color,
+        offset: point(px(0.), px(0.)),
+        blur_radius: blur,
+        spread_radius: spread,
+        inset: false,
+    }
+}
+
+pub fn glow(color: Hsla) -> Vec<BoxShadow> {
+    vec![
+        shadow(color.opacity(RING_ALPHA), px(0.), RING),
+        shadow(color.opacity(GLOW_ALPHA), GLOW_BLUR, px(0.)),
+    ]
+}
+
+pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
+    vec![shadow(
+        color.opacity(GLOW_ALPHA * strength),
+        GLOW_BLUR,
+        px(0.),
+    )]
+}

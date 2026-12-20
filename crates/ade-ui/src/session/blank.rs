@@ -1,13 +1,14 @@
 use ade_bridge::Health;
-use ade_core::{AgentKind, TaskSession};
+use ade_core::{AgentKind, AgentStatus, TaskSession};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, div};
 
 use crate::cockpit::{Cockpit, Link, Standing};
 use crate::ids;
 use crate::tokens::{Type, space};
+use crate::widgets::thinking;
 
 const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
 const NOTHING_LEFT: &str = "This session left no messages.";
@@ -24,6 +25,7 @@ const CONNECTED: &str = "Claude Code is connected. Write a message below.";
 const SILENT: &str =
     "No events from Claude Code yet. If it is asking something, answer in the terminal.";
 const RESUMABLE: &str = "This conversation can be picked up where it stopped.";
+const THINKING: &str = "Thinking";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -174,4 +176,26 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         }))
         .test_support()
         .into_any_element()
+}
+
+pub(super) fn thinking_bar(session: &TaskSession, cx: &App) -> Option<AnyElement> {
+    (session.agent_status == AgentStatus::Working).then(|| {
+        h_flex()
+            .id(ids::SESSION_THINKING)
+            .px(space::S2)
+            .gap(space::S2)
+            .type_meta()
+            .text_color(cx.theme().muted_foreground)
+            .child(thinking(ids::thinking(session.id), cx))
+            .child(
+                div().min_w_0().truncate().child(SharedString::from(
+                    session
+                        .activity
+                        .clone()
+                        .unwrap_or_else(|| THINKING.to_owned()),
+                )),
+            )
+            .test_support()
+            .into_any_element()
+    })
 }

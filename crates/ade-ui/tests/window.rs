@@ -10,7 +10,10 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
+use support::wakeups::pass;
 use support::{feed, frame, open, open_session, trace, world};
+
+const UNFOLDED: usize = 20;
 
 #[gpui_kit::test]
 fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext) {
@@ -149,12 +152,12 @@ fn a_tool_row_expands_inline_and_collapses_again(cx: &mut TestAppContext) {
         assert!(window.try_find(ids::timeline_detail(row)).is_none());
         window.click(ids::timeline_row(row), cx);
     });
-    frame(cx);
+    pass(UNFOLDED, cx);
     cx.update(|window, cx| {
         assert!(window.find(ids::timeline_detail(row)).visible());
         window.click(ids::timeline_row(row), cx);
     });
-    frame(cx);
+    pass(UNFOLDED, cx);
     cx.update(|window, _| assert!(window.try_find(ids::timeline_detail(row)).is_none()));
 
     let later = trace(&running, TraceKind::Message, "All green.").finished();
@@ -180,7 +183,7 @@ fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext
         );
         window.click(ids::sidebar_group(GroupKey::Working), cx);
     });
-    frame(cx);
+    pass(UNFOLDED, cx);
     shell.read_with(cx, |shell, cx| {
         assert!(shell.sidebar().read(cx).is_collapsed(GroupKey::Working));
     });

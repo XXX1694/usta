@@ -46,6 +46,8 @@ pub const SETTINGS_PROBLEM: &str = "settings-problem";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
 pub const SETTINGS_OPTION_META: &str = "settings-option-meta";
+pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
+pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";
 pub const SETTINGS_SYSTEM_NOTES: &str = "settings-system-notes";
 pub const SETTINGS_FONT_SIZE: &str = "settings-font-size";
 pub const SETTINGS_FONT_SMALLER: &str = "settings-font-smaller";
@@ -54,6 +56,7 @@ pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
 pub const SESSION_BLANK: &str = "session-blank";
+pub const SESSION_THINKING: &str = "session-thinking";
 pub const SESSION_RESUME: &str = "session-resume";
 pub const SESSION_SILENT: &str = "session-silent";
 pub const SESSION_SILENT_TERMINAL: &str = "session-silent-terminal";
@@ -114,6 +117,14 @@ pub fn timeline_row(id: EventId) -> ElementId {
 
 pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
+}
+
+pub fn entered(id: EventId) -> ElementId {
+    scoped("entered", id.to_string())
+}
+
+pub fn thinking(id: SessionId) -> ElementId {
+    scoped("thinking", id.to_string())
 }
 
 pub fn qa_capture(id: EventId) -> ElementId {

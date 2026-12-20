@@ -17,6 +17,7 @@ use crate::tokens::{Type, size, space};
 use crate::widgets::{inline_icon, mono, section_label};
 
 const FONT_STEP: f32 = 1.;
+const FOLLOW_SYSTEM: &str = "Use macOS setting";
 
 fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
@@ -68,6 +69,33 @@ fn switch(
                 }),
         )
         .test_support()
+}
+
+fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
+    let reduced = cx.reduce_motion();
+    h_flex()
+        .gap(space::S2)
+        .when(chosen.is_some(), |row| {
+            row.child(
+                Button::new(ids::SETTINGS_MOTION_SYSTEM)
+                    .ghost()
+                    .xsmall()
+                    .label(FOLLOW_SYSTEM)
+                    .on_click(|_, _, cx| prefs::change(cx, |prefs| prefs.reduce_motion = None)),
+            )
+        })
+        .child(switch(ids::SETTINGS_REDUCE_MOTION, reduced, |prefs, on| {
+            prefs.reduce_motion = Some(on);
+        }))
+}
+
+fn motion_hint(chosen: Option<bool>) -> &'static str {
+    match chosen {
+        None => {
+            "Stops breathing marks, slides and unfolding. Follows the macOS setting until you change it here."
+        }
+        Some(_) => "Stops breathing marks, slides and unfolding. Chosen here, not by macOS.",
+    }
 }
 
 fn mode_choice(current: PermissionMode) -> impl IntoElement {
@@ -174,6 +202,16 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
                     .test_support(),
             )
         })
+        .child(section(
+            "Appearance",
+            [row(
+                "Reduce motion",
+                motion_hint(chosen.reduce_motion),
+                motion_choice(chosen.reduce_motion, cx),
+                cx,
+            )],
+            cx,
+        ))
         .child(section(
             "Claude Code",
             [

@@ -1,7 +1,6 @@
-use std::time::Duration;
-
 use ade_core::{AgentKind, AgentStatus, GateStatus};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -11,10 +10,13 @@ use gpui_kit::{
 
 use crate::marks::agent_icon;
 use crate::status::{Tone, gate_word, status_label};
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, glow, halo, motion, size, space};
 
-const PULSE: Duration = Duration::from_millis(1_400);
-const PULSE_FPS: f32 = 24.;
+const BREATH_LOW: f32 = 0.4;
+const BREATH_HALO: f32 = 1.6;
+const DOT_REST: f32 = 0.6;
+const DOT_STAGGER: f32 = 0.2;
+const DOT_LOW: f32 = 0.3;
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
     Icon::new(icon).with_size(Size::Size(size::ICON))
@@ -40,15 +42,21 @@ pub fn agent_mark(
     if !working {
         return icon.into_any_element();
     }
-    icon.with_animation(
-        id,
-        Animation::new(PULSE)
-            .repeat()
-            .with_max_fps(PULSE_FPS)
-            .with_easing(pulsating_between(0.35, 1.0)),
-        |icon, strength| icon.opacity(strength),
-    )
-    .into_any_element()
+    let accent = cx.theme().ring;
+    let mark = div().flex_none().rounded_full().child(icon);
+    if cx.reduce_motion() {
+        return mark.shadow(halo(accent, 1.0)).into_any_element();
+    }
+    mark.shadow(halo(accent, BREATH_HALO))
+        .with_animation(
+            id,
+            Animation::new(motion::BREATH)
+                .repeat()
+                .with_max_fps(motion::FPS)
+                .with_easing(pulsating_between(BREATH_LOW, 1.0)),
+            |mark, strength| mark.opacity(strength),
+        )
+        .into_any_element()
 }
 
 pub fn status_chip(status: AgentStatus, cx: &App) -> Div {
@@ -158,4 +166,50 @@ pub fn glyph(icon: IconName, size: Pixels, lit: bool, cx: &App) -> Svg {
         .flex_none()
         .text_color(if lit { bright } else { theme.muted_foreground })
         .group_hover(ROW_GROUP, move |style| style.text_color(bright))
+}
+
+fn dot_strength(shown: f32, at: usize) -> f32 {
+    let phase = (shown - at as f32 * DOT_STAGGER).rem_euclid(1.0);
+    DOT_LOW + (1.0 - DOT_LOW) * (1.0 - (phase * 2.0 - 1.0).abs())
+}
+
+pub fn thinking(id: impl Into<ElementId>, cx: &App) -> AnyElement {
+    let color = cx.theme().muted_foreground;
+    let dots = move |shown: Option<f32>| {
+        (0..3).map(move |at| {
+            div()
+                .size(space::S1)
+                .rounded_full()
+                .bg(color)
+                .opacity(shown.map_or(DOT_REST, |shown| dot_strength(shown, at)))
+        })
+    };
+    let row = h_flex().flex_none().gap(space::S1);
+    if cx.reduce_motion() {
+        return row.children(dots(None)).into_any_element();
+    }
+    row.with_animation(
+        id,
+        Animation::new(motion::DOTS)
+            .repeat()
+            .with_max_fps(motion::FPS),
+        move |row, shown| row.children(dots(Some(shown))),
+    )
+    .into_any_element()
+}
+
+const WAITING_RING: f32 = 0.6;
+
+pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
+    let theme = cx.theme();
+    if waiting {
+        theme.ring.opacity(WAITING_RING)
+    } else {
+        theme.border
+    }
+}
+
+pub fn lit_primary(button: Button, enabled: bool, cx: &App) -> Button {
+    let accent = cx.theme().primary;
+    button.when(enabled, |button| button.shadow(glow(accent)))
 }
