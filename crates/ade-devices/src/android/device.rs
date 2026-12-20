@@ -14,6 +14,7 @@ const SWIPE_MILLISECONDS: &str = "300";
 pub struct AndroidDevice {
     link: Link,
     snapshot: Option<Node>,
+    size: Option<(i32, i32)>,
 }
 
 impl AndroidDevice {
@@ -21,6 +22,7 @@ impl AndroidDevice {
         Self {
             link,
             snapshot: None,
+            size: None,
         }
     }
 
@@ -121,6 +123,17 @@ impl Device for AndroidDevice {
         self.input(&["swipe", x1, y1, x2, y2, SWIPE_MILLISECONDS])
     }
 
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        if let Some(size) = self.size {
+            return Ok(size);
+        }
+        let said = self.link.shell(&["wm", "size"], QUICK)?;
+        let size = screen_size(&said)
+            .ok_or_else(|| DeviceError::Parse(format!("wm size printed no screen size: {said}")))?;
+        self.size = Some(size);
+        Ok(size)
+    }
+
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
         let bytes = self.link.bytes(&["exec-out", "screencap", "-p"], SLOW)?;
         if !bytes.starts_with(&PNG_SIGNATURE) {
@@ -133,5 +146,33 @@ impl Device for AndroidDevice {
 
     fn stop(&mut self) -> Result<(), DeviceError> {
         Ok(())
+    }
+}
+
+fn screen_size(said: &str) -> Option<(i32, i32)> {
+    let sizes: Vec<(i32, i32)> = said
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .filter_map(|(_, size)| size.trim().split_once('x'))
+        .filter_map(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
+        .collect();
+    sizes.last().copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::screen_size;
+
+    #[test]
+    fn the_override_size_wins_over_the_physical_one() {
+        assert_eq!(
+            screen_size("Physical size: 1280x2856\n"),
+            Some((1280, 2856))
+        );
+        assert_eq!(
+            screen_size("Physical size: 1280x2856\nOverride size: 1080x2400\n"),
+            Some((1080, 2400))
+        );
+        assert_eq!(screen_size("error: no devices\n"), None);
     }
 }

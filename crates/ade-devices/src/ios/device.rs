@@ -25,6 +25,7 @@ pub struct IosDevice {
     udid: String,
     snapshot: Option<Node>,
     shoots_to_stdout: Option<bool>,
+    size: Option<(i32, i32)>,
 }
 
 impl IosDevice {
@@ -35,6 +36,7 @@ impl IosDevice {
             udid,
             snapshot: None,
             shoots_to_stdout: None,
+            size: None,
         }
     }
 
@@ -114,6 +116,18 @@ impl Device for IosDevice {
         let tree = parse_ui(&self.axe(&["describe-ui"], SLOW)?)?;
         self.snapshot = Some(tree.clone());
         Ok(tree.compact())
+    }
+
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        if let Some(size) = self.size {
+            return Ok(size);
+        }
+        let tree = parse_ui(&self.axe(&["describe-ui"], SLOW)?)?;
+        let size = tree
+            .extent()
+            .ok_or_else(|| DeviceError::Parse("describe-ui gave the screen no size".to_owned()))?;
+        self.size = Some(size);
+        Ok(size)
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {

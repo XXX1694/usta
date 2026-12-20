@@ -1,7 +1,15 @@
 use serde_json::{Value, json};
 
 pub const SERVER: &str = "usta";
-pub const INSTRUCTIONS: &str = "Device tools of Usta. Read the screen with \
+pub const INSTRUCTIONS: &str = "Device tools of Usta. When the user asks to start, open or check \
+an emulator, a simulator, a phone or an app on one, use only these tools: list_devices, then \
+device_start, then open_app. The device then shows inside Usta's Preview panel. Never start an \
+emulator or the Simulator app from the shell (open -a Simulator, emulator -avd, xcrun simctl \
+boot, flutter emulators --launch): Usta refuses such commands. Install your own build on the \
+started device with adb -s <serial> install or xcrun simctl install <udid>. If list_devices says \
+a platform is missing, tell the user what to install instead of opening a window. Several \
+devices can run at once and show side by side: start each with device_start and pass device to \
+a tool to say which one it acts on. Read the screen with \
 get_accessibility_tree and act on an element by the reference in square brackets. Do not \
 navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
 failure_capture) and once after verify_finish when every check passed (reason \
@@ -39,7 +47,34 @@ fn entry(name: &'static str, about: &'static str, properties: Value, required: &
     }
 }
 
+const ON_DEVICE: [&str; 10] = [
+    DEVICE_STOP,
+    OPEN_APP,
+    GET_TREE,
+    DEVICE_TAP,
+    DEVICE_TYPE,
+    DEVICE_KEY,
+    DEVICE_SWIPE,
+    DEVICE_SCREENSHOT,
+    WEB_CONSOLE,
+    VERIFY_BEGIN,
+];
+const WHICH: &str = "Which started device: its id from device_start, or web, android or ios when \
+                     only one of that kind is started. Default: the device started or chosen \
+                     last.";
+
 pub fn entries() -> Vec<Entry> {
+    let mut entries = listed();
+    for entry in entries
+        .iter_mut()
+        .filter(|entry| ON_DEVICE.contains(&entry.name))
+    {
+        entry.input["properties"]["device"] = json!({ "type": "string", "description": WHICH });
+    }
+    entries
+}
+
+fn listed() -> Vec<Entry> {
     let text = |about: &str| json!({ "type": "string", "description": about });
     let whole = |about: &str| json!({ "type": "integer", "description": about });
     vec![
@@ -63,11 +98,17 @@ pub fn entries() -> Vec<Entry> {
         entry(
             DEVICE_START,
             "Start a device for this session: web, android:<avd or serial>, ios:<udid>. \
-             Stops the one that was started before.",
+             Devices started earlier keep running side by side in Usta's Preview; the new one \
+             becomes the device the other tools act on.",
             json!({ "device": text("An id from list_devices. Default: web.") }),
             &[],
         ),
-        entry(DEVICE_STOP, "Stop this session's device.", json!({}), &[]),
+        entry(
+            DEVICE_STOP,
+            "Stop one of this session's devices: the one named, or the one the tools act on now.",
+            json!({}),
+            &[],
+        ),
         entry(
             OPEN_APP,
             "Open a web address (http or https), an Android package or activity, or an iOS \

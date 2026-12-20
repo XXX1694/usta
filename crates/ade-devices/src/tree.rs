@@ -54,6 +54,19 @@ impl Node {
         self.children.iter().find_map(|child| child.find(reference))
     }
 
+    pub fn extent(&self) -> Option<(i32, i32)> {
+        let own = self
+            .bounds
+            .filter(|bounds| !bounds.is_empty())
+            .map(|bounds| (bounds.x + bounds.width, bounds.y + bounds.height));
+        own.or_else(|| {
+            self.children
+                .iter()
+                .filter_map(Node::extent)
+                .reduce(|one, other| (one.0.max(other.0), one.1.max(other.1)))
+        })
+    }
+
     pub fn count(&self) -> usize {
         1 + self.children.iter().map(Node::count).sum::<usize>()
     }

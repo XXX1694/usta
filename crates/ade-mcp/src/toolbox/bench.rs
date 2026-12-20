@@ -2,27 +2,62 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use ade_core::{EventBus, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
 use ade_devices::{Device, DeviceError, Frame};
 use tokio::sync::watch;
 
 use super::machine::Machine;
+use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
 
 const AGENT: &str = "usta";
-const WEB_PACE: Duration = Duration::from_millis(50);
-const DEVICE_PACE: Duration = Duration::from_millis(700);
-const IDLE_PACE: Duration = Duration::from_millis(150);
 const MOST_DEVICES: usize = 4;
 
 pub(crate) struct Work {
     pub gate: Gatekeeper,
-    pub device: Option<Box<dyn Device>>,
-    pub started_as: Option<String>,
+    pub screens: Vec<Arc<Screen>>,
+    pub active: Option<String>,
     pub captures: u32,
+}
+
+impl Work {
+    pub(crate) fn active(&self) -> Option<&Arc<Screen>> {
+        let active = self.active.as_deref()?;
+        self.screens.iter().find(|screen| screen.id == active)
+    }
+
+    pub(crate) fn find(&self, id: &str) -> Option<&Arc<Screen>> {
+        self.screens.iter().find(|screen| screen.id == id)
+    }
+
+    pub(crate) fn chosen(&self, wanted: Option<&str>) -> Result<&Arc<Screen>, Choice> {
+        let Some(wanted) = wanted else {
+            return self.active().ok_or(Choice::Nothing);
+        };
+        if let Some(screen) = self.find(wanted) {
+            return Ok(screen);
+        }
+        let mut of_kind = self.screens.iter().filter(|screen| {
+            screen.platform == wanted
+                || wanted
+                    .split_once(':')
+                    .is_some_and(|(kind, rest)| kind == screen.platform && screen.label == rest)
+        });
+        match (of_kind.next(), of_kind.next()) {
+            (Some(screen), None) => Ok(screen),
+            (Some(_), Some(_)) => Err(Choice::Several),
+            _ => Err(Choice::Unknown),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Choice {
+    Nothing,
+    Unknown,
+    Several,
 }
 
 pub(crate) struct Bench {
@@ -32,11 +67,8 @@ pub(crate) struct Bench {
     captures: PathBuf,
     started: Arc<AtomicUsize>,
     work: Mutex<Work>,
-    frames: watch::Sender<Option<Arc<Frame>>>,
-    platform: Mutex<Option<&'static str>>,
-    watched: AtomicBool,
+    lineup: watch::Sender<Arc<Vec<Arc<Screen>>>>,
     open: AtomicBool,
-    streaming: AtomicBool,
 }
 
 impl Bench {
@@ -55,15 +87,12 @@ impl Bench {
             started,
             work: Mutex::new(Work {
                 gate: Gatekeeper::default(),
-                device: None,
-                started_as: None,
+                screens: Vec::new(),
+                active: None,
                 captures: 0,
             }),
-            frames: watch::channel(None).0,
-            platform: Mutex::new(None),
-            watched: AtomicBool::new(false),
+            lineup: watch::channel(Arc::new(Vec::new())).0,
             open: AtomicBool::new(true),
-            streaming: AtomicBool::new(false),
         })
     }
 
@@ -82,25 +111,20 @@ impl Bench {
         self.started.fetch_sub(1, Ordering::SeqCst);
     }
 
-    pub(crate) fn frames(&self) -> watch::Receiver<Option<Arc<Frame>>> {
-        self.frames.subscribe()
+    pub(crate) fn lineup(&self) -> watch::Receiver<Arc<Vec<Arc<Screen>>>> {
+        self.lineup.subscribe()
+    }
+
+    pub(crate) fn screens(&self) -> Vec<Arc<Screen>> {
+        self.lineup.borrow().as_ref().clone()
     }
 
     pub(crate) fn is_open(&self) -> bool {
         self.open.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn watch(&self, watched: bool) {
-        self.watched.store(watched, Ordering::Relaxed);
-    }
-
-    pub(crate) fn platform(&self) -> Option<&'static str> {
-        *self.platform.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn show(&self, platform: Option<&'static str>) {
-        *self.platform.lock().unwrap_or_else(PoisonError::into_inner) = platform;
-        self.frames.send_replace(None);
+    fn moved(&self, work: &Work) {
+        self.lineup.send_replace(Arc::new(work.screens.clone()));
     }
 
     pub(crate) fn step(&self, platform: &str, action: &str, detail: &str, capture: Option<String>) {
@@ -142,67 +166,40 @@ impl Bench {
         Some(file.to_string_lossy().into_owned())
     }
 
-    pub(crate) fn attach(self: &Arc<Self>, work: &mut Work, device: Box<dyn Device>) {
-        let platform = device.platform();
-        if let Some(mut earlier) = work.device.replace(device) {
-            let _ = earlier.stop();
-        }
-        self.show(Some(platform));
-        if !self.streaming.swap(true, Ordering::SeqCst) {
-            let bench = Arc::clone(self);
-            thread::spawn(move || bench.stream());
-        }
+    pub(crate) fn attach(&self, work: &mut Work, id: &str, device: Box<dyn Device>) {
+        work.screens.push(Screen::start(id, device));
+        work.active = Some(id.to_owned());
+        self.moved(work);
     }
 
-    pub(crate) fn detach(&self, work: &mut Work) -> Result<bool, DeviceError> {
-        let Some(mut device) = work.device.take() else {
+    pub(crate) fn choose(&self, work: &mut Work, id: &str) {
+        work.active = Some(id.to_owned());
+    }
+
+    pub(crate) fn detach(&self, work: &mut Work, id: &str) -> Result<bool, DeviceError> {
+        let Some(at) = work.screens.iter().position(|screen| screen.id == id) else {
             return Ok(false);
         };
-        work.started_as = None;
-        self.show(None);
+        let screen = work.screens.remove(at);
+        if work.active.as_deref() == Some(id) {
+            work.active = work.screens.last().map(|screen| screen.id.clone());
+        }
         self.release();
-        device.stop()?;
+        self.moved(work);
+        screen.stop()?;
         Ok(true)
     }
 
     pub(crate) fn close(&self) {
         self.open.store(false, Ordering::SeqCst);
         let mut work = self.work();
-        let _ = self.detach(&mut work);
-    }
-
-    fn stream(&self) {
-        let mut resting = true;
-        while self.open.load(Ordering::SeqCst) {
-            let watched = self.watched.load(Ordering::Relaxed);
-            let mut work = self.work();
-            let Some(device) = work.device.as_mut() else {
-                drop(work);
-                thread::sleep(IDLE_PACE);
-                continue;
-            };
-            if !watched {
-                if !resting {
-                    device.rest();
-                    resting = true;
-                }
-                drop(work);
-                thread::sleep(IDLE_PACE);
-                continue;
-            }
-            resting = false;
-            let pace = if device.platform() == super::machine::WEB {
-                WEB_PACE
-            } else {
-                DEVICE_PACE
-            };
-            let frame = device.frame();
-            drop(work);
-            if let Ok(Some(frame)) = frame {
-                self.frames.send_replace(Some(Arc::new(frame)));
-            }
-            thread::sleep(pace);
+        let ids: Vec<String> = work
+            .screens
+            .iter()
+            .map(|screen| screen.id.clone())
+            .collect();
+        for id in ids {
+            let _ = self.detach(&mut work, &id);
         }
-        self.streaming.store(false, Ordering::SeqCst);
     }
 }

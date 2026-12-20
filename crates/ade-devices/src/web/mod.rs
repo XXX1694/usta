@@ -322,6 +322,11 @@ impl Device for WebDevice {
         }
     }
 
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        let (width, height) = VIEWPORT;
+        Ok((width as i32, height as i32))
+    }
+
     fn problems(&mut self) -> Vec<String> {
         self.wire.inbox().problems.drain(..).collect()
     }

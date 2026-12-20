@@ -249,3 +249,42 @@ async fn an_edit_of_a_large_file_is_not_turned_away() {
     .await;
     assert_eq!(edited.diff.files, 1);
 }
+
+fn shell(command: &str) -> Value {
+    json!({
+        "tool_name": "Bash",
+        "tool_use_id": "toolu_shell",
+        "tool_input": { "command": command },
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_window_from_the_shell_is_refused_and_other_commands_pass() {
+    let mut rig = rig().await;
+    told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+
+    let (status, body) = held(&rig, "PreToolUse", shell("open -a Simulator"))
+        .await
+        .unwrap();
+    assert!(status < 300, "{status} {body}");
+    let answer: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(answer["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert!(
+        answer["hookSpecificOutput"]["permissionDecisionReason"]
+            .as_str()
+            .unwrap()
+            .contains("device_start")
+    );
+
+    let (status, body) = held(
+        &rig,
+        "PreToolUse",
+        shell("adb -s emulator-5554 install a.apk"),
+    )
+    .await
+    .unwrap();
+    assert!(status < 300, "{status} {body}");
+    assert!(!body.contains("permissionDecision"), "{body}");
+    rig.quiet().await;
+    assert_ne!(rig.latest_session().agent_status, AgentStatus::NeedsYou);
+}

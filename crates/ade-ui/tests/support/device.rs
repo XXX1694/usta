@@ -53,15 +53,17 @@ fn sized(width: u32, height: u32) -> Vec<u8> {
 
 struct Page {
     notes: Notes,
+    platform: &'static str,
+    label: String,
 }
 
 impl Device for Page {
     fn platform(&self) -> &'static str {
-        "web"
+        self.platform
     }
 
     fn label(&self) -> String {
-        "a page".to_owned()
+        self.label.clone()
     }
 
     fn open(&mut self, _: &str) -> Result<(), DeviceError> {
@@ -121,6 +123,35 @@ impl Machine for OnePage {
         self.notes.note("start");
         Ok(Box::new(Page {
             notes: self.notes.clone(),
+            platform: "web",
+            label: "a page".to_owned(),
+        }))
+    }
+}
+
+pub struct TwoPhones {
+    pub notes: Notes,
+}
+
+impl Machine for TwoPhones {
+    fn list(&self) -> Vec<Listed> {
+        vec![
+            Listed::ready("ios:sim-1", "a simulator"),
+            Listed::ready("android:emu-1", "an emulator"),
+        ]
+    }
+
+    fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+        self.notes.note(&format!("start {device}"));
+        let (platform, label) = match device.split_once(':') {
+            Some(("ios", label)) => ("ios", label),
+            Some(("android", label)) => ("android", label),
+            _ => return Err(DeviceError::Refused(format!("no device {device}"))),
+        };
+        Ok(Box::new(Page {
+            notes: self.notes.clone(),
+            platform,
+            label: label.to_owned(),
         }))
     }
 }

@@ -52,7 +52,12 @@ impl Device for Phone {
         Ok(Node::new("screen"))
     }
 
-    fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
+    fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
+        let line = match target {
+            Target::Point { x, y } => format!("tap {} {x},{y}", self.serial),
+            Target::Element(_) => format!("tap {}", self.serial),
+        };
+        self.log.note(line);
         Ok(())
     }
 
@@ -64,8 +69,16 @@ impl Device for Phone {
         Ok(())
     }
 
-    fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
+    fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
+        self.log.note(format!(
+            "swipe {} {},{} to {},{}",
+            self.serial, from.0, from.1, to.0, to.1
+        ));
         Ok(())
+    }
+
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        Ok((1000, 2000))
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {

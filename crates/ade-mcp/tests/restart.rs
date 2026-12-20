@@ -34,7 +34,7 @@ async fn asking_for_the_started_page_again_keeps_it_unless_it_crashed() {
     desk.notes.crashed.store(true, Ordering::SeqCst);
     let fresh = desk.call("device_start", json!({})).await;
     assert!(fresh.text.starts_with("Started web."), "{}", fresh.text);
-    assert_eq!(desk.notes.taken(), ["start web", "stop"]);
+    assert_eq!(desk.notes.taken(), ["stop", "start web"]);
 }
 
 #[tokio::test]
@@ -61,21 +61,16 @@ async fn the_emulator_usta_booted_survives_being_asked_for_by_its_serial() {
         [
             format!("start {BOOTED_BY_USTA}"),
             format!("start {SAME_BY_SERIAL}"),
-            format!("start {BOOTED_BY_USTA}"),
         ]
     );
 
     let other = call("device_start", start(ANOTHER)).await;
     assert!(other.text.starts_with("Started android:emulator-5556."));
-    assert_eq!(
-        log.taken(),
-        [
-            format!("start {ANOTHER}"),
-            "shut down emulator-5554".to_owned()
-        ]
-    );
+    assert_eq!(log.taken(), [format!("start {ANOTHER}")]);
     call("device_stop", json!({})).await;
     assert_eq!(log.taken(), ["let go of emulator-5556"]);
+    call("device_stop", json!({})).await;
+    assert_eq!(log.taken(), ["shut down emulator-5554"]);
 }
 
 #[tokio::test]

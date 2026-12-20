@@ -71,6 +71,12 @@ pub trait Device: Send {
 
     fn rest(&mut self) {}
 
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        Err(DeviceError::Refused(
+            "this device does not take touches from the preview".to_owned(),
+        ))
+    }
+
     fn problems(&mut self) -> Vec<String> {
         Vec::new()
     }
