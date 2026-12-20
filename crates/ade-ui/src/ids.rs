@@ -35,6 +35,7 @@ pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const USAGE_COMPACT: &str = "usage-compact";
 pub const COMPOSER_GOAL: &str = "composer-goal";
+pub const QUEUE: &str = "composer-queue";
 pub const USAGE_CONTEXT: &str = "usage-context";
 pub const USAGE_LINE: &str = "usage-line";
 pub const PANEL_TABS: &str = "panel-tabs";
@@ -90,6 +91,14 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
+
+pub fn queued(session: SessionId, at: usize) -> ElementId {
+    ElementId::Name(SharedString::from(format!("queued-{session}-{at}")))
+}
+
+pub fn queued_remove(session: SessionId, at: usize) -> ElementId {
+    ElementId::Name(SharedString::from(format!("queued-remove-{session}-{at}")))
+}
 
 pub fn gallery_section(title: &str) -> ElementId {
     ElementId::Name(SharedString::from(format!(

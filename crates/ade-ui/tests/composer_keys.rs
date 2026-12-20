@@ -3,14 +3,17 @@
 mod support;
 
 use std::path::Path;
+use std::sync::Arc;
 
-use ade_core::{AgentKind, PermissionMode, Project, SessionId};
+use ade_core::{AgentKind, AgentStatus, BusEvent, PermissionMode, Project, SessionId, TaskSession};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
-use support::{agent_says, agent_screen, cockpit, frame, later, open, use_fake_agent, wait_until};
+use support::{
+    agent_says, agent_screen, cockpit, feed, frame, later, open, use_fake_agent, wait_until,
+};
 
 fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -> SessionId {
     let session = cx.update(|window, cx| {
@@ -68,4 +71,68 @@ fn keys_open_the_effort_switch_the_model_and_the_mode(cx: &mut TestAppContext) {
             cockpit.state().session(id).unwrap().permission_mode != PermissionMode::Default
         })
     });
+}
+
+fn status(
+    shell: &Entity<ade_ui::Shell>,
+    cockpit: &Entity<Cockpit>,
+    id: SessionId,
+    status: AgentStatus,
+    cx: &mut VisualTestContext,
+) {
+    let mut now = cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(id).unwrap())
+    });
+    now.agent_status = status;
+    now.touch();
+    now.updated_at += chrono::Duration::milliseconds(5);
+    feed(shell, cx, vec![BusEvent::Session(Arc::new(now))]);
+}
+
+#[gpui_kit::test]
+fn a_message_written_while_the_agent_works_waits_in_the_queue(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    status(&shell, &cockpit, id, AgentStatus::Working, cx);
+
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("then add tests", cx);
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::QUEUE).is_some()));
+    assert!(!agent_screen(&shell, id, cx).contains("then add tests"));
+
+    cx.update(|window, cx| {
+        let now = if cx.platform_info().is_mac() {
+            "cmd-enter"
+        } else {
+            "ctrl-enter"
+        };
+        window.input("stop now", cx);
+        window.press(now, cx);
+    });
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the urgent message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("stop now")
+    });
+    assert!(!agent_screen(&shell, id, cx).contains("then add tests"));
+
+    status(&shell, &cockpit, id, AgentStatus::Idle, cx);
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the queued message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("then add tests")
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::QUEUE).is_none()));
 }

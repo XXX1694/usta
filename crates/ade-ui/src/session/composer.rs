@@ -117,7 +117,7 @@ pub(super) fn composer(
                 .icon(IconName::ArrowUp)
                 .idle_solid(cx, !can_send)
                 .tooltip(hint(SEND_HINT))
-                .on_click(cx.listener(|view, _, window, cx| view.send(window, cx))),
+                .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx))),
             can_send,
             cx,
         )

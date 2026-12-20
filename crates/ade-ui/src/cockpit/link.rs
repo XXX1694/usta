@@ -118,7 +118,14 @@ impl Cockpit {
     }
 
     pub fn send_block(&self, cx: &App) -> Option<SendBlock> {
-        let Some(session) = self.selected.and_then(|id| self.state.session(id)) else {
+        match self.selected {
+            Some(id) => self.send_block_for(id, cx),
+            None => Some(SendBlock::NotRunning),
+        }
+    }
+
+    pub fn send_block_for(&self, id: SessionId, cx: &App) -> Option<SendBlock> {
+        let Some(session) = self.state.session(id) else {
             return Some(SendBlock::NotRunning);
         };
         let running = self.terminals.read(cx).running_agent(session.id, cx);

@@ -13,6 +13,7 @@ mod header;
 mod input;
 mod items;
 mod keys;
+pub(crate) mod queue;
 mod run;
 mod said;
 pub(crate) mod slash;
@@ -21,7 +22,7 @@ mod tasks;
 mod thinking;
 pub(crate) mod usage;
 
-use composer_state::{EffortState, GoalState, SlashState};
+use composer_state::{EffortState, GoalState, QueueState, SlashState};
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -68,6 +69,7 @@ pub struct SessionView {
     effort: EffortState,
     slash: SlashState,
     goal: GoalState,
+    queue: QueueState,
     composer_width: Rc<Cell<Pixels>>,
     _subscriptions: [Subscription; 4],
 }
@@ -86,7 +88,10 @@ impl SessionView {
         list.set_follow_mode(FollowMode::Tail);
         let subscriptions =
             [
-                cx.observe(&cockpit, |this, _, cx| this.follow_selection(cx)),
+                cx.observe(&cockpit, |this, _, cx| {
+                    this.follow_selection(cx);
+                    this.flush_queue(cx);
+                }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
                         Change::Draft(_) => this.take_drafts(window, cx),
@@ -97,7 +102,10 @@ impl SessionView {
                     &composer,
                     window,
                     |this, _, event: &InputEvent, window, cx| match event {
-                        InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
+                        InputEvent::PressEnter {
+                            shift: false,
+                            secondary,
+                        } => this.send(*secondary, window, cx),
                         InputEvent::Change => {
                             this.slash.restart();
                             cx.notify();
@@ -127,6 +135,7 @@ impl SessionView {
             effort: EffortState::new(effort_slider, cx.focus_handle()),
             slash: SlashState::default(),
             goal: GoalState::default(),
+            queue: QueueState::default(),
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             _subscriptions: subscriptions,
         }
@@ -362,6 +371,7 @@ impl Render for SessionView {
                                 .then(|| blank::silent_bar(&self.cockpit, &session, cx))
                                 .flatten(),
                         )
+                        .children(queue::queued_rows(self, session.id, cx))
                         .children(usage::status_line(
                             thinking::thinking_bar(&session, since, cx),
                             usage::usage_line(&session, block.is_none(), cx),

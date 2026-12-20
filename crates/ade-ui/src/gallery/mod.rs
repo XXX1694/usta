@@ -18,7 +18,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 19] = [
+const SECTIONS: [(&str, &str, Sample); 20] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -63,6 +63,11 @@ const SECTIONS: [(&str, &str, Sample); 19] = [
         "Commands",
         "Typing / opens the list right above the field. The + menu holds the same commands. Clear sits apart in red and asks first.",
         composer::commands,
+    ),
+    (
+        "Queue",
+        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Each queued message goes in order when the agent stops, and X takes it out.",
+        composer::queue,
     ),
     (
         "Goal",

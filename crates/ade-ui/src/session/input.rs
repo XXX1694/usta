@@ -50,13 +50,13 @@ impl SessionView {
             .update(cx, |composer, cx| composer.focus(window, cx));
     }
 
-    pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn send(&mut self, now: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.goal.mode {
             self.send_goal(window, cx);
             return;
         }
         let text = self.composer.read(cx).value();
-        if self.submit(&text, cx) {
+        if self.queue_or_submit(&text, now, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
         }

@@ -9,6 +9,7 @@ use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal};
 use crate::session::controls::command_row;
 use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
+use crate::session::queue::{queue_list, queue_row};
 use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
 use crate::session::slash_list;
 use crate::session::usage::context_bar;
@@ -288,5 +289,26 @@ pub fn context(cx: &App) -> AnyElement {
             bar(151_000, true),
             cx,
         ))
+        .into_any_element()
+}
+
+pub fn queue(cx: &App) -> AnyElement {
+    let rows = [
+        "Then add a test for the empty cart",
+        "Run the checks again and push",
+    ]
+    .into_iter()
+    .map(|text| {
+        queue_row(
+            gallery_id("queued", text),
+            text,
+            Button::new(gallery_id("queued-remove", text)),
+            cx,
+        )
+        .into_any_element()
+    });
+    div()
+        .w(width::COMPOSER_ROOMY)
+        .child(queue_list(rows, cx))
         .into_any_element()
 }
