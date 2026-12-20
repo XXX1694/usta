@@ -149,6 +149,28 @@ impl Cockpit {
         true
     }
 
+    pub fn run_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.shown_session() else {
+            return;
+        };
+        match self.run_state(session, cx) {
+            RunState::NoCommand | RunState::Unreviewed => self.open_session_project(session, cx),
+            RunState::Idle(_) => {
+                self.run_dev(session, window, cx);
+            }
+            RunState::Running(_) => self.show_panel(PanelTab::Preview, cx),
+        }
+    }
+
+    pub fn stop_project(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.shown_session() else {
+            return;
+        };
+        if matches!(self.run_state(session, cx), RunState::Running(_)) {
+            self.stop_dev(session, cx);
+        }
+    }
+
     pub fn stop_dev(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.terminals.update(cx, |terminals, cx| {
             terminals.stop_named(session, RUN_TAB, cx)

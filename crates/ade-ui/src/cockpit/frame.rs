@@ -116,6 +116,12 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub fn show_sidebar(&mut self, cx: &mut Context<Self>) {
+        if !self.sidebar_shown() {
+            self.toggle_sidebar(cx);
+        }
+    }
+
     pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
         if self.panel_shown() {
             self.panel_collapsed = true;

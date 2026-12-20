@@ -7,6 +7,10 @@ use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::{command_palette, new_session, projects, quit};
 
+mod ide;
+
+pub use ide::*;
+
 actions!(
     usta,
     [
@@ -144,6 +148,9 @@ pub fn commands() -> Vec<Command> {
             Box::new(Quit)
         }),
     ]
+    .into_iter()
+    .chain(ide::commands())
+    .collect()
 }
 
 pub fn bind_keys(cx: &mut App) {
@@ -167,6 +174,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-i", CycleModel, None),
         KeyBinding::new("cmd-shift-e", OpenEffort, None),
     ]);
+    cx.bind_keys(ide::bindings());
 }
 
 fn on<A: Action>(
@@ -201,6 +209,7 @@ fn in_cockpit<A: Action>(
 
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    ide::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
