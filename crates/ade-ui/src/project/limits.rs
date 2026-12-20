@@ -60,6 +60,7 @@ pub(super) fn limits(
         many => format!("{many} more tries"),
     };
     h_flex()
+        .flex_wrap()
         .gap(space::S2)
         .type_meta()
         .text_color(theme.muted_foreground)

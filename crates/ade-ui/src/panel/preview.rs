@@ -48,17 +48,23 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
         ),
         RunState::Idle(command) => (
             Some(command.clone()),
-            button.label("Run").on_click(move |_, window, cx| {
-                target.update(cx, |cockpit, cx| {
-                    cockpit.run_dev(session, window, cx);
-                });
-            }),
+            button
+                .icon(IconName::Play)
+                .label("Run")
+                .on_click(move |_, window, cx| {
+                    target.update(cx, |cockpit, cx| {
+                        cockpit.run_dev(session, window, cx);
+                    });
+                }),
         ),
         RunState::Running(command) => (
             Some(command.clone()),
-            button.label("Stop").on_click(move |_, _, cx| {
-                target.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
-            }),
+            button
+                .icon(IconName::Square)
+                .label("Stop")
+                .on_click(move |_, _, cx| {
+                    target.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
+                }),
         ),
     };
     let setup = panel
@@ -75,7 +81,7 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
         .children(setup.map(|setup| {
             Button::new(ids::PREVIEW_SETUP)
                 .ghost()
-                .label("Setup")
+                .icon(IconName::Hammer)
                 .tooltip(format!("Run the setup command: {setup}"))
                 .on_click(move |_, window, cx| {
                     prepared.update(cx, |cockpit, cx| {
@@ -92,7 +98,7 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
         .when(matches!(state, RunState::Running(_)), |row| {
             row.child(dot(theme.success))
         })
-        .child(button)
+        .child(button.flex_shrink_1().min_w_0())
         .into_any_element()
 }
 

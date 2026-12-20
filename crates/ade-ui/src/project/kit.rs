@@ -229,7 +229,9 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> im
         )
         .child(
             div()
-                .flex_none()
+                .min_w_0()
+                .max_w(width::NAME)
+                .truncate()
                 .font_medium()
                 .child(SharedString::from(item.name.clone())),
         )

@@ -48,7 +48,11 @@ impl SessionView {
             ))
             .child(
                 div()
-                    .min_w(width::NAME)
+                    .min_w(if room == Room::Tight {
+                        width::LABEL
+                    } else {
+                        width::NAME
+                    })
                     .truncate()
                     .font_medium()
                     .child(SharedString::from(session.title.clone())),

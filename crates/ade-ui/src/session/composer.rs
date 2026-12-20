@@ -189,7 +189,8 @@ pub(super) fn composer(
                 .when(!picks_mode, |row| {
                     row.child(
                         div()
-                            .flex_none()
+                            .min_w_0()
+                            .truncate()
                             .px(space::S1)
                             .type_meta()
                             .text_color(theme.muted_foreground)

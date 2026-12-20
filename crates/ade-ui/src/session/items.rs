@@ -1,8 +1,12 @@
 use std::sync::Arc;
 
 use ade_core::timeline::event_label;
-use ade_core::{EventId, RowKind, RowLabel, TimelineItem, ToolRow, TraceEvent, TracePayload};
+use ade_core::{
+    AgentKind, AgentStatus, EventId, RowKind, RowLabel, TimelineItem, ToolRow, TraceEvent,
+    TracePayload,
+};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -17,10 +21,14 @@ use crate::fill;
 use crate::ids;
 use crate::marks::tool_icon;
 use crate::motion::Reveal;
-use crate::status::{Tone, gate_word};
+use crate::status::{Tone, agent_name, gate_word};
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{ROW_GROUP, diff_stat, dot, glyph, inline_icon, mono, paragraphs, row_icon};
+use crate::tokens::{Type, radius, size, space, width};
+use crate::widgets::{
+    ROW_GROUP, agent_mark, diff_stat, dot, glyph, inline_icon, mono, paragraphs, row_icon,
+};
+
+const YOU: &str = "You";
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -42,7 +50,7 @@ pub(super) fn item(
     view: &SessionView,
     ix: usize,
     item: &TimelineItem,
-    lead: Option<&'static str>,
+    lead: Option<AgentKind>,
     reveal: Reveal,
     cx: &Context<SessionView>,
 ) -> AnyElement {
@@ -65,15 +73,7 @@ pub(super) fn item(
                     .border_t_1()
                     .border_color(cx.theme().border)
             })
-            .children(lead.map(|lead| {
-                div()
-                    .px(space::S1)
-                    .pt(space::S2)
-                    .pb(space::S1)
-                    .type_meta()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(lead)
-            }))
+            .children(lead.map(|agent| speaker(item.key(), agent, cx)))
             .child(body),
     )
     .into_any_element()
@@ -106,13 +106,9 @@ pub(super) fn head(
         })
         .child(
             div()
-                .map(|name| {
-                    if coded {
-                        name.flex_none()
-                    } else {
-                        name.min_w_0().truncate()
-                    }
-                })
+                .min_w_0()
+                .when(coded, |name| name.max_w(width::NAME))
+                .truncate()
                 .child(SharedString::from(label.text)),
         )
         .children(label.code.map(|code| {
@@ -124,13 +120,9 @@ pub(super) fn head(
         .children(extra)
         .children(label.note.map(|note| {
             div()
-                .map(|said| {
-                    if coded {
-                        said.flex_none()
-                    } else {
-                        said.min_w_0().truncate()
-                    }
-                })
+                .min_w_0()
+                .when(coded, |said| said.max_w(width::NOTE))
+                .truncate()
                 .child(SharedString::from(format!("· {note}")))
         }))
         .when_some(toggle, |row, toggle| {
@@ -155,6 +147,22 @@ fn body_of(event: &TraceEvent) -> &str {
     }
 }
 
+fn speaker(key: EventId, agent: AgentKind, cx: &App) -> impl IntoElement {
+    h_flex().px(space::S1).pt(space::S2).pb(space::S1).child(
+        div()
+            .id(ids::speaker(key))
+            .flex_none()
+            .child(agent_mark(
+                agent,
+                AgentStatus::Idle,
+                false,
+                ids::speaker(key),
+                cx,
+            ))
+            .tooltip(move |window, cx| Tooltip::new(agent_name(agent)).build(window, cx)),
+    )
+}
+
 fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
     let theme = cx.theme();
     v_flex()
@@ -165,9 +173,9 @@ fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
         .pb(space::S1)
         .child(
             div()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child("You"),
+                .id(ids::speaker(event.id))
+                .child(row_icon(IconName::CircleUserRound).text_color(theme.muted_foreground))
+                .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx)),
         )
         .child(
             div()

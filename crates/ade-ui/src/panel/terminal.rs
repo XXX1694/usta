@@ -13,7 +13,7 @@ use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
 use crate::terminals::{Preset, TerminalTab, Terminals};
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, radius, size, space, width};
 
 const NO_TERMINAL: &str = "No terminal is open for this session.";
 
@@ -56,6 +56,7 @@ fn strip(
     h_flex()
         .id(ids::TERMINAL_TABS)
         .flex_none()
+        .min_w_0()
         .h(size::ROW_XL)
         .px(space::S2)
         .gap(space::S0_5)
@@ -108,7 +109,7 @@ fn chip(
     let (hover, chosen) = (fill::hover(cx), fill::selected(cx));
     h_flex()
         .id(ids::terminal_tab(id.value()))
-        .flex_none()
+        .min_w_0()
         .h(size::ROW_SM)
         .pl(space::S2)
         .pr(space::S1)
@@ -129,7 +130,13 @@ fn chip(
                 terminals.focus_active(session, window, cx);
             });
         })
-        .child(SharedString::from(tab.name.clone()))
+        .child(
+            div()
+                .min_w_0()
+                .max_w(width::FIELD)
+                .truncate()
+                .child(SharedString::from(tab.name.clone())),
+        )
         .when(ended, |chip| {
             chip.child(div().text_color(theme.muted_foreground).child(
                 if tab.view.read(cx).failure().is_some() {

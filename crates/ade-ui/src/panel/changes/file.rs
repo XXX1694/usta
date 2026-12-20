@@ -82,7 +82,7 @@ pub(super) fn file_section(
                                 .truncate()
                                 .text_color(theme.muted_foreground),
                         )
-                        .child(mono(name.to_owned(), cx).flex_none())
+                        .child(mono(name.to_owned(), cx).min_w_0().truncate())
                         .children(marker(file).map(|marker| {
                             div()
                                 .flex_none()

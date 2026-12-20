@@ -112,7 +112,9 @@ impl Controls<'_> {
             .label(current.label())
             .dropdown_caret(self.room > Room::Tight)
             .idle(cx, locked)
-            .tooltip(MODE_HINT);
+            .tooltip(MODE_HINT)
+            .flex_shrink_1()
+            .min_w_0();
         button
             .dropdown_menu(move |menu, _, _| {
                 modes.iter().fold(menu, |menu, mode| {
@@ -195,7 +197,13 @@ pub fn command_row(command: Command, cx: &App) -> gpui_kit::Div {
         .w_full()
         .gap(space::S2)
         .child(row_icon(command.icon).text_color(theme.muted_foreground))
-        .child(div().flex_1().child(SharedString::from(command.label)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(SharedString::from(command.label)),
+        )
         .child(
             div()
                 .type_meta()

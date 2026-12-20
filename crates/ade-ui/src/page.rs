@@ -18,6 +18,7 @@ pub fn column() -> Div {
 
 pub fn title(text: impl Into<SharedString>, subtitle: Option<AnyElement>) -> Div {
     v_flex()
+        .flex_1()
         .min_w_0()
         .gap(space::S1)
         .child(div().type_heading().font_semibold().child(text.into()))
