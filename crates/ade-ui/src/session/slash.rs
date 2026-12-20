@@ -95,6 +95,59 @@ impl Effort {
     }
 }
 
+const WITHOUT_XHIGH: [Effort; 4] = [Effort::Low, Effort::Medium, Effort::High, Effort::Max];
+const XHIGH_MISSING_FAMILIES: [&str; 2] = ["opus", "sonnet"];
+const XHIGH_MISSING_VERSIONS: [&str; 2] = ["4.6", "4-6"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scale(&'static [Effort]);
+
+impl Scale {
+    pub const FULL: Scale = Scale(&Effort::ALL);
+    pub const WITHOUT_XHIGH: Scale = Scale(&WITHOUT_XHIGH);
+
+    pub fn of(reported: Option<&str>) -> Scale {
+        let Some(reported) = reported.map(str::to_lowercase) else {
+            return Scale::FULL;
+        };
+        let family = XHIGH_MISSING_FAMILIES
+            .iter()
+            .any(|family| reported.contains(family));
+        let version = XHIGH_MISSING_VERSIONS
+            .iter()
+            .any(|version| reported.contains(version));
+        if family && version {
+            Scale::WITHOUT_XHIGH
+        } else {
+            Scale::FULL
+        }
+    }
+
+    pub fn levels(self) -> &'static [Effort] {
+        self.0
+    }
+
+    pub fn last(self) -> f32 {
+        self.0.len().saturating_sub(1) as f32
+    }
+
+    pub fn position(self, effort: Effort) -> f32 {
+        self.0
+            .iter()
+            .rposition(|level| level.index() <= effort.index())
+            .unwrap_or_default() as f32
+    }
+
+    pub fn at(self, position: f32) -> Effort {
+        let index = if position.is_finite() {
+            position.round().clamp(0.0, self.last()) as usize
+        } else {
+            0
+        };
+        self.0.get(index).copied().unwrap_or(Effort::Low)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Command {
     pub label: &'static str,
@@ -233,6 +286,39 @@ mod tests {
         assert_eq!(Effort::at(f32::NAN), Effort::Low);
         for effort in Effort::ALL {
             assert_eq!(Effort::at(effort.index() as f32), effort);
+        }
+    }
+
+    #[test]
+    fn models_without_xhigh_drop_it_from_the_scale() {
+        for reported in ["Opus 4.6", "claude-sonnet-4-6", "claude-opus-4-6[1m]"] {
+            assert_eq!(
+                Scale::of(Some(reported)),
+                Scale::WITHOUT_XHIGH,
+                "{reported}"
+            );
+        }
+        for reported in [
+            "Opus 5.5",
+            "claude-fable-5-2",
+            "Opus 4.7",
+            "claude-haiku-5-5",
+        ] {
+            assert_eq!(Scale::of(Some(reported)), Scale::FULL, "{reported}");
+        }
+        assert_eq!(Scale::of(None), Scale::FULL);
+    }
+
+    #[test]
+    fn a_level_the_model_lacks_sits_on_the_highest_level_below_it() {
+        let short = Scale::WITHOUT_XHIGH;
+        assert_eq!(short.last(), 3.0);
+        assert_eq!(short.position(Effort::Xhigh), short.position(Effort::High));
+        assert_eq!(short.at(short.position(Effort::Xhigh)), Effort::High);
+        assert_eq!(short.at(3.0), Effort::Max);
+        assert_eq!(short.at(f32::NAN), Effort::Low);
+        for effort in Effort::ALL {
+            assert_eq!(Scale::FULL.at(Scale::FULL.position(effort)), effort);
         }
     }
 

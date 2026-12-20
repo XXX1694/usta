@@ -97,11 +97,12 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         tab_active: "#26262b",
         tab_active_foreground: "#ececee",
         tab_foreground: "#8c8c95",
-        tab_bar_segmented: "#18181b",
+        tab_bar_segmented: "#2a2a2f",
         progress_bar: "#2fd3c1",
         scrollbar_thumb: "#2f2f35",
         scrollbar_thumb_hover: "#45454d",
         skeleton: "#18181b",
+        overlay: "#0000008c",
     });
     config
 }

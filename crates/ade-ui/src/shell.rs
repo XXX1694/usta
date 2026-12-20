@@ -232,6 +232,7 @@ impl Render for Shell {
                                 resizable_panel()
                                     .size(layout::SIDEBAR_WIDTH)
                                     .size_range(layout::SIDEBAR_RANGE)
+                                    .fixed()
                                     .child(self.sidebar.clone()),
                             )
                             .child(resizable_panel().child(center))
@@ -239,6 +240,7 @@ impl Render for Shell {
                                 resizable_panel()
                                     .size(layout::PANEL_WIDTH)
                                     .size_range(layout::PANEL_RANGE)
+                                    .fixed()
                                     .visible(panel_open)
                                     .child(self.panel.clone()),
                             ),

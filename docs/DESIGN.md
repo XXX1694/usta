@@ -8,7 +8,7 @@ See every token and component in one window:
 cargo run -p ade-ui -- --gallery
 ```
 
-The gallery opens without a store, a bridge or settings, so it is safe to run next to a real Usta.
+The gallery opens without a store, a bridge or settings, so it is safe to run next to a real Usta. It starts with a table of contents; each section has an id (`ids::gallery_section`), and a click on its name scrolls to it.
 
 ## Where it lives
 
@@ -19,6 +19,7 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | `crates/ade-ui/src/fill.rs` | Colour roles that the kit has no name for: hover, selected, waiting ring, idle |
 | `crates/ade-ui/src/toasts.rs` | The toast column: in-app notices, one per card, newest first |
 | `crates/ade-ui/src/page.rs` | The page column and the page title |
+| `crates/ade-ui/src/surface.rs` | The card (`Card::card`, `Card::waiting_card`) and the list row (`list_row`, `row_frame`) |
 | `crates/ade-ui/src/widgets.rs` | Small shared pieces: icons, dots, status chips, diff stats, section labels, mono text, the lit primary button |
 | `crates/ade-ui/src/embers.rs` | The agent mark, breathing on a canvas or resting as an icon |
 | `crates/ade-ui/src/marks.rs` | Which glyph a stack, an agent and a kind of action gets |
@@ -37,12 +38,14 @@ Read colours from `cx.theme()` or `fill::*` by role. Raw hex lives only in `them
 | Surface | `theme.muted`, `theme.secondary`, `theme.popover` | `#18181b` | code, the user's bubble, composer, menus |
 | Hover | `fill::hover(cx)` | `#1d1d21` | a row, a tab or a chip under the pointer |
 | Selected | `fill::selected(cx)` | `#26262b` | the current row, tab or option, with the text in `foreground` |
-| Hairline | `theme.border` | `#232327` | every 1 px line |
+| Hairline | `theme.border` | `#232327` | every 1 px line, always written `border_1()` or `border_t_1()` / `border_b_1()` / `border_l_1()` / `border_r_1()`, never `border(layout::HAIRLINE)` |
 | Control line | `theme.input` | `#2a2a2f` | fields and outline buttons |
+| Segmented track | `theme.tab_bar_segmented` | `#2a2a2f`, the control line | the track of segmented tabs; the kit draws the selected tab in the canvas, so it reads as a cut-out (1.33:1 against the track, was 1.07:1) |
+| Scrim | `theme.overlay` | black at 55 % | under every dialog, over the whole window, the sidebar included (the kit's 20 % left the sidebar and the canvas looking undimmed) |
 | Text | `theme.foreground` | `#ececee` | body text |
 | Quiet text | `theme.muted_foreground` | `#8c8c95` | meta, hints, labels (5.7:1 on the canvas) |
 | Accent | `theme.primary`, `theme.ring` | `#2fd3c1` | focus, the commit that Enter runs, the working agent, glow |
-| Waiting ring | `fill::ring(cx)` | accent at 55 % | the border of what waits for you, of the focused composer and of an active goal card |
+| Waiting ring | `fill::ring(cx)` | accent at 55 % | the border of what waits for you and of the focused composer |
 | Idle | `fill::idle(cx)` | `#6d6d74`, quiet text 75 % over the canvas | the text of a disabled button (3.7:1), through `widgets::Idle` |
 | Status | `theme.success`, `theme.warning`, `theme.danger` | `#6fcf73`, `#e2a646`, `#e5636b` | dots, short words, diffs |
 
@@ -66,9 +69,11 @@ Selected is always stronger than hovered. A selected row shows it with its own f
 
 Heights come from `size`, never from `space`: `ROW_SM` 28, `ROW` 32, `ROW_LG` 36, `ROW_XL` 40, `SUBBAR` 44, `BAR` 48. A row of body text is 5 + 22 + 5; a chip of meta text 5 + 18 + 5; a bar 10 + 28 + 10.
 
-Controls use the kit's medium size, the default: do not call `.small()` on a `Button` or an `Input`. The theme's base font is 14 px, which is also the window's `rem`, so the kit's sizes come out at 14/16 of their nominal value: medium is 28 px with a 12.25 px label. The only exceptions are the sidebar search field, which sits on the nav column, and the close button inside a terminal tab, which lives in a chip and stays extra small.
+Controls use the kit's medium size, the default: do not call `.small()` on a `Button`, an `Input` or a segmented `TabBar`, so a tab bar in a subbar is as tall as the buttons beside it. At the 14 px rem a medium button is 28 px, which sits in a `ROW` 32 group header and next to `ROW_SM` 28 terminal chips without crowding. The theme's base font is 14 px, which is also the window's `rem`, so the kit's sizes come out at 14/16 of their nominal value: medium is 28 px with a 12.25 px label. The only exceptions are the sidebar search field, which sits on the nav column, and the close button inside a terminal tab, which lives in a chip and stays extra small.
 
-Widths: `SIDEBAR_WIDTH` 264 (216–360), `PANEL_WIDTH` 440 (320–760), the session column `CONTENT_WIDTH` 52 rem (728 px), the minimum window 1040. A session title keeps at least `width::NAME` 184 px; the branch and worktree beside it give way first.
+A sidebar session row keeps its meta (the diff or the age) in a slot at least `width::ROW_META` 56 px wide, right-aligned, so every title truncates at the same place whatever its meta says.
+
+Widths: `SIDEBAR_WIDTH` 264 (216–360) and `PANEL_WIDTH` 440 (320–760), both `fixed` in the kit's resizable row, so a resized window or a revealed panel changes only the session column, the session column `CONTENT_WIDTH` 52 rem (728 px), the minimum window 1040. A session title keeps at least `width::NAME` 184 px; the branch and worktree beside it give way first.
 
 ## Radius
 
@@ -99,19 +104,24 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | - | - |
 | A page | `page::column()` + `page::title(text, Some(page::subtitle(..)))` |
 | A section on a page | `widgets::section_label` + its rows, `S2` apart |
+| A card | `.card(cx)` from `surface::Card`: `CARD` padding, `LG`, hairline, canvas. A card that waits for the person is `.waiting_card(waiting, cx)`: the waiting ring and the glow while it waits, a plain card after. A toast sets `.bg(theme.popover)` after it |
+| A list row | `surface::list_row(id, selected, window, cx)`: `ROW` 32, `S3` sides, `S2` gap, `MD`, the selected fill or the hover fill fading over `motion::FAST`. `row_frame()` is the same shape without state, for samples |
 | An action | kit `Button`, always with a variant: `primary` only for the commit that Enter runs, `outline` for a clear boundary (empty states, secondary decisions), `ghost` for toolbars, `danger` for destruction. The kit's default (no variant) is not used |
 | An action without a label | `Button::new(id).ghost().icon(..).tooltip(..)` |
 | Secondary commands | a `dropdown_menu` behind a visible trigger; a destructive item gets `.danger()` and an ellipsis if it asks first |
-| A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word |
+| A status | `status_chip`, `gate_chip`; a bare dot only with a tooltip that says the word. A working session shows one signal, its breathing embers, so its chip is the word Running without a dot |
+| A diff | `code::code_block` with `detail::diff_lines` in the feed, the Changes rows in the panel: the same look in both, the old and the new line number in `size::NUMBER` columns, the 2 px stripe and 10 % tint, and long lines wrap |
 | Added and removed lines | `diff_stat`, coloured in headers, quiet in lists |
 | Code | `code::code_block`: surface, hairline, `LG` |
 | A notification | `toasts::push(Toast::info / warning / error(..))`: a column at the right edge with `S2` between cards, newest first, three at most. In a session it starts `S2` under the session header; on other pages it sits in the bottom corner, newest nearest the corner. On Home a session note is not toasted, because Home already shows that session as a card. Card: `CARD` padding, `LG`, popover surface, hairline; the tone's icon, the title in body 500, the message in meta (quiet when there is a title), a close button. Info leaves by itself after 6 s; a warning or an error stays until closed. OS notices still go through the kit with `NotificationDelivery::System` |
 | A disabled button | `.idle(cx, disabled)` from `widgets::Idle`: text in `fill::idle`, the outline in `theme.border`; filled variants use `.idle_solid(cx, ..)`, which adds the hover surface in place of the turquoise or red tint. Never `.disabled(..)` alone |
-| Composer controls | `+` (Mention files, the commands with their `/text` in mono, then Clear the conversation… in red behind a confirmation), the permission mode, the model, the effort chip, then Goal (outline, accent border) and Send. When the composer is narrower than `width::COMPOSER_ROOMY` 600 the Goal label goes; under `COMPOSER_TIGHT` 460 the model and effort keep only their icons and every caret goes. The permission mode keeps its label at every width, since Auto lets the agent act on its own; `+` and Send never hide |
-| The effort chip and slider | the chip shows five notches (`size::NOTCH` 3 wide, 4 to 12 tall) filled up to the level, then the level's name. It opens a `width::POPOVER` 288 popover above it: caption Effort with the model, the level in `type_title` 600 in foreground (it fades only while it passes between stops), its hint in meta, or, after the arrows, a `warning` dot and "Not applied yet", a `size::TRACK` 4 track (quiet text 30 % over the popover) filled in the accent, five stops, a `size::THUMB` 16 thumb in `foreground` with a 2 px popover ring, Low and Max under the ends, the keys in caption. The level glides over `motion::BASE` (`transition`), and the label fades as it passes between stops; Reduce motion jumps. A click or a released drag applies at once (`/effort <level>`); ← → Home End preview and the hint says "Not applied yet"; Enter applies; closing without Enter keeps the applied level |
+| The queue | while the agent works, Enter puts the message in a queue right above the status line and ⌘Enter (Ctrl+Enter off the Mac) sends it at once. A caption "Queued, sent when Claude Code finishes", then a meta row per message: the Clock icon, the text on one line, a ghost X to take it out (`queue::queue_row`, `queue::queue_list`). The first one goes when the session stops working and the composer could send, the next only after the agent has worked again or 3 s have passed; the goal card notices a queued `/goal` or `/clear` as it goes |
+| Status and usage | one line right above the composer: the thinking line (the embers, the verb, the clock, the activity) on the left, truncating, and the usage on the right: Compact from 70 %, then Context as a `width::CONTEXT_BAR` 64 px bar on a `size::TRACK` 4 px groove (quiet text 30 % over the canvas) filled in the accent, amber from 70 %, with "14k / 200k" tokens beside it and the percentage in its tooltip, then 5h and Week |
+| Composer controls | `+` (Mention files, the commands with their `/text` in mono, then Clear the conversation… in red behind a confirmation), the permission mode, the model, the effort chip, then Goal (outline, accent border) and Send. When the composer is narrower than `width::COMPOSER_ROOMY` 600 the Goal label goes; under `COMPOSER_TIGHT` 460 the model and effort keep only their icons and every caret goes. The permission mode keeps its label at every width, since Auto lets the agent act on its own; `+` and Send never hide. Keys, as in Claude Code desktop: ⌘⇧M switches to the next permission mode the session offers, ⌘⇧I to the next model (`/model`), ⌘⇧E opens the effort slider; they do nothing while the composer's buttons are disabled |
+| The effort chip and slider | the chip shows five notches (`size::NOTCH` 3 wide, 4 to 12 tall) filled up to the level, then the level's name. It opens a `width::POPOVER` 288 popover above it: caption Effort with the model, the level in `type_title` 600 in foreground (it fades only while it passes between stops), its hint in meta, or, after the arrows, a `warning` dot and "Not applied yet", a `size::TRACK` 4 track (quiet text 30 % over the popover) filled in the accent, five stops, a `size::THUMB` 16 thumb in `foreground` with a 2 px popover ring, Low and Max under the ends, the keys in caption. The level glides over `motion::BASE` (`transition`), and the label fades as it passes between stops; Reduce motion jumps. A click or a released drag applies at once (`/effort <level>`); ← → Home End preview and the hint says "Not applied yet"; Enter applies; closing without Enter keeps the applied level. A level Usta has not seen opens with no stop chosen: "Not known" as the title, "Choose a level to apply it", no thumb, nothing lit, and Enter sends nothing; the arrows start from Medium. A model without `xhigh` (Opus 4.6, Sonnet 4.6) gets four stops and four notches (`slash::Scale`) |
 | The command list | typing a bare `/word` opens it right above the composer, as wide as the composer: popover surface, hairline, `XL`, `S1` padding; rows `ROW_LG` 36 with the icon, the name in body 500 and the `/text` in mono meta; the chosen row in `fill::selected`; Clear sits last behind a hairline in red; a caption with the keys at the bottom. It matches the command's start first, then the start of a word in its name. ↑ ↓ choose, Tab runs the chosen row; Enter runs it only when the text starts a command name or a row was chosen with the arrows, otherwise Enter sends the text as written (`/context` never becomes `/compact`); Escape closes and keeps the text; Goal enters goal mode, Effort opens the slider, Clear asks first |
 | Goal mode | the composer's whole border in `theme.primary` with the glow, even without focus; a strip on top with the Target icon, "Goal" in the accent, a quiet one-line explanation and Cancel; the placeholder "Describe what done means…"; Send becomes "Start goal" (primary with the Target icon), disabled until something is written and over 4,000 characters. Escape, Cancel or Goal again leave it |
-| The goal card | under the task list, `CARD` padding, `LG`, the waiting ring as its border; Target icon, "Goal · Active · 12 min" ("just now" in the first minute), then Status (ghost with the Info icon, sends `/goal`) and Stop (outline, sends `/goal clear`); the condition in body, two lines at most. It shows only what Usta saw: that the goal was sent and how long ago. It goes when Stop, `/clear` (any name), `/reset` or `/new` is sent or the agent stops |
+| The goal card | under the task list, a plain `card`: an active goal does not wait for the person, so its border is the hairline and the accent is only on the Target icon and the word "Active"; Target icon, "Goal · Active · 12 min" ("just now" in the first minute), then Status (ghost with the Info icon, sends `/goal`) and Stop (outline, sends `/goal clear`); the condition in body, two lines at most. It shows only what Usta saw: that the goal was sent and how long ago. It goes when Stop, `/clear` (any name), `/reset` or `/new` is sent, when Claude Code reports a `/clear` typed in the terminal (`SessionStart` with `source: "clear"`), or when the agent stops |
 | A dialog | `window.open_dialog` / `open_alert_dialog` with `.rounded(radius::XL)`; the title names the decision, the button names the result |
 | Nothing to show | one quiet sentence and one `outline` button |
 | The git actions of a session | Merge (outline) · Open PR (outline) · Commit (primary), at the right edge, the same in every place |
@@ -124,24 +134,11 @@ Nouns for places (`Home`, `Settings`), verbs for commands (`Commit`, `Open the t
 
 From the audits of 2026-12-20 (`team/projects/usta/design-system-20261220/`), not done yet:
 
-- one diff view: the Changes panel still draws git diffs with line numbers and no wrap, and timeline diffs wrapped without numbers;
-- `Card` and `ListRow` as components instead of repeated `h_flex` chains;
-- the selected segmented tab is close to its track (`#26262b` on `#18181b`);
-- the dialog scrim leaves the sidebar bright;
-- a working session shows both breathing embers and a white Running dot;
-- Add project and Settings use quiet text, Home and New session full text;
-- sidebar titles truncate at different widths depending on the meta beside them;
-- tight fits: a 26 px button in a 28 px group header, the terminal "+" (26) next to 24 px chips, a small segmented tab bar next to medium buttons in a subbar;
-- `border_1` and `border(HAIRLINE)` both appear for the same 1 px line;
-- the brands test keeps its own copy of the detector's labels, because `ade-project` keeps them private; a new label shows the folder until someone adds it.
 
 From design pass 2 (`team/projects/usta/design-pass-2/`, research in `docs/research/agent-ide-review.md`):
 
-- in a session the kit's resizable layout shrinks the sidebar to 216 and the panel to 320 when the panel is shown (`revealing_a_panel_fits…` in `gpui-base`), so sidebar titles truncate earlier there than on Home;
+- the side panel opens at 320 instead of 440 when it was hidden on the first frame. The sidebar no longer shrinks (both panels are `.fixed()`, see `docs/PROGRESS.md` → Decisions), but the kit's `ResizableState::sync_panel_visibility` gives a panel it never measured `PANEL_MIN_SIZE`, which the 320 minimum then raises, because the state does not know the panel's `size(..)`. What Usta needs from the kit: a revealed panel without a measured size starts at its `ResizablePanel::size`, or a public way to set a panel's preferred size before it is first shown (`adopt_sizes` is `pub(crate)`). Until then Usta could call the public `ResizableState::resize_panel` once after the first reveal, through `h_resizable(..).with_state(..)`;
 - labelled buttons still write at the kit's `text_sm` (12.25 px); `.large()` would give body size at the same height but changes every button;
 - the goal card cannot yet say Achieved or Failed: the transcript's `goal_status` record is not documented (see `docs/PROGRESS.md` → Open questions);
-- effort levels are the same five for every model; models without `xhigh` should hide it;
-- no message queue while the agent works, no keys for mode, model and effort, no context bar with tokens;
-- the gallery has no table of contents and no ids per section.
-- from the acceptance (Aigerim, Polina), not done: status and usage in one line above the composer; the goal card's border is the waiting ring although an active goal does not wait for the person (hairline plus an accent Target and "Active" instead); the goal-mode hint line may go once the mode is known; body 15/24 instead of 14/22; the model keeps its label down to a narrower composer;
-- from the review (Ruslan): an effort level Usta has not seen opens the slider on Medium, so Enter or a click sends `/effort medium`; a typed command that starts a listed name (`/security`) still runs the listed one on Enter, as Claude Code's own completion does; `session/mod.rs` is at 392 of 400 lines.
+- from the acceptance (Aigerim, Polina), not done: the goal-mode hint line may go once the mode is known; body 15/24 instead of 14/22; the model keeps its label down to a narrower composer;
+- from the review (Ruslan): a typed command that starts a listed name (`/security`) still runs the listed one on Enter, as Claude Code's own completion does;

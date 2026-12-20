@@ -20,6 +20,9 @@ impl Live {
         let inside_subagent = event.common.agent_id.is_some();
         match event.kind {
             HookKind::SessionStart { source } => {
+                if source == "clear" {
+                    self.session.cleared_at = Some(ade_core::time::now());
+                }
                 if !self.session.agent_status.is_ended()
                     && self.session.agent_status != AgentStatus::Working
                 {

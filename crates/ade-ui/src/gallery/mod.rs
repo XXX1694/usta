@@ -2,11 +2,13 @@ mod components;
 mod composer;
 mod foundations;
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, StyledExt, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Div, Window, WindowBounds, WindowOptions, div, size,
+    AnyElement, App, Bounds, Context, Div, ScrollHandle, Stateful, Window, WindowBounds,
+    WindowOptions, div, size,
 };
 
 use crate::ids;
@@ -16,7 +18,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 16] = [
+const SECTIONS: [(&str, &str, Sample); 20] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -49,13 +51,23 @@ const SECTIONS: [(&str, &str, Sample); 16] = [
     ),
     (
         "Effort",
-        "The chip shows five notches and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
+        "The chip shows five notches (four for a model without xhigh) and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
         composer::effort,
+    ),
+    (
+        "Context",
+        "How full the conversation is, as a bar and in tokens, at the right of the line above the composer. The bar turns amber from 70 %, when Compact appears.",
+        composer::context,
     ),
     (
         "Commands",
         "Typing / opens the list right above the field. The + menu holds the same commands. Clear sits apart in red and asks first.",
         composer::commands,
+    ),
+    (
+        "Queue",
+        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Each queued message goes in order when the agent stops, and X takes it out.",
+        composer::queue,
     ),
     (
         "Goal",
@@ -66,6 +78,11 @@ const SECTIONS: [(&str, &str, Sample); 16] = [
         "Toasts",
         "A column with a gap, newest first, three at most. Under the session header in a session, in the bottom corner on Home. A problem stays until it is closed; a passing note leaves by itself.",
         composer::toasts,
+    ),
+    (
+        "Cards",
+        "Every card is one call: hairline, canvas, LG and CARD padding. What waits for the person takes the waiting ring and the glow instead.",
+        components::cards,
     ),
     (
         "Rows",
@@ -93,17 +110,54 @@ const SECTIONS: [(&str, &str, Sample); 16] = [
         components::tools,
     ),
     (
+        "Diffs",
+        "One look in the feed and in Changes: the old and the new line number, a 2 px stripe, a 10 % tint, and long lines wrap.",
+        components::diffs,
+    ),
+    (
         "Text helpers",
         "Section labels and inline code.",
         components::text,
     ),
 ];
 
-pub struct Gallery;
+const CONTENTS: &str = "Contents";
 
-fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App) -> Div {
+pub struct Gallery {
+    scroll: ScrollHandle,
+}
+
+fn column() -> Div {
+    v_flex().w_full().max_w(layout::GALLERY_WIDTH).px(space::S8)
+}
+
+fn contents(cx: &mut Context<Gallery>) -> Div {
+    let links = SECTIONS.iter().enumerate().map(|(index, (title, _, _))| {
+        Button::new(ids::gallery_contents(title))
+            .ghost()
+            .label(*title)
+            .on_click(cx.listener(move |gallery, _, _, cx| {
+                gallery.scroll.scroll_to_top_of_item(index + 1);
+                cx.notify();
+            }))
+    });
+    column().gap(space::S2).child(
+        v_flex()
+            .gap(space::S2)
+            .child(
+                div()
+                    .type_caption()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(CONTENTS),
+            )
+            .child(h_flex().flex_wrap().gap(space::S1).children(links)),
+    )
+}
+
+fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    v_flex()
+    column()
+        .id(ids::gallery_section(title))
         .gap(space::S5)
         .pb(space::S10)
         .border_b_1()
@@ -124,10 +178,12 @@ fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App
 
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let index = contents(cx);
         let theme = cx.theme();
-        let sections = SECTIONS
+        let sections: Vec<Stateful<Div>> = SECTIONS
             .iter()
-            .map(|(title, note, sample)| section(title, note, sample(cx), cx));
+            .map(|(title, note, sample)| section(title, note, sample(cx), cx))
+            .collect();
         v_flex()
             .size_full()
             .bg(theme.background)
@@ -142,20 +198,18 @@ impl Render for Gallery {
                 ),
             )
             .child(
-                div()
+                v_flex()
                     .id(ids::GALLERY_SCROLL)
                     .flex_1()
                     .min_h_0()
-                    .child(
-                        v_flex()
-                            .max_w(layout::GALLERY_WIDTH)
-                            .mx_auto()
-                            .px(space::S8)
-                            .py(space::S10)
-                            .gap(space::S10)
-                            .children(sections),
-                    )
-                    .overflow_y_scrollbar(),
+                    .items_center()
+                    .py(space::S10)
+                    .gap(space::S10)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(index)
+                    .children(sections)
+                    .vertical_scrollbar(&self.scroll),
             )
     }
 }
@@ -173,7 +227,9 @@ pub fn open(smoking: bool, cx: &mut App) {
         if smoking {
             smoke::arm(window, cx);
         }
-        cx.new(|_| Gallery)
+        cx.new(|_| Gallery {
+            scroll: ScrollHandle::new(),
+        })
     });
     cx.spawn(async move |_| opened.await.map(|_| ()))
         .detach_and_log_err(cx);

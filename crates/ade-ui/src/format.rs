@@ -33,6 +33,21 @@ pub fn disk(bytes: u64) -> String {
     format!("{bytes} B")
 }
 
+pub fn tokens(count: u64) -> String {
+    const UNITS: [(u64, &str); 2] = [(1_000_000, "M"), (1_000, "k")];
+    for (size, unit) in UNITS {
+        if count >= size {
+            let tenths = count.saturating_mul(10) / size;
+            return if tenths >= 100 || tenths.is_multiple_of(10) {
+                format!("{}{unit}", tenths / 10)
+            } else {
+                format!("{}.{}{unit}", tenths / 10, tenths % 10)
+            };
+        }
+    }
+    count.to_string()
+}
+
 pub fn is_web_address(address: &str) -> bool {
     ["http://", "https://"]
         .iter()
@@ -71,6 +86,16 @@ mod tests {
         assert_eq!(split_path("pubspec.yaml"), ("", "pubspec.yaml"));
         assert_eq!(counted(1, "file"), "1 file");
         assert_eq!(counted(4, "file"), "4 files");
+    }
+
+    #[test]
+    fn token_counts_read_short() {
+        assert_eq!(tokens(940), "940");
+        assert_eq!(tokens(1_250), "1.2k");
+        assert_eq!(tokens(14_300), "14k");
+        assert_eq!(tokens(200_000), "200k");
+        assert_eq!(tokens(1_000_000), "1M");
+        assert_eq!(tokens(1_500_000), "1.5M");
     }
 
     #[test]

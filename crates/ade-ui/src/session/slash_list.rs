@@ -20,7 +20,7 @@ impl SessionView {
         let Some(query) = slash::slash_query(&written) else {
             return Vec::new();
         };
-        if self.slash_closed.as_deref() == Some(query) {
+        if self.slash.closed.as_deref() == Some(query) {
             return Vec::new();
         }
         slash::picks(query)
@@ -35,34 +35,33 @@ impl SessionView {
         if count == 0 {
             return;
         }
-        let at = self.slash_pick.min(count - 1) as isize;
-        self.slash_pick = (at + step).rem_euclid(count as isize) as usize;
-        self.slash_chosen = true;
+        let at = self.slash.pick.min(count - 1) as isize;
+        self.slash.pick = (at + step).rem_euclid(count as isize) as usize;
+        self.slash.chosen = true;
         cx.notify();
     }
 
     pub(super) fn slash_enter_takes(&self, cx: &Context<Self>) -> bool {
         let written = self.composer.read(cx).value();
         self.slash_open(cx)
-            && (self.slash_chosen || slash::slash_query(&written).is_some_and(slash::named))
+            && (self.slash.chosen || slash::slash_query(&written).is_some_and(slash::named))
     }
 
     pub(super) fn slash_close(&mut self, cx: &mut Context<Self>) {
-        self.slash_closed = Some(self.composer.read(cx).value().to_string());
+        self.slash.closed = Some(self.composer.read(cx).value().to_string());
         cx.notify();
     }
 
     pub(super) fn slash_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let picks = self.slash_picks(cx);
-        if let Some(pick) = picks.get(self.slash_pick.min(picks.len().saturating_sub(1))) {
+        if let Some(pick) = picks.get(self.slash.pick.min(picks.len().saturating_sub(1))) {
             self.take_pick(*pick, window, cx);
         }
     }
 
     pub(super) fn take_pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
-        self.slash_pick = 0;
-        self.slash_chosen = false;
-        self.slash_closed = None;
+        self.slash.restart();
+        self.slash.closed = None;
         self.composer
             .update(cx, |composer, cx| composer.set_value("", window, cx));
         match pick {
@@ -82,7 +81,7 @@ pub(super) fn list(view: &SessionView, cx: &Context<SessionView>) -> Option<AnyE
     if picks.is_empty() {
         return None;
     }
-    let chosen = view.slash_pick.min(picks.len() - 1);
+    let chosen = view.slash.pick.min(picks.len() - 1);
     let several = picks.len() > 1;
     let rows = picks.iter().enumerate().map(|(index, pick)| {
         let pick = *pick;

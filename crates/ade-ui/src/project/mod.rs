@@ -10,7 +10,7 @@ use ade_core::ProjectId;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Div, ElementId, Entity, SharedString, Subscription, TestSupportExt, Window, div,
@@ -194,7 +194,6 @@ impl Render for ProjectView {
                 h_flex().child(
                     TabBar::new(ids::PROJECT_TABS)
                         .segmented()
-                        .small()
                         .selected_index(selected)
                         .on_click(cx.listener(|this, index: &usize, _, cx| {
                             if let Some(tab) = ProjectTab::ALL.get(*index).copied() {

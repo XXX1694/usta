@@ -33,6 +33,7 @@ mod sidebar;
 mod smoke;
 mod status;
 pub mod storage;
+pub(crate) mod surface;
 pub mod syntax;
 pub mod terminal;
 pub mod terminals;

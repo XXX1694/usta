@@ -1,3 +1,4 @@
+use ade_core::ContextUsage;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -6,12 +7,15 @@ use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
 use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal};
 use crate::session::controls::command_row;
-use crate::session::effort::{face, notches};
+use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
-use crate::session::slash::{COMMANDS, Effort, Pick, picks};
+use crate::session::queue::{queue_list, queue_row};
+use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
 use crate::session::slash_list;
+use crate::session::usage::context_bar;
+use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{Idle as _, glyph, lit_primary};
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
@@ -32,13 +36,7 @@ fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) 
 
 fn popover(content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
-    div()
-        .p(space::CARD)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(theme.border)
-        .bg(theme.popover)
-        .child(content)
+    div().card(cx).bg(theme.popover).child(content)
 }
 
 fn chips(cx: &App) -> Div {
@@ -49,11 +47,22 @@ fn chips(cx: &App) -> Div {
                 let chip = h_flex()
                     .gap(space::S2)
                     .type_meta()
-                    .child(notches(Some(effort.index() as f32), cx))
+                    .child(notches(
+                        Some(Scale::FULL.position(*effort)),
+                        Scale::FULL,
+                        cx,
+                    ))
                     .child(effort.label());
                 labelled(effort.command(), chip, cx)
             })
-            .chain([labelled("not chosen yet", notches(None, cx), cx)]),
+            .chain([
+                labelled("not chosen yet", notches(None, Scale::FULL, cx), cx),
+                labelled(
+                    "without xhigh",
+                    notches(Some(2.0), Scale::WITHOUT_XHIGH, cx),
+                    cx,
+                ),
+            ]),
     )
 }
 
@@ -71,12 +80,38 @@ pub fn effort(cx: &App) -> AnyElement {
                 .gap(space::S6)
                 .child(labelled(
                     "applied",
-                    popover(face(2.0, false, Some("Opus"), None, cx), cx),
+                    popover(
+                        face(Some(2.0), false, Some("Opus"), None, Scale::FULL, cx),
+                        cx,
+                    ),
                     cx,
                 ))
                 .child(labelled(
                     "arrows · not applied yet",
-                    popover(face(3.0, true, Some("Opus"), None, cx), cx),
+                    popover(
+                        face(Some(3.0), true, Some("Opus"), None, Scale::FULL, cx),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .child(labelled(
+                    "Opus 4.6 · no xhigh",
+                    popover(
+                        face(
+                            Some(3.0),
+                            false,
+                            Some("Opus"),
+                            None,
+                            Scale::WITHOUT_XHIGH,
+                            cx,
+                        ),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .child(labelled(
+                    "level not known",
+                    popover(face(None, false, Some("Opus"), None, Scale::FULL, cx), cx),
                     cx,
                 )),
         )
@@ -229,5 +264,51 @@ pub fn toasts(cx: &App) -> AnyElement {
                 .icon(IconName::X);
             toast_card(gallery_id("toast", index), toast, close, cx)
         }))
+        .into_any_element()
+}
+
+pub fn context(cx: &App) -> AnyElement {
+    let bar = |used: u64, full: bool| {
+        context_bar(
+            ContextUsage {
+                used_tokens: used,
+                window_tokens: 200_000,
+            },
+            full,
+            cx,
+        )
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+    };
+    h_flex()
+        .flex_wrap()
+        .gap(space::S6)
+        .child(labelled("calm", bar(28_400, false), cx))
+        .child(labelled(
+            "from 70 %, with Compact beside it",
+            bar(151_000, true),
+            cx,
+        ))
+        .into_any_element()
+}
+
+pub fn queue(cx: &App) -> AnyElement {
+    let rows = [
+        "Then add a test for the empty cart",
+        "Run the checks again and push",
+    ]
+    .into_iter()
+    .map(|text| {
+        queue_row(
+            gallery_id("queued", text),
+            text,
+            Button::new(gallery_id("queued-remove", text)),
+            cx,
+        )
+        .into_any_element()
+    });
+    div()
+        .w(width::COMPOSER_ROOMY)
+        .child(queue_list(rows, cx))
         .into_any_element()
 }

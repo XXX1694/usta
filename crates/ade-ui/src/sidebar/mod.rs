@@ -21,13 +21,14 @@ use crate::brands::stack_mark;
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::embers::embers;
 use crate::format::age;
-use crate::motion::{Reveal, Toggles, hover_fill};
+use crate::motion::{Reveal, Toggles};
 use crate::status::gate_word;
-use crate::tokens::{Type, radius, size, space};
+use crate::surface::list_row;
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{
     ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon, row_icon,
 };
-use crate::{fill, ids, new_session, projects};
+use crate::{ids, new_session, projects};
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
@@ -77,23 +78,14 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
-        let (shown, track) = hover_fill(&ElementId::from(id), fill::hover(cx), window, cx);
+        let row = list_row(id, selected, window, cx);
         let theme = cx.theme();
-        h_flex()
-            .id(id)
-            .group(ROW_GROUP)
-            .h(size::ROW)
-            .px(space::S3)
-            .gap(space::S2)
-            .rounded(radius::MD)
-            .cursor_pointer()
-            .bg(if selected { fill::selected(cx) } else { shown })
+        row.group(ROW_GROUP)
             .text_color(if selected {
                 theme.foreground
             } else {
                 theme.sidebar_foreground
             })
-            .on_hover(track)
             .child(glyph(icon, size::ICON, selected, cx))
             .child(label)
     }
@@ -168,9 +160,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = session.id;
-        let active = fill::selected(cx);
-        let hover = fill::hover(cx);
-        let (shown, track) = hover_fill(&ids::sidebar_session(id), hover, window, cx);
+        let row = list_row(ids::sidebar_session(id), selected, window, cx);
         let theme = cx.theme();
         let cockpit = self.cockpit.clone();
         let leading = agent_mark(
@@ -180,16 +170,7 @@ impl Sidebar {
             ids::pulse("sidebar", id),
             cx,
         );
-        h_flex()
-            .id(ids::sidebar_session(id))
-            .group(ROW_GROUP)
-            .h(size::ROW)
-            .px(space::S3)
-            .gap(space::S2)
-            .rounded(radius::MD)
-            .cursor_pointer()
-            .bg(if selected { active } else { shown })
-            .on_hover(track)
+        row.group(ROW_GROUP)
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx))
             })
@@ -212,15 +193,20 @@ impl Sidebar {
                 let word = format!("Checks {}", gate_word(session.gate_status));
                 said_dot(ids::sidebar_checks(id), dot, word)
             }))
-            .child(if session.diff.files > 0 {
-                diff_stat(session.diff.added, session.diff.removed, false, cx)
-            } else {
-                div()
+            .child(
+                h_flex()
                     .flex_none()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(age(session.updated_at, now)))
-            })
+                    .min_w(width::ROW_META)
+                    .justify_end()
+                    .child(if session.diff.files > 0 {
+                        diff_stat(session.diff.added, session.diff.removed, false, cx)
+                    } else {
+                        div()
+                            .type_meta()
+                            .text_color(theme.muted_foreground)
+                            .child(SharedString::from(age(session.updated_at, now)))
+                    }),
+            )
             .test_support()
             .into_any_element()
     }
@@ -309,7 +295,6 @@ impl Render for Sidebar {
         rows.push(
             add_row
                 .mt(space::S3)
-                .text_color(theme.muted_foreground)
                 .on_click(move |_, window, cx| {
                     projects::pick(&adder, window, cx, |_, _, _| {});
                 })
@@ -319,7 +304,6 @@ impl Render for Sidebar {
         let opener = self.cockpit.clone();
         rows.push(
             settings_row
-                .when(!in_settings, |row| row.text_color(theme.muted_foreground))
                 .on_click(move |_, _, cx| {
                     opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
                 })

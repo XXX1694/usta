@@ -5,7 +5,7 @@ use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div, img, px};
 
@@ -171,7 +171,6 @@ pub(super) fn preview(
                 .child(
                     TabBar::new(ids::PREVIEW_SURFACES)
                         .segmented()
-                        .small()
                         .selected_index(selected)
                         .on_click(move |index: &usize, _, cx| {
                             if let Some(surface) = choices.get(*index).copied() {

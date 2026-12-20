@@ -168,6 +168,7 @@ impl Live {
         }
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
+        merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
         merged.gate_status = ours.gate_status;
         merged.tasks.clone_from(&ours.tasks);
         if heard.branch.is_none() {

@@ -1,13 +1,17 @@
 use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme, Selectable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Selectable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
 
 use crate::brands::{command_icon, stack_mark};
+use crate::code::code_block;
+use crate::detail::{DetailLine, diff_lines};
 use crate::fill;
 use crate::marks::tool_icon;
+use crate::surface::{Card as _, row_frame};
+use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{
     Idle as _, agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label,
@@ -287,12 +291,8 @@ pub fn text(cx: &App) -> AnyElement {
 
 fn list_row(label: &'static str, icon: IconName, fill: Option<Hsla>, cx: &App) -> Div {
     let theme = cx.theme();
-    h_flex()
+    row_frame()
         .w(width::NAME)
-        .h(size::ROW)
-        .px(space::S2)
-        .gap(space::S2)
-        .rounded(radius::MD)
         .when_some(fill, |row, fill| row.bg(fill))
         .text_color(if fill.is_some() {
             theme.foreground
@@ -345,5 +345,44 @@ pub fn rows(cx: &App) -> AnyElement {
                         .label("New session"),
                 ),
         )
+        .into_any_element()
+}
+
+pub fn cards(cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let card = |title: &'static str, note: &'static str| {
+        v_flex()
+            .w(width::NOTE)
+            .gap(space::CARD_GAP)
+            .child(div().type_body().font_medium().child(title))
+            .child(
+                div()
+                    .type_meta()
+                    .text_color(theme.muted_foreground)
+                    .child(note),
+            )
+    };
+    row([
+        labelled(
+            "card",
+            card("At rest", "Hairline, canvas, LG, CARD padding.").card(cx),
+            cx,
+        ),
+        labelled(
+            "waiting_card",
+            card("Waits for you", "The waiting ring and the glow.").waiting_card(true, cx),
+            cx,
+        ),
+    ])
+    .into_any_element()
+}
+
+const DIFF_SAMPLE: &str = "@@ -12,4 +12,5 @@\n fn total(items: &[Item]) -> u64 {\n-    items.iter().map(|item| item.price).sum()\n+    items\n+        .iter()\n+        .map(|item| item.price * u64::from(item.amount)).sum()\n }";
+
+pub fn diffs(cx: &App) -> AnyElement {
+    let lines: Vec<DetailLine> = diff_lines(DIFF_SAMPLE).collect();
+    div()
+        .w(width::SAMPLE)
+        .child(code_block(&lines, Some(Lang::Rust), cx))
         .into_any_element()
 }

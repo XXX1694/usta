@@ -1,3 +1,4 @@
+use crate::surface::Card as _;
 use crate::widgets::Idle as _;
 use std::sync::Arc;
 
@@ -16,9 +17,8 @@ use crate::fill;
 use crate::ids;
 use crate::status::agent_name;
 use crate::syntax::Lang;
-use crate::tokens::glow;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{lit_primary, mono, row_icon, waiting_border};
+use crate::widgets::{lit_primary, mono, row_icon};
 
 const SHELL_TOOL: &str = "Bash";
 
@@ -96,13 +96,8 @@ pub(super) fn permission(
         .id(ids::permission_card(id))
         .w_full()
         .my(space::S4)
-        .p(space::CARD)
         .gap(space::S3)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(waiting_border(!sent, cx))
-        .bg(theme.background)
-        .when(!sent, |card| card.shadow(glow(theme.ring)))
+        .waiting_card(!sent, cx)
         .child(
             h_flex()
                 .gap(space::S2)
@@ -114,10 +109,7 @@ pub(super) fn permission(
                 ),
         )
         .child(code_block(
-            &[DetailLine {
-                text: detail.clone(),
-                tone: LineTone::Plain,
-            }],
+            &[DetailLine::new(detail, LineTone::Plain)],
             (tool == SHELL_TOOL).then_some(Lang::Shell),
             cx,
         ))
@@ -234,13 +226,8 @@ pub(super) fn question(
         .id(ids::question_card(id))
         .w_full()
         .my(space::S4)
-        .p(space::CARD)
         .gap(space::S2)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(waiting_border(!sent, cx))
-        .bg(theme.background)
-        .when(!sent, |card| card.shadow(glow(theme.ring)))
+        .waiting_card(!sent, cx)
         .child(
             v_flex()
                 .gap(space::S1)

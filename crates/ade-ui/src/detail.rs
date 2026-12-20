@@ -15,14 +15,60 @@ pub enum LineTone {
 pub struct DetailLine {
     pub text: String,
     pub tone: LineTone,
+    pub old: Option<u32>,
+    pub new: Option<u32>,
 }
 
 impl DetailLine {
-    fn new(text: &str, tone: LineTone) -> Self {
+    pub fn new(text: &str, tone: LineTone) -> Self {
         Self {
             text: text.replace('\t', TAB),
             tone,
+            old: None,
+            new: None,
         }
+    }
+
+    fn numbered(mut self, old: Option<u32>, new: Option<u32>) -> Self {
+        self.old = old;
+        self.new = new;
+        self
+    }
+
+    pub fn is_numbered(&self) -> bool {
+        self.old.is_some() || self.new.is_some()
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Counter {
+    old: Option<u32>,
+    new: Option<u32>,
+}
+
+impl Counter {
+    fn start(header: &str) -> Self {
+        let mut parts = header.split_whitespace().skip(1);
+        let first = |part: Option<&str>, sign: char| {
+            part.and_then(|part| part.strip_prefix(sign))
+                .and_then(|part| part.split(',').next())
+                .and_then(|line| line.parse().ok())
+        };
+        Self {
+            old: first(parts.next(), '-'),
+            new: first(parts.next(), '+'),
+        }
+    }
+
+    fn take(&mut self, old: bool, new: bool) -> (Option<u32>, Option<u32>) {
+        let step = |line: &mut Option<u32>, taken: bool| {
+            let at = line.filter(|_| taken);
+            if taken {
+                *line = line.map(|line| line + 1);
+            }
+            at
+        };
+        (step(&mut self.old, old), step(&mut self.new, new))
     }
 }
 
@@ -75,17 +121,22 @@ pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
 }
 
 pub fn diff_lines(diff: &str) -> impl Iterator<Item = DetailLine> + '_ {
-    diff.lines().map(|line| {
-        let tone = if line.starts_with("+++") || line.starts_with("---") || line.starts_with("@@") {
-            LineTone::Quiet
-        } else if line.starts_with('+') {
-            LineTone::Added
-        } else if line.starts_with('-') {
-            LineTone::Removed
-        } else {
-            LineTone::Plain
+    diff.lines().scan(Counter::default(), |counter, line| {
+        if line.starts_with("@@") {
+            *counter = Counter::start(line);
+            return Some(DetailLine::new(line, LineTone::Quiet));
+        }
+        if line.starts_with("+++") || line.starts_with("---") {
+            return Some(DetailLine::new(line, LineTone::Quiet));
+        }
+        let (tone, old, new) = match line.chars().next() {
+            Some('+') => (LineTone::Added, false, true),
+            Some('-') => (LineTone::Removed, true, false),
+            Some(' ') => (LineTone::Plain, true, true),
+            _ => (LineTone::Plain, false, false),
         };
-        DetailLine::new(line, tone)
+        let (old, new) = counter.take(old, new);
+        Some(DetailLine::new(line, tone).numbered(old, new))
     })
 }
 
@@ -119,4 +170,36 @@ pub fn last_line(output: &str) -> Option<String> {
         .find(|line| !line.is_empty())
         .filter(|line| line.chars().count() <= NOTE_LIMIT)
         .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diff_lines_carry_their_old_and_new_numbers() {
+        let lines: Vec<DetailLine> =
+            diff_lines("--- a/x\n+++ b/x\n@@ -10,3 +10,3 @@\n keep\n-gone\n+came\n keep").collect();
+        let numbers: Vec<(Option<u32>, Option<u32>)> =
+            lines.iter().map(|line| (line.old, line.new)).collect();
+        assert_eq!(
+            numbers,
+            [
+                (None, None),
+                (None, None),
+                (None, None),
+                (Some(10), Some(10)),
+                (Some(11), None),
+                (None, Some(11)),
+                (Some(12), Some(12)),
+            ]
+        );
+        assert!(!lines[0].is_numbered());
+        assert!(lines[4].is_numbered());
+    }
+
+    #[test]
+    fn a_diff_without_a_hunk_header_has_no_numbers() {
+        assert!(diff_lines("+added\n-removed").all(|line| !line.is_numbered()));
+    }
 }

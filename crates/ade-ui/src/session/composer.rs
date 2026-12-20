@@ -66,7 +66,7 @@ pub(super) fn composer(
     cx: &mut Context<SessionView>,
 ) -> AnyElement {
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
-    let goal_mode = view.goal_mode;
+    let goal_mode = view.goal.mode;
     let theme = cx.theme().clone();
     let border = fill::ring(cx);
     let ring = theme.ring;
@@ -117,7 +117,7 @@ pub(super) fn composer(
                 .icon(IconName::ArrowUp)
                 .idle_solid(cx, !can_send)
                 .tooltip(hint(SEND_HINT))
-                .on_click(cx.listener(|view, _, window, cx| view.send(window, cx))),
+                .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx))),
             can_send,
             cx,
         )
@@ -162,7 +162,7 @@ pub(super) fn composer(
             if view.slash_open(cx) {
                 view.slash_close(cx);
                 cx.stop_propagation();
-            } else if view.goal_mode {
+            } else if view.goal.mode {
                 view.leave_goal_mode(window, cx);
                 cx.stop_propagation();
             }

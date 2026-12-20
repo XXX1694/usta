@@ -3,22 +3,26 @@ mod blank;
 mod cards;
 mod clear;
 pub(crate) mod composer;
+mod composer_state;
 pub(crate) mod controls;
 pub(crate) mod effort;
+pub(crate) mod effort_face;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
 mod input;
 mod items;
+mod keys;
+pub(crate) mod queue;
 mod run;
 mod said;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod tasks;
 mod thinking;
-mod usage;
+pub(crate) mod usage;
 
-pub use goal::Goal;
+use composer_state::{EffortState, GoalState, QueueState, SlashState};
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -30,12 +34,12 @@ use ade_core::{
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::slider::{SliderEvent, SliderState};
+use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, ExternalPaths, FocusHandle, FollowMode, ListAlignment,
-    ListState, Pixels, Subscription, Task, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
+    Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
@@ -62,18 +66,10 @@ pub struct SessionView {
     tasks_open: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
-    efforts: HashMap<SessionId, slash::Effort>,
-    effort_slider: Entity<SliderState>,
-    effort_focus: FocusHandle,
-    effort_open: bool,
-    effort_preview: Option<slash::Effort>,
-    effort_pointer: bool,
-    slash_pick: usize,
-    slash_chosen: bool,
-    slash_closed: Option<String>,
-    goal_mode: bool,
-    goals: HashMap<SessionId, Goal>,
-    goal_clock: Option<Task<()>>,
+    effort: EffortState,
+    slash: SlashState,
+    goal: GoalState,
+    queue: QueueState,
     composer_width: Rc<Cell<Pixels>>,
     _subscriptions: [Subscription; 4],
 }
@@ -92,7 +88,10 @@ impl SessionView {
         list.set_follow_mode(FollowMode::Tail);
         let subscriptions =
             [
-                cx.observe(&cockpit, |this, _, cx| this.follow_selection(cx)),
+                cx.observe(&cockpit, |this, _, cx| {
+                    this.follow_selection(cx);
+                    this.flush_queue(cx);
+                }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
                         Change::Draft(_) => this.take_drafts(window, cx),
@@ -103,10 +102,12 @@ impl SessionView {
                     &composer,
                     window,
                     |this, _, event: &InputEvent, window, cx| match event {
-                        InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
+                        InputEvent::PressEnter {
+                            shift: false,
+                            secondary,
+                        } => this.send(*secondary, window, cx),
                         InputEvent::Change => {
-                            this.slash_pick = 0;
-                            this.slash_chosen = false;
+                            this.slash.restart();
                             cx.notify();
                         }
                         _ => {}
@@ -131,18 +132,10 @@ impl SessionView {
             tasks_open: true,
             composer,
             placeholder_for,
-            efforts: HashMap::new(),
-            effort_slider,
-            effort_focus: cx.focus_handle(),
-            effort_open: false,
-            effort_preview: None,
-            effort_pointer: false,
-            slash_pick: 0,
-            slash_chosen: false,
-            slash_closed: None,
-            goal_mode: false,
-            goals: HashMap::new(),
-            goal_clock: None,
+            effort: EffortState::new(effort_slider, cx.focus_handle()),
+            slash: SlashState::default(),
+            goal: GoalState::default(),
+            queue: QueueState::default(),
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             _subscriptions: subscriptions,
         }
@@ -185,10 +178,9 @@ impl SessionView {
             self.expanded.clear();
             self.choices.clear();
             self.replied.clear();
-            self.goal_mode = false;
-            self.effort_open = false;
-            self.effort_preview = None;
-            self.slash_closed = None;
+            self.goal.mode = false;
+            self.effort.close();
+            self.slash.closed = None;
             self.restart_list(cx);
         }
         cx.notify();
@@ -340,7 +332,7 @@ impl Render for SessionView {
         let since = self.working_since(&session, cx);
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
-            session.id,
+            &session,
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         v_flex()
@@ -379,8 +371,11 @@ impl Render for SessionView {
                                 .then(|| blank::silent_bar(&self.cockpit, &session, cx))
                                 .flatten(),
                         )
-                        .children(thinking::thinking_bar(&session, since, cx))
-                        .children(usage::usage_line(&session, block.is_none(), cx))
+                        .children(queue::queued_rows(self, session.id, cx))
+                        .children(usage::status_line(
+                            thinking::thinking_bar(&session, since, cx),
+                            usage::usage_line(&session, block.is_none(), cx),
+                        ))
                         .child(composer::composer(self, &session, window, cx)),
                 )
                 .flex_none()

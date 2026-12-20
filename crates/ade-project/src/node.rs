@@ -26,6 +26,17 @@ const SERVER: [(&str, &str); 5] = [
     ("koa", "Koa"),
 ];
 
+const NODE: &str = "Node";
+
+pub(crate) fn labels() -> impl Iterator<Item = &'static str> {
+    MOBILE
+        .iter()
+        .chain(&WEB)
+        .chain(&SERVER)
+        .map(|(_, label)| *label)
+        .chain([NODE])
+}
+
 const PORTS: [(&str, u16); 8] = [
     ("Next.js", 3000),
     ("Nuxt", 3000),
@@ -125,6 +136,6 @@ pub(crate) fn inspect(folder: &Path) -> Option<Finding> {
     if let Some(label) = first(&WEB) {
         return Some(Finding::new(label, [Surface::Web]));
     }
-    let label = first(&SERVER).unwrap_or("Node");
+    let label = first(&SERVER).unwrap_or(NODE);
     Some(Finding::new(label, [Surface::Runtime]))
 }

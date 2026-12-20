@@ -62,7 +62,7 @@ pub(super) fn item(
             .when(opens_turn, |turn| {
                 turn.mt(space::S6)
                     .pt(space::S4)
-                    .border_t(layout::HAIRLINE)
+                    .border_t_1()
                     .border_color(cx.theme().border)
             })
             .children(lead.map(|lead| {

@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 use ade_core::timeline::target_of;
 use ade_core::{TraceEvent, TracePayload};
 use gpui_kit::base::text::CodeBlock;
-use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Div, HighlightStyle, Hsla, SharedString, StyledText, div, rgb, transparent_black,
@@ -141,8 +141,21 @@ fn line_text(line: &DetailLine, lang: Option<Lang>, cx: &App) -> (Hsla, StyledTe
     (color, styled(SharedString::from(text.to_owned()), spans))
 }
 
+pub fn line_number(line: Option<u32>, cx: &App) -> Div {
+    div()
+        .flex_none()
+        .w(size::NUMBER)
+        .pr(space::S2)
+        .text_right()
+        .text_color(cx.theme().muted_foreground)
+        .child(SharedString::from(
+            line.map(|line| line.to_string()).unwrap_or_default(),
+        ))
+}
+
 pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
     let theme = cx.theme();
+    let numbered = lines.iter().any(DetailLine::is_numbered);
     v_flex()
         .w_full()
         .min_w_0()
@@ -157,15 +170,24 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .children(lines.iter().map(|line| {
             let (stripe, tint) = sides(line.tone, cx);
             let (color, text) = line_text(line, lang, cx);
-            div()
-                .w_full()
+            let body = div()
+                .flex_1()
+                .min_w_0()
                 .pl(space::S3 - size::STRIPE)
                 .pr(space::S3)
                 .border_l(size::STRIPE)
                 .border_color(stripe)
                 .when_some(tint, |row, tint| row.bg(tint))
                 .text_color(color)
-                .child(text)
+                .child(text);
+            h_flex()
+                .w_full()
+                .items_start()
+                .when(numbered, |row| {
+                    row.child(line_number(line.old, cx))
+                        .child(line_number(line.new, cx))
+                })
+                .child(body)
         }))
 }
 

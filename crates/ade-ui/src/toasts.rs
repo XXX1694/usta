@@ -11,8 +11,9 @@ use gpui_kit::{
 };
 
 use crate::ids;
+use crate::surface::Card as _;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::row_icon;
 
 const SHOWN: usize = 3;
@@ -166,10 +167,7 @@ pub fn card(id: impl Into<ElementId>, toast: &Toast, close: Button, cx: &App) ->
         .w(width::TOAST)
         .items_start()
         .gap(space::S3)
-        .p(space::CARD)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(theme.border)
+        .card(cx)
         .bg(theme.popover)
         .child(row_icon(icon(toast.tone)).text_color(tint(toast.tone, cx)))
         .child(

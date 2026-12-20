@@ -14,7 +14,6 @@ use crate::ids;
 use crate::page;
 use crate::prefs;
 use crate::shortcuts;
-use crate::theme::layout;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{inline_icon, mono, section_label};
 
@@ -28,7 +27,7 @@ fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &
         .py(space::S2)
         .gap(space::S6)
         .justify_between()
-        .border_b(layout::HAIRLINE)
+        .border_b_1()
         .border_color(theme.border)
         .child(
             v_flex()
@@ -170,7 +169,7 @@ fn shortcut_rows(window: &Window, cx: &App) -> Vec<Div> {
                     .w_full()
                     .h(size::ROW_LG)
                     .justify_between()
-                    .border_b(layout::HAIRLINE)
+                    .border_b_1()
                     .border_color(theme.border)
                     .child(command.label)
                     .child(keys),

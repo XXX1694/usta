@@ -88,11 +88,20 @@ impl Cockpit {
     }
 
     pub fn send_prompt(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        self.selected
+            .is_some_and(|session| self.send_prompt_to(session, text, cx))
+    }
+
+    pub fn send_prompt_to(
+        &mut self,
+        session: SessionId,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let text = text.trim();
-        let view = self
-            .selected
-            .filter(|_| !text.is_empty() && self.can_send(cx))
-            .and_then(|session| self.terminals.read(cx).running_agent(session, cx));
+        let view = (!text.is_empty() && self.send_block_for(session, cx).is_none())
+            .then(|| self.terminals.read(cx).running_agent(session, cx))
+            .flatten();
         let Some(view) = view else {
             return false;
         };
