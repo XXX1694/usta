@@ -63,7 +63,8 @@ pub struct SessionView {
     working: Option<(SessionId, Instant)>,
     last_arrival: Option<Instant>,
     folds: Toggles<EventId>,
-    tasks_open: bool,
+    tasks_open: Option<bool>,
+    short: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
     effort: EffortState,
@@ -129,7 +130,8 @@ impl SessionView {
             working: None,
             last_arrival: None,
             folds: Toggles::default(),
-            tasks_open: true,
+            tasks_open: None,
+            short: false,
             composer,
             placeholder_for,
             effort: EffortState::new(effort_slider, cx.focus_handle()),
@@ -151,10 +153,6 @@ impl SessionView {
 
     pub fn has_replied(&self, card: EventId) -> bool {
         self.replied.contains(&card)
-    }
-
-    pub fn tasks_open(&self) -> bool {
-        self.tasks_open
     }
 
     pub fn row_count(&self) -> usize {
@@ -330,6 +328,7 @@ impl Render for SessionView {
         let project = view.state().project_of(&session).cloned();
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
+        self.short = window.viewport_size().height < layout::SHORT_WINDOW;
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
             &session,
@@ -341,7 +340,7 @@ impl Render for SessionView {
                 view.drop_files(dropped, window, cx);
             }))
             .child(self.header(&session, project.as_deref(), cx))
-            .children(tasks::checklist(&session, self.tasks_open, cx).map(items::column))
+            .children(tasks::checklist(&session, self.tasks_open(), cx).map(items::column))
             .children(goal_card::card(self, &session, block.is_none(), cx).map(items::column))
             .child(if self.list.item_count() == 0 {
                 blank::blank(&self.cockpit, &session, cx)
@@ -374,7 +373,12 @@ impl Render for SessionView {
                         .children(queue::queued_rows(self, session.id, cx))
                         .children(usage::status_line(
                             thinking::thinking_bar(&session, since, cx),
-                            usage::usage_line(&session, block.is_none(), cx),
+                            usage::usage_line(
+                                &session,
+                                block.is_none(),
+                                composer::room(self.composer_width.get()),
+                                cx,
+                            ),
                         ))
                         .child(composer::composer(self, &session, window, cx)),
                 )

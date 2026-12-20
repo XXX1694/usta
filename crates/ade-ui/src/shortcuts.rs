@@ -18,6 +18,7 @@ actions!(
         GoHome,
         AddProject,
         TogglePanel,
+        ToggleSidebar,
         ShowChanges,
         ShowPreview,
         NextSession,
@@ -118,6 +119,12 @@ pub fn commands() -> Vec<Command> {
             &["toggle", "collapse"],
             || Box::new(TogglePanel),
         ),
+        command(
+            "Show or hide the sidebar",
+            IconName::PanelLeftOpen,
+            &["toggle", "collapse", "navigation"],
+            || Box::new(ToggleSidebar),
+        ),
         command("Home", IconName::House, &["overview", "inbox"], || {
             Box::new(GoHome)
         }),
@@ -149,6 +156,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-h", GoHome, None),
         KeyBinding::new("cmd-o", AddProject, None),
         KeyBinding::new("cmd-j", TogglePanel, None),
+        KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
@@ -244,6 +252,9 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     in_cockpit::<GoHome>(shell, handle, cx, |cockpit, _, cx| cockpit.show_home(cx));
     in_cockpit::<TogglePanel>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.toggle_panel(cx);
+    });
+    in_cockpit::<ToggleSidebar>(shell, handle, cx, |cockpit, _, cx| {
+        cockpit.toggle_sidebar(cx);
     });
     in_cockpit::<ShowChanges>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Changes, cx);

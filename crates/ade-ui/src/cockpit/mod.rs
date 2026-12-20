@@ -1,6 +1,7 @@
 mod agent;
 mod commands;
 mod devices;
+mod frame;
 mod git;
 mod groups;
 mod history;
@@ -25,6 +26,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use commands::Availability;
 pub use devices::surface_of;
+pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use groups::{GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, sidebar_groups};
 pub use link::{Link, SendBlock};
@@ -76,6 +78,7 @@ pub struct Cockpit {
     pending_only: bool,
     panel_tab: PanelTab,
     panel_collapsed: bool,
+    frame: frame::Frame,
     terminal_maximized: bool,
     surface: Option<Surface>,
     skipped: u64,
@@ -118,6 +121,7 @@ impl Cockpit {
             pending_only: false,
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
+            frame: frame::Frame::default(),
             terminal_maximized: false,
             surface: None,
             skipped: 0,
@@ -195,10 +199,6 @@ impl Cockpit {
 
     pub fn panel_tab(&self) -> PanelTab {
         self.panel_tab
-    }
-
-    pub fn panel_collapsed(&self) -> bool {
-        self.panel_collapsed
     }
 
     pub fn active_surface(&self) -> Option<Surface> {
@@ -293,7 +293,7 @@ impl Cockpit {
 
     pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.panel_tab = PanelTab::Changes;
-        self.panel_collapsed = false;
+        self.reveal_panel();
         self.open_session(id, cx);
     }
 
@@ -316,12 +316,7 @@ impl Cockpit {
 
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
         self.panel_tab = tab;
-        self.panel_collapsed = false;
-        cx.notify();
-    }
-
-    pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
-        self.panel_collapsed = !self.panel_collapsed;
+        self.reveal_panel();
         cx.notify();
     }
 

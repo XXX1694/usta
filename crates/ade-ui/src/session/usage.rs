@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::controls::Room;
 use super::slash::COMMANDS;
 use crate::format;
 use crate::ids;
@@ -23,6 +24,7 @@ const COMPACT_HINT: &str = "The context is filling up: /compact";
 pub(super) fn usage_line(
     session: &TaskSession,
     enabled: bool,
+    room: Room,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
     let mut parts = Vec::new();
@@ -33,6 +35,8 @@ pub(super) fn usage_line(
         parts.push(format!("5h {}%", plan.five_hour_percent));
         parts.push(format!("Week {}%", plan.weekly_percent));
     }
+    let plan = parts.join(" · ");
+    let folded = room == Room::Tight && session.context.is_some();
     (session.context.is_some() || !parts.is_empty()).then(|| {
         h_flex()
             .id(ids::USAGE_LINE)
@@ -55,14 +59,13 @@ pub(super) fn usage_line(
                         })),
                 )
             })
-            .children(
-                session
-                    .context
-                    .map(|context| context_bar(context, full, cx).test_support()),
-            )
-            .when(!parts.is_empty(), |line| {
+            .children(session.context.map(|context| {
+                let tucked = (folded && !plan.is_empty()).then(|| plan.clone());
+                context_bar(context, full, !folded, tucked, cx).test_support()
+            }))
+            .when(!parts.is_empty() && !folded, |line| {
                 let lead = if session.context.is_some() { "· " } else { "" };
-                line.child(div().child(SharedString::from(format!("{lead}{}", parts.join(" · ")))))
+                line.child(div().child(SharedString::from(format!("{lead}{plan}"))))
             })
             .test_support()
             .into_any_element()
@@ -86,7 +89,13 @@ pub(super) fn status_line(
     )
 }
 
-pub fn context_bar(context: ContextUsage, full: bool, cx: &App) -> Stateful<Div> {
+pub fn context_bar(
+    context: ContextUsage,
+    full: bool,
+    labelled: bool,
+    plan: Option<String>,
+    cx: &App,
+) -> Stateful<Div> {
     let theme = cx.theme();
     let groove = mix(theme.background, theme.muted_foreground, TRACK_MIX);
     let share = f32::from(context.percent().min(100)) / 100.0;
@@ -94,7 +103,7 @@ pub fn context_bar(context: ContextUsage, full: bool, cx: &App) -> Stateful<Div>
         .id(ids::USAGE_CONTEXT)
         .flex_none()
         .gap(space::S2)
-        .child(CONTEXT)
+        .when(labelled, |bar| bar.child(CONTEXT))
         .child(
             div()
                 .w(width::CONTEXT_BAR)
@@ -115,6 +124,11 @@ pub fn context_bar(context: ContextUsage, full: bool, cx: &App) -> Stateful<Div>
             format::tokens(context.window_tokens)
         )))
         .tooltip(move |window, cx| {
-            Tooltip::new(format!("Context {}% full", context.percent())).build(window, cx)
+            let mut text = format!("Context {}% full", context.percent());
+            if let Some(plan) = &plan {
+                text.push_str(" · ");
+                text.push_str(plan);
+            }
+            Tooltip::new(text).build(window, cx)
         })
 }

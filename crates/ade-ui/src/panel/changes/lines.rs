@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use super::Target;
-use crate::code::{DIFF_TINT, line_number, line_spans, painted, shifted, text_color};
+use crate::code::{DIFF_TINT, Gutter, line_number, line_spans, painted, shifted, text_color};
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::{Lang, Token};
@@ -29,8 +29,8 @@ fn sides(kind: LineKind, cx: &Context<Panel>) -> (Hsla, Option<Hsla>) {
     }
 }
 
-fn number(line: Option<u32>, cx: &Context<Panel>) -> Div {
-    line_number(line, cx)
+fn number(line: Option<u32>, gutter: Gutter, cx: &Context<Panel>) -> Div {
+    line_number(line, gutter.width, cx)
 }
 
 fn text_of(line: &DiffLine, lang: Option<Lang>) -> StyledText {
@@ -162,6 +162,7 @@ pub(super) struct Shown<'a> {
     pub(super) session: SessionId,
     pub(super) file: &'a FileDiff,
     pub(super) hunk: &'a Hunk,
+    pub(super) gutter: Gutter,
 }
 
 impl Shown<'_> {
@@ -192,8 +193,12 @@ impl Shown<'_> {
     ) -> AnyElement {
         let row = self
             .row(at)
-            .child(number(line.old_line, cx))
-            .child(number(line.new_line, cx))
+            .when(self.gutter.old, |row| {
+                row.child(number(line.old_line, self.gutter, cx))
+            })
+            .when(self.gutter.new, |row| {
+                row.child(number(line.new_line, self.gutter, cx))
+            })
             .child(code(Some(line), self.lang(), cx));
         self.commented(row, &[Some(line)], cx)
     }
@@ -207,9 +212,9 @@ impl Shown<'_> {
     ) -> AnyElement {
         let row = self
             .row(at)
-            .child(number(old.and_then(|line| line.old_line), cx))
+            .child(number(old.and_then(|line| line.old_line), self.gutter, cx))
             .child(code(old, self.lang(), cx))
-            .child(number(new.and_then(|line| line.new_line), cx))
+            .child(number(new.and_then(|line| line.new_line), self.gutter, cx))
             .child(code(new, self.lang(), cx));
         self.commented(row, &[old, new], cx)
     }

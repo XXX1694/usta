@@ -3,6 +3,10 @@ use gpui_kit::{ElementId, SharedString};
 
 use crate::cockpit::{GroupKey, HomeKey};
 
+mod changes;
+
+pub use changes::*;
+
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
@@ -17,6 +21,7 @@ pub const HOME_PROJECTS: &str = "home-projects";
 pub const SESSION_PIN: &str = "session-pin";
 pub const SESSION_TIMELINE: &str = "session-timeline";
 pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
+pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
 pub const COMPOSER: &str = "composer";
@@ -359,39 +364,6 @@ pub fn import_name(source: &str) -> ElementId {
 
 pub fn import_description(source: &str) -> ElementId {
     scoped("import-description", source.to_owned())
-}
-
-pub const CHANGES_VIEW: &str = "changes-view";
-pub const CHANGES_REVIEW: &str = "changes-review";
-pub const CHANGES_BRANCH: &str = "changes-branch";
-pub const CHANGES_NOTE: &str = "changes-note";
-pub const CHANGES_NOTE_CLOSE: &str = "changes-note-close";
-pub const CHANGES_MESSAGE: &str = "changes-message";
-pub const COMMENT_BOX: &str = "comment-box";
-pub const COMMENT_INPUT: &str = "comment-input";
-pub const COMMENT_SEND: &str = "comment-send";
-pub const COMMENT_CANCEL: &str = "comment-cancel";
-
-pub fn staged(path: &str) -> ElementId {
-    scoped("staged", path.to_owned())
-}
-
-pub fn discard(path: &str) -> ElementId {
-    scoped("discard", path.to_owned())
-}
-
-pub fn hunk_revert(path: &str, old_start: u32) -> ElementId {
-    ElementId::from((
-        scoped("hunk-revert", path.to_owned()),
-        old_start.to_string(),
-    ))
-}
-
-pub fn diff_line(path: &str, old_start: u32, at: usize) -> ElementId {
-    ElementId::from((
-        scoped("diff-line", path.to_owned()),
-        format!("{old_start}:{at}"),
-    ))
 }
 
 fn scoped(scope: &'static str, key: String) -> ElementId {

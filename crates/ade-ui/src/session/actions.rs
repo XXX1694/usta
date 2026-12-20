@@ -18,8 +18,12 @@ impl SessionView {
         cx.notify();
     }
 
+    pub fn tasks_open(&self) -> bool {
+        self.tasks_open.unwrap_or(!self.short)
+    }
+
     pub(super) fn toggle_tasks(&mut self, cx: &mut Context<Self>) {
-        self.tasks_open = !self.tasks_open;
+        self.tasks_open = Some(!self.tasks_open());
         cx.notify();
     }
 

@@ -29,7 +29,7 @@ pub mod size {
     pub const ROW_XL: Pixels = px(40.);
     pub const SUBBAR: Pixels = px(44.);
     pub const BAR: Pixels = px(48.);
-    pub const NUMBER: Pixels = px(40.);
+    pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
     pub const LOGO: Pixels = px(28.);
     pub const TILE_SM: Pixels = px(24.);
@@ -151,7 +151,7 @@ pub mod width {
     pub const LABEL: Pixels = px(80.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const ROW_META: Pixels = px(56.);
+    pub const ROW_META: Pixels = px(64.);
     pub const CONTEXT_BAR: Pixels = px(64.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);

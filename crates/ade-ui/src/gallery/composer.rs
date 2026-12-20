@@ -275,6 +275,8 @@ pub fn context(cx: &App) -> AnyElement {
                 window_tokens: 200_000,
             },
             full,
+            true,
+            None,
             cx,
         )
         .type_meta()
@@ -287,6 +289,22 @@ pub fn context(cx: &App) -> AnyElement {
         .child(labelled(
             "from 70 %, with Compact beside it",
             bar(151_000, true),
+            cx,
+        ))
+        .child(labelled(
+            "in a tight composer, plan usage in the tooltip",
+            context_bar(
+                ContextUsage {
+                    used_tokens: 28_400,
+                    window_tokens: 200_000,
+                },
+                false,
+                false,
+                Some("5h 41% · Week 18%".to_owned()),
+                cx,
+            )
+            .type_meta()
+            .text_color(cx.theme().muted_foreground),
             cx,
         ))
         .into_any_element()
