@@ -1,9 +1,10 @@
+use crate::widgets::Idle as _;
 use ade_core::SessionId;
 use ade_git::{ChangeKind, FileDiff, Hunk};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
 
@@ -104,7 +105,7 @@ pub(super) fn file_section(
                         } else {
                             "Stage this file for the next commit"
                         })
-                        .disabled(busy)
+                        .idle(cx, busy)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let action = if was_staged {
                                 GitAction::Unstage(staged.clone())
@@ -128,7 +129,7 @@ pub(super) fn file_section(
                         .ghost()
                         .icon(IconName::Undo2)
                         .tooltip("Discard the changes in this file")
-                        .disabled(busy)
+                        .idle(cx, busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if let Some(file) = dropped.file() {
                                 this.confirm_discard(session, file, window, cx);
@@ -241,7 +242,7 @@ fn hunk_header(
                         } else {
                             "Undo this change in the file"
                         })
-                        .disabled(busy || file.binary)
+                        .idle(cx, busy || file.binary)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             let Some(file) = reverted.file() else {
                                 return;

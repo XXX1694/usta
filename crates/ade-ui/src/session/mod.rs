@@ -1,30 +1,41 @@
+mod actions;
 mod blank;
 mod cards;
-mod composer;
-mod controls;
+mod clear;
+pub(crate) mod composer;
+pub(crate) mod controls;
+pub(crate) mod effort;
+mod goal;
+pub(crate) mod goal_card;
 mod header;
 mod input;
 mod items;
 mod run;
 mod said;
-mod slash;
+pub(crate) mod slash;
+pub(crate) mod slash_list;
 mod tasks;
 mod thinking;
+mod usage;
 
+pub use goal::Goal;
+
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::{
     AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineChange, TimelineItem,
-    UserReply,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
-    Subscription, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Entity, ExternalPaths, FocusHandle, FollowMode, ListAlignment,
+    ListState, Pixels, Subscription, Task, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
@@ -52,7 +63,18 @@ pub struct SessionView {
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
     efforts: HashMap<SessionId, slash::Effort>,
-    _subscriptions: [Subscription; 3],
+    effort_slider: Entity<SliderState>,
+    effort_focus: FocusHandle,
+    effort_open: bool,
+    effort_preview: Option<slash::Effort>,
+    effort_pointer: bool,
+    slash_pick: usize,
+    slash_closed: Option<String>,
+    goal_mode: bool,
+    goals: HashMap<SessionId, Goal>,
+    goal_clock: Option<Task<()>>,
+    composer_width: Rc<Cell<Pixels>>,
+    _subscriptions: [Subscription; 4],
 }
 
 impl SessionView {
@@ -61,9 +83,10 @@ impl SessionView {
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
-                .placeholder(input::placeholder(placeholder_for))
+                .placeholder(input::placeholder(placeholder_for, false))
                 .submit_on_enter(true)
         });
+        let effort_slider = cx.new(|_| effort::slider_state());
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
         list.set_follow_mode(FollowMode::Tail);
         let subscriptions =
@@ -80,10 +103,16 @@ impl SessionView {
                     window,
                     |this, _, event: &InputEvent, window, cx| match event {
                         InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
-                        InputEvent::Change => cx.notify(),
+                        InputEvent::Change => {
+                            this.slash_pick = 0;
+                            cx.notify();
+                        }
                         _ => {}
                     },
                 ),
+                cx.subscribe(&effort_slider, |this, _, event: &SliderEvent, cx| {
+                    this.effort_slid(event, cx);
+                }),
             ];
         Self {
             cockpit,
@@ -101,6 +130,17 @@ impl SessionView {
             composer,
             placeholder_for,
             efforts: HashMap::new(),
+            effort_slider,
+            effort_focus: cx.focus_handle(),
+            effort_open: false,
+            effort_preview: None,
+            effort_pointer: false,
+            slash_pick: 0,
+            slash_closed: None,
+            goal_mode: false,
+            goals: HashMap::new(),
+            goal_clock: None,
+            composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             _subscriptions: subscriptions,
         }
     }
@@ -142,6 +182,10 @@ impl SessionView {
             self.expanded.clear();
             self.choices.clear();
             self.replied.clear();
+            self.goal_mode = false;
+            self.effort_open = false;
+            self.effort_preview = None;
+            self.slash_closed = None;
             self.restart_list(cx);
         }
         cx.notify();
@@ -199,35 +243,6 @@ impl SessionView {
                 self.sync_list(cx);
             }
             _ => {}
-        }
-    }
-
-    fn toggle(&mut self, key: EventId, ix: usize, cx: &mut Context<Self>) {
-        if !self.expanded.remove(&key) {
-            self.expanded.insert(key);
-        }
-        self.folds.mark(key, cx);
-        self.list.remeasure_items(ix..ix + 1);
-        cx.notify();
-    }
-
-    fn choose(&mut self, question: EventId, option: usize, cx: &mut Context<Self>) {
-        self.choices.insert(question, option);
-        cx.notify();
-    }
-
-    fn toggle_tasks(&mut self, cx: &mut Context<Self>) {
-        self.tasks_open = !self.tasks_open;
-        cx.notify();
-    }
-
-    fn reply(&mut self, card: EventId, reply: UserReply, cx: &mut Context<Self>) {
-        if self.replied.contains(&card) {
-            return;
-        }
-        if self.cockpit.read(cx).reply(reply) {
-            self.replied.insert(card);
-            cx.notify();
         }
     }
 
@@ -320,6 +335,11 @@ impl Render for SessionView {
         let project = view.state().project_of(&session).cloned();
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
+        let block = self.cockpit.read(cx).send_block(cx);
+        self.forget_goal_if_gone(
+            session.id,
+            block != Some(crate::cockpit::SendBlock::NotRunning),
+        );
         v_flex()
             .size_full()
             .on_drop(cx.listener(|view, dropped: &ExternalPaths, window, cx| {
@@ -327,6 +347,7 @@ impl Render for SessionView {
             }))
             .child(self.header(&session, project.as_deref(), cx))
             .children(tasks::checklist(&session, self.tasks_open, cx).map(items::column))
+            .children(goal_card::card(self, &session, block.is_none(), cx).map(items::column))
             .child(if self.list.item_count() == 0 {
                 blank::blank(&self.cockpit, &session, cx)
             } else {
@@ -356,7 +377,7 @@ impl Render for SessionView {
                                 .flatten(),
                         )
                         .children(thinking::thinking_bar(&session, since, cx))
-                        .children(composer::usage_line(&session, cx))
+                        .children(usage::usage_line(&session, block.is_none(), cx))
                         .child(composer::composer(self, &session, window, cx)),
                 )
                 .flex_none()

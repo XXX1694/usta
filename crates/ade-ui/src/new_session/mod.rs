@@ -1,4 +1,5 @@
 mod fields;
+use crate::widgets::Idle as _;
 
 use ade_core::{AgentKind, PermissionMode, Project, ProjectId};
 use gpui_kit::component::WindowExt as _;
@@ -6,7 +7,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
 
@@ -365,7 +366,7 @@ impl Render for NewSessionForm {
                         Button::new(ids::NEW_SESSION_CANCEL)
                             .ghost()
                             .label("Cancel")
-                            .disabled(self.waiting)
+                            .idle(cx, self.waiting)
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
@@ -376,7 +377,7 @@ impl Render for NewSessionForm {
                             } else {
                                 "Start"
                             })
-                            .disabled(chosen.is_none() || missing || unnamed || self.waiting)
+                            .idle_solid(cx, chosen.is_none() || missing || unnamed || self.waiting)
                             .on_click(cx.listener(|form, _, window, cx| form.start(window, cx))),
                     ),
             )

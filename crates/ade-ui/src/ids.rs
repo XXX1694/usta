@@ -21,11 +21,19 @@ pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
 pub const COMPOSER: &str = "composer";
 pub const COMPOSER_MODE: &str = "composer-mode";
-pub const COMPOSER_ATTACH: &str = "composer-attach";
 pub const COMPOSER_SEND: &str = "composer-send";
 pub const COMPOSER_MODEL: &str = "composer-model";
 pub const COMPOSER_EFFORT: &str = "composer-effort";
-pub const COMPOSER_COMMANDS: &str = "composer-commands";
+pub const COMPOSER_PLUS: &str = "composer-plus";
+pub const COMPOSER_GOAL_CANCEL: &str = "composer-goal-cancel";
+pub const EFFORT_POPOVER: &str = "effort-popover";
+pub const EFFORT_SLIDER: &str = "effort-slider";
+pub const EFFORT_PANEL: &str = "effort-panel";
+pub const SLASH_LIST: &str = "slash-list";
+pub const GOAL_CARD: &str = "goal-card";
+pub const GOAL_STOP: &str = "goal-stop";
+pub const GOAL_STATUS: &str = "goal-status";
+pub const USAGE_COMPACT: &str = "usage-compact";
 pub const COMPOSER_GOAL: &str = "composer-goal";
 pub const USAGE_LINE: &str = "usage-line";
 pub const PANEL_TABS: &str = "panel-tabs";
@@ -144,6 +152,14 @@ pub fn entered(id: EventId) -> ElementId {
 
 pub fn thinking(id: SessionId) -> ElementId {
     scoped("thinking", id.to_string())
+}
+
+pub fn slash_row(text: &str) -> ElementId {
+    scoped("slash-row", text.to_owned())
+}
+
+pub fn effort_level(id: SessionId) -> ElementId {
+    scoped("effort-level", id.to_string())
 }
 
 pub fn verb(id: SessionId) -> ElementId {

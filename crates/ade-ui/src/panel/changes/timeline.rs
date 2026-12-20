@@ -1,9 +1,10 @@
+use crate::widgets::Idle as _;
 use ade_core::SessionId;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use crate::code::code_block;
 use crate::format::{counted, split_path};
@@ -50,17 +51,21 @@ pub(super) fn changes(panel: &Panel, files: &[FileView], cx: &Context<Panel>) ->
                 .gap(space::S2)
                 .border_t_1()
                 .border_color(theme.border)
-                .child(action(ids::CHANGES_MERGE_SLOT, "Merge").outline())
-                .child(action(ids::CHANGES_OPEN_PR, "Open PR").outline())
-                .child(action(ids::CHANGES_COMMIT, "Commit").primary()),
+                .child(action(ids::CHANGES_MERGE_SLOT, "Merge", cx).outline())
+                .child(action(ids::CHANGES_OPEN_PR, "Open PR", cx).outline())
+                .child(
+                    action(ids::CHANGES_COMMIT, "Commit", cx)
+                        .primary()
+                        .idle_solid(cx, true),
+                ),
         )
         .into_any_element()
 }
 
-fn action(id: &'static str, label: &'static str) -> Button {
+fn action(id: &'static str, label: &'static str, cx: &App) -> Button {
     Button::new(id)
         .label(label)
-        .disabled(true)
+        .idle(cx, true)
         .tooltip(GIT_HINT)
 }
 

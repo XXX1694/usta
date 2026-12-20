@@ -20,7 +20,7 @@ use support::{
 const CONTROLS: [&str; 4] = [
     ids::COMPOSER_MODEL,
     ids::COMPOSER_EFFORT,
-    ids::COMPOSER_COMMANDS,
+    ids::COMPOSER_PLUS,
     ids::COMPOSER_GOAL,
 ];
 
@@ -47,7 +47,7 @@ fn known(cockpit: &Entity<Cockpit>, id: SessionId, cx: &mut VisualTestContext) -
 }
 
 #[gpui_kit::test]
-fn until_done_sends_the_written_text_as_a_goal(cx: &mut TestAppContext) {
+fn a_goal_is_written_in_goal_mode_and_shown_until_it_is_stopped(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     let (shell, cx) = open(cx, None);
     use_fake_agent(&shell, folder.path(), cx);
@@ -57,28 +57,79 @@ fn until_done_sends_the_written_text_as_a_goal(cx: &mut TestAppContext) {
         agent_screen(&shell, id, cx).contains("ready")
     });
     agent_says(&shell, cx, id, PermissionMode::Default);
-    cx.update(|window, _| {
-        assert_eq!(window.find(ids::COMPOSER_GOAL).disabled(), Some(true));
-        assert_ne!(window.find(ids::COMPOSER_MODEL).disabled(), Some(true));
-    });
-
     cx.update(|window, cx| {
-        window.click(ids::COMPOSER, cx);
-        window.input("the tests pass", cx);
+        assert_ne!(window.find(ids::COMPOSER_GOAL).disabled(), Some(true));
+        assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_none());
+        window.click(ids::COMPOSER_GOAL, cx);
     });
     frame(cx);
     cx.update(|window, cx| {
-        assert_ne!(window.find(ids::COMPOSER_GOAL).disabled(), Some(true));
-        window.click(ids::COMPOSER_GOAL, cx);
+        assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_some());
+        assert_eq!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
+        window.input("the tests pass", cx);
     });
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::COMPOSER_SEND, cx));
     later(cx);
     frame(cx);
     wait_until(cx, "the goal to reach the agent", |cx| {
         agent_screen(&shell, id, cx).contains("/goal the tests pass")
     });
-    cx.update(|window, _| {
-        assert_eq!(window.find(ids::COMPOSER_GOAL).disabled(), Some(true));
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_none());
+        assert!(window.try_find(ids::GOAL_CARD).is_some());
+        window.click(ids::GOAL_STOP, cx);
     });
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the stop to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("/goal clear")
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::GOAL_CARD).is_none()));
+}
+
+#[gpui_kit::test]
+fn a_slash_opens_the_command_list_and_enter_runs_the_chosen_command(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("/", cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::SLASH_LIST).is_some());
+        window.input("rev", cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::slash_row("/review")).is_some());
+        assert!(window.try_find(ids::slash_row("/compact")).is_none());
+        window.press("escape", cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::SLASH_LIST).is_none());
+        window.input("i", cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::slash_row("/review")).is_some());
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the command to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("/review")
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::SLASH_LIST).is_none()));
 }
 
 #[gpui_kit::test]
@@ -107,4 +158,32 @@ fn the_command_buttons_wait_while_a_card_is_open(cx: &mut TestAppContext) {
             assert_eq!(window.find(control).disabled(), Some(true), "{control}");
         }
     });
+}
+
+#[gpui_kit::test]
+fn the_effort_slider_moves_with_the_arrows_and_enter_applies_it(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::EFFORT_PANEL).is_some());
+        window.press("right", cx);
+    });
+    frame(cx);
+    assert!(!agent_screen(&shell, id, cx).contains("/effort"));
+    cx.update(|window, cx| window.press("enter", cx));
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the effort to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("/effort high")
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::EFFORT_PANEL).is_none()));
 }

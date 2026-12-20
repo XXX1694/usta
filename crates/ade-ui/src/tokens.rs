@@ -13,6 +13,8 @@ pub mod space {
     pub const S8: Pixels = px(32.);
     pub const S10: Pixels = px(40.);
     pub const S12: Pixels = px(48.);
+    pub const CARD: Pixels = S4;
+    pub const CARD_GAP: Pixels = S2;
 }
 
 pub mod size {
@@ -32,6 +34,11 @@ pub mod size {
     pub const LOGO: Pixels = px(28.);
     pub const TILE_SM: Pixels = px(24.);
     pub const TILE: Pixels = px(40.);
+    pub const THUMB: Pixels = px(16.);
+    pub const TRACK: Pixels = px(4.);
+    pub const NOTCH: Pixels = px(3.);
+    pub const NOTCH_LOW: Pixels = px(4.);
+    pub const NOTCH_RISE: Pixels = px(2.);
 }
 
 pub mod radius {
@@ -103,6 +110,8 @@ pub fn ease_out(t: f32) -> f32 {
 
 const GLOW_ALPHA: f32 = 0.32;
 pub const RING_ALPHA: f32 = 0.55;
+pub const DIM_ALPHA: f32 = 0.4;
+pub const IDLE_MIX: f32 = 0.75;
 const GLOW_BLUR: Pixels = px(14.);
 const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);
@@ -143,6 +152,9 @@ pub mod width {
     pub const NAME: Pixels = px(184.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
+    pub const POPOVER: Pixels = px(288.);
+    pub const COMPOSER_ROOMY: Pixels = px(600.);
+    pub const COMPOSER_TIGHT: Pixels = px(460.);
 }
 
 pub mod field {

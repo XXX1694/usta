@@ -1,0 +1,183 @@
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
+
+use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal};
+use crate::session::controls::command_row;
+use crate::session::effort::{face, notches};
+use crate::session::goal_card;
+use crate::session::slash::{COMMANDS, Effort, picks};
+use crate::session::slash_list;
+use crate::tokens::{Type, radius, space, width};
+use crate::widgets::{Idle as _, lit_primary};
+
+const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
+const PLACEHOLDER: &str = "Describe what done means…";
+
+fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
+    ElementId::Name(SharedString::from(format!("gallery-{part}-{name}")))
+}
+
+fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) -> Div {
+    v_flex().items_start().gap(space::S2).child(sample).child(
+        div()
+            .type_caption()
+            .text_color(cx.theme().muted_foreground)
+            .child(label.into()),
+    )
+}
+
+fn popover(content: impl IntoElement, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .p(space::CARD)
+        .rounded(radius::LG)
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.popover)
+        .child(content)
+}
+
+fn chips(cx: &App) -> Div {
+    h_flex().flex_wrap().gap(space::S6).children(
+        Effort::ALL
+            .iter()
+            .map(|effort| {
+                let chip = h_flex()
+                    .gap(space::S2)
+                    .type_meta()
+                    .child(notches(Some(effort.index() as f32), cx))
+                    .child(effort.label());
+                labelled(effort.command(), chip, cx)
+            })
+            .chain([labelled("not chosen yet", notches(None, cx), cx)]),
+    )
+}
+
+pub fn effort(cx: &App) -> AnyElement {
+    v_flex()
+        .gap(space::S6)
+        .child(chips(cx))
+        .child(
+            h_flex()
+                .flex_wrap()
+                .items_start()
+                .gap(space::S6)
+                .child(labelled(
+                    "applied",
+                    popover(face(2.0, false, Some("Opus"), None, cx), cx),
+                    cx,
+                ))
+                .child(labelled(
+                    "moving · not applied yet",
+                    popover(face(3.4, true, Some("Opus"), None, cx), cx),
+                    cx,
+                )),
+        )
+        .into_any_element()
+}
+
+pub fn commands(cx: &App) -> AnyElement {
+    let all = picks("/");
+    let rows = all
+        .iter()
+        .enumerate()
+        .map(|(index, pick)| slash_list::row(*pick, index == 1, true, cx));
+    let filtered = picks("/rev");
+    let narrowed = filtered
+        .iter()
+        .enumerate()
+        .map(|(index, pick)| slash_list::row(*pick, index == 0, false, cx));
+    let menu = v_flex()
+        .w(width::POPOVER)
+        .gap(space::S1)
+        .children(COMMANDS.into_iter().map(|command| {
+            div()
+                .px(space::S2)
+                .py(space::S1)
+                .type_body()
+                .child(command_row(command, cx))
+        }));
+    h_flex()
+        .flex_wrap()
+        .items_start()
+        .gap(space::S6)
+        .child(labelled(
+            "typed /",
+            div()
+                .w(width::COMPOSER_TIGHT)
+                .child(slash_list::panel(rows, cx)),
+            cx,
+        ))
+        .child(labelled(
+            "typed /rev",
+            div()
+                .w(width::COMPOSER_TIGHT)
+                .child(slash_list::panel(narrowed, cx)),
+            cx,
+        ))
+        .child(labelled("the + menu", popover(menu, cx), cx))
+        .into_any_element()
+}
+
+pub fn goal(cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let composer = shell(false, true, cx)
+        .w(width::COMPOSER_ROOMY)
+        .child(goal_strip(goal_cancel(), cx))
+        .child(
+            div()
+                .px(space::S1)
+                .type_body()
+                .text_color(theme.muted_foreground)
+                .child(PLACEHOLDER),
+        )
+        .child(
+            h_flex()
+                .gap(space::S1)
+                .child(
+                    Button::new(gallery_id("goal", "plus"))
+                        .ghost()
+                        .icon(IconName::Plus),
+                )
+                .child(div().flex_1())
+                .child(start_goal().idle_solid(cx, true)),
+        );
+    let actions = |name: &str| {
+        [
+            Button::new(gallery_id("goal-status", name))
+                .ghost()
+                .label("Status"),
+            Button::new(gallery_id("goal-stop", name))
+                .outline()
+                .icon(IconName::CircleX)
+                .label("Stop"),
+        ]
+    };
+    let written = shell(true, true, cx)
+        .w(width::COMPOSER_ROOMY)
+        .child(goal_strip(goal_cancel(), cx))
+        .child(div().px(space::S1).type_body().child(GOAL_SAMPLE))
+        .child(
+            h_flex()
+                .child(div().flex_1())
+                .child(lit_primary(start_goal(), true, cx)),
+        );
+    v_flex()
+        .gap(space::S6)
+        .child(labelled("goal mode · empty", composer, cx))
+        .child(labelled("goal mode · written", written, cx))
+        .child(labelled(
+            "goal card · active",
+            div().w(width::COMPOSER_ROOMY).child(goal_card::face(
+                GOAL_SAMPLE,
+                "12 min",
+                actions("active"),
+                cx,
+            )),
+            cx,
+        ))
+        .into_any_element()
+}

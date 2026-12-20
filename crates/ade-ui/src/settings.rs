@@ -1,3 +1,4 @@
+use crate::widgets::Idle as _;
 use ade_core::PermissionMode;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -5,7 +6,7 @@ use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, Window, div};
 
@@ -129,7 +130,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         Button::new(id)
             .ghost()
             .icon(inline_icon(icon))
-            .disabled(!allowed)
+            .idle(cx, !allowed)
             .on_click(move |_, _, cx| {
                 prefs::change(cx, |prefs| prefs.terminal_font_size = wanted);
             })

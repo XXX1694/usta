@@ -1,0 +1,155 @@
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, App, Context, Div, FontWeight, SharedString, Stateful, TestSupportExt, Window, div,
+    relative,
+};
+
+use super::SessionView;
+use super::slash::{self, Pick};
+use crate::fill;
+use crate::ids;
+use crate::tokens::{Type, radius, size, space};
+use crate::widgets::row_icon;
+
+const KEYS: &str = "↑ ↓ to choose · Enter to run · Esc to close";
+
+impl SessionView {
+    pub(super) fn slash_picks(&self, cx: &Context<Self>) -> Vec<Pick> {
+        let written = self.composer.read(cx).value();
+        let Some(query) = slash::slash_query(&written) else {
+            return Vec::new();
+        };
+        if self.slash_closed.as_deref() == Some(query) {
+            return Vec::new();
+        }
+        slash::picks(query)
+    }
+
+    pub(super) fn slash_open(&self, cx: &Context<Self>) -> bool {
+        !self.slash_picks(cx).is_empty()
+    }
+
+    pub(super) fn slash_move(&mut self, step: isize, cx: &mut Context<Self>) {
+        let count = self.slash_picks(cx).len();
+        if count == 0 {
+            return;
+        }
+        let at = self.slash_pick.min(count - 1) as isize;
+        self.slash_pick = (at + step).rem_euclid(count as isize) as usize;
+        cx.notify();
+    }
+
+    pub(super) fn slash_close(&mut self, cx: &mut Context<Self>) {
+        self.slash_closed = Some(self.composer.read(cx).value().to_string());
+        cx.notify();
+    }
+
+    pub(super) fn slash_accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let picks = self.slash_picks(cx);
+        if let Some(pick) = picks.get(self.slash_pick.min(picks.len().saturating_sub(1))) {
+            self.take_pick(*pick, window, cx);
+        }
+    }
+
+    pub(super) fn take_pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+        self.slash_pick = 0;
+        self.slash_closed = None;
+        self.composer
+            .update(cx, |composer, cx| composer.set_value("", window, cx));
+        match pick {
+            Pick::Goal => self.enter_goal_mode(window, cx),
+            Pick::Effort => self.effort_opened(true, window, cx),
+            Pick::Run(command) => {
+                self.run_command(command.text, cx);
+            }
+            Pick::Clear => self.confirm_clear(window, cx),
+        }
+        cx.notify();
+    }
+}
+
+pub(super) fn list(view: &SessionView, cx: &Context<SessionView>) -> Option<AnyElement> {
+    let picks = view.slash_picks(cx);
+    if picks.is_empty() {
+        return None;
+    }
+    let chosen = view.slash_pick.min(picks.len() - 1);
+    let several = picks.len() > 1;
+    let rows = picks.iter().enumerate().map(|(index, pick)| {
+        let pick = *pick;
+        row(pick, index == chosen, several, cx)
+            .on_click(cx.listener(move |view, _, window, cx| view.take_pick(pick, window, cx)))
+            .test_support()
+    });
+    Some(
+        panel(rows, cx)
+            .id(ids::SLASH_LIST)
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(relative(1.))
+            .mb(space::S2)
+            .test_support()
+            .into_any_element(),
+    )
+}
+
+pub fn panel(rows: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> Div {
+    let theme = cx.theme();
+    v_flex()
+        .p(space::S1)
+        .gap(space::S0_5)
+        .rounded(radius::XL)
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.popover)
+        .children(rows)
+        .child(
+            div()
+                .px(space::S3)
+                .pt(space::S1)
+                .type_caption()
+                .text_color(theme.muted_foreground)
+                .child(KEYS),
+        )
+}
+
+pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
+    let theme = cx.theme();
+    let command = pick.command();
+    let danger = pick == Pick::Clear;
+    let tint = if danger {
+        theme.danger
+    } else {
+        theme.muted_foreground
+    };
+    h_flex()
+        .id(ids::slash_row(command.text))
+        .w_full()
+        .h(size::ROW_LG)
+        .px(space::S3)
+        .gap(space::S3)
+        .rounded(radius::MD)
+        .when(chosen, |row| row.bg(fill::selected(cx)))
+        .hover(|row| row.bg(fill::hover(cx)))
+        .when(danger && divided, |row| {
+            row.mt(space::S1).border_t_1().border_color(theme.border)
+        })
+        .child(row_icon(command.icon).text_color(tint))
+        .child(
+            div()
+                .flex_1()
+                .type_body()
+                .font_weight(FontWeight::MEDIUM)
+                .when(danger, |label| label.text_color(theme.danger))
+                .child(SharedString::from(command.label)),
+        )
+        .child(
+            div()
+                .type_meta()
+                .font_family(theme.mono_font_family.clone())
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(command.text)),
+        )
+}

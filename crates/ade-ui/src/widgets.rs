@@ -1,7 +1,9 @@
 use ade_core::{AgentKind, AgentStatus, GateStatus};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme, Disableable, Icon, Sizable, Size, StyledExt, h_flex, v_flex,
+};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnimationExt, AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg,
@@ -187,4 +189,24 @@ pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
 pub fn lit_primary(button: Button, enabled: bool, cx: &App) -> Button {
     let accent = cx.theme().primary;
     button.when(enabled, |button| button.shadow(glow(accent)))
+}
+
+pub trait Idle: Sized {
+    fn idle(self, cx: &App, disabled: bool) -> Self;
+    fn idle_solid(self, cx: &App, disabled: bool) -> Self;
+}
+
+impl Idle for Button {
+    fn idle(self, cx: &App, disabled: bool) -> Self {
+        let border = cx.theme().border;
+        self.disabled(disabled).when(disabled, |button| {
+            button.text_color(fill::idle(cx)).border_color(border)
+        })
+    }
+
+    fn idle_solid(self, cx: &App, disabled: bool) -> Self {
+        let surface = fill::hover(cx);
+        self.idle(cx, disabled)
+            .when(disabled, |button| button.bg(surface))
+    }
 }

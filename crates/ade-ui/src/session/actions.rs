@@ -1,0 +1,35 @@
+use ade_core::{EventId, UserReply};
+use gpui_kit::Context;
+
+use super::SessionView;
+
+impl SessionView {
+    pub(super) fn toggle(&mut self, key: EventId, ix: usize, cx: &mut Context<Self>) {
+        if !self.expanded.remove(&key) {
+            self.expanded.insert(key);
+        }
+        self.folds.mark(key, cx);
+        self.list.remeasure_items(ix..ix + 1);
+        cx.notify();
+    }
+
+    pub(super) fn choose(&mut self, question: EventId, option: usize, cx: &mut Context<Self>) {
+        self.choices.insert(question, option);
+        cx.notify();
+    }
+
+    pub(super) fn toggle_tasks(&mut self, cx: &mut Context<Self>) {
+        self.tasks_open = !self.tasks_open;
+        cx.notify();
+    }
+
+    pub(super) fn reply(&mut self, card: EventId, reply: UserReply, cx: &mut Context<Self>) {
+        if self.replied.contains(&card) {
+            return;
+        }
+        if self.cockpit.read(cx).reply(reply) {
+            self.replied.insert(card);
+            cx.notify();
+        }
+    }
+}

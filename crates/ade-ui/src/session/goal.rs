@@ -1,0 +1,96 @@
+use std::time::{Duration, Instant};
+
+const CLEAR_WORDS: [&str; 6] = ["clear", "stop", "off", "reset", "none", "cancel"];
+pub const LIMIT: usize = 4_000;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GoalSignal {
+    Set(String),
+    Clear,
+    Status,
+}
+
+pub fn signal(sent: &str) -> Option<GoalSignal> {
+    let sent = sent.trim();
+    if sent == "/clear" {
+        return Some(GoalSignal::Clear);
+    }
+    let rest = sent.strip_prefix("/goal")?;
+    if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let condition = rest.split_whitespace().collect::<Vec<_>>().join(" ");
+    if condition.is_empty() {
+        return Some(GoalSignal::Status);
+    }
+    let lower = condition.to_lowercase();
+    if CLEAR_WORDS.contains(&lower.as_str()) {
+        return Some(GoalSignal::Clear);
+    }
+    Some(GoalSignal::Set(condition))
+}
+
+pub fn command(written: &str) -> Option<String> {
+    let condition = written.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!condition.is_empty()).then(|| format!("/goal {condition}"))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Goal {
+    pub condition: String,
+    pub since: Instant,
+}
+
+pub fn elapsed(since: Instant, now: Instant) -> String {
+    let minutes = now.saturating_duration_since(since).as_secs() / 60;
+    match minutes {
+        0 => "just now".to_owned(),
+        1..60 => format!("{minutes} min"),
+        _ => format!("{} h {} min", minutes / 60, minutes % 60),
+    }
+}
+
+pub const CLOCK: Duration = Duration::from_secs(30);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_goal_is_set_cleared_or_asked_about_as_claude_code_documents_it() {
+        assert_eq!(
+            signal("/goal  make the tests pass\nand push "),
+            Some(GoalSignal::Set("make the tests pass and push".to_owned()))
+        );
+        for word in ["clear", "stop", "off", "reset", "none", "cancel", "CLEAR"] {
+            assert_eq!(signal(&format!("/goal {word}")), Some(GoalSignal::Clear));
+        }
+        assert_eq!(signal("/clear"), Some(GoalSignal::Clear));
+        assert_eq!(signal("/goal"), Some(GoalSignal::Status));
+        assert_eq!(signal(" /goal \n"), Some(GoalSignal::Status));
+        assert_eq!(signal("/goals"), None);
+        assert_eq!(signal("/compact"), None);
+        assert_eq!(signal("set a goal"), None);
+    }
+
+    #[test]
+    fn a_goal_is_the_written_text_on_one_line() {
+        assert_eq!(
+            command("  make the tests pass\nand push  "),
+            Some("/goal make the tests pass and push".to_owned())
+        );
+        assert_eq!(command(" \n\t "), None);
+    }
+
+    #[test]
+    fn the_time_spent_reads_in_seconds_minutes_and_hours() {
+        let start = Instant::now();
+        assert_eq!(elapsed(start, start + Duration::from_secs(42)), "just now");
+        assert_eq!(elapsed(start, start + Duration::from_secs(600)), "10 min");
+        assert_eq!(
+            elapsed(start, start + Duration::from_secs(3_900)),
+            "1 h 5 min"
+        );
+        assert_eq!(elapsed(start + Duration::from_secs(5), start), "just now");
+    }
+}

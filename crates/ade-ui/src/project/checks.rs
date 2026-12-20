@@ -1,9 +1,10 @@
+use crate::widgets::Idle as _;
 use ade_core::ProjectId;
 use ade_project::{Check, Gates, Standing};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, Window, div};
 
@@ -338,7 +339,7 @@ pub(super) fn checks_tab(
                     Button::new(ids::CHECK_ADD)
                         .outline()
                         .label("Add")
-                        .disabled(view.checks.typed(cx).is_none())
+                        .idle(cx, view.checks.typed(cx).is_none())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.add_check(project, window, cx);
                         })),

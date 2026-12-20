@@ -1,8 +1,9 @@
+use crate::widgets::Idle as _;
 use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, Disableable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
@@ -170,7 +171,7 @@ fn footer(
         .outline()
         .label("Merge")
         .tooltip(format!("Merge this worktree into {base}"))
-        .disabled(busy || !merging)
+        .idle(cx, busy || !merging)
         .on_click(cx.listener(move |this, _, window, cx| {
             this.confirm_merge(id, merge_title.clone(), window, cx);
         }));
@@ -178,7 +179,7 @@ fn footer(
         .outline()
         .label("Open PR")
         .tooltip(pr_hint)
-        .disabled(!can_open)
+        .idle(cx, !can_open)
         .on_click(cx.listener(move |this, _, window, cx| {
             if let Some(branch) = branch.clone() {
                 this.confirm_open_pr(id, branch, window, cx);
@@ -187,7 +188,7 @@ fn footer(
     let commit = Button::new(ids::CHANGES_COMMIT)
         .primary()
         .label("Commit")
-        .disabled(busy || view.files.is_empty() || !written)
+        .idle_solid(cx, busy || view.files.is_empty() || !written)
         .on_click(cx.listener(move |this, _, window, cx| this.commit(id, window, cx)));
     v_flex()
         .flex_none()

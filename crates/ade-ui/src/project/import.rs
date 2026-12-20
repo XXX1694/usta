@@ -1,3 +1,4 @@
+use crate::widgets::Idle as _;
 use std::path::PathBuf;
 
 use ade_core::ProjectId;
@@ -5,7 +6,7 @@ use ade_project::{Document, Draft, KitKind, plain_name};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, PathPromptOptions, SharedString, TestSupportExt, Window, div};
 
@@ -227,7 +228,7 @@ pub(super) fn import(
                             "Import {}",
                             counted(chosen, "skill")
                         )))
-                        .disabled(chosen == 0)
+                        .idle_solid(cx, chosen == 0)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.save_import(project, cx);
                         })),

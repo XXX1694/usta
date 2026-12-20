@@ -128,6 +128,7 @@ pub mod layout {
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const BUBBLE_SHARE: f32 = 0.82;
     pub const DETAIL_LINES: usize = 28;
+    pub const GOAL_LINES: usize = 2;
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;

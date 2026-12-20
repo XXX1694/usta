@@ -1,4 +1,5 @@
 mod components;
+mod composer;
 mod foundations;
 
 use gpui_kit::component::scroll::ScrollableElement;
@@ -15,7 +16,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 12] = [
+const SECTIONS: [(&str, &str, Sample); 15] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -45,6 +46,21 @@ const SECTIONS: [(&str, &str, Sample); 12] = [
         "Buttons",
         "Primary only for the commit that Enter runs. Ghost for toolbars, outline for a quiet boundary.",
         components::buttons,
+    ),
+    (
+        "Effort",
+        "The chip shows five notches and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
+        composer::effort,
+    ),
+    (
+        "Commands",
+        "Typing / opens the list right above the field. The + menu holds the same commands. Clear sits apart in red and asks first.",
+        composer::commands,
+    ),
+    (
+        "Goal",
+        "Goal mode lights the whole composer and swaps Send for Start goal. The card shows only what Usta knows: the condition, how long it has run, Status and Stop.",
+        composer::goal,
     ),
     (
         "Rows",

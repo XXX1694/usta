@@ -1,9 +1,10 @@
+use crate::widgets::Idle as _;
 use std::sync::Arc;
 
 use ade_core::{PermissionDecision, QuestionAnswer, RowLabel, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div};
 
@@ -127,7 +128,7 @@ pub(super) fn permission(
                     Button::new(ids::permission_action(id, "allow"))
                         .primary()
                         .label("Allow")
-                        .disabled(sent)
+                        .idle_solid(cx, sent)
                         .on_click(decide(PermissionDecision::AllowOnce)),
                     !sent,
                     cx,
@@ -136,14 +137,14 @@ pub(super) fn permission(
                     Button::new(ids::permission_action(id, "always"))
                         .outline()
                         .label("Allow always")
-                        .disabled(sent)
+                        .idle(cx, sent)
                         .on_click(decide(PermissionDecision::AllowAlways)),
                 )
                 .child(
                     Button::new(ids::permission_action(id, "deny"))
                         .ghost()
                         .label("Deny")
-                        .disabled(sent)
+                        .idle(cx, sent)
                         .on_click(decide(PermissionDecision::Deny)),
                 ),
         )
@@ -294,7 +295,7 @@ pub(super) fn question(
                         } else {
                             "Skip"
                         })
-                        .disabled(sent)
+                        .idle(cx, sent)
                         .on_click(skip),
                 )
                 .when(!options.is_empty(), |row| {
@@ -302,7 +303,7 @@ pub(super) fn question(
                     let continuing = Button::new(ids::question_action(id, "continue"))
                         .primary()
                         .label("Continue")
-                        .disabled(!ready)
+                        .idle_solid(cx, !ready)
                         .on_click(answer_with(QuestionAnswer::Chosen {
                             index: choice.unwrap_or_default(),
                         }));

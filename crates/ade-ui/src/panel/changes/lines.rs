@@ -1,8 +1,9 @@
+use crate::widgets::Idle as _;
 use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff, Hunk, LineKind};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, Disableable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, Hsla, SharedString, Stateful, StyledText, TestSupportExt, div,
@@ -126,7 +127,7 @@ fn comment_box(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement {
                         .primary()
                         .label("Send to agent")
                         .tooltip("Puts the comment into the message box; you send it")
-                        .disabled(empty)
+                        .idle_solid(cx, empty)
                         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx))),
                 ),
         )

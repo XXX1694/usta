@@ -1,7 +1,7 @@
 use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme, Disableable, Selectable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Selectable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
 
@@ -10,7 +10,8 @@ use crate::fill;
 use crate::marks::tool_icon;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{
-    agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label, status_chip,
+    Idle as _, agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label,
+    status_chip,
 };
 
 const STACKS: [&str; 30] = [
@@ -135,19 +136,46 @@ pub fn buttons(cx: &App) -> AnyElement {
                 cx,
             ),
             labelled(
-                "disabled",
-                Button::new(id("disabled"))
-                    .label("Create")
-                    .primary()
-                    .disabled(true),
-                cx,
-            ),
-            labelled(
                 "loading",
                 Button::new(id("loading"))
                     .label("Saving")
                     .outline()
                     .loading(true),
+                cx,
+            ),
+        ]))
+        .child(row([
+            labelled(
+                "primary · disabled",
+                Button::new(id("off-primary"))
+                    .label("Create")
+                    .primary()
+                    .idle_solid(cx, true),
+                cx,
+            ),
+            labelled(
+                "outline · disabled",
+                Button::new(id("off-outline"))
+                    .label("Open…")
+                    .outline()
+                    .idle(cx, true),
+                cx,
+            ),
+            labelled(
+                "ghost · disabled",
+                Button::new(id("off-ghost"))
+                    .icon(IconName::Plus)
+                    .label("Add")
+                    .ghost()
+                    .idle(cx, true),
+                cx,
+            ),
+            labelled(
+                "danger · disabled",
+                Button::new(id("off-danger"))
+                    .label("Delete")
+                    .danger()
+                    .idle_solid(cx, true),
                 cx,
             ),
         ]))

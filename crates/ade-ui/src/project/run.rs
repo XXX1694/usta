@@ -1,8 +1,9 @@
+use crate::widgets::Idle as _;
 use ade_core::ProjectId;
 use ade_project::Run;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, Window, div};
 
@@ -220,7 +221,7 @@ pub(super) fn run_tab(
                 Button::new(ids::RUN_SAVE)
                     .primary()
                     .label("Save")
-                    .disabled(unchanged)
+                    .idle_solid(cx, unchanged)
                     .on_click(cx.listener(move |this, _, _, cx| this.save_run(project, cx))),
             ),
         )

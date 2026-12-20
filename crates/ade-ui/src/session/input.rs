@@ -6,8 +6,14 @@ use gpui_kit::{Context, ExternalPaths, PathPromptOptions, Window};
 use super::SessionView;
 use crate::status::agent_name;
 
-pub(super) fn placeholder(agent: AgentKind) -> String {
-    format!("Reply to {}…", agent_name(agent))
+const GOAL_PLACEHOLDER: &str = "Describe what done means…";
+
+pub(super) fn placeholder(agent: AgentKind, goal: bool) -> String {
+    if goal {
+        GOAL_PLACEHOLDER.to_owned()
+    } else {
+        format!("Reply to {}…", agent_name(agent))
+    }
 }
 
 pub fn mention_of(path: &Path, root: Option<&Path>) -> String {
@@ -29,8 +35,9 @@ impl SessionView {
     ) {
         if self.placeholder_for != agent {
             self.placeholder_for = agent;
+            let goal = self.goal_mode;
             self.composer.update(cx, |composer, cx| {
-                composer.set_placeholder(placeholder(agent), window, cx);
+                composer.set_placeholder(placeholder(agent, goal), window, cx);
             });
         }
     }
@@ -44,14 +51,26 @@ impl SessionView {
     }
 
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.goal_mode {
+            self.send_goal(window, cx);
+            return;
+        }
         let text = self.composer.read(cx).value();
-        let sent = self
-            .cockpit
-            .update(cx, |cockpit, cx| cockpit.send_prompt(&text, cx));
-        if sent {
+        if self.submit(&text, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
         }
+    }
+
+    pub(super) fn submit(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        let sent = self
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.send_prompt(text, cx));
+        if let (true, Some(session)) = (sent, self.shown) {
+            self.note_sent(session, text, cx);
+            cx.notify();
+        }
+        sent
     }
 
     fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
