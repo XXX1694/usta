@@ -1,11 +1,13 @@
 mod blank;
 mod cards;
 mod composer;
+mod controls;
 mod header;
 mod input;
 mod items;
 mod run;
 mod said;
+mod slash;
 mod tasks;
 mod thinking;
 
@@ -49,6 +51,7 @@ pub struct SessionView {
     tasks_open: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
+    efforts: HashMap<SessionId, slash::Effort>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -75,10 +78,10 @@ impl SessionView {
                 cx.subscribe_in(
                     &composer,
                     window,
-                    |this, _, event: &InputEvent, window, cx| {
-                        if matches!(event, InputEvent::PressEnter { shift: false, .. }) {
-                            this.send(window, cx);
-                        }
+                    |this, _, event: &InputEvent, window, cx| match event {
+                        InputEvent::PressEnter { shift: false, .. } => this.send(window, cx),
+                        InputEvent::Change => cx.notify(),
+                        _ => {}
                     },
                 ),
             ];
@@ -97,6 +100,7 @@ impl SessionView {
             tasks_open: true,
             composer,
             placeholder_for,
+            efforts: HashMap::new(),
             _subscriptions: subscriptions,
         }
     }

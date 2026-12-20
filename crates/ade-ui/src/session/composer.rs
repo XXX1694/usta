@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::controls::Controls;
 use crate::cockpit::SendBlock;
 use crate::fill;
 use crate::ids;
@@ -74,6 +75,14 @@ pub(super) fn composer(
         Some(model) => format!("{} · {model}", agent_name(session.agent)),
         None => agent_name(session.agent).to_owned(),
     };
+    let written = !view.composer.read(cx).value().trim().is_empty();
+    let controls = Controls {
+        view: cx.entity(),
+        session,
+        effort: view.effort_of(session_id),
+        enabled: can_send,
+        blocked: hint(""),
+    };
     v_flex()
         .id(ids::COMPOSER)
         .w_full()
@@ -111,37 +120,44 @@ pub(super) fn composer(
                         .on_click(cx.listener(|view, _, window, cx| view.attach(window, cx))),
                 )
                 .when(picks_mode, |row| {
-                    row.child(divider(cx)).child(
-                        Button::new(ids::COMPOSER_MODE)
-                            .ghost()
-                            .label(current.label())
-                            .dropdown_caret(true)
-                            .disabled(mode_locked)
-                            .dropdown_menu(move |menu, _, _| {
-                                modes.iter().fold(menu, |menu, mode| {
-                                    let cockpit = cockpit.clone();
-                                    let mode = *mode;
-                                    menu.item(
-                                        PopupMenuItem::new(mode.label())
-                                            .checked(mode == current)
-                                            .on_click(move |_, _, cx| {
-                                                cockpit.update(cx, |cockpit, cx| {
-                                                    cockpit.switch_mode(session_id, mode, cx);
-                                                });
-                                            }),
-                                    )
-                                })
-                            }),
-                    )
+                    row.child(divider(cx))
+                        .child(
+                            Button::new(ids::COMPOSER_MODE)
+                                .ghost()
+                                .label(current.label())
+                                .dropdown_caret(true)
+                                .disabled(mode_locked)
+                                .dropdown_menu(move |menu, _, _| {
+                                    modes.iter().fold(menu, |menu, mode| {
+                                        let cockpit = cockpit.clone();
+                                        let mode = *mode;
+                                        menu.item(
+                                            PopupMenuItem::new(mode.label())
+                                                .checked(mode == current)
+                                                .on_click(move |_, _, cx| {
+                                                    cockpit.update(cx, |cockpit, cx| {
+                                                        cockpit.switch_mode(session_id, mode, cx);
+                                                    });
+                                                }),
+                                        )
+                                    })
+                                }),
+                        )
+                        .child(controls.model())
+                        .child(controls.effort())
+                        .child(controls.commands())
                 })
                 .child(div().flex_1())
-                .child(
-                    div()
-                        .px(space::S1)
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(agent)),
-                )
+                .when(!picks_mode, |row| {
+                    row.child(
+                        div()
+                            .px(space::S1)
+                            .type_meta()
+                            .text_color(theme.muted_foreground)
+                            .child(SharedString::from(agent)),
+                    )
+                })
+                .when(picks_mode, |row| row.child(controls.goal(written, cx)))
                 .child(lit_primary(
                     Button::new(ids::COMPOSER_SEND)
                         .primary()
