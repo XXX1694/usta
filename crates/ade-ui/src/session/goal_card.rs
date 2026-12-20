@@ -29,11 +29,11 @@ const STATUS_COMMAND: &str = "/goal";
 
 impl SessionView {
     pub fn shown_goal(&self) -> Option<&Goal> {
-        self.goals.get(&self.shown?)
+        self.goal.active.get(&self.shown?)
     }
 
     pub fn goal_mode(&self) -> bool {
-        self.goal_mode
+        self.goal.mode
     }
 
     pub(super) fn note_sent(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
@@ -46,7 +46,7 @@ impl SessionView {
                     .state()
                     .session(session)
                     .and_then(|session| session.cleared_at);
-                self.goals.insert(
+                self.goal.active.insert(
                     session,
                     Goal {
                         condition,
@@ -57,25 +57,25 @@ impl SessionView {
                 self.start_goal_clock(cx);
             }
             Some(GoalSignal::Clear) => {
-                self.goals.remove(&session);
+                self.goal.active.remove(&session);
             }
             Some(GoalSignal::Status) | None => {}
         }
     }
 
     fn start_goal_clock(&mut self, cx: &mut Context<Self>) {
-        if self.goal_clock.is_some() {
+        if self.goal.clock.is_some() {
             return;
         }
-        self.goal_clock = Some(cx.spawn(async move |this, cx| {
+        self.goal.clock = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(goal::CLOCK).await;
                 let going = this
                     .update(cx, |view, cx| {
                         cx.notify();
-                        let going = !view.goals.is_empty();
+                        let going = !view.goal.active.is_empty();
                         if !going {
-                            view.goal_clock = None;
+                            view.goal.clock = None;
                         }
                         going
                     })
@@ -89,16 +89,17 @@ impl SessionView {
 
     pub(super) fn forget_goal_if_gone(&mut self, session: &TaskSession, running: bool) {
         let outlived = self
-            .goals
+            .goal
+            .active
             .get(&session.id)
             .is_some_and(|goal| goal.outlived_by(session.cleared_at));
         if !running || outlived {
-            self.goals.remove(&session.id);
+            self.goal.active.remove(&session.id);
         }
     }
 
     pub fn toggle_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.goal_mode {
+        if self.goal.mode {
             self.leave_goal_mode(window, cx);
         } else {
             self.enter_goal_mode(window, cx);
@@ -106,7 +107,7 @@ impl SessionView {
     }
 
     pub(super) fn enter_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.goal_mode = true;
+        self.goal.mode = true;
         self.refresh_placeholder(window, cx);
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
@@ -114,7 +115,7 @@ impl SessionView {
     }
 
     pub(super) fn leave_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.goal_mode = false;
+        self.goal.mode = false;
         self.refresh_placeholder(window, cx);
         cx.notify();
     }
@@ -135,7 +136,7 @@ impl SessionView {
     }
 
     fn refresh_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = input::placeholder(self.placeholder_for, self.goal_mode);
+        let text = input::placeholder(self.placeholder_for, self.goal.mode);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(text, window, cx)
         });
@@ -148,7 +149,7 @@ pub(super) fn card(
     enabled: bool,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    let goal = view.goals.get(&session.id)?;
+    let goal = view.goal.active.get(&session.id)?;
     let spent = goal::elapsed(goal.since, motion::now(cx));
     let status = Button::new(ids::GOAL_STATUS)
         .ghost()

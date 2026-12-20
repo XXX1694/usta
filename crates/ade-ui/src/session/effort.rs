@@ -20,7 +20,8 @@ use crate::tokens::{motion, space};
 const HINT: &str = "Change how hard Claude thinks: /effort";
 
 fn level(view: &SessionView, session: SessionId, scale: Scale) -> Option<f32> {
-    view.effort_preview
+    view.effort
+        .preview
         .or_else(|| view.effort_of(session))
         .map(|effort| scale.position(effort))
 }
@@ -51,7 +52,7 @@ pub(super) fn chip(
 ) -> AnyElement {
     let session = controls.session.id;
     let view = controls.view.clone();
-    let open = state.effort_open;
+    let open = state.effort.open;
     let scale = Scale::of(model_of(state, session, cx).as_deref());
     let target = level(state, session, scale);
     let position = target.map(|target| animated(session, target, window, cx));
@@ -85,9 +86,9 @@ fn panel(
     cx: &mut App,
 ) -> AnyElement {
     let state = view.read(cx);
-    let slider = state.effort_slider.clone();
-    let focus = state.effort_focus.clone();
-    let unsent = state.effort_preview.is_some() && state.effort_preview != state.effort_of(session);
+    let slider = state.effort.slider.clone();
+    let focus = state.effort.focus.clone();
+    let unsent = state.effort.preview.is_some() && state.effort.preview != state.effort_of(session);
     let reported = model_of(state, session, cx);
     let scale = Scale::of(reported.as_deref());
     let model = slash::current_model(reported.as_deref()).map(|model| model.label);
@@ -107,7 +108,7 @@ fn panel(
             keys.update(cx, |view, cx| view.effort_key(event, session, window, cx));
         })
         .capture_any_mouse_down(move |_, _, cx| {
-            pressed.update(cx, |view, _| view.effort_pointer = true);
+            pressed.update(cx, |view, _| view.effort.pointer = true);
         })
         .test_support()
         .into_any_element()
@@ -128,21 +129,21 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.effort_open = open;
-        self.effort_pointer = false;
+        self.effort.open = open;
+        self.effort.pointer = false;
         if open {
             let start = self.shown.and_then(|session| self.effort_of(session));
             let scale = self.effort_scale(cx);
-            self.effort_preview = start;
-            self.effort_slider.update(cx, |slider, cx| {
+            self.effort.preview = start;
+            self.effort.slider.update(cx, |slider, cx| {
                 slider.set_max(scale.last(), window, cx);
                 if let Some(start) = start {
                     slider.set_value(scale.position(start), window, cx);
                 }
             });
-            self.effort_focus.focus(window, cx);
+            self.effort.focus.focus(window, cx);
         } else {
-            self.effort_preview = None;
+            self.effort.preview = None;
         }
         cx.notify();
     }
@@ -152,8 +153,8 @@ impl SessionView {
             SliderEvent::Change(value) => (value.end(), false),
             SliderEvent::Release(value) => (value.end(), true),
         };
-        self.effort_preview = Some(self.effort_scale(cx).at(value));
-        if released && std::mem::take(&mut self.effort_pointer) {
+        self.effort.preview = Some(self.effort_scale(cx).at(value));
+        if released && std::mem::take(&mut self.effort.pointer) {
             self.apply_effort(cx);
         }
         cx.notify();
@@ -168,7 +169,8 @@ impl SessionView {
     ) {
         let scale = self.effort_scale(cx);
         let current = self
-            .effort_preview
+            .effort
+            .preview
             .or_else(|| self.effort_of(session))
             .map(|effort| scale.position(effort));
         let step = |by: f32| current.unwrap_or(scale.position(Effort::Medium)) + by;
@@ -179,8 +181,7 @@ impl SessionView {
             "end" => scale.last(),
             "enter" => {
                 self.apply_effort(cx);
-                self.effort_open = false;
-                self.effort_preview = None;
+                self.effort.close();
                 cx.stop_propagation();
                 cx.notify();
                 return;
@@ -188,8 +189,8 @@ impl SessionView {
             _ => return,
         };
         let effort = scale.at(next);
-        self.effort_preview = Some(effort);
-        self.effort_slider.update(cx, |slider, cx| {
+        self.effort.preview = Some(effort);
+        self.effort.slider.update(cx, |slider, cx| {
             slider.set_value(scale.position(effort), window, cx);
         });
         cx.stop_propagation();
@@ -202,7 +203,7 @@ impl SessionView {
     }
 
     fn apply_effort(&mut self, cx: &mut Context<Self>) {
-        let (Some(session), Some(effort)) = (self.shown, self.effort_preview) else {
+        let (Some(session), Some(effort)) = (self.shown, self.effort.preview) else {
             return;
         };
         if self.effort_of(session) != Some(effort) {

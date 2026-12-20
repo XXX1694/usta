@@ -212,13 +212,13 @@ impl SessionView {
 
     pub fn pick_effort(&mut self, session: SessionId, effort: Effort, cx: &mut Context<Self>) {
         if self.run_command(&effort.command(), cx) {
-            self.efforts.insert(session, effort);
+            self.effort.applied.insert(session, effort);
             cx.notify();
         }
     }
 
     pub fn effort_of(&self, session: SessionId) -> Option<Effort> {
-        self.efforts.get(&session).copied()
+        self.effort.applied.get(&session).copied()
     }
 
     pub fn confirm_clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -143,4 +143,4 @@ From design pass 2 (`team/projects/usta/design-pass-2/`, research in `docs/resea
 - no message queue while the agent works, no keys for mode, model and effort, no context bar with tokens;
 - the gallery has no table of contents and no ids per section.
 - from the acceptance (Aigerim, Polina), not done: status and usage in one line above the composer; the goal card's border is the waiting ring although an active goal does not wait for the person (hairline plus an accent Target and "Active" instead); the goal-mode hint line may go once the mode is known; body 15/24 instead of 14/22; the model keeps its label down to a narrower composer;
-- from the review (Ruslan): a typed command that starts a listed name (`/security`) still runs the listed one on Enter, as Claude Code's own completion does; `session/mod.rs` is at 392 of 400 lines.
+- from the review (Ruslan): a typed command that starts a listed name (`/security`) still runs the listed one on Enter, as Claude Code's own completion does;
