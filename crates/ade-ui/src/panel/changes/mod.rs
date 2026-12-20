@@ -1,6 +1,7 @@
 mod file;
 mod git;
 mod lines;
+mod shelf;
 mod timeline;
 
 use std::collections::HashMap;
@@ -11,12 +12,14 @@ use ade_git::FileDiff;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, Window};
+use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
 
+pub(super) use self::shelf::{Shelf, Shown};
 use super::Panel;
-use super::outputs::FileView;
 use crate::cockpit::GitAction;
+use crate::ids;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -31,6 +34,7 @@ pub(super) struct ReviewState {
     pub(super) target: Option<Target>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
+    pub(super) shelf: Shelf,
     written_for: Option<SessionId>,
     drafts: HashMap<SessionId, String>,
 }
@@ -60,6 +64,7 @@ impl ReviewState {
             target: None,
             comment,
             message,
+            shelf: Shelf::new(),
             written_for: None,
             drafts: HashMap::new(),
         }
@@ -67,6 +72,7 @@ impl ReviewState {
 
     pub(super) fn forget(&mut self, session: SessionId) {
         self.drafts.remove(&session);
+        self.shelf.forget(session);
         if self
             .target
             .as_ref()
@@ -77,17 +83,37 @@ impl ReviewState {
     }
 }
 
-pub(super) fn changes(
-    panel: &Panel,
-    session: &TaskSession,
-    files: &[FileView],
-    cx: &Context<Panel>,
-) -> AnyElement {
+pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Panel>) -> AnyElement {
     let view = panel.cockpit.read(cx).git_of(session).map(Arc::clone);
     match view {
-        Some(view) => git::review(panel, session, &view, cx),
-        None => timeline::changes(panel, session, files, cx),
+        Some(view) => {
+            panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
+            git::review(panel, session, &view, cx)
+        }
+        None => {
+            let files = panel.edited_files();
+            panel.follow_files(session.id, Shown::Edits(files.clone()));
+            timeline::changes(panel, session, &files, cx)
+        }
     }
+}
+
+fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
+    let rows = panel.review.shelf.rows();
+    div()
+        .id(ids::CHANGES_SCROLL)
+        .relative()
+        .size_full()
+        .child(
+            list(
+                rows.clone(),
+                cx.processor(|panel: &mut Panel, at: usize, _, cx| panel.file_row(at, cx)),
+            )
+            .size_full(),
+        )
+        .test_support()
+        .vertical_scrollbar(rows)
+        .into_any_element()
 }
 
 pub fn pointed(path: &str, line: u32, comment: &str) -> String {

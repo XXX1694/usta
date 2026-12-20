@@ -50,14 +50,14 @@ pub(super) fn file_section(
     panel: &Panel,
     session: SessionId,
     file: &FileDiff,
+    content: u64,
     busy: bool,
     cx: &Context<Panel>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let content = crate::panel::content_mark((&file.hunks, file.binary, file.too_large));
     let viewed = panel.is_viewed(session, &file.path, content);
     let (directory, name) = split_path(&file.path);
-    let (seen, staged, dropped) = (file.path.clone(), file.path.clone(), file.clone());
+    let (seen, staged, dropped) = (file.path.clone(), file.path.clone(), file.path.clone());
     let was_staged = file.staged;
     v_flex()
         .id(ids::changed_file(&file.path))
@@ -131,7 +131,9 @@ pub(super) fn file_section(
                         .tooltip("Discard the changes in this file")
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.confirm_discard(session, dropped.clone(), window, cx);
+                            if let Some(file) = this.reviewed(session, &dropped, cx) {
+                                this.confirm_discard(session, file, window, cx);
+                            }
                         })),
                 ),
         )
@@ -212,7 +214,7 @@ fn hunk_header(
     cx: &Context<Panel>,
 ) -> impl IntoElement {
     let theme = cx.theme();
-    let reverted = file.clone();
+    let reverted = file.path.clone();
     let whole_file = !matches!(file.kind, ChangeKind::Modified | ChangeKind::Renamed);
     h_flex()
         .h_7()
@@ -242,14 +244,14 @@ fn hunk_header(
                         })
                         .disabled(busy || file.binary)
                         .on_click(cx.listener(move |this, _, window, cx| {
+                            let Some(file) = this.reviewed(session, &reverted, cx) else {
+                                return;
+                            };
                             if whole_file {
-                                this.confirm_discard(session, reverted.clone(), window, cx);
+                                this.confirm_discard(session, file, window, cx);
                                 return;
                             }
-                            let action = GitAction::RevertHunk {
-                                file: reverted.clone(),
-                                hunk: index,
-                            };
+                            let action = GitAction::RevertHunk { file, hunk: index };
                             this.act(session, action, cx);
                         })),
                 ),

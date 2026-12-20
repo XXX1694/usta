@@ -94,6 +94,12 @@ impl Panel {
     }
 }
 
+impl Panel {
+    fn edited_files(&self) -> Rc<Vec<outputs::FileView>> {
+        Rc::clone(&self.outputs.files)
+    }
+}
+
 fn content_mark(content: impl Hash) -> u64 {
     let mut hasher = DefaultHasher::new();
     content.hash(&mut hasher);
@@ -123,7 +129,7 @@ impl Render for Panel {
         let checks = Rc::clone(&self.outputs.checks);
         let tabs = self.cockpit.clone();
         let body = match tab {
-            PanelTab::Changes => changes::changes(self, &session, &files, cx),
+            PanelTab::Changes => changes::changes(self, &session, cx),
             PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
         };

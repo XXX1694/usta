@@ -2,12 +2,10 @@ use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
-use super::file::file_section;
 use crate::cockpit::{GitNote, GitView, Review};
 use crate::format::counted;
 use crate::ids;
@@ -33,16 +31,7 @@ pub(super) fn review(
     let body = if view.files.is_empty() {
         quiet(CLEAN, cx).into_any_element()
     } else {
-        v_flex()
-            .id(ids::CHANGES_SCROLL)
-            .size_full()
-            .children(
-                view.files
-                    .iter()
-                    .map(|file| file_section(panel, session.id, file, busy, cx)),
-            )
-            .overflow_y_scrollbar()
-            .into_any_element()
+        super::file_rows(panel, cx)
     };
     v_flex()
         .size_full()

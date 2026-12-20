@@ -1,7 +1,6 @@
 use ade_core::{SessionId, TaskSession};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
@@ -49,19 +48,7 @@ pub(super) fn changes(
                     cx,
                 )),
         )
-        .child(
-            div().flex_1().min_h_0().child(
-                v_flex()
-                    .id(ids::CHANGES_SCROLL)
-                    .size_full()
-                    .children(
-                        files
-                            .iter()
-                            .map(|file| file_section(panel, session.id, file, cx)),
-                    )
-                    .overflow_y_scrollbar(),
-            ),
-        )
+        .child(div().flex_1().min_h_0().child(super::file_rows(panel, cx)))
         .child(
             h_flex()
                 .flex_none()
@@ -86,14 +73,14 @@ fn action(id: &'static str, label: &'static str) -> Button {
         .tooltip(GIT_HINT)
 }
 
-fn file_section(
+pub(super) fn file_section(
     panel: &Panel,
     session: SessionId,
     file: &FileView,
+    content: u64,
     cx: &Context<Panel>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let content = crate::panel::content_mark((file.added, file.removed, file.lines.len()));
     let viewed = panel.is_viewed(session, &file.path, content);
     let (directory, name) = split_path(&file.path);
     let path = file.path.clone();

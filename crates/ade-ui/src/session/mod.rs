@@ -345,10 +345,12 @@ impl Render for SessionView {
                 blank::blank(&self.cockpit, &session, cx)
             } else {
                 div()
+                    .id(ids::SESSION_TIMELINE)
                     .relative()
                     .flex_1()
                     .min_h_0()
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
+                    .test_support()
                     .vertical_scrollbar(&self.list)
                     .into_any_element()
             })
