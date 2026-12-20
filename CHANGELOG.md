@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.0-beta, 2026-12-20
+
+The first version: phases 0 to 7 of [`docs/ROADMAP.md`](docs/ROADMAP.md) (3 and 6 in part), the design pass and the living look.
+
+### Added
+
+- The window: sidebar with Pinned, Working and project groups, Home in attention order, the session feed, and the `Changes`, `Preview` and `Terminal` panel.
+- Real terminals per session, Add project with stack detection, New session; sessions survive a restart.
+- The Claude Code bridge: hooks, status line and transcript, a live feed, permission and question cards answered from the window, modes and Resume.
+- Git review: status, diffs, stage, commit, revert with a backup, open a pull request, line comments, a worktree pool with merge and cleanup.
+- Project profiles, approved checks after every agent turn, Run and Setup commands, the agent kit, web preview.
+- The built-in MCP server with 15 tools and a screenshot gatekeeper; web and Android previews.
+- Command palette, Settings, keyboard navigation, frame-time and memory measurements.
+- The design pass: spacing, radius and type tokens on a 4 px grid; one outline icon set with a glyph for every action and stack; Usta's own highlighting for code and diffs; soft glow, folding rows and groups, rows that slide in; Reduce motion.
+- The living look: a turquoise accent; the embers mark for a working agent; a thinking line with craft verbs, a shimmer and the seconds of the turn; a faint background of code that pulses while an agent works and lights up near the mouse; every animation on one shared 40 ms clock.
+
+### Known limits
+
+See [Known limits](README.md#known-limits-in-010-beta) in the README.
