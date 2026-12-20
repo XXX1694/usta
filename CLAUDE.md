@@ -18,7 +18,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo run -p ade-ui
 cargo run -p ade-ui -- --smoke
+./scripts/bundle-macos.sh
 ```
+
+`bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent never launches it.
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
 
