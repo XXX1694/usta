@@ -43,6 +43,7 @@ pub const SIDEBAR_SETTINGS: &str = "sidebar-settings";
 pub const PALETTE: &str = "palette";
 pub const SETTINGS: &str = "settings";
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
+pub const GALLERY_SCROLL: &str = "gallery-scroll";
 pub const SETTINGS_PROBLEM: &str = "settings-problem";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
@@ -253,6 +254,10 @@ pub fn project_menu(id: ProjectId) -> ElementId {
 
 pub fn sidebar_checks(id: SessionId) -> ElementId {
     scoped("sidebar-checks", id.to_string())
+}
+
+pub fn sidebar_waiting(id: SessionId) -> ElementId {
+    scoped("sidebar-waiting", id.to_string())
 }
 
 pub fn suggestion_use(field: &'static str) -> ElementId {

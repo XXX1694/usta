@@ -22,7 +22,7 @@ use crate::shell::Shell;
 use crate::storage::Stored;
 use crate::terminals::ToolServer;
 use crate::theme::layout;
-use crate::{assets, prefs, projects, shortcuts, smoke, storage, terminal, theme, tools};
+use crate::{assets, gallery, prefs, projects, shortcuts, smoke, storage, terminal, theme, tools};
 
 const APP_ID: &str = "dev.usta.app";
 const APP_NAME: &str = "Usta";
@@ -133,6 +133,10 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         }
     })
     .detach();
+    if launch.gallery {
+        gallery::open(launch.smoke, cx);
+        return;
+    }
     open_main_window(launch, feeds, cx);
 }
 

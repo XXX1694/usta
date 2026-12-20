@@ -5,13 +5,15 @@ use anyhow::{Context as _, Result, bail};
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
-pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo] [--data <file>] [project folder]...";
+pub const USAGE: &str =
+    "usage: ade-ui [--smoke] [--demo] [--gallery] [--data <file>] [project folder]...";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
     pub smoke: bool,
     pub demo: bool,
+    pub gallery: bool,
     pub data: Option<PathBuf>,
     pub projects: Vec<PathBuf>,
     pub proxy: Option<Proxying>,
@@ -32,6 +34,7 @@ impl Launch {
             match arg.as_str() {
                 "--smoke" => launch.smoke = true,
                 "--demo" => launch.demo = true,
+                "--gallery" => launch.gallery = true,
                 "--data" => {
                     let file = args
                         .next()
@@ -55,14 +58,14 @@ impl Launch {
     }
 
     pub fn bridge_home(&self) -> Option<PathBuf> {
-        if self.smoke {
+        if self.smoke || self.gallery {
             return None;
         }
         self.store_path().map(|store| storage::home_of(&store))
     }
 
     pub fn worktrees_home(&self) -> Option<PathBuf> {
-        if self.smoke || self.demo {
+        if self.smoke || self.demo || self.gallery {
             return None;
         }
         match &self.data {
@@ -73,7 +76,7 @@ impl Launch {
     }
 
     pub fn prefs_file(&self) -> Option<PathBuf> {
-        if self.smoke {
+        if self.smoke || self.gallery {
             return None;
         }
         self.store_path()
@@ -81,7 +84,7 @@ impl Launch {
     }
 
     pub fn store_path(&self) -> Option<PathBuf> {
-        if self.demo {
+        if self.demo || self.gallery {
             return None;
         }
         match &self.data {
@@ -152,6 +155,16 @@ mod tests {
         assert_eq!(demo.prefs_file(), None);
         assert!(parse(&["--data"]).is_err());
         assert!(parse(&["--verbose"]).is_err());
+    }
+
+    #[test]
+    fn the_gallery_reads_and_writes_nothing() {
+        let gallery = parse(&["--gallery", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        assert!(gallery.gallery);
+        assert_eq!(gallery.store_path(), None);
+        assert_eq!(gallery.bridge_home(), None);
+        assert_eq!(gallery.worktrees_home(), None);
+        assert_eq!(gallery.prefs_file(), None);
     }
 
     #[test]

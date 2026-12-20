@@ -3,7 +3,7 @@ use ade_project::{Check, Gates, Standing};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, Window, div};
 
@@ -167,7 +167,6 @@ fn standing_row(
                     row.child(
                         Button::new(ids::CHECKS_REVOKE)
                             .ghost()
-                            .small()
                             .label("Stop running them")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.revoke_checks(project, cx);
@@ -178,7 +177,6 @@ fn standing_row(
                     row.child(
                         Button::new(ids::CHECKS_APPROVE)
                             .primary()
-                            .small()
                             .label("Approve")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.approve_checks(project, cx);
@@ -242,7 +240,6 @@ fn check_row(
         .child(
             Button::new(ids::check_remove(&check.name))
                 .ghost()
-                .xsmall()
                 .icon(IconName::X)
                 .tooltip("Remove this check")
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -266,7 +263,6 @@ fn suggested(project: ProjectId, checks: &[Check], cx: &Context<ProjectView>) ->
             h_flex().child(
                 Button::new(ids::CHECKS_USE_SUGGESTED)
                     .primary()
-                    .small()
                     .label("Use these checks")
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.use_suggested_checks(project, cx);
@@ -341,7 +337,6 @@ pub(super) fn checks_tab(
                 .child(
                     Button::new(ids::CHECK_ADD)
                         .outline()
-                        .small()
                         .label("Add")
                         .disabled(view.checks.typed(cx).is_none())
                         .on_click(cx.listener(move |this, _, window, cx| {

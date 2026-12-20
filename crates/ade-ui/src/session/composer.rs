@@ -3,7 +3,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Focusable, SharedString, TestSupportExt, Window, div,
@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use crate::cockpit::SendBlock;
+use crate::fill;
 use crate::ids;
 use crate::status::agent_name;
 use crate::theme::layout;
@@ -18,7 +19,6 @@ use crate::tokens::{Type, glow, radius, size, space};
 use crate::widgets::lit_primary;
 
 const SEND_HINT: &str = "Send to the agent";
-const FOCUS_RING: f32 = 0.6;
 const ATTACH_HINT: &str = "Mention files";
 const NOT_RUNNING: &str = "The agent is not running";
 const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
@@ -85,7 +85,7 @@ pub(super) fn composer(
         .bg(theme.secondary)
         .when(focused, |composer| {
             composer
-                .border_color(theme.ring.opacity(FOCUS_RING))
+                .border_color(fill::ring(cx))
                 .shadow(glow(theme.ring))
         })
         .child(
@@ -100,7 +100,6 @@ pub(super) fn composer(
                 .child(
                     Button::new(ids::COMPOSER_ATTACH)
                         .ghost()
-                        .small()
                         .icon(IconName::Paperclip)
                         .disabled(!can_send)
                         .tooltip(hint(ATTACH_HINT))
@@ -110,7 +109,6 @@ pub(super) fn composer(
                     row.child(divider(cx)).child(
                         Button::new(ids::COMPOSER_MODE)
                             .ghost()
-                            .small()
                             .label(current.label())
                             .dropdown_caret(true)
                             .disabled(mode_locked)
@@ -142,7 +140,6 @@ pub(super) fn composer(
                 .child(lit_primary(
                     Button::new(ids::COMPOSER_SEND)
                         .primary()
-                        .small()
                         .icon(IconName::ArrowUp)
                         .disabled(!can_send)
                         .tooltip(hint(SEND_HINT))

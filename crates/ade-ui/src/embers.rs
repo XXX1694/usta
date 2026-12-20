@@ -1,6 +1,8 @@
 use std::f32::consts::TAU;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::LazyLock;
 
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::*;
 use gpui_kit::{Bounds, Canvas, ElementId, Hsla, Pixels, canvas, fill, point, px, size};
 
@@ -16,6 +18,9 @@ const SPEEDS: [f32; 3] = [1.0, 2.0, 3.0];
 const PHASE_BITS: u64 = 0xffff;
 const PHASE_SCALE: f32 = 65_536.0;
 const SPEED_SHIFT: u32 = 16;
+const VIEW: f32 = 100.0;
+
+static RESTING: LazyLock<String> = LazyLock::new(resting_svg);
 
 struct Ember {
     x: f32,
@@ -82,4 +87,39 @@ pub fn embers(extent: Pixels, color: Hsla, at: Option<f32>, seed: u64) -> Canvas
     )
     .flex_none()
     .size(extent)
+}
+
+fn resting_svg() -> String {
+    let center = VIEW / 2.0;
+    let radius = VIEW * (SMALL + (LARGE - SMALL) * MIDDLE) / 2.0;
+    let dots: String = (0..=RING)
+        .map(|index| {
+            let ember = ember(0, index);
+            format!(
+                r#"<circle cx="{:.2}" cy="{:.2}" r="{radius:.2}"/>"#,
+                center + ember.x * VIEW * SPREAD,
+                center + ember.y * VIEW * SPREAD,
+            )
+        })
+        .collect();
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {VIEW} {VIEW}" fill-opacity="{REST}">{dots}</svg>"#
+    )
+}
+
+pub fn resting_icon() -> Icon {
+    Icon::default().data(RESTING.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_resting_mark_draws_every_ember_inside_its_box() {
+        let drawn = resting_svg();
+        assert_eq!(drawn.matches("<circle").count(), RING + 1);
+        assert!(drawn.contains(r#"cx="50.00" cy="50.00""#));
+        assert!(drawn.contains(r#"cx="77.00" cy="50.00""#));
+    }
 }

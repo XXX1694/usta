@@ -2,7 +2,7 @@ use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
@@ -10,7 +10,7 @@ use crate::cockpit::{GitNote, GitView, Review};
 use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, size, space};
 use crate::widgets::{diff_stat, dot, mono, quiet};
 
 const CLEAN: &str = "No uncommitted changes.";
@@ -55,7 +55,7 @@ fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElemen
     };
     h_flex()
         .flex_none()
-        .h(space::S10)
+        .h(size::SUBBAR)
         .px(space::S3)
         .gap(space::S3)
         .when(!view.files.is_empty(), |row| {
@@ -93,7 +93,6 @@ fn header(panel: &Panel, view: &GitView, cx: &Context<Panel>) -> impl IntoElemen
         .child(
             Button::new(ids::CHANGES_VIEW)
                 .ghost()
-                .xsmall()
                 .icon(if split {
                     IconName::Rows2
                 } else {
@@ -135,7 +134,6 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
         .child(
             Button::new(ids::CHANGES_NOTE_CLOSE)
                 .ghost()
-                .xsmall()
                 .icon(IconName::X)
                 .tooltip("Dismiss")
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -170,7 +168,6 @@ fn footer(
     let merge_title = format!("Merge {} into {base}?", view.branch_label());
     let merge = Button::new(ids::CHANGES_MERGE_SLOT)
         .outline()
-        .small()
         .label("Merge")
         .tooltip(format!("Merge this worktree into {base}"))
         .disabled(busy || !merging)
@@ -179,7 +176,6 @@ fn footer(
         }));
     let open_pr = Button::new(ids::CHANGES_OPEN_PR)
         .outline()
-        .small()
         .label("Open PR")
         .tooltip(pr_hint)
         .disabled(!can_open)
@@ -190,7 +186,6 @@ fn footer(
         }));
     let commit = Button::new(ids::CHANGES_COMMIT)
         .primary()
-        .small()
         .label("Commit")
         .disabled(busy || view.files.is_empty() || !written)
         .on_click(cx.listener(move |this, _, window, cx| this.commit(id, window, cx)));
@@ -205,7 +200,7 @@ fn footer(
             div()
                 .id(ids::CHANGES_MESSAGE)
                 .w_full()
-                .child(Input::new(&panel.review.message).small())
+                .child(Input::new(&panel.review.message))
                 .test_support(),
         )
         .child(

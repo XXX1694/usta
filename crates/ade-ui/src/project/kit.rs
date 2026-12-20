@@ -5,14 +5,14 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, radius, size, space, width};
 
 const EMPTY: &str = "No agents or skills in this project yet.";
 
@@ -115,6 +115,7 @@ impl ProjectView {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (cockpit, name) = (cockpit.clone(), name.clone());
             alert
+                .rounded(radius::XL)
                 .confirm()
                 .title(title.clone())
                 .description(match kind {
@@ -166,7 +167,6 @@ fn library_menu(
         .collect();
     Button::new(ids::KIT_ADD)
         .outline()
-        .small()
         .label("Add from library")
         .dropdown_caret(true)
         .dropdown_menu(move |menu, _, _| {
@@ -194,7 +194,6 @@ fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
     let view = cx.weak_entity();
     Button::new(ids::KIT_NEW)
         .outline()
-        .small()
         .label("New")
         .dropdown_caret(true)
         .dropdown_menu(move |menu, _, _| {
@@ -245,7 +244,6 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> im
         .child(
             Button::new(ids::kit_edit(kind.label(), &item.name))
                 .ghost()
-                .xsmall()
                 .icon(IconName::Pencil)
                 .tooltip("Edit")
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -255,7 +253,6 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> im
         .child(
             Button::new(ids::kit_remove(kind.label(), &item.name))
                 .ghost()
-                .xsmall()
                 .icon(IconName::Trash)
                 .tooltip("Remove")
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -279,7 +276,6 @@ fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> 
                 .child(
                     Button::new(ids::KIT_IMPORT)
                         .outline()
-                        .small()
                         .label("Import prompts…")
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.pick_prompts(window, cx);
@@ -309,7 +305,6 @@ fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> 
                     .child(
                         Button::new(ids::suggestion_use("agents"))
                             .ghost()
-                            .xsmall()
                             .label("Add")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.add_suggested_agents(project, cx);

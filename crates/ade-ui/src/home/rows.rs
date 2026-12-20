@@ -4,11 +4,12 @@ use ade_core::{AgentStatus, Project, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, Window, div};
 
 use crate::cockpit::Cockpit;
+use crate::fill;
 use crate::format::{age, counted};
 use crate::ids;
 use crate::marks::stack_icon;
@@ -28,8 +29,8 @@ pub(super) fn card(
     cx: &mut App,
 ) -> AnyElement {
     let id = session.id;
-    let muted = cx.theme().muted;
-    let (fill, track) = hover_fill(&ids::home_card(id), muted, window, cx);
+    let hover = fill::hover(cx);
+    let (shown, track) = hover_fill(&ids::home_card(id), hover, window, cx);
     let theme = cx.theme();
     let waiting = session.agent_status == AgentStatus::NeedsYou;
     let line = session
@@ -54,7 +55,7 @@ pub(super) fn card(
         .bg(theme.background)
         .when(waiting, |card| card.shadow(glow(theme.ring)))
         .cursor_pointer()
-        .child(div().absolute().inset_0().rounded(radius::LG).bg(fill))
+        .child(div().absolute().inset_0().rounded(radius::LG).bg(shown))
         .on_hover(track)
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
@@ -124,7 +125,6 @@ pub(super) fn card(
                         meta.child(
                             Button::new(ids::home_review(id))
                                 .primary()
-                                .small()
                                 .label("Review")
                                 .on_click(move |_, _, cx| {
                                     review.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
@@ -226,7 +226,6 @@ pub(super) fn project_row(
         .children(resumable.map(|last| {
             Button::new(ids::home_resume(last))
                 .ghost()
-                .small()
                 .label("Resume")
                 .on_click(move |_, window, cx| {
                     resume.update(cx, |cockpit, cx| {

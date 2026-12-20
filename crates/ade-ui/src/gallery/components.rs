@@ -1,0 +1,307 @@
+use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme, Disableable, Selectable, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
+
+use crate::fill;
+use crate::marks::{stack_icon, tool_icon};
+use crate::tokens::{Type, radius, size, space, width};
+use crate::widgets::{
+    agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label, status_chip,
+};
+
+const STACKS: [&str; 30] = [
+    "Flutter",
+    "Dart",
+    "Xcode",
+    "Swift",
+    "Android",
+    "Gradle",
+    "Expo",
+    "React Native",
+    "Next.js",
+    "Nuxt",
+    "SvelteKit",
+    "Angular",
+    "Astro",
+    "Vue",
+    "Svelte",
+    "Vite",
+    "React",
+    "NestJS",
+    "Express",
+    "Fastify",
+    "Hono",
+    "Koa",
+    "Node",
+    "Rust",
+    "Go",
+    "Python",
+    "Django",
+    "Ruby",
+    "PHP",
+    "Maven",
+];
+
+const STATUSES: [AgentStatus; 7] = [
+    AgentStatus::Idle,
+    AgentStatus::Working,
+    AgentStatus::NeedsYou,
+    AgentStatus::GateFailed,
+    AgentStatus::ReadyForReview,
+    AgentStatus::Done,
+    AgentStatus::Failed,
+];
+
+const TOOLS: [RowKind; 8] = [
+    RowKind::Read,
+    RowKind::Edit,
+    RowKind::Command,
+    RowKind::Search,
+    RowKind::Git,
+    RowKind::Subagent,
+    RowKind::Device,
+    RowKind::Tool,
+];
+
+fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
+    ElementId::Name(SharedString::from(format!("gallery-{part}-{name}")))
+}
+
+fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) -> Div {
+    v_flex().items_start().gap(space::S2).child(sample).child(
+        div()
+            .type_caption()
+            .text_color(cx.theme().muted_foreground)
+            .child(label.into()),
+    )
+}
+
+fn row(items: impl IntoIterator<Item = Div>) -> Div {
+    h_flex()
+        .flex_wrap()
+        .items_start()
+        .gap(space::S6)
+        .children(items)
+}
+
+pub fn buttons(cx: &App) -> AnyElement {
+    let id = |name: &str| gallery_id("button", name);
+    let primary = lit_primary(Button::new(id("lit")).label("Start").primary(), true, cx);
+    v_flex()
+        .gap(space::S6)
+        .child(row([
+            labelled("primary · lit", primary, cx),
+            labelled(
+                "primary",
+                Button::new(id("primary")).label("Create").primary(),
+                cx,
+            ),
+            labelled(
+                "default",
+                Button::new(id("default")).label("Add project"),
+                cx,
+            ),
+            labelled(
+                "outline",
+                Button::new(id("outline")).label("Open…").outline(),
+                cx,
+            ),
+            labelled(
+                "ghost",
+                Button::new(id("ghost")).label("Cancel").ghost(),
+                cx,
+            ),
+            labelled(
+                "danger",
+                Button::new(id("danger")).label("Delete").danger(),
+                cx,
+            ),
+        ]))
+        .child(row([
+            labelled(
+                "icon",
+                Button::new(id("icon"))
+                    .icon(IconName::Settings)
+                    .ghost()
+                    .tooltip("Project settings"),
+                cx,
+            ),
+            labelled(
+                "selected",
+                Button::new(id("selected"))
+                    .label("Changes")
+                    .ghost()
+                    .selected(true),
+                cx,
+            ),
+            labelled(
+                "disabled",
+                Button::new(id("disabled"))
+                    .label("Create")
+                    .primary()
+                    .disabled(true),
+                cx,
+            ),
+            labelled(
+                "loading",
+                Button::new(id("loading"))
+                    .label("Saving")
+                    .outline()
+                    .loading(true),
+                cx,
+            ),
+        ]))
+        .into_any_element()
+}
+
+pub fn statuses(cx: &App) -> AnyElement {
+    let gates = [GateStatus::Running, GateStatus::Passed, GateStatus::Failed];
+    v_flex()
+        .gap(space::S4)
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap(space::S6)
+                .children(STATUSES.into_iter().map(|status| status_chip(status, cx))),
+        )
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap(space::S6)
+                .children(gates.into_iter().filter_map(|gate| gate_chip(gate, cx)))
+                .child(diff_stat(42, 7, true, cx))
+                .child(diff_stat(42, 7, false, cx)),
+        )
+        .into_any_element()
+}
+
+pub fn agents(cx: &App) -> AnyElement {
+    let mark = |name: &str, agent, status, lit| {
+        labelled(
+            name.to_owned(),
+            agent_mark(agent, status, lit, gallery_id("agent", name), cx),
+            cx,
+        )
+    };
+    row([
+        mark("idle", AgentKind::Claude, AgentStatus::Idle, false),
+        mark("idle · lit", AgentKind::Claude, AgentStatus::Done, true),
+        mark("working", AgentKind::Claude, AgentStatus::Working, true),
+        mark("needs you", AgentKind::Codex, AgentStatus::NeedsYou, true),
+        mark("shell", AgentKind::Shell, AgentStatus::Idle, false),
+        mark(
+            "shell · working",
+            AgentKind::Shell,
+            AgentStatus::Working,
+            true,
+        ),
+    ])
+    .into_any_element()
+}
+
+fn named_icon(name: impl Into<SharedString>, icon: IconName, cx: &App) -> Div {
+    h_flex()
+        .gap(space::S2)
+        .w(width::NAME)
+        .child(row_icon(icon).text_color(cx.theme().foreground))
+        .child(div().type_meta().child(name.into()))
+}
+
+pub fn stacks(cx: &App) -> AnyElement {
+    h_flex()
+        .flex_wrap()
+        .gap(space::S3)
+        .children(
+            STACKS
+                .into_iter()
+                .map(|stack| named_icon(stack, stack_icon(Some(stack)), cx)),
+        )
+        .child(named_icon("No stack", stack_icon(None), cx))
+        .into_any_element()
+}
+
+pub fn tools(cx: &App) -> AnyElement {
+    h_flex()
+        .flex_wrap()
+        .gap(space::S3)
+        .children(
+            TOOLS
+                .into_iter()
+                .map(|kind| named_icon(format!("{kind:?}"), tool_icon(kind), cx)),
+        )
+        .into_any_element()
+}
+
+pub fn text(cx: &App) -> AnyElement {
+    v_flex()
+        .gap(space::S3)
+        .child(section_label("Section label", cx))
+        .child(mono("cargo test --workspace", cx))
+        .into_any_element()
+}
+
+fn list_row(label: &'static str, icon: IconName, fill: Option<Hsla>, cx: &App) -> Div {
+    let theme = cx.theme();
+    h_flex()
+        .w(width::NAME)
+        .h(size::ROW)
+        .px(space::S2)
+        .gap(space::S2)
+        .rounded(radius::MD)
+        .when_some(fill, |row, fill| row.bg(fill))
+        .text_color(if fill.is_some() {
+            theme.foreground
+        } else {
+            theme.muted_foreground
+        })
+        .child(row_icon(icon))
+        .child(div().type_body().child(label))
+}
+
+pub fn rows(cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    h_flex()
+        .gap(space::S8)
+        .items_start()
+        .child(
+            v_flex()
+                .p(space::S2)
+                .gap(space::S0_5)
+                .rounded(radius::LG)
+                .bg(theme.sidebar)
+                .child(list_row("Rest", IconName::House, None, cx))
+                .child(list_row(
+                    "Hover",
+                    IconName::Search,
+                    Some(fill::hover(cx)),
+                    cx,
+                ))
+                .child(list_row(
+                    "Selected",
+                    IconName::Settings,
+                    Some(fill::selected(cx)),
+                    cx,
+                )),
+        )
+        .child(
+            v_flex()
+                .w(width::NOTE)
+                .items_center()
+                .gap(space::S3)
+                .py(space::S6)
+                .rounded(radius::LG)
+                .border_1()
+                .border_color(theme.border)
+                .text_color(theme.muted_foreground)
+                .child(div().type_body().child("No sessions yet."))
+                .child(
+                    Button::new(gallery_id("empty", "start"))
+                        .outline()
+                        .label("New session"),
+                ),
+        )
+        .into_any_element()
+}

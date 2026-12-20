@@ -1,7 +1,7 @@
 use ade_core::{PermissionMode, Project, ProjectId};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, div};
 
@@ -27,7 +27,6 @@ impl NewSessionForm {
         );
         Button::new(ids::NEW_SESSION_PROJECT)
             .outline()
-            .small()
             .label(label)
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, cx| {
@@ -69,7 +68,6 @@ impl NewSessionForm {
         let cockpit = self.cockpit.clone();
         Button::new(ids::NEW_SESSION_AGENT)
             .outline()
-            .small()
             .label(agent_name(current))
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, cx| {
@@ -98,7 +96,6 @@ impl NewSessionForm {
         let current = self.mode;
         Button::new(ids::NEW_SESSION_MODE)
             .outline()
-            .small()
             .label(current.label())
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| {

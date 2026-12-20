@@ -1,10 +1,9 @@
 use std::rc::Rc;
 
 use ade_core::{ProjectId, SessionId};
-use gpui_kit::assets::IconName;
 use gpui_kit::base::IndexPath;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
+use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{Action, App, Entity, SharedString, TestSupportExt, Window, div};
 
@@ -13,6 +12,7 @@ use crate::ids;
 use crate::marks::{agent_icon, stack_icon};
 use crate::shortcuts;
 use crate::theme::layout;
+use crate::tokens::radius;
 
 pub enum Target {
     Run(fn() -> Box<dyn Action>),
@@ -22,7 +22,7 @@ pub enum Target {
 
 pub struct Row {
     pub label: SharedString,
-    pub icon: IconName,
+    pub icon: Icon,
     pub keywords: Vec<SharedString>,
     pub target: Target,
 }
@@ -54,7 +54,7 @@ pub fn sections(cockpit: &Cockpit) -> Vec<Section> {
         .iter()
         .map(|project| Row {
             label: SharedString::from(format!("{} project", project.name)),
-            icon: stack_icon(project.stack.as_deref()),
+            icon: Icon::new(stack_icon(project.stack.as_deref())),
             keywords: vec!["run".into(), "checks".into(), "worktrees".into()],
             target: Target::Project(project.id),
         })
@@ -63,7 +63,7 @@ pub fn sections(cockpit: &Cockpit) -> Vec<Section> {
         .into_iter()
         .map(|command| Row {
             label: command.label.into(),
-            icon: command.icon,
+            icon: Icon::new(command.icon),
             keywords: command
                 .keywords
                 .iter()
@@ -115,6 +115,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
         });
         dialog
             .w(layout::PALETTE_WIDTH)
+            .rounded(radius::XL)
             .close_button(false)
             .p_0()
             .child(div().id(ids::PALETTE).child(list).test_support())
@@ -125,7 +126,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
 fn item(row: &Row) -> CommandItem {
     let item = CommandItem::new()
         .label(row.label.clone())
-        .icon(row.icon)
+        .icon(row.icon.clone())
         .keywords(row.keywords.iter().cloned());
     match &row.target {
         Target::Run(action) => item.action(action()),

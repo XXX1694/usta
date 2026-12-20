@@ -1,9 +1,10 @@
 use ade_core::AgentStatus;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::{App, Entity, Window};
+use gpui_kit::{App, Entity, Styled as _, Window};
 
 use crate::cockpit::Cockpit;
+use crate::tokens::radius;
 
 pub fn warning(working: usize, running: usize) -> Option<String> {
     let stopped = match running {
@@ -38,6 +39,7 @@ pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> 
     };
     window.open_alert_dialog(cx, move |alert, _, _| {
         alert
+            .rounded(radius::XL)
             .confirm()
             .title("Quit Usta?")
             .description(note.clone())

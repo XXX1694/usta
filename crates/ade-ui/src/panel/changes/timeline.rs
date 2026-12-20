@@ -1,5 +1,5 @@
 use ade_core::{SessionId, TaskSession};
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -34,7 +34,7 @@ pub(super) fn changes(
         .child(
             h_flex()
                 .flex_none()
-                .h(space::S10)
+                .h(size::SUBBAR)
                 .px(space::S3)
                 .gap(space::S3)
                 .child(diff_stat(added, removed, true, cx))
@@ -51,22 +51,21 @@ pub(super) fn changes(
         .child(
             h_flex()
                 .flex_none()
-                .h(space::S12)
+                .justify_end()
                 .px(space::S3)
+                .py(space::S2)
                 .gap(space::S2)
                 .border_t_1()
                 .border_color(theme.border)
-                .child(action(ids::CHANGES_COMMIT, "Commit"))
-                .child(action(ids::CHANGES_OPEN_PR, "Open PR"))
-                .child(div().flex_1())
-                .child(action(ids::CHANGES_MERGE_SLOT, "Merge slot")),
+                .child(action(ids::CHANGES_MERGE_SLOT, "Merge").outline())
+                .child(action(ids::CHANGES_OPEN_PR, "Open PR").outline())
+                .child(action(ids::CHANGES_COMMIT, "Commit").primary()),
         )
         .into_any_element()
 }
 
 fn action(id: &'static str, label: &'static str) -> Button {
     Button::new(id)
-        .small()
         .label(label)
         .disabled(true)
         .tooltip(GIT_HINT)

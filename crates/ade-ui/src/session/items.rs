@@ -13,6 +13,7 @@ use super::said::said;
 use super::{SessionView, cards};
 use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, has_detail, last_line};
+use crate::fill;
 use crate::ids;
 use crate::marks::tool_icon;
 use crate::motion::Reveal;
@@ -88,7 +89,7 @@ pub(super) fn head(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let hover = theme.muted;
+    let hover = fill::hover(cx);
     let coded = label.code.is_some();
     h_flex()
         .id(id)
@@ -174,6 +175,8 @@ fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
                 .px(space::S3)
                 .py(space::S2)
                 .rounded(radius::LG)
+                .border_1()
+                .border_color(theme.border)
                 .bg(theme.secondary)
                 .type_body()
                 .child(paragraphs(body_of(event))),

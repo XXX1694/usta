@@ -18,7 +18,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit};
 use crate::ids;
-use crate::theme::layout;
+use crate::page;
 use crate::tokens::{Type, space};
 use crate::widgets::{mono, quiet};
 
@@ -118,7 +118,7 @@ fn input(id: impl Into<ElementId>, state: &Entity<InputState>) -> impl IntoEleme
     div()
         .id(id)
         .w_full()
-        .child(Input::new(state).small())
+        .child(Input::new(state))
         .test_support()
 }
 
@@ -131,7 +131,7 @@ fn command_input(
         .id(id)
         .w_full()
         .font_family(cx.theme().mono_font_family.clone())
-        .child(Input::new(state).small())
+        .child(Input::new(state))
         .test_support()
 }
 
@@ -172,28 +172,12 @@ impl Render for ProjectView {
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, cx),
             ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, cx),
         };
-        let column = v_flex()
-            .w_full()
-            .max_w(layout::CONTENT_WIDTH)
-            .mx_auto()
-            .px(space::S6)
-            .py(space::S5)
-            .gap(space::S5)
-            .child(
-                v_flex()
-                    .gap(space::S1)
-                    .child(
-                        div()
-                            .type_title()
-                            .font_medium()
-                            .child(SharedString::from(project.name.clone())),
-                    )
-                    .child(
-                        mono(project.root.display().to_string(), cx)
-                            .truncate()
-                            .text_color(theme.muted_foreground),
-                    ),
-            )
+        let path = mono(project.root.display().to_string(), cx)
+            .truncate()
+            .text_color(theme.muted_foreground)
+            .into_any_element();
+        let column = page::column()
+            .child(page::title(project.name.clone(), Some(path)))
             .child(
                 h_flex().child(
                     TabBar::new(ids::PROJECT_TABS)

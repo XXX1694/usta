@@ -5,11 +5,12 @@ use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, Window, div};
 
 use crate::ids;
+use crate::page;
 use crate::prefs;
 use crate::shortcuts;
 use crate::theme::layout;
@@ -79,7 +80,6 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
             row.child(
                 Button::new(ids::SETTINGS_MOTION_SYSTEM)
                     .ghost()
-                    .xsmall()
                     .label(FOLLOW_SYSTEM)
                     .on_click(|_, _, cx| prefs::change(cx, |prefs| prefs.reduce_motion = None)),
             )
@@ -101,7 +101,6 @@ fn motion_hint(chosen: Option<bool>) -> &'static str {
 fn mode_choice(current: PermissionMode) -> impl IntoElement {
     Button::new(ids::SETTINGS_MODE)
         .outline()
-        .small()
         .label(current.label())
         .dropdown_caret(true)
         .dropdown_menu(move |menu, _, _| {
@@ -129,7 +128,6 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
             == wanted;
         Button::new(id)
             .ghost()
-            .xsmall()
             .icon(inline_icon(icon))
             .disabled(!allowed)
             .on_click(move |_, _, cx| {
@@ -183,15 +181,9 @@ fn shortcut_rows(window: &Window, cx: &App) -> Vec<Div> {
 pub fn settings(window: &Window, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let chosen = prefs::current(cx);
-    let column = v_flex()
+    let column = page::column()
         .id(ids::SETTINGS)
-        .w_full()
-        .max_w(layout::CONTENT_WIDTH)
-        .mx_auto()
-        .px(space::S6)
-        .py(space::S5)
-        .gap(space::S6)
-        .child(div().type_title().font_medium().child("Settings"))
+        .child(page::title("Settings", None))
         .when_some(prefs::problem(cx), |column, problem| {
             column.child(
                 div()

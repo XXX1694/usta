@@ -20,6 +20,7 @@ pub(super) use self::shelf::{Shelf, Shown};
 use super::Panel;
 use crate::cockpit::GitAction;
 use crate::ids;
+use crate::tokens::radius;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -237,6 +238,7 @@ impl Panel {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (cockpit, file) = (cockpit.clone(), file.clone());
             alert
+                .rounded(radius::XL)
                 .confirm()
                 .title(title.clone())
                 .description(
@@ -265,6 +267,7 @@ impl Panel {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let cockpit = cockpit.clone();
             alert
+                .rounded(radius::XL)
                 .confirm()
                 .title(title.clone())
                 .description(
@@ -292,6 +295,7 @@ impl Panel {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let cockpit = cockpit.clone();
             alert
+                .rounded(radius::XL)
                 .confirm()
                 .title(title.clone())
                 .description(

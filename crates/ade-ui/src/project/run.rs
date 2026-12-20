@@ -2,7 +2,7 @@ use ade_core::ProjectId;
 use ade_project::Run;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, Window, div};
 
@@ -122,7 +122,6 @@ fn waiting(project: ProjectId, run: &Run, cx: &Context<ProjectView>) -> AnyEleme
                 .child(
                     Button::new(ids::RUN_APPROVE)
                         .primary()
-                        .small()
                         .label("Approve")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.approve_run(project, cx);
@@ -159,7 +158,6 @@ fn suggested(
             .child(
                 Button::new(ids::suggestion_use(key))
                     .ghost()
-                    .xsmall()
                     .label("Use")
                     .on_click(cx.listener(move |_, _, window, cx| {
                         let text = text.clone();
@@ -221,7 +219,6 @@ pub(super) fn run_tab(
             h_flex().gap(space::S3).child(
                 Button::new(ids::RUN_SAVE)
                     .primary()
-                    .small()
                     .label("Save")
                     .disabled(unchanged)
                     .on_click(cx.listener(move |this, _, _, cx| this.save_run(project, cx))),

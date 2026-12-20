@@ -1,5 +1,10 @@
 use ade_core::{AgentKind, RowKind};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+
+use crate::embers;
+
+pub const SHELL_ICON: IconName = IconName::SquareTerminal;
 
 const APPLE: [&str; 3] = ["Xcode", "Swift", "SwiftUI"];
 const MOBILE: [&str; 5] = ["Flutter", "Dart", "Android", "Expo", "React Native"];
@@ -28,10 +33,10 @@ pub fn tool_icon(kind: RowKind) -> IconName {
     }
 }
 
-pub fn agent_icon(agent: AgentKind) -> IconName {
+pub fn agent_icon(agent: AgentKind) -> Icon {
     match agent {
-        AgentKind::Claude | AgentKind::Codex => IconName::Sparkle,
-        AgentKind::Shell => IconName::SquareTerminal,
+        AgentKind::Claude | AgentKind::Codex => embers::resting_icon(),
+        AgentKind::Shell => Icon::new(SHELL_ICON),
     }
 }
 
@@ -88,6 +93,5 @@ mod tests {
             .map(|kind| format!("{:?}", tool_icon(*kind)))
             .collect();
         assert_eq!(glyphs.len(), kinds.len());
-        assert_eq!(agent_icon(AgentKind::Claude), IconName::Sparkle);
     }
 }

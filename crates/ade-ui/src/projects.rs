@@ -4,9 +4,10 @@ use ade_core::ProjectId;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
+use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Styled as _, Task, Window};
 
 use crate::cockpit::Cockpit;
+use crate::tokens::radius;
 
 const REMOVE_NOTE: &str =
     "Its sessions and their history leave Usta. The files on disk stay as they are.";
@@ -95,6 +96,7 @@ pub fn confirm_removal(
     window.open_alert_dialog(cx, move |alert, _, _| {
         let cockpit = cockpit.clone();
         alert
+            .rounded(radius::XL)
             .confirm()
             .title(format!("Remove {name} from Usta?"))
             .description(note.clone())

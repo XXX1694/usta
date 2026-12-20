@@ -5,6 +5,7 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
 - Live state, decisions, blockers: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction, update it after every milestone
+- Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
 - Verified dependency versions: `docs/DEPENDENCIES.md`
 - Cached GPUI Kit guides: `.ade/docs/`
 

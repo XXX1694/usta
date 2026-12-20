@@ -8,7 +8,8 @@ use gpui_kit::{
 };
 
 use crate::embers::{self, embers};
-use crate::marks::agent_icon;
+use crate::fill;
+use crate::marks::SHELL_ICON;
 use crate::motion::ticker;
 use crate::status::{Tone, gate_word, status_label};
 use crate::tokens::{Type, glow, halo, motion, size, space};
@@ -36,7 +37,7 @@ pub fn agent_mark(
 ) -> AnyElement {
     let working = status == AgentStatus::Working;
     if agent == AgentKind::Shell {
-        return glyph(agent_icon(agent), size::ICON, lit || working, cx).into_any_element();
+        return glyph(SHELL_ICON, size::ICON, lit || working, cx).into_any_element();
     }
     let id = id.into();
     let seed = embers::seed(&id);
@@ -174,12 +175,10 @@ pub fn glyph(icon: IconName, size: Pixels, lit: bool, cx: &App) -> Svg {
         .group_hover(ROW_GROUP, move |style| style.text_color(bright))
 }
 
-const WAITING_RING: f32 = 0.6;
-
 pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
     let theme = cx.theme();
     if waiting {
-        theme.ring.opacity(WAITING_RING)
+        fill::ring(cx)
     } else {
         theme.border
     }

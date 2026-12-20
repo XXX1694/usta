@@ -149,6 +149,8 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .py(space::S2)
         .rounded(radius::LG)
         .overflow_hidden()
+        .border_1()
+        .border_color(theme.border)
         .bg(theme.muted)
         .font_family(theme.mono_font_family.clone())
         .type_code()

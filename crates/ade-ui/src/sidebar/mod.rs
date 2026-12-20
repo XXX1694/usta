@@ -9,20 +9,25 @@ use gpui_kit::Div;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, SharedString, Stateful, Subscription, TestSupportExt, Window,
-    div,
+    AnyElement, App, Context, ElementId, Entity, SharedString, Stateful, Subscription,
+    TestSupportExt, Window, div,
 };
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
+use crate::embers::embers;
 use crate::format::age;
 use crate::marks::stack_icon;
 use crate::motion::{Reveal, Toggles, hover_fill};
+use crate::status::gate_word;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon};
-use crate::{ids, new_session, projects};
+use crate::widgets::{
+    ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon, row_icon,
+};
+use crate::{fill, ids, new_session, projects};
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
@@ -94,17 +99,21 @@ impl Sidebar {
         } else {
             IconName::ChevronDown
         };
-        let mark = match key {
-            GroupKey::Pinned => IconName::Pin,
-            GroupKey::Working => IconName::Sparkles,
-            GroupKey::Project(project) => stack_icon(
+        let icon = match key {
+            GroupKey::Pinned => Some(IconName::Pin),
+            GroupKey::Working => None,
+            GroupKey::Project(project) => Some(stack_icon(
                 self.cockpit
                     .read(cx)
                     .state()
                     .project(project)
                     .and_then(|project| project.stack.as_deref()),
-            ),
-            GroupKey::Other => IconName::Folder,
+            )),
+            GroupKey::Other => Some(IconName::Folder),
+        };
+        let mark = match icon {
+            Some(icon) => glyph(icon, size::ICON_SM, false, cx).into_any_element(),
+            None => embers(size::ICON_SM, cx.theme().muted_foreground, None, 0).into_any_element(),
         };
         let title = h_flex()
             .id(ids::sidebar_group(key))
@@ -115,7 +124,7 @@ impl Sidebar {
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)))
             .group(ROW_GROUP)
-            .child(glyph(mark, size::ICON_SM, false, cx))
+            .child(mark)
             .child(
                 div()
                     .min_w_0()
@@ -150,8 +159,9 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = session.id;
-        let active = cx.theme().sidebar_accent;
-        let (fill, track) = hover_fill(&ids::sidebar_session(id), active, window, cx);
+        let active = fill::selected(cx);
+        let hover = fill::hover(cx);
+        let (shown, track) = hover_fill(&ids::sidebar_session(id), hover, window, cx);
         let theme = cx.theme();
         let cockpit = self.cockpit.clone();
         let leading = agent_mark(
@@ -169,7 +179,7 @@ impl Sidebar {
             .gap(space::S2)
             .rounded(radius::MD)
             .cursor_pointer()
-            .bg(if selected { active } else { fill })
+            .bg(if selected { active } else { shown })
             .on_hover(track)
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx))
@@ -183,14 +193,15 @@ impl Sidebar {
                     .child(SharedString::from(session.title.clone())),
             )
             .when(session.agent_status == AgentStatus::NeedsYou, |row| {
-                row.child(dot(theme.warning))
+                row.child(said_dot(
+                    ids::sidebar_waiting(id),
+                    dot(theme.warning),
+                    "Needs you",
+                ))
             })
             .children(gate_dot(session.gate_status, cx).map(|dot| {
-                div()
-                    .id(ids::sidebar_checks(id))
-                    .flex_none()
-                    .child(dot)
-                    .test_support()
+                let word = format!("Checks {}", gate_word(session.gate_status));
+                said_dot(ids::sidebar_checks(id), dot, word)
             }))
             .child(if session.diff.files > 0 {
                 diff_stat(session.diff.added, session.diff.removed, false, cx)
@@ -254,7 +265,8 @@ impl Render for Sidebar {
         let home = self.cockpit.clone();
         let launcher = self.cockpit.clone();
         let adder = self.cockpit.clone();
-        let active = theme.sidebar_accent;
+        let active = fill::selected(cx);
+        let hover = fill::hover(cx);
         rows.push(
             Self::nav_row(
                 ids::SIDEBAR_ADD_PROJECT,
@@ -266,7 +278,7 @@ impl Render for Sidebar {
             .mt(space::S3)
             .text_color(theme.muted_foreground)
             .cursor_pointer()
-            .hover(move |style| style.bg(active))
+            .hover(move |style| style.bg(hover))
             .on_click(move |_, window, cx| {
                 projects::pick(&adder, window, cx, |_, _, _| {});
             })
@@ -286,7 +298,7 @@ impl Render for Sidebar {
             .text_color(theme.muted_foreground)
             .cursor_pointer()
             .when(in_settings, |row| row.bg(active))
-            .hover(move |style| style.bg(active))
+            .hover(move |style| style.bg(hover))
             .on_click(move |_, _, cx| {
                 opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
             })
@@ -307,7 +319,7 @@ impl Render for Sidebar {
                         Self::nav_row(ids::SIDEBAR_HOME, IconName::House, "Home", at_home, cx)
                             .cursor_pointer()
                             .when(at_home, |row| row.bg(active))
-                            .hover(move |style| style.bg(active))
+                            .hover(move |style| style.bg(hover))
                             .on_click(move |_, _, cx| {
                                 home.update(cx, |cockpit, cx| cockpit.show_home(cx));
                             })
@@ -322,8 +334,10 @@ impl Render for Sidebar {
                                     .appearance(false)
                                     .cleanable(true)
                                     .prefix(
-                                        inline_icon(IconName::Search)
-                                            .text_color(theme.muted_foreground),
+                                        div().pr(space::S1).child(
+                                            row_icon(IconName::Search)
+                                                .text_color(theme.muted_foreground),
+                                        ),
                                     ),
                             )
                             .test_support(),
@@ -337,7 +351,7 @@ impl Render for Sidebar {
                             cx,
                         )
                         .cursor_pointer()
-                        .hover(move |style| style.bg(active))
+                        .hover(move |style| style.bg(hover))
                         .on_click(move |_, window, cx| {
                             new_session::open(&launcher, None, window, cx);
                         })
@@ -356,4 +370,14 @@ impl Render for Sidebar {
                 ),
             )
     }
+}
+
+fn said_dot(id: ElementId, dot: Div, word: impl Into<SharedString>) -> impl IntoElement {
+    let word = word.into();
+    div()
+        .id(id)
+        .flex_none()
+        .child(dot)
+        .tooltip(move |window, cx| Tooltip::new(word.clone()).build(window, cx))
+        .test_support()
 }

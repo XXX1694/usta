@@ -2,7 +2,7 @@ use ade_core::ProjectId;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
@@ -11,7 +11,7 @@ use super::limits::choice;
 use crate::cockpit::{ProjectSetup, SlotRow};
 use crate::format::{counted, disk};
 use crate::ids;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::mono;
 
 const INTRO: &str = "A session can run in its own copy of the repository, on its own branch. \
@@ -100,7 +100,6 @@ fn slot_row(
             line.child(
                 Button::new(ids::worktree_merge(index))
                     .ghost()
-                    .xsmall()
                     .label("Merge")
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.confirm_slot_merge(project, index, question.clone(), window, cx);
@@ -199,7 +198,6 @@ pub(super) fn worktrees_tab(
                 .child(
                     Button::new(ids::WORKTREES_TIDY)
                         .outline()
-                        .small()
                         .label("Remove unused")
                         .tooltip("Deletes free worktrees that are clean and merged")
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -210,7 +208,6 @@ pub(super) fn worktrees_tab(
                 .child(
                     Button::new(ids::WORKTREES_REFRESH)
                         .ghost()
-                        .small()
                         .icon(IconName::RotateCcw)
                         .tooltip("Read the worktrees again")
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -243,6 +240,7 @@ impl ProjectView {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let cockpit = cockpit.clone();
             alert
+                .rounded(radius::XL)
                 .confirm()
                 .title(question.clone())
                 .description(MERGE_NOTE)

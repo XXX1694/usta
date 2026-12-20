@@ -1,7 +1,7 @@
 use ade_bridge::Health;
 use ade_core::{AgentKind, TaskSession};
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
@@ -91,8 +91,7 @@ pub(super) fn silent_bar(
             .child(
                 Button::new(ids::SESSION_SILENT_TERMINAL)
                     .ghost()
-                    .small()
-                    .label("Open terminal")
+                    .label("Open the terminal")
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
                     }),
@@ -122,7 +121,6 @@ pub(super) fn resume_bar(
             .child(
                 Button::new(ids::SESSION_RESUME)
                     .ghost()
-                    .small()
                     .label("Resume")
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| {
@@ -155,8 +153,7 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
                 Action::Resume => (ids::SESSION_RESUME, "Resume"),
             };
             Button::new(button)
-                .ghost()
-                .small()
+                .outline()
                 .label(label)
                 .on_click(move |_, window, cx| {
                     cockpit.update(cx, |cockpit, cx| match action {

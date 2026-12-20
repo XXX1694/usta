@@ -2,7 +2,6 @@ use ade_bridge::Health;
 use ade_core::ProjectId;
 use gpui_kit::Context;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
@@ -22,7 +21,6 @@ impl Sidebar {
         let health = self.cockpit.read(cx).hook_health(project);
         Button::new(ids::project_menu(project))
             .ghost()
-            .xsmall()
             .icon(IconName::Ellipsis)
             .dropdown_menu(move |menu, _, _| {
                 let (start, up, down, remove, hooks, settings) = (
@@ -72,11 +70,11 @@ impl Sidebar {
                         }),
                 )
                 .separator()
-                .item(
-                    PopupMenuItem::new("Remove from Usta…").on_click(move |_, window, cx| {
+                .item(PopupMenuItem::new("Remove from Usta…").danger().on_click(
+                    move |_, window, cx| {
                         projects::confirm_removal(&remove, project, window, cx);
-                    }),
-                )
+                    },
+                ))
             })
     }
 }

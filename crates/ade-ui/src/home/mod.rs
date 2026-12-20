@@ -6,17 +6,16 @@ use ade_core::{Project, TaskSession, time};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Entity, TestSupportExt, Window, div};
 
 use self::rows::{card, project_row};
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
 use crate::format::counted;
-use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::space;
 use crate::widgets::{lit_primary, section_label};
-use crate::{ids, new_session, projects};
+use crate::{ids, new_session, page, projects};
 
 pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
     let now = time::now();
@@ -62,14 +61,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .iter()
         .map(|(project, last)| project_row(cockpit, project, last.as_ref(), now, cx))
         .collect();
-    let body = v_flex()
-        .w_full()
-        .max_w(layout::INBOX_WIDTH)
-        .mx_auto()
-        .px(space::S8)
-        .pt(space::S8)
-        .pb(space::S12)
-        .gap(space::S6)
+    let body = page::column()
         .child(header(cockpit, summary, pending_only, cx))
         .child(if groups.is_empty() {
             empty(cockpit, pending_only, cx).into_any_element()
@@ -112,18 +104,7 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
         .items_end()
         .justify_between()
         .gap(space::S4)
-        .child(
-            v_flex()
-                .min_w_0()
-                .gap(space::S1)
-                .child(div().type_heading().font_semibold().child("Home"))
-                .child(
-                    div()
-                        .type_meta()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(SharedString::from(summary)),
-                ),
-        )
+        .child(page::title("Home", Some(page::subtitle(summary, cx))))
         .child(
             h_flex()
                 .flex_none()
@@ -142,7 +123,6 @@ fn header(cockpit: &Entity<Cockpit>, summary: String, pending_only: bool, cx: &A
                 .child(lit_primary(
                     Button::new(ids::HOME_NEW_SESSION)
                         .primary()
-                        .small()
                         .label("New session")
                         .on_click(move |_, window, cx| {
                             new_session::open(&launcher, None, window, cx);
@@ -170,22 +150,19 @@ fn empty(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Div {
         .child(sentence)
         .child(if pending_only {
             Button::new(ids::HOME_SHOW_ALL)
-                .ghost()
-                .small()
+                .outline()
                 .label("Show all sessions")
                 .on_click(move |_, _, cx| {
                     show_all.update(cx, |cockpit, cx| cockpit.set_pending_only(false, cx));
                 })
         } else if has_projects {
             Button::new(ids::HOME_START)
-                .ghost()
-                .small()
+                .outline()
                 .label("New session")
                 .on_click(move |_, window, cx| new_session::open(&start, None, window, cx))
         } else {
             Button::new(ids::HOME_START)
-                .ghost()
-                .small()
+                .outline()
                 .label("Add project")
                 .on_click(move |_, window, cx| {
                     projects::pick(&start, window, cx, |_, _, _| {});

@@ -3,7 +3,7 @@ use ade_project::Gates;
 use gpui_kit::Context;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 
 use super::ProjectView;
@@ -32,7 +32,6 @@ pub(super) fn choice<T: Copy + PartialEq + 'static>(
     let view = cx.weak_entity();
     Button::new(id)
         .outline()
-        .small()
         .label(label)
         .dropdown_caret(true)
         .dropdown_menu(move |menu, _, _| {

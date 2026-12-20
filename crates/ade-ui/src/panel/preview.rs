@@ -30,7 +30,7 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
     let theme = cx.theme();
     let state = panel.cockpit.read(cx).run_state(session, cx);
     let target = panel.cockpit.clone();
-    let button = Button::new(ids::PREVIEW_RUN).outline().small();
+    let button = Button::new(ids::PREVIEW_RUN).outline();
     let (command, button) = match &state {
         RunState::NoCommand => (
             None,
@@ -75,7 +75,6 @@ fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyEle
         .children(setup.map(|setup| {
             Button::new(ids::PREVIEW_SETUP)
                 .ghost()
-                .small()
                 .label("Setup")
                 .tooltip(format!("Run the setup command: {setup}"))
                 .on_click(move |_, window, cx| {
@@ -121,7 +120,6 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyElement {
         .child(
             Button::new(ids::PREVIEW_OPEN)
                 .outline()
-                .small()
                 .label("Open in the browser")
                 .on_click(move |_, _, cx| cx.open_url(&opened)),
         )
@@ -167,7 +165,7 @@ pub(super) fn preview(
         .child(
             h_flex()
                 .flex_none()
-                .h(space::S10)
+                .h(size::SUBBAR)
                 .px(space::S3)
                 .gap(space::S3)
                 .child(

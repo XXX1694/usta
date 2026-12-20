@@ -1,7 +1,7 @@
 use ade_core::{Project, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, TestSupportExt, div};
 
@@ -80,7 +80,6 @@ impl SessionView {
                     .child(
                         Button::new(ids::SESSION_PIN)
                             .ghost()
-                            .small()
                             .icon(if pinned {
                                 IconName::PinOff
                             } else {
@@ -94,7 +93,6 @@ impl SessionView {
                     .child(
                         Button::new(ids::SESSION_PANEL_TOGGLE)
                             .ghost()
-                            .small()
                             .icon(if collapsed {
                                 IconName::PanelRightOpen
                             } else {

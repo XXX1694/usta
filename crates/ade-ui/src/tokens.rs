@@ -25,6 +25,7 @@ pub mod size {
     pub const ROW: Pixels = px(28.);
     pub const ROW_LG: Pixels = px(32.);
     pub const ROW_XL: Pixels = px(36.);
+    pub const SUBBAR: Pixels = px(40.);
     pub const BAR: Pixels = px(44.);
     pub const NUMBER: Pixels = px(40.);
     pub const STRIPE: Pixels = px(2.);
@@ -98,7 +99,7 @@ pub fn ease_out(t: f32) -> f32 {
 }
 
 const GLOW_ALPHA: f32 = 0.32;
-const RING_ALPHA: f32 = 0.55;
+pub const RING_ALPHA: f32 = 0.55;
 const GLOW_BLUR: Pixels = px(14.);
 const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);

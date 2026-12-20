@@ -94,7 +94,6 @@ pub(super) fn file_section(
                 .child(
                     Button::new(ids::staged(&file.path))
                         .ghost()
-                        .xsmall()
                         .icon(if was_staged {
                             IconName::Minus
                         } else {
@@ -127,7 +126,6 @@ pub(super) fn file_section(
                 .child(
                     Button::new(ids::discard(&file.path))
                         .ghost()
-                        .xsmall()
                         .icon(IconName::Undo2)
                         .tooltip("Discard the changes in this file")
                         .disabled(busy)
@@ -237,7 +235,6 @@ fn hunk_header(
                 .child(
                     Button::new(ids::hunk_revert(&file.path, hunk.old_start))
                         .ghost()
-                        .xsmall()
                         .label("Revert")
                         .tooltip(if whole_file {
                             "Discard this file"

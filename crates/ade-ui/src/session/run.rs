@@ -1,6 +1,5 @@
 use ade_core::SessionId;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::{App, Entity};
 
@@ -10,7 +9,7 @@ use crate::ids;
 pub(crate) fn run_button(cockpit: &Entity<Cockpit>, session: SessionId, cx: &App) -> Button {
     let state = cockpit.read(cx).run_state(session, cx);
     let target = cockpit.clone();
-    let button = Button::new(ids::SESSION_RUN).ghost().small();
+    let button = Button::new(ids::SESSION_RUN).ghost();
     match state {
         RunState::NoCommand => button
             .icon(IconName::Play)

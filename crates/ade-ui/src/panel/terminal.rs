@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, d
 
 use super::Panel;
 use crate::cockpit::Cockpit;
+use crate::fill;
 use crate::ids;
 use crate::terminals::{Preset, TerminalTab, Terminals};
 use crate::tokens::{Type, radius, size, space};
@@ -74,7 +75,6 @@ fn strip(
         .child(
             Button::new(ids::TERMINAL_MAXIMIZE)
                 .ghost()
-                .xsmall()
                 .icon(if maximized {
                     IconName::Minimize2
                 } else {
@@ -105,7 +105,7 @@ fn chip(
     let ended = tab.view.read(cx).has_ended();
     let select = terminals.clone();
     let close = terminals.clone();
-    let hover = theme.secondary_active;
+    let (hover, chosen) = (fill::hover(cx), fill::selected(cx));
     h_flex()
         .id(ids::terminal_tab(id.value()))
         .flex_none()
@@ -121,7 +121,7 @@ fn chip(
         } else {
             theme.muted_foreground
         })
-        .when(active, |chip| chip.bg(hover))
+        .when(active, |chip| chip.bg(chosen))
         .hover(move |style| style.bg(hover))
         .on_click(move |_, window, cx| {
             select.update(cx, |terminals, cx| {
@@ -161,7 +161,6 @@ fn new_tab(terminals: &Entity<Terminals>, session: &Arc<TaskSession>) -> impl In
     let session = Arc::clone(session);
     Button::new(ids::TERMINAL_NEW)
         .ghost()
-        .xsmall()
         .icon(IconName::Plus)
         .tooltip("New terminal tab")
         .dropdown_menu(move |menu, _, _| {
@@ -198,8 +197,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
         .child(NO_TERMINAL)
         .child(
             Button::new(ids::TERMINAL_OPEN_SHELL)
-                .ghost()
-                .small()
+                .outline()
                 .label("Open a shell")
                 .on_click(move |_, window, cx| {
                     terminals.update(cx, |terminals, cx| {
@@ -255,7 +253,6 @@ fn ended(
             .child(
                 Button::new(ids::TERMINAL_RESTART)
                     .ghost()
-                    .small()
                     .label("Start again")
                     .on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {

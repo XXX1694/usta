@@ -28,7 +28,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
     config.font_size = Some(UI_FONT_SIZE);
     config.mono_font_size = Some(MONO_FONT_SIZE);
     config.radius = Some(6);
-    config.radius_lg = Some(10);
+    config.radius_lg = Some(8);
     config.shadow = Some(false);
     if bundled_fonts {
         config.font_family = Some(UI_FONT.into());
@@ -120,6 +120,7 @@ pub mod layout {
     pub const LIST_OVERDRAW: Pixels = px(640.);
     pub const CONTENT_WIDTH: Rems = rems(52.);
     pub const INBOX_WIDTH: Rems = rems(56.);
+    pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const BUBBLE_SHARE: f32 = 0.82;
     pub const DETAIL_LINES: usize = 28;
     pub const DIFF_LINES: usize = 60;

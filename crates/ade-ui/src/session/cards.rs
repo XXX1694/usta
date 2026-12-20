@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ade_core::{PermissionDecision, QuestionAnswer, RowLabel, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div};
 
@@ -11,6 +11,7 @@ use super::SessionView;
 use super::items::head;
 use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
+use crate::fill;
 use crate::ids;
 use crate::status::agent_name;
 use crate::syntax::Lang;
@@ -125,7 +126,6 @@ pub(super) fn permission(
                 .child(lit_primary(
                     Button::new(ids::permission_action(id, "allow"))
                         .primary()
-                        .small()
                         .label("Allow")
                         .disabled(sent)
                         .on_click(decide(PermissionDecision::AllowOnce)),
@@ -135,7 +135,6 @@ pub(super) fn permission(
                 .child(
                     Button::new(ids::permission_action(id, "always"))
                         .outline()
-                        .small()
                         .label("Allow always")
                         .disabled(sent)
                         .on_click(decide(PermissionDecision::AllowAlways)),
@@ -143,7 +142,6 @@ pub(super) fn permission(
                 .child(
                     Button::new(ids::permission_action(id, "deny"))
                         .ghost()
-                        .small()
                         .label("Deny")
                         .disabled(sent)
                         .on_click(decide(PermissionDecision::Deny)),
@@ -194,7 +192,7 @@ pub(super) fn question(
     let session_id = event.session_id;
     let choice = view.choice(id);
     let sent = view.has_replied(id);
-    let active = theme.accent;
+    let (active, hover) = (fill::selected(cx), fill::hover(cx));
     let in_terminal = view
         .cockpit
         .read(cx)
@@ -271,7 +269,7 @@ pub(super) fn question(
                         .rounded(radius::MD)
                         .cursor_pointer()
                         .when(selected, |row| row.bg(active))
-                        .hover(move |style| style.bg(active))
+                        .hover(move |style| style.bg(hover))
                         .on_click(cx.listener(move |this, _, _, cx| this.choose(id, index, cx)))
                         .child(mono((index + 1).to_string(), cx).flex_none().text_color(
                             if selected {
@@ -291,7 +289,6 @@ pub(super) fn question(
                 .child(
                     Button::new(ids::question_action(id, "skip"))
                         .ghost()
-                        .small()
                         .label(if in_terminal {
                             "Answer in terminal"
                         } else {
@@ -301,16 +298,15 @@ pub(super) fn question(
                         .on_click(skip),
                 )
                 .when(!options.is_empty(), |row| {
-                    row.child(
-                        Button::new(ids::question_action(id, "continue"))
-                            .primary()
-                            .small()
-                            .label("Continue")
-                            .disabled(sent || choice.is_none())
-                            .on_click(answer_with(QuestionAnswer::Chosen {
-                                index: choice.unwrap_or_default(),
-                            })),
-                    )
+                    let ready = !sent && choice.is_some();
+                    let continuing = Button::new(ids::question_action(id, "continue"))
+                        .primary()
+                        .label("Continue")
+                        .disabled(!ready)
+                        .on_click(answer_with(QuestionAnswer::Chosen {
+                            index: choice.unwrap_or_default(),
+                        }));
+                    row.child(lit_primary(continuing, ready, cx))
                 }),
         )
         .test_support()

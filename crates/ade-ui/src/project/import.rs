@@ -5,7 +5,7 @@ use ade_project::{Document, Draft, KitKind, plain_name};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, PathPromptOptions, SharedString, TestSupportExt, Window, div};
 
@@ -181,7 +181,7 @@ fn draft_row(row: &DraftRow, cx: &Context<ProjectView>) -> impl IntoElement {
                         .id(ids::import_name(&source))
                         .flex_none()
                         .w(width::NAME)
-                        .child(Input::new(&row.name).small())
+                        .child(Input::new(&row.name))
                         .test_support(),
                 )
                 .child(
@@ -223,7 +223,6 @@ pub(super) fn import(
                 .child(
                     Button::new(ids::IMPORT_SAVE)
                         .primary()
-                        .small()
                         .label(SharedString::from(format!(
                             "Import {}",
                             counted(chosen, "skill")
@@ -236,7 +235,6 @@ pub(super) fn import(
                 .child(
                     Button::new(ids::IMPORT_CANCEL)
                         .ghost()
-                        .small()
                         .label("Cancel")
                         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx))),
                 ),

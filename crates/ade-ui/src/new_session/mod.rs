@@ -16,7 +16,7 @@ use crate::ids;
 use crate::prefs;
 use crate::terminals::agent_program;
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, radius, space};
 use crate::widgets::mono;
 
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
@@ -51,6 +51,7 @@ pub fn open(
         dialog
             .title("New session")
             .w(layout::DIALOG_WIDTH)
+            .rounded(radius::XL)
             .child(form.clone())
     });
 }
@@ -306,7 +307,7 @@ impl Render for NewSessionForm {
                         .id(ids::NEW_SESSION_BRANCH)
                         .flex_1()
                         .font_family(theme.mono_font_family.clone())
-                        .child(Input::new(&self.branch).small())
+                        .child(Input::new(&self.branch))
                         .test_support(),
                     cx,
                 ))
@@ -363,7 +364,6 @@ impl Render for NewSessionForm {
                     .child(
                         Button::new(ids::NEW_SESSION_CANCEL)
                             .ghost()
-                            .small()
                             .label("Cancel")
                             .disabled(self.waiting)
                             .on_click(|_, window, cx| window.close_dialog(cx)),
@@ -371,7 +371,6 @@ impl Render for NewSessionForm {
                     .child(
                         Button::new(ids::NEW_SESSION_START)
                             .primary()
-                            .small()
                             .label(if self.waiting {
                                 "Preparing…"
                             } else {

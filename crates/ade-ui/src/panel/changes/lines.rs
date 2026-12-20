@@ -2,7 +2,7 @@ use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff, Hunk, LineKind};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Disableable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, Hsla, SharedString, Stateful, StyledText, TestSupportExt, div,
@@ -108,7 +108,7 @@ fn comment_box(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement {
             div()
                 .id(ids::COMMENT_INPUT)
                 .w_full()
-                .child(Input::new(&panel.review.comment).small())
+                .child(Input::new(&panel.review.comment))
                 .test_support(),
         )
         .child(
@@ -118,14 +118,12 @@ fn comment_box(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement {
                 .child(
                     Button::new(ids::COMMENT_CANCEL)
                         .ghost()
-                        .small()
                         .label("Cancel")
                         .on_click(cx.listener(|this, _, _, cx| this.cancel_comment(cx))),
                 )
                 .child(
                     Button::new(ids::COMMENT_SEND)
                         .primary()
-                        .small()
                         .label("Send to agent")
                         .tooltip("Puts the comment into the message box; you send it")
                         .disabled(empty)

@@ -3,7 +3,7 @@ use ade_project::{Document, KitKind, plain_name, valid_name};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
@@ -220,7 +220,6 @@ pub(super) fn editor(
                 .child(
                     Button::new(ids::KIT_SAVE)
                         .primary()
-                        .small()
                         .label("Save")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.save_kit_item(project, cx);
@@ -229,7 +228,6 @@ pub(super) fn editor(
                 .child(
                     Button::new(ids::KIT_CANCEL)
                         .ghost()
-                        .small()
                         .label("Cancel")
                         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx))),
                 ),
