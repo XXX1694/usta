@@ -2,6 +2,7 @@
 
 pub mod device;
 pub mod repo;
+pub mod scripted;
 pub mod settings;
 pub mod yard;
 
