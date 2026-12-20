@@ -15,10 +15,9 @@ use crate::format::{age, counted};
 use crate::ids;
 use crate::motion::hover_fill;
 use crate::status::status_label;
-use crate::tokens::{Type, glow, radius, size, space};
-use crate::widgets::{
-    ROW_GROUP, agent_mark, diff_stat, inline_icon, mono, status_chip, waiting_border,
-};
+use crate::surface::Card as _;
+use crate::tokens::{Type, radius, size, space};
+use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, inline_icon, mono, status_chip};
 
 pub(super) fn card(
     cockpit: &Entity<Cockpit>,
@@ -46,13 +45,8 @@ pub(super) fn card(
         .id(ids::home_card(id))
         .w_full()
         .relative()
-        .p(space::CARD)
         .gap(space::CARD_GAP)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(waiting_border(waiting, cx))
-        .bg(theme.background)
-        .when(waiting, |card| card.shadow(glow(theme.ring)))
+        .waiting_card(waiting, cx)
         .cursor_pointer()
         .child(div().absolute().inset_0().rounded(radius::LG).bg(shown))
         .on_hover(track)

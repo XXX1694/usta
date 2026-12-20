@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use ade_core::Surface;
-use ade_project::{ProjectError, detect, profile};
+use ade_project::{ProjectError, detect, profile, stack_labels};
 use tempfile::TempDir;
 
 fn folder(files: &[(&str, &str)]) -> TempDir {
@@ -172,4 +172,26 @@ fn a_file_or_a_missing_path_is_refused() {
     assert!(matches!(detect(&file), Err(ProjectError::NotAFolder(path)) if path == file));
     let missing = directory.path().join("nowhere");
     assert!(matches!(detect(&missing), Err(ProjectError::NotAFolder(_))));
+}
+
+#[test]
+fn every_label_the_detector_writes_is_listed_once() {
+    let labels = stack_labels();
+    for (files, label) in [
+        (vec![("pubspec.yaml", FLUTTER)], "Flutter"),
+        (vec![("pubspec.yaml", "name: tool\n")], "Dart"),
+        (vec![("Package.swift", "")], "Swift"),
+        (vec![("build.gradle", "")], "Gradle"),
+        (vec![("package.json", "{}")], "Node"),
+        (vec![("Cargo.toml", "")], "Rust"),
+        (vec![("manage.py", "")], "Django"),
+    ] {
+        let (found, _) = stack(&files);
+        assert_eq!(found.as_deref(), Some(label));
+        assert!(labels.contains(&label), "{label}");
+    }
+    let mut unique = labels.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(unique.len(), labels.len());
 }

@@ -10,8 +10,9 @@ use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
 use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
 use crate::session::slash_list;
+use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{Idle as _, glyph, lit_primary};
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
@@ -32,13 +33,7 @@ fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) 
 
 fn popover(content: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
-    div()
-        .p(space::CARD)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(theme.border)
-        .bg(theme.popover)
-        .child(content)
+    div().card(cx).bg(theme.popover).child(content)
 }
 
 fn chips(cx: &App) -> Div {

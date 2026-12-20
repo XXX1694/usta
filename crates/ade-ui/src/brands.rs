@@ -205,39 +205,6 @@ pub fn command_icon(stack: Option<&str>) -> Icon {
 mod tests {
     use super::*;
 
-    const DETECTED: [&str; 30] = [
-        "Flutter",
-        "Dart",
-        "Xcode",
-        "Swift",
-        "Android",
-        "Gradle",
-        "Expo",
-        "React Native",
-        "Next.js",
-        "Nuxt",
-        "SvelteKit",
-        "Angular",
-        "Astro",
-        "Vue",
-        "Svelte",
-        "Vite",
-        "React",
-        "NestJS",
-        "Express",
-        "Fastify",
-        "Hono",
-        "Koa",
-        "Node",
-        "Rust",
-        "Go",
-        "Python",
-        "Django",
-        "Ruby",
-        "PHP",
-        "Maven",
-    ];
-
     fn shown(stack: &str) -> Option<&'static str> {
         lead(Some(stack))
             .and_then(|index| ART.get(index))
@@ -246,7 +213,9 @@ mod tests {
 
     #[test]
     fn every_detected_stack_has_a_logo() {
-        for label in DETECTED {
+        let detected = ade_project::stack_labels();
+        assert!(!detected.is_empty());
+        for label in detected {
             assert_eq!(shown(label), Some(label));
         }
     }

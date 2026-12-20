@@ -23,6 +23,31 @@ const COMPOSE_FILES: [&str; 4] = [
     "compose.yaml",
 ];
 const MAX_LABELS: usize = 3;
+const FLUTTER: &str = "Flutter";
+const DART: &str = "Dart";
+const XCODE: &str = "Xcode";
+const SWIFT: &str = "Swift";
+const ANDROID: &str = "Android";
+const GRADLE: &str = "Gradle";
+const PYTHON: &str = "Python";
+const NATIVE: [&str; 6] = [FLUTTER, DART, XCODE, SWIFT, ANDROID, GRADLE];
+const SERVERS: [(&[&str], &str); 7] = [
+    (&["Cargo.toml"], "Rust"),
+    (&["go.mod"], "Go"),
+    (&["manage.py"], "Django"),
+    (&["pyproject.toml", "requirements.txt"], PYTHON),
+    (&["Gemfile"], "Ruby"),
+    (&["composer.json"], "PHP"),
+    (&["pom.xml"], "Maven"),
+];
+
+pub fn stack_labels() -> Vec<&'static str> {
+    NATIVE
+        .into_iter()
+        .chain(node::labels())
+        .chain(SERVERS.iter().map(|(_, label)| *label))
+        .collect()
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Detection {
@@ -112,9 +137,9 @@ fn inspect(folder: &Path) -> Vec<Finding> {
         findings.push(dart(folder));
     }
     if has_extension(folder, &["xcodeproj", "xcworkspace"]) {
-        findings.push(Finding::new("Xcode", [Surface::IosSim]));
+        findings.push(Finding::new(XCODE, [Surface::IosSim]));
     } else if has("Package.swift") {
-        findings.push(Finding::new("Swift", [Surface::Runtime]));
+        findings.push(Finding::new(SWIFT, [Surface::Runtime]));
     }
     if has_any(
         folder,
@@ -126,23 +151,14 @@ fn inspect(folder: &Path) -> Vec<Finding> {
         ],
     ) {
         findings.push(if has("app/src/main/AndroidManifest.xml") {
-            Finding::new("Android", [Surface::Android])
+            Finding::new(ANDROID, [Surface::Android])
         } else {
-            Finding::new("Gradle", [Surface::Runtime])
+            Finding::new(GRADLE, [Surface::Runtime])
         });
     }
     findings.extend(node::inspect(folder));
-    let servers: [(&[&str], &'static str); 7] = [
-        (&["Cargo.toml"], "Rust"),
-        (&["go.mod"], "Go"),
-        (&["manage.py"], "Django"),
-        (&["pyproject.toml", "requirements.txt"], "Python"),
-        (&["Gemfile"], "Ruby"),
-        (&["composer.json"], "PHP"),
-        (&["pom.xml"], "Maven"),
-    ];
-    for (markers, label) in servers {
-        let shadowed = label == "Python" && has("manage.py");
+    for (markers, label) in SERVERS {
+        let shadowed = label == PYTHON && has("manage.py");
         if has_any(folder, markers) && !shadowed {
             findings.push(Finding::new(label, [Surface::Runtime]));
         }
@@ -156,7 +172,7 @@ fn dart(folder: &Path) -> Finding {
         .lines()
         .any(|line| line.trim() == "sdk: flutter" || line.starts_with("flutter:"));
     if !uses_flutter {
-        return Finding::new("Dart", [Surface::Runtime]);
+        return Finding::new(DART, [Surface::Runtime]);
     }
     let platforms = [
         ("ios", Surface::IosSim),
@@ -169,9 +185,9 @@ fn dart(folder: &Path) -> Finding {
         .map(|(_, surface)| surface)
         .collect();
     if found.is_empty() {
-        Finding::new("Flutter", [Surface::IosSim, Surface::Android])
+        Finding::new(FLUTTER, [Surface::IosSim, Surface::Android])
     } else {
-        Finding::new("Flutter", found)
+        Finding::new(FLUTTER, found)
     }
 }
 

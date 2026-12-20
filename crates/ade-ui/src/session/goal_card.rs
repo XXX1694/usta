@@ -1,3 +1,4 @@
+use crate::surface::Card as _;
 use crate::widgets::Idle as _;
 use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
@@ -11,11 +12,10 @@ use gpui_kit::{
 use super::SessionView;
 use super::goal::{self, Goal, GoalSignal};
 use super::input;
-use crate::fill;
 use crate::ids;
 use crate::motion;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, space};
+use crate::tokens::{Type, space};
 use crate::widgets::row_icon;
 
 const TITLE: &str = "Goal";
@@ -183,12 +183,8 @@ pub fn face(condition: &str, spent: &str, actions: [Button; 2], cx: &App) -> Div
     v_flex()
         .w_full()
         .gap(space::CARD_GAP)
-        .p(space::CARD)
         .relative()
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(fill::ring(cx))
-        .bg(theme.background)
+        .card(cx)
         .child(
             h_flex()
                 .gap(space::S2)
@@ -200,10 +196,13 @@ pub fn face(condition: &str, spent: &str, actions: [Button; 2], cx: &App) -> Div
                         .child(TITLE),
                 )
                 .child(
-                    div()
+                    h_flex()
+                        .gap(space::S1)
                         .type_meta()
                         .text_color(theme.muted_foreground)
-                        .child(SharedString::from(format!("· {ACTIVE} · {spent}"))),
+                        .child("·")
+                        .child(div().text_color(theme.primary).child(ACTIVE))
+                        .child(SharedString::from(format!("· {spent}"))),
                 )
                 .child(div().flex_1())
                 .children(actions),

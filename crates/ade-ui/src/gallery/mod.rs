@@ -16,7 +16,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 16] = [
+const SECTIONS: [(&str, &str, Sample); 17] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -66,6 +66,11 @@ const SECTIONS: [(&str, &str, Sample); 16] = [
         "Toasts",
         "A column with a gap, newest first, three at most. Under the session header in a session, in the bottom corner on Home. A problem stays until it is closed; a passing note leaves by itself.",
         composer::toasts,
+    ),
+    (
+        "Cards",
+        "Every card is one call: hairline, canvas, LG and CARD padding. What waits for the person takes the waiting ring and the glow instead.",
+        components::cards,
     ),
     (
         "Rows",
