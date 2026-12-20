@@ -1,8 +1,11 @@
 use std::collections::HashSet;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{RowKind, SessionId, Timeline, TimelineItem, ToolRow, TraceEvent, TracePayload};
+use ade_core::{
+    RowKind, SessionId, TaskSession, Timeline, TimelineItem, ToolRow, TraceEvent, TracePayload,
+};
 
 use crate::detail::{DetailLine, clip, diff_lines};
 use crate::theme::layout;
@@ -23,19 +26,24 @@ pub(super) struct Outputs {
 }
 
 impl Outputs {
-    pub fn refresh(&mut self, session: SessionId, timeline: Option<&Timeline>) {
+    pub fn refresh(&mut self, session: &TaskSession, timeline: Option<&Timeline>) {
         let revision = timeline.map(Timeline::outputs_revision).unwrap_or_default();
-        if self.key == Some((session, revision)) {
+        let key = (session.id, revision);
+        if self.key == Some(key) {
             return;
         }
-        self.key = Some((session, revision));
-        self.files = Rc::new(timeline.map(files).unwrap_or_default());
+        self.key = Some(key);
+        self.files = Rc::new(
+            timeline
+                .map(|timeline| files(timeline, &session.project_root))
+                .unwrap_or_default(),
+        );
         self.steps = Rc::new(timeline.map(steps).unwrap_or_default());
         self.checks = Rc::new(timeline.map(checks).unwrap_or_default());
     }
 }
 
-fn files(timeline: &Timeline) -> Vec<FileView> {
+fn files(timeline: &Timeline, project_root: &Path) -> Vec<FileView> {
     timeline
         .file_changes()
         .into_iter()
@@ -46,13 +54,24 @@ fn files(timeline: &Timeline) -> Vec<FileView> {
                 .flat_map(|hunk| diff_lines(hunk))
                 .collect();
             FileView {
-                path: change.path,
+                path: display_path(&change.path, project_root),
                 added: change.added,
                 removed: change.removed,
                 lines: clip(lines, layout::DIFF_LINES),
             }
         })
         .collect()
+}
+
+fn display_path(path: &str, project_root: &Path) -> String {
+    Path::new(path)
+        .strip_prefix(project_root)
+        .ok()
+        .filter(|relative| !relative.as_os_str().is_empty())
+        .map_or_else(
+            || path.to_owned(),
+            |relative| relative.to_string_lossy().into_owned(),
+        )
 }
 
 fn steps(timeline: &Timeline) -> Vec<Arc<TraceEvent>> {
@@ -81,4 +100,50 @@ fn checks(timeline: &Timeline) -> Vec<Arc<TraceEvent>> {
         .collect();
     latest.reverse();
     latest
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::display_path;
+
+    #[test]
+    fn file_inside_project_is_shown_relative_to_it() {
+        let root = Path::new("/Users/dev/app");
+        assert_eq!(
+            display_path("/Users/dev/app/src/main.rs", root),
+            "src/main.rs"
+        );
+    }
+
+    #[test]
+    fn file_outside_project_keeps_its_path() {
+        let root = Path::new("/Users/dev/app");
+        assert_eq!(
+            display_path("/Users/dev/other/main.rs", root),
+            "/Users/dev/other/main.rs"
+        );
+    }
+
+    #[test]
+    fn sibling_with_shared_name_prefix_keeps_its_path() {
+        let root = Path::new("/Users/dev/app");
+        assert_eq!(
+            display_path("/Users/dev/app2/main.rs", root),
+            "/Users/dev/app2/main.rs"
+        );
+    }
+
+    #[test]
+    fn relative_path_is_kept_as_it_is() {
+        let root = Path::new("/Users/dev/app");
+        assert_eq!(display_path("src/lib.rs", root), "src/lib.rs");
+    }
+
+    #[test]
+    fn project_root_itself_keeps_its_path() {
+        let root = Path::new("/Users/dev/app");
+        assert_eq!(display_path("/Users/dev/app", root), "/Users/dev/app");
+    }
 }

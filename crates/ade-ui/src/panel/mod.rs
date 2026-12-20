@@ -120,7 +120,7 @@ impl Render for Panel {
             .position(|known| *known == tab)
             .unwrap_or_default();
         self.outputs
-            .refresh(session.id, view.state().timeline(session.id));
+            .refresh(&session, view.state().timeline(session.id));
         let files = Rc::clone(&self.outputs.files);
         let changed = view
             .git_of(&session)
