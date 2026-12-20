@@ -73,9 +73,10 @@ pub mod motion {
     pub const BASE: Duration = Duration::from_millis(180);
     pub const BREATH: Duration = Duration::from_millis(1_800);
     pub const DOTS: Duration = Duration::from_millis(1_200);
-    pub const FPS: f32 = 30.;
+    pub const FPS: f32 = 24.;
     pub const SLIDE: f32 = 6.;
     pub const FRESH: Duration = Duration::from_millis(600);
+    pub const CALM: Duration = Duration::from_millis(120);
 }
 
 pub fn ease_out(t: f32) -> f32 {
@@ -85,6 +86,7 @@ pub fn ease_out(t: f32) -> f32 {
 const GLOW_ALPHA: f32 = 0.32;
 const RING_ALPHA: f32 = 0.55;
 const GLOW_BLUR: Pixels = px(14.);
+const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);
 
 fn shadow(color: Hsla, blur: Pixels, spread: Pixels) -> BoxShadow {
@@ -107,7 +109,20 @@ pub fn glow(color: Hsla) -> Vec<BoxShadow> {
 pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
     vec![shadow(
         color.opacity(GLOW_ALPHA * strength),
-        GLOW_BLUR,
+        HALO_BLUR,
         px(0.),
     )]
+}
+
+pub mod width {
+    use gpui_kit::{Pixels, px};
+
+    pub const INDEX: Pixels = px(24.);
+    pub const TAG: Pixels = px(40.);
+    pub const FIGURE: Pixels = px(52.);
+    pub const LABEL: Pixels = px(80.);
+    pub const FIELD: Pixels = px(160.);
+    pub const NAME: Pixels = px(184.);
+    pub const BRANCH: Pixels = px(208.);
+    pub const NOTE: Pixels = px(312.);
 }

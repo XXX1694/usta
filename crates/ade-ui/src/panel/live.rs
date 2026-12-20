@@ -10,7 +10,7 @@ use gpui_kit::{AnyElement, Context, RenderImage, Task, TestSupportExt, Window, d
 use super::Panel;
 use crate::cockpit::{PanelTab, surface_of};
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
 
 const WAITING_IOS: &str = "The simulator's screen appears here when the agent starts it with \
                            Usta's device tools.";
@@ -152,10 +152,10 @@ pub(super) fn screen(
             .child(
                 div()
                     .absolute()
-                    .top_3()
-                    .bottom_3()
-                    .left_3()
-                    .right_3()
+                    .top(space::S3)
+                    .bottom(space::S3)
+                    .left(space::S3)
+                    .right(space::S3)
                     .child(
                         img(picture)
                             .id(ids::PREVIEW_PICTURE)
@@ -194,7 +194,7 @@ pub(super) fn waiting(surface: Surface, cx: &Context<Panel>, panel: &Panel) -> A
         .children(missing.map(|missing| {
             div()
                 .id(ids::PREVIEW_MISSING)
-                .max_w_96()
+                .max_w(width::NOTE)
                 .type_meta()
                 .child(missing)
                 .test_support()

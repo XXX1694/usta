@@ -23,7 +23,7 @@ use gpui_kit::{
 
 use crate::cockpit::{Change, Cockpit};
 use crate::ids;
-use crate::motion;
+use crate::motion::{self, Reveal, Toggles};
 use crate::status::agent_name;
 use crate::theme::layout;
 use crate::tokens::motion as timing;
@@ -39,6 +39,8 @@ pub struct SessionView {
     replied: HashSet<EventId>,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
+    last_arrival: Option<Instant>,
+    folds: Toggles<EventId>,
     tasks_open: bool,
     composer: Entity<TextareaState>,
     placeholder_for: AgentKind,
@@ -84,6 +86,8 @@ impl SessionView {
             replied: HashSet::new(),
             trimmed: 0,
             fresh: HashMap::new(),
+            last_arrival: None,
+            folds: Toggles::default(),
             tasks_open: true,
             composer,
             placeholder_for,
@@ -192,6 +196,7 @@ impl SessionView {
         if !self.expanded.remove(&key) {
             self.expanded.insert(key);
         }
+        self.folds.mark(key, cx);
         self.list.remeasure_items(ix..ix + 1);
         cx.notify();
     }
@@ -230,9 +235,16 @@ impl SessionView {
     }
 
     fn arrived(&mut self, at: usize, trimmed_before: u64, cx: &App) {
-        let now = Instant::now();
+        let now = motion::now(cx);
+        let calm = self
+            .last_arrival
+            .is_none_or(|last| now.saturating_duration_since(last) >= timing::CALM);
+        self.last_arrival = Some(now);
+        if !calm {
+            return;
+        }
         self.fresh
-            .retain(|_, since| now.duration_since(*since) < timing::FRESH);
+            .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
         if let Some((item, _)) = self
             .row_now(at, trimmed_before)
             .and_then(|row| self.item_at(row, cx))
@@ -241,10 +253,11 @@ impl SessionView {
         }
     }
 
-    fn is_fresh(&self, key: EventId) -> bool {
+    fn is_fresh(&self, key: EventId, cx: &App) -> bool {
+        let now = motion::now(cx);
         self.fresh
             .get(&key)
-            .is_some_and(|since| since.elapsed() < timing::FRESH)
+            .is_some_and(|since| now.saturating_duration_since(*since) < timing::FRESH)
     }
 
     fn render_item(
@@ -257,14 +270,15 @@ impl SessionView {
             return div().into_any_element();
         };
         let key = item.key();
-        let reveal = motion::reveal(
+        let reveal = Reveal::new(
             &ids::timeline_detail(key),
             self.is_expanded(key),
+            self.folds.since(key),
             window,
             cx,
         );
         let body = items::item(self, ix, &item, lead, reveal, cx);
-        if self.is_fresh(key) {
+        if self.is_fresh(key, cx) {
             motion::entering(body, ids::entered(key), cx)
         } else {
             body

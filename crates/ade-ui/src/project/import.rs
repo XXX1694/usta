@@ -14,7 +14,7 @@ use super::{ProjectView, field, input, written};
 use crate::cockpit::CenterView;
 use crate::format::counted;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
 use crate::widgets::mono;
 
 const NAME_RULE: &str = "use lowercase letters, digits and dashes.";
@@ -180,7 +180,7 @@ fn draft_row(row: &DraftRow, cx: &Context<ProjectView>) -> impl IntoElement {
                     div()
                         .id(ids::import_name(&source))
                         .flex_none()
-                        .w_56()
+                        .w(width::NAME)
                         .child(Input::new(&row.name).small())
                         .test_support(),
                 )

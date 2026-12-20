@@ -9,7 +9,7 @@ use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, W
 use super::{ProjectView, command_input, field, labeled, written};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
 use crate::widgets::{dot, mono};
 
 const SETUP_HINT: &str =
@@ -99,7 +99,7 @@ fn waiting(project: ProjectId, run: &Run, cx: &Context<ProjectView>) -> AnyEleme
         h_flex()
             .items_start()
             .gap(space::S3)
-            .child(div().flex_none().w_12().font_medium().child(label))
+            .child(div().flex_none().w(width::TAG).font_medium().child(label))
             .child(
                 mono(command.to_owned(), cx)
                     .flex_1()

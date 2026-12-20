@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ade_core::timeline::event_label;
 use ade_core::{EventId, RowKind, RowLabel, TimelineItem, ToolRow, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, Hsla, SharedString, TestSupportExt, div, relative,
@@ -19,7 +19,7 @@ use crate::motion::Reveal;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{ROW_GROUP, diff_stat, dot, glyph, mono, paragraphs, row_icon};
+use crate::widgets::{ROW_GROUP, diff_stat, dot, glyph, inline_icon, mono, paragraphs, row_icon};
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -137,14 +137,11 @@ pub(super) fn head(
             row.cursor_pointer()
                 .hover(move |style| style.bg(hover))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
-                .child(
-                    Icon::new(if open {
-                        IconName::ChevronDown
-                    } else {
-                        IconName::ChevronRight
-                    })
-                    .xsmall(),
-                )
+                .child(inline_icon(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                }))
         })
         .test_support()
         .into_any_element()
@@ -238,7 +235,7 @@ fn detail(
     v_flex()
         .id(ids::timeline_detail(key))
         .w_full()
-        .pl_7()
+        .pl(space::S1 + size::ICON + space::S2)
         .pt(space::S1)
         .pb(space::S2)
         .gap(space::S2)

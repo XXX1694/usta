@@ -1,13 +1,13 @@
 use ade_core::{SessionTask, TaskSession, TaskState};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
 
 use super::SessionView;
 use crate::ids;
 use crate::tokens::{radius, size, space};
-use crate::widgets::{mono, row_icon};
+use crate::widgets::{inline_icon, mono, row_icon};
 
 pub(super) fn checklist(
     session: &TaskSession,
@@ -41,12 +41,11 @@ pub(super) fn checklist(
                 )
                 .child(div().flex_1())
                 .child(
-                    Icon::new(if open {
+                    inline_icon(if open {
                         IconName::ChevronDown
                     } else {
                         IconName::ChevronRight
                     })
-                    .xsmall()
                     .text_color(theme.muted_foreground),
                 )
                 .test_support(),

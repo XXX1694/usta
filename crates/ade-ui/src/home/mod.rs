@@ -99,7 +99,7 @@ fn group(
         .id(id)
         .w_full()
         .gap(space::S2)
-        .child(section_label(title, cx).px(space::S1))
+        .child(section_label(title, cx))
         .children(children)
         .test_support()
         .into_any_element()

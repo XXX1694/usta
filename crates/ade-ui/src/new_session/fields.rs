@@ -10,7 +10,7 @@ use crate::cockpit::Availability;
 use crate::ids;
 use crate::projects;
 use crate::status::agent_name;
-use crate::tokens::{size, space};
+use crate::tokens::{size, space, width};
 
 impl NewSessionForm {
     pub(super) fn project_field(
@@ -122,7 +122,7 @@ pub(super) fn field(label: &'static str, control: impl IntoElement, cx: &App) ->
         .gap(space::S3)
         .child(
             div()
-                .w_24()
+                .w(width::LABEL)
                 .flex_none()
                 .text_color(cx.theme().muted_foreground)
                 .child(label),

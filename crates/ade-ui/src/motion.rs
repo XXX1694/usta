@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use gpui_kit::base::{MotionReveal, Transition, transition};
+use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div, px,
@@ -12,29 +15,53 @@ fn child(id: &ElementId, name: &'static str) -> ElementId {
     ElementId::NamedChild(Arc::new(id.clone()), name.into())
 }
 
+pub fn now(cx: &App) -> Instant {
+    cx.background_executor().now()
+}
+
+pub fn progress(
+    on: bool,
+    since: Option<Instant>,
+    length: Duration,
+    window: &Window,
+    cx: &App,
+) -> f32 {
+    let settled = if on { 1.0 } else { 0.0 };
+    let Some(since) = since else {
+        return settled;
+    };
+    let elapsed = now(cx).saturating_duration_since(since);
+    if cx.reduce_motion() || elapsed >= length {
+        return settled;
+    }
+    window.request_animation_frame();
+    let eased = ease_out(elapsed.as_secs_f32() / length.as_secs_f32());
+    if on { eased } else { 1.0 - eased }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Hover {
+    on: bool,
+    since: Option<Instant>,
+}
+
 pub fn hover_fill(
     id: &ElementId,
     fill: Hsla,
     window: &mut Window,
     cx: &mut App,
 ) -> (Hsla, impl Fn(&bool, &mut Window, &mut App) + 'static) {
-    let hovered = window.use_keyed_state(child(id, "hovered"), cx, |_, _| false);
-    let target = if *hovered.read(cx) {
-        fill
-    } else {
-        fill.opacity(0.0)
-    };
-    let shown = transition(
-        (id.clone(), "hover"),
-        target,
-        Transition::new(motion::FAST),
-        window,
-        cx,
-    );
-    let track = move |now: &bool, _: &mut Window, cx: &mut App| {
-        hovered.update(cx, |hovered, cx| {
-            if *hovered != *now {
-                *hovered = *now;
+    let state = window.use_keyed_state(child(id, "hovered"), cx, |_, _| Hover::default());
+    let Hover { on, since } = *state.read(cx);
+    let shown = fill.opacity(progress(on, since, motion::FAST, window, cx));
+    let track = move |now_on: &bool, _: &mut Window, cx: &mut App| {
+        let at = now(cx);
+        state.update(cx, |hover, cx| {
+            if hover.on != *now_on {
+                *hover = Hover {
+                    on: *now_on,
+                    since: Some(at),
+                };
                 cx.notify();
             }
         });
@@ -63,6 +90,20 @@ pub struct Reveal {
 }
 
 impl Reveal {
+    pub fn new(
+        id: &ElementId,
+        open: bool,
+        since: Option<Instant>,
+        window: &Window,
+        cx: &App,
+    ) -> Self {
+        Self {
+            id: child(id, "reveal"),
+            progress: progress(open, since, motion::BASE, window, cx),
+            open,
+        }
+    }
+
     pub fn shown(&self) -> bool {
         self.open || self.progress > 0.0
     }
@@ -84,17 +125,25 @@ impl Reveal {
     }
 }
 
-pub fn reveal(id: &ElementId, open: bool, window: &mut Window, cx: &mut App) -> Reveal {
-    let progress = transition(
-        (id.clone(), "open"),
-        if open { 1.0_f32 } else { 0.0 },
-        Transition::new(motion::BASE),
-        window,
-        cx,
-    );
-    Reveal {
-        id: child(id, "reveal"),
-        progress,
-        open,
+pub struct Toggles<K> {
+    at: HashMap<K, Instant>,
+}
+
+impl<K> Default for Toggles<K> {
+    fn default() -> Self {
+        Self { at: HashMap::new() }
+    }
+}
+
+impl<K: Hash + Eq + Copy> Toggles<K> {
+    pub fn mark(&mut self, key: K, cx: &App) {
+        let at = now(cx);
+        self.at
+            .retain(|_, since| at.saturating_duration_since(*since) < motion::BASE);
+        self.at.insert(key, at);
+    }
+
+    pub fn since(&self, key: K) -> Option<Instant> {
+        self.at.get(&key).copied()
     }
 }

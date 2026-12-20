@@ -11,7 +11,7 @@ use super::limits::limits;
 use super::{ProjectView, command_input, field, input, written};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, mono, section_label};
 
 const NOT_APPROVED: &str = "not approved";
@@ -329,7 +329,7 @@ pub(super) fn checks_tab(
                 .gap(space::S2)
                 .child(
                     div()
-                        .w_48()
+                        .w(width::FIELD)
                         .flex_none()
                         .child(input(ids::CHECK_NAME, &view.checks.name)),
                 )

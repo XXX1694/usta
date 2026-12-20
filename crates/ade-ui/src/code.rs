@@ -1,4 +1,8 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use ade_core::timeline::target_of;
@@ -22,10 +26,12 @@ const FUNCTION: u32 = 0x7fb2f2;
 const TYPE: u32 = 0x72cfc1;
 const PROPERTY: u32 = 0xe6a3be;
 const TAG: u32 = 0xec9a8a;
-const COMMENT: u32 = 0x868690;
+const COMMENT: u32 = 0x9a9aa4;
 const OPERATOR: u32 = 0xa1a1aa;
 const ADDED: u32 = 0x46c08a;
 const REMOVED: u32 = 0xe5636b;
+
+const PAINT_CACHE: usize = 4_096;
 
 pub const DIFF_TINT: f32 = 0.10;
 const COMMAND_MARK: &str = "$ ";
@@ -167,4 +173,52 @@ pub fn lang_of(event: &TraceEvent) -> Option<Lang> {
         TracePayload::Tool { .. } => target_of(event).and_then(Lang::of_path),
         _ => None,
     }
+}
+
+struct Painted {
+    source: Box<str>,
+    shown: SharedString,
+    highlights: Rc<[(Range<usize>, HighlightStyle)]>,
+}
+
+thread_local! {
+    static PAINTED: RefCell<HashMap<u64, Painted>> = RefCell::new(HashMap::new());
+}
+
+fn shown(text: &SharedString, highlights: &Rc<[(Range<usize>, HighlightStyle)]>) -> StyledText {
+    StyledText::new(text.clone()).with_highlights(highlights.iter().cloned())
+}
+
+pub fn painted(
+    key: impl Hash,
+    source: &str,
+    paint: impl FnOnce() -> (SharedString, Spans),
+) -> StyledText {
+    let mut hasher = DefaultHasher::new();
+    key.hash(&mut hasher);
+    source.hash(&mut hasher);
+    let hash = hasher.finish();
+    PAINTED.with_borrow_mut(|cache| {
+        if let Some(hit) = cache.get(&hash).filter(|hit| &*hit.source == source) {
+            return shown(&hit.shown, &hit.highlights);
+        }
+        let (text, spans) = paint();
+        let highlights: Rc<[(Range<usize>, HighlightStyle)]> = spans
+            .into_iter()
+            .map(|(range, token)| (range, style(token)))
+            .collect();
+        if cache.len() >= PAINT_CACHE {
+            cache.clear();
+        }
+        let styled = shown(&text, &highlights);
+        cache.insert(
+            hash,
+            Painted {
+                source: source.into(),
+                shown: text,
+                highlights,
+            },
+        );
+        styled
+    })
 }

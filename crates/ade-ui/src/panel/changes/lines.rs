@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 
 use super::Target;
-use crate::code::{DIFF_TINT, line_spans, shifted, styled, text_color};
+use crate::code::{DIFF_TINT, line_spans, painted, shifted, text_color};
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::{Lang, Token};
@@ -46,11 +46,13 @@ fn text_of(line: &DiffLine, lang: Option<Lang>) -> StyledText {
         LineKind::Removed => ('-', Some(Token::Removed)),
         LineKind::Context => (' ', None),
     };
-    let body = line.text.replace('\t', TAB);
-    let mut spans = shifted(line_spans(lang, &body), SIGN_WIDTH);
-    spans.extend(mark.map(|mark| (0..1, mark)));
-    spans.sort_by_key(|(range, _)| range.start);
-    styled(SharedString::from(format!("{sign} {body}")), spans)
+    painted((lang, sign), &line.text, || {
+        let body = line.text.replace('\t', TAB);
+        let mut spans = shifted(line_spans(lang, &body), SIGN_WIDTH);
+        spans.extend(mark.map(|mark| (0..1, mark)));
+        spans.sort_by_key(|(range, _)| range.start);
+        (SharedString::from(format!("{sign} {body}")), spans)
+    })
 }
 
 fn code(line: Option<&DiffLine>, lang: Option<Lang>, cx: &Context<Panel>) -> Div {

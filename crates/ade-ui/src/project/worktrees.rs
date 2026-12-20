@@ -11,7 +11,7 @@ use super::limits::choice;
 use crate::cockpit::{ProjectSetup, SlotRow};
 use crate::format::{counted, disk};
 use crate::ids;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::mono;
 
 const INTRO: &str = "A session can run in its own copy of the repository, on its own branch. \
@@ -66,7 +66,7 @@ fn slot_row(
         .child(
             div()
                 .flex_none()
-                .w_6()
+                .w(width::INDEX)
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(row.slot.index.to_string())),
         )
@@ -79,7 +79,7 @@ fn slot_row(
                 cx,
             )
             .flex_none()
-            .max_w_64()
+            .max_w(width::BRANCH)
             .truncate(),
         )
         .child(
@@ -110,7 +110,7 @@ fn slot_row(
         .child(
             div()
                 .flex_none()
-                .w_16()
+                .w(width::FIGURE)
                 .text_right()
                 .type_meta()
                 .text_color(theme.muted_foreground)

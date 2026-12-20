@@ -12,7 +12,7 @@ use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::terminal::TerminalView;
 use crate::terminals::RUN_TAB;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, mono, quiet, section_label};
 
 const RECENT_REQUESTS: usize = 6;
@@ -60,7 +60,7 @@ fn request_row(request: &Request, cx: &App) -> Div {
         .gap(space::S2)
         .child(
             mono(request.method.clone(), cx)
-                .w_12()
+                .w(width::TAG)
                 .flex_none()
                 .text_color(theme.muted_foreground),
         )
@@ -72,7 +72,7 @@ fn request_row(request: &Request, cx: &App) -> Div {
         )
         .children(request.took.clone().map(|took| {
             mono(took, cx)
-                .w_16()
+                .w(width::FIGURE)
                 .flex_none()
                 .text_right()
                 .text_color(theme.muted_foreground)

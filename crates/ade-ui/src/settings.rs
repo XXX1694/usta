@@ -13,7 +13,7 @@ use crate::ids;
 use crate::prefs;
 use crate::shortcuts;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::{inline_icon, mono, section_label};
 
 const FONT_STEP: f32 = 1.;
@@ -146,7 +146,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         .child(
             mono(SharedString::from(format!("{current:.0} px")), cx)
                 .id(ids::SETTINGS_FONT_SIZE)
-                .w_12()
+                .w(width::TAG)
                 .text_center()
                 .test_support(),
         )

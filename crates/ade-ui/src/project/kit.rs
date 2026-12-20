@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, Context, Entity, SharedString, Task, TestSupportExt, 
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
 use crate::ids;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 
 const EMPTY: &str = "No agents or skills in this project yet.";
 
@@ -222,7 +222,7 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> im
         .border_color(theme.border)
         .child(
             div()
-                .w_12()
+                .w(width::TAG)
                 .flex_none()
                 .type_meta()
                 .text_color(theme.muted_foreground)

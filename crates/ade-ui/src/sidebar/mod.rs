@@ -9,7 +9,7 @@ use gpui_kit::Div;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, SharedString, Stateful, Subscription, TestSupportExt, Window,
@@ -19,7 +19,7 @@ use gpui_kit::{
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::format::age;
 use crate::marks::stack_icon;
-use crate::motion::{self, hover_fill};
+use crate::motion::{Reveal, Toggles, hover_fill};
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon};
 use crate::{ids, new_session, projects};
@@ -28,6 +28,7 @@ pub struct Sidebar {
     cockpit: Entity<Cockpit>,
     search: Entity<InputState>,
     collapsed: HashSet<GroupKey>,
+    folds: Toggles<GroupKey>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -46,6 +47,7 @@ impl Sidebar {
             cockpit,
             search,
             collapsed: HashSet::new(),
+            folds: Toggles::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -58,6 +60,7 @@ impl Sidebar {
         if !self.collapsed.remove(&key) {
             self.collapsed.insert(key);
         }
+        self.folds.mark(key, cx);
         cx.notify();
     }
 
@@ -119,7 +122,7 @@ impl Sidebar {
                     .truncate()
                     .child(SharedString::from(title.to_owned())),
             )
-            .when(!empty, |header| header.child(Icon::new(chevron).xsmall()))
+            .when(!empty, |header| header.child(inline_icon(chevron)))
             .test_support();
         h_flex()
             .h(size::ROW)
@@ -224,9 +227,10 @@ impl Render for Sidebar {
         let mut rows = Vec::new();
         for (key, title, sessions) in groups {
             rows.push(self.group_header(key, &title, sessions.is_empty(), cx));
-            let reveal = motion::reveal(
+            let reveal = Reveal::new(
                 &ids::sidebar_group(key),
                 !self.is_collapsed(key),
+                self.folds.since(key),
                 window,
                 cx,
             );
