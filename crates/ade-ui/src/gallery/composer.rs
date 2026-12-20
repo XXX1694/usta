@@ -6,9 +6,9 @@ use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
 use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal};
 use crate::session::controls::command_row;
-use crate::session::effort::{face, notches};
+use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
-use crate::session::slash::{COMMANDS, Effort, Pick, picks};
+use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
 use crate::session::slash_list;
 use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, radius, size, space, width};
@@ -49,11 +49,22 @@ fn chips(cx: &App) -> Div {
                 let chip = h_flex()
                     .gap(space::S2)
                     .type_meta()
-                    .child(notches(Some(effort.index() as f32), cx))
+                    .child(notches(
+                        Some(Scale::FULL.position(*effort)),
+                        Scale::FULL,
+                        cx,
+                    ))
                     .child(effort.label());
                 labelled(effort.command(), chip, cx)
             })
-            .chain([labelled("not chosen yet", notches(None, cx), cx)]),
+            .chain([
+                labelled("not chosen yet", notches(None, Scale::FULL, cx), cx),
+                labelled(
+                    "without xhigh",
+                    notches(Some(2.0), Scale::WITHOUT_XHIGH, cx),
+                    cx,
+                ),
+            ]),
     )
 }
 
@@ -71,12 +82,38 @@ pub fn effort(cx: &App) -> AnyElement {
                 .gap(space::S6)
                 .child(labelled(
                     "applied",
-                    popover(face(2.0, false, Some("Opus"), None, cx), cx),
+                    popover(
+                        face(Some(2.0), false, Some("Opus"), None, Scale::FULL, cx),
+                        cx,
+                    ),
                     cx,
                 ))
                 .child(labelled(
                     "arrows · not applied yet",
-                    popover(face(3.0, true, Some("Opus"), None, cx), cx),
+                    popover(
+                        face(Some(3.0), true, Some("Opus"), None, Scale::FULL, cx),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .child(labelled(
+                    "Opus 4.6 · no xhigh",
+                    popover(
+                        face(
+                            Some(3.0),
+                            false,
+                            Some("Opus"),
+                            None,
+                            Scale::WITHOUT_XHIGH,
+                            cx,
+                        ),
+                        cx,
+                    ),
+                    cx,
+                ))
+                .child(labelled(
+                    "level not known",
+                    popover(face(None, false, Some("Opus"), None, Scale::FULL, cx), cx),
                     cx,
                 )),
         )

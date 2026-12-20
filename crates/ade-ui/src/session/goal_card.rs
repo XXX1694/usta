@@ -40,7 +40,20 @@ impl SessionView {
         match goal::signal(text) {
             Some(GoalSignal::Set(condition)) => {
                 let since = motion::now(cx);
-                self.goals.insert(session, Goal { condition, since });
+                let cleared = self
+                    .cockpit
+                    .read(cx)
+                    .state()
+                    .session(session)
+                    .and_then(|session| session.cleared_at);
+                self.goals.insert(
+                    session,
+                    Goal {
+                        condition,
+                        since,
+                        cleared,
+                    },
+                );
                 self.start_goal_clock(cx);
             }
             Some(GoalSignal::Clear) => {
@@ -74,9 +87,13 @@ impl SessionView {
         }));
     }
 
-    pub(super) fn forget_goal_if_gone(&mut self, session: SessionId, running: bool) {
-        if !running {
-            self.goals.remove(&session);
+    pub(super) fn forget_goal_if_gone(&mut self, session: &TaskSession, running: bool) {
+        let outlived = self
+            .goals
+            .get(&session.id)
+            .is_some_and(|goal| goal.outlived_by(session.cleared_at));
+        if !running || outlived {
+            self.goals.remove(&session.id);
         }
     }
 

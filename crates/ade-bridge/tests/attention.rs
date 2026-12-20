@@ -216,6 +216,17 @@ async fn the_first_event_says_that_claude_code_is_heard() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_clear_typed_in_the_terminal_is_told_by_session_start() {
+    let mut rig = rig().await;
+    let started = told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    assert_eq!(started.cleared_at, None);
+    let resumed = told(&mut rig, "SessionStart", json!({ "source": "resume" })).await;
+    assert_eq!(resumed.cleared_at, None);
+    let cleared = told(&mut rig, "SessionStart", json!({ "source": "clear" })).await;
+    assert!(cleared.cleared_at.is_some());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_edit_of_a_large_file_is_not_turned_away() {
     let mut rig = rig().await;
     told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;

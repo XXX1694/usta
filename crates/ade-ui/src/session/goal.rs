@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Utc};
+
 const CONVERSATION_CLEARS: [&str; 3] = ["/clear", "/reset", "/new"];
 const CLEAR_WORDS: [&str; 6] = ["clear", "stop", "off", "reset", "none", "cancel"];
 pub const LIMIT: usize = 4_000;
@@ -44,6 +46,13 @@ pub fn command(written: &str) -> Option<String> {
 pub struct Goal {
     pub condition: String,
     pub since: Instant,
+    pub cleared: Option<DateTime<Utc>>,
+}
+
+impl Goal {
+    pub fn outlived_by(&self, cleared: Option<DateTime<Utc>>) -> bool {
+        cleared != self.cleared
+    }
 }
 
 pub fn elapsed(since: Instant, now: Instant) -> String {
@@ -90,6 +99,19 @@ mod tests {
             Some("/goal make the tests pass and push".to_owned())
         );
         assert_eq!(command(" \n\t "), None);
+    }
+
+    #[test]
+    fn a_clear_after_the_goal_was_set_ends_it() {
+        let earlier = DateTime::<Utc>::from_timestamp(1_000, 0);
+        let later = DateTime::<Utc>::from_timestamp(2_000, 0);
+        let goal = Goal {
+            condition: "ship it".to_owned(),
+            since: Instant::now(),
+            cleared: earlier,
+        };
+        assert!(!goal.outlived_by(earlier));
+        assert!(goal.outlived_by(later));
     }
 
     #[test]

@@ -215,3 +215,56 @@ fn the_effort_slider_moves_with_the_arrows_and_enter_applies_it(cx: &mut TestApp
     });
     cx.update(|window, _| assert!(window.try_find(ids::EFFORT_PANEL).is_none()));
 }
+
+#[gpui_kit::test]
+fn an_unknown_effort_opens_without_a_level_and_enter_sends_nothing(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::EFFORT_PANEL).is_some());
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::EFFORT_PANEL).is_none()));
+    assert!(!agent_screen(&shell, id, cx).contains("/effort"));
+}
+
+#[gpui_kit::test]
+fn a_clear_typed_in_the_terminal_ends_the_goal_card(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("/goal the tests pass", cx);
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    wait_until(cx, "the goal to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("/goal the tests pass")
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::GOAL_CARD).is_some()));
+    let mut cleared = known(&cockpit, id, cx);
+    cleared.cleared_at = Some(ade_core::time::now());
+    cleared.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(cleared))]);
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::GOAL_CARD).is_none()));
+}

@@ -5,6 +5,7 @@ mod clear;
 pub(crate) mod composer;
 pub(crate) mod controls;
 pub(crate) mod effort;
+pub(crate) mod effort_face;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
@@ -340,7 +341,7 @@ impl Render for SessionView {
         let since = self.working_since(&session, cx);
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
-            session.id,
+            &session,
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         v_flex()

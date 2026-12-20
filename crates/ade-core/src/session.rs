@@ -193,6 +193,8 @@ pub struct TaskSession {
     pub agent_mode: Option<PermissionMode>,
     #[serde(default)]
     pub heard_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub cleared_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -228,6 +230,7 @@ impl TaskSession {
             transcript: None,
             agent_mode: None,
             heard_at: None,
+            cleared_at: None,
             created_at,
             updated_at: created_at,
         }
