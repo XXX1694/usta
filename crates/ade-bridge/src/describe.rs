@@ -18,17 +18,27 @@ pub fn first_line(text: &str, limit: usize) -> String {
 }
 
 pub fn said_line(text: &str, limit: usize) -> String {
+    let mut in_code = false;
     let line = text
         .lines()
-        .map(plain)
+        .map(|line| {
+            let line = line.trim();
+            if line.starts_with("```") {
+                in_code = !in_code;
+                String::new()
+            } else if in_code {
+                line.to_owned()
+            } else {
+                plain(line)
+            }
+        })
         .find(|line| !line.is_empty())
         .unwrap_or_default();
     shorten(&line, limit)
 }
 
 fn plain(line: &str) -> String {
-    let line = line.trim();
-    if line.starts_with("```") || is_rule(line) {
+    if is_rule(line) {
         return String::new();
     }
     let line = without_heading_marks(line);
@@ -36,7 +46,43 @@ fn plain(line: &str) -> String {
         .iter()
         .find_map(|mark| line.strip_prefix(mark))
         .unwrap_or(line);
-    line.replace("**", "").replace('`', "").trim().to_owned()
+    without_inline_marks(line).trim().to_owned()
+}
+
+fn without_inline_marks(line: &str) -> String {
+    let mut plain = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(first) = rest.chars().next() {
+        if let Some((shown, after)) = code(rest) {
+            plain.push_str(shown);
+            rest = after;
+        } else if let Some((shown, after)) = strong(rest).or_else(|| link(rest)) {
+            plain.push_str(&without_inline_marks(shown));
+            rest = after;
+        } else {
+            plain.push(first);
+            rest = &rest[first.len_utf8()..];
+        }
+    }
+    plain
+}
+
+fn code(text: &str) -> Option<(&str, &str)> {
+    let (shown, after) = text.strip_prefix('`')?.split_once('`')?;
+    (!shown.is_empty()).then_some((shown, after))
+}
+
+fn strong(text: &str) -> Option<(&str, &str)> {
+    let (shown, after) = text.strip_prefix("**")?.split_once("**")?;
+    (!shown.is_empty() && shown.trim().len() == shown.len()).then_some((shown, after))
+}
+
+fn link(text: &str) -> Option<(&str, &str)> {
+    let (shown, after) = text.strip_prefix('[')?.split_once("](")?;
+    let (address, after) = after.split_once(')')?;
+    let is_address = !address.contains(char::is_whitespace)
+        && (address.starts_with('#') || address.contains(['/', '.']));
+    (!shown.is_empty() && !shown.contains('[') && is_address).then_some((shown, after))
 }
 
 fn without_heading_marks(line: &str) -> &str {
@@ -229,6 +275,42 @@ mod tests {
         assert_eq!(
             said_line("-v prints the version", 80),
             "-v prints the version"
+        );
+    }
+
+    #[test]
+    fn code_and_arithmetic_are_summed_up_as_they_were_written() {
+        assert_eq!(
+            said_line("```python\nprint(f\"**{name}**\")\n```", 80),
+            "print(f\"**{name}**\")"
+        );
+        assert_eq!(said_line("```sh\n# install it\n```", 80), "# install it");
+        assert_eq!(
+            said_line("call f(**kwargs) with 2 ** 10", 80),
+            "call f(**kwargs) with 2 ** 10"
+        );
+        assert_eq!(
+            said_line("use `f(**kwargs)` here", 80),
+            "use f(**kwargs) here"
+        );
+        assert_eq!(
+            said_line("handlers[0](event) runs", 80),
+            "handlers[0](event) runs"
+        );
+    }
+
+    #[test]
+    fn a_link_is_summed_up_by_its_words() {
+        assert_eq!(
+            said_line(
+                "See [the **payment** flow](https://example.com/pay) first.",
+                80
+            ),
+            "See the payment flow first."
+        );
+        assert_eq!(
+            said_line("Read [the notes](docs/notes.md).", 80),
+            "Read the notes."
         );
     }
 

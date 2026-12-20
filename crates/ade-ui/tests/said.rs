@@ -135,3 +135,32 @@ fn a_long_answer_is_fully_laid_out_before_what_follows_it(cx: &mut TestAppContex
     );
     assert!(next.origin.y >= answered.origin.y + answered.size.height);
 }
+
+#[gpui_kit::test]
+fn markup_in_agent_text_is_shown_as_it_was_written(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let checkout = project("checkout");
+    let task = session(&checkout, "Explain the page", AgentStatus::Working);
+    let plain = says(&task, "The page has four paragraphs.");
+    let marked = says(&task, "<p>one</p><p>two</p><p>three</p><p>four</p>");
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(checkout.into()),
+            BusEvent::Session(task.clone().into()),
+            BusEvent::Trace(plain.clone().into()),
+            BusEvent::Trace(marked.clone().into()),
+        ],
+    );
+    open_session(&shell, cx, task.id);
+    frame(cx);
+
+    let (one_line, written) = cx.update(|window, _| {
+        (
+            window.find(ids::timeline_event(plain.id)).bounds(),
+            window.find(ids::timeline_event(marked.id)).bounds(),
+        )
+    });
+    assert_eq!(written.size.height, one_line.size.height);
+}

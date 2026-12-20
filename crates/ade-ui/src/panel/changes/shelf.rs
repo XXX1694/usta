@@ -4,7 +4,7 @@ use std::sync::Arc;
 use ade_core::SessionId;
 use ade_git::FileDiff;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, ListAlignment, ListState, div};
+use gpui_kit::{AnyElement, Context, ListAlignment, ListState, div};
 
 use super::Target;
 use crate::cockpit::GitView;
@@ -50,6 +50,18 @@ impl Shown {
             Shown::Review(view) => view.files.get(at).map(|file| file.path.as_str()),
             Shown::Edits(files) => files.get(at).map(|file| file.path.as_str()),
         }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct Drawn {
+    view: Arc<GitView>,
+    at: usize,
+}
+
+impl Drawn {
+    pub(super) fn file(&self) -> Option<FileDiff> {
+        self.view.files.get(self.at).cloned()
     }
 }
 
@@ -135,13 +147,6 @@ impl Panel {
         self.review.shelf.follow(session, shown, shape);
     }
 
-    pub(super) fn reviewed(&self, session: SessionId, path: &str, cx: &App) -> Option<FileDiff> {
-        let cockpit = self.cockpit.read(cx);
-        let session = cockpit.state().session(session)?;
-        let view = cockpit.git_of(session)?;
-        view.files.iter().find(|file| file.path == path).cloned()
-    }
-
     pub(super) fn file_row(&mut self, at: usize, cx: &mut Context<Self>) -> AnyElement {
         let Some((session, shown)) = self.review.shelf.shown.clone() else {
             return div().into_any_element();
@@ -151,7 +156,11 @@ impl Panel {
             (Shown::Review(view), Some(content)) => match view.files.get(at) {
                 Some(file) => {
                     let busy = self.cockpit.read(cx).git_busy(session);
-                    super::file::file_section(self, session, file, content, busy, cx)
+                    let drawn = Drawn {
+                        view: view.clone(),
+                        at,
+                    };
+                    super::file::file_section(self, session, &drawn, file, content, busy, cx)
                 }
                 None => div().into_any_element(),
             },

@@ -1,7 +1,8 @@
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use ade_core::Prefs;
+use ade_core::{Prefs, PrefsError};
 use gpui_kit::{App, AppContext as _, Global, SharedString, Task};
 
 pub const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -37,12 +38,34 @@ impl Loaded {
     }
 }
 
+#[derive(Clone, Default)]
+struct Outbox {
+    waiting: Arc<Mutex<Option<(PathBuf, Prefs)>>>,
+    writing: Arc<Mutex<()>>,
+}
+
+impl Outbox {
+    fn put(&self, file: PathBuf, chosen: Prefs) {
+        *held(&self.waiting) = Some((file, chosen));
+    }
+
+    fn write(&self) -> Option<Result<(), PrefsError>> {
+        let _writing = held(&self.writing);
+        let (file, chosen) = held(&self.waiting).take()?;
+        Some(chosen.save(&file))
+    }
+}
+
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[derive(Default)]
 struct AppPrefs {
     current: Prefs,
     file: Option<PathBuf>,
     problem: Option<SharedString>,
-    unsaved: bool,
+    outbox: Outbox,
     saving: Option<Task<()>>,
 }
 
@@ -53,22 +76,16 @@ pub fn install(loaded: Loaded, cx: &mut App) {
         current: loaded.prefs,
         file: loaded.file,
         problem: loaded.problem.map(SharedString::from),
-        unsaved: false,
+        outbox: Outbox::default(),
         saving: None,
     });
     cx.on_app_quit(|cx| {
-        let kept = unsaved(cx).map(|(file, chosen)| {
-            cx.background_spawn(async move {
-                if let Err(error) = chosen.save(&file) {
-                    tracing::warn!(%error, "the settings were not saved at quit");
-                }
-            })
-        });
-        async move {
-            if let Some(kept) = kept {
-                kept.await;
+        let outbox = cx.default_global::<AppPrefs>().outbox.clone();
+        cx.background_spawn(async move {
+            if let Some(Err(error)) = outbox.write() {
+                tracing::warn!(%error, "the settings were not saved at quit");
             }
-        }
+        })
     })
     .detach();
 }
@@ -92,14 +109,15 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
         return;
     }
     prefs.current = wanted;
-    prefs.unsaved = prefs.file.is_some();
-    let saving = prefs.file.is_some().then(|| {
+    let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());
+    let saving = file.map(|file| {
+        outbox.put(file, wanted);
         cx.spawn(async move |cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
-            let Some((file, chosen)) = cx.update(unsaved) else {
+            let written = cx.background_spawn(async move { outbox.write() }).await;
+            let Some(saved) = written else {
                 return;
             };
-            let saved = cx.background_spawn(async move { chosen.save(&file) }).await;
             cx.update(|cx| {
                 let prefs = cx.default_global::<AppPrefs>();
                 prefs.problem = saved
@@ -111,13 +129,4 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     });
     cx.default_global::<AppPrefs>().saving = saving;
     cx.refresh_windows();
-}
-
-fn unsaved(cx: &mut App) -> Option<(PathBuf, Prefs)> {
-    let prefs = cx.default_global::<AppPrefs>();
-    if !prefs.unsaved {
-        return None;
-    }
-    prefs.unsaved = false;
-    prefs.file.clone().map(|file| (file, prefs.current))
 }

@@ -288,6 +288,28 @@ fn a_settings_file_that_cannot_be_read_is_said_and_left_alone(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_setting_changed_just_before_quitting_is_kept(cx: &mut TestAppContext) {
+    let home = TempDir::new().unwrap();
+    let file = home.path().join("settings.json");
+    cx.executor().allow_parking();
+    cx.update(|cx| prefs::install(Loaded::read(Some(file.clone())), cx));
+    cx.update(|cx| prefs::change(cx, |prefs| prefs.default_mode = PermissionMode::Plan));
+    cx.update(|cx| prefs::change(cx, |prefs| prefs.terminal_font_size = 15.));
+    assert!(!file.exists(), "saving waits for the changes to settle");
+
+    cx.quit();
+
+    let kept = Prefs::load(&file).unwrap();
+    assert_eq!(kept.default_mode, PermissionMode::Plan);
+    assert_eq!(kept.terminal_font_size, 15.);
+    let left: Vec<_> = std::fs::read_dir(home.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(left, vec![std::ffi::OsString::from("settings.json")]);
+}
+
+#[gpui_kit::test]
 fn a_new_session_starts_with_the_permissions_chosen_in_settings(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (harbor, _, _, events) = world();

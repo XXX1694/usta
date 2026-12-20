@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div, relative};
 
 use super::lines::{Shown, split_rows};
+use super::shelf::Drawn;
 use crate::cockpit::GitAction;
 use crate::format::{counted, split_path};
 use crate::ids;
@@ -49,6 +50,7 @@ fn kind_of(file: &FileDiff) -> Option<String> {
 pub(super) fn file_section(
     panel: &Panel,
     session: SessionId,
+    drawn: &Drawn,
     file: &FileDiff,
     content: u64,
     busy: bool,
@@ -57,7 +59,7 @@ pub(super) fn file_section(
     let theme = cx.theme();
     let viewed = panel.is_viewed(session, &file.path, content);
     let (directory, name) = split_path(&file.path);
-    let (seen, staged, dropped) = (file.path.clone(), file.path.clone(), file.path.clone());
+    let (seen, staged, dropped) = (file.path.clone(), file.path.clone(), drawn.clone());
     let was_staged = file.staged;
     v_flex()
         .id(ids::changed_file(&file.path))
@@ -131,14 +133,14 @@ pub(super) fn file_section(
                         .tooltip("Discard the changes in this file")
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            if let Some(file) = this.reviewed(session, &dropped, cx) {
+                            if let Some(file) = dropped.file() {
                                 this.confirm_discard(session, file, window, cx);
                             }
                         })),
                 ),
         )
         .when(!viewed, |section| {
-            section.child(hunks(panel, session, file, busy, cx))
+            section.child(hunks(panel, session, drawn, file, busy, cx))
         })
         .test_support()
         .into_any_element()
@@ -147,6 +149,7 @@ pub(super) fn file_section(
 fn hunks(
     panel: &Panel,
     session: SessionId,
+    drawn: &Drawn,
     file: &FileDiff,
     busy: bool,
     cx: &Context<Panel>,
@@ -168,7 +171,7 @@ fn hunks(
         let shown = hunk.lines.len().min(left);
         hidden += hunk.lines.len() - shown;
         left -= shown;
-        body = body.child(hunk_header(session, file, index, hunk, busy, cx));
+        body = body.child(hunk_header(session, drawn, file, index, hunk, busy, cx));
         let rows = Shown {
             panel,
             session,
@@ -207,6 +210,7 @@ fn hunks(
 
 fn hunk_header(
     session: SessionId,
+    drawn: &Drawn,
     file: &FileDiff,
     index: usize,
     hunk: &Hunk,
@@ -214,7 +218,7 @@ fn hunk_header(
     cx: &Context<Panel>,
 ) -> impl IntoElement {
     let theme = cx.theme();
-    let reverted = file.path.clone();
+    let reverted = drawn.clone();
     let whole_file = !matches!(file.kind, ChangeKind::Modified | ChangeKind::Renamed);
     h_flex()
         .h_7()
@@ -244,7 +248,7 @@ fn hunk_header(
                         })
                         .disabled(busy || file.binary)
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            let Some(file) = this.reviewed(session, &reverted, cx) else {
+                            let Some(file) = reverted.file() else {
                                 return;
                             };
                             if whole_file {

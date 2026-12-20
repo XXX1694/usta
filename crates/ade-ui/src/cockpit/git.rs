@@ -259,7 +259,12 @@ impl Cockpit {
         .detach();
     }
 
-    fn git_read(&mut self, root: &Path, read: Result<GitView, GitError>, cx: &mut Context<Self>) {
+    pub fn git_read(
+        &mut self,
+        root: &Path,
+        read: Result<GitView, GitError>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tracked) = self.gits.roots.get_mut(root) else {
             return;
         };

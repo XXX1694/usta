@@ -3,7 +3,7 @@ const CLOSING: &str = "</pasted_content id=\"";
 const END: &str = "\">";
 
 pub fn without_paste_marks(prompt: &str) -> String {
-    let lines: Vec<&str> = prompt.lines().collect();
+    let lines: Vec<&str> = prompt.split_inclusive('\n').collect();
     let mut dropped = vec![false; lines.len()];
     let mut open: Vec<(usize, &str)> = Vec::new();
     for (at, line) in lines.iter().enumerate() {
@@ -22,12 +22,22 @@ pub fn without_paste_marks(prompt: &str) -> String {
     if !dropped.contains(&true) {
         return prompt.to_owned();
     }
-    let kept: Vec<&str> = lines
+    let kept: String = lines
         .into_iter()
         .zip(dropped)
         .filter_map(|(line, dropped)| (!dropped).then_some(line))
         .collect();
-    kept.join("\n").trim().to_owned()
+    without_blank_edges(&kept).to_owned()
+}
+
+fn without_blank_edges(text: &str) -> &str {
+    let text = text.trim_end();
+    let blank: usize = text
+        .split_inclusive('\n')
+        .take_while(|line| line.trim().is_empty())
+        .map(str::len)
+        .sum();
+    &text[blank..]
 }
 
 fn mark<'a>(line: &'a str, start: &str) -> Option<&'a str> {
@@ -70,6 +80,15 @@ mod tests {
     fn a_message_without_marks_is_left_exactly_as_it_is() {
         let typed = "  fix the login form\n\n";
         assert_eq!(without_paste_marks(typed), typed);
+    }
+
+    #[test]
+    fn pasted_code_keeps_its_indentation_and_its_line_ends() {
+        let sent = "<pasted_content id=\"c0\">\r\n    fn total() {\r\n        1\r\n    }\r\n</pasted_content id=\"c0\">\r\n";
+        assert_eq!(
+            without_paste_marks(sent),
+            "    fn total() {\r\n        1\r\n    }"
+        );
     }
 
     #[test]
