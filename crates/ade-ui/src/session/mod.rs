@@ -28,7 +28,7 @@ use crate::ids;
 use crate::status::agent_name;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space};
-use crate::widgets::{diff_stat, gate_chip, quiet, status_chip};
+use crate::widgets::{agent_mark, diff_stat, gate_chip, quiet, status_chip};
 
 pub struct SessionView {
     cockpit: Entity<Cockpit>,
@@ -256,6 +256,13 @@ impl SessionView {
             .gap(space::S3)
             .border_b_1()
             .border_color(theme.border)
+            .child(agent_mark(
+                session.agent,
+                session.agent_status,
+                true,
+                ids::pulse("header", id),
+                cx,
+            ))
             .child(
                 div()
                     .min_w_0()
@@ -284,11 +291,7 @@ impl SessionView {
                 gate_chip(session.gate_status, cx)
                     .map(|chip| chip.id(ids::SESSION_CHECKS).test_support()),
             )
-            .child(status_chip(
-                session.agent_status,
-                ids::pulse("header", id),
-                cx,
-            ))
+            .child(status_chip(session.agent_status, cx))
             .child(
                 h_flex()
                     .flex_none()

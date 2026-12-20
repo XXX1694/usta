@@ -43,11 +43,7 @@ pub(super) fn changes(
                         .child(SharedString::from(counted(files.len(), "file"))),
                 )
                 .child(div().flex_1())
-                .child(status_chip(
-                    session.agent_status,
-                    ids::pulse("changes", session.id),
-                    cx,
-                )),
+                .child(status_chip(session.agent_status, cx)),
         )
         .child(div().flex_1().min_h_0().child(super::file_rows(panel, cx)))
         .child(

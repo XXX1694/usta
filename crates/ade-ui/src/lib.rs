@@ -8,6 +8,7 @@ mod format;
 mod home;
 pub mod ids;
 mod launch;
+mod marks;
 pub mod new_session;
 pub mod notify;
 mod panel;

@@ -1,14 +1,16 @@
 use std::time::Duration;
 
-use ade_core::{AgentStatus, GateStatus};
+use ade_core::{AgentKind, AgentStatus, GateStatus};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Animation, AnimationExt, AnyElement, App, Div, ElementId, Hsla, SharedString, div,
-    pulsating_between,
+    Animation, AnimationExt, AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div,
+    pulsating_between, svg,
 };
 
 use crate::detail::{DetailLine, LineTone};
+use crate::marks::agent_icon;
 use crate::status::{Tone, gate_word, status_label};
 use crate::tokens::{Type, radius, size, space};
 
@@ -27,29 +29,30 @@ pub fn dot(color: Hsla) -> Div {
     div().size(size::DOT).flex_none().rounded_full().bg(color)
 }
 
-pub fn pulsing_dot(id: impl Into<ElementId>, color: Hsla) -> AnyElement {
-    dot(color)
-        .with_animation(
-            id,
-            Animation::new(PULSE)
-                .repeat()
-                .with_max_fps(PULSE_FPS)
-                .with_easing(pulsating_between(0.35, 1.0)),
-            |dot, strength| dot.opacity(strength),
-        )
-        .into_any_element()
-}
-
-pub fn status_dot(status: AgentStatus, pulse: impl Into<ElementId>, cx: &App) -> AnyElement {
-    let color = Tone::from(status).color(cx);
-    if status == AgentStatus::Working {
-        pulsing_dot(pulse, color)
-    } else {
-        dot(color).into_any_element()
+pub fn agent_mark(
+    agent: AgentKind,
+    status: AgentStatus,
+    lit: bool,
+    id: impl Into<ElementId>,
+    cx: &App,
+) -> AnyElement {
+    let working = status == AgentStatus::Working;
+    let icon = glyph(agent_icon(agent), size::ICON, lit || working, cx);
+    if !working {
+        return icon.into_any_element();
     }
+    icon.with_animation(
+        id,
+        Animation::new(PULSE)
+            .repeat()
+            .with_max_fps(PULSE_FPS)
+            .with_easing(pulsating_between(0.35, 1.0)),
+        |icon, strength| icon.opacity(strength),
+    )
+    .into_any_element()
 }
 
-pub fn status_chip(status: AgentStatus, pulse: impl Into<ElementId>, cx: &App) -> Div {
+pub fn status_chip(status: AgentStatus, cx: &App) -> Div {
     let tone = Tone::from(status);
     let label = match tone {
         Tone::Neutral | Tone::Active => cx.theme().muted_foreground,
@@ -60,7 +63,7 @@ pub fn status_chip(status: AgentStatus, pulse: impl Into<ElementId>, cx: &App) -
         .gap(space::S1)
         .type_meta()
         .text_color(label)
-        .child(status_dot(status, pulse, cx))
+        .child(dot(tone.color(cx)))
         .child(status_label(status))
 }
 
@@ -170,4 +173,17 @@ pub fn paragraphs(text: &str) -> Div {
             .filter(|line| !line.trim().is_empty())
             .map(|line| div().w_full().child(SharedString::from(line.to_owned()))),
     )
+}
+
+pub const ROW_GROUP: &str = "row";
+
+pub fn glyph(icon: IconName, size: Pixels, lit: bool, cx: &App) -> Svg {
+    let theme = cx.theme();
+    let bright = theme.foreground;
+    svg()
+        .path(icon.path())
+        .size(size)
+        .flex_none()
+        .text_color(if lit { bright } else { theme.muted_foreground })
+        .group_hover(ROW_GROUP, move |style| style.text_color(bright))
 }

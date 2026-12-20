@@ -13,10 +13,11 @@ use super::said::said;
 use super::{SessionView, cards};
 use crate::detail::{event_detail, has_detail, last_line};
 use crate::ids;
+use crate::marks::tool_icon;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{code_block, diff_stat, dot, mono, paragraphs, row_icon};
+use crate::widgets::{ROW_GROUP, code_block, diff_stat, dot, glyph, mono, paragraphs, row_icon};
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -87,7 +88,11 @@ pub(super) fn head(
         .gap(space::S2)
         .rounded(radius::MD)
         .text_color(theme.muted_foreground)
-        .child(row_icon(icon).text_color(tint.unwrap_or(theme.muted_foreground)))
+        .group(ROW_GROUP)
+        .child(match tint {
+            Some(tint) => row_icon(icon).text_color(tint).into_any_element(),
+            None => glyph(icon, size::ICON, false, cx).into_any_element(),
+        })
         .child(
             div()
                 .map(|name| {
@@ -181,19 +186,6 @@ fn text(event: &TraceEvent) -> AnyElement {
         .into_any_element()
 }
 
-fn icon_of(kind: RowKind) -> IconName {
-    match kind {
-        RowKind::Read => IconName::Eye,
-        RowKind::Edit => IconName::Pencil,
-        RowKind::Command => IconName::Terminal,
-        RowKind::Search => IconName::Search,
-        RowKind::Git => IconName::GitBranch,
-        RowKind::Subagent => IconName::Bot,
-        RowKind::Device => IconName::Smartphone,
-        RowKind::Tool => IconName::Wrench,
-    }
-}
-
 fn tool_row(view: &SessionView, ix: usize, row: &ToolRow, cx: &Context<SessionView>) -> AnyElement {
     let key = row.key();
     let open = view.is_expanded(key);
@@ -206,7 +198,7 @@ fn tool_row(view: &SessionView, ix: usize, row: &ToolRow, cx: &Context<SessionVi
         .w_full()
         .child(head(
             ids::timeline_row(key),
-            icon_of(row.kind()),
+            tool_icon(row.kind()),
             tint,
             row.label(),
             stat,

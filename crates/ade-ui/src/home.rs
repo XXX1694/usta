@@ -12,10 +12,13 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
 use crate::format::{age, counted};
+use crate::marks::stack_icon;
 use crate::status::status_label;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{diff_stat, inline_icon, mono, row_icon, section_label, status_chip};
+use crate::widgets::{
+    ROW_GROUP, agent_mark, diff_stat, glyph, inline_icon, mono, section_label, status_chip,
+};
 use crate::{ids, new_session, projects};
 
 pub fn home(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
@@ -195,7 +198,14 @@ fn card(
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
             h_flex()
-                .gap(space::S3)
+                .gap(space::S2)
+                .child(agent_mark(
+                    session.agent,
+                    session.agent_status,
+                    false,
+                    ids::pulse("home", id),
+                    cx,
+                ))
                 .child(
                     div()
                         .flex_1()
@@ -204,11 +214,7 @@ fn card(
                         .font_medium()
                         .child(SharedString::from(session.title.clone())),
                 )
-                .child(status_chip(
-                    session.agent_status,
-                    ids::pulse("home", id),
-                    cx,
-                ))
+                .child(status_chip(session.agent_status, cx))
                 .child(
                     div()
                         .flex_none()
@@ -288,7 +294,13 @@ fn project_row(
         .gap(space::S3)
         .border_b_1()
         .border_color(theme.border)
-        .child(row_icon(IconName::Folder).text_color(theme.muted_foreground))
+        .group(ROW_GROUP)
+        .child(glyph(
+            stack_icon(project.stack.as_deref()),
+            size::ICON,
+            false,
+            cx,
+        ))
         .child(
             div()
                 .flex_none()

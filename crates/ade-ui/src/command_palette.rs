@@ -10,6 +10,7 @@ use gpui_kit::{Action, App, Entity, SharedString, TestSupportExt, Window, div};
 
 use crate::cockpit::{Cockpit, sidebar_groups};
 use crate::ids;
+use crate::marks::{agent_icon, stack_icon};
 use crate::shortcuts;
 use crate::theme::layout;
 
@@ -42,7 +43,7 @@ pub fn sections(cockpit: &Cockpit) -> Vec<Section> {
                 .map(|project| SharedString::from(project.name.clone()));
             sessions.push(Row {
                 label: SharedString::from(session.title.clone()),
-                icon: IconName::MessageSquare,
+                icon: agent_icon(session.agent),
                 keywords: project.into_iter().collect(),
                 target: Target::Session(session.id),
             });
@@ -53,7 +54,7 @@ pub fn sections(cockpit: &Cockpit) -> Vec<Section> {
         .iter()
         .map(|project| Row {
             label: SharedString::from(format!("{} project", project.name)),
-            icon: IconName::Folder,
+            icon: stack_icon(project.stack.as_deref()),
             keywords: vec!["run".into(), "checks".into(), "worktrees".into()],
             target: Target::Project(project.id),
         })

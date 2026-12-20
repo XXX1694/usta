@@ -13,13 +13,15 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, SharedString, Stateful, Subscription, TestSupportExt, Window, div,
+    AnyElement, App, Context, Entity, SharedString, Stateful, Subscription, TestSupportExt, Window,
+    div,
 };
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, SidebarGroup, sidebar_groups};
 use crate::format::age;
+use crate::marks::stack_icon;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{diff_stat, dot, gate_dot, inline_icon, pulsing_dot, row_icon};
+use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, dot, gate_dot, glyph, inline_icon};
 use crate::{ids, new_session, projects};
 
 pub struct Sidebar {
@@ -59,14 +61,21 @@ impl Sidebar {
         cx.notify();
     }
 
-    fn nav_row(id: &'static str, icon: IconName, label: &'static str) -> Stateful<Div> {
+    fn nav_row(
+        id: &'static str,
+        icon: IconName,
+        label: &'static str,
+        lit: bool,
+        cx: &App,
+    ) -> Stateful<Div> {
         h_flex()
             .id(id)
+            .group(ROW_GROUP)
             .h(size::ROW)
             .px(space::S2)
             .gap(space::S2)
             .rounded(radius::MD)
-            .child(row_icon(icon))
+            .child(glyph(icon, size::ICON, lit, cx))
             .child(label)
     }
 
@@ -77,14 +86,28 @@ impl Sidebar {
         } else {
             IconName::ChevronDown
         };
+        let mark = match key {
+            GroupKey::Pinned => IconName::Pin,
+            GroupKey::Working => IconName::Sparkles,
+            GroupKey::Project(project) => stack_icon(
+                self.cockpit
+                    .read(cx)
+                    .state()
+                    .project(project)
+                    .and_then(|project| project.stack.as_deref()),
+            ),
+            GroupKey::Other => IconName::Folder,
+        };
         let title = h_flex()
             .id(ids::sidebar_group(key))
             .flex_1()
             .min_w_0()
             .h_full()
-            .gap(space::S1)
+            .gap(space::S2)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)))
+            .group(ROW_GROUP)
+            .child(glyph(mark, size::ICON_SM, false, cx))
             .child(
                 div()
                     .min_w_0()
@@ -192,22 +215,16 @@ impl Sidebar {
         let id = session.id;
         let active = theme.sidebar_accent;
         let cockpit = self.cockpit.clone();
-        let leading = if session.agent_status == AgentStatus::Working {
-            div()
-                .size(size::ICON)
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .child(pulsing_dot(ids::pulse("sidebar", id), theme.foreground))
-                .into_any_element()
-        } else {
-            row_icon(IconName::MessageSquare)
-                .text_color(theme.muted_foreground)
-                .into_any_element()
-        };
+        let leading = agent_mark(
+            session.agent,
+            session.agent_status,
+            selected,
+            ids::pulse("sidebar", id),
+            cx,
+        );
         h_flex()
             .id(ids::sidebar_session(id))
+            .group(ROW_GROUP)
             .h(size::ROW)
             .px(space::S2)
             .gap(space::S2)
@@ -276,6 +293,8 @@ impl Render for Sidebar {
                 ids::SIDEBAR_ADD_PROJECT,
                 IconName::FolderPlus,
                 "Add project",
+                false,
+                cx,
             )
             .mt(space::S3)
             .text_color(theme.muted_foreground)
@@ -290,16 +309,22 @@ impl Render for Sidebar {
         let in_settings = view.view() == CenterView::Settings;
         let opener = self.cockpit.clone();
         rows.push(
-            Self::nav_row(ids::SIDEBAR_SETTINGS, IconName::Settings, "Settings")
-                .text_color(theme.muted_foreground)
-                .cursor_pointer()
-                .when(in_settings, |row| row.bg(active))
-                .hover(move |style| style.bg(active))
-                .on_click(move |_, _, cx| {
-                    opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
-                })
-                .test_support()
-                .into_any_element(),
+            Self::nav_row(
+                ids::SIDEBAR_SETTINGS,
+                IconName::Settings,
+                "Settings",
+                in_settings,
+                cx,
+            )
+            .text_color(theme.muted_foreground)
+            .cursor_pointer()
+            .when(in_settings, |row| row.bg(active))
+            .hover(move |style| style.bg(active))
+            .on_click(move |_, _, cx| {
+                opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+            })
+            .test_support()
+            .into_any_element(),
         );
         v_flex()
             .size_full()
@@ -312,7 +337,7 @@ impl Render for Sidebar {
                     .pt(space::S2)
                     .gap(space::S0_5)
                     .child(
-                        Self::nav_row(ids::SIDEBAR_HOME, IconName::House, "Home")
+                        Self::nav_row(ids::SIDEBAR_HOME, IconName::House, "Home", at_home, cx)
                             .cursor_pointer()
                             .when(at_home, |row| row.bg(active))
                             .hover(move |style| style.bg(active))
@@ -337,13 +362,19 @@ impl Render for Sidebar {
                             .test_support(),
                     )
                     .child(
-                        Self::nav_row(ids::SIDEBAR_NEW_SESSION, IconName::SquarePen, "New session")
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(active))
-                            .on_click(move |_, window, cx| {
-                                new_session::open(&launcher, None, window, cx);
-                            })
-                            .test_support(),
+                        Self::nav_row(
+                            ids::SIDEBAR_NEW_SESSION,
+                            IconName::SquarePen,
+                            "New session",
+                            false,
+                            cx,
+                        )
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(active))
+                        .on_click(move |_, window, cx| {
+                            new_session::open(&launcher, None, window, cx);
+                        })
+                        .test_support(),
                     ),
             )
             .child(
