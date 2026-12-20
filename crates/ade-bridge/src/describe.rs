@@ -17,6 +17,44 @@ pub fn first_line(text: &str, limit: usize) -> String {
     shorten(line, limit)
 }
 
+pub fn said_line(text: &str, limit: usize) -> String {
+    let line = text
+        .lines()
+        .map(plain)
+        .find(|line| !line.is_empty())
+        .unwrap_or_default();
+    shorten(&line, limit)
+}
+
+fn plain(line: &str) -> String {
+    let line = line.trim();
+    if line.starts_with("```") || is_rule(line) {
+        return String::new();
+    }
+    let line = without_heading_marks(line);
+    let line = ["- ", "* ", "+ ", "> "]
+        .iter()
+        .find_map(|mark| line.strip_prefix(mark))
+        .unwrap_or(line);
+    line.replace("**", "").replace('`', "").trim().to_owned()
+}
+
+fn without_heading_marks(line: &str) -> &str {
+    let text = line.trim_start_matches('#');
+    if text.len() < line.len() && text.starts_with(' ') {
+        text.trim_start()
+    } else {
+        line
+    }
+}
+
+fn is_rule(line: &str) -> bool {
+    line.len() >= 3
+        && line
+            .chars()
+            .all(|mark| matches!(mark, '-' | '*' | '_' | '='))
+}
+
 pub fn shorten(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
         return text.to_owned();
@@ -167,4 +205,35 @@ pub fn clip(text: &str, limit: usize) -> String {
         end -= 1;
     }
     format!("{}\n… {} more bytes", &text[..end], text.len() - end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{first_line, said_line};
+
+    #[test]
+    fn what_the_agent_said_is_summed_up_without_markdown_marks() {
+        assert_eq!(said_line("## Summary\n\nDone.", 80), "Summary");
+        assert_eq!(
+            said_line("- renamed `Money` to **Amount**", 80),
+            "renamed Money to Amount"
+        );
+        assert_eq!(said_line("```rust\nfn main() {}\n```", 80), "fn main() {}");
+        assert_eq!(said_line("---\n> quoted words", 80), "quoted words");
+    }
+
+    #[test]
+    fn marks_that_are_not_markdown_stay_in_the_summary() {
+        assert_eq!(said_line("#include is missing", 80), "#include is missing");
+        assert_eq!(said_line("2 * 3 - 1 is 5", 80), "2 * 3 - 1 is 5");
+        assert_eq!(
+            said_line("-v prints the version", 80),
+            "-v prints the version"
+        );
+    }
+
+    #[test]
+    fn a_command_keeps_its_backticks_in_its_summary() {
+        assert_eq!(first_line("echo `date`\nexit", 80), "echo `date`");
+    }
 }

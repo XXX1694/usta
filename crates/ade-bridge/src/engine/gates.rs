@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 
 use super::Live;
 use super::asks::Answer;
-use crate::describe::first_line;
+use crate::describe::said_line;
 use crate::server::Incoming;
 
 const SHOWN_OUTPUT: usize = 16 * 1024;
@@ -95,7 +95,7 @@ impl Live {
         self.drop_checks(bus);
         self.conclude(last, bus);
         let said = last
-            .map(|last| first_line(last, SUMMARY))
+            .map(|last| said_line(last, SUMMARY))
             .filter(|said| !said.is_empty())
             .unwrap_or_else(|| FINISHED.to_owned());
         let Some(project) = self.session.project_id else {

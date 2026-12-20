@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use ade_core::{EventBus, TraceEvent, TraceKind, TracePayload};
 
 use super::Live;
-use crate::describe::first_line;
+use crate::describe::said_line;
 
 const SUMMARY: usize = 120;
 
@@ -27,7 +27,7 @@ impl Streaming {
         let mut event = self
             .event
             .clone()
-            .with_summary(first_line(&text, SUMMARY))
+            .with_summary(said_line(&text, SUMMARY))
             .with_payload(TracePayload::Text { text });
         if finished {
             event.finish();
@@ -77,7 +77,7 @@ impl Live {
         message.parts.insert(index, delta);
         let finished = last || !message.event.is_running();
         message.publish(finished, bus);
-        self.session.activity = Some(first_line(
+        self.session.activity = Some(said_line(
             &self
                 .message
                 .as_ref()
@@ -137,6 +137,6 @@ impl Live {
         message.publish(true, bus);
         self.message = Some(message);
         self.said = Some(text.to_owned());
-        self.session.activity = Some(first_line(text, SUMMARY));
+        self.session.activity = Some(said_line(text, SUMMARY));
     }
 }

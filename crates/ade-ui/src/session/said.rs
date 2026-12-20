@@ -1,0 +1,20 @@
+use ade_core::EventId;
+use gpui_kit::component::text::TextView;
+use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
+
+use crate::format::is_web_address;
+use crate::ids;
+
+const NO_PICTURES: &str = "pictures in agent text are not loaded";
+
+pub fn said(id: EventId, text: &str) -> TextView {
+    TextView::markdown(ids::agent_text(id), text.to_owned())
+        .link(|link, _| is_web_address(&link.url).then(|| link.clone()))
+        .image_source(|_: &SharedUri| never_loaded())
+}
+
+fn never_loaded() -> ImageSource {
+    ImageSource::from(|_: &mut Window, _: &mut App| {
+        Some(Err(ImageCacheError::Asset(NO_PICTURES.into())))
+    })
+}

@@ -4,8 +4,9 @@ use ade_core::{
 use serde_json::Value;
 
 use super::Live;
-use crate::describe::{first_line, shorten};
+use crate::describe::{first_line, said_line, shorten};
 use crate::event::{HookEvent, HookKind};
+use crate::paste::without_paste_marks;
 use crate::status::StatusLine;
 
 const TITLE: usize = 72;
@@ -134,15 +135,16 @@ impl Live {
         self.drop_checks(bus);
         self.gate_tries = 0;
         self.close_message(bus);
+        let prompt = without_paste_marks(prompt);
         let event = self
-            .trace(TraceKind::Prompt, first_line(prompt, SUMMARY))
+            .trace(TraceKind::Prompt, first_line(&prompt, SUMMARY))
             .with_payload(TracePayload::Text {
-                text: prompt.to_owned(),
+                text: prompt.clone(),
             });
         bus.publish_trace(event.finished());
         if self.session.prompt.is_empty() {
-            self.session.prompt = prompt.to_owned();
-            self.session.title = first_line(prompt, TITLE);
+            self.session.title = first_line(&prompt, TITLE);
+            self.session.prompt = prompt;
         }
         self.working("Thinking");
     }
@@ -150,7 +152,7 @@ impl Live {
     fn stopped(&mut self, last: Option<&str>, bus: &EventBus) {
         self.cancel_asks(PermissionDecision::Cancelled, bus);
         self.conclude(last, bus);
-        let said = last.map(|last| first_line(last, SUMMARY));
+        let said = last.map(|last| said_line(last, SUMMARY));
         self.rest(
             said.filter(|said| !said.is_empty())
                 .unwrap_or_else(|| "Finished".to_owned()),

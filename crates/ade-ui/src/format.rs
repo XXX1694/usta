@@ -33,6 +33,12 @@ pub fn disk(bytes: u64) -> String {
     format!("{bytes} B")
 }
 
+pub fn is_web_address(address: &str) -> bool {
+    ["http://", "https://"]
+        .iter()
+        .any(|scheme| address.len() > scheme.len() && address.starts_with(scheme))
+}
+
 pub fn split_path(path: &str) -> (&str, &str) {
     match path.rfind('/') {
         Some(at) => path.split_at(at + 1),
@@ -65,6 +71,23 @@ mod tests {
         assert_eq!(split_path("pubspec.yaml"), ("", "pubspec.yaml"));
         assert_eq!(counted(1, "file"), "1 file");
         assert_eq!(counted(4, "file"), "4 files");
+    }
+
+    #[test]
+    fn only_http_and_https_count_as_web_addresses() {
+        assert!(is_web_address("https://example.com"));
+        assert!(is_web_address("http://localhost:3000/cart"));
+        for other in [
+            "file:///etc/hosts",
+            "ssh://host",
+            "javascript:alert(1)",
+            "https://",
+            "notes://open",
+            "/usr/bin/open",
+            "",
+        ] {
+            assert!(!is_web_address(other), "{other}");
+        }
     }
 
     #[test]

@@ -47,8 +47,8 @@ const BIOMETRIC_UNLOCK: Job = Job {
     title: "Biometric unlock on the sign-in screen",
     prompt: "Add Face ID / fingerprint unlock to the sign-in screen and keep the password path as a fallback.",
     branch: "feature/biometric-unlock",
-    opening: "I'll read the sign-in flow first, then put biometrics behind a small port so AuthBloc stays testable. The password path stays as it is.",
-    closing: "Biometric unlock is in: a Biometrics port, two new AuthBloc events and a Face ID button on SignInScreen that only shows when the device supports it. Analyze and all 14 tests pass, and the flow was checked on iPhone 17 Pro.",
+    opening: "I'll read the sign-in flow first, then put biometrics behind a small port so `AuthBloc` stays testable. The password path stays as it is.",
+    closing: "Biometric unlock is in.\n\n- A `Biometrics` port over `local_auth`\n- Two new `AuthBloc` events\n- A **Face ID** button on `SignInScreen`, shown only when the device supports it\n\nAnalyze and all 14 tests pass, and the flow was checked on iPhone 17 Pro.",
     tasks: &[
         "Add a Biometrics port over local_auth",
         "Handle BiometricUnlockRequested in AuthBloc",

@@ -9,6 +9,7 @@ use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, Hsla, SharedString, TestSupportExt, div, relative,
 };
 
+use super::said::said;
 use super::{SessionView, cards};
 use crate::detail::{event_detail, has_detail, last_line};
 use crate::ids;
@@ -171,11 +172,13 @@ fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
 
 fn text(event: &TraceEvent) -> AnyElement {
     div()
+        .id(ids::timeline_event(event.id))
         .w_full()
         .px_1p5()
         .py_1p5()
         .line_height(relative(TEXT_LINE_HEIGHT))
-        .child(paragraphs(body_of(event)))
+        .child(said(event.id, body_of(event)))
+        .test_support()
         .into_any_element()
 }
 

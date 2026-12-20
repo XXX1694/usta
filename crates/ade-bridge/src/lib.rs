@@ -4,6 +4,7 @@ mod error;
 mod event;
 mod forwarder;
 mod install;
+mod paste;
 mod patch;
 mod server;
 mod status;

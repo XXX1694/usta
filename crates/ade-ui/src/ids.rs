@@ -178,6 +178,10 @@ pub fn timeline_event(id: EventId) -> ElementId {
     scoped("timeline-event", id.to_string())
 }
 
+pub fn agent_text(id: EventId) -> ElementId {
+    scoped("agent-text", id.to_string())
+}
+
 pub fn permission_card(id: EventId) -> ElementId {
     scoped("permission-card", id.to_string())
 }

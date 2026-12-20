@@ -11,7 +11,7 @@ use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div, img,
 
 use super::{Panel, live, runtime};
 use crate::cockpit::RunState;
-use crate::format::counted;
+use crate::format::{counted, is_web_address};
 use crate::ids;
 use crate::theme::layout;
 use crate::widgets::{dot, mono, quiet, row_icon};
@@ -24,12 +24,6 @@ const CHECK_PASSED: &str = "check_passed";
 const CHECK_FAILED: &str = "check_failed";
 const CAPTURE_HEIGHT: f32 = 96.;
 const CAPTURE_WIDTH: f32 = 154.;
-
-fn is_web_address(address: &str) -> bool {
-    ["http://", "https://"]
-        .iter()
-        .any(|scheme| address.len() > scheme.len() && address.starts_with(scheme))
-}
 
 fn run_control(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> AnyElement {
     let theme = cx.theme();
