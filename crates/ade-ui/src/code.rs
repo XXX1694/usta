@@ -11,7 +11,7 @@ use gpui_kit::base::text::CodeBlock;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, HighlightStyle, Hsla, SharedString, StyledText, div, rgb, transparent_black,
+    App, Div, HighlightStyle, Hsla, Pixels, SharedString, StyledText, div, rgb, transparent_black,
 };
 
 use crate::detail::{DetailLine, LineTone};
@@ -141,10 +141,37 @@ fn line_text(line: &DetailLine, lang: Option<Lang>, cx: &App) -> (Hsla, StyledTe
     (color, styled(SharedString::from(text.to_owned()), spans))
 }
 
-pub fn line_number(line: Option<u32>, cx: &App) -> Div {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gutter {
+    pub width: Pixels,
+    pub old: bool,
+    pub new: bool,
+}
+
+pub fn gutter(numbers: impl IntoIterator<Item = (Option<u32>, Option<u32>)>) -> Gutter {
+    let (mut old, mut new, mut top) = (false, false, 0u32);
+    for (before, after) in numbers {
+        old |= before.is_some();
+        new |= after.is_some();
+        top = top.max(before.unwrap_or(0)).max(after.unwrap_or(0));
+    }
+    let digits = top
+        .checked_ilog10()
+        .map_or(1, |log| log + 1)
+        .max(GUTTER_DIGITS);
+    Gutter {
+        width: size::DIGIT * digits as f32 + space::S3,
+        old,
+        new,
+    }
+}
+
+const GUTTER_DIGITS: u32 = 2;
+
+pub fn line_number(line: Option<u32>, width: Pixels, cx: &App) -> Div {
     div()
         .flex_none()
-        .w(size::NUMBER)
+        .w(width)
         .pr(space::S2)
         .text_right()
         .text_color(cx.theme().muted_foreground)
@@ -156,6 +183,7 @@ pub fn line_number(line: Option<u32>, cx: &App) -> Div {
 pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
     let theme = cx.theme();
     let numbered = lines.iter().any(DetailLine::is_numbered);
+    let gutter = gutter(lines.iter().map(|line| (line.old, line.new)));
     v_flex()
         .w_full()
         .min_w_0()
@@ -183,9 +211,11 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
             h_flex()
                 .w_full()
                 .items_start()
-                .when(numbered, |row| {
-                    row.child(line_number(line.old, cx))
-                        .child(line_number(line.new, cx))
+                .when(numbered && gutter.old, |row| {
+                    row.child(line_number(line.old, gutter.width, cx))
+                })
+                .when(numbered && gutter.new, |row| {
+                    row.child(line_number(line.new, gutter.width, cx))
                 })
                 .child(body)
         }))
@@ -245,4 +275,25 @@ pub fn painted(
         );
         styled
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_file_drops_the_old_number_column() {
+        let numbers = (1..=24).map(|line| (None, Some(line)));
+        let shown = gutter(numbers);
+        assert!(!shown.old);
+        assert!(shown.new);
+    }
+
+    #[test]
+    fn the_gutter_is_as_wide_as_the_longest_number() {
+        let narrow = gutter([(Some(9), Some(12))]);
+        let wide = gutter([(Some(1_204), Some(1_210))]);
+        assert_eq!(narrow.width, size::DIGIT * 2. + space::S3);
+        assert_eq!(wide.width, size::DIGIT * 4. + space::S3);
+    }
 }

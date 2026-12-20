@@ -11,6 +11,7 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
 use crate::cockpit::GitAction;
+use crate::code::gutter;
 use crate::format::{counted, split_path};
 use crate::ids;
 use crate::panel::Panel;
@@ -160,6 +161,12 @@ fn hunks(
         .font_family(theme.mono_font_family.clone())
         .type_code();
     let mut hidden = 0;
+    let gutter = gutter(
+        file.hunks
+            .iter()
+            .flat_map(|hunk| &hunk.lines)
+            .map(|line| (line.old_line, line.new_line)),
+    );
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
             hidden += hunk.lines.len();
@@ -174,6 +181,7 @@ fn hunks(
             session,
             file,
             hunk,
+            gutter,
         };
         body = if panel.shows_split() {
             body.children(
