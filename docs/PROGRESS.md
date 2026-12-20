@@ -13,7 +13,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | 4 Git and worktree pool | Done | `fbdd9f4`, `8a43927` + review fixes | `ade-git` (status and Git Pulse numbers, diffs by file and hunk, stage, commit, hunk revert with a backup patch, file discard, watcher, push and compare link, the worktree pool with seeding, recycle, merge, GC and disk usage; 83 tests on temporary repositories) and in `ade-ui` the Changes panel on git (unified and side by side, `Viewed`, Stage, Commit, Revert, Open PR, comments on a line into the composer), worktrees in New session, Merge, Resume in a worktree and the Worktrees tab of Project settings. Reviewed by `phase-reviewer`: seven required findings, all fixed with three of the optional ones. Looked at under the offscreen driver on a throwaway repository (see Phase 4 state). |
 | 5 Project profiles, agent kit and gates | Done | `8363b4b`, `c8618b3` + review fixes | `ade-project` (config, approved checks and run commands, check runner, agent kit, prompt importer, suggestions per stack), the Stop hook in `ade-bridge`, and in `ade-ui` Project settings (Run, Checks, Agents and skills), Run / Setup, the Runtime tab and the web preview. Reviewed by `phase-reviewer`: six required findings, all fixed with nine of the optional ones. Seen live with the real `claude` 2.1.353 (see Phase 5 state). |
 | 6 MCP server and devices | Partial | `6894ebf`, `01b502b` + review fixes | `ade-mcp` (the MCP server Claude Code talks to, 15 tools, the screenshot gatekeeper) and `ade-devices` (web through a headless Chrome, Android through `adb`, iOS through `simctl` and AXe), the tool route in `ade-bridge`, and in `ade-ui` the live frame and the QA card in Preview. Seen live for web and for Android on this Mac (see Phase 6 state). Partial for three reasons: the iOS tools need AXe, which is not installed (Needs the user 3); the smooth streams through scrcpy and ScreenCaptureKit are not built, Preview shows polled frames (Needs the user 4 and 8); the run with the interactive `claude` in the dock was not seen, because each of Usta's tools first asks for the user's permission there (Needs the user 10). Reviewed by `phase-reviewer`: five required findings, all fixed with six of the optional ones (Decisions). |
-| 7 Polish and dogfooding | Not started | | |
+| 7 Polish and dogfooding | In progress | | The command palette, Settings, keyboard navigation, measured frame times with one hot spot fixed and the end-to-end tests are built; the improvement made inside Usta is next. See Phase 7 state. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
@@ -113,6 +113,40 @@ What the live checks cost: one short prompt in the gate run and one one-word pro
 | Acceptance: Claude Code drives a sample app with accessibility tools only, the screenshot rules hold, the live picture shows | Met for web and Android with a headless agent; not seen in the dock | The two runs above used only Usta's tools (`--strict-mcp-config`, only `mcp__usta__*` allowed). They were started outside the dock and attached to a Usta session: inside the dock every tool of Usta first shows a permission card, and that click is the user's. What the dock adds is the command line, covered by tests. |
 
 What the live checks cost: three `claude -p` runs on the small model (reported by the CLI as 0.0097, 0.0043 and 0.0083 USD) on the user's plan. The emulator was booted four times for about a minute each and always shut down again; nothing was installed on it and no simulator was started.
+
+## Phase 7 state
+
+| Criterion | State | Evidence |
+| - | - | - |
+| Cmd+K command palette | Met | `⌘K` (also `Usta › Command Palette…`) opens one list over the window: the sessions in the order of the sidebar, the projects and 13 commands with their keys; typing filters by name, project and keywords, Enter goes there, Escape leaves. Looked at under the offscreen driver; `ade-ui/tests/keys.rs` (3 tests). |
+| Settings UI | Met | `⌘,` or `Settings` in the sidebar: the permissions a new session starts with, whether Claude Code may use Usta's device tools without asking (off by default), Option as Meta in terminals, the terminal font size (10 to 20), system notifications, and the list of shortcuts. A change applies at once and is written to `settings.json` next to the store 400 ms later and again at quit; a file that cannot be read is reported and left untouched. `ade-core/tests/prefs.rs` (5 tests), `ade-ui/tests/keys.rs` (3 tests). |
+| Keyboard-first navigation | Met | `⌃Tab` / `⌃⇧Tab` step through the sessions in the order of the sidebar, `⌘⇧A` goes to the next session that needs the user, `⌘L` puts the cursor into the message box, `⌘J` shows or hides the side panel, `⌘⇧G` Changes, `⌘⇧V` Preview, `⌘⇧H` Home, `⌘O` adds a project, `⌘N` a session, `` ⌃` `` the terminal. `ade-ui/tests/keys.rs` (2 tests). |
+| FPS / RAM numbers, fixes for hot spots | Met, with the limits named below | Measured and one hot spot fixed (the table below). |
+| E2E tests for the critical flows | Met | `ade-ui/tests/e2e.rs`: an agent that is a shell script in the dock calls the installed `usta-hook` exactly as Claude Code does, so every step crosses the real pieces: PTY, hook script, `curl`, the loopback endpoint, the bus, the window, git and SQLite. Flow 1: the prompt typed into the message box reaches the agent, the agent asks before its edit, `Allow` in the card lets the edit happen, the turn ends `Ready for review`, the file is staged and committed from Changes, and after a restart on the same store the session, its prompt, the answered card and the edit are back with nothing left waiting. Flow 2: `Deny` in the card, the file is never touched and the turn ends `Idle`. |
+| Self-hosting: one improvement built with Claude Code inside Usta | Not done yet | |
+
+### Frame times and memory
+
+How it was measured: `cargo test -p ade-ui --release --test perf -- --ignored --nocapture --test-threads=1` (`ade-ui/tests/perf.rs`) on an Apple M4 Pro. Each sample is one change of state plus building, laying out and painting one frame of the 1440 × 900 window on GPUI's test platform. It is the CPU time of a frame on the main thread; drawing on the GPU is not in it, so it is the upper bound of the frame rate, not the frame rate on screen. In a release build the measurement fails when 95% of the frames of a scenario take longer than 16.6 ms.
+
+| Scenario | Before: median / p95 | After: median / p95 |
+| - | - | - |
+| Overview, 12 projects with 48 sessions, one session update a frame | 4.7 / 5.1 ms | 3.7 / 3.9 ms |
+| Session with 10 rows, redraw | 1.0 / 1.0 ms | 0.9 / 1.0 ms |
+| Session at the timeline limit (1,424 rows kept of 6,300 events, edits in 24 files), one new event a frame | 7.0 / 7.7 ms | 1.3 / 1.5 ms |
+| Same session, wheel scrolling 240 px a frame | 6.9 / 7.3 ms | 1.4 / 1.5 ms |
+| Same session, redraw with nothing new | 6.7 / 7.5 ms | 1.3 / 1.4 ms |
+| A backlog of 6,000 events, 100 a frame | 8.5 / 9.1 ms (0.50 s in all) | 2.0 / 2.2 ms (0.12 s in all) |
+| Changes without git, 300 edited files, redraw | 24.7 / 26.4 ms | 1.0 / 1.1 ms |
+| Changes without git, 300 edited files, wheel scrolling | not measured | 1.0 / 1.1 ms |
+| Git review, 40 files with 9,840 diff lines, redraw | 148.9 / 167.3 ms | 2.9 / 3.0 ms |
+| Git review, same, wheel scrolling | not measured | 3.1 / 6.4 ms |
+
+The hot spot: the Changes tab built every changed file with all its diff lines on every frame, also while only the chat next to it changed, so the cost of a frame grew with the size of the change (a review of 40 files took 149 ms a frame, about 7 frames a second). The timeline itself was already a virtual list. Fix: the files of Changes are a virtual list too (`ade-ui/src/panel/changes/shelf.rs`), for the git review and for the list without git; only the files in view are built, the hash of a file's diff is computed once per git reading instead of once per frame, and a file is measured again only when its diff, its `Viewed` mark, the split view or an open comment box changes. `ade-ui/tests/changes_list.rs` checks that files out of view are not built and come with scrolling. The second column of the table is the same measurement after the fix. The overview and the 10-row session do not go through the changed code; their two columns differ by what one run differs from the next.
+
+Memory (resident size of the measuring process at the end of a scenario, release build): 67 MiB with a 10-row session, 72 MiB after 6,300 events, 64 MiB after the review of 40 files. The running release app with the demo feed (three projects, live updates) held 98 MiB over 85 s and used 0.0% CPU as `ps` reports it; that app was a real window, see Known issues.
+
+Not measured: frames as the display shows them (that needs the real window in front and a frame counter, and the checks here never take the user's screen), and memory with live terminals and device frames over hours.
 
 ## Phase 0 checklist
 
