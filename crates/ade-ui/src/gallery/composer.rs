@@ -8,11 +8,11 @@ use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal};
 use crate::session::controls::command_row;
 use crate::session::effort::{face, notches};
 use crate::session::goal_card;
-use crate::session::slash::{COMMANDS, Effort, picks};
+use crate::session::slash::{COMMANDS, Effort, Pick, picks};
 use crate::session::slash_list;
 use crate::toasts::{Toast, card as toast_card};
-use crate::tokens::{Type, radius, space, width};
-use crate::widgets::{Idle as _, lit_primary};
+use crate::tokens::{Type, radius, size, space, width};
+use crate::widgets::{Idle as _, glyph, lit_primary};
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
 const PLACEHOLDER: &str = "Describe what done means…";
@@ -57,6 +57,9 @@ fn chips(cx: &App) -> Div {
     )
 }
 
+const MENTION: &str = "Mention files…";
+const COMMANDS_TITLE: &str = "Commands";
+
 pub fn effort(cx: &App) -> AnyElement {
     v_flex()
         .gap(space::S6)
@@ -72,8 +75,8 @@ pub fn effort(cx: &App) -> AnyElement {
                     cx,
                 ))
                 .child(labelled(
-                    "moving · not applied yet",
-                    popover(face(3.4, true, Some("Opus"), None, cx), cx),
+                    "arrows · not applied yet",
+                    popover(face(3.0, true, Some("Opus"), None, cx), cx),
                     cx,
                 )),
         )
@@ -91,16 +94,38 @@ pub fn commands(cx: &App) -> AnyElement {
         .iter()
         .enumerate()
         .map(|(index, pick)| slash_list::row(*pick, index == 0, false, cx));
+    let theme = cx.theme();
     let menu = v_flex()
         .w(width::POPOVER)
         .gap(space::S1)
+        .child(
+            h_flex()
+                .px(space::S2)
+                .py(space::S1)
+                .gap(space::S2)
+                .type_body()
+                .child(glyph(IconName::Paperclip, size::ICON, true, cx))
+                .child(MENTION),
+        )
+        .child(
+            div()
+                .mt(space::S1)
+                .pt(space::S2)
+                .px(space::S2)
+                .border_t_1()
+                .border_color(theme.border)
+                .type_meta()
+                .text_color(theme.muted_foreground)
+                .child(COMMANDS_TITLE),
+        )
         .children(COMMANDS.into_iter().map(|command| {
             div()
                 .px(space::S2)
                 .py(space::S1)
                 .type_body()
                 .child(command_row(command, cx))
-        }));
+        }))
+        .child(slash_list::row(Pick::Clear, false, true, cx));
     h_flex()
         .flex_wrap()
         .items_start()

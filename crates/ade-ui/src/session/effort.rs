@@ -1,4 +1,4 @@
-use crate::widgets::Idle as _;
+use crate::widgets::{Idle as _, dot};
 use ade_core::SessionId;
 use gpui_kit::base::{Transition, transition};
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -165,10 +165,12 @@ pub fn face(
                         .child(shown.label()),
                 )
                 .child(
-                    div()
+                    h_flex()
+                        .gap(space::S1)
                         .type_meta()
                         .opacity(fade)
                         .text_color(theme.muted_foreground)
+                        .when(unsent, |line| line.child(dot(theme.warning)))
                         .child(if unsent { UNSENT } else { shown.hint() }),
                 ),
         )
