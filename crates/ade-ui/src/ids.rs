@@ -186,6 +186,13 @@ pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const PREVIEW_FRAME: &str = "preview-frame";
 pub const PREVIEW_PICTURE: &str = "preview-picture";
+pub fn preview_screen(index: usize) -> ElementId {
+    if index == 0 {
+        ElementId::from(PREVIEW_PICTURE)
+    } else {
+        scoped("preview-picture", index.to_string())
+    }
+}
 pub const PREVIEW_MISSING: &str = "preview-missing";
 pub const QA_RESULT: &str = "qa-result";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";

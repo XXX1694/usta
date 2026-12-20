@@ -2,10 +2,12 @@ use std::sync::Arc;
 
 use ade_core::{SessionId, Surface};
 use ade_devices::{Frame, FrameFormat};
-use ade_mcp::Viewport;
-use gpui_kit::component::{ActiveTheme, v_flex};
+use ade_mcp::{ScreenView, Viewport};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, RenderImage, Task, TestSupportExt, Window, div, img};
+use gpui_kit::{
+    AnyElement, Context, RenderImage, SharedString, Task, TestSupportExt, Window, div, img,
+};
 
 use super::Panel;
 use crate::cockpit::{PanelTab, surface_of};
@@ -20,8 +22,23 @@ const WAITING_ANDROID: &str = "The emulator's screen appears here when the agent
 pub(super) struct Live {
     session: SessionId,
     viewport: Viewport,
+    screens: Vec<LiveScreen>,
+    _lineup: Task<()>,
+}
+
+struct LiveScreen {
+    id: String,
+    platform: &'static str,
+    label: String,
+    view: ScreenView,
     picture: Option<Arc<RenderImage>>,
     _feed: Task<()>,
+}
+
+impl Drop for LiveScreen {
+    fn drop(&mut self) {
+        self.view.watch(false);
+    }
 }
 
 fn decode(frame: &Frame) -> Option<Arc<RenderImage>> {
@@ -36,6 +53,26 @@ fn decode(frame: &Frame) -> Option<Arc<RenderImage>> {
         pixel.swap(0, 2);
     }
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])))
+}
+
+fn phone(surface: Surface) -> bool {
+    matches!(surface, Surface::IosSim | Surface::Android)
+}
+
+fn shown_on(platform: &str, surface: Option<Surface>) -> bool {
+    match (surface_of(platform), surface) {
+        (Some(own), Some(shown)) => own == shown || (phone(own) && phone(shown)),
+        _ => false,
+    }
+}
+
+fn platform_name(platform: &str) -> &str {
+    match platform {
+        "ios" => "iOS",
+        "android" => "Android",
+        "web" => "Web",
+        other => other,
+    }
 }
 
 impl Panel {
@@ -54,16 +91,25 @@ impl Panel {
         if outlived || self.live.as_ref().map(|live| live.session) != wanted {
             self.leave_device(window, cx);
             self.live = wanted.and_then(|session| self.face_device(session, window, cx));
+            if let Some(session) = wanted {
+                self.regroup(session, window, cx);
+            }
         }
         if let Some(live) = &self.live {
-            let facing = live.viewport.platform().and_then(surface_of);
-            live.viewport.watch(facing.is_some() && facing == surface);
+            for screen in &live.screens {
+                screen.view.watch(shown_on(screen.platform, surface));
+            }
         }
     }
 
     fn leave_device(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(picture) = self.live.take().and_then(|live| live.picture) {
-            cx.drop_image(picture, Some(window));
+        let Some(live) = self.live.take() else {
+            return;
+        };
+        for mut screen in live.screens {
+            if let Some(picture) = screen.picture.take() {
+                cx.drop_image(picture, Some(window));
+            }
         }
     }
 
@@ -74,7 +120,62 @@ impl Panel {
         cx: &mut Context<Self>,
     ) -> Option<Live> {
         let viewport = self.cockpit.read(cx).viewport(session)?;
-        let mut frames = viewport.frames();
+        let mut lineup = viewport.lineup();
+        let watcher = cx.spawn_in(window, async move |this, cx| {
+            while lineup.changed().await {
+                let moved = this.update_in(cx, |this, window, cx| {
+                    this.regroup(session, window, cx);
+                    this.follow_device(window, cx);
+                });
+                if moved.is_err() {
+                    break;
+                }
+            }
+        });
+        Some(Live {
+            session,
+            viewport,
+            screens: Vec::new(),
+            _lineup: watcher,
+        })
+    }
+
+    fn regroup(&mut self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(live) = self.live.as_mut().filter(|live| live.session == session) else {
+            return;
+        };
+        let views = live.viewport.screens();
+        let mut kept = Vec::new();
+        for mut screen in std::mem::take(&mut live.screens) {
+            if views.iter().any(|view| view.id() == screen.id) {
+                kept.push(screen);
+            } else if let Some(picture) = screen.picture.take() {
+                cx.drop_image(picture, Some(window));
+            }
+        }
+        let mut ordered = Vec::new();
+        for view in views {
+            let at = kept.iter().position(|screen| screen.id == view.id());
+            match at {
+                Some(at) => ordered.push(kept.remove(at)),
+                None => ordered.push(Self::feed(session, view, window, cx)),
+            }
+        }
+        if let Some(live) = self.live.as_mut().filter(|live| live.session == session) {
+            live.screens = ordered;
+        }
+        cx.notify();
+    }
+
+    fn feed(
+        session: SessionId,
+        view: ScreenView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> LiveScreen {
+        let id = view.id().to_owned();
+        let shown_id = id.clone();
+        let mut frames = view.frames();
         let feed = cx.spawn_in(window, async move |this, cx| {
             loop {
                 let picture = match frames.latest() {
@@ -86,7 +187,7 @@ impl Panel {
                 };
                 if let Some(picture) = picture {
                     let shown = this.update_in(cx, |this, window, cx| {
-                        this.show_frame(session, picture, window, cx);
+                        this.show_frame(session, &shown_id, picture, window, cx);
                     });
                     if shown.is_err() {
                         break;
@@ -97,23 +198,31 @@ impl Panel {
                 }
             }
         });
-        Some(Live {
-            session,
-            viewport,
+        LiveScreen {
+            id,
+            platform: view.platform(),
+            label: view.label().to_owned(),
+            view,
             picture: None,
             _feed: feed,
-        })
+        }
     }
 
     fn show_frame(
         &mut self,
         session: SessionId,
+        id: &str,
         picture: Option<Arc<RenderImage>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let replaced = match self.live.as_mut().filter(|live| live.session == session) {
-            Some(live) => std::mem::replace(&mut live.picture, picture),
+        let screen = self
+            .live
+            .as_mut()
+            .filter(|live| live.session == session)
+            .and_then(|live| live.screens.iter_mut().find(|screen| screen.id == id));
+        let replaced = match screen {
+            Some(screen) => std::mem::replace(&mut screen.picture, picture),
             None => picture,
         };
         if let Some(replaced) = replaced {
@@ -123,12 +232,22 @@ impl Panel {
     }
 
     pub fn has_frame(&self, session: SessionId) -> bool {
-        self.picture_of(session).is_some()
+        self.live
+            .as_ref()
+            .filter(|live| live.session == session)
+            .is_some_and(|live| live.screens.iter().any(|screen| screen.picture.is_some()))
     }
 
-    fn picture_of(&self, session: SessionId) -> Option<&Arc<RenderImage>> {
-        let live = self.live.as_ref().filter(|live| live.session == session)?;
-        live.picture.as_ref()
+    pub fn shown_screens(&self, session: SessionId) -> usize {
+        self.live
+            .as_ref()
+            .filter(|live| live.session == session)
+            .map_or(0, |live| {
+                live.screens
+                    .iter()
+                    .filter(|screen| screen.picture.is_some())
+                    .count()
+            })
     }
 }
 
@@ -138,33 +257,63 @@ pub(super) fn screen(
     surface: Surface,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
-    let view = panel.cockpit.read(cx);
-    if view.device_surface(session) != Some(surface) {
+    let live = panel.live.as_ref().filter(|live| live.session == session)?;
+    let shown: Vec<(&LiveScreen, Arc<RenderImage>)> = live
+        .screens
+        .iter()
+        .filter(|screen| shown_on(screen.platform, Some(surface)))
+        .filter_map(|screen| Some((screen, screen.picture.clone()?)))
+        .collect();
+    if shown.is_empty() {
         return None;
     }
-    let picture = panel.picture_of(session)?.clone();
+    let theme = cx.theme();
+    let captioned = shown.len() > 1;
     Some(
-        div()
+        h_flex()
             .id(ids::PREVIEW_FRAME)
-            .relative()
             .size_full()
+            .gap(space::S3)
+            .p(space::S3)
             .overflow_hidden()
-            .child(
-                div()
-                    .absolute()
-                    .top(space::S3)
-                    .bottom(space::S3)
-                    .left(space::S3)
-                    .right(space::S3)
-                    .child(
-                        img(picture)
-                            .id(ids::PREVIEW_PICTURE)
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .test_support(),
-                    ),
+            .children(
+                shown
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (screen, picture))| {
+                        let caption = SharedString::from(format!(
+                            "{} · {}",
+                            platform_name(screen.platform),
+                            screen.label
+                        ));
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .gap(space::S2)
+                            .when(captioned, |column| {
+                                column.child(
+                                    div()
+                                        .flex_none()
+                                        .type_meta()
+                                        .truncate()
+                                        .text_center()
+                                        .text_color(theme.muted_foreground)
+                                        .child(caption),
+                                )
+                            })
+                            .child(
+                                div().relative().flex_1().min_h_0().child(
+                                    img(picture)
+                                        .id(ids::preview_screen(index))
+                                        .absolute()
+                                        .top_0()
+                                        .left_0()
+                                        .size_full()
+                                        .test_support(),
+                                ),
+                            )
+                    }),
             )
             .test_support()
             .into_any_element(),

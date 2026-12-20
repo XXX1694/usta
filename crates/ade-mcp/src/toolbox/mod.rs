@@ -2,6 +2,8 @@ mod bench;
 mod handle;
 mod machine;
 mod picture;
+mod screen;
+mod starting;
 mod sweep;
 
 use std::collections::HashMap;
@@ -146,28 +148,76 @@ impl Viewport {
         self.bench.session
     }
 
-    pub fn watch(&self, watched: bool) {
-        self.bench.watch(watched);
-    }
-
-    pub fn platform(&self) -> Option<&'static str> {
-        self.bench.platform()
-    }
-
     pub fn closed(&self) -> bool {
         !self.bench.is_open()
     }
 
-    pub fn frames(&self) -> Frames {
-        Frames {
-            latest: self.bench.frames(),
+    pub fn screens(&self) -> Vec<ScreenView> {
+        self.bench
+            .screens()
+            .into_iter()
+            .map(|screen| ScreenView { screen })
+            .collect()
+    }
+
+    pub fn platform(&self) -> Option<&'static str> {
+        self.bench.screens().first().map(|screen| screen.platform)
+    }
+
+    pub fn lineup(&self) -> Lineup {
+        Lineup {
+            screens: self.bench.lineup(),
         }
     }
 }
 
-impl Drop for Viewport {
-    fn drop(&mut self) {
-        self.bench.watch(false);
+pub struct Lineup {
+    screens: watch::Receiver<Arc<Vec<Arc<screen::Screen>>>>,
+}
+
+impl Lineup {
+    pub fn ids(&self) -> Vec<String> {
+        self.screens
+            .borrow()
+            .iter()
+            .map(|screen| screen.id.clone())
+            .collect()
+    }
+
+    pub async fn changed(&mut self) -> bool {
+        self.screens.changed().await.is_ok()
+    }
+}
+
+pub struct ScreenView {
+    screen: Arc<screen::Screen>,
+}
+
+impl ScreenView {
+    pub fn id(&self) -> &str {
+        &self.screen.id
+    }
+
+    pub fn platform(&self) -> &'static str {
+        self.screen.platform
+    }
+
+    pub fn label(&self) -> &str {
+        &self.screen.label
+    }
+
+    pub fn open(&self) -> bool {
+        self.screen.is_open()
+    }
+
+    pub fn watch(&self, watched: bool) {
+        self.screen.watch(watched);
+    }
+
+    pub fn frames(&self) -> Frames {
+        Frames {
+            latest: self.screen.frames(),
+        }
     }
 }
 

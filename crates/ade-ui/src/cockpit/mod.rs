@@ -203,11 +203,14 @@ impl Cockpit {
 
     pub fn active_surface(&self) -> Option<Surface> {
         let project = self.selected_project()?;
-        let device = self.selected.and_then(|id| self.device_surface(id));
+        let devices = self
+            .selected
+            .map(|id| self.device_surfaces(id))
+            .unwrap_or_default();
         self.surface
-            .filter(|surface| project.has_surface(*surface) || device == Some(*surface))
+            .filter(|surface| project.has_surface(*surface) || devices.contains(surface))
             .or_else(|| project.surfaces.first().copied())
-            .or(device)
+            .or_else(|| devices.first().copied())
     }
 
     pub fn skipped_events(&self) -> u64 {

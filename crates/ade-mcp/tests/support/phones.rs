@@ -53,6 +53,7 @@ impl Device for Phone {
     }
 
     fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
+        self.log.note(format!("tap {}", self.serial));
         Ok(())
     }
 

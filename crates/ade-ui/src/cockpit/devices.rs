@@ -7,12 +7,10 @@ use gpui_kit::{AppContext as _, Context, Task};
 use super::Cockpit;
 use crate::terminals::ToolServer;
 
-const STOPPED: &str = "device_stop";
-
 #[derive(Default)]
 pub(super) struct Devices {
     toolbox: Option<Toolbox>,
-    surfaces: HashMap<SessionId, Surface>,
+    surfaces: HashMap<SessionId, Vec<Surface>>,
     listed: Vec<Listed>,
     _listing: Option<Task<()>>,
 }
@@ -69,7 +67,14 @@ impl Cockpit {
     }
 
     pub fn device_surface(&self, session: SessionId) -> Option<Surface> {
-        self.devices.surfaces.get(&session).copied()
+        self.device_surfaces(session).first().copied()
+    }
+
+    pub fn device_surfaces(&self, session: SessionId) -> &[Surface] {
+        self.devices
+            .surfaces
+            .get(&session)
+            .map_or(&[], Vec::as_slice)
     }
 
     pub fn surfaces_of(&self, session: &TaskSession) -> Vec<Surface> {
@@ -78,10 +83,10 @@ impl Cockpit {
             .project_of(session)
             .map(|project| project.surfaces.clone())
             .unwrap_or_default();
-        if let Some(extra) = self.device_surface(session.id)
-            && !surfaces.contains(&extra)
-        {
-            surfaces.push(extra);
+        for extra in self.device_surfaces(session.id) {
+            if !surfaces.contains(extra) {
+                surfaces.push(*extra);
+            }
         }
         surfaces
     }
@@ -108,26 +113,41 @@ impl Cockpit {
     }
 
     pub(super) fn follow_devices(&mut self, batch: &[BusRecv]) {
+        let mut moved: Vec<SessionId> = Vec::new();
         for message in batch {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
             };
-            let TracePayload::Device {
-                platform, action, ..
-            } = &event.payload
-            else {
+            let TracePayload::Device { platform, .. } = &event.payload else {
                 continue;
             };
-            match surface_of(platform) {
-                Some(_) if action == STOPPED => {
-                    self.devices.surfaces.remove(&event.session_id);
-                }
-                Some(surface) => {
-                    self.devices.surfaces.insert(event.session_id, surface);
-                }
-                None => {}
+            if surface_of(platform).is_some() && !moved.contains(&event.session_id) {
+                moved.push(event.session_id);
             }
         }
+        for session in moved {
+            let started = self.started_surfaces(session);
+            if started.is_empty() {
+                self.devices.surfaces.remove(&session);
+            } else {
+                self.devices.surfaces.insert(session, started);
+            }
+        }
+    }
+
+    fn started_surfaces(&self, session: SessionId) -> Vec<Surface> {
+        let Some(toolbox) = self.devices.toolbox.as_ref() else {
+            return Vec::new();
+        };
+        let mut surfaces = Vec::new();
+        for screen in toolbox.viewport(session).screens() {
+            if let Some(surface) = surface_of(screen.platform())
+                && !surfaces.contains(&surface)
+            {
+                surfaces.push(surface);
+            }
+        }
+        surfaces
     }
 
     pub(super) fn release_device(&mut self, session: SessionId, cx: &mut Context<Self>) {

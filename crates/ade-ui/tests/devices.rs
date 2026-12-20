@@ -17,7 +17,7 @@ use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 use serde_json::json;
 
-use support::device::{Notes, OnePage, picture};
+use support::device::{Notes, OnePage, TwoPhones, picture};
 use support::{
     agent_screen, cockpit, feed, frame, open, open_on, open_session, use_fake_agent, wait_until,
     world,
@@ -351,4 +351,71 @@ fn a_phone_screen_fits_into_the_preview_above_the_verification_card(cx: &mut Tes
         );
         assert!(area.bottom() <= card.top(), "{area:?} covers {card:?}");
     });
+}
+
+#[gpui_kit::test]
+fn two_phones_of_one_session_show_side_by_side(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(256);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let notes = Notes::default();
+    let machine = Arc::new(TwoPhones {
+        notes: notes.clone(),
+    });
+    let toolbox = Toolbox::on(bus.clone(), home.path(), machine);
+    let cockpit = cockpit(&shell, cx);
+    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_tools(toolbox.clone(), None, cx);
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+
+    call(
+        &toolbox,
+        running.id,
+        "device_start",
+        json!({ "device": "ios:sim-1" }),
+    );
+    call(
+        &toolbox,
+        running.id,
+        "device_start",
+        json!({ "device": "android:emu-1" }),
+    );
+    wait_until(cx, "both devices to be known", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.device_surfaces(running.id).len()) == 2
+    });
+    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Android, cx));
+    wait_until(cx, "both screens", |cx| {
+        panel.read_with(cx, |panel, _| panel.shown_screens(running.id)) == 2
+    });
+    frame(cx);
+    cx.update(|window, _| {
+        let first = window.find(ids::preview_screen(0)).bounds();
+        let second = window.find(ids::preview_screen(1)).bounds();
+        assert!(
+            first.right() <= second.left(),
+            "{first:?} overlaps {second:?}"
+        );
+    });
+
+    call(
+        &toolbox,
+        running.id,
+        "device_stop",
+        json!({ "device": "ios" }),
+    );
+    wait_until(cx, "one screen left", |cx| {
+        panel.read_with(cx, |panel, _| panel.shown_screens(running.id)) == 1
+    });
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit
+            .device_surfaces(running.id)
+            .to_vec()),
+        [Surface::Android]
+    );
 }

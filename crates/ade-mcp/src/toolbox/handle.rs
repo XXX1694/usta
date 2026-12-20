@@ -4,19 +4,21 @@ use ade_devices::web::web_address;
 use ade_devices::{Device, DeviceError, Key, Target};
 use serde_json::Value;
 
-use super::bench::{Bench, Work};
+use super::bench::{Bench, Choice};
 use super::machine::WEB;
 use super::picture;
+use super::screen::Screen;
+use super::starting::{list, start, stop};
 use crate::catalog;
-use crate::gatekeeper::{Gatekeeper, Phase, Reason, Signal};
+use crate::gatekeeper::{Phase, Reason, Signal};
 use crate::reply::Reply;
 
 const NO_DEVICE: &str = "No device is started. Start one with device_start (see list_devices), \
                          or open a web address with open_app.";
-const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with device_stop \
-                        in the session that started it.";
-const RUN_DROPPED: &str = " The verification run was dropped with the earlier device: begin \
-                           again with verify_begin.";
+const SEVERAL: &str = "Several devices of that kind are started. Pass device with the id that \
+                       list_devices shows under Started now.";
+const UNKNOWN: &str = "No started device matches that. list_devices shows the started ones \
+                       under Started now; start it first with device_start.";
 const SCALED: &str = " The picture is scaled down: act on elements by their reference, not by \
                       coordinates read from it.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
@@ -31,18 +33,18 @@ fn answer(bench: &Arc<Bench>, tool: &str, arguments: &Value) -> Result<Reply, St
         catalog::REPORT_PROGRESS => progress(bench, arguments),
         catalog::LIST_DEVICES => Ok(list(bench)),
         catalog::DEVICE_START => start(bench, word(arguments, "device").unwrap_or(WEB)),
-        catalog::DEVICE_STOP => stop(bench),
-        catalog::OPEN_APP => open(bench, needed(arguments, "target")?),
-        catalog::GET_TREE => tree(bench, word(arguments, "format") == Some("json")),
+        catalog::DEVICE_STOP => stop(bench, word(arguments, "device")),
+        catalog::OPEN_APP => open(bench, arguments, needed(arguments, "target")?),
+        catalog::GET_TREE => tree(bench, arguments),
         catalog::DEVICE_TAP => tap(bench, arguments),
         catalog::DEVICE_TYPE => type_text(bench, arguments),
-        catalog::DEVICE_KEY => key(bench, needed(arguments, "key")?),
+        catalog::DEVICE_KEY => key(bench, arguments, needed(arguments, "key")?),
         catalog::DEVICE_SWIPE => swipe(bench, arguments),
-        catalog::VERIFY_BEGIN => begin(bench, needed(arguments, "name")?),
+        catalog::VERIFY_BEGIN => begin(bench, arguments, needed(arguments, "name")?),
         catalog::VERIFY_CHECK => check(bench, arguments),
         catalog::VERIFY_FINISH => finish(bench),
-        catalog::DEVICE_SCREENSHOT => screenshot(bench, needed(arguments, "reason")?),
-        catalog::WEB_CONSOLE => console(bench),
+        catalog::DEVICE_SCREENSHOT => screenshot(bench, arguments, needed(arguments, "reason")?),
+        catalog::WEB_CONSOLE => console(bench, arguments),
         other => Err(format!("There is no tool {other}.")),
     }
 }
@@ -89,23 +91,42 @@ impl<T> Used<T> {
     }
 }
 
+pub(super) fn advice(choice: Choice) -> String {
+    match choice {
+        Choice::Nothing => NO_DEVICE,
+        Choice::Unknown => UNKNOWN,
+        Choice::Several => SEVERAL,
+    }
+    .to_owned()
+}
+
+fn pick(bench: &Bench, arguments: &Value) -> Result<Arc<Screen>, String> {
+    let work = bench.work();
+    work.chosen(word(arguments, "device"))
+        .map(Arc::clone)
+        .map_err(advice)
+}
+
 fn using<T>(
     bench: &Bench,
+    arguments: &Value,
     signal: Signal,
     act: impl FnOnce(&mut dyn Device) -> Result<T, DeviceError>,
 ) -> Result<Used<T>, String> {
+    let screen = pick(bench, arguments)?;
+    let (value, crashed) = {
+        let mut device = screen.device();
+        let value = act(device.as_mut()).map_err(|error| error.to_string())?;
+        (value, device.crashed())
+    };
     let mut work = bench.work();
-    let Work { gate, device, .. } = &mut *work;
-    let device = device.as_mut().ok_or(NO_DEVICE)?;
-    let value = act(device.as_mut()).map_err(|error| error.to_string())?;
-    let _ = gate.signal(signal);
-    let crashed = device.crashed();
+    let _ = work.gate.signal(signal);
     if crashed {
-        let _ = gate.signal(Signal::Crash);
+        let _ = work.gate.signal(Signal::Crash);
     }
     Ok(Used {
         value,
-        platform: device.platform(),
+        platform: screen.platform,
         crashed,
     })
 }
@@ -113,9 +134,8 @@ fn using<T>(
 fn platform(bench: &Bench) -> &'static str {
     bench
         .work()
-        .device
-        .as_ref()
-        .map_or("device", |device| device.platform())
+        .active()
+        .map_or("device", |screen| screen.platform)
 }
 
 fn progress(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
@@ -128,106 +148,21 @@ fn progress(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
     Ok(Reply::ok("Noted."))
 }
 
-fn list(bench: &Bench) -> Reply {
-    let mut lines: Vec<String> = bench
-        .machine
-        .list()
-        .iter()
-        .map(|listed| listed.line())
-        .collect();
-    let work = bench.work();
-    lines.push(match work.device.as_ref() {
-        Some(device) => format!("Started now: {} {}", device.platform(), device.label()),
-        None => "Started now: nothing".to_owned(),
-    });
-    Reply::ok(lines.join("\n"))
-}
-
-fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
-    let mut work = bench.work();
-    let asked_again = work.started_as.as_deref() == Some(id);
-    if asked_again && work.device.as_mut().is_some_and(|device| !device.crashed()) {
-        return Ok(Reply::ok(already(id)));
-    }
-    let replacing = work.device.is_some();
-    if !replacing && !bench.reserve() {
-        return Err(TOO_MANY.to_owned());
-    }
-    let device = match bench.machine.start(id) {
-        Ok(device) => device,
-        Err(error) => {
-            if !replacing {
-                bench.release();
-            }
-            return Err(error.to_string());
-        }
-    };
-    if work
-        .device
-        .as_ref()
-        .is_some_and(|attached| is_the_same(attached.as_ref(), device.as_ref()))
-    {
-        work.started_as = Some(id.to_owned());
-        return Ok(Reply::ok(already(id)));
-    }
-    let platform = device.platform();
-    let run_dropped = replacing && work.gate.phase() != Phase::Idle;
-    if run_dropped {
-        work.gate = Gatekeeper::default();
-    }
-    bench.attach(&mut work, device);
-    work.started_as = Some(id.to_owned());
-    drop(work);
-    bench.step(platform, "device_start", id, None);
-    let mut text = format!(
-        "Started {id}. Open something with open_app, then read it with get_accessibility_tree."
-    );
-    if run_dropped {
-        text.push_str(RUN_DROPPED);
-    }
-    Ok(Reply::ok(text))
-}
-
-fn already(id: &str) -> String {
-    format!("{id} is already started. For a fresh one, call device_stop first.")
-}
-
-fn is_the_same(attached: &dyn Device, wanted: &dyn Device) -> bool {
-    let same_screen = attached.platform() != WEB
-        && attached.platform() == wanted.platform()
-        && attached.label() == wanted.label();
-    same_screen && (attached.lent() || !wanted.lent())
-}
-
-fn stop(bench: &Bench) -> Result<Reply, String> {
-    let platform = platform(bench);
-    let stopped = bench
-        .detach(&mut bench.work())
-        .map_err(|error| error.to_string())?;
-    if stopped {
-        bench.step(platform, "device_stop", "", None);
-    }
-    Ok(Reply::ok(if stopped {
-        "Stopped."
-    } else {
-        "No device was started."
-    }))
-}
-
-fn open(bench: &Arc<Bench>, target: &str) -> Result<Reply, String> {
-    let nothing_started = bench.work().device.is_none();
+fn open(bench: &Arc<Bench>, arguments: &Value, target: &str) -> Result<Reply, String> {
+    let nothing_started = bench.work().screens.is_empty();
     if nothing_started && web_address(target).is_ok() {
         start(bench, WEB)?;
     }
-    let used = using(bench, Signal::Act, |device| device.open(target))?;
+    let used = using(bench, arguments, Signal::Act, |device| device.open(target))?;
     bench.step(used.platform, "open_app", target, None);
     Ok(used.reply(format!(
         "Opened {target}. Read it with get_accessibility_tree."
     )))
 }
 
-fn tree(bench: &Bench, as_json: bool) -> Result<Reply, String> {
-    let used = using(bench, Signal::Look, |device| device.tree())?;
+fn tree(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
+    let as_json = word(arguments, "format") == Some("json");
+    let used = using(bench, arguments, Signal::Look, |device| device.tree())?;
     let elements = used.value.count();
     bench.step(
         used.platform,
@@ -253,7 +188,7 @@ fn tap(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
         (None, Some(x), Some(y)) => (Target::Point { x, y }, format!("{x}, {y}")),
         _ => return Err("Give a ref, or both x and y.".to_owned()),
     };
-    let used = using(bench, Signal::Act, |device| device.tap(&target))?;
+    let used = using(bench, arguments, Signal::Act, |device| device.tap(&target))?;
     bench.step(used.platform, "tap", &said, None);
     Ok(used.reply(format!("Tapped {said}.")))
 }
@@ -264,17 +199,19 @@ fn type_text(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
         .filter(|text| !text.is_empty())
         .ok_or("The argument text is missing.")?;
     let into = word(arguments, "ref");
-    let used = using(bench, Signal::Act, |device| device.type_text(text, into))?;
+    let used = using(bench, arguments, Signal::Act, |device| {
+        device.type_text(text, into)
+    })?;
     bench.step(used.platform, "type", &shortened(text), None);
     Ok(used.reply("Typed."))
 }
 
-fn key(bench: &Bench, name: &str) -> Result<Reply, String> {
+fn key(bench: &Bench, arguments: &Value, name: &str) -> Result<Reply, String> {
     let key = Key::named(name).ok_or_else(|| {
         let known: Vec<&str> = Key::ALL.iter().map(|key| key.name()).collect();
         format!("There is no key {name}. Known keys: {}.", known.join(", "))
     })?;
-    let used = using(bench, Signal::Act, |device| device.key(key))?;
+    let used = using(bench, arguments, Signal::Act, |device| device.key(key))?;
     bench.step(used.platform, "key", key.name(), None);
     Ok(used.reply(format!("Pressed {}.", key.name())))
 }
@@ -284,13 +221,20 @@ fn swipe(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
     let (from, to) = point("from_x", "from_y")
         .zip(point("to_x", "to_y"))
         .ok_or("Give from_x, from_y, to_x and to_y.")?;
-    let used = using(bench, Signal::Act, |device| device.swipe(from, to))?;
+    let used = using(bench, arguments, Signal::Act, |device| {
+        device.swipe(from, to)
+    })?;
     let said = format!("{}, {} to {}, {}", from.0, from.1, to.0, to.1);
     bench.step(used.platform, "swipe", &said, None);
     Ok(used.reply("Swiped."))
 }
 
-fn begin(bench: &Bench, name: &str) -> Result<Reply, String> {
+fn begin(bench: &Bench, arguments: &Value, name: &str) -> Result<Reply, String> {
+    if let Some(wanted) = word(arguments, "device") {
+        let mut work = bench.work();
+        let id = work.chosen(Some(wanted)).map_err(advice)?.id.clone();
+        bench.choose(&mut work, &id);
+    }
     let _ = bench.work().gate.signal(Signal::Begin);
     bench.step(platform(bench), "verify_begin", name, None);
     Ok(Reply::ok(
@@ -356,21 +300,23 @@ fn finish(bench: &Bench) -> Result<Reply, String> {
     }))
 }
 
-fn screenshot(bench: &Bench, reason: &str) -> Result<Reply, String> {
+fn screenshot(bench: &Bench, arguments: &Value, reason: &str) -> Result<Reply, String> {
     let reason = Reason::ALL
         .into_iter()
         .find(|known| known.name() == reason)
         .ok_or("The reason is failure_capture or final_design_review.")?;
+    let screen = pick(bench, arguments)?;
     let mut work = bench.work();
-    let Work { gate, device, .. } = &mut *work;
-    let device = device.as_mut().ok_or(NO_DEVICE)?;
-    let mut granted = *gate;
+    let mut granted = work.gate;
     granted
         .screenshot(reason)
         .map_err(|refusal| refusal.advice())?;
-    let platform = device.platform();
-    let taken = device.screenshot().map_err(|error| error.to_string())?;
-    *gate = granted;
+    let platform = screen.platform;
+    let taken = screen
+        .device()
+        .screenshot()
+        .map_err(|error| error.to_string())?;
+    work.gate = granted;
     let (frame, scaled) = picture::fitted(taken);
     let kept = bench.keep(&mut work, reason.name(), &frame);
     drop(work);
@@ -382,8 +328,10 @@ fn screenshot(bench: &Bench, reason: &str) -> Result<Reply, String> {
     Ok(Reply::ok(said).with_picture(&frame))
 }
 
-fn console(bench: &Bench) -> Result<Reply, String> {
-    let used = using(bench, Signal::Look, |device| Ok(device.problems()))?;
+fn console(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
+    let used = using(bench, arguments, Signal::Look, |device| {
+        Ok(device.problems())
+    })?;
     Ok(used.reply(if used.value.is_empty() {
         "Nothing went wrong on the page since the last call.".to_owned()
     } else {

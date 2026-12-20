@@ -309,18 +309,21 @@ async fn frames_come_only_while_someone_is_watching() {
     let desk = desk();
     desk.call("device_start", json!({ "device": "web" })).await;
     let viewport = desk.toolbox.viewport(desk.session);
-    let mut frames = viewport.frames();
+    let screens = viewport.screens();
+    assert_eq!(screens.len(), 1);
+    let screen = &screens[0];
+    let mut frames = screen.frames();
     assert_eq!(viewport.platform(), Some("web"));
     assert!(frames.latest().is_none());
     tokio::time::sleep(Duration::from_millis(250)).await;
     assert_eq!(desk.notes.frames.load(Ordering::SeqCst), 0);
 
-    viewport.watch(true);
+    screen.watch(true);
     let arrived = tokio::time::timeout(Duration::from_secs(5), frames.changed()).await;
     assert_eq!(arrived, Ok(true));
     assert!(frames.latest().unwrap().bytes.starts_with(&[0xff, 0xd8]));
 
-    viewport.watch(false);
+    screen.watch(false);
     tokio::time::sleep(Duration::from_millis(400)).await;
     let after_hiding = desk.notes.frames.load(Ordering::SeqCst);
     tokio::time::sleep(Duration::from_millis(400)).await;
