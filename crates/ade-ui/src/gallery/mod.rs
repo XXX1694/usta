@@ -1,6 +1,7 @@
 mod components;
 mod composer;
 mod foundations;
+mod steps;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -18,7 +19,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 20] = [
+const SECTIONS: [(&str, &str, Sample); 21] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -73,6 +74,11 @@ const SECTIONS: [(&str, &str, Sample); 20] = [
         "Goal",
         "Goal mode lights the whole composer and swaps Send for Start goal. The card shows only what Usta knows: the condition, how long it has run, Status and Stop.",
         composer::goal,
+    ),
+    (
+        "Task steps",
+        "A session's tasks as steps on a rail: done steps lit, the current one ringed and saying what the agent does now, the rest quiet. The meter counts done tasks. On Home it folds into the card; in a session it is the Tasks block.",
+        steps::steps,
     ),
     (
         "Toasts",

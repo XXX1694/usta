@@ -151,6 +151,18 @@ pub fn home_card(id: SessionId) -> ElementId {
     scoped("home-card", id.to_string())
 }
 
+pub fn home_steps(id: SessionId) -> ElementId {
+    scoped("home-steps", id.to_string())
+}
+
+pub fn home_steps_list(id: SessionId) -> ElementId {
+    scoped("home-steps-list", id.to_string())
+}
+
+pub fn task_meter(id: SessionId) -> ElementId {
+    scoped("task-meter", id.to_string())
+}
+
 pub fn home_review(id: SessionId) -> ElementId {
     scoped("home-review", id.to_string())
 }

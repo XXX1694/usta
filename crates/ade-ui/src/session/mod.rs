@@ -339,7 +339,7 @@ impl Render for SessionView {
                 view.drop_files(dropped, window, cx);
             }))
             .child(self.header(&session, project.as_deref(), cx))
-            .children(tasks::checklist(&session, self.tasks_open(), cx).map(items::column))
+            .children(tasks::checklist(&session, self.tasks_open(), window, cx).map(items::column))
             .children(goal_card::card(self, &session, block.is_none(), cx).map(items::column))
             .child(if self.list.item_count() == 0 {
                 blank::blank(&self.cockpit, &session, cx)

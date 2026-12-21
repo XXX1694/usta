@@ -23,6 +23,7 @@ pub mod size {
     pub const ICON: Pixels = px(16.);
     pub const ICON_SM: Pixels = px(14.);
     pub const DOT: Pixels = px(8.);
+    pub const NODE: Pixels = px(10.);
     pub const ROW_SM: Pixels = px(28.);
     pub const ROW: Pixels = px(32.);
     pub const ROW_LG: Pixels = px(36.);
@@ -153,6 +154,7 @@ pub mod width {
     pub const NAME: Pixels = px(184.);
     pub const ROW_META: Pixels = px(64.);
     pub const CONTEXT_BAR: Pixels = px(64.);
+    pub const METER: Pixels = px(64.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
     pub const SAMPLE: Pixels = px(480.);

@@ -32,6 +32,7 @@ pub mod shortcuts;
 mod sidebar;
 mod smoke;
 mod status;
+mod steps;
 pub mod storage;
 pub(crate) mod surface;
 pub mod syntax;

@@ -2,12 +2,12 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, Project, TaskSession};
 use chrono::{DateTime, Utc};
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, Window, div};
 
+use super::fold::Steps;
 use crate::brands::stack_tile;
 use crate::cockpit::Cockpit;
 use crate::fill;
@@ -17,7 +17,7 @@ use crate::motion::hover_fill;
 use crate::status::status_label;
 use crate::surface::Card as _;
 use crate::tokens::{Type, radius, size, space, width};
-use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, inline_icon, mono, status_chip};
+use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, mono, status_chip};
 
 pub(super) fn card(
     cockpit: &Entity<Cockpit>,
@@ -30,6 +30,10 @@ pub(super) fn card(
     let id = session.id;
     let hover = fill::hover(cx);
     let (shown, track) = hover_fill(&ids::home_card(id), hover, window, cx);
+    let steps = Steps::of(session, window, cx);
+    let steps_toggle =
+        (session.task_progress().total > 0).then(|| steps.toggle(session, window, cx));
+    let steps_body = steps.body(session, window, cx);
     let theme = cx.theme();
     let waiting = session.agent_status == AgentStatus::NeedsYou;
     let line = session
@@ -38,7 +42,6 @@ pub(super) fn card(
         .filter(|_| waiting)
         .or(session.activity.as_deref())
         .unwrap_or(&session.prompt);
-    let progress = session.task_progress();
     let open = cockpit.clone();
     let review = cockpit.clone();
     v_flex()
@@ -97,17 +100,7 @@ pub(super) fn card(
                         .truncate()
                         .child(SharedString::from(project.name.clone()))
                 }))
-                .when(progress.total > 0, |meta| {
-                    meta.child(
-                        h_flex()
-                            .gap(space::S1)
-                            .child(inline_icon(IconName::ListChecks))
-                            .child(SharedString::from(format!(
-                                "{} / {}",
-                                progress.done, progress.total
-                            ))),
-                    )
-                })
+                .children(steps_toggle)
                 .when(session.diff.files > 0, |meta| {
                     meta.child(diff_stat(
                         session.diff.added,
@@ -131,6 +124,7 @@ pub(super) fn card(
                     },
                 ),
         )
+        .children(steps_body)
         .test_support()
         .into_any_element()
 }

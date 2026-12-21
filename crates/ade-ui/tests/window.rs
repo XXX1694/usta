@@ -48,6 +48,26 @@ fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn the_steps_of_a_home_card_unfold_without_opening_the_session(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    cx.update(|window, _| assert!(window.try_find(ids::home_steps_list(running.id)).is_none()));
+
+    cx.update(|window, cx| window.click(ids::home_steps(running.id), cx));
+    pass(UNFOLDED, cx);
+    shell.read_with(cx, |shell, cx| {
+        assert_eq!(shell.cockpit().read(cx).view(), CenterView::Home);
+    });
+    cx.update(|window, cx| {
+        assert!(window.find(ids::home_steps_list(running.id)).visible());
+        window.click(ids::home_steps(running.id), cx);
+    });
+    pass(UNFOLDED, cx);
+    cx.update(|window, _| assert!(window.try_find(ids::home_steps_list(running.id)).is_none()));
+}
+
+#[gpui_kit::test]
 fn the_pending_toggle_keeps_only_sessions_that_wait_for_the_user(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (_, running, ready, events) = world();

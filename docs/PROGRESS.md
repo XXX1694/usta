@@ -344,6 +344,8 @@ Not measured: frames as the display shows them (that needs the real window in fr
 
 - 2026-12-20. **A local macOS bundle.** `scripts/bundle-macos.sh` builds the release binary and wraps it as `target/bundle/Usta.app` (bundle id `dev.usta.app`, the same as `cx.set_app_identity`, the dark app icon from `assets/icon/usta-dark.icns`, macOS 13 or later) and a compressed `Usta-<version>.dmg` with an Applications link. The app is signed ad hoc (`codesign --sign -`), not with a Developer ID and not notarized: it opens on the Mac that built it, and on another Mac only after right-click, Open. Usta registers its own executable as the tool server of the agents it starts, so an app moved after projects were added keeps the old path until those sessions start again.
 
+- 2026-12-21. **Task steps on a rail.** After a component the owner showed (an agent task card that folds into a step rail), a session's tasks are drawn as steps on a rail with a progress meter, on the Home card (folded by default, a click on the meter opens it) and as the Tasks block of a session. The reference also showed a priority, an agent per step and retry counts; Usta knows none of them (a task has a title and a state, the session has one agent and one activity line), so they are left out rather than invented. The current step carries the session's activity line.
+
 ## Needs the user
 
 Each entry: what is blocked, why, the exact command or action that unblocks it.
