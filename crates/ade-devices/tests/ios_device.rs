@@ -204,10 +204,34 @@ fn screenshot_reports_a_simulator_that_cannot_be_captured() {
     let error = device.screenshot().unwrap_err();
 
     assert!(matches!(&error, DeviceError::Failed { .. }), "{error:?}");
-    assert_eq!(
-        calls_after_attaching(&xcrun),
-        lines(&[HELP, SHOT_TO_STDOUT])
-    );
+    let calls = calls_after_attaching(&xcrun);
+    assert_eq!(&calls[..2], lines(&[HELP, SHOT_TO_STDOUT]));
+    assert_eq!(calls.len(), 3);
+    assert!(calls[2].starts_with(SHOT_TO_FILE));
+}
+
+#[test]
+fn screenshot_moves_to_a_file_when_simctl_cannot_write_to_stdout() {
+    let stage = Stage::open();
+    let xcrun = xcrun(&stage)
+        .on(HELP, says(HELP_WITH_STDOUT))
+        .on(
+            SHOT_TO_STDOUT,
+            fails("You can't save the file \"-\" because the volume is read only."),
+        )
+        .saving(SHOT_TO_FILE, PNG)
+        .build();
+    let mut device = attached(&xcrun);
+
+    let first = device.screenshot().unwrap();
+    let second = device.screenshot().unwrap();
+
+    let calls = calls_after_attaching(&xcrun);
+    assert_eq!(first.bytes, PNG);
+    assert_eq!(second.bytes, PNG);
+    assert_eq!(&calls[..2], lines(&[HELP, SHOT_TO_STDOUT]));
+    assert_eq!(calls.len(), 4);
+    assert!(calls[2].starts_with(SHOT_TO_FILE) && calls[3].starts_with(SHOT_TO_FILE));
 }
 
 #[test]

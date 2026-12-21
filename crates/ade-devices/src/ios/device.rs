@@ -176,11 +176,23 @@ impl Device for IosDevice {
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
         if self.shoots_to_stdout() {
-            let bytes = self.shot("-")?;
-            if is_png(&bytes) {
-                return Ok(Frame::png(bytes));
+            match self.shot("-") {
+                Ok(bytes) if is_png(&bytes) => return Ok(Frame::png(bytes)),
+                Ok(_) => {
+                    tracing::debug!(
+                        "simctl did not print a PNG, taking screenshots through a file"
+                    );
+                }
+                Err(refused) => {
+                    let saved = self.shot_through_file().ok().filter(|bytes| is_png(bytes));
+                    let Some(bytes) = saved else {
+                        return Err(refused);
+                    };
+                    tracing::debug!(%refused, "simctl could not print a screenshot, using a file");
+                    self.shoots_to_stdout = Some(false);
+                    return Ok(Frame::png(bytes));
+                }
             }
-            tracing::debug!("simctl did not print a PNG, taking the screenshot through a file");
             self.shoots_to_stdout = Some(false);
         }
         let bytes = self.shot_through_file()?;
