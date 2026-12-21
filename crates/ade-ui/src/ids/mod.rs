@@ -230,6 +230,9 @@ pub fn preview_screen(index: usize) -> ElementId {
         scoped("preview-picture", index.to_string())
     }
 }
+pub fn preview_touch(index: usize) -> ElementId {
+    scoped("preview-touch", index.to_string())
+}
 pub const PREVIEW_MISSING: &str = "preview-missing";
 pub const QA_RESULT: &str = "qa-result";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";

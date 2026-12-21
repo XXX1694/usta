@@ -13,8 +13,8 @@ use ade_mcp::{Listed, Toolbox};
 use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use ade_ui::terminals::ToolServer;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Modifiers, TestAppContext};
 use serde_json::json;
 
 use support::device::{Notes, OnePage, TwoPhones, picture};
@@ -354,7 +354,7 @@ fn a_phone_screen_fits_into_the_preview_above_the_verification_card(cx: &mut Tes
 }
 
 #[gpui_kit::test]
-fn two_phones_of_one_session_show_side_by_side(cx: &mut TestAppContext) {
+fn each_phone_shows_on_its_own_tab_and_a_click_reaches_it(cx: &mut TestAppContext) {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(256);
     let (shell, cx) = open_on(cx, &bus);
@@ -363,59 +363,49 @@ fn two_phones_of_one_session_show_side_by_side(cx: &mut TestAppContext) {
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
     let notes = Notes::default();
+    notes.show_a_phone_screen();
     let machine = Arc::new(TwoPhones {
         notes: notes.clone(),
     });
     let toolbox = Toolbox::on(bus.clone(), home.path(), machine);
     let cockpit = cockpit(&shell, cx);
-    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
     cockpit.update(cx, |cockpit, cx| {
         cockpit.use_tools(toolbox.clone(), None, cx);
         cockpit.show_panel(PanelTab::Preview, cx);
     });
-
-    call(
-        &toolbox,
-        running.id,
-        "device_start",
-        json!({ "device": "ios:sim-1" }),
-    );
-    call(
-        &toolbox,
-        running.id,
-        "device_start",
-        json!({ "device": "android:emu-1" }),
-    );
+    for device in ["ios:sim-1", "android:emu-1"] {
+        call(
+            &toolbox,
+            running.id,
+            "device_start",
+            json!({ "device": device }),
+        );
+    }
     wait_until(cx, "both devices to be known", |cx| {
         cockpit.read_with(cx, |cockpit, _| cockpit.device_surfaces(running.id).len()) == 2
     });
-    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Android, cx));
-    wait_until(cx, "both screens", |cx| {
-        panel.read_with(cx, |panel, _| panel.shown_screens(running.id)) == 2
-    });
-    frame(cx);
-    cx.update(|window, _| {
-        let first = window.find(ids::preview_screen(0)).bounds();
-        let second = window.find(ids::preview_screen(1)).bounds();
-        assert!(
-            first.right() <= second.left(),
-            "{first:?} overlaps {second:?}"
-        );
-    });
 
-    call(
-        &toolbox,
-        running.id,
-        "device_stop",
-        json!({ "device": "ios" }),
-    );
-    wait_until(cx, "one screen left", |cx| {
-        panel.read_with(cx, |panel, _| panel.shown_screens(running.id)) == 1
+    for surface in [Surface::Android, Surface::IosSim] {
+        cockpit.update(cx, |cockpit, cx| cockpit.show_surface(surface, cx));
+        wait_until(cx, "the tab's phone", |cx| {
+            frame(cx);
+            cx.update(|window, _| window.try_find(ids::preview_screen(0)).is_some())
+        });
+        cx.update(|window, _| {
+            assert!(window.try_find(ids::preview_screen(0)).is_some());
+            assert!(
+                window.try_find(ids::preview_screen(1)).is_none(),
+                "{surface:?} shows another platform's phone"
+            );
+        });
+    }
+
+    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Android, cx));
+    frame(cx);
+    let shown = cx.update(|window, _| window.find(ids::preview_screen(0)).bounds());
+    cx.simulate_click(shown.center(), Modifiers::default());
+    wait_until(cx, "the click to reach the emulator", |_| {
+        !notes.starting("tap").is_empty()
     });
-    assert_eq!(
-        cockpit.read_with(cx, |cockpit, _| cockpit
-            .device_surfaces(running.id)
-            .to_vec()),
-        [Surface::Android]
-    );
+    assert_eq!(notes.starting("tap"), ["tap android 450,2000"]);
 }

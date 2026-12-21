@@ -29,6 +29,16 @@ impl Notes {
         }
     }
 
+    pub fn starting(&self, prefix: &str) -> Vec<String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|call| call.starts_with(prefix))
+            .cloned()
+            .collect()
+    }
+
     pub fn has(&self, call: &str) -> bool {
         self.calls.lock().unwrap().iter().any(|known| known == call)
     }
@@ -75,7 +85,10 @@ impl Device for Page {
         Ok(Node::new("page"))
     }
 
-    fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
+    fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
+        if let Target::Point { x, y } = target {
+            self.notes.note(&format!("tap {} {x},{y}", self.platform));
+        }
         Ok(())
     }
 
@@ -87,8 +100,16 @@ impl Device for Page {
         Ok(())
     }
 
-    fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
+    fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
+        self.notes.note(&format!(
+            "swipe {} {},{} to {},{}",
+            self.platform, from.0, from.1, to.0, to.1
+        ));
         Ok(())
+    }
+
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        Ok((900, 4000))
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {

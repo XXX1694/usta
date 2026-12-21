@@ -57,13 +57,9 @@ fn decode(frame: &Frame) -> Option<Arc<RenderImage>> {
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])))
 }
 
-fn phone(surface: Surface) -> bool {
-    matches!(surface, Surface::IosSim | Surface::Android)
-}
-
 fn shown_on(platform: &str, surface: Option<Surface>) -> bool {
     match (surface_of(platform), surface) {
-        (Some(own), Some(shown)) => own == shown || (phone(own) && phone(shown)),
+        (Some(own), Some(shown)) => own == shown,
         _ => false,
     }
 }
@@ -320,11 +316,22 @@ pub(super) fn screen(
                                             .test_support(),
                                     )
                                     .child(touch::layer(
+                                        index,
                                         screen.view.clone(),
                                         &picture,
                                         Arc::clone(&screen.gesture),
                                     )),
                             )
+                            .children(screen.gesture.failure().map(|failure| {
+                                div()
+                                    .flex_none()
+                                    .type_meta()
+                                    .text_center()
+                                    .text_color(theme.danger)
+                                    .child(SharedString::from(format!(
+                                        "The touch did not reach the device: {failure}"
+                                    )))
+                            }))
                     }),
             )
             .test_support()
