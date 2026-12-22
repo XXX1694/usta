@@ -2,7 +2,7 @@ use crate::widgets::Idle as _;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ade_core::{AgentKind, TaskSession};
+use ade_core::{AgentKind, PermissionMode, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
@@ -42,6 +42,23 @@ pub fn room(width: Pixels) -> Room {
     } else {
         Room::Tight
     }
+}
+
+fn taken(session: &TaskSession, can_stop: bool) -> Pixels {
+    let shortest = PermissionMode::Auto.label().len();
+    let longer = session
+        .permission_mode
+        .label()
+        .len()
+        .saturating_sub(shortest);
+    let mut taken = width::LETTER * longer as f32;
+    if can_stop {
+        taken += size::ROW;
+    }
+    if usage::is_full(session) {
+        taken += width::COMPACT;
+    }
+    taken
 }
 
 fn measured(cell: Rc<Cell<Pixels>>) -> impl IntoElement {
@@ -87,17 +104,19 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room(view.composer_width.get()),
+        room: room(view.composer_width.get() - taken(session, can_stop)),
     };
+    let shows_goal = controls.room > Room::Tight || !(can_stop || goal_mode);
     let tools = h_flex()
-        .gap(space::S1)
+        .flex_shrink_1()
         .min_w_0()
-        .overflow_hidden()
-        .child(controls.plus(picks_mode, cx))
+        .gap(space::S1)
+        .child(whole(controls.plus(picks_mode, cx)))
         .when(picks_mode, |row| {
-            row.child(controls.mode(modes, mode_locked, view.cockpit.clone(), cx))
-                .child(controls.model(cx))
-                .child(effort::chip(view, &controls, window, cx))
+            let mode = controls.mode(modes, mode_locked, view.cockpit.clone(), cx);
+            row.child(div().flex_shrink_1().min_w_0().child(mode))
+                .child(whole(controls.model(cx)))
+                .child(whole(effort::chip(view, &controls, window, cx)))
         });
     let send = if goal_mode {
         start_goal()
@@ -154,7 +173,9 @@ pub(super) fn composer(
                     )
                 })
                 .children(usage::context(session, can_send, controls.room, cx))
-                .when(picks_mode, |row| row.child(controls.goal(goal_mode, cx)))
+                .when(picks_mode && shows_goal, |row| {
+                    row.child(controls.goal(goal_mode, cx))
+                })
                 .when(can_stop, |row| {
                     row.child(stop_button().on_click(cx.listener(|view, _, _, cx| {
                         view.stop_agent(cx);
@@ -169,6 +190,10 @@ pub(super) fn composer(
         .children(slash_list::list(view, cx))
         .child(frame)
         .into_any_element()
+}
+
+fn whole(control: AnyElement) -> Div {
+    div().flex_none().child(control)
 }
 
 pub fn stop_button() -> Button {

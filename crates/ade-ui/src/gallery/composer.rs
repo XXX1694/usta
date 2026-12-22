@@ -273,18 +273,16 @@ pub fn toasts(cx: &App) -> AnyElement {
 }
 
 pub fn context(cx: &App) -> AnyElement {
-    let figure = |used_tokens: u64, room: Room| {
-        let context = ContextUsage {
-            used_tokens,
-            window_tokens: 200_000,
-        };
-        context_figure(context, room, cx)
+    let used = |used_tokens: u64| ContextUsage {
+        used_tokens,
+        window_tokens: 200_000,
     };
+    let figure = |used_tokens: u64, room: Room| context_figure(used(used_tokens), room, cx);
     let full = |room: Room| {
         h_flex()
             .gap(space::S1)
-            .child(compact_button(room))
-            .child(figure(151_000, room))
+            .child(compact_button(used(151_000), room, cx))
+            .when(room > Room::Tight, |line| line.child(figure(151_000, room)))
     };
     h_flex()
         .flex_wrap()

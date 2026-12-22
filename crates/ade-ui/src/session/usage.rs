@@ -25,8 +25,8 @@ pub(super) fn context(
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
     let context = session.context?;
-    let compact = is_full(context).then(|| {
-        compact_button(room)
+    let compact = fills_up(context).then(|| {
+        compact_button(context, room, cx)
             .idle(cx, !enabled)
             .tooltip(COMPACT_HINT)
             .on_click(cx.listener(|view, _, _, cx| {
@@ -39,24 +39,32 @@ pub(super) fn context(
             .flex_none()
             .gap(space::S1)
             .children(compact)
-            .child(context_figure(context, room, cx).test_support())
+            .when(room > Room::Tight || !fills_up(context), |line| {
+                line.child(context_figure(context, room, cx).test_support())
+            })
             .test_support()
             .into_any_element(),
     )
 }
 
-fn is_full(context: ContextUsage) -> bool {
+fn fills_up(context: ContextUsage) -> bool {
     context.percent() >= COMPACT_AT
 }
 
-pub fn compact_button(room: Room) -> Button {
+pub(super) fn is_full(session: &TaskSession) -> bool {
+    session.context.is_some_and(fills_up)
+}
+
+pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
     let button = Button::new(ids::USAGE_COMPACT)
         .ghost()
         .icon(IconName::Layers);
-    if room == Room::Roomy {
-        button.label(COMPACT)
-    } else {
-        button
+    match room {
+        Room::Roomy => button.label(COMPACT),
+        Room::Snug => button,
+        Room::Tight => button
+            .label(format!("{}%", context.percent()))
+            .text_color(cx.theme().warning),
     }
 }
 
@@ -77,7 +85,7 @@ pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<D
         .flex_none()
         .px(space::S2)
         .type_meta()
-        .text_color(if is_full(context) {
+        .text_color(if fills_up(context) {
             theme.warning
         } else {
             theme.muted_foreground
