@@ -1,11 +1,9 @@
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window};
 
 use super::SessionView;
 use super::slash::CLEAR;
-use crate::tokens::radius;
+use crate::dialogs::{Weight, question};
 
 const TITLE: &str = "Clear the conversation?";
 const NOTE: &str =
@@ -22,18 +20,13 @@ pub fn confirm(view: Entity<SessionView>, goal: bool, window: &mut Window, cx: &
     let Some(session) = view.read(cx).shown else {
         return;
     };
-    window.open_alert_dialog(cx, move |alert, _, _| {
+    window.open_alert_dialog(cx, move |alert, _, cx| {
         let view = view.clone();
-        alert
-            .rounded(radius::XL)
-            .confirm()
-            .title(TITLE)
-            .description(note.clone())
-            .ok_text(CONFIRM)
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, _, cx| {
+        question(alert, TITLE, note.clone(), CONFIRM, Weight::Destructive, cx).on_ok(
+            move |_, _, cx| {
                 view.update(cx, |view, cx| view.run_command_in(session, CLEAR.text, cx));
                 true
-            })
+            },
+        )
     });
 }

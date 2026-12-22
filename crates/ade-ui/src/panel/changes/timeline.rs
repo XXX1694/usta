@@ -1,125 +1,61 @@
-use crate::widgets::Idle as _;
-use ade_core::SessionId;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use ade_core::{DiffStat, SessionId, TaskSession};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, div};
 
-use crate::code::code_block;
-use crate::format::{counted, split_path};
-use crate::ids;
+use super::footer::without_git;
+use super::head::{Listed, section, sunk};
+use crate::code::code_rows;
 use crate::panel::Panel;
 use crate::panel::outputs::FileView;
 use crate::syntax::Lang;
-use crate::tokens::{Type, size, space};
-use crate::widgets::{diff_stat, mono, quiet};
+use crate::widgets::empty_state;
 
-const GIT_HINT: &str = "This folder is not a git repository";
-const EMPTY: &str = "No changes yet.";
+const EMPTY: &str = "No changes yet";
+const EMPTY_NOTE: &str = "Files the agent edits show here with their diff.";
+const LOOSE_NOTE: &str = "Files the agent edits show here. This folder is not a git repository, so nothing can be committed.";
 
-pub(super) fn changes(panel: &Panel, files: &[FileView], cx: &Context<Panel>) -> AnyElement {
+pub(super) fn changes(
+    panel: &Panel,
+    session: &TaskSession,
+    files: &[FileView],
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let loose = panel.cockpit.read(cx).has_no_repository(session);
     if files.is_empty() {
-        return quiet(EMPTY, cx).into_any_element();
+        let note = if loose { LOOSE_NOTE } else { EMPTY_NOTE };
+        return empty_state(EMPTY, Some(note.into()), None, cx).into_any_element();
     }
-    let theme = cx.theme();
-    let added: u32 = files.iter().map(|file| file.added).sum();
-    let removed: u32 = files.iter().map(|file| file.removed).sum();
+    let stat = DiffStat {
+        added: files.iter().map(|file| file.added).sum(),
+        removed: files.iter().map(|file| file.removed).sum(),
+        files: u32::try_from(files.len()).unwrap_or(u32::MAX),
+    };
     v_flex()
         .size_full()
-        .child(
-            h_flex()
-                .flex_none()
-                .h(size::SUBBAR)
-                .px(space::S3)
-                .gap(space::S3)
-                .child(diff_stat(added, removed, true, cx))
-                .child(
-                    div()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(counted(files.len(), "file"))),
-                ),
-        )
         .child(div().flex_1().min_h_0().child(super::file_rows(panel, cx)))
-        .child(
-            h_flex()
-                .flex_none()
-                .justify_end()
-                .px(space::S3)
-                .py(space::S2)
-                .gap(space::S2)
-                .border_t_1()
-                .border_color(theme.border)
-                .child(action(ids::CHANGES_MERGE_SLOT, "Merge", cx).outline())
-                .child(action(ids::CHANGES_OPEN_PR, "Open PR", cx).outline())
-                .child(
-                    action(ids::CHANGES_COMMIT, "Commit", cx)
-                        .primary()
-                        .idle_solid(cx, true),
-                ),
-        )
+        .child(without_git(stat, panel.viewed_files(), loose, cx))
         .into_any_element()
-}
-
-fn action(id: &'static str, label: &'static str, cx: &App) -> Button {
-    Button::new(id)
-        .label(label)
-        .idle(cx, true)
-        .tooltip(GIT_HINT)
 }
 
 pub(super) fn file_section(
     panel: &Panel,
     session: SessionId,
+    at: usize,
     file: &FileView,
     content: u64,
     cx: &Context<Panel>,
 ) -> AnyElement {
-    let theme = cx.theme();
-    let viewed = panel.is_viewed(session, &file.path, content);
-    let (directory, name) = split_path(&file.path);
-    let path = file.path.clone();
-    v_flex()
-        .id(ids::changed_file(&file.path))
-        .w_full()
-        .border_t_1()
-        .border_color(theme.border)
-        .child(
-            h_flex()
-                .h(size::ROW_XL)
-                .px(space::S3)
-                .gap(space::S3)
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            mono(directory.to_owned(), cx)
-                                .min_w_0()
-                                .truncate()
-                                .text_color(theme.muted_foreground),
-                        )
-                        .child(mono(name.to_owned(), cx).min_w_0().truncate()),
-                )
-                .child(diff_stat(file.added, file.removed, true, cx))
-                .child(
-                    Checkbox::new(ids::viewed(&file.path))
-                        .small()
-                        .label("Viewed")
-                        .checked(viewed)
-                        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                            this.set_viewed(session, path.clone(), checked.then_some(content), cx);
-                        })),
-                ),
-        )
-        .when(!viewed, |section| {
-            section.child(div().px(space::S3).pb(space::S3).child(code_block(
-                &file.lines,
-                Lang::of_path(&file.path),
-                cx,
-            )))
-        })
-        .test_support()
-        .into_any_element()
+    let listed = Listed {
+        session,
+        path: &file.path,
+        first: at == 0,
+        staged: false,
+        added: file.added,
+        removed: file.removed,
+        content,
+    };
+    let body = (!listed.viewed(panel))
+        .then(|| sunk(cx).children(code_rows(&file.lines, Lang::of_path(&file.path), cx)));
+    section(&listed, None, body, panel, cx)
 }

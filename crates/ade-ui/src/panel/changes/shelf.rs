@@ -60,6 +60,10 @@ pub(super) struct Drawn {
 }
 
 impl Drawn {
+    pub(super) fn is_first(&self) -> bool {
+        self.at == 0
+    }
+
     pub(super) fn file(&self) -> Option<FileDiff> {
         self.view.files.get(self.at).cloned()
     }
@@ -147,6 +151,23 @@ impl Panel {
         self.review.shelf.follow(session, shown, shape);
     }
 
+    pub(super) fn viewed_files(&self) -> usize {
+        let shelf = &self.review.shelf;
+        let Some((session, shown)) = &shelf.shown else {
+            return 0;
+        };
+        shelf
+            .contents
+            .iter()
+            .enumerate()
+            .filter(|(at, content)| {
+                shown
+                    .path(*at)
+                    .is_some_and(|path| self.is_viewed(*session, path, **content))
+            })
+            .count()
+    }
+
     pub(super) fn file_row(&mut self, at: usize, cx: &mut Context<Self>) -> AnyElement {
         let Some((session, shown)) = self.review.shelf.shown.clone() else {
             return div().into_any_element();
@@ -165,7 +186,7 @@ impl Panel {
                 None => div().into_any_element(),
             },
             (Shown::Edits(files), Some(content)) => match files.get(at) {
-                Some(file) => super::timeline::file_section(self, session, file, content, cx),
+                Some(file) => super::timeline::file_section(self, session, at, file, content, cx),
                 None => div().into_any_element(),
             },
             (_, None) => div().into_any_element(),

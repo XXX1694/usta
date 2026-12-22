@@ -2,13 +2,13 @@ use std::path::PathBuf;
 
 use ade_core::ProjectId;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Styled as _, Task, Window};
+use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
 
 use crate::cockpit::Cockpit;
+use crate::dialogs::{Weight, question};
 use crate::toasts::{self, Toast};
-use crate::tokens::radius;
 
+const REMOVE: &str = "Remove project";
 const REMOVE_NOTE: &str =
     "Its sessions and their history leave Usta. The files on disk stay as they are.";
 
@@ -93,18 +93,14 @@ pub fn confirm_removal(
         .sum::<usize>();
     let note = removal_note(running);
     let cockpit = cockpit.clone();
-    window.open_alert_dialog(cx, move |alert, _, _| {
+    window.open_alert_dialog(cx, move |alert, _, cx| {
         let cockpit = cockpit.clone();
-        alert
-            .rounded(radius::XL)
-            .confirm()
-            .title(format!("Remove {name} from Usta?"))
-            .description(note.clone())
-            .ok_text("Remove")
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, _, cx| {
+        let title = format!("Remove {name} from Usta?");
+        question(alert, title, note.clone(), REMOVE, Weight::Destructive, cx).on_ok(
+            move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
                 true
-            })
+            },
+        )
     });
 }

@@ -36,6 +36,7 @@ pub mod size {
     pub const KEY: Pixels = px(20.);
     pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
+    pub const SIGN: Pixels = px(16.);
     pub const CODE_LINE: Pixels = px(20.);
     pub const TITLE_LINE: Pixels = px(22.);
     pub const ASKED: Pixels = px(320.);
@@ -179,6 +180,7 @@ pub mod width {
     pub const LANE_ACTION: Pixels = px(72.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
+    pub const LANE: Pixels = px(370.);
     pub const SAMPLE: Pixels = px(480.);
     pub const CARD_SAMPLE: Pixels = px(760.);
     pub const POPOVER: Pixels = px(288.);

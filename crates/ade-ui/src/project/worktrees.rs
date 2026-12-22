@@ -9,9 +9,10 @@ use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 use super::ProjectView;
 use super::limits::choice;
 use crate::cockpit::{ProjectSetup, SlotRow};
+use crate::dialogs::{Weight, question};
 use crate::format::{counted, disk};
 use crate::ids;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::mono;
 
 const INTRO: &str = "A session can run in its own copy of the repository, on its own branch. \
@@ -45,7 +46,7 @@ fn slot_row(
     let theme = cx.theme();
     let index = row.slot.index;
     let mergeable = !row.slot.dirty && row.slot.ahead > 0;
-    let question = format!(
+    let title = format!(
         "Merge {} into {}?",
         row.slot.branch.as_deref().unwrap_or("this worktree"),
         base.unwrap_or("the base branch")
@@ -102,7 +103,7 @@ fn slot_row(
                     .ghost()
                     .label("Merge")
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.confirm_slot_merge(project, index, question.clone(), window, cx);
+                        this.confirm_slot_merge(project, index, title.clone(), window, cx);
                     })),
             )
         })
@@ -232,25 +233,21 @@ impl ProjectView {
         &mut self,
         project: ProjectId,
         index: u8,
-        question: String,
+        title: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let cockpit = self.cockpit.clone();
-        window.open_alert_dialog(cx, move |alert, _, _| {
+        window.open_alert_dialog(cx, move |alert, _, cx| {
             let cockpit = cockpit.clone();
-            alert
-                .rounded(radius::XL)
-                .confirm()
-                .title(question.clone())
-                .description(MERGE_NOTE)
-                .ok_text("Merge")
-                .on_ok(move |_, _, cx| {
+            question(alert, title.clone(), MERGE_NOTE, "Merge", Weight::Usual, cx).on_ok(
+                move |_, _, cx| {
                     cockpit.update(cx, |cockpit, cx| {
                         cockpit.merge_worktree(project, index, cx);
                     });
                     true
-                })
+                },
+            )
         });
     }
 }

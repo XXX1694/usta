@@ -1,7 +1,9 @@
 mod comment;
 mod drafts;
 mod file;
+mod footer;
 mod git;
+mod head;
 mod lines;
 mod shelf;
 mod timeline;
@@ -12,7 +14,6 @@ use std::sync::Arc;
 use ade_core::{SessionId, TaskSession};
 use ade_git::FileDiff;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
@@ -22,8 +23,15 @@ use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
 use super::Panel;
 use crate::cockpit::GitAction;
+use crate::dialogs::{Weight, question};
 use crate::ids;
-use crate::tokens::radius;
+
+const DISCARD_NOTE: &str =
+    "The file goes back to the last commit. Usta keeps the discarded text as a patch.";
+const MERGE_NOTE: &str =
+    "The merge is made in the project folder. If files conflict, nothing is changed.";
+const PUSH_NOTE: &str =
+    "The branch is pushed to origin, then the page for a new pull request opens in the browser.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -100,7 +108,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         None => {
             let files = panel.edited_files();
             panel.follow_files(session.id, Shown::Edits(files.clone()));
-            timeline::changes(panel, &files, cx)
+            timeline::changes(panel, session, &files, cx)
         }
     }
 }
@@ -150,24 +158,23 @@ impl Panel {
     ) {
         let cockpit = self.cockpit.clone();
         let title = format!("Discard the changes in {}?", file.path);
-        window.open_alert_dialog(cx, move |alert, _, _| {
+        window.open_alert_dialog(cx, move |alert, _, cx| {
             let (cockpit, file) = (cockpit.clone(), file.clone());
-            alert
-                .rounded(radius::XL)
-                .confirm()
-                .title(title.clone())
-                .description(
-                    "The file goes back to the last commit. Usta keeps the discarded text as a patch.",
-                )
-                .ok_text("Discard")
-                .ok_variant(ButtonVariant::Danger)
-                .on_ok(move |_, _, cx| {
-                    let file = file.clone();
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.git_act(session, GitAction::Discard(file), cx);
-                    });
-                    true
-                })
+            question(
+                alert,
+                title.clone(),
+                DISCARD_NOTE,
+                "Discard changes",
+                Weight::Destructive,
+                cx,
+            )
+            .on_ok(move |_, _, cx| {
+                let file = file.clone();
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.git_act(session, GitAction::Discard(file), cx);
+                });
+                true
+            })
         });
     }
 
@@ -179,22 +186,16 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let cockpit = self.cockpit.clone();
-        window.open_alert_dialog(cx, move |alert, _, _| {
+        window.open_alert_dialog(cx, move |alert, _, cx| {
             let cockpit = cockpit.clone();
-            alert
-                .rounded(radius::XL)
-                .confirm()
-                .title(title.clone())
-                .description(
-                    "The merge is made in the project folder. If files conflict, nothing is changed.",
-                )
-                .ok_text("Merge")
-                .on_ok(move |_, _, cx| {
+            question(alert, title.clone(), MERGE_NOTE, "Merge", Weight::Usual, cx).on_ok(
+                move |_, _, cx| {
                     cockpit.update(cx, |cockpit, cx| {
                         cockpit.merge_slot(session, cx);
                     });
                     true
-                })
+                },
+            )
         });
     }
 
@@ -207,22 +208,22 @@ impl Panel {
     ) {
         let cockpit = self.cockpit.clone();
         let title = format!("Push {branch} and open a pull request?");
-        window.open_alert_dialog(cx, move |alert, _, _| {
+        window.open_alert_dialog(cx, move |alert, _, cx| {
             let cockpit = cockpit.clone();
-            alert
-                .rounded(radius::XL)
-                .confirm()
-                .title(title.clone())
-                .description(
-                    "The branch is pushed to origin, then the page for a new pull request opens in the browser.",
-                )
-                .ok_text("Push")
-                .on_ok(move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.git_act(session, GitAction::OpenPr, cx);
-                    });
-                    true
-                })
+            question(
+                alert,
+                title.clone(),
+                PUSH_NOTE,
+                "Push and open",
+                Weight::Usual,
+                cx,
+            )
+            .on_ok(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.git_act(session, GitAction::OpenPr, cx);
+                });
+                true
+            })
         });
     }
 }

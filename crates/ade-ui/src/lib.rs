@@ -11,6 +11,7 @@ pub mod command_palette;
 mod contrast;
 pub mod craft;
 pub mod detail;
+mod dialogs;
 mod embers;
 pub mod field;
 mod fill;

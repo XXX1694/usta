@@ -8,10 +8,10 @@ use ade_core::{AgentKind, Project, SessionId};
 use ade_ui::cockpit::{Choices, Cockpit, GitView, PanelTab, Review};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use support::repo::{Repo, lines};
-use support::settings::{click, typed};
+use support::settings::{choose, click, typed};
 use support::{cockpit, frame, open, use_plain_shell, wait_until};
 
 const FILE: &str = "src/notes.txt";
@@ -183,7 +183,7 @@ fn a_file_is_staged_and_committed_from_the_panel(cx: &mut TestAppContext) {
         assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
     });
 
-    click(ids::staged(FILE), cx);
+    choose(ids::changed_file_menu(FILE), 1, cx);
     desk.wait_for(cx, "the file to be staged", |view| {
         view.files
             .iter()
@@ -311,7 +311,48 @@ fn a_folder_without_git_keeps_the_plain_list_of_edits(cx: &mut TestAppContext) {
     cx.update(|window, _| {
         assert!(window.try_find(ids::CHANGES_REVIEW).is_none());
         assert!(window.try_find(ids::CHANGES_MESSAGE).is_none());
+        assert!(window.try_find(ids::CHANGES_COMMIT).is_none());
     });
+}
+
+#[gpui_kit::test]
+fn a_file_is_discarded_from_its_menu_after_a_question(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+
+    choose(ids::changed_file_menu(FILE), 2, cx);
+    assert!(desk.repo.read(FILE).contains("line two"), "nothing yet");
+    cx.update(|window, cx| window.press("enter", cx));
+    desk.wait_for(cx, "the file to be discarded", |view| view.files.is_empty());
+
+    assert_eq!(desk.repo.read(FILE), lines(30));
+    assert!(note(&desk, cx).starts_with("Undone"), "{}", note(&desk, cx));
+}
+
+#[gpui_kit::test]
+fn a_long_folder_gives_way_to_the_name_and_the_controls_of_a_file(cx: &mut TestAppContext) {
+    const DEEP: &str = "packages/checkout/src/features/payment/presentation/widgets/total.rs";
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.repo.write(DEEP, "one\n");
+    desk.wait_for(cx, "the new file to show", |view| {
+        view.files.iter().any(|file| file.path == DEEP)
+    });
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        frame(cx);
+        frame(cx);
+        cx.update(|window, _| {
+            let row = window.find(ids::changed_file(DEEP)).bounds();
+            let name = window.find(ids::changed_file_name(DEEP)).bounds();
+            let viewed = window.find(ids::viewed(DEEP)).bounds();
+            let menu = window.find(ids::changed_file_menu(DEEP)).bounds();
+            assert!(name.right() <= viewed.left(), "at {width}");
+            assert!(viewed.right() <= menu.left(), "at {width}");
+            assert!(menu.right() <= row.right(), "at {width}");
+        });
+    }
 }
 
 #[gpui_kit::test]

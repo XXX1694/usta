@@ -212,6 +212,13 @@ const RUBY: Spec = Spec {
 };
 
 impl Lang {
+    pub fn has_sections(self) -> bool {
+        !matches!(
+            self,
+            Lang::Json | Lang::Toml | Lang::Yaml | Lang::Markup | Lang::Diff
+        )
+    }
+
     pub(super) fn spec(self) -> &'static Spec {
         match self {
             Lang::Rust => &RUST,

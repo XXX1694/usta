@@ -2,7 +2,7 @@ use ade_core::ProjectId;
 use ade_project::{Draft, KitItem, KitKind};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants};
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -11,9 +11,13 @@ use gpui_kit::{AnyElement, Context, Entity, SharedString, Task, TestSupportExt, 
 
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
+use crate::dialogs::{Weight, question};
 use crate::ids;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, size, space, width};
 
+const REMOVES_AGENT: &str = "Its file is deleted from the project's .claude folder.";
+const REMOVES_SKILL: &str =
+    "Its whole folder, with every file in it, is deleted from the project's .claude folder.";
 const EMPTY: &str = "No agents or skills in this project yet.";
 
 pub(super) struct DraftRow {
@@ -109,27 +113,21 @@ impl ProjectView {
     ) {
         let cockpit = self.cockpit.clone();
         let title = format!("Remove the {} {name}?", kind.label());
-        window.open_alert_dialog(cx, move |alert, _, _| {
+        let (note, answer) = match kind {
+            KitKind::Agent => (REMOVES_AGENT, "Remove agent"),
+            KitKind::Skill => (REMOVES_SKILL, "Remove skill"),
+        };
+        window.open_alert_dialog(cx, move |alert, _, cx| {
             let (cockpit, name) = (cockpit.clone(), name.clone());
-            alert
-                .rounded(radius::XL)
-                .confirm()
-                .title(title.clone())
-                .description(match kind {
-                    KitKind::Agent => "Its file is deleted from the project's .claude folder.",
-                    KitKind::Skill => {
-                        "Its whole folder, with every file in it, is deleted from the project's .claude folder."
-                    }
-                })
-                .ok_text("Remove")
-                .ok_variant(ButtonVariant::Danger)
-                .on_ok(move |_, _, cx| {
+            question(alert, title.clone(), note, answer, Weight::Destructive, cx).on_ok(
+                move |_, _, cx| {
                     let name = name.clone();
                     cockpit.update(cx, |cockpit, cx| {
                         cockpit.remove_from_kit(project, kind, name, cx);
                     });
                     true
-                })
+                },
+            )
         });
     }
 }

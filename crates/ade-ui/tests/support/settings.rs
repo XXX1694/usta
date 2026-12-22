@@ -93,3 +93,11 @@ pub fn click(id: impl Into<gpui_kit::ElementId>, cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.click(id, cx));
     frame(cx);
 }
+
+pub fn choose(menu: impl Into<gpui_kit::ElementId>, item: usize, cx: &mut VisualTestContext) {
+    click(menu, cx);
+    for key in std::iter::repeat_n("down", item).chain(["enter"]) {
+        cx.update(|window, cx| window.press(key, cx));
+        frame(cx);
+    }
+}

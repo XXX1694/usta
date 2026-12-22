@@ -14,12 +14,12 @@ pub const COMMENT_INPUT: &str = "comment-input";
 pub const COMMENT_SEND: &str = "comment-send";
 pub const COMMENT_CANCEL: &str = "comment-cancel";
 
-pub fn staged(path: &str) -> ElementId {
-    scoped("staged", path.to_owned())
+pub fn changed_file_name(path: &str) -> ElementId {
+    scoped("changed-file-name", path.to_owned())
 }
 
-pub fn discard(path: &str) -> ElementId {
-    scoped("discard", path.to_owned())
+pub fn changed_file_menu(path: &str) -> ElementId {
+    scoped("changed-file-menu", path.to_owned())
 }
 
 pub fn hunk_revert(path: &str, old_start: u32) -> ElementId {

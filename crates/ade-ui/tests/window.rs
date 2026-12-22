@@ -119,7 +119,7 @@ fn review_opens_the_session_with_the_changes_panel(cx: &mut TestAppContext) {
                 .find(ids::changed_file("lib/trip/picker.dart"))
                 .visible()
         );
-        assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
+        assert!(window.try_find(ids::CHANGES_COMMIT).is_none());
         window.click(ids::viewed("lib/trip/picker.dart"), cx);
     });
     frame(cx);
