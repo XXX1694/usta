@@ -1,5 +1,6 @@
 use ade_core::{AgentStatus, SessionId, TaskSession};
 use chrono::{DateTime, Utc};
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -171,8 +172,10 @@ fn action(
                 open(cx);
             }),
         None => {
-            return quiet_text(age(session.updated_at, now), cx)
+            let age = age(session.updated_at, now);
+            return quiet_text(age.clone(), cx)
                 .tabular()
+                .test_text(age)
                 .into_any_element();
         }
     };

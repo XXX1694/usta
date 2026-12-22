@@ -17,7 +17,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, Focusable as _, Pixels, ScrollHandle, Subscription, Task,
+    AnyElement, App, Context, Entity, Focusable as _, Pixels, ScrollHandle, Subscription,
     TestSupportExt, Window, canvas, div,
 };
 
@@ -27,7 +27,7 @@ use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
 use crate::page::scrolled;
 use crate::shortcuts::NewSession;
-use crate::tokens::{Type, motion, space};
+use crate::tokens::{Type, space};
 use crate::{ids, new_session};
 use keys::Spot;
 use nav::{hint, nav_row};
@@ -43,7 +43,6 @@ pub struct Sidebar {
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
-    _ages: Task<()>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -78,7 +77,6 @@ impl Sidebar {
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
-            _ages: Self::keep_ages(cx),
             _subscriptions: subscriptions,
         }
     }
@@ -97,17 +95,6 @@ impl Sidebar {
         )
         .absolute()
         .size_0()
-    }
-
-    fn keep_ages(cx: &Context<Self>) -> Task<()> {
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(motion::AGES).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
-                    return;
-                }
-            }
-        })
     }
 
     pub fn searching(&self, cx: &App) -> gpui_kit::FocusHandle {

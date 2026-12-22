@@ -4,9 +4,10 @@ use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, Pixels, StyleRefinement, Subscription, Window, div,
+    AnyElement, App, Context, Entity, Pixels, StyleRefinement, Subscription, Task, Window, div,
 };
 
+use crate::ages;
 use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
@@ -36,6 +37,7 @@ pub struct Shell {
     panel_sized_for: Option<Pixels>,
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
+    _ages: Task<()>,
     _subscriptions: [Subscription; 6],
 }
 
@@ -109,6 +111,7 @@ impl Shell {
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
         ];
+        let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
             cockpit,
             sidebar,
@@ -120,6 +123,7 @@ impl Shell {
             panel_sized_for: None,
             kept_widths,
             notifier: Notifier::default(),
+            _ages: ages,
             _subscriptions: subscriptions,
         }
     }
