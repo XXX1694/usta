@@ -245,12 +245,8 @@ async fn a_tool_with_several_inputs_shows_all_of_them() {
 async fn a_plan_is_announced_as_a_plan() {
     let mut rig = rig().await;
     let plan = "## Add unlock\n\n1. Add a port\n2. Add a button";
-    let held = ask(
-        &mut rig,
-        "ExitPlanMode",
-        json!({ "plan": plan, "planFilePath": "/Users/dev/.claude/plans/x.md" }),
-    )
-    .await;
+    let input = json!({ "plan": plan, "planFilePath": "/Users/dev/.claude/plans/x.md" });
+    let held = ask(&mut rig, "ExitPlanMode", input.clone()).await;
     let asked = held.asked();
     assert_eq!(asked.kind, AskedKind::Plan);
     assert_eq!(asked.text, plan);
@@ -270,11 +266,32 @@ async fn a_plan_is_announced_as_a_plan() {
         decision,
         json!({
             "behavior": "allow",
+            "updatedInput": input,
             "updatedPermissions": [
                 { "type": "setMode", "mode": "acceptEdits", "destination": "session" }
             ],
         })
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approved_plan_goes_back_with_its_input_or_claude_code_keeps_asking() {
+    let mut rig = rig().await;
+    let input = json!({ "plan": "Say hello" });
+    let held = ask(&mut rig, "ExitPlanMode", input.clone()).await;
+    let (approved, _) = held
+        .reply(&mut rig, PermissionDecision::AllowOnce, None)
+        .await;
+    assert_eq!(
+        approved,
+        json!({ "behavior": "allow", "updatedInput": input })
+    );
+
+    let held = ask(&mut rig, "Bash", json!({ "command": "ls" })).await;
+    let (allowed, _) = held
+        .reply(&mut rig, PermissionDecision::AllowOnce, None)
+        .await;
+    assert_eq!(allowed, json!({ "behavior": "allow" }));
 }
 
 #[tokio::test(flavor = "multi_thread")]

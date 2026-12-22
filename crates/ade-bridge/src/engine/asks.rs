@@ -97,8 +97,9 @@ fn permission_answer(
     decision: PermissionDecision,
     reason: Option<&str>,
     suggestions: &[Value],
+    plan: Option<Value>,
 ) -> Option<Value> {
-    let decision = match decision {
+    let mut decision = match decision {
         PermissionDecision::AllowOnce => json!({ "behavior": "allow" }),
         PermissionDecision::AllowAlways if suggestions.is_empty() => json!({ "behavior": "allow" }),
         PermissionDecision::AllowAlways => {
@@ -119,6 +120,9 @@ fn permission_answer(
         }
         PermissionDecision::Cancelled => return None,
     };
+    if let Some(plan) = plan.filter(|_| decision["behavior"] == "allow") {
+        decision["updatedInput"] = plan;
+    }
     Some(json!({
         "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
     }))
@@ -201,6 +205,8 @@ impl Live {
                     matches!(ask, Ask::Permission { event, .. } if asked_as(event) == Some(request_id.as_str()))
                 });
                 let Some(Ask::Permission {
+                    tool_name,
+                    tool_input,
                     suggestions,
                     event,
                     answer,
@@ -210,10 +216,12 @@ impl Live {
                     return;
                 };
                 if let Some(answer) = answer {
+                    let plan = (tool_name == PLAN_TOOL).then_some(tool_input);
                     let _ = answer.send(permission_answer(
                         *decision,
                         reason.as_deref(),
                         &suggestions,
+                        plan,
                     ));
                 }
                 bus.publish_trace(decided(&event, *decision));
