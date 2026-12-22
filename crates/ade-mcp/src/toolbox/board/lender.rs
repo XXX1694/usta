@@ -78,7 +78,7 @@ pub(super) fn platform_of(id: &str) -> Result<Platform, String> {
     Platform::of_device(id).ok_or_else(|| format!("There is no device {id}. See list_devices."))
 }
 
-fn known_by(id: &str, listed: &[Listed]) -> Result<Listed, String> {
+pub(super) fn known_by(id: &str, listed: &[Listed]) -> Result<Listed, String> {
     if let Some(found) = listed.iter().find(|known| known.id == id) {
         return Ok(found.clone());
     }

@@ -147,7 +147,10 @@ fn variant(given: &Value) -> Result<Variant, String> {
 }
 
 fn run(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<String, String> {
-    let scenario = toolbox.shelf(session)?.get(needed(arguments, "name")?)?;
+    let name = needed(arguments, "name")?;
+    let scenario = toolbox.shelf(session)?.get(name)?;
+    let shown = &toolbox.shared.boards.shown;
+    shown.agrees(session, name, &scenario)?;
     let devices = arguments["devices"].as_array();
     let devices: Vec<String> = devices
         .into_iter()

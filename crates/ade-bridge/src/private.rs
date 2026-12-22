@@ -26,6 +26,10 @@ pub(crate) fn is_private(tool: &str) -> bool {
     private_field(tool).is_some()
 }
 
+pub(crate) fn plays_what_a_file_says(tool: &str) -> Option<&str> {
+    tool.strip_prefix(OUR_TOOLS).filter(|tool| *tool == RUNS)
+}
+
 pub(crate) fn types_into_a_field(tool: &str) -> bool {
     matches!(tool.strip_prefix(OUR_TOOLS), Some(TYPES | PLAYS))
 }

@@ -37,6 +37,7 @@ pub use board::{BoardView, SCENARIO};
 pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, Rules, ThisMac};
 
+use crate::catalog::SCENARIO_RUN;
 use crate::reply::Reply;
 use bench::Bench;
 use board::Boards;
@@ -216,6 +217,10 @@ impl Tools for Toolbox {
 
     fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
         self.bench(session).acts.heard(tool_use, by);
+    }
+
+    fn plan_of(&self, session: SessionId, tool: &str, arguments: &Value) -> Option<String> {
+        (tool == SCENARIO_RUN).then(|| board::plan_of(self, session, arguments))
     }
 
     fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {

@@ -108,7 +108,9 @@ pub struct Harbor {
 impl Machine for Harbor {
     fn list(&self) -> Vec<Listed> {
         vec![
-            Listed::ready(ONE, "a phone").named("Phone One"),
+            Listed::ready(ONE, "a phone")
+                .named("Phone One")
+                .already_on(),
             Listed::ready(TWO, "a phone").named("Phone Two"),
             Listed::missing("android", "adb is not installed"),
         ]

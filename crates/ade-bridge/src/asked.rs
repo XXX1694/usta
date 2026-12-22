@@ -10,14 +10,15 @@ const DIFF_PATIENCE: Duration = Duration::from_millis(200);
 
 pub const PLAN_TOOL: &str = "ExitPlanMode";
 
-pub fn asked(tool: &str, input: &Value, is_password: bool) -> Asked {
+pub fn asked(tool: &str, input: &Value, is_password: bool, steps: Option<&str>) -> Asked {
     if is_private(tool) {
         let shown = if is_password {
             whole(&as_a_password(tool, input))
         } else {
             whole(input)
         };
-        return whole_input(&kept(tool, input)).never_saving(&shown);
+        let led = steps.map(|steps| format!("{steps}\n\n{shown}"));
+        return whole_input(&kept(tool, input)).never_saving(&led.unwrap_or(shown));
     }
     let shaped = match tool {
         "Bash" => command(input),

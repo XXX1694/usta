@@ -3,6 +3,7 @@ mod lender;
 mod orders;
 mod record;
 mod seat;
+mod shown;
 mod steps;
 mod tools;
 
@@ -16,6 +17,7 @@ use tokio::sync::watch;
 
 pub(super) use record::{Tape, claim_in};
 pub use seat::SCENARIO;
+pub(super) use shown::plan_of;
 pub(super) use steps::types_a_password as a_step_types_a_password;
 pub(super) use tools::answer;
 
@@ -23,6 +25,7 @@ use super::machine::Machine;
 use super::{ScreenView, Shared, Toolbox};
 use ledger::{Honest, Ledger};
 use lender::Lender;
+use shown::Shown;
 
 const REPORTS: &str = "reports";
 const TIME_TO_PUT_BACK: Duration = Duration::from_secs(15);
@@ -32,6 +35,7 @@ pub(super) struct Boards {
     lender: OnceLock<Arc<Lender>>,
     reports: PathBuf,
     ledger: Arc<Ledger>,
+    shown: Shown,
 }
 
 impl Boards {
@@ -42,6 +46,7 @@ impl Boards {
             lender: OnceLock::new(),
             ledger: Ledger::at(&reports),
             reports,
+            shown: Shown::default(),
         }
     }
 
@@ -67,6 +72,7 @@ impl Boards {
     }
 
     pub(super) fn end_for(&self, session: SessionId) {
+        self.shown.forget(session);
         self.end(Some(&session.to_string()));
     }
 
