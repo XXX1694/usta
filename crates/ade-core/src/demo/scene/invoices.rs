@@ -7,6 +7,8 @@ use crate::session::{AgentStatus, GateStatus};
 const COMMAND: &str = include_str!("text/invoices_command.sh");
 const FIRST_LINE: &str = "npm install @tanstack/react-virtual@3.13.12 --save-exact";
 
+const ATTENTION: &str = "Allow Bash: npm install @tanstack/react-virtual@3.13.12 --save-exact";
+
 const LOOKING: &[Step] = &[
     Step::Say("I'll measure the table first, then look at how the rows and the header are built."),
     Step::Tool {
@@ -32,72 +34,91 @@ const LOOKING: &[Step] = &[
     Step::Say(include_str!("text/invoices_found.md")),
 ];
 
-const CREW: &[Helper] = &[
+const WANTS: Request = Request {
+    tool: "Bash",
+    detail: FIRST_LINE,
+    kind: AskedKind::Command,
+    path: None,
+    text: COMMAND,
+    always: "allows commands that start with \"npm install\" without asking in this project",
+};
+
+const HEADER: Helper = Helper {
+    role: "Implementer",
+    task: "Pin the header and resize the columns",
+    seconds: 214,
+    steps: &[
+        Step::Tool {
+            tool: "Grep",
+            target: "ResizeHandle",
+            output: "src/components/ResizeHandle.tsx:9:export function ResizeHandle({ label, width, onDrag }: Props) {",
+            millis: 400,
+            tokens: 160,
+        },
+        Step::Edit {
+            path: "src/features/invoices/InvoiceHeader.tsx",
+            added: 12,
+            removed: 4,
+            diff: include_str!("text/invoice_header.diff"),
+        },
+        Step::Edit {
+            path: "src/features/invoices/useColumnWidths.ts",
+            added: 16,
+            removed: 0,
+            diff: include_str!("text/column_widths.diff"),
+        },
+        Step::Shell {
+            command: "npm test -- --run InvoiceHeader",
+            output: "Tests  6 passed (6)",
+            exit_code: 0,
+            millis: 3_800,
+        },
+    ],
+    ending: Ending::Reported(
+        "The header stays pinned and every column has a handle. Widths are kept in `localStorage` and never go under 64 px.",
+    ),
+};
+
+const ROWS: Helper = Helper {
+    role: "Implementer",
+    task: "Render only the rows in sight",
+    seconds: 238,
+    steps: &[
+        Step::Tool {
+            tool: "Read",
+            target: "src/features/invoices/InvoiceRow.tsx",
+            output: "export function InvoiceRow({ invoice }: Props) {\n  return (\n    <tr>",
+            millis: 500,
+            tokens: 940,
+        },
+        Step::Tool {
+            tool: "Read",
+            target: "package.json",
+            output: "{\n  \"name\": \"atlas-web\",\n  \"version\": \"4.12.0\",",
+            millis: 300,
+            tokens: 1_020,
+        },
+    ],
+    ending: Ending::Asking(WANTS),
+};
+
+const CREW: &[Helper] = &[HEADER, ROWS];
+
+const CREW_AT_WORK: &[Helper] = &[
+    HEADER,
     Helper {
-        role: "Implementer",
-        task: "Pin the header and resize the columns",
-        seconds: 214,
-        steps: &[
-            Step::Tool {
-                tool: "Grep",
-                target: "ResizeHandle",
-                output: "src/components/ResizeHandle.tsx:9:export function ResizeHandle({ label, width, onDrag }: Props) {",
-                millis: 400,
-                tokens: 160,
-            },
-            Step::Edit {
-                path: "src/features/invoices/InvoiceHeader.tsx",
-                added: 12,
-                removed: 4,
-                diff: include_str!("text/invoice_header.diff"),
-            },
-            Step::Edit {
-                path: "src/features/invoices/useColumnWidths.ts",
-                added: 16,
-                removed: 0,
-                diff: include_str!("text/column_widths.diff"),
-            },
-            Step::Shell {
-                command: "npm test -- --run InvoiceHeader",
-                output: "Tests  6 passed (6)",
-                exit_code: 0,
-                millis: 3_800,
-            },
-        ],
-        ending: Ending::Reported(
-            "The header stays pinned and every column has a handle. Widths are kept in `localStorage` and never go under 64 px.",
-        ),
-    },
-    Helper {
-        role: "Implementer",
-        task: "Render only the rows in sight",
-        seconds: 238,
-        steps: &[
-            Step::Tool {
-                tool: "Read",
-                target: "src/features/invoices/InvoiceRow.tsx",
-                output: "export function InvoiceRow({ invoice }: Props) {\n  return (\n    <tr>",
-                millis: 500,
-                tokens: 940,
-            },
-            Step::Tool {
-                tool: "Read",
-                target: "package.json",
-                output: "{\n  \"name\": \"atlas-web\",\n  \"version\": \"4.12.0\",",
-                millis: 300,
-                tokens: 1_020,
-            },
-        ],
-        ending: Ending::Asking(Request {
-            tool: "Bash",
-            detail: FIRST_LINE,
-            kind: AskedKind::Command,
-            path: None,
-            text: COMMAND,
-            always: "allows commands that start with \"npm install\" without asking in this project",
-        }),
+        ending: Ending::Doing(&LAST_READ),
+        ..ROWS
     },
 ];
+
+const LAST_READ: Step = Step::Tool {
+    tool: "Read",
+    target: "package-lock.json",
+    output: "{\n  \"name\": \"atlas-web\",",
+    millis: 300,
+    tokens: 620,
+};
 
 const INSTALL: Step = Step::Shell {
     command: COMMAND,
@@ -106,39 +127,53 @@ const INSTALL: Step = Step::Shell {
     millis: 9_000,
 };
 
-const CUES: &[Cue] = &[
+const CUES_FROM_THE_ASKING: &[Cue] = &[
     Cue {
         after: 700,
-        moves: &[Move::Begins(Who::Helper(1), &INSTALL)],
+        moves: &[Move::Asks(1, &WANTS, ATTENTION)],
     },
-    Cue {
-        after: 2_400,
-        moves: &[Move::Ends(Who::Helper(1))],
-    },
-    Cue {
-        after: 900,
-        moves: &[Move::Does(
-            Who::Helper(1),
-            &Step::Edit {
-                path: "src/features/invoices/InvoiceTable.tsx",
-                added: 23,
-                removed: 8,
-                diff: include_str!("text/invoice_rows.diff"),
-            },
-        )],
-    },
-    Cue {
-        after: 1_300,
-        moves: &[
-            Move::Reports(
-                1,
-                "About 30 rows are in the page at a time. One frame takes 6.1 ms with 10,000 invoices.",
-            ),
-            Move::Does(Who::Main, &Step::TaskDone(1)),
-            Move::Does(Who::Main, &Step::TaskDone(2)),
-        ],
-    },
+    BEGINS,
+    ENDS,
+    EDITS,
+    REPORTS,
 ];
+
+const BEGINS: Cue = Cue {
+    after: 700,
+    moves: &[Move::Begins(Who::Helper(1), &INSTALL)],
+};
+
+const ENDS: Cue = Cue {
+    after: 2_400,
+    moves: &[Move::Ends(Who::Helper(1))],
+};
+
+const EDITS: Cue = Cue {
+    after: 900,
+    moves: &[Move::Does(
+        Who::Helper(1),
+        &Step::Edit {
+            path: "src/features/invoices/InvoiceTable.tsx",
+            added: 23,
+            removed: 8,
+            diff: include_str!("text/invoice_rows.diff"),
+        },
+    )],
+};
+
+const REPORTS: Cue = Cue {
+    after: 1_300,
+    moves: &[
+        Move::Reports(
+            1,
+            "About 30 rows are in the page at a time. One frame takes 6.1 ms with 10,000 invoices.",
+        ),
+        Move::Does(Who::Main, &Step::TaskDone(1)),
+        Move::Does(Who::Main, &Step::TaskDone(2)),
+    ],
+};
+
+const CUES: &[Cue] = &[BEGINS, ENDS, EDITS, REPORTS];
 
 pub(super) const ROLE: Role = Role {
     key: 3,
@@ -151,7 +186,7 @@ pub(super) const ROLE: Role = Role {
     status: AgentStatus::NeedsYou,
     gate: GateStatus::NotRun,
     activity: Some("Waiting for an answer"),
-    attention: Some("Allow Bash: npm install @tanstack/react-virtual@3.13.12 --save-exact"),
+    attention: Some(ATTENTION),
     tasks: &[
         "Pin the header, resize the columns",
         "Render only the rows in sight",
@@ -170,4 +205,18 @@ pub(super) const ROLE: Role = Role {
     ],
     cues: CUES,
     ..Role::CLAUDE
+};
+
+pub(super) const BEFORE_ASKING: Role = Role {
+    status: AgentStatus::Working,
+    activity: Some("2 subagents are working"),
+    attention: None,
+    beats: &[
+        Beat::Prompt(ROLE.prompt),
+        Beat::Play(LOOKING),
+        Beat::Crew(CREW_AT_WORK),
+        Beat::Play(&[Step::TaskDone(0), Step::TaskStart(1)]),
+    ],
+    cues: CUES_FROM_THE_ASKING,
+    ..ROLE
 };

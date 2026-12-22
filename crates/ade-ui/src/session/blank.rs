@@ -1,13 +1,14 @@
 use ade_bridge::Health;
 use ade_core::{AgentKind, TaskSession};
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
 use crate::cockpit::{Cockpit, Link, Standing};
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
+use crate::words::Words as _;
 
 const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
 const NOTHING_LEFT: &str = "This session left no messages.";
@@ -85,8 +86,8 @@ pub(super) fn silent_bar(
             .child(div().flex_1().child(SILENT))
             .child(
                 Button::new(ids::SESSION_SILENT_TERMINAL)
-                    .ghost()
                     .label("Open the terminal")
+                    .word(cx.theme().foreground, cx)
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
                     }),
@@ -115,8 +116,8 @@ pub(super) fn resume_bar(
             .child(div().flex_1().child(RESUMABLE))
             .child(
                 Button::new(ids::SESSION_RESUME)
-                    .ghost()
                     .label("Resume")
+                    .word(cx.theme().foreground, cx)
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| {
                             cockpit.resume_session(id, window, cx);
@@ -139,8 +140,9 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .items_center()
         .justify_center()
         .gap(space::S3)
+        .type_prose()
         .text_color(cx.theme().muted_foreground)
-        .child(sentence)
+        .child(div().max_w(width::SAMPLE).text_center().child(sentence))
         .children(action.map(|action| {
             let (button, label) = match action {
                 Action::Terminal => (ids::SESSION_OPEN_TERMINAL, "Open the terminal"),
@@ -148,8 +150,8 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
                 Action::Resume => (ids::SESSION_RESUME, "Resume"),
             };
             Button::new(button)
-                .outline()
                 .label(label)
+                .offered(cx.theme().foreground, cx)
                 .on_click(move |_, window, cx| {
                     cockpit.update(cx, |cockpit, cx| match action {
                         Action::Terminal => cockpit.open_terminal(window, cx),

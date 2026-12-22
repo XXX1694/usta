@@ -5,6 +5,7 @@ use crate::agent_look::sign_of;
 use crate::{fill, theme};
 
 const TEXT: f32 = 4.5;
+const SAME_SHADE: f32 = 0.002;
 const LARGE_OR_CONTROL: f32 = 3.0;
 
 fn linear(channel: f32) -> f32 {
@@ -40,12 +41,12 @@ fn surfaces(cx: &App) -> [(&'static str, Hsla); 8] {
     let theme = cx.theme();
     [
         ("the selected fill", fill::selected(cx)),
-        ("a prompt", fill::bubble(cx)),
         ("canvas", theme.background),
         ("chrome", theme.sidebar),
         ("card", fill::card(cx)),
         ("inset", fill::inset(cx)),
         ("popover", theme.popover),
+        ("the row of a menu", fill::menu_row(cx)),
         ("hover", fill::hover(cx)),
     ]
 }
@@ -67,6 +68,7 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
         let theme = cx.theme();
         for (place, surface) in surfaces(cx) {
             at_least(TEXT, "text", theme.foreground, place, surface);
+            at_least(TEXT, "soft text", fill::soft(cx), place, surface);
             at_least(TEXT, "quiet text", theme.muted_foreground, place, surface);
             at_least(TEXT, "the accent", theme.primary, place, surface);
             at_least(TEXT, "amber", fill::waiting(cx), place, surface);
@@ -105,6 +107,13 @@ fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
         let theme = cx.theme();
         for (place, surface) in [("canvas", theme.background), ("card", fill::card(cx))] {
             at_least(LARGE_OR_CONTROL, "a switch", theme.switch, place, surface);
+            at_least(
+                LARGE_OR_CONTROL,
+                "a field's line",
+                theme.input,
+                place,
+                surface,
+            );
             at_least(LARGE_OR_CONTROL, "focus", fill::ring(cx), place, surface);
             at_least(
                 LARGE_OR_CONTROL,
@@ -140,12 +149,13 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
         theme::apply(cx, false);
         let theme = cx.theme();
         let ladder = [
-            theme.sidebar,
             theme.background,
+            fill::inset(cx),
             fill::card(cx),
             theme.popover,
             fill::hover(cx),
             fill::selected(cx),
+            fill::menu_row(cx),
         ];
         let levels: Vec<f32> = ladder
             .into_iter()
@@ -155,7 +165,44 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
             levels.windows(2).all(|pair| pair[0] < pair[1]),
             "{levels:?}"
         );
-        assert_eq!(theme.sidebar, fill::inset(cx));
+        assert_eq!(theme.sidebar, theme.background);
+    });
+}
+
+#[gpui_kit::test]
+fn no_grey_has_a_hue(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        let greys = [
+            theme.background,
+            theme.sidebar,
+            theme.border,
+            theme.input,
+            theme.foreground,
+            theme.muted_foreground,
+            theme.primary_foreground,
+            theme.switch,
+            theme.switch_thumb,
+            theme.scrollbar_thumb,
+            theme.overlay,
+            fill::inset(cx),
+            fill::card(cx),
+            theme.popover,
+            fill::hover(cx),
+            fill::selected(cx),
+            fill::pressed(cx),
+            fill::soft(cx),
+            fill::idle(cx),
+            fill::bezel(),
+            crate::code::text_color(),
+        ];
+        for grey in greys {
+            let shade = Rgba::from(grey);
+            let spread = [shade.g, shade.b].map(|part| (part - shade.r).abs());
+            assert!(spread.iter().all(|by| *by < SAME_SHADE), "{shade:?}");
+        }
     });
 }
 

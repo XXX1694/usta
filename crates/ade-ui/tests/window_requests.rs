@@ -15,7 +15,10 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
 use support::agent::{ready, settle};
+use support::wakeups::pass;
 use support::{agent_screen, feed, frame, open, trace, use_fake_agent};
+
+const ARRIVED: usize = 40;
 
 struct Stage {
     shell: Entity<Shell>,
@@ -69,6 +72,7 @@ fn stage(
     let card: TraceEvent = trace(&known, kind, "asks").with_payload(payload);
     let id = card.id;
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
+    pass(ARRIVED, cx);
     let stage = Stage {
         shell,
         cockpit,

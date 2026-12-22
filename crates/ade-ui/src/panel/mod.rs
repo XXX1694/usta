@@ -166,15 +166,13 @@ impl Render for Panel {
         let row = if self.cockpit.read(cx).terminal_maximized() {
             column_head::row(&self.cockpit, space::S3, true, window, cx).gap(space::S3)
         } else {
-            h_flex().px(space::S3)
+            h_flex().px(space::S5)
         };
         v_flex()
             .size_full()
-            .bg(theme.background)
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
-                theme.background,
-                Rule::Ruled,
+                Rule::Open,
                 row.child(head),
                 cx,
             ))

@@ -102,10 +102,10 @@ fn the_title_the_words_the_cards_and_the_composer_share_one_left_line(cx: &mut T
     let line = bounds(desk.cx, ids::COMPOSER).left();
     assert_eq!(bounds(desk.cx, ids::SESSION_NAME).left(), line);
     assert_eq!(bounds(desk.cx, ids::timeline_event(words)).left(), line);
-    let hairline = px(1.);
+    let reach_of_the_hover_fill = px(8.);
     assert_eq!(
         bounds(desk.cx, ids::subagent(block)).left(),
-        line + hairline
+        line - reach_of_the_hover_fill
     );
 }
 

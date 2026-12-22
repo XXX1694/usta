@@ -17,6 +17,7 @@ use super::touches::Touches;
 use super::typing::Typed;
 use super::{Glass, Pane, Shown};
 use crate::tokens::device;
+use crate::tokens::motion::DEVELOP;
 use crate::{fill, ids, motion, offscreen};
 
 pub struct Screen {
@@ -38,6 +39,7 @@ pub struct Screen {
     pub(super) status: Status,
     watched: bool,
     arrived: Option<Instant>,
+    opened: Option<Instant>,
     still: bool,
     settling: Option<Task<()>>,
     _heard: [Task<()>; 4],
@@ -99,6 +101,7 @@ impl Screen {
             status,
             watched: false,
             arrived: None,
+            opened: None,
             still: false,
             settling: None,
             _heard: heard,
@@ -274,8 +277,12 @@ impl Focusable for Screen {
 impl Render for Screen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(latest) = self.pane.latest() {
+            if self.shown.is_none() {
+                self.opened = Some(motion::now(cx));
+            }
             self.shown = Some(latest);
         }
+        let developed = motion::progress(true, self.opened, DEVELOP, window, cx);
         let focused = self.focus.is_focused(window) && self.can_be_touched();
         let paints = self.paints(focused, cx);
         let (size, held) = self.face();
@@ -302,6 +309,10 @@ impl Render for Screen {
                 match &shown {
                     Some(shown) => shown.paint(placed.picture, window),
                     None => window.paint_quad(gpui_kit::fill(placed.picture, paints.bezel)),
+                }
+                if developed < 1.0 {
+                    let veil = paints.bezel.opacity(1.0 - developed);
+                    window.paint_quad(gpui_kit::fill(placed.picture, veil));
                 }
                 placed.paint_body(&body, held, paints, window);
                 Self::follow_the_pointer(&this, hitbox, window);

@@ -10,8 +10,6 @@ use crate::format::counted;
 use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space};
 
-const DIFF_TINT: f32 = 0.10;
-
 const GUTTER_DIGITS: u32 = 2;
 const NEW_FILE: &str = "New file";
 const DELETED_FILE: &str = "Deleted file";
@@ -56,8 +54,8 @@ pub fn diff_cell(
     let theme = cx.theme();
     let (tone, tint) = match side {
         Side::Same => (transparent_black(), None),
-        Side::Added => (theme.success, Some(theme.success.opacity(DIFF_TINT))),
-        Side::Removed => (theme.danger, Some(theme.danger.opacity(DIFF_TINT))),
+        Side::Added => (theme.success, Some(fill::added())),
+        Side::Removed => (theme.danger, Some(fill::removed())),
     };
     let number_color = if side == Side::Same {
         fill::idle(cx)
@@ -201,8 +199,6 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .py(space::S2)
         .rounded(radius::LG)
         .overflow_hidden()
-        .border_1()
-        .border_color(theme.border)
         .bg(fill::inset(cx))
         .font_family(theme.mono_font_family.clone())
         .type_code()

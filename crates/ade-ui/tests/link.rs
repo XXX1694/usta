@@ -15,11 +15,13 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use support::wakeups::pass;
 use support::{
     agent_says, agent_screen, cockpit, feed, frame, later, open, trace, use_fake_agent, wait_until,
 };
 
 const PRESS: &str = "^[[Z";
+const ARRIVED: usize = 40;
 
 fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -> SessionId {
     let session = cx.update(|window, cx| {
@@ -216,6 +218,7 @@ fn a_question_without_choices_only_points_to_the_terminal(cx: &mut TestAppContex
     );
     let card_id = card.id;
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
+    pass(ARRIVED, cx);
     cx.update(|window, _| {
         assert!(window.find(ids::question_action(card_id, "skip")).visible());
         assert!(

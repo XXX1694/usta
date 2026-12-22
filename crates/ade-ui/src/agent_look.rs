@@ -1,7 +1,7 @@
 use gpui_kit::{Hsla, Path, PathBuilder, Pixels, Point, Styled, canvas, point, rgb};
 use gpui_kit::{IntoElement, prelude::FluentBuilder as _};
 
-pub const MAIN: u32 = 0x2fd3c1;
+pub const MAIN: u32 = 0x2ddcc8;
 const COLORS: [u32; 4] = [0x6ea8fe, 0xb794f6, 0xee86c6, 0xb9d24e];
 const SHAPES: [Shape; 6] = [
     Shape::Square,

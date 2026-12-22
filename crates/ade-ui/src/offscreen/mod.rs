@@ -19,6 +19,8 @@ pub use script::Script;
 
 const ASKED: &str = "GPUI_KIT_DRIVER";
 const SCRIPT: &str = "USTA_SCRIPT";
+#[cfg(all(feature = "driver", debug_assertions))]
+const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
 
 pub fn check() -> Result<()> {
@@ -109,6 +111,24 @@ fn veil() {
 
 #[cfg(all(feature = "driver", debug_assertions, not(target_os = "macos")))]
 fn veil() {}
+
+#[cfg(all(feature = "driver", debug_assertions))]
+pub fn stretched(length: std::time::Duration) -> std::time::Duration {
+    static BY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    let by = *BY.get_or_init(|| {
+        std::env::var(STRETCH)
+            .ok()
+            .and_then(|by| by.parse().ok())
+            .filter(|by: &f32| by.is_finite() && *by >= 1.0)
+            .unwrap_or(1.0)
+    });
+    length.mul_f32(by)
+}
+
+#[cfg(not(all(feature = "driver", debug_assertions)))]
+pub fn stretched(length: std::time::Duration) -> std::time::Duration {
+    length
+}
 
 #[cfg(test)]
 mod tests {

@@ -75,7 +75,7 @@ pub(crate) fn reader(
         .rounded(radius::LG)
         .overflow_hidden()
         .border_1()
-        .border_color(theme.border)
+        .border_color(surface)
         .bg(surface)
         .track_focus(&reading.focus)
         .focus(move |style| style.border_color(ring))

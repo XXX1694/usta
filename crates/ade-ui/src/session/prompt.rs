@@ -5,31 +5,31 @@ use ade_core::{EventId, TraceEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, ListAlignment, ListState, Pixels, Role, SharedString, TestSupportExt,
-    Window, div, list, relative,
+    Window, div, list,
 };
 
 use super::SessionView;
-use super::items::body_of;
+use super::items::{body_of, hour};
 use super::reader::to_the_end;
+use super::sheet::rule;
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, inner_ring, radius, size, space};
-use crate::widgets::{inline_icon, row_icon};
+use crate::tokens::{Type, face, inner_ring, radius, size, space};
+use crate::widgets::inline_icon;
 
-const YOU: &str = "You";
 const LESS: &str = "Show less";
 const ROW_CHARS: usize = 72;
 const FOLDS_OVER: usize = 14;
 const FOLDED_ROWS: usize = 11;
 const PAGED_OVER: usize = 60;
 const PAGE_SHARE: f32 = 0.5;
+const CHAPTER_CHARS: usize = 180;
 
 pub(super) struct Paste {
     lines: Rc<[SharedString]>,
@@ -228,39 +228,42 @@ pub(super) fn prompt(
         None => paragraphs(written(text).map(|line| SharedString::from(line.to_owned())))
             .into_any_element(),
     };
-    let you = h_flex()
-        .id(ids::speaker(key))
-        .flex_none()
-        .h(size::PROSE_LINE + space::S2 * 2.)
-        .child(row_icon(IconName::CircleUserRound).text_color(cx.theme().muted_foreground))
-        .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx));
-    h_flex()
-        .w_full()
-        .items_start()
-        .justify_end()
-        .gap(space::S2)
-        .child(you)
-        .child(
+    let chapter = opens_a_chapter(text);
+    let (line, letter) = if chapter {
+        (size::CHAPTER_LINE, face::CHAPTER)
+    } else {
+        (size::PROSE_LINE, face::PROSE)
+    };
+    let at = hour(event, line, letter, cx);
+    let turquoise = cx.theme().primary;
+    view.sheet()
+        .row(
+            Some(at),
             v_flex()
                 .id(ids::prompt(key))
+                .relative()
+                .w_full()
                 .min_w_0()
-                .map(|bubble| match paste {
-                    Some(_) => bubble.w(relative(layout::BUBBLE_SHARE)),
-                    None => bubble.max_w(relative(layout::BUBBLE_SHARE)),
+                .map(|said| {
+                    if chapter {
+                        said.type_chapter()
+                    } else {
+                        said.type_prose()
+                    }
                 })
-                .px(space::S4)
-                .py(space::S2)
-                .rounded(radius::XL)
-                .bg(fill::bubble(cx))
-                .type_prose()
+                .child(rule(turquoise))
                 .child(said)
-                .when(long, |bubble| {
+                .when(long, |said| {
                     let keys = (view.rings(key, window), view.sighted(key));
-                    bubble.child(more(key, ix, open, text, paste, keys, cx))
+                    said.child(more(key, ix, open, text, paste, keys, cx))
                 })
                 .test_support(),
         )
         .into_any_element()
+}
+
+pub(super) fn opens_a_chapter(text: &str) -> bool {
+    written(text).count() == 1 && text.chars().take(CHAPTER_CHARS + 1).count() <= CHAPTER_CHARS
 }
 
 #[cfg(test)]
@@ -273,6 +276,13 @@ mod tests {
         assert!(folds(&"a line\n".repeat(FOLDS_OVER + 1)));
         assert!(!folds(&"\n\n".repeat(100)), "empty lines are not drawn");
         assert!(folds(&"word ".repeat(400)), "one line can be long");
+    }
+
+    #[test]
+    fn a_short_prompt_is_set_as_a_heading_and_a_long_one_as_text() {
+        assert!(opens_a_chapter("Add Face ID to the sign-in screen"));
+        assert!(!opens_a_chapter("one\ntwo"));
+        assert!(!opens_a_chapter(&"слово ".repeat(60)));
     }
 
     #[test]

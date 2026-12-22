@@ -12,6 +12,7 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, diff_stat, dot, inline_icon};
+use crate::words::Words as _;
 
 const NO_REMOTE_BRANCH: &str = "Switch to a branch of your own to open a pull request";
 const ON_BASE: &str = "This is the base branch: a pull request needs a branch of its own";
@@ -23,7 +24,8 @@ const NO_REPOSITORY: &str = "Not a git repository, nothing to commit to";
 fn frame(cx: &App) -> Div {
     v_flex()
         .flex_none()
-        .px(space::S3)
+        .px(space::S5)
+        .bg(cx.theme().background)
         .border_t_1()
         .border_color(cx.theme().border)
 }
@@ -132,6 +134,7 @@ fn actions(
     cx: &Context<Panel>,
 ) -> impl IntoElement {
     let id = session.id;
+    let ink = cx.theme().foreground;
     let written = !panel.review.message.read(cx).value().trim().is_empty();
     let branch = view.snapshot.branch.clone();
     let hint = open_pr_hint(view);
@@ -140,12 +143,12 @@ fn actions(
     let question = format!("Merge {} into {base}?", view.branch_label());
     h_flex()
         .flex_none()
-        .gap(space::S2)
+        .gap(space::S1)
         .when(session.slot.is_some(), |row| {
             row.child(
                 Button::new(ids::CHANGES_MERGE_SLOT)
-                    .outline()
                     .label("Merge")
+                    .word(ink, cx)
                     .tooltip(format!("Merge this worktree into {base}"))
                     .idle(cx, busy || !mergeable)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -155,8 +158,8 @@ fn actions(
         })
         .child(
             Button::new(ids::CHANGES_OPEN_PR)
-                .outline()
                 .label("Open PR")
+                .word(ink, cx)
                 .tooltip(hint)
                 .idle(cx, busy || hint != PUSHES)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -167,9 +170,8 @@ fn actions(
         )
         .child(
             Button::new(ids::CHANGES_COMMIT)
-                .primary()
                 .label("Commit")
-                .idle_solid(cx, busy || view.files.is_empty() || !written)
+                .commit(busy || view.files.is_empty() || !written, cx)
                 .on_click(cx.listener(move |this, _, _, cx| this.commit(id, cx))),
         )
 }
@@ -183,6 +185,7 @@ pub(super) fn footer(
 ) -> impl IntoElement {
     let stat = view.stat();
     let shown = !view.files.is_empty();
+    let ring = cx.theme().ring;
     frame(cx)
         .pb(space::S3)
         .child(
@@ -191,7 +194,7 @@ pub(super) fn footer(
                 .child(standing(view.review(), cx))
                 .child(summary(stat, panel.viewed_files(), cx).flex_1().min_w_0())
                 .when(shown, |row| {
-                    row.mr(space::ICON_EDGE - space::S3)
+                    row.mr(-space::S2)
                         .child(layout_button(panel.shows_split(), cx))
                 }),
         )
@@ -199,7 +202,17 @@ pub(super) fn footer(
             div()
                 .id(ids::CHANGES_MESSAGE)
                 .w_full()
-                .child(Input::new(&panel.review.message))
+                .border_b_1()
+                .border_color(cx.theme().input)
+                .track_focus(&panel.review.field)
+                .in_focus(move |line| line.border_color(ring))
+                .child(
+                    div().ml(-size::FIELD_INSET).child(
+                        Input::new(&panel.review.message)
+                            .appearance(false)
+                            .type_body(),
+                    ),
+                )
                 .test_support(),
         )
         .child(

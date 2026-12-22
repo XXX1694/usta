@@ -32,6 +32,7 @@ pub(super) struct Teller {
     pub(super) own: Option<(TraceEvent, &'static Step)>,
     pub(super) open: Option<TraceEvent>,
     pub(super) crew: Vec<Member>,
+    pub(super) hired: Vec<(EventId, String)>,
     touched: Vec<&'static str>,
     traces: Vec<BusEvent>,
 }
@@ -49,6 +50,7 @@ impl Teller {
             own: None,
             open: None,
             crew: Vec::new(),
+            hired: Vec::new(),
             touched: Vec::new(),
             traces: Vec::new(),
         };
@@ -99,6 +101,12 @@ impl Teller {
                 self.request(request, author.as_ref());
             }
             Beat::Question { question, options } => self.question(question, options, None),
+            Beat::Retold(role) => {
+                for beat in role.beats.iter().filter(|beat| beat.is_over()) {
+                    self.tell(beat);
+                }
+                self.pass(BETWEEN);
+            }
             Beat::Doing(step) => {
                 if let Some(event) = self.drawn(step, None, false) {
                     self.show(event.clone());
@@ -196,6 +204,7 @@ impl Teller {
         let agent = by.map_or(self.main, |(_, agent)| agent).to_owned();
         let mut event = self.event(&agent, kind, summary).with_payload(payload);
         event.parent_id = by.map(|(launch, _)| launch);
+        event.agent_id = by.and_then(|(launch, _)| self.name_of(launch));
         Some(event)
     }
 
@@ -239,6 +248,7 @@ impl Teller {
         let agent = agent.to_owned();
         let mut event = self.event(&agent, kind, summary);
         event.parent_id = author.map(|author| author.launch);
+        event.agent_id = author.and_then(|author| self.name_of(author.launch));
         event
     }
 

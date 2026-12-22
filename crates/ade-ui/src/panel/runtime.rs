@@ -162,6 +162,6 @@ fn idle(control: &RunControl, runs_here: bool, cx: &App) -> Div {
         Some(command) => format!("Run starts {command} and shows its output here."),
         None => NOT_RUNNING_NOTE.to_owned(),
     };
-    let action = runs_here.then(|| control.button());
+    let action = runs_here.then(|| control.button(cx));
     empty_state(NOT_RUNNING, Some(note.into()), action, cx)
 }

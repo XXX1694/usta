@@ -99,7 +99,24 @@ impl Teller {
             });
         let id = launch.id;
         self.publish(launch, 0);
+        self.hire(id, role.to_lowercase());
         id
+    }
+
+    fn hire(&mut self, launch: EventId, role: String) {
+        let of_the_role = |(_, name): &&(EventId, String)| {
+            name.split_once('-').map_or(name.as_str(), |(role, _)| role) == role
+        };
+        let name = match self.hired.iter().filter(of_the_role).count() {
+            0 => role,
+            others => format!("{role}-{}", others + 1),
+        };
+        self.hired.push((launch, name));
+    }
+
+    pub(super) fn name_of(&self, launch: EventId) -> Option<String> {
+        let found = self.hired.iter().find(|(id, _)| *id == launch);
+        found.map(|(_, name)| name.clone())
     }
 
     pub(super) fn report(&mut self, launch: EventId, agent: &str, text: &str) {

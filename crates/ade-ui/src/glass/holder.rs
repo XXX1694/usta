@@ -1,6 +1,6 @@
 use ade_devices::live::Live;
 use ade_mcp::News;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, div};
@@ -9,9 +9,13 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::screen::Screen;
 use crate::agent_look::{sign_of, size};
+use crate::emblem::emblem;
 use crate::ids;
+use crate::role::Role;
+use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
 use crate::widgets::dot;
+use crate::words::Words as _;
 
 const YOU: &str = "You";
 const AGENT: &str = "Agent";
@@ -74,29 +78,34 @@ impl Screen {
     }
 
     pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
-        let held = self.live().hold().is_held();
-        let (sign, name) = if held {
+        if self.live().hold().is_held() {
             let name = if self.is_waited_for() && !self.is_narrow() {
                 AGENT_WAITS
             } else {
                 YOU
             };
-            (dot(cx.theme().foreground).into_any_element(), name.into())
-        } else {
-            let who = self.cursors.read(cx).who();
-            let kind = who.and_then(|who| who.kind.clone());
-            let sign = sign_of(who.and_then(|who| who.agent.as_deref()));
-            (
-                sign.mark(size::SIGN).into_any_element(),
-                kind.map_or(AGENT.into(), SharedString::from),
-            )
-        };
+            return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
+        }
+        let who = self.cursors.read(cx).who();
+        let sign = sign_of(who.and_then(|who| who.agent.as_deref())).mark(size::SIGN);
+        match who.and_then(|who| who.kind.clone()) {
+            Some(kind) => {
+                let id = ids::live_button(&self.key, "role");
+                let icon = Role::of(&kind).icon();
+                let ink = cx.theme().muted_foreground;
+                self.held_by(sign, emblem(id, icon, kind, LINE, ink))
+            }
+            None => self.held_by(sign, SharedString::from(AGENT)),
+        }
+    }
+
+    fn held_by(&self, sign: impl IntoElement, who: impl IntoElement) -> AnyElement {
         h_flex()
             .id(ids::live_holder(&self.key))
             .min_w_0()
             .gap(space::S2)
             .child(sign)
-            .child(div().min_w_0().truncate().child(name))
+            .child(div().min_w_0().truncate().child(who))
             .test_support()
             .into_any_element()
     }
@@ -124,9 +133,9 @@ impl Screen {
                 }
             }));
         Some(if held {
-            button.outline()
+            button.offered(cx.theme().foreground, cx)
         } else {
-            button.ghost()
+            button.word(cx.theme().foreground, cx)
         })
     }
 }

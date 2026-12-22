@@ -9,7 +9,7 @@ mod row;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, TaskSession, time};
+use ade_core::{Project, ProjectId, SessionId, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -21,6 +21,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::column_head::{self, Rule};
+use crate::field;
 use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
 use crate::page::scrolled;
@@ -39,6 +40,7 @@ pub struct Sidebar {
     folds: Toggles<GroupKey>,
     walk: Walk<Spot>,
     scroll: ScrollHandle,
+    pointed: Option<SessionId>,
     _ages: Task<()>,
     _subscriptions: [Subscription; 3],
 }
@@ -72,6 +74,7 @@ impl Sidebar {
             folds: Toggles::default(),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
+            pointed: None,
             _ages: Self::keep_ages(cx),
             _subscriptions: subscriptions,
         }
@@ -227,7 +230,7 @@ impl Sidebar {
     fn rows(
         &self,
         group: &Group,
-        shown: Option<ade_core::SessionId>,
+        shown: Option<SessionId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -250,7 +253,7 @@ impl Sidebar {
         let body: Vec<AnyElement> = group
             .sessions
             .iter()
-            .map(|session| self.session_row(session, shown == Some(session.id), now, window, cx))
+            .map(|session| self.late_row(session, shown == Some(session.id), now, cx))
             .collect();
         Some(reveal.clip(v_flex().w_full().children(body), natural))
     }
@@ -315,24 +318,26 @@ impl Render for Sidebar {
         let blocks = self.list(&query, window, cx);
         let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
+        let live = self.cockpit.read(cx).state().anyone_working();
+        let grain = field::corner(self.scroll.clone(), live, window, cx);
         let theme = cx.theme();
         let head = column_head::column_head(
             ids::SIDEBAR_HEAD,
-            theme.sidebar,
             Rule::Open,
             column_head::sidebar_row(&self.cockpit, window, cx),
             cx,
         );
         v_flex()
             .size_full()
-            .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
             .child(head)
             .child(navigation)
             .child(
                 div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
+                    .child(grain)
                     .on_key_down(cx.listener(|this, event, window, cx| {
                         this.walked(event, window, cx);
                     }))
@@ -340,7 +345,11 @@ impl Render for Sidebar {
                         ids::SIDEBAR_GROUPS,
                         &self.scroll,
                         v_flex().px(space::S2).pb(space::S3).children(blocks),
-                    )),
+                        cx,
+                    ))
+                    .when(self.scroll.max_offset().y > Pixels::ZERO, |list| {
+                        list.child(column_head::edge(cx).bottom_0())
+                    }),
             )
             .child(foot)
     }

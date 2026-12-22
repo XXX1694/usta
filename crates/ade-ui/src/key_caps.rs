@@ -3,8 +3,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Action, App, Div, Keystroke, SharedString, Window, div};
 
-use crate::fill;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, size, space};
 
 const HELD: &str = "⌃⌥⇧⌘";
 const BETWEEN: char = '+';
@@ -46,12 +45,7 @@ pub fn caps(keys: &str, cx: &App) -> Div {
                 .items_center()
                 .justify_center()
                 .h(size::KEY)
-                .min_w(size::KEY)
-                .px(space::S1)
-                .rounded(radius::SM)
-                .border_1()
-                .border_color(theme.border)
-                .bg(fill::inset(cx))
+                .min_w(size::ICON)
                 .type_caption()
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(key))

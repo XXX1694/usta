@@ -24,7 +24,7 @@ impl SessionView {
     }
 
     pub fn tasks_open(&self) -> bool {
-        self.tasks_open.unwrap_or(!self.short)
+        self.tasks_open.unwrap_or(false)
     }
 
     pub(super) fn toggle_tasks(&mut self, cx: &mut Context<Self>) {

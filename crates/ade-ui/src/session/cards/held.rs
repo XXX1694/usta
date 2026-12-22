@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use ade_core::{
-    EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload, UserReply,
+    Asked, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload,
+    UserReply,
 };
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -10,7 +11,7 @@ use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window};
 use super::super::SessionView;
 use crate::session::reader::Reading;
 use crate::status::agent_name;
-use crate::tokens::size;
+use crate::tokens::{size, space};
 
 const ROOM_SHARE: f32 = 0.36;
 
@@ -18,6 +19,7 @@ pub(crate) struct Held {
     pub reason: Entity<InputState>,
     pub reading: Reading,
     pub card: FocusHandle,
+    pub field: FocusHandle,
     pub room: Pixels,
 }
 
@@ -28,18 +30,34 @@ impl Held {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
+            field: cx.focus_handle(),
             room: size::ASKED,
         }
     }
 
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
-        self.room = room(plan, window);
+        self.room = whole_lines(room(plan, window), plan);
+    }
+
+    fn fit_beside(&mut self, asked: Option<&Asked>, plan: bool, feed: Pixels, window: &Window) {
+        let warned = asked.map_or(0, |asked| asked.notes.len() + usize::from(asked.hidden > 0));
+        let around = size::AROUND_ASKED + size::ROW_TWO * warned as f32;
+        let room = room(plan, window).min((feed - around).max(size::ASKED_LEAST));
+        self.room = whole_lines(room, plan);
     }
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (!words.is_empty()).then_some(words)
     }
+}
+
+fn whole_lines(room: Pixels, prose: bool) -> Pixels {
+    if prose {
+        return room;
+    }
+    let lines = ((room - space::S2) / size::CODE_LINE).floor();
+    space::S2 + size::CODE_LINE * lines
 }
 
 pub(crate) fn room(prose: bool, window: &Window) -> Pixels {
@@ -148,15 +166,19 @@ impl SessionView {
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
-            request_id, tool, ..
+            request_id,
+            tool,
+            asked,
+            ..
         } = &event.payload
         else {
             return;
         };
         let plan = super::face::is_plan(tool);
+        let (asked, feed) = (asked.as_ref(), self.feed.get());
         if let Some(waiting) = self.cards.0.get_mut(&id) {
             if let Hands::Permission { held, .. } = &mut waiting.hands {
-                held.fit(plan, window);
+                held.fit_beside(asked, plan, feed, window);
             }
             return;
         }
@@ -168,7 +190,7 @@ impl SessionView {
             .session(session_id)
             .map_or("the agent", |session| agent_name(session.agent));
         let mut held = Held::new(agent, window, cx);
-        held.fit(plan, window);
+        held.fit_beside(asked, plan, feed, window);
         let request_id = request_id.clone();
         let subscription = cx.subscribe_in(
             &held.reason,

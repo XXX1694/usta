@@ -231,6 +231,7 @@ impl Live {
             let (name, launch) = self.crew.signature(id);
             name.clone_into(&mut event.agent);
             event.parent_id = launch;
+            event.agent_id = Some(id.clone());
         }
         event
     }

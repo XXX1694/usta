@@ -5,128 +5,30 @@ use ade_core::{EventId, GateStatus, RowKind, RowLabel, ToolRow, TraceEvent, Trac
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, ElementId, Hsla, Role, SharedString, TestSupportExt, Window, div,
-    relative,
-};
+use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
+use super::entry::{Line, Toggle, line};
+use super::sheet::Sheet;
 use super::walk::opens;
 use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, last_line};
-use crate::fill;
+use crate::emblem::deed_icon;
 use crate::ids;
-use crate::marks::tool_icon;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
-use crate::tokens::{Type, inner_ring, radius, size, space, width};
-use crate::widgets::{ROW_GROUP, diff_stat, glyph, inline_icon, mono, row_icon};
+use crate::tokens::{Type, space};
+use crate::widgets::{diff_stat, mono};
 
 const CHECK: &str = "Check";
-
-pub(super) struct Toggle {
-    pub key: EventId,
-    pub ix: usize,
-    pub open: bool,
-    pub ringed: bool,
-}
-
-pub(super) struct Line {
-    pub id: ElementId,
-    pub icon: IconName,
-    pub tint: Option<Hsla>,
-    pub label: RowLabel,
-    pub extra: Option<AnyElement>,
-    pub toggle: Option<Toggle>,
-}
-
-fn spoken(label: &RowLabel) -> SharedString {
-    let parts = [Some(&label.text), label.code.as_ref(), label.note.as_ref()];
-    let parts: Vec<&str> = parts.into_iter().flatten().map(String::as_str).collect();
-    parts.join(" ").into()
-}
-
-pub(super) fn line(line: Line, cx: &Context<SessionView>) -> AnyElement {
-    let theme = cx.theme();
-    let hover = fill::hover(cx);
-    let ring = theme.ring;
-    let Line {
-        id,
-        icon,
-        tint,
-        label,
-        extra,
-        toggle,
-    } = line;
-    let coded = label.code.is_some();
-    let name = spoken(&label);
-    h_flex()
-        .id(id)
-        .h(size::ROW_SM)
-        .mx(-space::S2)
-        .px(space::S2)
-        .gap(space::S2)
-        .rounded(radius::MD)
-        .type_meta()
-        .text_color(theme.muted_foreground)
-        .group(ROW_GROUP)
-        .child(match tint {
-            Some(tint) => row_icon(icon).text_color(tint).into_any_element(),
-            None => glyph(icon, size::ICON, false, cx).into_any_element(),
-        })
-        .child(
-            div()
-                .min_w_0()
-                .when(coded, |name| name.flex_none().max_w(width::NAME))
-                .truncate()
-                .child(SharedString::from(label.text)),
-        )
-        .children(label.code.map(|code| {
-            mono(code, cx)
-                .min_w_0()
-                .truncate()
-                .text_color(theme.foreground)
-        }))
-        .children(extra)
-        .children(label.note.map(|note| {
-            div()
-                .min_w_0()
-                .when(coded, |said| {
-                    said.flex_none().max_w(relative(layout::NOTE_SHARE))
-                })
-                .truncate()
-                .child(SharedString::from(format!("· {note}")))
-        }))
-        .when_some(toggle, |row, toggle| {
-            let Toggle {
-                key,
-                ix,
-                open,
-                ringed,
-            } = toggle;
-            row.cursor_pointer()
-                .role(Role::Button)
-                .aria_label(name)
-                .aria_expanded(open)
-                .hover(move |style| style.bg(hover))
-                .when(ringed, |row| row.shadow(inner_ring(ring)))
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
-                .child(inline_icon(if open {
-                    IconName::ChevronDown
-                } else {
-                    IconName::ChevronRight
-                }))
-        })
-        .test_support()
-        .into_any_element()
-}
+const PROBLEM: &str = "Error";
 
 fn folded(
     view: &SessionView,
     ix: usize,
     row: Line,
-    kind: RowKind,
-    events: &[Arc<TraceEvent>],
+    (kind, events): (RowKind, &[Arc<TraceEvent>]),
+    sheet: Sheet,
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
@@ -152,19 +54,43 @@ fn folded(
             div()
                 .relative()
                 .w_full()
-                .child(line(row, cx))
+                .child(line(row, sheet, cx))
                 .children(view.sighted(key)),
         )
         .when(expandable && reveal.shown(), |body| {
-            body.child(reveal.wrap(detail(key, kind, events, merged, cx)))
+            body.child(sheet.row(None, reveal.wrap(detail(key, kind, events, merged, cx))))
         })
         .into_any_element()
+}
+
+fn failed(count: usize, danger: Hsla) -> AnyElement {
+    div()
+        .flex_none()
+        .text_color(danger)
+        .child(SharedString::from(format!("{count} failed")))
+        .into_any_element()
+}
+
+fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
+    let named = match kind {
+        RowKind::Read | RowKind::Edit | RowKind::Command | RowKind::Search | RowKind::Git => {
+            let (verb, rest) = label.text.split_once(' ').unwrap_or((&label.text, ""));
+            let (verb, text) = (verb.to_owned(), rest.to_owned());
+            return (verb, RowLabel { text, ..label });
+        }
+        RowKind::Subagent => "Subagent",
+        RowKind::Device => "Device",
+        RowKind::Tool => "Tool",
+        RowKind::Work => "Work",
+    };
+    (named.to_owned(), label)
 }
 
 pub(super) fn tools(
     view: &SessionView,
     ix: usize,
     row: &ToolRow,
+    sheet: Sheet,
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
@@ -177,26 +103,28 @@ pub(super) fn tools(
             .flex_none()
             .gap(space::S2)
             .when(added + removed > 0, |extra| {
-                extra.child(diff_stat(added, removed, true, cx))
+                extra.child(diff_stat(added, removed, false, cx))
             })
             .when(failures > 0 && !alone, |extra| {
-                extra.child(
-                    div()
-                        .text_color(danger)
-                        .child(SharedString::from(format!("{failures} failed"))),
-                )
+                extra.child(failed(failures, danger))
             })
             .into_any_element()
     });
+    let (kind, events) = (row.kind(), row.events());
+    let (named, label) = said_by_the_sign(kind, row.label());
     let line = Line {
         id: ids::timeline_row(row.key()),
-        icon: tool_icon(row.kind()),
+        key: row.key(),
+        icon: deed_icon(kind, events),
+        named,
+        at_work: events.last().is_some_and(|event| event.is_running()),
         tint: (alone && failures > 0).then_some(danger),
-        label: row.label(),
+        label,
         extra,
+        said: None,
         toggle: None,
     };
-    folded(view, ix, line, row.kind(), row.events(), window, cx)
+    folded(view, ix, line, (kind, events), sheet, window, cx)
 }
 
 fn detail(
@@ -210,9 +138,8 @@ fn detail(
     v_flex()
         .id(ids::timeline_detail(key))
         .w_full()
-        .pl(size::ICON + space::S2)
         .pt(space::S1)
-        .pb(space::S2)
+        .pb(space::S3)
         .gap(space::S2)
         .children(events.iter().map(|event| {
             let lines = event_detail(event, layout::DETAIL_LINES);
@@ -238,42 +165,38 @@ fn detail(
         .into_any_element()
 }
 
-fn checked(status: GateStatus, cx: &App) -> (IconName, Option<Hsla>) {
-    match status {
-        GateStatus::Passed => (IconName::ShieldCheck, Some(Tone::from(status).color(cx))),
-        GateStatus::Failed => (IconName::ShieldX, Some(Tone::from(status).color(cx))),
-        GateStatus::NotRun | GateStatus::Running => (IconName::Shield, None),
-    }
-}
-
 pub(super) fn check(
     view: &SessionView,
     ix: usize,
     event: &Arc<TraceEvent>,
+    sheet: Sheet,
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let (icon, tint, label) = match &event.payload {
+    let (extra, label) = match &event.payload {
         TracePayload::Gate {
             check,
             status,
             output,
             ..
         } => {
-            let (icon, tint) = checked(*status, cx);
-            let word = gate_word(*status);
-            let label = RowLabel {
-                text: CHECK.to_owned(),
-                code: Some(check.clone()),
-                note: Some(match last_line(output) {
-                    Some(last) => format!("{word} · {last}"),
-                    None => word.to_owned(),
-                }),
+            let tone = match status {
+                GateStatus::Passed | GateStatus::Failed => Tone::from(*status).color(cx),
+                GateStatus::NotRun | GateStatus::Running => cx.theme().muted_foreground,
             };
-            (icon, tint, label)
+            let word = div()
+                .flex_none()
+                .text_color(tone)
+                .child(gate_word(*status))
+                .into_any_element();
+            let label = RowLabel {
+                text: String::new(),
+                code: Some(check.clone()),
+                note: last_line(output),
+            };
+            (Some(word), label)
         }
         _ => (
-            IconName::Shield,
             None,
             RowLabel {
                 text: event.summary.clone(),
@@ -283,34 +206,73 @@ pub(super) fn check(
     };
     let line = Line {
         id: ids::timeline_row(event.id),
-        icon,
-        tint,
+        key: event.id,
+        icon: IconName::ClipboardCheck,
+        named: CHECK.to_owned(),
+        at_work: event.is_running(),
+        tint: None,
         label,
-        extra: None,
+        extra,
+        said: None,
         toggle: None,
     };
     let events = std::slice::from_ref(event);
-    folded(view, ix, line, RowKind::Command, events, window, cx)
+    folded(
+        view,
+        ix,
+        line,
+        (RowKind::Command, events),
+        sheet,
+        window,
+        cx,
+    )
 }
 
 pub(super) fn error(
     view: &SessionView,
     ix: usize,
     event: &Arc<TraceEvent>,
+    sheet: Sheet,
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let line = Line {
         id: ids::timeline_row(event.id),
-        icon: IconName::CircleX,
+        key: event.id,
+        icon: IconName::TriangleAlert,
+        named: PROBLEM.to_owned(),
+        at_work: false,
         tint: Some(cx.theme().danger),
-        label: RowLabel {
-            text: event.summary.clone(),
-            ..RowLabel::default()
-        },
+        label: RowLabel::default(),
         extra: None,
+        said: Some(event.summary.clone()),
         toggle: None,
     };
     let events = std::slice::from_ref(event);
-    folded(view, ix, line, RowKind::Tool, events, window, cx)
+    folded(view, ix, line, (RowKind::Tool, events), sheet, window, cx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sign_takes_the_verb_and_leaves_the_facts() {
+        let label = |text: &str| RowLabel {
+            text: text.to_owned(),
+            ..RowLabel::default()
+        };
+        let told = |kind, text: &str| {
+            let (named, label) = said_by_the_sign(kind, label(text));
+            (named, label.text)
+        };
+        let pair = |named: &str, text: &str| (named.to_owned(), text.to_owned());
+        assert_eq!(told(RowKind::Read, "Reading"), pair("Reading", ""));
+        assert_eq!(told(RowKind::Read, "Read 3 files"), pair("Read", "3 files"));
+        assert_eq!(told(RowKind::Tool, "WebFetch"), pair("Tool", "WebFetch"));
+        assert_eq!(
+            told(RowKind::Work, "Edited 2 files, ran 1 command"),
+            pair("Work", "Edited 2 files, ran 1 command")
+        );
+    }
 }

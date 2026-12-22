@@ -7,6 +7,7 @@ use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, ViewElement, 
 
 use crate::session::cards::{Face, Held, actions, face};
 use crate::tokens::{Type, space, width};
+use crate::words::Words as _;
 
 const AGENT: &str = "Claude";
 
@@ -105,13 +106,14 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         .collect();
     let terminal = (asked.hidden > 0).then(|| {
         Button::new(SharedString::from(format!("{}-terminal", sample.key)))
-            .outline()
             .label("Show in terminal")
+            .word(cx.theme().foreground, cx)
     });
     let card = face(
         Face {
             id,
             agent: AGENT,
+            sign: None,
             task: None,
             tool: sample.tool,
             asked: Some(&asked),

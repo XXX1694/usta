@@ -3,14 +3,20 @@ use gpui_kit::base::{MarkdownExtensions, TextView};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
 
+use super::setting::{arriving, setting};
 use crate::code::markdown_highlighter;
 use crate::format::is_web_address;
 use crate::ids;
 
 const NO_PICTURES: &str = "pictures in agent text are not loaded";
 
-pub fn said(id: EventId, text: &str) -> TextView {
-    TextView::markdown(ids::agent_text(id), text.to_owned())
+pub fn said(id: EventId, text: &str, cx: &App) -> TextView {
+    dressed(TextView::markdown(ids::agent_text(id), text.to_owned()), cx)
+}
+
+pub fn dressed(text: TextView, cx: &App) -> TextView {
+    text.style(setting(cx))
+        .motion(arriving(cx.reduce_motion()))
         .markdown_extensions(MarkdownExtensions::default().raw_html(false))
         .link(|link, _| is_web_address(&link.url).then(|| link.clone()))
         .link_tooltip(|address, window, cx| Tooltip::new(address.clone()).build(window, cx))

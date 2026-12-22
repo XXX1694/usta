@@ -1,5 +1,5 @@
 use ade_core::{AgentKind, AgentStatus};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -12,8 +12,9 @@ use crate::key_caps::caps;
 use crate::page;
 use crate::segmented::{Segment, segmented, segmented_lane};
 use crate::surface::grouped;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, leaf, size, space, width};
 use crate::widgets::{diff_stat, dot, list_mark, mono};
+use crate::words::Words as _;
 
 const FILTER: &str = "gallery-filter";
 const HEAD: &str = "gallery-head";
@@ -81,14 +82,14 @@ pub fn heads(cx: &App) -> AnyElement {
         .child(div().flex_1())
         .child(
             Button::new(gallery_id("head", "waiting"))
-                .warning()
-                .label("1 needs you"),
+                .label("1 needs you")
+                .word(fill::waiting(cx), cx),
         );
     div()
         .w(width::SAMPLE)
         .border_1()
         .border_color(theme.border)
-        .child(column_head(HEAD, theme.background, Rule::Ruled, row, cx))
+        .child(column_head(HEAD, Rule::Ruled, row, cx))
         .child(div().h(size::ROW_XL))
         .into_any_element()
 }
@@ -137,8 +138,8 @@ pub fn inbox(cx: &App) -> AnyElement {
             .into_any_element()
     };
     let answer = Button::new(gallery_id("inbox", "answer"))
-        .warning()
-        .label("Answer");
+        .label("Answer")
+        .offered(fill::waiting(cx), cx);
     let age = div()
         .type_meta()
         .text_color(theme.muted_foreground)
@@ -198,7 +199,7 @@ pub fn heights(cx: &App) -> AnyElement {
         ("SUBBAR", size::SUBBAR),
         ("ROW_TWO", size::ROW_TWO),
         ("HEAD", size::HEAD),
-        ("ROW_INBOX", size::ROW_INBOX),
+        ("leaf::HEIGHT", leaf::HEIGHT),
     ];
     let theme = cx.theme();
     h_flex()

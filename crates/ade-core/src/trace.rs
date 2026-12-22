@@ -183,6 +183,8 @@ pub struct TraceEvent {
     pub level: DetailLevel,
     pub stage: Stage,
     pub agent: String,
+    #[serde(default)]
+    pub agent_id: Option<String>,
     pub kind: TraceKind,
     pub summary: String,
     pub payload: TracePayload,
@@ -206,6 +208,7 @@ impl TraceEvent {
             level: kind.default_level(),
             stage,
             agent: agent.into(),
+            agent_id: None,
             kind,
             summary: summary.into(),
             payload: TracePayload::None,

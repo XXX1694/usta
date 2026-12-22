@@ -1,54 +1,53 @@
-use ade_core::{AgentStatus, Project, SessionId, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession};
 use chrono::{DateTime, Utc};
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, TestSupportExt,
-    Window, div,
+    AnyElement, App, Div, ElementId, Entity, Hsla, SharedString, TestSupportExt, Window, div,
 };
 
-use super::Entry;
 use super::fold::Steps;
-use super::keys::{Keys, Spot};
-use crate::brands::stack_mark;
-use crate::cockpit::Cockpit;
+use super::keys::{Acts, Keys, Spot};
+use super::leaf::{Leaf, note, progress_rule};
+use super::{Entry, section_ink};
+use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::format::age;
+use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
-use crate::signal::{Flag, mark};
+use crate::signal::Flag;
 use crate::status::status_label;
-use crate::tokens::{Type, size, space, width};
-use crate::widgets::{ROW_GROUP, diff_stat};
+use crate::steps::{glide, share};
+use crate::tokens::{Type, face, leaf as paper, radius, size, space, width};
+use crate::widgets::{ROW_GROUP, diff_stat, list_mark};
+use crate::words::Words as _;
 use crate::{ids, session_menu};
 
 const PLACE: &str = "home";
 const ANSWER: &str = "Answer";
 const REVIEW: &str = "Review";
 const OPEN: &str = "Open";
-const SEPARATOR: &str = " · ";
-
-pub(super) fn lane(wide: Pixels) -> Div {
-    h_flex().flex_none().w(wide).justify_end()
-}
 
 pub(super) fn more_lane(
     cockpit: &Entity<Cockpit>,
     id: Option<SessionId>,
     place: &'static str,
-    near: bool,
-) -> Div {
-    h_flex()
-        .flex_none()
-        .w(size::KEY)
-        .ml(-space::S2)
-        .children(id.map(|id| {
-            session_menu::more(cockpit, id, place).when(!near, |more| {
-                more.invisible()
-                    .group_hover(ROW_GROUP, |more| more.visible())
-            })
-        }))
+    acts: Acts,
+) -> Option<Div> {
+    let near = acts == Acts::Shown;
+    let id = id.filter(|_| acts != Acts::Unasked)?;
+    let lane = h_flex()
+        .absolute()
+        .top(paper::ENTRY)
+        .right(-paper::REACH + space::S0_5)
+        .h(size::HEADLINE)
+        .child(session_menu::more(cockpit, id, place).when(!near, |more| {
+            more.invisible()
+                .group_hover(ROW_GROUP, |more| more.visible())
+        }));
+    Some(lane)
 }
 
 pub(super) fn quiet_text(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -58,19 +57,32 @@ pub(super) fn quiet_text(text: impl Into<SharedString>, cx: &App) -> Div {
         .child(text.into())
 }
 
-pub(super) fn two_lines(title: &str, below: impl IntoElement) -> Div {
-    v_flex()
+pub(super) fn headed(title: &str) -> Div {
+    div()
         .flex_1()
         .min_w_0()
-        .child(
-            div()
-                .w_full()
-                .truncate()
-                .type_body()
-                .font_medium()
-                .child(SharedString::from(title.to_owned())),
-        )
-        .child(below)
+        .truncate()
+        .type_title()
+        .child(SharedString::from(title.to_owned()))
+}
+
+pub(super) fn beside(section: Option<(&'static str, Hsla)>, place: Option<&str>, cx: &App) -> Div {
+    let head = size::HEADLINE;
+    v_flex()
+        .w_full()
+        .items_end()
+        .child(match section {
+            Some((title, ink)) => note(title, face::TITLE, head, ink),
+            None => div().h(head),
+        })
+        .children(place.map(|place| {
+            note(
+                place.to_owned(),
+                face::LIVING,
+                size::LIVING_LINE,
+                cx.theme().muted_foreground,
+            )
+        }))
 }
 
 fn doing(session: &TaskSession) -> Option<(String, bool)> {
@@ -87,23 +99,9 @@ fn doing(session: &TaskSession) -> Option<(String, bool)> {
         .map(|text| (text.to_owned(), false))
 }
 
-fn placed(project: &Project, cx: &App) -> AnyElement {
-    h_flex()
-        .flex_none()
-        .gap(space::S1)
-        .child(stack_mark(project.stack.as_deref(), size::ICON_SM, cx))
-        .child(
-            div()
-                .max_w(width::FIELD)
-                .truncate()
-                .child(SharedString::from(project.name.clone())),
-        )
-        .into_any_element()
-}
-
-fn place_line(session: &TaskSession, project: Option<&Project>, cx: &App) -> Div {
+fn living(session: &TaskSession, place: Option<&str>, cx: &App) -> Div {
     let theme = cx.theme();
-    let project = project.map(|project| placed(project, cx));
+    let quiet = theme.muted_foreground;
     let failed = Flag::of(session)
         .filter(|flag| *flag == Flag::ChecksFailed)
         .map(|flag| {
@@ -111,32 +109,29 @@ fn place_line(session: &TaskSession, project: Option<&Project>, cx: &App) -> Div
                 .flex_none()
                 .text_color(flag.color(cx))
                 .child(flag.word())
-                .into_any_element()
         });
-    let doing = doing(session).map(|(text, asked)| {
+    let said = doing(session).map(|(text, asked)| {
         div()
             .min_w_0()
             .truncate()
             .when(asked, |text| text.text_color(theme.foreground))
             .child(SharedString::from(text))
-            .into_any_element()
     });
     h_flex()
         .w_full()
         .min_w_0()
-        .type_meta()
+        .gap(space::S3)
+        .type_living()
         .text_color(theme.muted_foreground)
-        .children(
-            [project, failed, doing]
-                .into_iter()
-                .flatten()
-                .enumerate()
-                .flat_map(|(at, part)| {
-                    let before =
-                        (at > 0).then(|| div().flex_none().child(SEPARATOR).into_any_element());
-                    before.into_iter().chain([part])
-                }),
-        )
+        .children(place.map(|place| {
+            div()
+                .flex_none()
+                .text_color(fill::idle(cx))
+                .group_hover(ROW_GROUP, move |place| place.text_color(quiet))
+                .child(SharedString::from(place.to_owned()))
+        }))
+        .children(failed)
+        .children(said)
 }
 
 fn action(
@@ -148,112 +143,191 @@ fn action(
 ) -> AnyElement {
     let id = session.id;
     let target = cockpit.clone();
-    match Flag::of(session) {
+    let ink = cx.theme().foreground;
+    let open = move |cx: &mut App| {
+        target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+    };
+    let reviewer = cockpit.clone();
+    let button = match Flag::of(session) {
         Some(Flag::NeedsYou) => Button::new(ids::home_answer(id))
-            .warning()
             .label(ANSWER)
-            .tab_stop(stop)
+            .offered(fill::waiting(cx), cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
-                target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-            })
-            .into_any_element(),
+                open(cx);
+            }),
         Some(Flag::Ready) => Button::new(ids::home_review(id))
-            .outline()
             .label(REVIEW)
-            .tab_stop(stop)
+            .offered(ink, cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
-                target.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
-            })
-            .into_any_element(),
+                reviewer.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+            }),
         Some(Flag::ChecksFailed | Flag::Stopped) => Button::new(ids::home_answer(id))
-            .outline()
             .label(OPEN)
-            .tab_stop(stop)
+            .offered(ink, cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
-                target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-            })
-            .into_any_element(),
-        None => quiet_text(age(session.updated_at, now), cx).into_any_element(),
-    }
+                open(cx);
+            }),
+        None => {
+            return quiet_text(age(session.updated_at, now), cx)
+                .tabular()
+                .into_any_element();
+        }
+    };
+    button
+        .tab_stop(stop)
+        .min_w(paper::ACTION)
+        .into_any_element()
+}
+
+pub(super) fn entry_frame(
+    id: ElementId,
+    keys: &Keys,
+    spot: Spot,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui_kit::Stateful<Div> {
+    let (shown, track) = hover_fill(&id, fill::hover(cx).opacity(paper::HOVER), window, cx);
+    let keys = keys.clone();
+    v_flex()
+        .id(id)
+        .group(ROW_GROUP)
+        .ml(-space::S3)
+        .pl(space::S3)
+        .mr(-paper::REACH)
+        .pr(paper::REACH)
+        .rounded(radius::LG)
+        .bg(shown)
+        .on_hover(move |on, window, cx| {
+            track(on, window, cx);
+            if *on {
+                keys.point_at(spot, cx);
+            }
+        })
 }
 
 pub(super) fn session_row(
     cockpit: &Entity<Cockpit>,
-    entry: &Entry,
+    (entry, section): (&Entry, Option<&'static str>),
     keys: &Keys,
-    roomy: bool,
+    leaf: Leaf,
     now: DateTime<Utc>,
     window: &mut Window,
     cx: &mut App,
-) -> Stateful<Div> {
+) -> Lazy {
+    let steps = Steps::of(&entry.session, window, cx);
+    let height = (!steps.unfolded(&entry.session, window, cx)).then_some(paper::HEIGHT);
+    let here = keys.is_here(Spot::Session(entry.session.id), cx);
+    let (cockpit, entry, keys) = (cockpit.clone(), entry.clone(), keys.clone());
+    lazy(height, here, move |window, cx| {
+        let row = Row {
+            entry: &entry,
+            section,
+            steps: &steps,
+        };
+        whole_row(&cockpit, row, &keys, leaf, now, window, cx).into_any_element()
+    })
+}
+
+struct Row<'a> {
+    entry: &'a Entry,
+    section: Option<&'static str>,
+    steps: &'a Steps,
+}
+
+fn whole_row(
+    cockpit: &Entity<Cockpit>,
+    row: Row<'_>,
+    keys: &Keys,
+    leaf: Leaf,
+    now: DateTime<Utc>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let Row {
+        entry,
+        section,
+        steps,
+    } = row;
     let session = &entry.session;
     let id = session.id;
     let spot = Spot::Session(id);
-    let (here, near) = (keys.is_here(spot, cx), keys.is_near(spot, window, cx));
-    let hovered = ElementId::from((ids::home_card(id), entry.section.title()));
-    let (shown, track) = hover_fill(&hovered, fill::hover(cx), window, cx);
-    let steps = Steps::of(session, window, cx);
-    let toggle =
-        (session.task_progress().total > 0).then(|| steps.toggle(session, roomy, here, window, cx));
+    let here = keys.is_here(spot, cx);
+    let progress = session.task_progress();
+    let shown = (progress.total > 0)
+        .then(|| glide(ids::task_meter(id), progress, window, cx))
+        .map(|shown| shown.max(share(progress).min(shown)));
+    let toggle = (progress.total > 0).then(|| steps.toggle(session, here, cx));
     let rail = steps.body(session, window, cx);
     let (open, entered) = (cockpit.clone(), cockpit.clone());
     let press = move |_: &mut Window, cx: &mut App| {
         entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
     };
-    let line = h_flex().id(ids::session_menu(PLACE, id));
+    let place = entry.project.as_ref().map(|project| project.name.as_str());
+    let working = entry.section == HomeKey::Working;
+    let line = v_flex().id(ids::session_menu(PLACE, id));
     let line = keys.walkable(line, spot, session.title.clone().into(), press, cx);
-    v_flex()
-        .id(ids::home_card(id))
-        .group(ROW_GROUP)
+    let diff = session.diff;
+    let title = h_flex()
+        .relative()
         .w_full()
+        .h(size::HEADLINE)
+        .gap(space::S3)
+        .child(headed(&session.title))
+        .children(working.then(|| {
+            list_mark(
+                session.agent,
+                session.agent_status,
+                false,
+                ids::pulse(PLACE, id),
+                cx,
+            )
+        }))
+        .child(
+            div()
+                .flex_none()
+                .child(action(cockpit, session, here, now, cx)),
+        );
+    let facts = h_flex()
+        .w_full()
+        .gap(space::S4)
+        .child(living(session, place.filter(|_| !leaf.annotated()), cx).flex_1())
+        .children(toggle)
+        .child(
+            h_flex()
+                .flex_none()
+                .w(width::LANE_DIFF)
+                .justify_end()
+                .children((diff.files > 0).then(|| diff_stat(diff.added, diff.removed, false, cx))),
+        );
+    let more = more_lane(cockpit, Some(id), PLACE, keys.acts(spot, window, cx));
+    let ink = section_ink(entry.section, cx);
+    let frame = entry_frame(ids::home_card(id), keys, spot, window, cx)
         .cursor_pointer()
-        .bg(shown)
-        .on_hover(track)
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
-            line.h(size::ROW_INBOX)
-                .pl(space::CARD)
-                .pr(space::S3)
-                .gap(space::S4)
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(space::S2)
-                        .child(mark(session, false, PLACE, cx))
-                        .child(two_lines(
-                            &session.title,
-                            place_line(session, entry.project.as_deref(), cx),
-                        )),
-                )
-                .child(
-                    lane(if roomy {
-                        width::LANE_STEPS
-                    } else {
-                        width::LANE_COUNT
-                    })
-                    .justify_start()
-                    .children(toggle),
-                )
-                .child(lane(width::LANE_DIFF).when(session.diff.files > 0, |lane| {
-                    lane.child(diff_stat(
-                        session.diff.added,
-                        session.diff.removed,
-                        false,
-                        cx,
-                    ))
-                }))
-                .child(lane(width::LANE_ACTION).child(action(cockpit, session, here, now, cx)))
-                .child(more_lane(cockpit, Some(id), "home", near))
+            line.w_full()
+                .py(paper::ENTRY)
+                .child(title)
+                .child(facts)
+                .children(more)
                 .test_support()
                 .map(|line| keys.stop(spot, line, cx))
                 .context_menu(session_menu::menu(cockpit, id))
                 .occlude(true),
         )
         .children(rail)
+        .test_support();
+    let notes = beside(section.map(|title| (title, ink)), place, cx).pt(paper::ENTRY);
+    leaf.row(
+        Some(notes),
+        v_flex()
+            .w_full()
+            .child(frame)
+            .child(progress_rule(shown, working, cx)),
+    )
 }
 
 #[cfg(test)]

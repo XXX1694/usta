@@ -199,7 +199,7 @@ pub fn card(id: impl Into<ElementId>, toast: &Toast, close: Button, cx: &App) ->
         .gap(space::S2)
         .card(cx)
         .py(space::S3)
-        .border_color(theme.input)
+        .border_color(theme.border)
         .bg(theme.popover)
         .child(
             h_flex()
@@ -220,6 +220,7 @@ pub fn card(id: impl Into<ElementId>, toast: &Toast, close: Button, cx: &App) ->
                 }))
                 .child(
                     message(toast.title.is_some(), cx)
+                        .text_ellipsis()
                         .line_clamp(layout::TOAST_LINES)
                         .child(toast.message.clone()),
                 ),

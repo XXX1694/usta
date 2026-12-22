@@ -98,6 +98,19 @@ pub(super) enum Beat {
         options: &'static [&'static str],
     },
     Doing(&'static Step),
+    Retold(&'static Role),
+}
+
+impl Beat {
+    pub(super) fn is_over(&self) -> bool {
+        match self {
+            Beat::Prompt(_) | Beat::Play(_) | Beat::Retold(_) => true,
+            Beat::Crew(helpers) => helpers
+                .iter()
+                .all(|helper| matches!(helper.ending, Ending::Reported(_))),
+            Beat::Request(_) | Beat::Question { .. } | Beat::Doing(_) => false,
+        }
+    }
 }
 
 pub(super) struct Helper {
@@ -140,6 +153,7 @@ pub(super) enum Move {
     Begins(Who, &'static Step),
     Ends(Who),
     Reports(usize, &'static str),
+    Asks(usize, &'static Request, &'static str),
     Turns {
         status: AgentStatus,
         activity: &'static str,

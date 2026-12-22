@@ -2,15 +2,16 @@ use ade_core::{SessionId, Surface};
 use ade_mcp::Viewport;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, Div, Entity, Task, TestSupportExt, Window, div};
 
 use super::Panel;
 use super::preview::Stage;
 use super::run_control::RunControl;
 use crate::cockpit::{PanelTab, surface_of};
+use crate::fill;
 use crate::glass::{Glass, Screen};
 use crate::ids;
-use crate::tokens::{Type, space, width};
+use crate::tokens::{Type, phone, space, width};
 use crate::widgets::empty_state;
 
 const NO_SIMULATOR: &str = "No simulator is running";
@@ -181,25 +182,15 @@ pub(super) fn screen(
     if shown.is_empty() {
         return None;
     }
-    let captioned = shown.len() > 1;
-    let muted = cx.theme().muted_foreground;
-    let columns = shown.into_iter().map(|screen| {
-        let caption = format!("{} · {}", platform_name(screen.platform), screen.label);
+    let several = shown.len() > 1;
+    let figures = shown.into_iter().map(|screen| {
         v_flex()
             .flex_1()
             .min_w_0()
             .h_full()
             .gap(space::S2)
-            .when(captioned, |column| {
-                column.child(
-                    div()
-                        .flex_none()
-                        .type_meta()
-                        .truncate()
-                        .text_center()
-                        .text_color(muted)
-                        .child(SharedString::from(caption)),
-                )
+            .when(several, |figure| {
+                figure.child(caption(&screen.label, platform_name(screen.platform), cx))
             })
             .child(div().flex_1().min_h_0().child(screen.view.clone()))
     });
@@ -207,13 +198,28 @@ pub(super) fn screen(
         h_flex()
             .id(ids::PREVIEW_FRAME)
             .size_full()
-            .gap(space::S3)
-            .p(space::S3)
+            .gap(space::S6)
+            .px(space::S5)
+            .pt(phone::ROOM)
+            .pb(space::S4)
             .overflow_hidden()
-            .children(columns)
+            .children(figures)
             .test_support()
             .into_any_element(),
     )
+}
+
+fn caption(name: &str, system: &str, cx: &Context<Panel>) -> Div {
+    let part = |words: &str| div().min_w_0().truncate().child(words.to_owned());
+    h_flex()
+        .flex_none()
+        .w_full()
+        .justify_center()
+        .gap(space::S2)
+        .type_note()
+        .text_color(cx.theme().muted_foreground)
+        .child(part(name).text_color(fill::soft(cx)))
+        .child(part(system).flex_none())
 }
 
 pub(super) fn waiting(
@@ -244,7 +250,7 @@ pub(super) fn waiting(
                 .test_support()
                 .into_any_element(),
         ),
-        None => runs_here.then(|| run.button()),
+        None => runs_here.then(|| run.button(cx)),
     };
     Stage {
         body: empty_state(title, note, help, cx).into_any_element(),

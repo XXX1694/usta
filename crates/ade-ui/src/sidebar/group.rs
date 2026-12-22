@@ -14,8 +14,8 @@ use crate::cockpit::GroupKey;
 use crate::fill;
 use crate::shortcuts::AddProject;
 use crate::surface::list_row;
-use crate::tokens::{Type, radius, size, space};
-use crate::widgets::inline_icon;
+use crate::tokens::{Type, radius, size, space, toc};
+use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::{ids, projects};
 
 const PROJECTS: &str = "Projects";
@@ -80,7 +80,11 @@ impl Sidebar {
         let spot = Spot::Group(key);
         let row = list_row(ids::sidebar_project(id), selected, window, cx);
         let menu = self.project_menu(id, self.walk.is_here(spot), cx);
+        let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
         self.walkable(row, spot, project.name.clone().into(), cx)
+            .group(ROW_GROUP)
+            .type_body()
+            .when(selected, |row| row.font_semibold())
             .when(!empty, |row| row.aria_expanded(!self.is_collapsed(key)))
             .pr(space::ICON_EDGE)
             .child(
@@ -90,7 +94,11 @@ impl Sidebar {
                     .min_w_0()
                     .h_full()
                     .gap(space::S2)
-                    .child(stack_mark(project.stack.as_deref(), size::ICON, cx))
+                    .child(div().opacity(toc::LOGO).child(stack_mark(
+                        project.stack.as_deref(),
+                        size::ICON,
+                        cx,
+                    )))
                     .child(
                         div()
                             .min_w_0()
@@ -105,6 +113,10 @@ impl Sidebar {
             .child(
                 div()
                     .flex_none()
+                    .when(!near, |more| {
+                        more.invisible()
+                            .group_hover(ROW_GROUP, |more| more.visible())
+                    })
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(menu),
             )

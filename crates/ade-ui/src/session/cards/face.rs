@@ -1,17 +1,18 @@
 use ade_core::asked::revealed;
 use ade_core::{Asked, EventId, PermissionDecision};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::body;
-use super::{Held, footer, frame, moved, quiet, title_row};
+use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
-use crate::tokens::{Type, size, space};
-use crate::widgets::{Idle as _, inline_icon, row_icon};
+use crate::tokens::{Type, press, size, space};
+use crate::widgets::{Idle as _, inline_icon};
+use crate::words::Words as _;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
 const PLAN_TITLE: &str = "Plan ready for review";
@@ -34,6 +35,7 @@ pub(super) fn is_plan(tool: &str) -> bool {
 pub(crate) struct Face<'a> {
     pub id: EventId,
     pub agent: &'a str,
+    pub sign: Option<AnyElement>,
     pub task: Option<&'a str>,
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
@@ -50,9 +52,10 @@ pub(crate) fn actions(
 ) -> Vec<(PermissionDecision, Button)> {
     let plan = is_plan(tool);
     let button = |action| Button::new(ids::permission_action(id, action));
+    let ink = cx.theme().foreground;
     let deny = button("deny")
-        .ghost()
         .label(if plan { "Keep planning" } else { "Deny" })
+        .word(ink, cx)
         .idle(cx, sent);
     let (wider, wider_button) = if plan {
         (
@@ -66,13 +69,12 @@ pub(crate) fn actions(
         )
     };
     let once = button("allow")
-        .primary()
         .label(if plan { "Approve" } else { "Allow" })
-        .idle_solid(cx, sent);
+        .commit(sent, cx);
     vec![
-        (PermissionDecision::Deny, deny),
-        (wider, wider_button.outline().idle(cx, sent)),
         (PermissionDecision::AllowOnce, once),
+        (wider, wider_button.word(ink, cx).idle(cx, sent)),
+        (PermissionDecision::Deny, deny),
     ]
 }
 
@@ -110,6 +112,7 @@ pub(crate) fn face(
     let Face {
         id,
         agent,
+        sign,
         task,
         tool,
         asked,
@@ -123,50 +126,64 @@ pub(crate) fn face(
     } else {
         format!("{agent} {}", wish(tool))
     };
-    let icon = if plan {
-        IconName::ListChecks
-    } else {
-        IconName::Shield
-    };
+    let ring = theme.ring;
     let card_focus = held.card.clone();
     let path = asked.and_then(|asked| asked.path.as_deref());
     let notes = asked.map(|asked| asked.notes.clone()).unwrap_or_default();
     let hidden = asked.map_or(0, |asked| asked.hidden);
     let in_terminal = asked.is_some_and(|asked| asked.in_terminal);
-    let reason = || {
-        div()
-            .id(ids::permission_reason(id))
-            .w_full()
-            .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
-            .child(
-                Input::new(&held.reason)
-                    .aria_label("What to do instead")
-                    .disabled(sent),
-            )
-            .test_support()
-            .into_any_element()
-    };
-    let below = if in_terminal {
-        moved(ids::permission_action(id, "moved"), cx)
-    } else {
-        reason()
-    };
     let lasting = asked
         .filter(|asked| !in_terminal && !asked.always.is_empty())
         .map(|asked| {
-            let text = format!("Allow always {}", asked.always.join("; "));
+            let lasting = asked.always.join("; ");
+            let text = if plan {
+                capitalized(&lasting)
+            } else {
+                format!("Allow always {lasting}")
+            };
             quiet(ids::permission_action(id, "lasting"), text, cx)
         });
-    frame(in_terminal || !sent, cx)
+    let mut buttons = buttons;
+    let refusal = (!in_terminal).then(|| buttons.pop()).flatten();
+    let field = refusal.map(|deny| {
+        h_flex()
+            .id(ids::permission_reason(id))
+            .w_full()
+            .pb(space::S1)
+            .gap(space::S2)
+            .border_b_1()
+            .border_color(theme.input)
+            .track_focus(&held.field)
+            .in_focus(move |line| line.border_color(ring))
+            .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
+            .child(
+                div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(
+                    Input::new(&held.reason)
+                        .aria_label("What to do instead")
+                        .appearance(false)
+                        .type_body()
+                        .disabled(sent),
+                ),
+            )
+            .child(div().flex_none().mr(-press::PAD).child(deny))
+            .test_support()
+    });
+    let decide = h_flex().w_full().gap(space::S2).children(buttons);
+    slip(cx)
+        .child(waits(in_terminal || !sent, cx))
         .id(ids::permission_card(id))
         .track_focus(&held.card)
         .child(
             v_flex()
                 .w_full()
-                .child(title_row(
-                    row_icon(icon).text_color(theme.muted_foreground),
-                    title,
-                ))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_start()
+                        .gap(space::S2)
+                        .children(sign)
+                        .child(title_line(title).flex_1().min_w_0()),
+                )
                 .children(task.map(|task| {
                     beneath(revealed(task).into_owned(), cx)
                         .id(ids::permission_action(id, "task"))
@@ -194,16 +211,31 @@ pub(crate) fn face(
             )
         })
         .child(body(id, tool, asked, detail, held, cx))
-        .child(below)
-        .children(lasting)
-        .child(footer(buttons))
+        .when(in_terminal, |card| {
+            card.child(moved(ids::permission_action(id, "moved"), cx))
+        })
+        .child(
+            v_flex()
+                .w_full()
+                .gap(space::S2)
+                .children(lasting)
+                .child(decide),
+        )
+        .children(field)
+}
+
+fn capitalized(text: &str) -> String {
+    let mut letters = text.chars();
+    letters
+        .next()
+        .map(|first| first.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 fn beneath(text: String, cx: &App) -> Div {
     div()
         .w_full()
         .min_w_0()
-        .pl(size::ICON + space::S2)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
         .child(SharedString::from(text))
