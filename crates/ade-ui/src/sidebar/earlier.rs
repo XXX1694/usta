@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::Sidebar;
+use super::keys::Spot;
 use crate::surface::list_row;
 use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
@@ -62,16 +63,13 @@ impl Sidebar {
             .map(|session| self.session_row(session, shown == Some(session.id), now, window, cx))
             .collect();
         if more {
-            let cockpit = self.cockpit.clone();
+            let spot = Spot::More(project, archived);
+            let line = quiet_line(ids::earlier_more(project, archived), window, cx);
             lines.push(
-                quiet_line(ids::earlier_more(project, archived), window, cx)
+                self.walkable(line, spot, MORE.into(), cx)
                     .child(MORE)
-                    .on_click(move |_, _, cx| {
-                        cockpit.update(cx, |cockpit, cx| {
-                            cockpit.show_more_earlier(project, archived, cx);
-                        });
-                    })
                     .test_support()
+                    .map(|line| self.walk.stop(spot, line))
                     .into_any_element(),
             );
         }
@@ -87,26 +85,25 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let unfolded = self.cockpit.read(cx).earlier_unfolded(project, archived);
-        let cockpit = self.cockpit.clone();
         let chevron = inline_icon(if unfolded {
             IconName::ChevronDown
         } else {
             IconName::ChevronRight
         })
         .text_color(fill::idle(cx));
-        quiet_line(ids::earlier(project, archived), window, cx)
-            .child(if archived { ARCHIVED } else { EARLIER })
+        let name = if archived { ARCHIVED } else { EARLIER };
+        let spot = Spot::Earlier(project, archived);
+        let line = quiet_line(ids::earlier(project, archived), window, cx);
+        self.walkable(line, spot, name.into(), cx)
+            .aria_expanded(unfolded)
+            .child(name)
             .child(chevron)
             .child(div().flex_1())
             .when(count > 0, |line| {
                 line.child(SharedString::from(count.to_string()))
             })
-            .on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| {
-                    cockpit.toggle_earlier(project, archived, cx);
-                });
-            })
             .test_support()
+            .map(|line| self.walk.stop(spot, line))
             .into_any_element()
     }
 }

@@ -5,15 +5,16 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, Div, MouseButton, SharedString, TestSupportExt, Window, div};
 
 use super::Sidebar;
+use super::keys::Spot;
 use crate::brands::stack_mark;
 use crate::cockpit::GroupKey;
 use crate::fill;
 use crate::shortcuts::AddProject;
 use crate::surface::list_row;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{ids, projects};
 
@@ -31,13 +32,18 @@ impl Sidebar {
     }
 
     pub(super) fn label_row(&self, key: GroupKey, title: &str, cx: &Context<Self>) -> AnyElement {
-        caption_row(cx)
+        let spot = Spot::Group(key);
+        let title = SharedString::from(title.to_owned());
+        let row = caption_row(cx)
             .id(ids::sidebar_group(key))
-            .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)))
-            .child(SharedString::from(title.to_owned()))
+            .rounded(radius::MD)
+            .cursor_pointer();
+        self.walkable(row, spot, title.clone(), cx)
+            .aria_expanded(!self.is_collapsed(key))
+            .child(title)
             .child(self.chevron(key, cx))
             .test_support()
+            .map(|row| self.walk.stop(spot, row))
             .into_any_element()
     }
 
@@ -71,9 +77,12 @@ impl Sidebar {
     ) -> AnyElement {
         let id: ProjectId = project.id;
         let key = GroupKey::Project(id);
+        let spot = Spot::Group(key);
         let row = list_row(ids::sidebar_project(id), selected, window, cx);
-        let menu = self.project_menu(id, cx);
-        row.pr(space::ICON_EDGE)
+        let menu = self.project_menu(id, self.walk.is_here(spot), cx);
+        self.walkable(row, spot, project.name.clone().into(), cx)
+            .when(!empty, |row| row.aria_expanded(!self.is_collapsed(key)))
+            .pr(space::ICON_EDGE)
             .child(
                 h_flex()
                     .id(ids::sidebar_group(key))
@@ -81,14 +90,6 @@ impl Sidebar {
                     .min_w_0()
                     .h_full()
                     .gap(space::S2)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if empty {
-                            this.cockpit
-                                .update(cx, |cockpit, cx| cockpit.open_project(id, cx));
-                        } else {
-                            this.toggle(key, cx);
-                        }
-                    }))
                     .child(stack_mark(project.stack.as_deref(), size::ICON, cx))
                     .child(
                         div()
@@ -101,7 +102,14 @@ impl Sidebar {
                     })
                     .test_support(),
             )
-            .child(menu)
+            .child(
+                div()
+                    .flex_none()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(menu),
+            )
+            .test_support()
+            .map(|row| self.walk.stop(spot, row))
             .into_any_element()
     }
 }

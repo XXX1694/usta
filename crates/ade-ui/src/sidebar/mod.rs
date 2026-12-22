@@ -1,6 +1,7 @@
 mod earlier;
 mod foot;
 mod group;
+mod keys;
 mod menu;
 mod nav;
 mod row;
@@ -8,23 +9,25 @@ mod row;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{Project, TaskSession, time};
+use ade_core::{Project, ProjectId, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, Focusable as _, Pixels, Subscription, TestSupportExt, Window,
-    div,
+    AnyElement, App, Context, Entity, Focusable as _, Pixels, ScrollHandle, Subscription,
+    TestSupportExt, Window, div,
 };
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::column_head::{self, Rule};
+use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
+use crate::page::scrolled;
 use crate::shortcuts::NewSession;
 use crate::tokens::{Type, space};
 use crate::{ids, new_session};
+use keys::Spot;
 use nav::{hint, nav_row};
 
 const NOTHING_FOUND: &str = "No session matches";
@@ -34,6 +37,8 @@ pub struct Sidebar {
     search: Entity<InputState>,
     collapsed: HashSet<GroupKey>,
     folds: Toggles<GroupKey>,
+    walk: Walk<Spot>,
+    scroll: ScrollHandle,
     _subscriptions: [Subscription; 2],
 }
 
@@ -63,6 +68,8 @@ impl Sidebar {
             search,
             collapsed: HashSet::new(),
             folds: Toggles::default(),
+            walk: Walk::new(cx),
+            scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -118,8 +125,27 @@ impl Sidebar {
             .collect()
     }
 
-    fn list(&self, query: &str, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn query(&self, cx: &App) -> String {
+        self.search.read(cx).value().trim().to_owned()
+    }
+
+    fn with_earlier(&self, group: &Group, query: &str) -> Option<ProjectId> {
+        let open = group.sessions.is_empty() || !self.is_collapsed(group.key);
+        let project = group
+            .project
+            .as_ref()
+            .filter(|_| query.is_empty() && open)?;
+        Some(project.id)
+    }
+
+    fn list(
+        &mut self,
+        query: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let groups = self.groups(query, cx);
+        self.lay_stops(&groups, query, window, cx);
         if groups.is_empty() && !query.is_empty() {
             return vec![nothing_found(cx)];
         }
@@ -134,15 +160,10 @@ impl Sidebar {
         let mut roomy_before = false;
         for group in &groups {
             let rows = self.rows(group, shown_session, window, cx);
-            let earlier = match &group.project {
-                Some(project)
-                    if query.is_empty()
-                        && (group.sessions.is_empty() || !self.is_collapsed(group.key)) =>
-                {
-                    self.earlier(project.id, shown_session, window, cx)
-                }
-                _ => Vec::new(),
-            };
+            let earlier = self
+                .with_earlier(group, query)
+                .map(|project| self.earlier(project, shown_session, window, cx))
+                .unwrap_or_default();
             match (&group.project, group.key) {
                 (Some(project), _) => {
                     let empty = group.sessions.is_empty();
@@ -276,7 +297,7 @@ fn nothing_found(cx: &App) -> AnyElement {
 
 impl Render for Sidebar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let query = self.search.read(cx).value().trim().to_owned();
+        let query = self.query(cx);
         let blocks = self.list(&query, window, cx);
         let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
@@ -295,15 +316,17 @@ impl Render for Sidebar {
             .child(head)
             .child(navigation)
             .child(
-                div().flex_1().min_h_0().child(
-                    v_flex()
-                        .id(ids::SIDEBAR_GROUPS)
-                        .size_full()
-                        .px(space::S2)
-                        .pb(space::S3)
-                        .children(blocks)
-                        .overflow_y_scrollbar(),
-                ),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .on_key_down(cx.listener(|this, event, window, cx| {
+                        this.walked(event, window, cx);
+                    }))
+                    .child(scrolled(
+                        ids::SIDEBAR_GROUPS,
+                        &self.scroll,
+                        v_flex().px(space::S2).pb(space::S3).children(blocks),
+                    )),
             )
             .child(foot)
     }
