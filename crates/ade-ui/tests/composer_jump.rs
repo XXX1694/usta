@@ -7,15 +7,13 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, BusEvent, TraceKind};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{
-    Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, point, px,
-};
+use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
 
 use support::{feed, frame, open, open_session, project, session, trace};
 
 fn wheel(cx: &mut VisualTestContext, by: f32) {
     let middle = cx.update(|window, _| window.find(ids::SESSION_TIMELINE).bounds().center());
-    cx.simulate_event(ScrollWheelEvent {
+    cx.simulate_event(ScrollEvent {
         position: middle,
         delta: ScrollDelta::Pixels(point(px(0.), px(by))),
         modifiers: Modifiers::default(),
