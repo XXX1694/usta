@@ -25,6 +25,11 @@ impl Rows {
         self.trimmed
     }
 
+    pub(super) fn replace(&mut self, gone: &Rows) {
+        let rows = u64::try_from(gone.items.len()).unwrap_or(u64::MAX);
+        self.trimmed += gone.trimmed.saturating_add(rows);
+    }
+
     pub(super) fn event(&self, id: EventId) -> Option<&Arc<TraceEvent>> {
         self.items.get(self.position(id)?)?.event(id)
     }

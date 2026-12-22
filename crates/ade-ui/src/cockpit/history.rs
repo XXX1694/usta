@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreError, TaskSession, TraceEvent};
 use gpui_kit::{AppContext as _, Context};
 
-use super::{Cockpit, Trouble};
+use super::{Change, Cockpit, Trouble};
 
 const UNREAD: &str = "The session history could not be read";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
@@ -87,7 +87,7 @@ impl Cockpit {
             this.update(cx, |this, cx| {
                 this.resyncing = false;
                 match read {
-                    Ok((sessions, traces)) => this.repair(sessions, traces, cx),
+                    Ok((sessions, traces)) => this.repair(sessions, shown, traces, cx),
                     Err(error) => {
                         tracing::warn!(%error, "the store could not be read after a lag");
                         let why = format!("Restart Usta if the list looks wrong. {error}");
@@ -103,6 +103,7 @@ impl Cockpit {
     fn repair(
         &mut self,
         sessions: Vec<TaskSession>,
+        shown: Option<SessionId>,
         traces: Vec<TraceEvent>,
         cx: &mut Context<Self>,
     ) {
@@ -116,20 +117,13 @@ impl Cockpit {
                 batch.push(BusRecv::Event(BusEvent::Session(Arc::new(session))));
             }
         }
-        for trace in traces {
-            let known = self
-                .state
-                .timeline(trace.session_id)
-                .and_then(|timeline| timeline.event(trace.id));
-            let fresher = match known {
-                Some(known) => !known.is_settled() && trace.is_settled(),
-                None => true,
-            };
-            if fresher {
-                batch.push(BusRecv::Event(BusEvent::Trace(Arc::new(trace))));
-            }
-        }
         self.skipped = 0;
         self.receive(batch, cx);
+        if let Some(id) = shown
+            && self.state.retell(id, traces)
+        {
+            cx.emit(Change::TimelineTrimmed(id));
+            cx.notify();
+        }
     }
 }

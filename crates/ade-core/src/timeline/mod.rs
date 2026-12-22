@@ -4,6 +4,7 @@ mod row;
 mod rows;
 mod subagent;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
@@ -77,6 +78,46 @@ impl Timeline {
 
     pub fn event(&self, id: EventId) -> Option<&Arc<TraceEvent>> {
         self.rows.event(id)
+    }
+
+    fn events(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
+        self.items().iter().flat_map(|item| {
+            let ids = item.event_ids().into_iter();
+            ids.filter_map(|id| item.event(id))
+        })
+    }
+
+    fn starts_at(&self) -> Option<DateTime<Utc>> {
+        let first = self.items().iter().find(|item| !item.is_pinned())?;
+        first.event(first.key()).map(|event| event.started_at)
+    }
+
+    pub fn lacks(&self, stored: &TraceEvent) -> bool {
+        match self.event(stored.id) {
+            Some(known) => !known.is_settled() && stored.is_settled(),
+            None if self.trimmed() == 0 => true,
+            None => self
+                .starts_at()
+                .is_none_or(|start| stored.started_at >= start),
+        }
+    }
+
+    pub fn retell(&mut self, stored: impl IntoIterator<Item = TraceEvent>) {
+        let place = |event: &TraceEvent| (event.started_at, event.id);
+        let mut events: BTreeMap<_, Arc<TraceEvent>> = stored
+            .into_iter()
+            .map(|event| (place(&event), Arc::new(event)))
+            .collect();
+        for known in self.events() {
+            let stored = events.get(&place(known));
+            if stored.is_none_or(|stored| known.is_settled() || !stored.is_settled()) {
+                events.insert(place(known), Arc::clone(known));
+            }
+        }
+        let mut told = Self::from_events(events.into_values());
+        told.outputs_revision += self.outputs_revision + 1;
+        told.rows.replace(&self.rows);
+        *self = told;
     }
 
     pub fn apply(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {

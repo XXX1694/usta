@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Timeline,
-    TimelineChange,
+    TimelineChange, TraceEvent,
 };
 
 use super::groups::HomeKey;
@@ -183,6 +183,24 @@ impl CockpitState {
             }
             _ => {}
         }
+    }
+
+    pub(super) fn retell(&mut self, id: SessionId, stored: Vec<TraceEvent>) -> bool {
+        let Some(status) = self.session(id).map(|session| session.agent_status) else {
+            return false;
+        };
+        let timeline = self.timelines.entry(id).or_default();
+        if !stored.iter().any(|event| timeline.lacks(event)) {
+            return false;
+        }
+        timeline.retell(stored);
+        if rests(status) {
+            timeline.subagents_left();
+        }
+        if timeline.len() > TIMELINE_LIMIT {
+            timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
+        }
+        true
     }
 
     fn remove_project(&mut self, id: ProjectId, changes: &mut Vec<Change>) {
