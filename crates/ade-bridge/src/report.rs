@@ -1,6 +1,14 @@
 const OPENING: &str = "<task-notification>";
 const CLOSING: &str = "</task-notification>";
 const RUNNING: &str = "running";
+const COMPLETED: &str = "completed";
+const MESSAGE: &str = "<agent-message from=\"";
+const MESSAGE_END: &str = "\n</agent-message>";
+const HAND_BACK: &str = "[Subagent hand-back]";
+const PREAMBLE_END: &str = "The report follows:\n";
+const MARGIN: &str = "  ";
+const REPORTED: &str = "Subagent reported back";
+const WROTE: &str = "Message from a subagent";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Report {
@@ -34,11 +42,41 @@ pub(crate) fn reports_in(prompt: &str) -> Option<Vec<Report>> {
     let mut rest = prompt.trim();
     let mut found = Vec::new();
     while !rest.is_empty() {
-        let (block, after) = rest.strip_prefix(OPENING)?.split_once(CLOSING)?;
-        found.push(Report::read(block)?);
+        let (report, after) = notification(rest).or_else(|| message(rest))?;
+        found.push(report);
         rest = after.trim_start();
     }
     (!found.is_empty()).then_some(found)
+}
+
+fn notification(text: &str) -> Option<(Report, &str)> {
+    let (block, after) = text.strip_prefix(OPENING)?.split_once(CLOSING)?;
+    Some((Report::read(block)?, after))
+}
+
+fn message(text: &str) -> Option<(Report, &str)> {
+    let (sender, rest) = text.strip_prefix(MESSAGE)?.split_once("\">\n")?;
+    let (body, after) = rest.split_once(MESSAGE_END)?;
+    let handed_back = body.starts_with(HAND_BACK);
+    let said = match body.split_once(PREAMBLE_END) {
+        Some((_, report)) if handed_back => without_margin(report),
+        _ => body.to_owned(),
+    };
+    let report = Report {
+        task: sender.to_owned(),
+        status: handed_back.then(|| COMPLETED.to_owned()),
+        summary: if handed_back { REPORTED } else { WROTE }.to_owned(),
+        result: Some(said.trim().to_owned()),
+    };
+    Some((report, after))
+}
+
+fn without_margin(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(|line| line.strip_prefix(MARGIN).unwrap_or(line))
+        .collect();
+    lines.join("\n")
 }
 
 fn unescaped(text: &str) -> String {
@@ -79,5 +117,20 @@ mod tests {
         assert_eq!(reports_in("<task-notification>"), None);
         assert_eq!(reports_in(&block("", "One")), None);
         assert_eq!(reports_in(""), None);
+        let written = "<agent-message from=\"a1\">\nHello\n</agent-message>";
+        assert_eq!(reports_in(&format!("Why do I see {written}")), None);
+        assert_eq!(reports_in(&format!("{written}\nwhat is this?")), None);
+        assert_eq!(reports_in("<agent-message from=\"a1\"> is odd"), None);
+    }
+
+    #[test]
+    fn a_message_of_an_agent_is_read_as_it_was_written() {
+        let prompt = "<agent-message from=\"a1\">\nHalf way there.\n</agent-message>";
+        let found = reports_in(prompt).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].task, "a1");
+        assert!(!found[0].is_final());
+        assert_eq!(found[0].summary, WROTE);
+        assert_eq!(found[0].result.as_deref(), Some("Half way there."));
     }
 }

@@ -206,3 +206,21 @@ async fn a_conversation_that_starts_on_another_model_replaces_the_expected_one()
     let session = told(&mut rig, "SessionStart", other).await;
     assert_eq!(session.model.as_deref(), Some("claude-sonnet-5-6"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_edit_is_shown_in_the_feed() {
+    let mut rig = orchestrating().await;
+    let edit = call("Edit", json!({ "file_path": "/work/src/lib.rs" }));
+    told(&mut rig, "PreToolUse", edit.clone()).await;
+    ask(&rig, &edit).await;
+    rig.quiet().await;
+
+    let rows = rig.rows();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].summary.contains("lib.rs"), "{}", rows[0].summary);
+    assert!(!rows[0].is_running());
+    assert!(matches!(
+        &rows[0].payload,
+        TracePayload::Tool { status: ToolStatus::Failed, output: Some(said), .. } if said == "Not allowed"
+    ));
+}

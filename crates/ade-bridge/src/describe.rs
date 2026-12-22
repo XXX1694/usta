@@ -140,7 +140,13 @@ pub fn is_subagent(tool: &str) -> bool {
 pub fn is_silent(tool: &str) -> bool {
     matches!(
         tool,
-        "TodoWrite" | "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet" | "AskUserQuestion"
+        "TodoWrite"
+            | "TaskCreate"
+            | "TaskUpdate"
+            | "TaskList"
+            | "TaskGet"
+            | "AskUserQuestion"
+            | "SubagentHandback"
     )
 }
 

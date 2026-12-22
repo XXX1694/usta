@@ -39,7 +39,7 @@ impl Live {
     }
 
     pub(super) fn refused(&mut self, by: &Agent, call: &ToolCall, bus: &EventBus) {
-        if is_silent(&call.tool_name) || is_edit(&call.tool_name) {
+        if is_silent(&call.tool_name) {
             return;
         }
         let row = match self.tools.end_known(call.tool_use_id.as_deref()) {

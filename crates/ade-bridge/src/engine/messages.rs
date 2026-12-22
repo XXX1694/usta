@@ -42,6 +42,21 @@ impl Streaming {
         }
     }
 
+    fn is_part_of(&self, whole: &str) -> bool {
+        let mut rest = whole;
+        self.parts.iter().all(|(index, piece)| {
+            let piece = piece.trim();
+            let found = match index {
+                0 => rest.starts_with(piece).then_some(0),
+                _ => rest.find(piece),
+            };
+            if let Some(at) = found {
+                rest = &rest[at + piece.len()..];
+            }
+            found.is_some()
+        })
+    }
+
     fn publish(&mut self, finished: bool, bus: &EventBus) {
         let text = self.text();
         let mut event = self
@@ -118,7 +133,10 @@ impl Live {
         let continues = self
             .message
             .as_ref()
-            .is_some_and(|message| last.starts_with(message.text().trim()));
+            .is_some_and(|message| match &message.whole {
+                Some(whole) => last.starts_with(whole.trim()),
+                None => message.is_part_of(last),
+            });
         if !continues {
             self.close_message(&Agent::Main, bus);
             self.message = Some(Streaming::new(None, self.trace(TraceKind::Message, "")));

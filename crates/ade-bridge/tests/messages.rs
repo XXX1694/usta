@@ -83,3 +83,28 @@ async fn a_piece_overtaken_by_the_next_tool_still_joins_its_message() {
         ]
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_piece_that_arrives_after_the_stop_does_not_repeat_the_answer() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Report" }))
+        .await;
+    let whole = "Both modules are in. All 13 tests pass. Nothing is committed.";
+    rig.told(
+        "MessageDisplay",
+        said("m1", 0, false, "Both modules are in. "),
+    )
+    .await;
+    rig.told(
+        "MessageDisplay",
+        said("m1", 2, true, "Nothing is committed."),
+    )
+    .await;
+    rig.stops(whole, &[]).await;
+    rig.told(
+        "MessageDisplay",
+        said("m1", 1, false, "All 13 tests pass. "),
+    )
+    .await;
+    assert_eq!(messages(&rig), [(whole.to_owned(), false)]);
+}

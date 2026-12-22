@@ -138,3 +138,44 @@ async fn the_clock_of_a_turn_starts_with_the_words_of_the_user() {
     let woken = rig.told("UserPromptSubmit", report(agent)).await;
     assert!(woken.turn_started_at.unwrap() > restarted);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_report_handed_back_by_a_subagent_is_not_the_users_words() {
+    let mut rig = rig().await;
+    let agent = "a0000000000000001";
+    rig.told("UserPromptSubmit", json!({ "prompt": "Split the work" }))
+        .await;
+    rig.told("SubagentStart", by(agent, json!({}))).await;
+    rig.told(
+        "PreToolUse",
+        by(
+            agent,
+            json!({ "tool_name": "SubagentHandback", "tool_use_id": "toolu_back", "tool_input": {} }),
+        ),
+    )
+    .await;
+    let prompt = format!(
+        "<agent-message from=\"{agent}\">\n[Subagent hand-back] The text below is the final report \
+         of a subagent this session delegated to. The report follows:\n  Added words.py.\n  \n  \
+         ```python\n  def count(text):\n      return len(text.split())\n  ```\n</agent-message>"
+    );
+    let told = rig
+        .told("UserPromptSubmit", json!({ "prompt": prompt }))
+        .await;
+    assert_eq!(told.prompt, "Split the work");
+
+    let rows = rig.rows();
+    assert_eq!(prompts(&rows), ["Split the work"]);
+    assert_eq!(rows.len(), 2, "handing back is not a step of its own");
+    assert_eq!(rows[1].kind, TraceKind::Subagent);
+    assert_eq!(rows[1].agent, "general-purpose");
+    assert_eq!(rows[1].summary, "Subagent reported back");
+    assert_eq!(
+        rows[1].payload,
+        TracePayload::Text {
+            text:
+                "Added words.py.\n\n```python\ndef count(text):\n    return len(text.split())\n```"
+                    .to_owned()
+        }
+    );
+}
