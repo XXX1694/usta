@@ -51,6 +51,23 @@ fn find(root: &Path, path: &str) -> Option<Found> {
     })
 }
 
+fn up_to_the_repository(root: &Path) -> Vec<&Path> {
+    let mut folders: Vec<&Path> = Vec::new();
+    for folder in root.ancestors() {
+        folders.push(folder);
+        if folder.join(".git").exists() {
+            return folders;
+        }
+    }
+    vec![root]
+}
+
+fn find_near(root: &Path, path: &str) -> Option<Found> {
+    up_to_the_repository(root)
+        .into_iter()
+        .find_map(|folder| find(folder, &inside(folder, path)?))
+}
+
 #[cfg(unix)]
 fn runs(about: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
@@ -68,13 +85,11 @@ impl Cockpit {
             return;
         };
         let root = session.project_root.clone();
-        let Some(path) = inside(&root, path) else {
-            return self.report(Trouble::new("drawn-file", NOT_THERE, path.to_owned()), cx);
-        };
-        let is_changed = self
-            .git_of(&session)
-            .is_some_and(|view| view.files.iter().any(|file| file.path == path));
-        if is_changed {
+        let changed = inside(&root, path).filter(|path| {
+            self.git_of(&session)
+                .is_some_and(|view| view.files.iter().any(|file| file.path == *path))
+        });
+        if let Some(path) = changed {
             self.show_panel(PanelTab::Changes, cx);
             cx.emit(ShowFile {
                 session: session.id,
@@ -82,8 +97,8 @@ impl Cockpit {
             });
             return;
         }
-        let wanted = path.clone();
-        let found = cx.background_spawn(async move { find(&root, &wanted) });
+        let (path, wanted) = (path.to_owned(), path.to_owned());
+        let found = cx.background_spawn(async move { find_near(&root, &wanted) });
         cx.spawn(async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |cockpit, cx| match found {
@@ -128,5 +143,26 @@ mod tests {
         assert_eq!(find(root, "none.rs"), None);
         std::os::unix::fs::symlink("/etc/hosts", root.join("link.rs")).unwrap();
         assert_eq!(find(root, "link.rs"), None);
+    }
+
+    #[test]
+    fn a_project_inside_a_repository_leads_to_the_files_beside_it() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let repository = folder.path().join("repository");
+        let project = repository.join("apps/shop");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(repository.join("core.rs"), "x").unwrap();
+        std::fs::write(folder.path().join("private.rs"), "x").unwrap();
+        assert_eq!(find_near(&project, "core.rs"), None);
+        std::fs::create_dir(repository.join(".git")).unwrap();
+        assert!(matches!(
+            find_near(&project, "core.rs"),
+            Some(Found::Text(_))
+        ));
+        let whole = repository.join("core.rs");
+        let whole = whole.to_str().unwrap();
+        assert!(matches!(find_near(&project, whole), Some(Found::Text(_))));
+        assert_eq!(find_near(&project, "private.rs"), None);
+        assert_eq!(find_near(&project, "../../../private.rs"), None);
     }
 }

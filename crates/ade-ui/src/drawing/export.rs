@@ -2,8 +2,8 @@ use std::borrow::Cow;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use ade_draw::write::{Palette, svg};
-use ade_draw::{Body, Figure, Kind};
+use ade_draw::write::{Palette, on_ground, svg};
+use ade_draw::{Body, Figure, Ink, Kind};
 use anyhow::{Context as _, Result};
 use gpui_kit::{
     App, AppContext as _, AssetSource as _, ClipboardItem, Image, ImageFormat, SvgRenderer,
@@ -34,7 +34,7 @@ fn body_of(kind: Kind) -> Option<String> {
 
 fn written(sheet: &Sheet, figure: &Figure, cx: &App) -> String {
     if let Body::Picture(picture) = &sheet.drawing.body {
-        return picture.svg.clone();
+        return on_ground(picture, &hex(Ink::Ground, cx));
     }
     let palette = Palette {
         ink: &|own| hex(own, cx),
@@ -153,7 +153,39 @@ pub(super) fn save(sheet: &Sheet, window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use gpui_kit::TestAppContext;
+
     use super::*;
+
+    fn stored(text: &str) -> Sheet {
+        Sheet::read(&serde_json::from_str(text).unwrap()).unwrap()
+    }
+
+    #[gpui_kit::test]
+    fn a_copied_drawing_stands_on_the_page_and_has_its_words(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::theme::apply(cx, false);
+        });
+        let diagram = include_str!("../../../ade-core/assets/drawings/states.json");
+        let picture = include_str!("../../../ade-core/assets/drawings/cent.json");
+        for (name, text) in [("a diagram", diagram), ("an illustration", picture)] {
+            let sheet = stored(text);
+            let bytes = cx.update(|cx| {
+                let ruler = crate::drawing::ruler::Measured::with(
+                    cx.text_system().clone(),
+                    crate::drawing::ruler::Faces::of(cx),
+                );
+                let figure = sheet.drawing.figure(ROOM, &ruler);
+                png(&written(&sheet, &figure, cx), &cx.svg_renderer()).unwrap()
+            });
+            let shown = image::load_from_memory(&bytes).unwrap().to_rgba8();
+            let corner = shown.get_pixel(2, 2).0;
+            assert_eq!(corner, [5, 5, 5, 255], "{name}");
+            let bright = shown.pixels().filter(|dot| dot.0[0] > 200).count();
+            assert!(bright > 400, "{name}: {bright} bright dots");
+        }
+    }
 
     #[test]
     fn a_file_is_named_after_what_it_shows() {

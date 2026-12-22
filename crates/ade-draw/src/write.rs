@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use crate::figure::{Align, Face, Figure, Ink, Shape, Side};
-use crate::model::Kind;
+use crate::model::{Kind, Picture};
 use crate::shape::{Area, Point};
 
 pub struct Palette<'a> {
@@ -170,6 +170,18 @@ pub fn svg(figure: &Figure, title: &str, palette: &Palette<'_>) -> String {
     }
     out.push_str("</svg>\n");
     out
+}
+
+pub fn on_ground(picture: &Picture, ground: &str) -> String {
+    let (width, height) = (picture.width + EDGE * 2.0, picture.height + EDGE * 2.0);
+    let placed = format!("<svg x=\"{EDGE}\" y=\"{EDGE}\"");
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{0}\" height=\"{1}\" viewBox=\"0 0 {0} \
+         {1}\"><rect width=\"{0}\" height=\"{1}\" fill=\"{ground}\"/>{2}</svg>\n",
+        near(width),
+        near(height),
+        picture.svg.replacen("<svg", &placed, 1),
+    )
 }
 
 fn shape(out: &mut String, shape: &Shape, palette: &Palette<'_>) {
