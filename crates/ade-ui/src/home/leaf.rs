@@ -3,7 +3,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Hsla, Pixels, SharedString, div, relative};
 
 use crate::theme::layout;
-use crate::tokens::{Type, drop_to_baseline, face, leaf, sheet, size, space};
+use crate::tokens::{DIM_ALPHA, Type, drop_to_baseline, face, leaf, sheet, size, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Leaf {
@@ -67,7 +67,11 @@ pub(super) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, 
 
 pub(super) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
     let theme = cx.theme();
-    let lit = if live { theme.primary } else { theme.input };
+    let lit = if live {
+        theme.primary
+    } else {
+        theme.muted_foreground.opacity(DIM_ALPHA)
+    };
     div()
         .relative()
         .w_full()

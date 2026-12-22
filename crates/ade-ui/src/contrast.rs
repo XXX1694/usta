@@ -104,6 +104,13 @@ fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
         let theme = cx.theme();
         for (place, surface) in [("canvas", theme.background), ("card", fill::card(cx))] {
             at_least(LARGE_OR_CONTROL, "a switch", theme.switch, place, surface);
+            at_least(
+                LARGE_OR_CONTROL,
+                "a field's line",
+                theme.input,
+                place,
+                surface,
+            );
             at_least(LARGE_OR_CONTROL, "focus", fill::ring(cx), place, surface);
             at_least(
                 LARGE_OR_CONTROL,

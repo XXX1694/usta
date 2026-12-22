@@ -29,6 +29,7 @@ pub mod size {
     pub const DOT: Pixels = px(8.);
     pub const NODE: Pixels = px(10.);
     pub const ROW_SM: Pixels = px(28.);
+    pub const NOW_LINE: Pixels = px(18.);
     pub const ROW: Pixels = px(32.);
     pub const ROW_LG: Pixels = px(36.);
     pub const ROW_XL: Pixels = px(40.);
@@ -37,7 +38,6 @@ pub mod size {
     pub const ROW_TWO: Pixels = px(48.);
     pub const ROW_INBOX: Pixels = px(64.);
     pub const KEY: Pixels = px(20.);
-    pub const CONTROL: Pixels = px(30.);
     pub const FIELD_INSET: Pixels = px(10.);
     pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
@@ -260,6 +260,7 @@ pub mod sheet {
     pub const MARGIN: Pixels = px(92.);
     pub const MARGIN_WIDE: Pixels = px(128.);
     pub const SLIP: Pixels = px(20.);
+    pub const SLIP_END: Pixels = px(12.);
     pub const RULE: Pixels = px(2.);
     pub const RULE_HANG: Pixels = px(14.);
     pub const HALF: Pixels = px(13.);
@@ -307,6 +308,14 @@ pub mod press {
     pub const PAD: Pixels = px(9.4);
 }
 
+pub mod entry {
+    use gpui_kit::{Pixels, px};
+
+    pub const OVER: Pixels = px(2.);
+    pub const UNDER: Pixels = px(2.);
+    pub const APART: Pixels = px(6.);
+}
+
 pub mod tally {
     use gpui_kit::{Pixels, px};
 
@@ -351,9 +360,11 @@ pub mod field {
     pub const FONT: Pixels = px(12.);
     pub const LINE: Pixels = px(20.);
     pub const MARGIN: Pixels = px(10.);
-    pub const LEAST: Pixels = px(30.);
+    pub const LEAST: Pixels = px(90.);
+    pub const DAWN: Pixels = px(70.);
     pub const FADE: Pixels = px(200.);
-    pub const PANEL_SHARE: f32 = 0.5;
+    pub const PANEL_SHARE: f32 = 0.27;
+    pub const NOTES_SHARE: f32 = 0.5;
     pub const RADIUS: Pixels = px(150.);
     pub const DENSITY: f32 = 0.35;
     pub const OPACITY: f32 = 0.20;

@@ -9,12 +9,18 @@ pub struct Zone {
     pub side: Side,
     pub from: f32,
     pub to: f32,
+    pub dawn: f32,
 }
 
 impl Zone {
     fn between(side: Side, from: Pixels, to: Pixels) -> Option<Self> {
         let (from, to) = (f32::from(from), f32::from(to));
-        (to - from >= f32::from(field::LEAST)).then_some(Self { side, from, to })
+        (to - from >= f32::from(field::LEAST)).then_some(Self {
+            side,
+            from,
+            to,
+            dawn: 0.,
+        })
     }
 
     pub(super) fn ink(&self, at: f32) -> f32 {
@@ -24,6 +30,13 @@ impl Zone {
         };
         let fade = (self.to - self.from).min(f32::from(field::FADE)).max(1.0);
         (depth / fade).clamp(0.0, 1.0)
+    }
+
+    pub(super) fn rise(&self, top: f32) -> f32 {
+        if self.dawn <= 0. {
+            return 1.;
+        }
+        (top / self.dawn).clamp(0.0, 1.0)
     }
 
     pub(super) fn holds(&self, at: f32) -> bool {
@@ -47,7 +60,7 @@ pub fn beside_text(columns: Columns, blank: bool) -> Vec<Zone> {
     } = columns;
     let page = Sheet::of(center);
     let text = left + page.text_left(center);
-    let notes = text - sheet::GAP;
+    let notes = left + (text - sheet::GAP - left) * field::NOTES_SHARE;
     let before = Zone::between(Side::Left, left + field::MARGIN, notes);
     let after = match panel {
         Some(_) if !blank => None,
@@ -100,7 +113,9 @@ mod tests {
             side: Side::Left,
             from: 0.,
             to: 100.,
+            dawn: 50.,
         };
+        assert!(zone.rise(10.) < zone.rise(40.));
         assert!(zone.ink(10.) > zone.ink(80.));
         assert_eq!(zone.ink(100.), 0.);
     }

@@ -4,7 +4,7 @@ use ade_core::{AgentKind, AgentStatus, RowLabel, Subagent, SubagentState, Timeli
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Pixels, SharedString, Stateful, TestSupportExt, div, relative,
@@ -20,7 +20,7 @@ use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, sheet, size, space, width};
+use crate::tokens::{Type, entry, radius, sheet, size, space, width};
 use crate::widgets::{ROW_GROUP, inline_icon, list_mark, mono};
 
 pub(super) const STARTING: &str = "Starting";
@@ -43,6 +43,10 @@ pub(crate) struct Glance<'a> {
 }
 
 impl Glance<'_> {
+    fn live(&self) -> bool {
+        matches!(self.state, SubagentState::Working | SubagentState::Waiting)
+    }
+
     fn told_below(&self) -> f32 {
         match self.state {
             SubagentState::Working | SubagentState::Waiting => 0.0,
@@ -96,11 +100,7 @@ fn steps(glance: &Glance<'_>, cx: &App) -> Option<AnyElement> {
         return None;
     }
     let counted = counted(taken, "step");
-    let live = matches!(
-        glance.state,
-        SubagentState::Working | SubagentState::Waiting
-    );
-    if !live || !fits(taken) {
+    if !glance.live() || !fits(taken) {
         return Some(
             div()
                 .flex_none()
@@ -195,39 +195,34 @@ fn lane(width: Pixels, text: String) -> Div {
 pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let subagent = glance.subagent;
-    let (title, kind) = match subagent.task() {
-        Some(task) => (task, Some(subagent.kind())),
-        None => (subagent.kind(), None),
-    };
+    let live = glance.live();
+    let kind = subagent.task().map(|_| subagent.kind());
+    let title = subagent.task().unwrap_or(subagent.kind());
     let named = kind.filter(|_| !glance.named_beside && glance.room > Room::Tight);
+    let folded = if live { 0.0 } else { glance.turned };
     let left = 1.0 - glance.told_below();
-    let live = matches!(
-        glance.state,
-        SubagentState::Working | SubagentState::Waiting
-    );
-    let told = match glance.state {
-        SubagentState::Waiting => fill::waiting(cx),
-        SubagentState::Failed => theme.danger,
-        _ => theme.muted_foreground,
-    };
-    h_flex()
-        .id(id)
-        .group(ROW_GROUP)
-        .relative()
-        .h(size::ROW_SM)
-        .ml(-space::S2)
-        .mr(-space::S5)
-        .pl(space::S2)
-        .pr(space::S5)
+    let told = (!live).then(|| {
+        h_flex()
+            .flex_1()
+            .min_w_0()
+            .overflow_hidden()
+            .opacity(left * glance.turned)
+            .when(glance.state == SubagentState::Failed, |told| {
+                told.text_color(theme.danger)
+            })
+            .children(denied(subagent))
+            .child(second_line(glance, cx))
+    });
+    let first = h_flex()
+        .w_full()
+        .h(size::HEADLINE)
         .gap(space::S3)
-        .rounded(radius::MD)
-        .cursor_pointer()
-        .type_meta()
-        .text_color(theme.muted_foreground)
         .child(
             div()
-                .flex_none()
-                .max_w(relative(layout::TITLE_SHARE))
+                .map(|title| match live {
+                    true => title.flex_1().min_w_0(),
+                    false => title.flex_none().max_w(relative(layout::TITLE_SHARE)),
+                })
                 .truncate()
                 .type_body()
                 .text_color(if live {
@@ -245,15 +240,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .truncate()
                 .child(SharedString::from(kind.to_owned()))
         }))
-        .child(
-            h_flex()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .opacity(left * glance.turned)
-                .children(denied(subagent))
-                .child(second_line(glance, cx).text_color(told)),
-        )
+        .children(told)
         .child(
             h_flex()
                 .flex_none()
@@ -261,24 +248,59 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .children(steps(glance, cx))
                 .children(mark(ids::subagent_mark(subagent.key()), glance.state, cx))
                 .children(spent(glance, cx).map(|spent| lane(width::SPENT, spent))),
-        )
-        .child(
-            h_flex()
-                .absolute()
-                .right(space::S0_5)
-                .top_0()
-                .bottom_0()
-                .when(!glance.open, |arrow| {
-                    arrow
-                        .invisible()
-                        .group_hover(ROW_GROUP, |arrow| arrow.visible())
-                })
-                .child(inline_icon(if glance.open {
-                    IconName::ChevronDown
-                } else {
-                    IconName::ChevronRight
-                })),
-        )
+        );
+    let now = (folded < 1.0).then(|| {
+        h_flex()
+            .w_full()
+            .h((size::NOW_LINE + entry::APART) * (1.0 - folded))
+            .overflow_hidden()
+            .opacity(1.0 - folded)
+            .items_start()
+            .children(live.then(|| {
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .children(denied(subagent))
+                    .child(
+                        second_line(glance, cx)
+                            .when(glance.state == SubagentState::Waiting, |line| {
+                                line.text_color(fill::waiting(cx))
+                            }),
+                    )
+            }))
+    });
+    let arrow = h_flex()
+        .absolute()
+        .right(space::S0_5)
+        .top(entry::OVER)
+        .h(size::HEADLINE)
+        .when(!glance.open, |arrow| {
+            arrow
+                .invisible()
+                .group_hover(ROW_GROUP, |arrow| arrow.visible())
+        })
+        .child(inline_icon(if glance.open {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        }));
+    v_flex()
+        .id(id)
+        .group(ROW_GROUP)
+        .relative()
+        .ml(-space::S2)
+        .mr(-space::S5)
+        .pl(space::S2)
+        .pr(space::S5)
+        .pt(entry::OVER)
+        .pb(entry::UNDER)
+        .rounded(radius::MD)
+        .cursor_pointer()
+        .type_meta()
+        .text_color(theme.muted_foreground)
+        .child(first)
+        .children(now)
+        .child(arrow)
 }
 
 pub(crate) fn nested() -> Div {

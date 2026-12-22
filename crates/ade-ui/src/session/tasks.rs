@@ -2,7 +2,10 @@ use ade_core::{SessionTask, TaskSession, TaskState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div, relative};
+use gpui_kit::{
+    AnyElement, App, Context, Div, HighlightStyle, Role, SharedString, StyledText, TestSupportExt,
+    div, relative,
+};
 
 use super::SessionView;
 use super::sheet::Sheet;
@@ -14,6 +17,9 @@ use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
 const TITLE: &str = "Tasks";
+const DONE: char = '✓';
+const NO_BREAK: char = '\u{a0}';
+const BETWEEN: &str = "   ";
 const ALL_DONE: &str = "All of them are done";
 
 pub(super) fn checklist(
@@ -65,8 +71,15 @@ pub(super) fn checklist(
         .as_deref()
         .filter(|_| !session.waits_for_subagents);
     let shown: Vec<Div> = if open {
-        let lines = session.tasks.iter().map(|task| line(task, doing, cx));
-        lines.collect()
+        let left = session
+            .tasks
+            .iter()
+            .filter(|task| task.state != TaskState::Done)
+            .map(|task| line(task, doing, cx));
+        done_in_one(&session.tasks, cx)
+            .into_iter()
+            .chain(left)
+            .collect()
     } else {
         vec![
             session
@@ -115,6 +128,34 @@ fn said(text: impl Into<SharedString>) -> Div {
         .child(div().min_w_0().truncate().child(text.into()))
 }
 
+fn done_in_one(tasks: &[SessionTask], cx: &App) -> Option<Div> {
+    let theme = cx.theme();
+    let sign = HighlightStyle {
+        color: Some(theme.primary),
+        ..HighlightStyle::default()
+    };
+    let mut text = String::new();
+    let mut signs = Vec::new();
+    for task in tasks.iter().filter(|task| task.state == TaskState::Done) {
+        if !text.is_empty() {
+            text.push_str(BETWEEN);
+        }
+        text.push_str(&task.title);
+        text.push(NO_BREAK);
+        let from = text.len();
+        text.push(DONE);
+        signs.push((from..text.len(), sign));
+    }
+    (!text.is_empty()).then(|| {
+        div()
+            .w_full()
+            .py(space::S0_5)
+            .type_body()
+            .text_color(theme.muted_foreground)
+            .child(StyledText::new(text).with_highlights(signs))
+    })
+}
+
 fn line(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
     let theme = cx.theme();
     let ink = match task.state {
@@ -139,9 +180,6 @@ fn line(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
                 .when(at_work, |title| title.font_medium())
                 .child(SharedString::from(task.title.clone())),
         )
-        .when(task.state == TaskState::Done, |line| {
-            line.child(inline_icon(IconName::Check).text_color(theme.primary))
-        })
         .children(doing.filter(|_| at_work).map(|doing| {
             div()
                 .min_w_0()

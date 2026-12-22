@@ -44,10 +44,12 @@ fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {
 fn slip(cx: &App) -> Div {
     v_flex()
         .relative()
-        .mx(-sheet::SLIP)
-        .px(sheet::SLIP)
+        .ml(-sheet::SLIP)
+        .pl(sheet::SLIP)
+        .mr(-sheet::SLIP_END)
+        .pr(sheet::SLIP_END)
         .pt(space::S4)
-        .pb(space::S3)
+        .pb(space::S5)
         .gap(space::S3)
         .slip(cx)
 }

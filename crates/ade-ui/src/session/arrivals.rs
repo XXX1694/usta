@@ -177,7 +177,8 @@ fn closing(
     let settled = gap + paper::ENTRY + foot;
     let height = tall + (settled - tall) * share;
     let ghost = div()
-        .mx(-paper::SLIP)
+        .ml(-paper::SLIP)
+        .mr(-paper::SLIP_END)
         .h((height - gap - foot).max(Pixels::ZERO))
         .slip(cx)
         .opacity(1.0 - share);

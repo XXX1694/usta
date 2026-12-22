@@ -24,6 +24,7 @@ pub fn apply(cx: &mut App, bundled_fonts: bool) {
     let config = Rc::new(usta_dark(bundled_fonts));
     Theme::update(cx, |theme| {
         theme.apply_config(&config);
+        theme.focus_ring = false;
     });
 }
 
@@ -44,7 +45,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         background: "#282624",
         foreground: "#ebe8e2",
         border: "#3a3734",
-        input: "#5c5852",
+        input: "#7e7970",
         ring: "#36d3c2",
         caret: "#36d3c2",
         selection: "#36d3c240",
@@ -52,7 +53,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         accent_foreground: "#ebe8e2",
         muted: "#211f1d",
         muted_foreground: "#b0aca4",
-        group_box: "#33302d",
+        group_box: "#33312e",
         group_box_foreground: "#ebe8e2",
         popover: "#343230",
         popover_foreground: "#ebe8e2",

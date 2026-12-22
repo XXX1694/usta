@@ -65,7 +65,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
                 .border_0()
                 .rounded(radius::LG)
                 .px(space::S4)
-                .py(space::S3),
+                .pb(space::S3),
         )
         .with_table(StyleRefinement::default().bg(clear).border_0())
         .with_table_head(
@@ -84,7 +84,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
         .with_blockquote_style(
             StyleRefinement::default()
                 .text_color(theme.muted_foreground)
-                .border_color(theme.input),
+                .border_color(theme.border),
         )
 }
 

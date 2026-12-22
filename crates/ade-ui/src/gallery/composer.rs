@@ -328,7 +328,7 @@ pub fn queue(cx: &App) -> AnyElement {
                 .primary()
                 .icon(IconName::ArrowUp),
         )
-        .child(lifted(jump_button(), cx));
+        .child(lifted(jump_button(cx), cx));
     v_flex()
         .w(width::COMPOSER_ROOMY)
         .gap(space::S6)

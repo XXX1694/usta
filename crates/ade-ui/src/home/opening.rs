@@ -90,7 +90,6 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
     let projects = counted(state.projects().len(), "project");
     let notes = v_flex()
         .items_end()
-        .gap(space::S5)
         .child(note(
             today.clone(),
             face::DISPLAY,
@@ -99,8 +98,8 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
         ))
         .child(note(
             projects.clone(),
-            face::META,
-            size::CONTROL,
+            face::NOTE,
+            size::META_LINE,
             theme.muted_foreground,
         ));
     let pending = state.pending().len();

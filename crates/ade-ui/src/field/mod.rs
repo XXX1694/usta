@@ -87,30 +87,57 @@ struct Frame {
     cell: f32,
 }
 
+fn set(zones: Vec<Zone>, live: bool, epoch: Instant, cx: &App) -> Scene {
+    let theme = cx.theme();
+    let mut face = font(theme.mono_font_family.clone());
+    face.features = FontFeatures::disable_ligatures();
+    Scene {
+        zones,
+        live: live && !cx.reduce_motion(),
+        seconds: now(cx).saturating_duration_since(epoch).as_secs_f32(),
+        sources: Vec::new(),
+        generation: 0,
+        muted: theme.muted_foreground,
+        accent: theme.ring,
+        face,
+    }
+}
+
+pub fn corner(live: bool, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let begun = now(cx);
+    let epoch = *window
+        .use_keyed_state(ids::FIELD_CORNER, cx, |_, _| begun)
+        .read(cx);
+    let mut scene = set(Vec::new(), live, epoch, cx);
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            let margin = f32::from(field::MARGIN);
+            scene.zones.push(Zone {
+                side: Side::Left,
+                from: margin,
+                to: f32::from(bounds.size.width) - margin,
+                dawn: f32::from(field::DAWN),
+            });
+            scene.paint(bounds, window, cx);
+        },
+    )
+    .size_full()
+}
+
 pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let calm = cx.reduce_motion();
     let trail = window.use_keyed_state(ids::FIELD_TRAIL, cx, |_, _| Trail::default());
     let at = now(cx);
     let epoch = trail.update(cx, |trail, _| *trail.epoch.get_or_insert(at));
-    let (sources, generation, fresh) = if calm {
-        (Vec::new(), 0, false)
-    } else {
+    let mut scene = set(zones, live, epoch, cx);
+    let mut fresh = false;
+    if !calm {
         let trail = trail.read(cx);
-        (trail.sources(at), trail.moves / 2, trail.fresh(at))
-    };
-    let theme = cx.theme();
-    let mut face = font(theme.mono_font_family.clone());
-    face.features = FontFeatures::disable_ligatures();
-    let scene = Scene {
-        zones,
-        live: live && !calm,
-        seconds: at.saturating_duration_since(epoch).as_secs_f32(),
-        sources,
-        generation,
-        muted: theme.muted_foreground,
-        accent: theme.ring,
-        face,
-    };
+        scene.sources = trail.sources(at);
+        scene.generation = trail.moves / 2;
+        fresh = trail.fresh(at);
+    }
     let ticking = scene.live || fresh;
     let listener = (!calm).then_some(trail);
     let layer = div()
@@ -238,7 +265,7 @@ impl Scene {
 
     fn look(&self, glyph: &Glyph, at: &Row, frame: &Frame) -> (char, Hsla) {
         let left = at.zone.from + glyph.column as f32 * frame.cell;
-        let fade = at.zone.ink(left + frame.cell * HALF);
+        let fade = at.zone.ink(left + frame.cell * HALF) * at.zone.rise(at.top);
         let center = point(
             frame.origin.x + px(left + frame.cell * HALF),
             frame.origin.y + px(at.top + f32::from(field::LINE) * HALF),

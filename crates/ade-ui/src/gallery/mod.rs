@@ -1,6 +1,7 @@
 mod asking;
 mod components;
 mod composer;
+mod controls;
 mod foundations;
 mod look;
 mod sessions;
@@ -24,7 +25,12 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 29] = [
+const SECTIONS: [(&str, &str, Sample); 30] = [
+    (
+        "Controls",
+        "A button is a word with room around it: the ground comes under the pointer and sinks under the finger. One solid word commits. A field is a line on the sheet.",
+        controls::controls,
+    ),
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -32,7 +38,7 @@ const SECTIONS: [(&str, &str, Sample); 29] = [
     ),
     (
         "Type",
-        "Manrope for the interface, JetBrains Mono for code, paths and figures.",
+        "SF Pro for the interface and the text, SF Mono for code, paths and figures. Every role carries its weight.",
         foundations::typography,
     ),
     (
