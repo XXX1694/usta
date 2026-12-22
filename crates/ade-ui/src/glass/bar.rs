@@ -1,6 +1,7 @@
-use ade_devices::live::{Button as Hardware, State};
+use ade_devices::live::{Act, Button as Hardware, Side, State};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -16,9 +17,12 @@ use crate::widgets::{dot, row_icon};
 const LIVE: &str = "Live";
 const STILL: &str = "Still";
 const STILL_NOTE: &str = "Nothing changes on the screen";
+const KEYS: &str = "Keys";
 const TYPING: &str = "Keys go to the screen, Esc leaves it";
 const LOST: &str = "The live picture is lost";
 const RETRYING: &str = "The live picture is lost, trying again";
+const TURN: &str = "Turn";
+const MORE: &str = "Buttons of the device";
 const CLOSED: &str = "The screen is closed";
 
 struct Said {
@@ -52,8 +56,8 @@ impl Screen {
                 ..quiet("Lost".into())
             },
             State::Live if focused => Said {
-                word: TYPING.into(),
-                note: None,
+                word: if self.is_narrow() { KEYS } else { TYPING }.into(),
+                note: Some(TYPING.into()),
                 color: theme.primary,
             },
             State::Live if self.is_still() => Said {
@@ -71,7 +75,8 @@ impl Screen {
         let said = self.said(focused, cx);
         let muted = cx.theme().muted_foreground;
         let source = &self.status().source;
-        let second = source.not_the_best.clone().map(|why| {
+        let named = source.not_the_best.clone().filter(|_| !self.is_narrow());
+        let second = named.map(|why| {
             div()
                 .id(ids::live_source(&self.key))
                 .min_w_0()
@@ -83,7 +88,13 @@ impl Screen {
         });
         let state = h_flex()
             .id(ids::live_state(&self.key))
-            .min_w_0()
+            .map(|state| {
+                if focused {
+                    state.min_w_0()
+                } else {
+                    state.flex_none()
+                }
+            })
             .gap(space::S2)
             .child(dot(said.color))
             .child(div().min_w_0().truncate().child(said.word))
@@ -105,11 +116,14 @@ impl Screen {
             .into_any_element()
     }
 
-    fn buttons(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+    fn buttons(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if !self.can_be_touched() {
             return None;
         }
         let grip = &self.status().source.grip;
+        if self.is_narrow() {
+            return self.menu();
+        }
         let pushed = grip.buttons.iter().map(|button| {
             let button = *button;
             let (name, label, icon) = hardware(button);
@@ -117,11 +131,33 @@ impl Screen {
                 .on_click(cx.listener(move |this, _, _, _| this.push(button)))
         });
         let turned = grip.turns.then(|| {
-            self.tool("turn", "Turn", IconName::RotateCwSquare)
+            self.tool("turn", TURN, IconName::RotateCwSquare)
                 .on_click(cx.listener(|this, _, _, _| this.turn()))
         });
         let row = h_flex().flex_none().gap(space::S1);
-        Some(row.children(pushed).children(turned))
+        Some(row.children(pushed).children(turned).into_any_element())
+    }
+
+    fn menu(&self) -> Option<AnyElement> {
+        let grip = self.status().source.grip.clone();
+        if grip.buttons.is_empty() && !grip.turns {
+            return None;
+        }
+        let hand = self.live().hand().clone();
+        let open = self.tool("more", MORE, IconName::Ellipsis);
+        let menu = open.dropdown_menu(move |menu, _, _| {
+            let acts = grip.buttons.iter().map(|button| {
+                let (_, label, _) = hardware(*button);
+                (label, Act::Button(*button))
+            });
+            let turn = grip.turns.then_some((TURN, Act::Turn(Side::Right)));
+            acts.chain(turn).fold(menu, |menu, (label, act)| {
+                let hand = hand.clone();
+                let item = PopupMenuItem::new(label);
+                menu.item(item.on_click(move |_, _, _| hand.send(act.clone())))
+            })
+        });
+        Some(div().flex_none().child(menu).into_any_element())
     }
 
     fn tool(&self, name: &str, label: &'static str, icon: IconName) -> Button {

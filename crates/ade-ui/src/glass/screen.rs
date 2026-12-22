@@ -24,6 +24,7 @@ const LOST: &str = "The touch did not reach the device";
 pub struct Screen {
     pub(super) key: String,
     place: usize,
+    narrow: bool,
     pub(super) live: Live,
     pub(super) laid: Shared,
     pub(super) touches: Entity<Touches>,
@@ -81,6 +82,7 @@ impl Screen {
         Self {
             key: key.into(),
             place: 0,
+            narrow: false,
             touches: cx.new(|_| Touches::over(laid.clone())),
             live,
             laid,
@@ -165,11 +167,15 @@ impl Screen {
         }
     }
 
-    pub fn stand_at(&mut self, place: usize, cx: &mut Context<Self>) {
-        if self.place != place {
-            self.place = place;
+    pub fn stand_at(&mut self, place: usize, narrow: bool, cx: &mut Context<Self>) {
+        if (self.place, self.narrow) != (place, narrow) {
+            (self.place, self.narrow) = (place, narrow);
             cx.notify();
         }
+    }
+
+    pub(super) fn is_narrow(&self) -> bool {
+        self.narrow
     }
 
     fn keep_pace(&self, window: &Window) {

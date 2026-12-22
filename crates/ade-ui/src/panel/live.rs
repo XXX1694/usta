@@ -15,6 +15,7 @@ use crate::widgets::empty_state;
 
 const NO_SIMULATOR: &str = "No simulator is running";
 const NO_EMULATOR: &str = "No emulator is running";
+const SIDE_BY_SIDE: usize = 2;
 const WAITING: &str =
     "Its screen shows here, live, when the agent starts it with Usta's device tools.";
 
@@ -68,11 +69,13 @@ impl Panel {
             }
         }
         if let Some(live) = &self.live {
+            let shown = |screen: &&LiveScreen| shown_on(screen.platform, surface);
+            let narrow = live.screens.iter().filter(shown).count() > SIDE_BY_SIDE;
             let mut place = 0;
             for screen in &live.screens {
                 let watched = shown_on(screen.platform, surface);
                 screen.view.update(cx, |view, cx| {
-                    view.stand_at(place, cx);
+                    view.stand_at(place, narrow, cx);
                     view.watch(watched, window, cx);
                 });
                 place += usize::from(watched);

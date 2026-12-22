@@ -158,7 +158,7 @@ impl Laid {
             Eye::Island => Some(Drawn::solid(pill(device::ISLAND))),
             Eye::Notch => {
                 let (long, thick, corner) = device::NOTCH;
-                let bounds = pill((long, thick, 0.));
+                let bounds = pill((long, thick + corner, -corner));
                 Some(Drawn {
                     corner: self.unit * corner,
                     ..Drawn::solid(bounds)
