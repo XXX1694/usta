@@ -214,6 +214,15 @@ fn a_long_timeline_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     }
     within_budget(stream.report(), "a streaming timeline");
 
+    let mut paced = Frames::new("timeline_stream_10_events_a_second");
+    for at in 0..FRAMES {
+        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.run_until_parked();
+        let next = BACKLOG + FRAMES + at;
+        paced.frame(cx, |cx| send(cx, steps(&busy, next, 1)));
+    }
+    within_budget(paced.report(), "a timeline of a busy agent");
+
     let mut scroll = Frames::new("timeline_scroll_240_px_a_frame");
     for at in 0..FRAMES {
         let by = if at < FRAMES / 2 { 240. } else { -240. };
