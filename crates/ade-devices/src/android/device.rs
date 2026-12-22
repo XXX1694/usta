@@ -1,23 +1,36 @@
+use std::fmt;
+use std::sync::OnceLock;
+
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
-use crate::live::Area;
+use crate::live::{Area, Live, Place, Turn};
 use crate::tree::{Bounds, Node};
 
-use super::dump::{hierarchy_in, parse_dump};
+use super::dump::{hierarchy_in, laid_in, parse_dump};
 use super::link::Link;
-use super::{QUICK, SLOW, input};
+use super::{QUICK, SLOW, input, live};
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_WIDTH_AT: usize = 16;
 const PNG_HEIGHT_AT: usize = 20;
 const SWIPE_MILLISECONDS: &str = "300";
 
-#[derive(Debug)]
 pub struct AndroidDevice {
     link: Link,
     snapshot: Option<Node>,
+    laid: Turn,
     size: Option<(i32, i32)>,
+    live: OnceLock<Live>,
+}
+
+impl fmt::Debug for AndroidDevice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("AndroidDevice")
+            .field("link", &self.link)
+            .finish_non_exhaustive()
+    }
 }
 
 impl AndroidDevice {
@@ -25,13 +38,17 @@ impl AndroidDevice {
         Self {
             link,
             snapshot: None,
+            laid: Turn::Upright,
             size: None,
+            live: OnceLock::new(),
         }
     }
 
-    fn input(&self, words: &[&str]) -> Result<(), DeviceError> {
-        let args: Vec<&str> = ["input"].into_iter().chain(words.iter().copied()).collect();
-        self.link.shell(&args, QUICK).map(drop)
+    fn held(&self) -> Turn {
+        let pictures = self.live.get().map(Live::pictures);
+        pictures
+            .and_then(|pictures| pictures.borrow().as_ref().map(|picture| picture.held))
+            .unwrap_or(self.laid)
     }
 
     fn needs_installed(&self, package: &str) -> Result<(), DeviceError> {
@@ -96,34 +113,35 @@ impl Device for AndroidDevice {
         let printed = self
             .link
             .text(&["exec-out", "uiautomator", "dump", "/dev/tty"], SLOW)?;
-        let tree = parse_dump(hierarchy_in(&printed)?)?;
+        let hierarchy = hierarchy_in(&printed)?;
+        let tree = parse_dump(hierarchy)?;
+        self.laid = laid_in(hierarchy);
         self.snapshot = Some(tree.clone());
         Ok(tree.compact())
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
         let (x, y) = self.point_of(target)?;
-        self.input(&["tap", &x.to_string(), &y.to_string()])
+        self.link.input(&["tap", &x.to_string(), &y.to_string()])
     }
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        let pieces = input::typed(text)?;
+        input::typed(text)?;
         if let Some(reference) = into {
             self.tap(&Target::Element(reference.to_owned()))?;
         }
-        pieces
-            .iter()
-            .try_for_each(|piece| self.input(&["text", piece]))
+        self.link.type_in(text)
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
-        self.input(&["keyevent", input::keycode(key)])
+        self.link.input(&["keyevent", input::keycode(key)])
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
         let ends = [from.0, from.1, to.0, to.1].map(|number| number.to_string());
         let [x1, y1, x2, y2] = &ends;
-        self.input(&["swipe", x1, y1, x2, y2, SWIPE_MILLISECONDS])
+        self.link
+            .input(&["swipe", x1, y1, x2, y2, SWIPE_MILLISECONDS])
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
@@ -146,11 +164,34 @@ impl Device for AndroidDevice {
     }
 
     fn place_of(&self, target: &Target) -> Option<Area> {
-        self.snapshot.as_ref()?.place_of(target)
+        let on_the_page = self.snapshot.as_ref()?.place_of(target)?;
+        Some(shown(on_the_page, self.laid, self.held()))
+    }
+
+    fn live(&self) -> Option<Live> {
+        Some(self.live.get_or_init(|| live::over(&self.link)).clone())
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {
         Ok(())
+    }
+}
+
+fn shown(on_the_page: Area, laid: Turn, held: Turn) -> Area {
+    if laid == held {
+        return on_the_page;
+    }
+    let corner = |at: Place| held.shown(laid.native(at));
+    let from = corner(Place::new(on_the_page.left, on_the_page.top));
+    let to = corner(Place::new(
+        on_the_page.left + on_the_page.width,
+        on_the_page.top + on_the_page.height,
+    ));
+    Area {
+        left: from.x.min(to.x),
+        top: from.y.min(to.y),
+        width: (from.x - to.x).abs(),
+        height: (from.y - to.y).abs(),
     }
 }
 
@@ -162,4 +203,32 @@ fn png_size(bytes: &[u8]) -> Option<(i32, i32)> {
             .filter(|side| *side > 0)
     };
     Some((side(PNG_WIDTH_AT)?, side(PNG_HEIGHT_AT)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_that_did_not_turn_with_the_phone_lies_on_its_side() {
+        let button = Area {
+            left: 0.0,
+            top: 0.25,
+            width: 0.5,
+            height: 0.125,
+        };
+        let turned = Turn::ThreeQuarters;
+        assert_eq!(shown(button, turned, turned), button);
+        let lying = shown(button, Turn::Upright, turned);
+        assert_eq!(
+            lying,
+            Area {
+                left: 0.25,
+                top: 0.5,
+                width: 0.125,
+                height: 0.5
+            }
+        );
+        assert_eq!(shown(lying, turned, Turn::Upright), button);
+    }
 }
