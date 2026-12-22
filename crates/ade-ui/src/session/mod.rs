@@ -15,6 +15,7 @@ pub(crate) mod goal_card;
 mod header;
 mod input;
 mod items;
+mod jump;
 mod keys;
 pub(crate) mod queue;
 mod recall;
@@ -288,6 +289,7 @@ impl Render for SessionView {
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .test_support()
                     .vertical_scrollbar(&self.list)
+                    .children(jump::watched(self, cx))
                     .into_any_element()
             })
             .child(
