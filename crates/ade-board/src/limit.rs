@@ -16,9 +16,9 @@ pub struct Cost {
 
 pub fn cost_of(platform: Platform) -> Cost {
     let (gigabytes, cores) = match platform {
-        Platform::Ios => (2.5, 1.5),
-        Platform::Android => (7.0, 2.0),
-        Platform::Web => (0.7, 1.0),
+        Platform::Ios => (4.8, 1.0),
+        Platform::Android => (8.7, 2.0),
+        Platform::Web => (0.5, 0.3),
     };
     Cost { gigabytes, cores }
 }
@@ -64,11 +64,12 @@ impl Limit {
 
     pub fn words(self) -> String {
         let most = Platform::ALL.map(|platform| self.most_of(platform));
+        let takes = Platform::ALL.map(|platform| cost_of(platform).gigabytes);
         format!(
             "This Mac ({:.0} GB, {:.0} cores) runs about {} simulators, {} emulators or {} web \
-             pages at once, or a mix of them that takes half of the memory and three quarters of \
-             the cores.",
-            self.gigabytes, self.cores, most[0], most[1], most[2]
+             pages at once, or a mix: a simulator takes {} GB, an emulator {} GB, a page {} GB, \
+             and together they get half of the memory and three quarters of the cores.",
+            self.gigabytes, self.cores, most[0], most[1], most[2], takes[0], takes[1], takes[2]
         )
     }
 }
@@ -105,7 +106,7 @@ mod tests {
     #[test]
     fn one_lane_always_fits_and_a_mix_fits_until_half_the_memory_is_taken() {
         let small = Limit {
-            gigabytes: 8.0,
+            gigabytes: 16.0,
             cores: 8.0,
         };
         assert!(small.holds(&[], Platform::Android));
@@ -117,11 +118,10 @@ mod tests {
         };
         let trio = [Platform::Ios, Platform::Android];
         assert!(large.holds(&trio, Platform::Web));
-        assert!(
-            large.words().contains("48 GB, 14 cores"),
-            "{}",
-            large.words()
-        );
+        let words = large.words();
+        let start =
+            "This Mac (48 GB, 14 cores) runs about 5 simulators, 2 emulators or 12 web pages";
+        assert!(words.starts_with(start), "{words}");
     }
 
     #[test]

@@ -167,7 +167,10 @@ fn lane_line<'a>(
         LaneIs::Preparing => "gets its device ready".to_owned(),
         LaneIs::Playing { step } => format!("runs step {} of {all}", step + 1),
         LaneIs::Tidying => "puts its settings back".to_owned(),
-        LaneIs::Passed => format!("passed, {all} steps, {}", seconds(Some(took(lane)))),
+        LaneIs::Passed => {
+            let steps = counted(all, "step", "steps");
+            format!("passed, {steps}, {}", seconds(Some(took(lane))))
+        }
         LaneIs::Stopped => "stopped".to_owned(),
         LaneIs::Failed { step, why } => {
             let gist = (*step, gist(why));
