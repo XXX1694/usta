@@ -60,7 +60,8 @@ pub(super) fn chip(
         .receding(controls.near, cx)
         .idle(cx, !controls.enabled)
         .tooltip(controls.hint(HINT))
-        .label(label);
+        .label(label)
+        .opens(cx);
     let opened = view.clone();
     let content_view = view.clone();
     Popover::new(ids::EFFORT_POPOVER)

@@ -215,8 +215,8 @@ pub fn ease_out(t: f32) -> f32 {
 pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
 pub const IDLE_MIX: f32 = 0.81;
-pub const ADDED_ALPHA: f32 = 0.11;
-pub const REMOVED_ALPHA: f32 = 0.13;
+pub const ADDED_ALPHA: f32 = 0.1;
+pub const REMOVED_ALPHA: f32 = 0.1;
 pub const TRACK_MIX: f32 = 0.3;
 pub const SOFT_MIX: f32 = 0.55;
 pub const FINGER_ALPHA: f32 = 0.6;

@@ -49,7 +49,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         ring: "#2ddcc8",
         caret: "#2ddcc8",
         selection: "#2ddcc840",
-        accent: "#1a1a1a",
+        accent: "#262626",
         accent_foreground: "#ededed",
         muted: "#0d0d0d",
         muted_foreground: "#9b9b9b",

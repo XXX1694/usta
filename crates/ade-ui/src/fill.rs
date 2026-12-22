@@ -21,6 +21,10 @@ pub fn inset(cx: &App) -> Hsla {
 }
 
 pub fn hover(cx: &App) -> Hsla {
+    cx.theme().list_hover
+}
+
+pub fn menu_row(cx: &App) -> Hsla {
     cx.theme().accent
 }
 

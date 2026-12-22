@@ -143,7 +143,7 @@ impl Role {
             Role::Release => IconName::Package,
             Role::Designer => IconName::Palette,
             Role::Checker => IconName::FlaskConical,
-            Role::Reviewer => IconName::Eye,
+            Role::Reviewer => IconName::Glasses,
             Role::Explorer => IconName::Compass,
             Role::Planner => IconName::Route,
             Role::Writer => IconName::BookOpen,

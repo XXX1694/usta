@@ -37,7 +37,7 @@ fn ratio(ink: Hsla, surface: Hsla) -> f32 {
     (front.max(back) + 0.05) / (front.min(back) + 0.05)
 }
 
-fn surfaces(cx: &App) -> [(&'static str, Hsla); 7] {
+fn surfaces(cx: &App) -> [(&'static str, Hsla); 8] {
     let theme = cx.theme();
     [
         ("the selected fill", fill::selected(cx)),
@@ -46,6 +46,7 @@ fn surfaces(cx: &App) -> [(&'static str, Hsla); 7] {
         ("card", fill::card(cx)),
         ("inset", fill::inset(cx)),
         ("popover", theme.popover),
+        ("the row of a menu", fill::menu_row(cx)),
         ("hover", fill::hover(cx)),
     ]
 }
@@ -154,6 +155,7 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
             theme.popover,
             fill::hover(cx),
             fill::selected(cx),
+            fill::menu_row(cx),
         ];
         let levels: Vec<f32> = ladder
             .into_iter()

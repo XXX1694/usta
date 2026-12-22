@@ -19,10 +19,10 @@ const WEB: [&str; 9] = [
 
 pub fn tool_icon(kind: RowKind) -> IconName {
     match kind {
-        RowKind::Read => IconName::Eye,
-        RowKind::Edit => IconName::FilePen,
+        RowKind::Read => IconName::FileText,
+        RowKind::Edit => IconName::Pencil,
         RowKind::Command => IconName::SquareTerminal,
-        RowKind::Search => IconName::TextSearch,
+        RowKind::Search => IconName::Search,
         RowKind::Git => IconName::GitBranch,
         RowKind::Subagent => IconName::Bot,
         RowKind::Device => IconName::Smartphone,

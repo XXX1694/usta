@@ -70,7 +70,7 @@ pub const COMMANDS: [Command; 4] = [
     Command {
         label: "Review the changes",
         text: "/review",
-        icon: IconName::Eye,
+        icon: IconName::Glasses,
     },
     Command {
         label: "Security review",

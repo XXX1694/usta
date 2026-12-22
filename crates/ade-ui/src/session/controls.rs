@@ -111,6 +111,7 @@ impl Controls<'_> {
         let button = Button::new(ids::COMPOSER_MODE)
             .receding(self.near, cx)
             .label(current.label())
+            .opens(cx)
             .idle(cx, locked)
             .tooltip(format!("{MODE_HINT}: {}", current.label()))
             .flex_shrink_1()
@@ -141,6 +142,7 @@ impl Controls<'_> {
         let button = Button::new(ids::COMPOSER_MODEL)
             .receding(self.near, cx)
             .label(label)
+            .opens(cx)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
         button

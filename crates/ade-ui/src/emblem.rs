@@ -5,6 +5,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{Div, ElementId, Hsla, Pixels, Role as Aria, SharedString, Stateful};
 
+use crate::marks::tool_icon;
 use crate::widgets::row_icon;
 
 pub fn emblem(
@@ -27,26 +28,17 @@ pub fn emblem(
 }
 
 pub fn deed_icon(kind: RowKind, events: &[impl AsRef<TraceEvent>]) -> IconName {
-    match kind {
-        RowKind::Read => IconName::FileText,
-        RowKind::Edit => IconName::Pencil,
-        RowKind::Command => IconName::SquareTerminal,
-        RowKind::Search => IconName::Search,
-        RowKind::Git => IconName::GitBranch,
-        RowKind::Subagent => IconName::Bot,
-        RowKind::Device => IconName::Smartphone,
-        RowKind::Tool => IconName::Wrench,
-        RowKind::Work => {
-            let done = |wanted| {
-                let own = |event: &TraceEvent| RowKind::of(event) == Some(wanted);
-                events.iter().any(|event| own(event.as_ref()))
-            };
-            [RowKind::Edit, RowKind::Command, RowKind::Git, RowKind::Read]
-                .into_iter()
-                .find(|kind| done(*kind))
-                .map_or(IconName::Wrench, |kind| deed_icon(kind, events))
-        }
+    if kind != RowKind::Work {
+        return tool_icon(kind);
     }
+    let done = |wanted: &RowKind| {
+        let own = |event: &TraceEvent| RowKind::of(event) == Some(*wanted);
+        events.iter().any(|event| own(event.as_ref()))
+    };
+    [RowKind::Edit, RowKind::Command, RowKind::Git, RowKind::Read]
+        .into_iter()
+        .find(done)
+        .map_or(tool_icon(kind), tool_icon)
 }
 
 pub fn device_icon(action: &str) -> IconName {
