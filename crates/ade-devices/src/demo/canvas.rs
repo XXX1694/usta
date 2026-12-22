@@ -25,7 +25,7 @@ const TWO_TRIPS: Range<usize> = 852..2082;
 const PAIRS: usize = 4;
 const LINES: usize =
     ABOVE_THE_TRIPS.end - ABOVE_THE_TRIPS.start + PAIRS * (TWO_TRIPS.end - TWO_TRIPS.start);
-const BEHIND: [u8; PIXEL] = [241, 244, 247, 255];
+const BEHIND: [u8; PIXEL] = [245, 245, 247, 255];
 const DARK: [u8; PIXEL] = [0, 0, 0, 255];
 const SPARE: usize = 6;
 const LOST: (Range<usize>, Range<usize>) = (795..1104, 426..564);
