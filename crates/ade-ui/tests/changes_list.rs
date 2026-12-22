@@ -61,6 +61,18 @@ fn only_the_changed_files_in_view_are_built_and_the_rest_come_with_scrolling(
     frame(cx);
 
     assert!(built(cx, 0));
+    let pinned = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(ids::CHANGES_PINNED).is_some())
+    };
+    assert!(!pinned(cx), "the first file still shows its own head");
+    wheel(cx, -60.);
+    assert!(pinned(cx), "the head of the file being read stays in sight");
+    let first = ids::pinned(ids::viewed(&path(0)));
+    click(first, cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::viewed(&path(0))).checked(), Some(true));
+    });
+    assert!(!pinned(cx), "a file put aside folds back to its own head");
     assert!(!built(cx, FILES - 1), "a file far below is not built yet");
     let shown = (0..FILES).filter(|file| built(cx, *file)).count();
     assert!(shown < FILES / 2, "{shown} of {FILES} files were built");
