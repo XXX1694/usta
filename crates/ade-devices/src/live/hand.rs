@@ -12,6 +12,7 @@ use super::hold::Hold;
 use super::keys::Press;
 use super::place::Place;
 use super::wheel::Fingers;
+use super::whose::Whose;
 use crate::error::DeviceError;
 
 const BEAT: Duration = Duration::from_micros(8_333);
@@ -258,10 +259,11 @@ impl Hand {
             hold,
             trouble: watch::channel(None).0,
         };
+        let whose = Whose::by(hand.hold.clone());
         let (queue, trouble) = (Arc::clone(&hand.queue), hand.trouble.clone());
         let working = thread::Builder::new()
             .name(THREAD.to_owned())
-            .spawn(move || work(&queue, &trouble, &feed, carry));
+            .spawn(move || work(&queue, &trouble, &feed, whose, carry));
         if let Err(error) = working {
             tracing::error!(%error, "the hand of a live screen has no thread");
             hand.trouble.send_replace(Some(error.to_string()));
@@ -320,6 +322,7 @@ fn work(
     queue: &Queue,
     trouble: &watch::Sender<Option<String>>,
     feed: &Feed,
+    mut whose: Whose,
     mut carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError>,
 ) {
     let mut fingers = Fingers::default();
@@ -331,7 +334,12 @@ fn work(
                 act,
                 carried: Some(carried),
             }) => {
-                let _ = carried.send(carry(act, feed));
+                let done = whose.may_usta(&act).and_then(|()| {
+                    carry(act.clone(), feed)?;
+                    whose.usta_did(&act);
+                    Ok(())
+                });
+                let _ = carried.send(done);
                 continue;
             }
             Next::Act(Queued { act, .. }) => {
@@ -344,6 +352,9 @@ fn work(
             Next::Over => (fingers.lifted(), true),
         };
         for act in acts {
+            if let Some(lift) = whose.makes_way_for(&act) {
+                let _ = carry(lift, feed);
+            }
             let settles = act.settles();
             match carry(act, feed) {
                 Ok(()) if settles => told(trouble, None),

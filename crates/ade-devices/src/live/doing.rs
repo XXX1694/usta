@@ -4,6 +4,7 @@ use std::time::Duration;
 use super::hand::{Act, Button, Phase, Touch};
 use super::keys::{Key, Press};
 use super::place::{Area, Place};
+use super::whose::is_the_persons;
 use super::{Live, Pace, State};
 use crate::device;
 use crate::error::DeviceError;
@@ -47,8 +48,14 @@ impl Live {
         self.carried(Act::Touch(Touch::one(phase, at)))
     }
 
-    fn put_down(&self, at: Place) -> bool {
-        self.has_a_hand() && self.touched(Phase::Down, at).is_ok()
+    fn put_down(&self, at: Place) -> Result<bool, DeviceError> {
+        if !self.has_a_hand() {
+            return Ok(false);
+        }
+        match self.touched(Phase::Down, at) {
+            Err(error) if is_the_persons(&error) => Err(error),
+            pressed => Ok(pressed.is_ok()),
+        }
     }
 
     fn lift(&self, moved: Result<(), DeviceError>, at: Place) -> Result<Handed, DeviceError> {
@@ -60,7 +67,7 @@ impl Live {
     }
 
     pub fn tap_for_usta(&self, at: Place, held: Duration) -> Result<Handed, DeviceError> {
-        if !self.put_down(at) {
+        if !self.put_down(at)? {
             return Ok(Handed::NotNow);
         }
         thread::sleep(held);
@@ -104,7 +111,7 @@ impl Live {
     }
 
     pub fn swipe_for_usta(&self, from: Place, to: Place) -> Result<Handed, DeviceError> {
-        if !self.put_down(from) {
+        if !self.put_down(from)? {
             return Ok(Handed::NotNow);
         }
         let moved = (1..=STROKE_STEPS).try_for_each(|step| {

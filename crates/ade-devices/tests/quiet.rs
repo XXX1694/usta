@@ -211,3 +211,64 @@ fn a_hand_that_cannot_press_leaves_it_to_the_old_way_but_a_lost_lift_is_an_error
         Some(Act::Touch(Touch::one(Phase::Cancel, Place::MIDDLE)))
     );
 }
+
+fn a_long_tap_with_a_person_in_the_middle() -> (Glass, bool) {
+    let glass = glass(None);
+    show(&glass.feed, |_, _| 200);
+    let _attention = glass.live.attend();
+    let tapping = {
+        let live = glass.live.clone();
+        thread::spawn(move || {
+            let tapped = live.tap_for_usta(Place::new(0.2, 0.2), Duration::from_millis(400));
+            tapped.is_ok()
+        })
+    };
+    let begun = Instant::now();
+    while glass.heard.lock().unwrap().is_empty() {
+        assert!(begun.elapsed() < Duration::from_secs(5), "no press");
+        thread::sleep(Duration::from_millis(2));
+    }
+    let person = |phase, y| Act::Touch(Touch::one(phase, Place::new(0.8, y)));
+    glass.live.hand().send(person(Phase::Down, 0.8));
+    let was_tapped = tapping.join().unwrap();
+    glass.live.hand().send(person(Phase::Move, 0.5));
+    glass.live.hand().send(person(Phase::Up, 0.5));
+    let begun = Instant::now();
+    while glass.heard.lock().unwrap().last() != Some(&person(Phase::Up, 0.5)) {
+        assert!(begun.elapsed() < Duration::from_secs(5), "no lift");
+        thread::sleep(Duration::from_millis(2));
+    }
+    (glass, was_tapped)
+}
+
+#[test]
+fn usta_never_lifts_the_finger_of_a_person_who_came_in_between() {
+    let (glass, was_tapped) = a_long_tap_with_a_person_in_the_middle();
+    let at = |phase, x, y| Act::Touch(Touch::one(phase, Place::new(x, y)));
+    assert_eq!(
+        *glass.heard.lock().unwrap(),
+        [
+            at(Phase::Down, 0.2, 0.2),
+            at(Phase::Cancel, 0.2, 0.2),
+            at(Phase::Down, 0.8, 0.8),
+            at(Phase::Move, 0.8, 0.5),
+            at(Phase::Up, 0.8, 0.5),
+        ]
+    );
+    assert!(!was_tapped, "a tap that was taken away is no tap");
+}
+
+#[test]
+fn usta_does_not_press_beside_a_finger_of_the_person() {
+    let Glass { live, feed, heard } = glass(None);
+    show(&feed, |_, _| 200);
+    let _attention = live.attend();
+    let person = |phase| Act::Touch(Touch::one(phase, Place::MIDDLE));
+    live.hand().send(person(Phase::Down));
+    assert!(live.tap_for_usta(Place::new(0.2, 0.2), HELD).is_err());
+    assert_eq!(*heard.lock().unwrap(), [person(Phase::Down)]);
+
+    live.hand().send(person(Phase::Up));
+    let tapped = live.tap_for_usta(Place::new(0.2, 0.2), HELD);
+    assert!(matches!(tapped, Ok(Handed::Done)));
+}
