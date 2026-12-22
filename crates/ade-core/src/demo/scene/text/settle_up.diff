@@ -1,0 +1,18 @@
+@@ -19,12 +19,14 @@ class SettleUp {
+   Map<PersonId, Money> balances(Iterable<Expense> expenses) {
+     final balances = <PersonId, Money>{};
+     for (final expense in expenses) {
+-      final share = expense.share.rounded;
+-      for (final person in expense.people) {
+-        balances.owe(person, share);
++      final shares = expense.shares;
++      final left = expense.split.left(expense.amount);
++      shares.update(expense.payer, (share) => share + left);
++      for (final MapEntry(key: person, value: share) in shares.entries) {
++        balances.owe(person, share);
+       }
+       balances.lend(expense.payer, expense.amount);
+     }
+     return balances;
+   }
+ }

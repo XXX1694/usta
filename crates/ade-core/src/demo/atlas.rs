@@ -142,7 +142,7 @@ const INVOICE_TABLE: Job = Job {
     ],
 };
 
-const PAYMENTS_EMPTY_STATE: Job = Job {
+pub(super) const PAYMENTS_EMPTY_STATE: Job = Job {
     title: "Empty state for the payments list",
     prompt: "When a customer has no payments yet, show an empty state with a link to record one.",
     branch: "feature/payments-empty-state",

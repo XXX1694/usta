@@ -1,0 +1,30 @@
+@@ -1,18 +1,26 @@
+ import 'package:harbor/money/money.dart';
+ import 'package:harbor/people/person.dart';
++import 'package:harbor/split/split.dart';
+ 
+ class Expense {
+   const Expense({
+     required this.id,
+     required this.amount,
+     required this.payer,
+-    required this.people,
++    required this.split,
+   });
+ 
++  factory Expense.fromJson(Json json) => Expense(
++        id: ExpenseId(json['id']),
++        amount: Money.fromJson(json['amount']),
++        payer: PersonId(json['payer']),
++        split: Split.fromJson(json['weights'] ?? json['people']),
++      );
++
+   final ExpenseId id;
+   final Money amount;
+   final PersonId payer;
+-  final List<PersonId> people;
++  final Split split;
+ 
+-  Money get share => amount / people.length;
++  Map<PersonId, Money> get shares => split.weigh(amount);
+ }

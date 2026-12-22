@@ -1,0 +1,35 @@
+@@ -11,11 +11,26 @@ export function InvoiceTable({ invoices }: Props) {
++  const scroller = useRef<HTMLDivElement>(null);
++  const { widths, resize } = useColumnWidths(DEFAULT_WIDTHS);
++  const rows = useVirtualizer({
++    count: invoices.length,
++    getScrollElement: () => scroller.current,
++    estimateSize: () => ROW_HEIGHT,
++    overscan: 8,
++  });
++
+   return (
+-    <table className="invoice-table">
+-      <InvoiceHeader columns={columns} onSort={sort} />
+-      <tbody>
+-        {invoices.map((invoice) => (
+-          <InvoiceRow key={invoice.id} invoice={invoice} />
+-        ))}
+-      </tbody>
+-    </table>
++    <div ref={scroller} className="h-full overflow-auto">
++      <table className="invoice-table">
++        <InvoiceHeader columns={sized(columns, widths)} onSort={sort} onResize={resize} />
++        <tbody style={{ height: rows.getTotalSize() }}>
++          {rows.getVirtualItems().map((row) => (
++            <InvoiceRow
++              key={invoices[row.index].id}
++              invoice={invoices[row.index]}
++              top={row.start}
++            />
++          ))}
++        </tbody>
++      </table>
++    </div>
+   );
+ }

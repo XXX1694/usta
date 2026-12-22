@@ -1,0 +1,24 @@
+@@ -0,0 +1,23 @@
++import 'package:harbor/expenses/expense_draft.dart';
++import 'package:harbor/storage/box.dart';
++
++class DraftQueue {
++  DraftQueue(this._box);
++
++  final Box<ExpenseDraft> _box;
++
++  bool get isEmpty => _box.isEmpty;
++
++  Iterable<ExpenseDraft> get waiting => _box.values;
++
++  Future<void> enqueue(ExpenseDraft draft) => _box.put(draft.id, draft);
++
++  Future<void> flush(Future<void> Function(ExpenseDraft draft) send) async {
++    for (final draft in [...waiting]) {
++      await send(draft);
++      await _box.delete(draft.id);
++    }
++  }
++
++  Future<void> forget(ExpenseDraft draft) => _box.delete(draft.id);
++}

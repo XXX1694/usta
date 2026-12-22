@@ -1,0 +1,118 @@
+mod beat;
+mod cast;
+mod crew;
+mod invoices;
+mod moves;
+mod offline;
+mod others;
+mod player;
+mod sign_in;
+mod splits;
+mod splits_crew;
+mod teller;
+
+use std::time::Duration;
+
+use chrono::{DateTime, TimeDelta, Utc};
+
+pub use player::{Played, Player};
+
+use crate::bus::BusEvent;
+use crate::ids::SessionId;
+use beat::Role;
+use teller::Teller;
+
+const HELD_AT: i64 = 1_797_935_076;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scene {
+    Chat,
+    ChatStart,
+    Home,
+    Permission,
+    PermissionEdit,
+    Plan,
+    Question,
+    Preview,
+}
+
+pub struct Staged {
+    pub events: Vec<BusEvent>,
+    pub shown: Option<SessionId>,
+    pub phone: Option<SessionId>,
+    pub turns: Vec<(SessionId, Duration)>,
+    pub player: Player,
+}
+
+impl Scene {
+    pub const ALL: [Scene; 8] = [
+        Scene::Chat,
+        Scene::ChatStart,
+        Scene::Home,
+        Scene::Permission,
+        Scene::PermissionEdit,
+        Scene::Plan,
+        Scene::Question,
+        Scene::Preview,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Scene::Chat => "chat",
+            Scene::ChatStart => "chat-start",
+            Scene::Home => "home",
+            Scene::Permission => "permission",
+            Scene::PermissionEdit => "permission-edit",
+            Scene::Plan => "plan",
+            Scene::Question => "question",
+            Scene::Preview => "preview",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Scene> {
+        Scene::ALL.into_iter().find(|scene| scene.name() == name)
+    }
+
+    pub fn held_at() -> DateTime<Utc> {
+        DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(HELD_AT)
+    }
+
+    fn star(self) -> &'static Role {
+        match self {
+            Scene::Chat => &splits::ROLE,
+            Scene::ChatStart => &others::JUST_STARTED,
+            Scene::Home => &others::PAYMENTS,
+            Scene::Permission => &invoices::ROLE,
+            Scene::PermissionEdit => &offline::EDITING,
+            Scene::Plan => &offline::PLANNING,
+            Scene::Question => &sign_in::ASKING,
+            Scene::Preview => &sign_in::CHECKING,
+        }
+    }
+
+    pub fn set(self) -> Staged {
+        let now = Self::held_at();
+        let star = self.star();
+        let lead = beat::session_id(star.key);
+        let mut events = cast::projects(now);
+        let mut tellers = Vec::new();
+        let mut turns = Vec::new();
+        for role in cast::company(star) {
+            let mut teller = Teller::telling(role, now);
+            events.extend(teller.take_events());
+            if role.turn > 0 {
+                let turn = Duration::from_secs(u64::from(role.turn));
+                turns.push((teller.session_id(), turn));
+            }
+            tellers.push(teller);
+        }
+        let shown = (self != Scene::Home).then_some(lead);
+        Staged {
+            events,
+            shown,
+            phone: shown.filter(|_| self == Scene::Preview),
+            turns,
+            player: Player::new(tellers, lead, star.cues),
+        }
+    }
+}

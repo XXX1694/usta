@@ -1,0 +1,145 @@
+use uuid::Uuid;
+
+use crate::asked::AskedKind;
+use crate::demo::script::Step;
+use crate::ids::{EventId, ProjectId, SessionId};
+use crate::model::Effort;
+use crate::session::{AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode};
+
+const VERSION: u128 = 0x4000_8000 << 48;
+const PROJECT: u32 = 0xf000_0000;
+
+fn numbered(place: u32, number: u32) -> Uuid {
+    Uuid::from_u128(u128::from(place) << 96 | VERSION | u128::from(number))
+}
+
+pub(super) fn session_id(key: u32) -> SessionId {
+    SessionId::from_uuid(numbered(key, 0))
+}
+
+pub(super) fn event_id(key: u32, number: u32) -> EventId {
+    EventId::from_uuid(numbered(key, number))
+}
+
+pub(super) fn project_id(index: u32) -> ProjectId {
+    ProjectId::from_uuid(numbered(PROJECT + index, 0))
+}
+
+pub(super) struct Role {
+    pub key: u32,
+    pub project: usize,
+    pub title: &'static str,
+    pub prompt: &'static str,
+    pub branch: &'static str,
+    pub slot: Option<u8>,
+    pub agent: AgentKind,
+    pub model: &'static str,
+    pub effort: Option<Effort>,
+    pub orchestrates: bool,
+    pub mode: PermissionMode,
+    pub status: AgentStatus,
+    pub gate: GateStatus,
+    pub diff: DiffStat,
+    pub activity: Option<&'static str>,
+    pub attention: Option<&'static str>,
+    pub tasks: &'static [&'static str],
+    pub context: u64,
+    pub plan: Option<(u8, u8)>,
+    pub began: u32,
+    pub heard: u32,
+    pub turn: u32,
+    pub beats: &'static [Beat],
+    pub cues: &'static [Cue],
+}
+
+impl Role {
+    pub(super) const CLAUDE: Role = Role {
+        key: 0,
+        project: 0,
+        title: "",
+        prompt: "",
+        branch: "",
+        slot: None,
+        agent: AgentKind::Claude,
+        model: "Opus 5.5",
+        effort: Some(Effort::High),
+        orchestrates: true,
+        mode: PermissionMode::Auto,
+        status: AgentStatus::Working,
+        gate: GateStatus::NotRun,
+        diff: DiffStat {
+            added: 0,
+            removed: 0,
+            files: 0,
+        },
+        activity: None,
+        attention: None,
+        tasks: &[],
+        context: 9_400,
+        plan: Some((41, 18)),
+        began: 0,
+        heard: 4,
+        turn: 0,
+        beats: &[],
+        cues: &[],
+    };
+}
+
+pub(super) enum Beat {
+    Prompt(&'static str),
+    Play(&'static [Step]),
+    Crew(&'static [Helper]),
+    Request(Request),
+    Question {
+        question: &'static str,
+        options: &'static [&'static str],
+    },
+    Doing(&'static Step),
+}
+
+pub(super) struct Helper {
+    pub role: &'static str,
+    pub task: &'static str,
+    pub seconds: u32,
+    pub steps: &'static [Step],
+    pub ending: Ending,
+}
+
+pub(super) enum Ending {
+    Reported(&'static str),
+    Doing(&'static Step),
+    Asking(Request),
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Request {
+    pub tool: &'static str,
+    pub detail: &'static str,
+    pub kind: AskedKind,
+    pub path: Option<&'static str>,
+    pub text: &'static str,
+    pub always: &'static str,
+}
+
+pub(super) struct Cue {
+    pub after: u32,
+    pub moves: &'static [Move],
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Who {
+    Main,
+    Helper(usize),
+}
+
+pub(super) enum Move {
+    Does(Who, &'static Step),
+    Begins(Who, &'static Step),
+    Ends(Who),
+    Reports(usize, &'static str),
+    Turns {
+        status: AgentStatus,
+        activity: &'static str,
+    },
+    Touches,
+}

@@ -1,0 +1,17 @@
+@@ -0,0 +1,16 @@
++import { useEffect, useState } from 'react';
++
++import type { ColumnId } from './columns';
++
++const KEY = 'atlas.invoices.columns';
++
++export function useColumnWidths(defaults: Record<ColumnId, number>) {
++  const [widths, setWidths] = useState(() => read(KEY) ?? defaults);
++
++  useEffect(() => localStorage.setItem(KEY, JSON.stringify(widths)), [widths]);
++
++  const resize = (column: ColumnId, width: number) =>
++    setWidths((known) => ({ ...known, [column]: Math.max(width, 64) }));
++
++  return { widths, resize };
++}

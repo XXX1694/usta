@@ -1,0 +1,39 @@
+@@ -0,0 +1,38 @@
++import 'package:flutter/material.dart';
++import 'package:harbor/split/split.dart';
++import 'package:harbor/split/split_controller.dart';
++import 'package:harbor/widgets/total_bar.dart';
++
++class SplitSheet extends StatelessWidget {
++  const SplitSheet({required this.controller, super.key});
++
++  final SplitController controller;
++
++  @override
++  Widget build(BuildContext context) {
++    return DefaultTabController(
++      length: SplitKind.values.length,
++      initialIndex: controller.split.kind.index,
++      child: Column(
++        mainAxisSize: MainAxisSize.min,
++        children: [
++          TabBar(
++            onTap: (index) => controller.pick(SplitKind.values[index]),
++            tabs: [
++              for (final kind in SplitKind.values) Tab(text: kind.label),
++            ],
++          ),
++          for (final person in controller.people)
++            PersonShare(
++              person: person,
++              share: controller.shareOf(person),
++              onChanged: (weight) => controller.weigh(person, weight),
++            ),
++          TotalBar(left: controller.left),
++        ],
++      ),
++    );
++  }
++}
++
++typedef OnSplit = void Function(Split split);
