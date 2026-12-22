@@ -55,14 +55,10 @@ impl Sdk {
             patience.saturating_sub(begun.elapsed())
         });
         drop(booting);
-        let gone = reaped_later(emulator);
+        let gone = reaped_later(emulator, heart);
         match &serial {
             Ok(serial) => {
-                let ours = Started {
-                    leader,
-                    gone,
-                    _heart: heart,
-                };
+                let ours = Started { leader, gone };
                 self.started().insert(serial.clone(), ours);
             }
             Err(_) => end(leader),
@@ -139,12 +135,13 @@ fn started(emulator: &Program, avd: &str, port: u16) -> Result<Child, DeviceErro
     Ok(command.spawn()?)
 }
 
-fn reaped_later(mut emulator: Child) -> Arc<AtomicBool> {
+fn reaped_later(mut emulator: Child, heart: Heart) -> Arc<AtomicBool> {
     let gone = Arc::new(AtomicBool::new(false));
     let ended = Arc::clone(&gone);
     thread::spawn(move || {
         let _ = emulator.wait();
         ended.store(true, Ordering::SeqCst);
+        drop(heart);
     });
     gone
 }

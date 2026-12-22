@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use ade_devices::DeviceError;
 use ade_devices::android::Sdk;
-use support::emulator::until;
+use support::emulator::{Emulator, TOKEN, described_in, until};
 use support::{Fake, Stage, says, stalls};
 
 const AVD: &str = "Pixel_Test_API35";
@@ -18,6 +18,7 @@ const KILL: &str = "-s emulator-5554 emu kill";
 const GENEROUS: Duration = Duration::from_secs(20);
 
 struct Booted {
+    registry: tempfile::TempDir,
     sdk: Sdk,
     adb: Fake,
     emulator: Fake,
@@ -44,10 +45,12 @@ fn booted() -> Booted {
         .on("-list-avds", says("Pixel_Test_API35\n"))
         .starting("-avd Pixel_Test_API35", stalls(30))
         .build();
-    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+    let registry = tempfile::tempdir().unwrap();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program())).registered_in(registry.path());
     assert_eq!(sdk.boot(AVD, GENEROUS).unwrap(), SERIAL);
     assert_eq!(emulator.calls_once_there_are(2).len(), 2);
     Booted {
+        registry,
         sdk,
         adb,
         emulator,
@@ -65,6 +68,14 @@ impl Booted {
             .args(["-f", &self.command()])
             .output()
             .is_ok_and(|found| found.status.success())
+    }
+
+    fn leader(&self) -> u32 {
+        let found = Command::new("pgrep")
+            .args(["-o", "-f", &self.command()])
+            .output();
+        let found = String::from_utf8(found.unwrap().stdout).unwrap();
+        found.trim().parse().unwrap()
     }
 
     fn dies(&self) {
@@ -145,4 +156,18 @@ fn an_emulator_somebody_else_started_is_never_shut_down() {
     }
     std::thread::sleep(Duration::from_millis(300));
     assert!(!adb.calls().iter().any(|call| call == KILL));
+}
+
+#[test]
+fn the_heart_stops_with_its_emulator_and_not_with_the_session() {
+    let another = Emulator::start();
+    let ours = booted();
+    let leader = ours.leader();
+    ours.dies();
+
+    described_in(ours.registry.path(), leader, another.port, TOKEN);
+    std::thread::sleep(Duration::from_millis(1_300));
+
+    let beats = another.notes(|notes| notes.calls.clone());
+    assert!(beats.is_empty(), "it still looks: {beats:?}");
 }

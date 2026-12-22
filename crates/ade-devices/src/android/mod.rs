@@ -28,7 +28,6 @@ pub use device::AndroidDevice;
 pub use dump::parse_dump;
 
 use ending::{end, is_gone_within};
-use heart::Heart;
 use link::Link;
 
 const QUICK: Duration = Duration::from_secs(15);
@@ -60,7 +59,6 @@ pub struct Sdk {
 struct Started {
     leader: u32,
     gone: Arc<AtomicBool>,
-    _heart: Heart,
 }
 
 impl Started {
