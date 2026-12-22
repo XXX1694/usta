@@ -6,7 +6,9 @@ mod menu;
 mod nav;
 mod row;
 
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{Project, ProjectId, SessionId, TaskSession, time};
@@ -16,7 +18,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, Focusable as _, Pixels, ScrollHandle, Subscription, Task,
-    TestSupportExt, Window, div,
+    TestSupportExt, Window, canvas, div,
 };
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
@@ -39,6 +41,7 @@ pub struct Sidebar {
     folds: Toggles<GroupKey>,
     walk: Walk<Spot>,
     scroll: ScrollHandle,
+    overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
     _ages: Task<()>,
     _subscriptions: [Subscription; 3],
@@ -73,10 +76,27 @@ impl Sidebar {
             folds: Toggles::default(),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
+            overflows: Rc::default(),
             pointed: None,
             _ages: Self::keep_ages(cx),
             _subscriptions: subscriptions,
         }
+    }
+
+    fn overflow_watch(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (scroll, overflows) = (self.scroll.clone(), Rc::clone(&self.overflows));
+        let view = cx.entity();
+        canvas(
+            move |_, window, cx| {
+                let found = scroll.max_offset().y > Pixels::ZERO;
+                if overflows.replace(found) != found {
+                    window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_0()
     }
 
     fn keep_ages(cx: &Context<Self>) -> Task<()> {
@@ -343,8 +363,14 @@ impl Render for Sidebar {
                         v_flex().px(space::S2).pb(space::S3).children(blocks),
                         cx,
                     ))
-                    .when(self.scroll.max_offset().y > Pixels::ZERO, |list| {
-                        list.child(column_head::edge(cx).bottom_0())
+                    .child(self.overflow_watch(cx))
+                    .when(self.overflows.get(), |list| {
+                        list.child(
+                            column_head::edge(cx)
+                                .id(ids::SIDEBAR_EDGE)
+                                .bottom_0()
+                                .test_support(),
+                        )
                     }),
             )
             .child(foot)
