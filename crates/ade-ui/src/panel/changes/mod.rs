@@ -1,7 +1,8 @@
+mod comment;
+mod drafts;
 mod file;
 mod git;
 mod lines;
-mod message;
 mod shelf;
 mod timeline;
 
@@ -17,6 +18,7 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
 
+use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
 use super::Panel;
 use crate::cockpit::GitAction;
@@ -38,7 +40,7 @@ pub(super) struct ReviewState {
     pub(super) message: Entity<InputState>,
     pub(super) shelf: Shelf,
     written_for: Option<SessionId>,
-    drafts: HashMap<SessionId, String>,
+    drafts: HashMap<SessionId, Draft>,
     committing: HashMap<SessionId, String>,
 }
 
@@ -121,15 +123,6 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
         .into_any_element()
 }
 
-pub fn pointed(path: &str, line: u32, comment: &str) -> String {
-    let place = if path.contains(char::is_whitespace) {
-        format!("\"{path}\":{line}")
-    } else {
-        format!("@{path}:{line}")
-    };
-    format!("{place} {}", comment.trim())
-}
-
 impl Panel {
     pub fn shows_split(&self) -> bool {
         self.review.split
@@ -140,51 +133,6 @@ impl Panel {
             self.review.split = split;
             cx.notify();
         }
-    }
-
-    pub fn comment_on(
-        &mut self,
-        session: SessionId,
-        path: String,
-        line: u32,
-        removed: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.review.target = Some(Target {
-            session,
-            path,
-            line,
-            removed,
-        });
-        self.review.comment.update(cx, |comment, cx| {
-            comment.set_value("", window, cx);
-            comment.focus(window, cx);
-        });
-        cx.notify();
-    }
-
-    pub fn cancel_comment(&mut self, cx: &mut Context<Self>) {
-        self.review.target = None;
-        cx.notify();
-    }
-
-    pub fn send_comment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let written = self.review.comment.read(cx).value().trim().to_owned();
-        if written.is_empty() {
-            return;
-        }
-        let Some(target) = self.review.target.take() else {
-            return;
-        };
-        let draft = pointed(&target.path, target.line, &written);
-        self.review
-            .comment
-            .update(cx, |comment, cx| comment.set_value("", window, cx));
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.offer_draft(target.session, draft, cx);
-        });
-        cx.notify();
     }
 
     pub fn act(&mut self, session: SessionId, action: GitAction, cx: &mut Context<Self>) {
@@ -276,22 +224,5 @@ impl Panel {
                     true
                 })
         });
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::pointed;
-
-    #[test]
-    fn a_comment_points_at_its_file_and_line() {
-        assert_eq!(
-            pointed("src/lib.rs", 42, " rename this \n"),
-            "@src/lib.rs:42 rename this"
-        );
-        assert_eq!(
-            pointed("docs/release notes.md", 3, "typo"),
-            "\"docs/release notes.md\":3 typo"
-        );
     }
 }

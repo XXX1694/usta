@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 
+use super::comment::without_its_file;
 use crate::cockpit::{GitNote, GitView, Review};
 use crate::format::counted;
 use crate::ids;
@@ -40,6 +41,7 @@ pub(super) fn review(
         .child(header(panel, view, cx))
         .children(note.map(|note| note_line(session.id, note, cx)))
         .child(div().flex_1().min_h_0().child(body))
+        .children(without_its_file(panel, session.id, &view.files, cx))
         .child(footer(panel, session, view, busy, cx))
         .into_any_element()
 }

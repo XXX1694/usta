@@ -6,10 +6,10 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
-use support::open;
 use support::repo::lines;
-use support::review::{FILE, desk};
+use support::review::{Desk, FILE, desk};
 use support::settings::{click, typed};
+use support::{frame, open};
 
 fn can_commit(cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.find(ids::CHANGES_COMMIT).disabled() != Some(true))
@@ -98,4 +98,113 @@ fn a_commit_that_ends_behind_another_session_settles_its_own_message(cx: &mut Te
     desk.open(desk.session, cx);
     desk.write(cx, FILE, &lines(32), 1);
     assert!(!can_commit(cx), "the committed message does not come back");
+}
+
+fn two_places(desk: &Desk, cx: &mut VisualTestContext) -> [(gpui_kit::ElementId, u32); 2] {
+    let edited = lines(30)
+        .replace("line 2\n", "line two\n")
+        .replace("line 27\n", "line twenty-seven\n");
+    let view = desk.write(cx, FILE, &edited, 2);
+    [("line two", 0), ("line twenty-seven", 1)].map(|(text, hunk)| {
+        let hunk = &view.files[0].hunks[hunk];
+        let at = hunk
+            .lines
+            .iter()
+            .position(|line| line.text == text)
+            .unwrap();
+        (
+            ids::diff_line(FILE, hunk.old_start, at),
+            hunk.lines[at].new_line.unwrap(),
+        )
+    })
+}
+
+fn composed(shell: &gpui_kit::Entity<ade_ui::Shell>, cx: &mut VisualTestContext) -> String {
+    shell.read_with(cx, |shell, cx| {
+        shell
+            .session()
+            .read(cx)
+            .composer()
+            .read(cx)
+            .value()
+            .to_string()
+    })
+}
+
+#[gpui_kit::test]
+fn a_comment_moves_to_the_line_that_is_clicked_next_with_its_text(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let [(first, _), (second, line)] = two_places(&desk, cx);
+
+    click(first.clone(), cx);
+    typed(ids::COMMENT_INPUT, "say why", cx);
+    click(second.clone(), cx);
+    cx.update(|window, cx| window.input(" here", cx));
+    frame(cx);
+    click(ids::COMMENT_SEND, cx);
+    assert_eq!(composed(&shell, cx), format!("@{FILE}:{line} say why here"));
+
+    click(first.clone(), cx);
+    typed(ids::COMMENT_INPUT, "never mind", cx);
+    click(ids::COMMENT_CANCEL, cx);
+    click(first, cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::COMMENT_SEND).disabled(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn a_comment_stays_when_its_line_and_then_its_file_leave_the_diff(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let [_, (second, line)] = two_places(&desk, cx);
+    click(second, cx);
+    typed(ids::COMMENT_INPUT, "say", cx);
+
+    let without = lines(30).replace("line 2\n", "line two\n");
+    desk.write(cx, FILE, &without, 1);
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.find(ids::COMMENT_BOX).visible());
+        window.input(" why", cx);
+    });
+    frame(cx);
+
+    desk.write(cx, "src/other.txt", "other\n", 1);
+    desk.repo.write(FILE, &lines(30));
+    desk.wait_for(cx, "the file to leave the diff", |view| {
+        view.files.iter().all(|file| file.path != FILE)
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(window.find(ids::COMMENT_BOX).visible());
+        window.input(" here", cx);
+    });
+    frame(cx);
+    click(ids::COMMENT_SEND, cx);
+    assert_eq!(composed(&shell, cx), format!("@{FILE}:{line} say why here"));
+    cx.update(|window, _| assert!(window.try_find(ids::COMMENT_BOX).is_none()));
+}
+
+#[gpui_kit::test]
+fn a_comment_waits_for_the_session_it_was_written_in(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let other = desk.start_another(cx);
+    desk.open(desk.session, cx);
+    let [(first, line), (second, _)] = two_places(&desk, cx);
+    click(first, cx);
+    typed(ids::COMMENT_INPUT, "say why", cx);
+
+    desk.open(other, cx);
+    cx.update(|window, _| assert!(window.try_find(ids::COMMENT_BOX).is_none()));
+    click(second, cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::COMMENT_SEND).disabled(), Some(true));
+    });
+
+    desk.open(desk.session, cx);
+    click(ids::COMMENT_SEND, cx);
+    assert_eq!(composed(&shell, cx), format!("@{FILE}:{line} say why"));
 }

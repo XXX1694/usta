@@ -419,7 +419,8 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - `Commit` and `Stage` take the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
 - A commit is stopped after ten minutes and a push after two, with everything their hooks started: first an interrupt, so a hook can put back what it moved away, and five seconds later a kill. A commit cannot be cancelled by hand before that.
 - A file watch that fails to start is logged only; the panel then refreshes on session events and on `Refresh`.
-- A comment on a file whose path has a space is written as `@path with space:line`, which Claude Code does not resolve as a file mention.
+- A comment on a file whose path has a space is written as `"path with space":line`, not as a mention; whether Claude Code opens the file from that was not checked.
+- A half-written comment on a diff line follows the next line that is clicked. When its line or its file leaves the diff, the box moves under the file or above the commit message and names the place it was written for; the line number can be out of date by then.
 - Ids of diff lines use the line's place inside its hunk, so a click that lands while the diff is being replaced can hit the neighbouring line.
 - Patches in `.git/usta/reverted/` are pruned on the next revert: older than 30 days, or past the newest 200. A repository nobody reverts in again keeps its old patches.
 - The Changes list follows files by their place in the list: when a file appears or goes away above the ones in view, the view shifts by that file's height. A click still acts on the file that was drawn.

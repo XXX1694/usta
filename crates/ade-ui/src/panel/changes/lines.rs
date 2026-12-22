@@ -1,8 +1,5 @@
-use crate::widgets::Idle as _;
 use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff, Hunk, LineKind};
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::Input;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -10,12 +7,12 @@ use gpui_kit::{
     transparent_black,
 };
 
-use super::Target;
+use super::comment::{comment_box, targeted};
 use crate::code::{DIFF_TINT, Gutter, line_number, line_spans, painted, shifted, text_color};
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::{Lang, Token};
-use crate::tokens::{size, space};
+use crate::tokens::size;
 
 const TAB: &str = "    ";
 const SIGN_WIDTH: usize = 2;
@@ -62,63 +59,11 @@ fn code(line: Option<&DiffLine>, lang: Option<Lang>, cx: &Context<Panel>) -> Div
     }
 }
 
-fn place_of(line: &DiffLine) -> Option<(u32, bool)> {
+pub(super) fn place_of(line: &DiffLine) -> Option<(u32, bool)> {
     match line.kind {
         LineKind::Removed => line.old_line.map(|old| (old, true)),
         LineKind::Added | LineKind::Context => line.new_line.map(|new| (new, false)),
     }
-}
-
-fn targeted(panel: &Panel, session: SessionId, path: &str, line: &DiffLine) -> bool {
-    let Some((number, removed)) = place_of(line) else {
-        return false;
-    };
-    panel.review.target.as_ref()
-        == Some(&Target {
-            session,
-            path: path.to_owned(),
-            line: number,
-            removed,
-        })
-}
-
-fn comment_box(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement {
-    let theme = cx.theme();
-    let empty = panel.review.comment.read(cx).value().trim().is_empty();
-    v_flex()
-        .id(ids::COMMENT_BOX)
-        .w_full()
-        .px(space::S3)
-        .py(space::S2)
-        .gap(space::S2)
-        .font_family(theme.font_family.clone())
-        .child(
-            div()
-                .id(ids::COMMENT_INPUT)
-                .w_full()
-                .child(Input::new(&panel.review.comment))
-                .test_support(),
-        )
-        .child(
-            h_flex()
-                .justify_end()
-                .gap(space::S2)
-                .child(
-                    Button::new(ids::COMMENT_CANCEL)
-                        .ghost()
-                        .label("Cancel")
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel_comment(cx))),
-                )
-                .child(
-                    Button::new(ids::COMMENT_SEND)
-                        .primary()
-                        .label("Send to agent")
-                        .tooltip("Puts the comment into the message box; you send it")
-                        .idle_solid(cx, empty)
-                        .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx))),
-                ),
-        )
-        .test_support()
 }
 
 fn commented(
@@ -150,7 +95,7 @@ fn commented(
         v_flex()
             .w_full()
             .child(row)
-            .child(comment_box(panel, cx))
+            .child(comment_box(panel, None, cx))
             .into_any_element()
     } else {
         row.into_any_element()

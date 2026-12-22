@@ -35,7 +35,7 @@ pub struct Panel {
 impl Panel {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
-            this.keep_message_per_session(window, cx);
+            this.keep_drafts_per_session(window, cx);
             this.follow_device(window, cx);
             cx.notify();
         });

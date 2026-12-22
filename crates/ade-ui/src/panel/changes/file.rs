@@ -8,6 +8,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
 
+use super::comment::{left_behind, targeted};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
 use crate::cockpit::GitAction;
@@ -161,6 +162,7 @@ fn hunks(
         .font_family(theme.mono_font_family.clone())
         .type_code();
     let mut hidden = 0;
+    let mut commented = false;
     let gutter = gutter(
         file.hunks
             .iter()
@@ -175,6 +177,9 @@ fn hunks(
         let shown = hunk.lines.len().min(left);
         hidden += hunk.lines.len() - shown;
         left -= shown;
+        commented |= hunk.lines[..shown]
+            .iter()
+            .any(|line| targeted(panel, session, &file.path, line));
         body = body.child(hunk_header(session, drawn, file, index, hunk, busy, cx));
         let rows = Shown {
             panel,
@@ -210,6 +215,9 @@ fn hunks(
                     counted(hidden, "line")
                 ))),
         )
+    })
+    .when(!commented, |body| {
+        body.children(left_behind(panel, session, &file.path, cx))
     })
 }
 
