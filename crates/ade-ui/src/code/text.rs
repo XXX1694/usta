@@ -4,18 +4,35 @@ use std::panic;
 use std::rc::Rc;
 
 use gpui_kit::{
-    App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, HighlightStyle,
+    App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, HighlightStyle, Hsla,
     InspectorElementId, LayoutId, Pixels, ShapedLine, SharedString, Style, TextAlign, TextRun,
-    TextStyle, Window, point, relative, size,
+    TextStyle, Window, point, px, relative, size,
 };
 
 use super::wrap::{Row, wrap};
+use crate::tokens::space;
 
 pub type Highlights = Rc<[(Range<usize>, HighlightStyle)]>;
+
+pub struct Margin {
+    pub number: Option<u32>,
+    pub number_color: Hsla,
+    pub number_end: Pixels,
+    pub sign: &'static str,
+    pub sign_color: Hsla,
+    pub text_start: Pixels,
+    pub text_end: Pixels,
+}
+
+struct Lead {
+    line: ShapedLine,
+    left: Pixels,
+}
 
 pub struct CodeText {
     text: SharedString,
     highlights: Highlights,
+    margin: Option<Margin>,
 }
 
 #[derive(Default)]
@@ -27,12 +44,49 @@ struct Wrapped {
 pub struct Laid {
     line: ShapedLine,
     line_height: Pixels,
+    text_start: Pixels,
+    beside: Pixels,
+    leads: Vec<Lead>,
     wrapped: Rc<RefCell<Wrapped>>,
 }
 
 impl CodeText {
     pub fn new(text: SharedString, highlights: Highlights) -> Self {
-        Self { text, highlights }
+        Self {
+            text,
+            highlights,
+            margin: None,
+        }
+    }
+
+    pub fn with_margin(mut self, margin: Margin) -> Self {
+        self.margin = Some(margin);
+        self
+    }
+
+    fn leads(&self, style: &TextStyle, font_size: Pixels, window: &Window) -> Vec<Lead> {
+        let Some(margin) = &self.margin else {
+            return Vec::new();
+        };
+        let shape = |text: SharedString, color: Hsla| {
+            let run = TextRun {
+                color,
+                ..style.to_run(text.len())
+            };
+            window
+                .text_system()
+                .shape_line(text, font_size, &[run], None)
+        };
+        let number = margin.number.map(|number| {
+            let line = shape(number.to_string().into(), margin.number_color);
+            let left = margin.number_end - line.width();
+            Lead { line, left }
+        });
+        let sign = (!margin.sign.is_empty()).then(|| Lead {
+            line: shape(margin.sign.into(), margin.sign_color),
+            left: margin.number_end + space::S1,
+        });
+        number.into_iter().chain(sign).collect()
     }
 
     fn runs(&self, style: &TextStyle) -> Vec<TextRun> {
@@ -90,9 +144,16 @@ impl Element for CodeText {
             None,
         );
         let wrapped = Rc::new(RefCell::new(Wrapped::default()));
+        let (text_start, text_end) = self.margin.as_ref().map_or((px(0.), px(0.)), |margin| {
+            (margin.text_start, margin.text_end)
+        });
+        let beside = text_start + text_end;
         let laid = Laid {
             line: line.clone(),
             line_height,
+            text_start,
+            beside,
+            leads: self.leads(&text_style, font_size, window),
             wrapped: Rc::clone(&wrapped),
         };
         let mut style = Style::default();
@@ -103,10 +164,10 @@ impl Element for CodeText {
                 AvailableSpace::MinContent | AvailableSpace::MaxContent => None,
             });
             let Some(room) = room else {
-                return size(line.width(), line_height);
+                return size(line.width() + beside, line_height);
             };
             let mut wrapped = wrapped.borrow_mut();
-            wrapped.fit(&line, room);
+            wrapped.fit(&line, room - beside);
             size(room, line_height * wrapped.rows.len() as f32)
         });
         (id, laid)
@@ -121,7 +182,9 @@ impl Element for CodeText {
         _: &mut Window,
         _: &mut App,
     ) {
-        laid.wrapped.borrow_mut().fit(&laid.line, bounds.size.width);
+        laid.wrapped
+            .borrow_mut()
+            .fit(&laid.line, bounds.size.width - laid.beside);
     }
 
     fn paint(
@@ -136,26 +199,28 @@ impl Element for CodeText {
     ) {
         let wrapped = laid.wrapped.borrow();
         let mask = window.content_mask().bounds;
-        let mut pieces = laid.line.cursor();
-        for (index, row) in wrapped.rows.iter().enumerate() {
-            let top = bounds.top() + laid.line_height * index as f32;
-            if top > mask.bottom() {
-                break;
+        let height = laid.line_height;
+        let mut draw = |line: &ShapedLine, left: Pixels, top: Pixels| {
+            if top > mask.bottom() || top + height < mask.top() {
+                return;
             }
-            let piece = if wrapped.rows.len() == 1 {
-                laid.line.clone()
-            } else {
-                pieces.take_until(row.text.end)
-            };
-            if top + laid.line_height < mask.top() {
-                continue;
-            }
-            let origin = point(bounds.left() + row.indent, top);
-            if let Err(problem) =
-                piece.paint(origin, laid.line_height, TextAlign::Left, None, window, cx)
-            {
+            let origin = point(bounds.left() + left, top);
+            if let Err(problem) = line.paint(origin, height, TextAlign::Left, None, window, cx) {
                 tracing::debug!(%problem, "a code line was not painted");
             }
+        };
+        for lead in &laid.leads {
+            draw(&lead.line, lead.left, bounds.top());
+        }
+        if let [only] = wrapped.rows.as_slice() {
+            draw(&laid.line, laid.text_start + only.indent, bounds.top());
+            return;
+        }
+        let mut pieces = laid.line.cursor();
+        for (index, row) in wrapped.rows.iter().enumerate() {
+            let piece = pieces.take_until(row.text.end);
+            let top = bounds.top() + height * index as f32;
+            draw(&piece, laid.text_start + row.indent, top);
         }
     }
 }
