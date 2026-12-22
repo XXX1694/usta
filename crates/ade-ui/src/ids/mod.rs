@@ -13,6 +13,7 @@ mod manage;
 mod permission;
 mod preview;
 mod subagent;
+mod worktrees;
 
 pub use board::*;
 pub use changes::*;
@@ -24,6 +25,7 @@ pub use manage::*;
 pub use permission::*;
 pub use preview::*;
 pub use subagent::*;
+pub use worktrees::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const REFUSAL_MARK: &str = "refusal-mark";
@@ -231,19 +233,6 @@ pub const PROJECT_RUN: &str = "project-run";
 pub const PROJECT_NEW_SESSION: &str = "project-new-session";
 pub const PROJECT_SCROLL: &str = "project-scroll";
 pub const PROJECT_PROBLEM: &str = "project-problem";
-pub const WORKTREES: &str = "worktrees";
-pub const WORKTREES_LIMIT: &str = "worktrees-limit";
-pub const WORKTREES_TIDY: &str = "worktrees-tidy";
-pub const WORKTREES_NONE: &str = "worktrees-none";
-pub const WORKTREES_REFRESH: &str = "worktrees-refresh";
-pub const WORKTREES_PROBLEM: &str = "worktrees-problem";
-
-pub fn worktree(index: u8) -> ElementId {
-    ElementId::from(("worktree", usize::from(index)))
-}
-pub fn worktree_merge(index: u8) -> ElementId {
-    ElementId::from(("worktree-merge", usize::from(index)))
-}
 pub const RUN_SETUP: &str = "run-setup";
 pub const RUN_DEV: &str = "run-dev";
 pub const RUN_PREVIEW: &str = "run-preview";
