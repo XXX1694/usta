@@ -32,7 +32,7 @@ const TAG: u32 = 0xec9a8a;
 const COMMENT: u32 = 0x9a9aa4;
 const OPERATOR: u32 = 0xa1a1aa;
 const ADDED: u32 = 0x6fcf73;
-const REMOVED: u32 = 0xe5636b;
+const REMOVED: u32 = 0xf07b82;
 
 const PAINT_CACHE: usize = 4_096;
 

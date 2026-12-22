@@ -46,7 +46,7 @@ impl Shown {
         }
     }
 
-    fn path(&self, at: usize) -> Option<&str> {
+    pub(super) fn path(&self, at: usize) -> Option<&str> {
         match self {
             Shown::Review(view) => view.files.get(at).map(|file| file.path.as_str()),
             Shown::Edits(files) => files.get(at).map(|file| file.path.as_str()),
@@ -61,6 +61,10 @@ pub(super) struct Drawn {
 }
 
 impl Drawn {
+    pub(super) fn place(&self) -> usize {
+        self.at
+    }
+
     pub(super) fn is_first(&self) -> bool {
         self.at == 0
     }
@@ -85,6 +89,14 @@ impl Shelf {
             contents: Vec::new(),
             shapes: Vec::new(),
         }
+    }
+
+    pub(super) fn shown(&self) -> Option<&(SessionId, Shown)> {
+        self.shown.as_ref()
+    }
+
+    pub(super) fn contents(&self) -> &[u64] {
+        &self.contents
     }
 
     pub(super) fn rows(&self) -> &ListState {

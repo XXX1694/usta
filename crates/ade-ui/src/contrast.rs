@@ -35,9 +35,11 @@ fn ratio(ink: Hsla, surface: Hsla) -> f32 {
     (front.max(back) + 0.05) / (front.min(back) + 0.05)
 }
 
-fn surfaces(cx: &App) -> [(&'static str, Hsla); 6] {
+fn surfaces(cx: &App) -> [(&'static str, Hsla); 8] {
     let theme = cx.theme();
     [
+        ("the selected fill", fill::selected(cx)),
+        ("a prompt", fill::bubble(cx)),
         ("canvas", theme.background),
         ("chrome", theme.sidebar),
         ("card", fill::card(cx)),
@@ -67,31 +69,23 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
             at_least(TEXT, "quiet text", theme.muted_foreground, place, surface);
             at_least(TEXT, "the accent", theme.primary, place, surface);
             at_least(TEXT, "amber", fill::waiting(cx), place, surface);
+            at_least(TEXT, "red", theme.danger, place, surface);
+            at_least(TEXT, "green", theme.success, place, surface);
         }
-        let selected = fill::selected(cx);
-        at_least(
-            TEXT,
-            "text",
-            theme.foreground,
-            "the selected fill",
-            selected,
-        );
-        at_least(
-            TEXT,
-            "quiet text",
-            theme.muted_foreground,
-            "the selected fill",
-            selected,
-        );
         for (place, surface) in [
             ("canvas", theme.background),
             ("chrome", theme.sidebar),
             ("card", fill::card(cx)),
         ] {
-            at_least(TEXT, "red", theme.danger, place, surface);
-            at_least(TEXT, "green", theme.success, place, surface);
             at_least(TEXT, "idle text", fill::idle(cx), place, surface);
         }
+        at_least(
+            TEXT,
+            "idle text under the pointer",
+            fill::idle_lit(cx),
+            "hover",
+            fill::hover(cx),
+        );
         at_least(
             TEXT,
             "a primary label",
@@ -115,6 +109,15 @@ fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
                 LARGE_OR_CONTROL,
                 "what waits",
                 fill::waiting_ring(cx),
+                place,
+                surface,
+            );
+        }
+        for (place, surface) in surfaces(cx) {
+            at_least(
+                LARGE_OR_CONTROL,
+                "the ring of the keyboard",
+                theme.ring,
                 place,
                 surface,
             );

@@ -1,0 +1,22 @@
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Bounds, ElementId, Modifiers, MouseButton, Pixels, Point, VisualTestContext, px};
+
+use super::frame;
+
+pub fn bounds(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<Bounds<Pixels>> {
+    let id = id.into();
+    cx.update(|window, _| window.try_find(id).map(|found| found.bounds()))
+}
+
+pub fn click_on(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    frame(cx);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frame(cx);
+}
+
+pub fn shared_spot(above: Bounds<Pixels>, below: Bounds<Pixels>) -> Option<Point<Pixels>> {
+    let both = above.intersect(&below);
+    (both.size.width > px(4.) && both.size.height > px(4.)).then(|| both.center())
+}

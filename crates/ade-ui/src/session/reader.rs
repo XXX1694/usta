@@ -28,6 +28,10 @@ impl Reading {
     }
 }
 
+pub(crate) fn to_the_end(lines: usize) -> String {
+    format!("{lines} lines · scroll to read to the end")
+}
+
 fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {
     let room = scroll.bounds().size.height;
     let lowest = -scroll.max_offset().y;

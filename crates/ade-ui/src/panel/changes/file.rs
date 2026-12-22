@@ -54,6 +54,7 @@ fn listed<'a>(session: SessionId, drawn: &Drawn, file: &'a FileDiff, content: u6
     Listed {
         session,
         path: &file.path,
+        place: drawn.place(),
         first: drawn.is_first(),
         pinned: false,
         staged: file.staged,
@@ -74,7 +75,7 @@ pub(super) fn file_section(
 ) -> AnyElement {
     let listed = listed(session, drawn, file, content);
     let body = (!listed.viewed(panel)).then(|| hunks(panel, session, drawn, file, busy, cx));
-    let menu = file_menu(&listed, drawn, busy, cx).into_any_element();
+    let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
     section(&listed, Some(menu), body, panel, cx)
 }
 
@@ -92,7 +93,7 @@ pub(super) fn pinned(
         ..listed(session, drawn, file, content)
     };
     let busy = panel.cockpit.read(cx).git_busy(session);
-    let menu = file_menu(&listed, drawn, busy, cx).into_any_element();
+    let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
     pinned_head(&listed, Some(menu), shift, panel, cx)
 }
 
@@ -100,6 +101,7 @@ fn file_menu(
     file: &Listed<'_>,
     drawn: &Drawn,
     busy: bool,
+    shown_in: &Panel,
     cx: &Context<Panel>,
 ) -> impl IntoElement + use<> {
     let panel = cx.weak_entity();
@@ -110,6 +112,7 @@ fn file_menu(
         .flex_none()
         .icon(Icon::new(IconName::Ellipsis).text_color(cx.theme().muted_foreground))
         .tooltip("Stage or discard")
+        .tab_stop(shown_in.walks_in(file.place))
         .idle(cx, busy)
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
             let (staging, dropping) = (panel.clone(), panel.clone());
@@ -186,13 +189,17 @@ fn hunks(
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
                 .pr(space::ICON_EDGE)
-                .child(undo(session, drawn, file, index, hunk, busy, cx)),
+                .child(
+                    undo(session, drawn, file, index, hunk, busy, cx)
+                        .tab_stop(panel.walks_in(drawn.place())),
+                ),
         );
         let rows = Shown {
             panel,
             session,
             file,
             hunk,
+            place: drawn.place(),
             lang,
             gutter,
         };
@@ -228,7 +235,7 @@ fn undo(
     hunk: &Hunk,
     busy: bool,
     cx: &Context<Panel>,
-) -> impl IntoElement {
+) -> Button {
     let drawn = drawn.clone();
     let whole_file = !matches!(file.kind, ChangeKind::Modified | ChangeKind::Renamed);
     Button::new(ids::hunk_revert(&file.path, hunk.old_start))

@@ -30,9 +30,11 @@ pub const HOME_SHOW_ALL: &str = "home-show-all";
 pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";
 pub const HOME_PENDING: &str = "home-pending";
+pub const HOME_KEYS: &str = "home-keys";
 pub const HOME_SCROLL: &str = "home-scroll";
 pub const HOME_PROJECTS: &str = "home-projects";
 pub const SESSION_PIN: &str = "session-pin";
+pub const FEED_KEYS: &str = "feed-keys";
 pub const SESSION_TIMELINE: &str = "session-timeline";
 pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
 pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
@@ -282,12 +284,28 @@ pub fn timeline_event(id: EventId) -> ElementId {
     scoped("timeline-event", id.to_string())
 }
 
+pub fn prompt(id: EventId) -> ElementId {
+    scoped("prompt", id.to_string())
+}
+
+pub fn prompt_more(id: EventId) -> ElementId {
+    scoped("prompt-more", id.to_string())
+}
+
+pub fn prompt_page(id: EventId) -> ElementId {
+    scoped("prompt-page", id.to_string())
+}
+
 pub fn agent_text(id: EventId) -> ElementId {
     scoped("agent-text", id.to_string())
 }
 
 pub fn question_card(id: EventId) -> ElementId {
     scoped("question-card", id.to_string())
+}
+
+pub fn question_options(id: EventId) -> ElementId {
+    scoped("question-options", id.to_string())
 }
 
 pub fn question_option(id: EventId, index: usize) -> ElementId {

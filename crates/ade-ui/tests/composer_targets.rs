@@ -93,5 +93,9 @@ fn the_effort_command_does_not_take_the_keyboard_while_a_card_is_open(cx: &mut T
         window.input("x", cx);
     });
     frame(cx);
-    assert_eq!(written(&shell, cx), "x");
+    assert_eq!(
+        written(&shell, cx),
+        "/effortx",
+        "the command that could not go is still there, and typing goes on in the box"
+    );
 }

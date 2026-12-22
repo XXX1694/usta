@@ -51,7 +51,7 @@ fn answered(
                 IconName::ShieldCheck
             },
             tint: None,
-            label: label.signed(event.subagent()),
+            label,
             extra: None,
             toggle: None,
         },
@@ -115,7 +115,7 @@ pub(in super::super) fn permission(
         .into_iter()
         .map(|(decision, button)| {
             let request_id = request_id.clone();
-            button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            button.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 let reason = (decision == PermissionDecision::Deny)
                     .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
                     .flatten();
@@ -125,7 +125,7 @@ pub(in super::super) fn permission(
                     decision,
                     reason,
                 };
-                this.reply(id, reply, cx);
+                this.reply(id, reply, window, cx);
             }))
         });
     let (footer, terminal) = if moved {
@@ -133,6 +133,7 @@ pub(in super::super) fn permission(
     } else {
         (answers.collect(), terminal)
     };
+    let card = held.card.clone();
     let shown = Face {
         id,
         agent: &asker.name,
@@ -145,5 +146,6 @@ pub(in super::super) fn permission(
     };
     face(shown, footer, terminal, cx)
         .test_support()
+        .track_focus(&card)
         .into_any_element()
 }

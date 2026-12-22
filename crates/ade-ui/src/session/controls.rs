@@ -112,7 +112,7 @@ impl Controls<'_> {
             .label(current.label())
             .dropdown_caret(self.room > Room::Tight)
             .idle(cx, locked)
-            .tooltip(MODE_HINT)
+            .tooltip(format!("{MODE_HINT}: {}", current.label()))
             .flex_shrink_1()
             .min_w_0();
         button

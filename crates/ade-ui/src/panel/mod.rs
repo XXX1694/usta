@@ -121,6 +121,7 @@ fn content_mark(content: impl Hash) -> u64 {
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
+        self.step_into_diff(window);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {

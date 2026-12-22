@@ -2,6 +2,9 @@
 
 pub mod agent;
 pub mod device;
+pub mod kept;
+pub mod keys;
+pub mod pointer;
 pub mod repo;
 pub mod review;
 pub mod scripted;
@@ -96,6 +99,16 @@ pub fn command(session: &TaskSession, text: &str) -> TraceEvent {
             command: text.to_owned(),
             exit_code: Some(0),
             output: String::new(),
+        })
+        .finished()
+}
+
+pub fn command_said(session: &TaskSession, text: &str, output: &str) -> TraceEvent {
+    trace(session, TraceKind::Command, text)
+        .with_payload(TracePayload::Command {
+            command: text.to_owned(),
+            exit_code: Some(0),
+            output: output.to_owned(),
         })
         .finished()
 }

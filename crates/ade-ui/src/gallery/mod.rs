@@ -76,7 +76,7 @@ const SECTIONS: [(&str, &str, Sample); 29] = [
     ),
     (
         "Context",
-        "How full the conversation is, in quiet tokens in the composer's row of controls; a narrow composer shows the share alone. It turns amber from 70 %, when Compact appears.",
+        "How full the conversation is, in quiet tokens in the composer's row of controls; a narrow composer shows the share alone. It turns amber from 70 %, when Compact appears; in the narrowest one Compact carries the share.",
         composer::context,
     ),
     (
@@ -101,7 +101,7 @@ const SECTIONS: [(&str, &str, Sample); 29] = [
     ),
     (
         "Subagents",
-        "One row per subagent: its task, its type, how many steps and how long, and a mark for its state. The line under the task says what it does now, then what it reported. Neighbours join into one stack; a click unfolds the steps and the whole report.",
+        "One row per subagent: its task, its type, how many steps and how long, and a mark for its state. The line under the task says what it does now, then what it reported, after what was denied. Neighbours join into one stack; a click unfolds the steps and the whole report.",
         subagents::subagents,
     ),
     (
@@ -131,7 +131,7 @@ const SECTIONS: [(&str, &str, Sample); 29] = [
     ),
     (
         "Rows",
-        "Selected is stronger than hovered. A row never draws a leading bar. An empty state says what is missing, one line on why, and offers one action.",
+        "Selected is stronger than hovered, and the row the keyboard is on has a ring. A row never draws a leading bar. An empty state says what is missing, one line on why, and offers one action.",
         components::rows,
     ),
     (

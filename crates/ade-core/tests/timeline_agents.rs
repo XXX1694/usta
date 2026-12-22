@@ -170,7 +170,7 @@ fn a_stored_turn_reads_the_same_as_a_live_one() {
 }
 
 #[test]
-fn a_card_of_a_subagent_stays_in_the_main_flow_and_its_block_waits() {
+fn a_card_of_a_subagent_waits_in_the_main_flow_and_its_block_waits() {
     let mut turn = Turn::new();
     let launch = turn.apart("Add sub");
     let id = launch.id;
@@ -182,7 +182,8 @@ fn a_card_of_a_subagent_stays_in_the_main_flow_and_its_block_waits() {
     assert_eq!(turn.subagent(0).state(), SubagentState::Waiting);
 
     let answered = permission(card, "r1", Some(PermissionDecision::AllowOnce));
-    assert_eq!(turn.push(answered), Some(TimelineChange::Changed { at: 1 }));
+    let moved = TimelineChange::Moved { from: 1, to: 0 };
+    assert_eq!(turn.push(answered), Some(moved));
     assert_eq!(turn.subagent(0).state(), SubagentState::Working);
 
     let refused = by(id, turn.event(TraceKind::Permission, "Bash"));
@@ -192,7 +193,7 @@ fn a_card_of_a_subagent_stays_in_the_main_flow_and_its_block_waits() {
         Some(PermissionDecision::Deny),
     );
     assert_eq!(turn.push(refused), Some(TimelineChange::Changed { at: 0 }));
-    assert_eq!(turn.subagent(0).items().len(), 1);
+    assert_eq!(turn.subagent(0).items().len(), 2);
 }
 
 #[test]

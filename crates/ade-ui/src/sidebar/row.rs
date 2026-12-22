@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use super::Sidebar;
+use super::keys::Spot;
 use crate::cockpit::{Cockpit, is_moving};
 use crate::fill;
 use crate::format::{age, tokens};
@@ -113,11 +114,11 @@ impl Sidebar {
     ) -> AnyElement {
         let id = session.id;
         let moving = is_moving(session);
+        let spot = Spot::Session(id);
+        let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
         let row = list_row(ids::sidebar_session(id), selected, window, cx);
-        let shown = session.clone();
-        let actions = trailing(&self.cockpit, session, moving, now, cx);
+        let actions = trailing(&self.cockpit, session, moving, near, now, cx);
         let theme = cx.theme();
-        let cockpit = self.cockpit.clone();
         let place = self
             .cockpit
             .read(cx)
@@ -146,11 +147,10 @@ impl Sidebar {
             )
             .child(actions);
         let menu = session_menu::menu(&self.cockpit, id);
-        row.group(ROW_GROUP)
+        let title_said = SharedString::from(session.title.clone());
+        self.walkable(row, spot, title_said, cx)
+            .group(ROW_GROUP)
             .h(height(session))
-            .on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_earlier(shown.clone(), cx));
-            })
             .child(
                 v_flex()
                     .flex_1()
@@ -159,7 +159,9 @@ impl Sidebar {
                     .when(moving, |body| body.child(caption(session, place, cx))),
             )
             .test_support()
+            .map(|row| self.walk.stop(spot, row))
             .context_menu(menu)
+            .occlude(true)
             .into_any_element()
     }
 }
@@ -168,6 +170,7 @@ fn trailing(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
     moving: bool,
+    near: bool,
     now: DateTime<Utc>,
     cx: &App,
 ) -> Div {
@@ -177,8 +180,10 @@ fn trailing(
         .right_0()
         .bottom_0()
         .items_center()
-        .invisible()
-        .group_hover(ROW_GROUP, |more| more.visible());
+        .when(!near, |more| {
+            more.invisible()
+                .group_hover(ROW_GROUP, |more| more.visible())
+        });
     h_flex()
         .relative()
         .flex_none()
@@ -190,6 +195,7 @@ fn trailing(
                 div()
                     .type_caption()
                     .text_color(cx.theme().muted_foreground)
+                    .when(near, |age| age.invisible())
                     .group_hover(ROW_GROUP, |age| age.invisible())
                     .child(SharedString::from(age(session.updated_at, now))),
             )

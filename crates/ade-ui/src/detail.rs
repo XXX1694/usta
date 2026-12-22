@@ -76,8 +76,23 @@ impl Counter {
     }
 }
 
+fn says_something(text: &str) -> bool {
+    text.contains(|letter: char| !letter.is_whitespace())
+}
+
 pub fn has_detail(event: &TraceEvent) -> bool {
-    !event_detail(event, 1).is_empty()
+    match &event.payload {
+        TracePayload::Tool { output, .. } => {
+            target_of(event).is_some() || output.as_deref().is_some_and(says_something)
+        }
+        TracePayload::Text { text } => says_something(text) && *text != event.summary,
+        TracePayload::FileEdit { .. }
+        | TracePayload::Command { .. }
+        | TracePayload::Gate { .. }
+        | TracePayload::Device { .. }
+        | TracePayload::Json { .. } => true,
+        _ => false,
+    }
 }
 
 pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
@@ -178,6 +193,10 @@ pub fn last_line(output: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
+    use ade_core::{GateStatus, SessionId, Stage, ToolStatus, TraceKind};
+
     use super::*;
 
     #[test]
@@ -200,6 +219,92 @@ mod tests {
         );
         assert!(!lines[0].is_numbered());
         assert!(lines[4].is_numbered());
+    }
+
+    fn told(payload: TracePayload) -> TraceEvent {
+        let session = SessionId::new();
+        TraceEvent::new(
+            session,
+            Stage::Direct,
+            "claude",
+            TraceKind::ToolCall,
+            "Said",
+        )
+        .with_payload(payload)
+    }
+
+    fn tool(output: Option<&str>) -> TraceEvent {
+        told(TracePayload::Tool {
+            tool: "Read".to_owned(),
+            input: serde_json::Value::Null,
+            output: output.map(str::to_owned),
+            status: ToolStatus::Completed,
+        })
+    }
+
+    #[test]
+    fn a_row_opens_exactly_when_there_is_something_under_it() {
+        let text = |text: &str| {
+            told(TracePayload::Text {
+                text: text.to_owned(),
+            })
+        };
+        let events = [
+            tool(None),
+            tool(Some("")),
+            tool(Some(" \n\t\u{a0}\n")),
+            tool(Some("\n\na")),
+            text("Said"),
+            text("Said more"),
+            text("  \n"),
+            told(TracePayload::Json {
+                value: serde_json::Value::Null,
+            }),
+            told(TracePayload::Command {
+                command: String::new(),
+                exit_code: None,
+                output: String::new(),
+            }),
+            told(TracePayload::FileEdit {
+                path: "a.rs".to_owned(),
+                added: 0,
+                removed: 0,
+                diff: String::new(),
+            }),
+            told(TracePayload::Gate {
+                check: "tests".to_owned(),
+                command: "make".to_owned(),
+                status: GateStatus::Passed,
+                output: String::new(),
+            }),
+            told(TracePayload::None),
+        ];
+        for event in events {
+            let built = !event_detail(&event, 1).is_empty();
+            assert_eq!(has_detail(&event), built, "{:?}", event.payload);
+        }
+    }
+
+    #[test]
+    fn asking_whether_there_is_more_does_not_read_a_long_output() {
+        let cost = |event: &TraceEvent| {
+            let once = || {
+                let began = Instant::now();
+                for _ in 0..200 {
+                    assert!(std::hint::black_box(has_detail(std::hint::black_box(
+                        event
+                    ))));
+                }
+                began.elapsed()
+            };
+            (0..20).map(|_| once()).min().unwrap_or_default()
+        };
+        let short = cost(&tool(Some("one line")));
+        let long = cost(&tool(Some(&"one line\n".repeat(10_000))));
+        assert!(
+            long < short * 50 + Duration::from_millis(1),
+            "{long:?} against {short:?}"
+        );
     }
 
     #[test]

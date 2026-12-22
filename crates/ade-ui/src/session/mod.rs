@@ -17,6 +17,7 @@ mod input;
 mod items;
 mod jump;
 mod keys;
+mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
 mod recall;
@@ -30,6 +31,7 @@ pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 pub(crate) mod usage;
+mod walk;
 
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
@@ -55,6 +57,7 @@ use gpui_kit::{
 
 use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
+use crate::focus::Walk;
 use crate::ids;
 use crate::motion::{self, Reveal, Toggles};
 use crate::theme::layout;
@@ -70,6 +73,7 @@ pub struct SessionView {
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
     readings: HashMap<EventId, Reading>,
+    pastes: HashMap<EventId, prompt::Paste>,
     page_room: Pixels,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
@@ -85,6 +89,8 @@ pub struct SessionView {
     goal: GoalState,
     queue: QueueState,
     cards: cards::HeldCards,
+    walk: Walk<EventId>,
+    walking: bool,
     drafts: drafts::Drafts,
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
@@ -112,7 +118,7 @@ impl SessionView {
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
                         Change::Draft(_) => this.take_drafts(window, cx),
-                        change => this.apply(change, cx),
+                        change => this.apply(change, window, cx),
                     }
                 }),
                 cx.subscribe_in(
@@ -143,6 +149,7 @@ impl SessionView {
             choices: HashMap::new(),
             replied: HashSet::new(),
             readings: HashMap::new(),
+            pastes: HashMap::new(),
             page_room: size::PLAN,
             trimmed: 0,
             fresh: HashMap::new(),
@@ -158,6 +165,8 @@ impl SessionView {
             goal: GoalState::default(),
             queue: QueueState::default(),
             cards: cards::HeldCards::default(),
+            walk: Walk::new(cx),
+            walking: false,
             drafts: drafts::Drafts::default(),
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
@@ -175,6 +184,10 @@ impl SessionView {
 
     pub fn has_replied(&self, card: EventId) -> bool {
         self.replied.contains(&card)
+    }
+
+    pub fn waiting_cards(&self) -> usize {
+        self.cards.len()
     }
 
     pub fn row_count(&self) -> usize {
@@ -283,6 +296,9 @@ impl SessionView {
         };
         let key = item.key();
         self.hold(&item, window, cx);
+        if let TimelineItem::Prompt(event) = &item {
+            self.keep_paste(event);
+        }
         if item.is_subagent() && self.is_expanded(key) {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);
@@ -306,6 +322,7 @@ impl Render for SessionView {
         if self.folds.moving(cx) {
             self.list.pause_following_tail();
         }
+        self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
         self.short = window.viewport_size().height < layout::SHORT_WINDOW;
@@ -330,6 +347,7 @@ impl Render for SessionView {
                     .relative()
                     .flex_1()
                     .min_h_0()
+                    .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .child(column_head::fade(cx))
                     .child(jump::fade_out(cx))

@@ -96,7 +96,7 @@ impl SessionView {
         session: SessionId,
         command: &str,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         let sent = self.cockpit.update(cx, |cockpit, cx| {
             cockpit.send_prompt_to(session, command, cx)
         });
@@ -104,6 +104,7 @@ impl SessionView {
             self.note_sent(session, command, cx);
             cx.notify();
         }
+        sent
     }
 
     fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
@@ -168,10 +169,9 @@ impl SessionView {
             "\n"
         };
         let text = format!("{written}{glue}{}", drafts.join("\n"));
-        self.composer.update(cx, |composer, cx| {
-            composer.set_value(text, window, cx);
-            composer.focus(window, cx);
-        });
+        self.write(text, window, cx);
+        self.composer
+            .update(cx, |composer, cx| composer.focus(window, cx));
     }
 
     pub fn mention(
@@ -185,10 +185,9 @@ impl SessionView {
             return;
         }
         let text = mentioned(&self.composer.read(cx).value(), paths, root);
-        self.composer.update(cx, |composer, cx| {
-            composer.set_value(text, window, cx);
-            composer.focus(window, cx);
-        });
+        self.write(text, window, cx);
+        self.composer
+            .update(cx, |composer, cx| composer.focus(window, cx));
     }
 }
 

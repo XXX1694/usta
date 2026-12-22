@@ -9,8 +9,15 @@ use gpui_kit::prelude::*;
 use super::Sidebar;
 use crate::{fill, ids, new_session, projects};
 
+const MORE: &str = "Project actions";
+
 impl Sidebar {
-    pub(super) fn project_menu(&self, project: ProjectId, cx: &Context<Self>) -> impl IntoElement {
+    pub(super) fn project_menu(
+        &self,
+        project: ProjectId,
+        stop: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
         let cockpit = self.cockpit.clone();
         let projects = self.cockpit.read(cx).state().projects();
         let at = projects
@@ -23,6 +30,8 @@ impl Sidebar {
             .ghost()
             .icon(IconName::Ellipsis)
             .text_color(fill::idle(cx))
+            .tooltip(MORE)
+            .tab_stop(stop)
             .dropdown_menu(move |menu, _, _| {
                 let (start, up, down, remove, hooks, settings) = (
                     cockpit.clone(),

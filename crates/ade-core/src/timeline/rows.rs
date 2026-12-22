@@ -57,6 +57,25 @@ impl Rows {
         at
     }
 
+    pub(super) fn take(&mut self, id: EventId) -> Option<usize> {
+        let at = self.position(id)?;
+        let alone = self.items.get(at).is_some_and(|item| item.key() == id);
+        if !alone {
+            return None;
+        }
+        self.items.remove(at);
+        self.positions = self.found();
+        Some(at)
+    }
+
+    fn found(&self) -> HashMap<EventId, usize> {
+        self.items
+            .iter()
+            .enumerate()
+            .flat_map(|(at, item)| item.event_ids().into_iter().map(move |id| (id, at)))
+            .collect()
+    }
+
     pub(super) fn place(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
         if let Some(at) = self.position(event.id) {
             self.items.get_mut(at)?.replace(event);
@@ -106,12 +125,7 @@ impl Rows {
             return false;
         }
         self.trimmed += u64::try_from(gone).unwrap_or(u64::MAX);
-        self.positions = self
-            .items
-            .iter()
-            .enumerate()
-            .flat_map(|(at, item)| item.event_ids().into_iter().map(move |id| (id, at)))
-            .collect();
+        self.positions = self.found();
         true
     }
 }

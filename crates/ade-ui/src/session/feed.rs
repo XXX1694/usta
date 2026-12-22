@@ -22,6 +22,7 @@ impl SessionView {
             self.choices.clear();
             self.replied.clear();
             self.readings.clear();
+            self.pastes.clear();
             self.effort.close();
             self.slash.closed = None;
             self.restart_list(cx);
@@ -60,19 +61,35 @@ impl SessionView {
         }
     }
 
+    fn take_out(&mut self, from: usize, trimmed_before: u64, cx: &App) {
+        let Some(row) = self.row_now(from, trimmed_before) else {
+            return;
+        };
+        if self.list.item_count() > self.timeline_extent(cx).0 {
+            self.list.splice(row..row + 1, 0);
+        }
+        self.remeasure(row.saturating_sub(1), usize::MAX);
+    }
+
     pub(super) fn row_now(&self, at: usize, trimmed_before: u64) -> Option<usize> {
         let absolute = trimmed_before.checked_add(u64::try_from(at).ok()?)?;
         let row = usize::try_from(absolute.checked_sub(self.trimmed)?).ok()?;
         (row < self.list.item_count()).then_some(row)
     }
 
-    pub(super) fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
+    pub(super) fn apply(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
+        if let Change::Timeline { session, .. } = change {
+            self.drop_answered(session, window, cx);
+        }
         match change {
             Change::Timeline {
                 session,
                 change,
                 trimmed_before,
             } if Some(session) == self.shown => {
+                if let TimelineChange::Moved { from, .. } = change {
+                    self.take_out(from, trimmed_before, cx);
+                }
                 self.sync_list(cx);
                 if let Some(row) = self.row_now(change.at(), trimmed_before) {
                     self.remeasure(row.saturating_sub(1), row + 2);
@@ -85,6 +102,8 @@ impl SessionView {
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
                 self.working.remove(&session);
+                self.cards.forget_session(session);
+                self.goal.active.remove(&session);
                 self.forget_queue(session);
             }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {

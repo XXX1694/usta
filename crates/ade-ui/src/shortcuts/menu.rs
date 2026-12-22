@@ -5,7 +5,7 @@ use gpui_kit::{
 
 use super::{
     GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowChanges, ShowPreview,
-    StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, on,
+    StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
 use crate::quit;
 use crate::shell::Shell;
@@ -35,12 +35,12 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
 }
 
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
-    on::<CloseWindow>(shell, handle, cx, |shell, window, cx| {
+    anywhere::<CloseWindow>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         quit::request(&cockpit, window, cx);
     });
-    on::<Minimize>(shell, handle, cx, |_, window, _| window.minimize_window());
-    on::<Zoom>(shell, handle, cx, |_, window, _| window.zoom_window());
+    anywhere::<Minimize>(shell, handle, cx, |_, window, _| window.minimize_window());
+    anywhere::<Zoom>(shell, handle, cx, |_, window, _| window.zoom_window());
 }
 
 pub fn bind_application(cx: &mut App) {

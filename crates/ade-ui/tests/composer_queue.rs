@@ -109,3 +109,31 @@ fn the_quit_warning_counts_the_queued_messages(cx: &mut TestAppContext) {
         "{warned}"
     );
 }
+
+#[gpui_kit::test]
+fn a_new_message_goes_behind_the_ones_that_wait(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "alpha", "enter");
+    write(cx, "beta", "enter");
+    status(&shell, id, AgentStatus::Idle, cx);
+    settle(cx);
+
+    write(cx, "gamma", "enter");
+    for last in ["beta", "gamma"] {
+        cx.executor().advance_clock(Duration::from_secs(4));
+        settle(cx);
+        settle(cx);
+        wait_until(cx, last, |cx| agent_screen(&shell, id, cx).contains(last));
+    }
+
+    let screen = agent_screen(&shell, id, cx);
+    let at = |word: &str| screen.find(word).unwrap();
+    assert!(
+        at("alpha") < at("beta") && at("beta") < at("gamma"),
+        "{screen}"
+    );
+}

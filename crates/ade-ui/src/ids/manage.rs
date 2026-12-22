@@ -3,8 +3,6 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
-pub const RENAME_NAME: &str = "rename-name";
-
 pub fn session_menu(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("session-menu", id.to_string()), place))
 }

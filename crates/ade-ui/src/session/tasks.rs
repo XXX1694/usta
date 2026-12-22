@@ -2,12 +2,14 @@ use ade_core::TaskSession;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, Role, TestSupportExt, Window, div};
 
 use super::SessionView;
 use crate::fill;
+use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::steps::{glide, meter, rail};
+use crate::theme::layout;
 use crate::tokens::{radius, size, space};
 use crate::widgets::{inline_icon, row_icon};
 
@@ -39,6 +41,11 @@ pub(super) fn checklist(
         .child(
             h_flex()
                 .id(ids::TASKS_TOGGLE)
+                .role(Role::Button)
+                .aria_label(TITLE)
+                .aria_expanded(open)
+                .keyboard_stop(cx)
+                .rounded(radius::LG - layout::HAIRLINE)
                 .h(size::ROW_XL)
                 .px(space::CARD)
                 .gap(space::S2)

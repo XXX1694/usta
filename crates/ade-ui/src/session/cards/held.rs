@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use ade_core::{EventId, PermissionDecision, TimelineItem, TracePayload, UserReply};
+use ade_core::{
+    EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload, UserReply,
+};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window};
@@ -45,20 +47,31 @@ pub(crate) fn room(prose: bool, window: &Window) -> Pixels {
     cap.min(window.viewport_size().height * ROOM_SHARE)
 }
 
-pub(crate) struct Waiting {
-    pub held: Held,
-    _subscription: Subscription,
+pub(super) struct Options {
+    pub card: FocusHandle,
+    pub options: Vec<FocusHandle>,
 }
 
-fn waiting_permission(item: &TimelineItem) -> Option<EventId> {
-    match item {
-        TimelineItem::Permission(event) => matches!(
-            event.payload,
-            TracePayload::Permission { decision: None, .. }
-        )
-        .then_some(event.id),
-        _ => None,
+impl Options {
+    fn new(count: usize, cx: &App) -> Self {
+        Self {
+            card: cx.focus_handle(),
+            options: (0..count).map(|_| cx.focus_handle()).collect(),
+        }
     }
+}
+
+enum Hands {
+    Permission {
+        held: Held,
+        _subscription: Subscription,
+    },
+    Question(Options),
+}
+
+struct Waiting {
+    session: SessionId,
+    hands: Hands,
 }
 
 #[derive(Default)]
@@ -66,57 +79,85 @@ pub(in super::super) struct HeldCards(HashMap<EventId, Waiting>);
 
 impl HeldCards {
     pub(super) fn get(&self, id: EventId) -> Option<&Held> {
-        self.0.get(&id).map(|waiting| &waiting.held)
+        match &self.0.get(&id)?.hands {
+            Hands::Permission { held, .. } => Some(held),
+            Hands::Question(_) => None,
+        }
+    }
+
+    pub(super) fn options(&self, id: EventId) -> Option<&Options> {
+        match &self.0.get(&id)?.hands {
+            Hands::Permission { .. } => None,
+            Hands::Question(options) => Some(options),
+        }
+    }
+
+    pub(super) fn card(&self, id: EventId) -> Option<&FocusHandle> {
+        Some(match &self.0.get(&id)?.hands {
+            Hands::Permission { held, .. } => &held.card,
+            Hands::Question(options) => &options.card,
+        })
+    }
+
+    pub(super) fn of(&self, session: SessionId) -> impl Iterator<Item = EventId> + '_ {
+        self.0
+            .iter()
+            .filter(move |(_, waiting)| waiting.session == session)
+            .map(|(id, _)| *id)
+    }
+
+    pub(super) fn forget(&mut self, card: EventId) {
+        self.0.remove(&card);
+    }
+
+    pub(in super::super) fn forget_session(&mut self, session: SessionId) {
+        self.0.retain(|_, waiting| waiting.session != session);
+    }
+
+    pub(in super::super) fn len(&self) -> usize {
+        self.0.len()
     }
 }
 
 impl SessionView {
-    pub(crate) fn reach_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let state = self.cockpit.read(cx).state();
-        let waiting = self
-            .cockpit
-            .read(cx)
-            .shown_session()
-            .and_then(|session| state.timeline(session))
-            .and_then(|timeline| {
-                timeline
-                    .items()
-                    .iter()
-                    .rev()
-                    .find_map(|item| Some((waiting_permission(item)?, item.clone())))
-            });
-        let Some((id, item)) = waiting else {
-            return;
-        };
-        self.hold(&item, window, cx);
-        if let Some(held) = self.cards.get(id) {
-            window.focus(&held.reading.focus, cx);
-        }
-    }
-
     pub(in super::super) fn hold(
         &mut self,
         item: &TimelineItem,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let TimelineItem::Permission(event) = item else {
+        match item {
+            TimelineItem::Permission(event) if event.awaits_user() => {
+                self.hold_permission(event, window, cx);
+            }
+            TimelineItem::Question(event) if event.awaits_user() => self.hold_question(event, cx),
+            _ => {}
+        }
+    }
+
+    fn hold_question(&mut self, event: &TraceEvent, cx: &App) {
+        let TracePayload::Question { options, .. } = &event.payload else {
             return;
         };
+        self.cards.0.entry(event.id).or_insert_with(|| Waiting {
+            session: event.session_id,
+            hands: Hands::Question(Options::new(options.len(), cx)),
+        });
+    }
+
+    fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
-            request_id,
-            tool,
-            decision: None,
-            ..
+            request_id, tool, ..
         } = &event.payload
         else {
-            self.cards.0.remove(&id);
             return;
         };
         let plan = super::face::is_plan(tool);
         if let Some(waiting) = self.cards.0.get_mut(&id) {
-            waiting.held.fit(plan, window);
+            if let Hands::Permission { held, .. } = &mut waiting.hands {
+                held.fit(plan, window);
+            }
             return;
         }
         let session_id = event.session_id;
@@ -129,8 +170,10 @@ impl SessionView {
         let mut held = Held::new(agent, window, cx);
         held.fit(plan, window);
         let request_id = request_id.clone();
-        let subscription =
-            cx.subscribe(&held.reason, move |this, reason, event: &InputEvent, cx| {
+        let subscription = cx.subscribe_in(
+            &held.reason,
+            window,
+            move |this, reason, event: &InputEvent, window, cx| {
                 if !matches!(event, InputEvent::PressEnter { .. }) {
                     return;
                 }
@@ -144,13 +187,17 @@ impl SessionView {
                     decision: PermissionDecision::Deny,
                     reason: Some(words),
                 };
-                this.reply(id, denied, cx);
-            });
+                this.reply(id, denied, window, cx);
+            },
+        );
         self.cards.0.insert(
             id,
             Waiting {
-                held,
-                _subscription: subscription,
+                session: session_id,
+                hands: Hands::Permission {
+                    held,
+                    _subscription: subscription,
+                },
             },
         );
     }

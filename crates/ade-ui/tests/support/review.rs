@@ -52,6 +52,17 @@ impl Desk {
         })
     }
 
+    pub fn edit(&self, cx: &mut VisualTestContext) -> Arc<GitView> {
+        let edited = lines(30)
+            .replace("line 2\n", "line two\n")
+            .replace("line 27\n", "line 27\nline 27 and a half\n");
+        self.write(cx, FILE, &edited, 2)
+    }
+
+    pub fn said(&self, cx: &mut VisualTestContext) -> String {
+        self.note(cx).map(|(text, _)| text).unwrap_or_default()
+    }
+
     pub fn hook(&self, name: &str, body: &str) {
         let path = self.repo.root.join(".git/hooks").join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

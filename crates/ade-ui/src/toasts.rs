@@ -194,6 +194,7 @@ pub fn card(id: impl Into<ElementId>, toast: &Toast, close: Button, cx: &App) ->
         .id(id)
         .w(width::TOAST)
         .max_w_full()
+        .block_mouse_except_scroll()
         .items_start()
         .gap(space::S2)
         .card(cx)
@@ -256,7 +257,10 @@ pub fn layer(cx: &App) -> Option<AnyElement> {
             .ghost()
             .icon(IconName::X)
             .tooltip(CLOSE_HINT)
-            .on_click(move |_, _, cx| dismiss(id, cx));
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                dismiss(id, cx);
+            });
         let clicked = toast.on_click.clone();
         let shown = card(ids::toast(id), &toast, close, cx)
             .when(clicked.is_some(), |card| card.cursor_pointer())

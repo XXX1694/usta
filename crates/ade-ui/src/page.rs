@@ -1,6 +1,10 @@
+use gpui_kit::base::{InteractiveElementExt as _, ScrollBounce};
+use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, Stateful, div};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, ScrollHandle, SharedString, Stateful, TestSupportExt, div,
+};
 
 use crate::ids;
 use crate::surface::grouped;
@@ -16,6 +20,26 @@ pub fn column() -> Div {
         .pt(space::S4)
         .pb(space::S12)
         .gap(space::S8)
+}
+
+pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
+    let area = div()
+        .id(id)
+        .size_full()
+        .track_scroll(scroll)
+        .overflow_y_scroll()
+        .lock_scroll_axis()
+        .child(body)
+        .test_support();
+    div()
+        .relative()
+        .size_full()
+        .child(ScrollBounce::new(
+            (ElementId::from(id), "bounce"),
+            scroll,
+            area,
+        ))
+        .vertical_scrollbar(scroll)
 }
 
 pub fn title(text: impl Into<SharedString>, subtitle: Option<AnyElement>) -> Div {

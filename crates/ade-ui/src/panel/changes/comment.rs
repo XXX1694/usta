@@ -1,7 +1,7 @@
 use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff};
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
@@ -87,6 +87,10 @@ pub(super) fn comment_box(
             div()
                 .id(ids::COMMENT_INPUT)
                 .w_full()
+                .on_action(cx.listener(|this, _: &Escape, window, cx| {
+                    this.cancel_comment(cx);
+                    this.back_to_the_line(window, cx);
+                }))
                 .child(Input::new(&panel.review.comment))
                 .test_support(),
         )
@@ -98,7 +102,10 @@ pub(super) fn comment_box(
                     Button::new(ids::COMMENT_CANCEL)
                         .ghost()
                         .label("Cancel")
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel_comment(cx))),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.cancel_comment(cx);
+                            this.back_to_the_line(window, cx);
+                        })),
                 )
                 .child(
                     Button::new(ids::COMMENT_SEND)

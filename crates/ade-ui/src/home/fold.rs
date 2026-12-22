@@ -5,9 +5,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Entity, Role, TestSupportExt, Window, div};
 
 use crate::fill;
+use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::{self, Reveal};
 use crate::steps::{figures, glide, meter, rail};
@@ -39,6 +40,7 @@ impl Steps {
         &self,
         session: &TaskSession,
         drawn: bool,
+        stop: bool,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -53,6 +55,10 @@ impl Steps {
             .px(space::S1)
             .rounded(radius::MD)
             .cursor_pointer()
+            .role(Role::Button)
+            .aria_label(if open { HIDE } else { SHOW })
+            .aria_expanded(open)
+            .when(stop, |toggle| toggle.keyboard_stop(cx))
             .type_meta()
             .text_color(cx.theme().muted_foreground)
             .hover(|toggle| toggle.bg(fill::selected(cx)))

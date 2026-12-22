@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
 use crate::cockpit::{Cockpit, PanelTab};
@@ -188,7 +189,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys(menu::bindings());
 }
 
-fn on<A: Action>(
+fn anywhere<A: Action>(
     shell: &Entity<Shell>,
     handle: AnyWindowHandle,
     cx: &mut App,
@@ -203,6 +204,19 @@ fn on<A: Action>(
                 .update(cx, |_, window, cx| run(&shell, window, cx))
                 .ok();
         });
+    });
+}
+
+fn on<A: Action>(
+    shell: &Entity<Shell>,
+    handle: AnyWindowHandle,
+    cx: &mut App,
+    run: impl Fn(&Entity<Shell>, &mut Window, &mut App) + 'static,
+) {
+    anywhere::<A>(shell, handle, cx, move |shell, window, cx| {
+        if !window.has_active_dialog(cx) {
+            run(shell, window, cx);
+        }
     });
 }
 

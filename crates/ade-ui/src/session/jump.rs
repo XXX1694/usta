@@ -31,6 +31,7 @@ pub fn jump_button() -> Button {
 pub fn lifted(button: Button, cx: &App) -> Div {
     div()
         .flex_none()
+        .block_mouse_except_scroll()
         .rounded(size::ROW)
         .bg(cx.theme().popover)
         .child(button)

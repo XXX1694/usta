@@ -191,6 +191,8 @@ pub mod width {
     pub const CARD_SAMPLE: Pixels = px(760.);
     pub const POPOVER: Pixels = px(288.);
     pub const TOAST: Pixels = px(360.);
+    pub const COMPACT: Pixels = px(80.);
+    pub const LETTER: Pixels = px(7.);
     pub const COMPOSER_ROOMY: Pixels = px(600.);
     pub const COMPOSER_TIGHT: Pixels = px(460.);
 }

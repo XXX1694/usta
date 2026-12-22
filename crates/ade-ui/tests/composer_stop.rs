@@ -147,3 +147,28 @@ fn the_stop_command_works_from_its_key(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(escapes(&shell, id, cx), 1);
 }
+
+#[gpui_kit::test]
+fn a_stop_with_nothing_queued_holds_no_later_queue(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "", "escape");
+    status(&shell, id, AgentStatus::Idle, cx);
+    settle(cx);
+    let view = shell.read_with(cx, |shell, _| shell.session().clone());
+    view.update(cx, |view, cx| view.run_command("/review", cx));
+    settle(cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "then add tests", "enter");
+    cx.update(|window, _| assert!(window.try_find(ids::QUEUE_SEND).is_none()));
+
+    status(&shell, id, AgentStatus::Idle, cx);
+    settle(cx);
+
+    wait_until(cx, "the queued message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("then add tests")
+    });
+}

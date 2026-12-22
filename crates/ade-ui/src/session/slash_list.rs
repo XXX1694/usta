@@ -60,19 +60,26 @@ impl SessionView {
     }
 
     pub(super) fn take_pick(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.picked(pick, window, cx) {
+            return;
+        }
         self.slash.restart();
         self.slash.closed = None;
         self.composer
             .update(cx, |composer, cx| composer.set_value("", window, cx));
+        cx.notify();
+    }
+
+    fn picked(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let ready = self.cockpit.read(cx).can_send(cx);
         match pick {
             Pick::Goal => self.enter_goal_mode(window, cx),
-            Pick::Effort => self.open_effort(window, cx),
-            Pick::Run(command) => {
-                self.run_command(command.text, cx);
-            }
-            Pick::Clear => self.confirm_clear(window, cx),
+            Pick::Run(command) => return self.run_command(command.text, cx),
+            Pick::Effort if ready => self.open_effort(window, cx),
+            Pick::Clear if ready => self.confirm_clear(window, cx),
+            Pick::Effort | Pick::Clear => return false,
         }
-        cx.notify();
+        true
     }
 }
 
@@ -92,6 +99,7 @@ pub(super) fn list(view: &SessionView, cx: &Context<SessionView>) -> Option<AnyE
     Some(
         panel(rows, cx)
             .id(ids::SLASH_LIST)
+            .occlude()
             .absolute()
             .left_0()
             .right_0()

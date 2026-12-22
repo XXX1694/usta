@@ -1,22 +1,19 @@
 use std::sync::Arc;
 
 use ade_core::{AgentKind, AgentStatus, EventId, TimelineItem, TraceEvent, TracePayload};
-use gpui_kit::assets::IconName;
+use gpui_kit::component::h_flex;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Pixels, TestSupportExt, Window, div, px, relative};
+use gpui_kit::{AnyElement, App, Context, Div, Pixels, TestSupportExt, Window, div, px};
 
+use super::prompt::prompt;
 use super::said::said;
 use super::{SessionView, cards, rows, subagent};
-use crate::fill;
 use crate::ids;
 use crate::status::agent_name;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{agent_mark, paragraphs, row_icon};
-
-const YOU: &str = "You";
+use crate::tokens::{Type, size, space};
+use crate::widgets::agent_mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shape {
@@ -88,7 +85,7 @@ pub(super) fn item(
     let shape = Shape::of(item);
     let gap = shape.gap_after(place.before);
     let body = match item {
-        TimelineItem::Prompt(event) => prompt(event, cx),
+        TimelineItem::Prompt(event) => prompt(view, ix, event, window, cx),
         TimelineItem::Subagent(crew) => subagent::block(view, ix, crew, place, window, cx),
         other => step(view, ix, other, window, cx),
     };
@@ -128,7 +125,7 @@ pub(super) fn step(
     }
 }
 
-fn body_of(event: &TraceEvent) -> &str {
+pub(super) fn body_of(event: &TraceEvent) -> &str {
     match &event.payload {
         TracePayload::Text { text } => text,
         _ => &event.summary,
@@ -147,33 +144,6 @@ fn speaker(key: EventId, agent: AgentKind, cx: &App) -> impl IntoElement {
             cx,
         ))
         .tooltip(move |window, cx| Tooltip::new(agent_name(agent)).build(window, cx))
-}
-
-fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
-    let you = h_flex()
-        .id(ids::speaker(event.id))
-        .flex_none()
-        .h(size::PROSE_LINE + space::S2 * 2.)
-        .child(row_icon(IconName::CircleUserRound).text_color(cx.theme().muted_foreground))
-        .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx));
-    h_flex()
-        .w_full()
-        .items_start()
-        .justify_end()
-        .gap(space::S2)
-        .child(you)
-        .child(
-            div()
-                .min_w_0()
-                .max_w(relative(layout::BUBBLE_SHARE))
-                .px(space::S4)
-                .py(space::S2)
-                .rounded(radius::XL)
-                .bg(fill::bubble(cx))
-                .type_prose()
-                .child(paragraphs(body_of(event))),
-        )
-        .into_any_element()
 }
 
 fn text(event: &Arc<TraceEvent>) -> AnyElement {

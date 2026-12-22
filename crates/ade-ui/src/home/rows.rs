@@ -5,11 +5,13 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, Window, div,
+    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, TestSupportExt,
+    Window, div,
 };
 
 use super::Entry;
 use super::fold::Steps;
+use super::keys::{Keys, Spot};
 use crate::brands::stack_mark;
 use crate::cockpit::Cockpit;
 use crate::fill;
@@ -35,15 +37,17 @@ pub(super) fn more_lane(
     cockpit: &Entity<Cockpit>,
     id: Option<SessionId>,
     place: &'static str,
+    near: bool,
 ) -> Div {
     h_flex()
         .flex_none()
         .w(size::KEY)
         .ml(-space::S2)
         .children(id.map(|id| {
-            session_menu::more(cockpit, id, place)
-                .invisible()
-                .group_hover(ROW_GROUP, |more| more.visible())
+            session_menu::more(cockpit, id, place).when(!near, |more| {
+                more.invisible()
+                    .group_hover(ROW_GROUP, |more| more.visible())
+            })
         }))
 }
 
@@ -138,6 +142,7 @@ fn place_line(session: &TaskSession, project: Option<&Project>, cx: &App) -> Div
 fn action(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
+    stop: bool,
     now: DateTime<Utc>,
     cx: &App,
 ) -> AnyElement {
@@ -147,21 +152,27 @@ fn action(
         Some(Flag::NeedsYou) => Button::new(ids::home_answer(id))
             .warning()
             .label(ANSWER)
+            .tab_stop(stop)
             .on_click(move |_, _, cx| {
+                cx.stop_propagation();
                 target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
             })
             .into_any_element(),
         Some(Flag::Ready) => Button::new(ids::home_review(id))
             .outline()
             .label(REVIEW)
+            .tab_stop(stop)
             .on_click(move |_, _, cx| {
+                cx.stop_propagation();
                 target.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
             })
             .into_any_element(),
         Some(Flag::ChecksFailed | Flag::Stopped) => Button::new(ids::home_answer(id))
             .outline()
             .label(OPEN)
+            .tab_stop(stop)
             .on_click(move |_, _, cx| {
+                cx.stop_propagation();
                 target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
             })
             .into_any_element(),
@@ -172,6 +183,7 @@ fn action(
 pub(super) fn session_row(
     cockpit: &Entity<Cockpit>,
     entry: &Entry,
+    keys: &Keys,
     roomy: bool,
     now: DateTime<Utc>,
     window: &mut Window,
@@ -179,13 +191,20 @@ pub(super) fn session_row(
 ) -> Stateful<Div> {
     let session = &entry.session;
     let id = session.id;
-    let spot = ElementId::from((ids::home_card(id), entry.section.title()));
-    let (shown, track) = hover_fill(&spot, fill::hover(cx), window, cx);
+    let spot = Spot::Session(id);
+    let (here, near) = (keys.is_here(spot, cx), keys.is_near(spot, window, cx));
+    let hovered = ElementId::from((ids::home_card(id), entry.section.title()));
+    let (shown, track) = hover_fill(&hovered, fill::hover(cx), window, cx);
     let steps = Steps::of(session, window, cx);
     let toggle =
-        (session.task_progress().total > 0).then(|| steps.toggle(session, roomy, window, cx));
+        (session.task_progress().total > 0).then(|| steps.toggle(session, roomy, here, window, cx));
     let rail = steps.body(session, window, cx);
-    let open = cockpit.clone();
+    let (open, entered) = (cockpit.clone(), cockpit.clone());
+    let press = move |_: &mut Window, cx: &mut App| {
+        entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+    };
+    let line = h_flex().id(ids::session_menu(PLACE, id));
+    let line = keys.walkable(line, spot, session.title.clone().into(), press, cx);
     v_flex()
         .id(ids::home_card(id))
         .group(ROW_GROUP)
@@ -195,9 +214,7 @@ pub(super) fn session_row(
         .on_hover(track)
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
-            h_flex()
-                .id(ids::session_menu(PLACE, id))
-                .h(size::ROW_INBOX)
+            line.h(size::ROW_INBOX)
                 .pl(space::CARD)
                 .pr(space::S3)
                 .gap(space::S4)
@@ -229,9 +246,12 @@ pub(super) fn session_row(
                         cx,
                     ))
                 }))
-                .child(lane(width::LANE_ACTION).child(action(cockpit, session, now, cx)))
-                .child(more_lane(cockpit, Some(id), "home"))
-                .context_menu(session_menu::menu(cockpit, id)),
+                .child(lane(width::LANE_ACTION).child(action(cockpit, session, here, now, cx)))
+                .child(more_lane(cockpit, Some(id), "home", near))
+                .test_support()
+                .map(|line| keys.stop(spot, line, cx))
+                .context_menu(session_menu::menu(cockpit, id))
+                .occlude(true),
         )
         .children(rail)
 }

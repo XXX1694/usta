@@ -4,11 +4,13 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Action, AnyElement, App, Context, Div, Focusable as _, Stateful, TestSupportExt, Window, div,
+    Action, AnyElement, App, Context, Div, Focusable as _, Role, Stateful, TestSupportExt, Window,
+    div,
 };
 
 use super::Sidebar;
 use crate::fill;
+use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::shortcuts::SearchSessions;
 use crate::surface::list_row;
@@ -25,17 +27,22 @@ pub(super) fn nav_row(
 ) -> Stateful<Div> {
     list_row(id, selected, window, cx)
         .group(ROW_GROUP)
+        .role(Role::Button)
+        .aria_label(label)
+        .keyboard_stop(cx)
         .text_color(cx.theme().sidebar_foreground)
         .child(glyph(icon, size::ICON, selected, cx))
         .child(div().flex_1().min_w_0().truncate().child(label))
 }
 
 pub(super) fn hint(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
+    let lit = fill::idle_lit(cx);
     Kbd::binding_for_action(action, None, window).map(|keys| {
         div()
             .flex_none()
             .type_caption()
             .text_color(fill::idle(cx))
+            .group_hover(ROW_GROUP, move |hint| hint.text_color(lit))
             .child(keys.appearance(false))
     })
 }

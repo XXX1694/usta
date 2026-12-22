@@ -23,12 +23,15 @@ use subagent::is_launch;
 pub enum TimelineChange {
     Added { at: usize },
     Changed { at: usize },
+    Moved { from: usize, to: usize },
 }
 
 impl TimelineChange {
     pub fn at(self) -> usize {
         match self {
-            TimelineChange::Added { at } | TimelineChange::Changed { at } => at,
+            TimelineChange::Added { at }
+            | TimelineChange::Changed { at }
+            | TimelineChange::Moved { to: at, .. } => at,
         }
     }
 }
@@ -137,14 +140,17 @@ impl Timeline {
         let Some(author) = event.parent_id else {
             return self.rows.place(event);
         };
-        if event.was_asked() {
-            if let Some((_, subagent)) = self.subagent(author) {
-                subagent.asked(&event);
-            }
+        if event.was_asked()
+            && let Some((_, subagent)) = self.subagent(author)
+        {
+            subagent.asked(&event);
+        }
+        if event.awaits_user() {
             return self.rows.place(event);
         }
         TimelineItem::of(Arc::clone(&event))?;
         let id = event.id;
+        let left = self.rows.take(id);
         let change = match self.subagent(author) {
             Some((at, subagent)) => {
                 subagent.hear(event);
@@ -157,8 +163,12 @@ impl Timeline {
                 TimelineChange::Added { at }
             }
         };
-        self.rows.learn(id, change.at());
-        Some(change)
+        let to = change.at();
+        self.rows.learn(id, to);
+        Some(match left {
+            Some(from) => TimelineChange::Moved { from, to },
+            None => change,
+        })
     }
 
     fn launched(&mut self, event: Arc<TraceEvent>) -> TimelineChange {

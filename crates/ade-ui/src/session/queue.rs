@@ -73,7 +73,7 @@ impl SessionView {
             .state()
             .session(session)
             .is_some_and(|session| session.main_agent_works());
-        if now || !working || text.trim().is_empty() {
+        if now || text.trim().is_empty() || !(working || self.queue_goes_first(session, cx)) {
             let sent = self.submit(text, cx);
             if sent && !self.queue.pending.contains_key(&session) {
                 self.queue.held.remove(&session);
@@ -91,8 +91,15 @@ impl SessionView {
             .or_default()
             .push_back(queued);
         self.count_queued(session, cx);
+        self.flush_queue(cx);
         cx.notify();
         true
+    }
+
+    fn queue_goes_first(&self, session: SessionId, cx: &Context<Self>) -> bool {
+        self.queue.pending.contains_key(&session)
+            && !self.queue.held.contains(&session)
+            && self.cockpit.read(cx).send_block_for(session, cx).is_none()
     }
 
     pub fn queued(&self, session: SessionId) -> Vec<String> {
@@ -142,7 +149,9 @@ impl SessionView {
     }
 
     pub(super) fn hold_queue(&mut self, session: SessionId) {
-        self.queue.held.insert(session);
+        if self.queue.pending.contains_key(&session) {
+            self.queue.held.insert(session);
+        }
     }
 
     fn send_queued_now(&mut self, session: SessionId, cx: &mut Context<Self>) {
