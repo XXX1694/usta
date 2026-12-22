@@ -32,7 +32,7 @@ use queue::QueueState;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineItem};
 use gpui_kit::component::input::{InputEvent, TextareaState};
@@ -62,7 +62,7 @@ pub struct SessionView {
     replied: HashSet<EventId>,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
-    working: Option<(SessionId, Instant)>,
+    working: HashMap<SessionId, Instant>,
     last_arrival: Option<Instant>,
     folds: Toggles<EventId>,
     tasks_open: Option<bool>,
@@ -130,7 +130,7 @@ impl SessionView {
             replied: HashSet::new(),
             trimmed: 0,
             fresh: HashMap::new(),
-            working: None,
+            working: HashMap::new(),
             last_arrival: None,
             folds: Toggles::default(),
             tasks_open: None,
@@ -206,19 +206,22 @@ impl SessionView {
             .is_some_and(|since| now.saturating_duration_since(*since) < timing::FRESH)
     }
 
+    pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
+        let since = self.working.get(&session)?;
+        Some(motion::now(cx).saturating_duration_since(*since))
+    }
+
     fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
         if session.agent_status != AgentStatus::Working {
-            self.working = None;
+            self.working.remove(&session.id);
             return None;
         }
-        match self.working {
-            Some((id, since)) if id == session.id => Some(since),
-            _ => {
-                let since = motion::now(cx);
-                self.working = Some((session.id, since));
-                Some(since)
-            }
-        }
+        Some(
+            *self
+                .working
+                .entry(session.id)
+                .or_insert_with(|| motion::now(cx)),
+        )
     }
 
     fn render_item(

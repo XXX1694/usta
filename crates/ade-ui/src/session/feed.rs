@@ -1,8 +1,9 @@
-use ade_core::TimelineChange;
+use ade_core::{AgentStatus, SessionId, TimelineChange};
 use gpui_kit::{App, Context, FollowMode, Window};
 
 use super::SessionView;
 use crate::cockpit::Change;
+use crate::motion;
 
 impl SessionView {
     pub(super) fn timeline_extent(&self, cx: &App) -> (usize, u64) {
@@ -75,11 +76,24 @@ impl SessionView {
                     TimelineChange::Added { at } => self.arrived(at, trimmed_before, cx),
                 }
             }
-            Change::SessionRemoved(session) => self.drafts.forget(session),
+            Change::Session(session) => self.clock_work(session, cx),
+            Change::SessionRemoved(session) => {
+                self.drafts.forget(session);
+                self.working.remove(&session);
+            }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {
                 self.sync_list(cx);
             }
             _ => {}
+        }
+    }
+
+    fn clock_work(&mut self, id: SessionId, cx: &App) {
+        let status = self.cockpit.read(cx).state().session(id);
+        if status.is_some_and(|session| session.agent_status == AgentStatus::Working) {
+            self.working.entry(id).or_insert_with(|| motion::now(cx));
+        } else {
+            self.working.remove(&id);
         }
     }
 }

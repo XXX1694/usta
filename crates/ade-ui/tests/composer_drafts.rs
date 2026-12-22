@@ -4,6 +4,7 @@ mod support;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
 use ade_ui::{Shell, ids};
@@ -132,4 +133,36 @@ fn a_file_picked_for_one_chat_is_not_mentioned_in_another(cx: &mut TestAppContex
 
     open_session(&shell, cx, two.first);
     assert_eq!(written(&shell, cx), "look at @lib/main.dart ");
+}
+
+#[gpui_kit::test]
+fn the_thinking_clock_counts_from_when_the_work_started(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let first = session(&harbor, "Biometric unlock", AgentStatus::Working);
+    let second = session(&harbor, "Export to CSV", AgentStatus::Working);
+    let (first_id, second_id) = (first.id, second.id);
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(Arc::new(harbor)),
+            BusEvent::Session(Arc::new(first)),
+            BusEvent::Session(Arc::new(second)),
+        ],
+    );
+    cx.executor().advance_clock(Duration::from_secs(30));
+    open_session(&shell, cx, first_id);
+    cx.executor().advance_clock(Duration::from_secs(30));
+    open_session(&shell, cx, second_id);
+    open_session(&shell, cx, first_id);
+
+    let view = shell.read_with(cx, |shell, _| shell.session().clone());
+    for id in [first_id, second_id] {
+        let worked = view.read_with(cx, |view, cx| view.worked_for(id, cx));
+        assert!(
+            worked >= Some(Duration::from_secs(60)),
+            "{id} has worked {worked:?}"
+        );
+    }
 }
