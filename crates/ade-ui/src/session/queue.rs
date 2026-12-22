@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use ade_core::{AgentStatus, SessionId};
+use ade_core::SessionId;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -34,7 +34,7 @@ impl SessionView {
             .read(cx)
             .state()
             .session(session)
-            .is_some_and(|session| session.agent_status == AgentStatus::Working);
+            .is_some_and(|session| session.main_agent_works());
         if now || !working || text.trim().is_empty() {
             return self.submit(text, cx);
         }
@@ -98,10 +98,10 @@ impl SessionView {
 
     fn queue_may_send(&mut self, session: SessionId, cx: &Context<Self>) -> bool {
         let cockpit = self.cockpit.read(cx);
-        let Some(status) = cockpit.state().session(session).map(|it| it.agent_status) else {
+        let Some(shown) = cockpit.state().session(session) else {
             return false;
         };
-        if status == AgentStatus::Working {
+        if shown.main_agent_works() {
             self.queue.awaiting.remove(&session);
             return false;
         }

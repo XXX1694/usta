@@ -136,3 +136,36 @@ fn a_message_written_while_the_agent_works_waits_in_the_queue(cx: &mut TestAppCo
     });
     cx.update(|window, _| assert!(window.try_find(ids::QUEUE).is_none()));
 }
+
+#[gpui_kit::test]
+fn a_message_written_while_only_subagents_work_goes_out_at_once(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start(&cockpit, folder.path(), cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, id, cx).contains("ready")
+    });
+    agent_says(&shell, cx, id, PermissionMode::Default);
+    let mut waiting = cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(id).unwrap())
+    });
+    waiting.agent_status = AgentStatus::Working;
+    waiting.waits_for_subagents = true;
+    waiting.touch();
+    waiting.updated_at += chrono::Duration::milliseconds(5);
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(waiting))]);
+
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("and the docs", cx);
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::QUEUE).is_none()));
+    wait_until(cx, "the message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("and the docs")
+    });
+}
