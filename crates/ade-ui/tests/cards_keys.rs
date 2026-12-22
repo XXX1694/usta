@@ -22,11 +22,11 @@ struct Desk {
     waiting: TaskSession,
 }
 
-fn desk<'a>(
+fn desk(
     before: usize,
     cards: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
-    cx: &'a mut TestAppContext,
-) -> (Desk, &'a mut VisualTestContext) {
+    cx: &mut TestAppContext,
+) -> (Desk, &mut VisualTestContext) {
     let bus = EventBus::new(256);
     let replies = bus.subscribe();
     let (shell, cx) = open(cx, Some(bus));
