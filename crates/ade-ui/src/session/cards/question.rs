@@ -150,7 +150,10 @@ pub(in super::super) fn question(
                             .cursor_pointer()
                             .hover(move |style| style.bg(hover))
                             .keyboard_ring(cx)
-                            .on_click(cx.listener(move |this, _, _, cx| this.choose(id, index, cx)))
+                            .kept_by_keyboard()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.point_at(id, index, window, cx);
+                            }))
                             .test_support()
                             .track_focus(&focus.clone().tab_stop(stop && !sent))
                     },

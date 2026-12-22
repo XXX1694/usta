@@ -77,9 +77,7 @@ impl Panel {
         let stops = self.diff_stops();
         let top = self.review.shelf.rows().logical_scroll_top().item_ix;
         self.review.walk.lay(stops, Some(Stop::Head(top)), true);
-        if window.last_input_was_keyboard() {
-            self.review.lit = self.review.walk.here();
-        }
+        self.review.lit = self.review.walk.here();
     }
 
     pub(super) fn is_lit(&self, stop: Stop) -> bool {

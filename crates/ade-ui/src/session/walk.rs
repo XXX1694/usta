@@ -109,7 +109,7 @@ impl SessionView {
     }
 
     pub(super) fn rings(&self, key: EventId, window: &Window) -> bool {
-        self.walk.is_here(key) && self.walk.is_focused(window) && window.last_input_was_keyboard()
+        self.walk.is_here(key) && self.walk.is_focused(window)
     }
 
     pub(super) fn sighted(&self, key: EventId) -> Option<impl IntoElement + use<>> {

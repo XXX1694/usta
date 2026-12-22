@@ -13,7 +13,7 @@ use crate::tokens::inner_ring;
 pub trait Keyboard: InteractiveElement {
     fn keyboard_ring(self, cx: &App) -> Self {
         let ring = inner_ring(cx.theme().ring);
-        self.focus_visible(move |style| style.shadow(ring))
+        self.focus(move |style| style.shadow(ring))
     }
 
     fn kept_by_keyboard(self) -> Self {
@@ -90,6 +90,10 @@ impl<K: Copy + PartialEq> Walk<K> {
         .or(preferred)
         .or_else(|| order.first().copied());
         self.order = order;
+    }
+
+    pub fn stand(&mut self, key: K) {
+        self.at = Some(key);
     }
 
     pub fn go(&mut self, key: K) {

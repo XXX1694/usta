@@ -133,6 +133,24 @@ impl SessionView {
         window.focus(&target, cx);
     }
 
+    pub(super) fn point_at(
+        &mut self,
+        card: EventId,
+        option: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.choose(card, option, cx);
+        let target = self
+            .cards
+            .options(card)
+            .filter(|options| options.card.contains_focused(window, cx))
+            .and_then(|options| options.options.get(option).cloned());
+        if let Some(target) = target {
+            window.focus(&target, cx);
+        }
+    }
+
     pub(super) fn answer(&mut self, card: EventId, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.choice(card) else {
             return;

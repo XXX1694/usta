@@ -209,6 +209,24 @@ fn enter_chooses_first_and_sends_only_what_is_chosen(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_click_on_an_option_takes_the_keyboard_only_within_the_card(cx: &mut TestAppContext) {
+    let (desk, id, cx) = asked(cx);
+    press(cx, "cmd-shift-a");
+    cx.update(|window, cx| window.click(ids::question_option(id, 2), cx));
+    frame(cx);
+    assert_eq!(choice(&desk, id, cx), Some(2));
+    assert!(has_focus(cx, ids::question_option(id, 2)));
+
+    press(cx, "cmd-l");
+    cx.update(|window, cx| {
+        window.click(ids::question_option(id, 1), cx);
+        window.input("a note for later", cx);
+    });
+    assert_eq!(choice(&desk, id, cx), Some(1));
+    assert_eq!(written(&desk.shell, cx), "a note for later");
+}
+
+#[gpui_kit::test]
 fn typing_after_an_answer_from_the_keyboard_lands_in_the_message_box(cx: &mut TestAppContext) {
     let mut card = None;
     let (mut desk, cx) = desk(

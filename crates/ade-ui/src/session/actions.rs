@@ -8,6 +8,7 @@ impl SessionView {
         if !self.expanded.remove(&key) {
             self.expanded.insert(key);
         }
+        self.walk.stand(key);
         self.folds.mark(key, cx);
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);

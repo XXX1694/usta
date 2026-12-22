@@ -43,7 +43,10 @@ impl Sidebar {
             .aria_label(name)
             .keyboard_ring(cx)
             .kept_by_keyboard()
-            .on_click(cx.listener(move |this, _, _, cx| this.press(spot, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.walk.stand(spot);
+                this.press(spot, cx);
+            }))
             .when(self.walk.is_here(spot), |row| {
                 row.child(self.walk.sight_in(&self.scroll))
             })
