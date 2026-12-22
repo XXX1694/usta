@@ -132,6 +132,19 @@ fn a_new_file_counts_every_line_as_added() {
                  ] }),
     );
     assert!(!rewrite.created);
-    assert_eq!((rewrite.added, rewrite.removed), (1, 1));
+    assert_eq!((rewrite.added, rewrite.removed), (2, 1));
     assert!(rewrite.diff.contains("@@ -9,1 +9,2 @@"));
+}
+
+#[test]
+fn a_line_that_starts_with_two_dashes_is_counted_like_any_other() {
+    let change = file_change(
+        &json!({ "file_path": "/work/app/schema.sql" }),
+        &json!({ "type": "update", "filePath": "/work/app/schema.sql", "originalFile": "x",
+                 "structuredPatch": [
+                    { "oldStart": 4, "oldLines": 3, "newStart": 4, "newLines": 2,
+                      "lines": [" select 1;", "--- a comment", "---", "+++i;"] }
+                 ] }),
+    );
+    assert_eq!((change.added, change.removed), (1, 2));
 }

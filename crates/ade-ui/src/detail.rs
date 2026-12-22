@@ -60,6 +60,10 @@ impl Counter {
         }
     }
 
+    fn is_before_hunks(self) -> bool {
+        self.old.is_none() && self.new.is_none()
+    }
+
     fn take(&mut self, old: bool, new: bool) -> (Option<u32>, Option<u32>) {
         let step = |line: &mut Option<u32>, taken: bool| {
             let at = line.filter(|_| taken);
@@ -126,7 +130,7 @@ pub fn diff_lines(diff: &str) -> impl Iterator<Item = DetailLine> + '_ {
             *counter = Counter::start(line);
             return Some(DetailLine::new(line, LineTone::Quiet));
         }
-        if line.starts_with("+++") || line.starts_with("---") {
+        if counter.is_before_hunks() && (line.starts_with("+++ ") || line.starts_with("--- ")) {
             return Some(DetailLine::new(line, LineTone::Quiet));
         }
         let (tone, old, new) = match line.chars().next() {
@@ -196,6 +200,26 @@ mod tests {
         );
         assert!(!lines[0].is_numbered());
         assert!(lines[4].is_numbered());
+    }
+
+    #[test]
+    fn a_removed_line_that_starts_with_two_dashes_is_not_a_file_header() {
+        let lines: Vec<DetailLine> =
+            diff_lines("@@ -4,3 +4,2 @@\n one\n--- a comment\n+++i;\n two").collect();
+        let shown: Vec<(LineTone, Option<u32>, Option<u32>)> = lines
+            .iter()
+            .map(|line| (line.tone, line.old, line.new))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (LineTone::Quiet, None, None),
+                (LineTone::Plain, Some(4), Some(4)),
+                (LineTone::Removed, Some(5), None),
+                (LineTone::Added, None, Some(5)),
+                (LineTone::Plain, Some(6), Some(6)),
+            ]
+        );
     }
 
     #[test]

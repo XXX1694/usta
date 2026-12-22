@@ -33,12 +33,7 @@ pub fn file_change(input: &Value, response: &Value) -> FileChange {
         hunks.iter().flat_map(hunk).collect()
     };
     let count = |sign: char| {
-        let found = lines
-            .iter()
-            .filter(|line| {
-                line.starts_with(sign) && !line.starts_with("+++") && !line.starts_with("---")
-            })
-            .count();
+        let found = lines.iter().filter(|line| line.starts_with(sign)).count();
         u32::try_from(found).unwrap_or(u32::MAX)
     };
     FileChange {
