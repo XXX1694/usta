@@ -2,6 +2,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use crate::error::DeviceError;
+use crate::kept::Kept;
 use crate::program::Program;
 
 use super::is_emulator;
@@ -10,6 +11,7 @@ use super::is_emulator;
 pub(super) struct Link {
     adb: Program,
     serial: String,
+    pub(super) reads_fast: bool,
 }
 
 impl Link {
@@ -22,6 +24,7 @@ impl Link {
         Ok(Link {
             adb: adb.clone(),
             serial: serial.to_owned(),
+            reads_fast: false,
         })
     }
 
@@ -56,6 +59,10 @@ impl Link {
             .stderr(Stdio::null())
             .spawn()?;
         Ok(())
+    }
+
+    pub(super) fn kept(&self, args: &[&str]) -> Result<Kept, DeviceError> {
+        Kept::start(self.adb.command(&self.addressed(args)))
     }
 
     fn addressed<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {
