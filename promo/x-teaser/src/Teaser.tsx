@@ -1,4 +1,4 @@
-import { AbsoluteFill, Html5Audio, Sequence, staticFile } from "remotion";
+import { AbsoluteFill, Html5Audio, interpolate, Sequence, staticFile } from "remotion";
 import type { ComponentType } from "react";
 import { color } from "./look";
 import { Board } from "./scenes/Board";
@@ -23,6 +23,9 @@ const SCENES: [string, ComponentType, number, number][] = [
   ["Close", Close, CUTS.close, CUTS.end],
 ];
 
+const CRY = beat(CUTS.close) + 20;
+const under = (frame: number) => interpolate(frame, [CRY - 8, CRY + 6, CRY + 100, CRY + 170], [0.9, 0.55, 0.55, 0.9], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
 export const Teaser = ({ music }: { music: boolean }) => (
   <AbsoluteFill style={{ background: color.ground, overflow: "hidden" }}>
     {SCENES.map(([name, Scene, from, to]) => (
@@ -30,7 +33,7 @@ export const Teaser = ({ music }: { music: boolean }) => (
         <Scene />
       </Sequence>
     ))}
-    {music && <Html5Audio src={staticFile("audio/score.wav")} volume={0.9} />}
+    {music && <Html5Audio src={staticFile("audio/score.wav")} volume={under} />}
     {SOUNDS.map(({ at, file, level, length }) => (
       <Sequence key={`${file}-${at}`} name={file} from={at} durationInFrames={length}>
         <Html5Audio src={staticFile(`audio/${file}.mp3`)} volume={level} />

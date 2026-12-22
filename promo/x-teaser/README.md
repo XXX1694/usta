@@ -6,6 +6,7 @@ A 44 second film, 1920 × 1080 at 60 frames a second, and the link cover of the 
 npm install
 npm run studio
 npm run score
+npm run cry
 npm run render
 npm run cover
 ```
@@ -13,8 +14,8 @@ npm run cover
 - `src/time.ts` holds the cuts, counted in beats at 120 a minute. Picture and music share them.
 - `src/scenes` holds one file per scene, `src/parts` the window, the words, the logo and the ornament.
 - `public/film` holds recordings of Usta's own demo scenes; `capture` says how they were made.
-- `audio/score.py` writes the music: a plucked string model of a dombra over drums, bass and a pad. Nothing in it is sampled.
-- `public/film` and `public/audio` are not in git: the films are recorded again as `capture` says, the score is written by `npm run score`, and the sound effects come from Mixkit, whose license does not allow to pass the files on:
+- `audio/score.py` writes the music: a plucked string model of a dombra over drums, bass and a pad. Nothing in it is sampled. `audio/cry.py` makes the cry of the eagle the same way.
+- `public/film` and `public/audio` are not in git: the films are recorded again as `capture` says, the score and the cry are written by `npm run score` and `npm run cry`, and the sound effects come from Mixkit, whose license does not allow to pass the files on:
 
 | File in `public/audio` | Source |
 | - | - |

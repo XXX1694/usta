@@ -5,6 +5,7 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "score": "uv run --no-project --with numpy python audio/score.py public/audio/score.wav",
+    "cry": "uv run --no-project --with numpy python audio/cry.py public/audio/cry.wav && ffmpeg -y -i public/audio/cry.wav -b:a 256k public/audio/cry.mp3",
     "render": "remotion render src/index.ts Teaser out/usta-teaser.mp4 --codec=h264 --crf=16 --pixel-format=yuv420p --color-space=bt709 --audio-bitrate=256k",
     "cover": "remotion still src/index.ts Cover out/cover.png"
   },
