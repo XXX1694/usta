@@ -3,7 +3,6 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::limit::{Limit, memory_is_short};
-use crate::seat::Stop;
 use crate::variant::Place;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
@@ -99,13 +98,13 @@ impl Room {
         self: &Arc<Self>,
         ticket: u64,
         place: &Place,
-        stop: &Stop,
+        is_stopped: impl Fn() -> bool,
         mut waits: impl FnMut(String),
     ) -> Option<Pass> {
         let mut inside = self.inside();
         let mut said = None;
         loop {
-            if stop.is_wanted() {
+            if is_stopped() {
                 drop(inside);
                 self.forget(ticket);
                 return None;
@@ -151,6 +150,7 @@ impl Room {
 mod tests {
     use super::*;
     use crate::scenario::Platform;
+    use crate::seat::Stop;
 
     fn place(device: &str, platform: Platform) -> Place {
         Place {
@@ -164,7 +164,8 @@ mod tests {
         let stop = Stop::default();
         let mut why = String::new();
         let ticket = room.queue(place);
-        let pass = room.enter(ticket, place, &stop, |said| {
+        let is_stopped = || stop.is_wanted();
+        let pass = room.enter(ticket, place, is_stopped, |said| {
             why = said;
             stop.now();
         });

@@ -11,8 +11,8 @@ use crate::state::{LaneIs, LaneState, RunIs, RunState, StepIs};
 
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const LONGEST_SIDE: u32 = 1_568;
-const PAGE: &str = "report.html";
-const DATA: &str = "report.json";
+pub(crate) const PAGE: &str = "report.html";
+pub(crate) const DATA: &str = "report.json";
 const DIGITS: usize = 8;
 const STYLE: &str = "body{font:15px/1.5 -apple-system,sans-serif;max-width:960px;margin:48px auto;\
 padding:0 24px;color:#1d1d1f;background:#fff}h1{font-size:24px;margin:0}h2{font-size:17px;\
@@ -154,7 +154,7 @@ pub(crate) fn sweep(reports: &Path, now: SystemTime) {
     }
 }
 
-fn is_a_report(path: &Path) -> bool {
+pub(crate) fn is_a_report(path: &Path) -> bool {
     let is_folder = fs::symlink_metadata(path).is_ok_and(|about| about.is_dir());
     let name = path
         .file_name()
@@ -170,9 +170,11 @@ fn is_a_report(path: &Path) -> bool {
         })
 }
 
-pub(crate) fn result_is(run: &RunState) -> RunIs {
+pub(crate) fn result_is(run: &RunState, was_stopped: bool) -> RunIs {
     let any = |wanted: fn(&LaneIs) -> bool| run.lanes.iter().any(|lane| wanted(&lane.state));
-    if any(|state| *state == LaneIs::Stopped) {
+    let is_cut = any(|state| *state == LaneIs::Stopped);
+    let none_judged = !any(|state| matches!(state, LaneIs::Passed | LaneIs::Failed { .. }));
+    if is_cut && (was_stopped || none_judged) {
         RunIs::Stopped
     } else if any(|state| matches!(state, LaneIs::Failed { .. })) {
         RunIs::Failed

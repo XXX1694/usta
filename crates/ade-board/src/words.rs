@@ -96,6 +96,10 @@ pub(crate) fn conclude(run: &RunState) -> String {
             run.scenario,
             counted(all, "lane", "lanes")
         )),
+        (_, []) if passed < all => said.push(format!(
+            "{} passed on {passed} of {all} lanes, the rest was stopped.",
+            run.scenario
+        )),
         (_, []) => said.push(format!(
             "{} passed on {} in {}.",
             run.scenario,

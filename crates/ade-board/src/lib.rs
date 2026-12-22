@@ -1,4 +1,5 @@
 mod aim;
+mod archive;
 mod board;
 mod compare;
 mod crew;
@@ -8,6 +9,7 @@ mod film;
 mod hidden;
 mod lane;
 mod limit;
+mod playback;
 mod reading;
 mod recorder;
 mod report;
@@ -22,11 +24,13 @@ mod words;
 mod writing;
 
 pub use aim::{Aim, Found, names_on};
+pub use archive::{Archived, archive};
 pub use board::{Board, Order};
 pub use compare::Seen;
 pub use film::{FilmError, film};
 pub use lane::{Done, Outcome, Patience, Player, Script};
 pub use limit::{Cost, Limit, cost_of, memory_is_short};
+pub use playback::{Still, playback};
 pub use reading::{Unreadable, read};
 pub use recorder::{Claim, Draft, Privacy, Recorder};
 pub use ring::{Ring, Snap};

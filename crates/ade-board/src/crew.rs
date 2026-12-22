@@ -44,17 +44,24 @@ pub(crate) fn work(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
 fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
     let each = |state: LaneIs| {
         for job in &group.jobs {
-            shared.lane(&going.id, job.lane, |lane| lane.state = state.clone());
+            shared.lane(&going.id, job.lane, |lane| {
+                if !lane.state.is_over() {
+                    lane.state = state.clone();
+                }
+            });
         }
     };
+    let is_stopped = |job: &Job| going.stops[job.lane].is_wanted();
+    let all_stopped = || group.jobs.iter().all(is_stopped);
     let waits = |why: String| each(LaneIs::Waiting { why });
-    let Some(_pass) = shared.room.enter(ticket, &group.place, &going.stop, waits) else {
+    let Some(_pass) = shared.room.enter(ticket, &group.place, all_stopped, waits) else {
         each(LaneIs::Stopped);
         return;
     };
     let next = format!("Waits: {} runs another lane.", group.place.name);
     each(LaneIs::Waiting { why: next });
-    let first = group.jobs.first().map(|job| job.lane).unwrap_or_default();
+    let mut left = group.jobs.iter().filter(|job| !is_stopped(job));
+    let first = left.next().map(|job| job.lane).unwrap_or_default();
     shared.lane(&going.id, first, |lane| lane.state = LaneIs::Preparing);
     let mut seat = match shared.seats.take(&going.owner, &group.place) {
         Ok(seat) => seat,
@@ -68,7 +75,7 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
     };
     let screen = seat.screen();
     for job in &group.jobs {
-        if going.stop.is_wanted() {
+        if is_stopped(job) {
             shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Stopped);
             continue;
         }
@@ -97,12 +104,13 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
         values: &going.values,
         patience: shared.patience,
     };
+    let stop = &going.stops[job.lane];
     let mut evidence = None;
     let (state, left_changed) = {
-        let mut player = Player::new(script, seat, &going.stop);
+        let mut player = Player::new(script, seat, stop);
         let state = match player.prepare() {
             Ok(()) => play(shared, going, job, &mut player),
-            Err(_) if going.stop.is_wanted() => LaneIs::Stopped,
+            Err(_) if stop.is_wanted() => LaneIs::Stopped,
             Err(why) => LaneIs::Failed { step: None, why },
         };
         if matches!(state, LaneIs::Failed { .. }) {

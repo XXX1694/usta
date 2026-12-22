@@ -41,6 +41,7 @@ pub(crate) struct Going {
     pub values: BTreeMap<String, String>,
     pub folder: PathBuf,
     pub stop: Stop,
+    pub stops: Vec<Stop>,
     pub done: Mutex<Vec<Vec<Option<Done>>>>,
     pub begun: Instant,
     groups_left: Mutex<usize>,
@@ -53,7 +54,7 @@ pub(crate) struct Shared {
     limit: Limit,
     reports: PathBuf,
     state: watch::Sender<Arc<BoardState>>,
-    stops: Mutex<HashMap<String, Stop>>,
+    stops: Mutex<HashMap<String, Arc<Going>>>,
     swept: AtomicBool,
     pages: AtomicUsize,
 }
@@ -102,9 +103,28 @@ impl Board {
 
     pub fn stop(&self, run: &str) -> bool {
         let known = locked(&self.shared.stops).get(run).cloned();
-        let stopped = known.map(|stop| stop.now()).is_some();
+        let stopped = known.map(|going| going.stop.now()).is_some();
         self.shared.room.wake();
         stopped
+    }
+
+    pub fn stop_lane(&self, run: &str, lane: usize) -> bool {
+        let known = locked(&self.shared.stops).get(run).cloned();
+        let Some(stop) = known.as_ref().and_then(|going| going.stops.get(lane)) else {
+            return false;
+        };
+        stop.now();
+        self.shared.lane(run, lane, |lane| {
+            if matches!(lane.state, LaneIs::New | LaneIs::Waiting { .. }) {
+                lane.state = LaneIs::Stopped;
+            }
+        });
+        self.shared.room.wake();
+        true
+    }
+
+    pub fn reports(&self) -> &Path {
+        &self.shared.reports
     }
 
     pub fn end(&self, owner: Option<&str>, patience: Duration) -> bool {
@@ -161,9 +181,11 @@ impl Board {
             report::sweep(&self.shared.reports, SystemTime::now());
         }
         let id = new_id(&scenario.name);
+        let stop = Stop::default();
         let going = Arc::new(Going {
             folder: self.shared.reports.join(&id),
-            stop: Stop::default(),
+            stops: (0..lanes).map(|_| stop.of_a_part()).collect(),
+            stop,
             done: Mutex::new(vec![vec![None; scenario.steps.len()]; lanes]),
             begun: Instant::now(),
             groups_left: Mutex::new(groups.len()),
@@ -172,7 +194,7 @@ impl Board {
             values,
             scenario,
         });
-        locked(&self.shared.stops).insert(id.clone(), going.stop.clone());
+        locked(&self.shared.stops).insert(id.clone(), Arc::clone(&going));
         self.shared.announce(&going, owner, &groups);
         for group in groups {
             let ticket = self.shared.room.queue(&group.place);
@@ -377,7 +399,7 @@ impl Shared {
                     lane.state = LaneIs::Stopped;
                 }
             }
-            let is = report::result_is(run);
+            let is = report::result_is(run, going.stop.is_wanted());
             let mut told = run.clone();
             told.is = is;
             told.conclusion = conclude(&told);

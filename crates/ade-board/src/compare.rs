@@ -5,7 +5,8 @@ use ade_devices::Node;
 use crate::aim::{Aim, short};
 use crate::scenario::Expect;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Seen {
     pub role: String,
     pub name: String,

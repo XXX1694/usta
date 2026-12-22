@@ -57,14 +57,26 @@ pub trait Seats: Send + Sync + 'static {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Stop(Arc<AtomicBool>);
+pub struct Stop {
+    own: Arc<AtomicBool>,
+    whole: Option<Arc<AtomicBool>>,
+}
 
 impl Stop {
+    #[must_use]
+    pub fn of_a_part(&self) -> Self {
+        Self {
+            own: Arc::default(),
+            whole: Some(Arc::clone(&self.own)),
+        }
+    }
+
     pub fn now(&self) {
-        self.0.store(true, Ordering::SeqCst);
+        self.own.store(true, Ordering::SeqCst);
     }
 
     pub fn is_wanted(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
+        let whole = self.whole.as_ref();
+        self.own.load(Ordering::SeqCst) || whole.is_some_and(|whole| whole.load(Ordering::SeqCst))
     }
 }
