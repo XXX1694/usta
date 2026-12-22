@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use ade_bridge::{Answering, Asked, Tools};
 use ade_core::timeline::event_label;
-use ade_core::{RowKind, SessionId, ToolStatus, TracePayload};
+use ade_core::{RowKind, ToolStatus, TracePayload};
 use serde_json::{Value, json};
 
 use support::{Rig, rig, rig_serving};
@@ -20,8 +20,8 @@ impl Tools for Names {
         Box::pin(async { json!({ "text": "Done." }) })
     }
 
-    fn names(&self, _: SessionId, tool: &str, _: &Value) -> Option<String> {
-        match tool {
+    fn names(&self, asked: &Asked) -> Option<String> {
+        match asked.tool.as_str() {
             "device_start" => Some("iPhone 17 Pro".to_owned()),
             "device_steps" => Some("Settings on iPhone 17 Pro".to_owned()),
             "device_tap" => Some("Wait".to_owned()),

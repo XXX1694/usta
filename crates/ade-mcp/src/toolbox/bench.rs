@@ -12,7 +12,7 @@ use tokio::sync::watch;
 use super::acts::Acts;
 use super::board::Tape;
 use super::machine::{Machine, WEB};
-use super::naming::Names;
+use super::naming::{Calls, Names};
 use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
 
@@ -72,6 +72,7 @@ pub(crate) struct Bench {
     pub acts: Acts,
     pub tape: Tape,
     pub names: Arc<Names>,
+    pub calls: Calls,
     most: usize,
     bus: EventBus,
     captures: PathBuf,
@@ -116,6 +117,7 @@ impl Bench {
             acts: Acts::default(),
             tape: Tape::default(),
             names,
+            calls: Calls::default(),
             most,
             bus,
             captures,

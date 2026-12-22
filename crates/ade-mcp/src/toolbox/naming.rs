@@ -1,6 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use ade_bridge::Asked;
 use ade_core::deeds;
 use ade_devices::Node;
 use serde_json::Value;
@@ -16,6 +17,43 @@ use crate::catalog;
 const APPLICATION: &str = "application";
 const PAGE: &str = "the web page";
 const TAP: &str = "Tap ";
+const KEPT: usize = 64;
+
+#[derive(Default)]
+pub(crate) struct Calls {
+    told: Mutex<VecDeque<(String, Option<String>)>>,
+}
+
+impl Calls {
+    fn told(&self) -> MutexGuard<'_, VecDeque<(String, Option<String>)>> {
+        self.told.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn keep(&self, id: &str, named: Option<String>) {
+        let mut told = self.told();
+        if told.len() == KEPT {
+            told.pop_front();
+        }
+        told.push_back((id.to_owned(), named));
+    }
+
+    fn of(&self, id: &str) -> Option<Option<String>> {
+        let told = self.told();
+        let known = told.iter().rev().find(|(call, _)| call == id);
+        known.map(|(_, named)| named.clone())
+    }
+}
+
+pub(super) fn begins(bench: &Bench, asked: &Asked) {
+    if let Some(id) = asked.tool_use.as_deref() {
+        bench.calls.keep(id, named(bench, asked));
+    }
+}
+
+pub(super) fn told(bench: &Bench, asked: &Asked) -> Option<String> {
+    let kept = asked.tool_use.as_deref().and_then(|id| bench.calls.of(id));
+    kept.unwrap_or_else(|| named(bench, asked))
+}
 
 #[derive(Default)]
 pub(crate) struct Names {
@@ -81,7 +119,8 @@ fn field(screen: &Screen, arguments: &Value) -> Option<String> {
     (is_a_name && is_sure).then(|| format!("into {}", words::short("", &node.name)))
 }
 
-pub(super) fn named(bench: &Bench, tool: &str, arguments: &Value) -> Option<String> {
+fn named(bench: &Bench, asked: &Asked) -> Option<String> {
+    let (tool, arguments) = (asked.tool.as_str(), &asked.arguments);
     if tool == catalog::DEVICE_START {
         return bench.names.of(word(arguments, "device")?);
     }

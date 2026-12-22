@@ -158,6 +158,7 @@ impl Toolbox {
             return reply;
         }
         let bench = self.bench(asked.session);
+        naming::begins(&bench, asked);
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
@@ -234,8 +235,8 @@ impl Tools for Toolbox {
         (tool == SCENARIO_RUN).then(|| board::plan_of(self, session, arguments))
     }
 
-    fn names(&self, session: SessionId, tool: &str, arguments: &Value) -> Option<String> {
-        naming::named(&self.bench(session), tool, arguments)
+    fn names(&self, asked: &Asked) -> Option<String> {
+        naming::told(&self.bench(asked.session), asked)
     }
 
     fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {

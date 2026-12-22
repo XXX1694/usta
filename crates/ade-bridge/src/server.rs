@@ -187,8 +187,13 @@ async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut 
     let Some((tool, tools)) = ours.zip(shared.tools.clone()) else {
         return;
     };
-    let arguments = call.tool_input.clone();
-    let look = move || tools.names(session, &tool, &arguments);
+    let asked = Asked {
+        session,
+        tool,
+        arguments: call.tool_input.clone(),
+        tool_use: call.tool_use_id.clone(),
+    };
+    let look = move || tools.names(&asked);
     call.named = within(LONGEST_LOOK, look).await.flatten();
 }
 

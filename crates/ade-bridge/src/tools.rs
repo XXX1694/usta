@@ -39,7 +39,7 @@ pub trait Tools: Send + Sync + 'static {
         None
     }
 
-    fn names(&self, _session: SessionId, _tool: &str, _arguments: &Value) -> Option<String> {
+    fn names(&self, _asked: &Asked) -> Option<String> {
         None
     }
 

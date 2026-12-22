@@ -2,7 +2,7 @@
 
 mod support;
 
-use ade_bridge::Tools as _;
+use ade_bridge::{Asked, Tools as _};
 use ade_core::deeds::{self, OURS, Tense};
 use ade_core::{BusEvent, BusRecv, SessionId, TraceKind};
 use ade_devices::Beats;
@@ -50,6 +50,15 @@ fn no_words_are_kept_for_a_tool_that_is_gone() {
     assert_eq!(known.len(), OURS.len());
 }
 
+fn asked(session: SessionId, tool: &str, arguments: Value, id: Option<&str>) -> Asked {
+    Asked {
+        session,
+        tool: tool.to_owned(),
+        arguments,
+        tool_use: id.map(str::to_owned),
+    }
+}
+
 fn told(desk: &mut support::Desk) -> Vec<String> {
     let mut told = Vec::new();
     while let Some(BusRecv::Event(BusEvent::Trace(event))) = desk.heard.try_recv() {
@@ -92,7 +101,10 @@ async fn the_steps_of_a_device_are_told_with_names_and_no_ids() {
 #[tokio::test]
 async fn the_toolbox_names_the_element_before_it_is_tapped() {
     let desk = desk();
-    let named = |tool: &str, arguments: Value| desk.toolbox.names(desk.session, tool, &arguments);
+    let named = |tool: &str, arguments: Value| {
+        desk.toolbox
+            .names(&asked(desk.session, tool, arguments, None))
+    };
     assert_eq!(named("device_tap", json!({ "ref": "e2" })), None);
     desk.call(
         "open_app",
@@ -122,7 +134,8 @@ async fn with_two_devices_the_words_say_which_one() {
     let machine = std::sync::Arc::new(DemoMachine::with_company(Beats::default()));
     let toolbox = Toolbox::on(bus, home.path(), machine);
     let session = SessionId::new();
-    let named = |tool: &str, arguments: Value| toolbox.names(session, tool, &arguments);
+    let named =
+        |tool: &str, arguments: Value| toolbox.names(&asked(session, tool, arguments, None));
     let (iphone, pixel) = ("ios:harbor-17-pro", "android:harbor-pixel");
 
     toolbox.call(session, "list_devices", json!({})).await;
@@ -160,5 +173,29 @@ async fn with_two_devices_the_words_say_which_one() {
     assert_eq!(
         started[..2],
         [format!("Started {first}"), format!("Started {second}")]
+    );
+}
+
+#[tokio::test]
+async fn a_call_heard_late_is_still_told_by_what_was_tapped() {
+    let home = tempfile::TempDir::new().unwrap();
+    let machine = std::sync::Arc::new(DemoMachine::with_company(Beats::default()));
+    let toolbox = Toolbox::on(ade_core::EventBus::new(256), home.path(), machine);
+    let session = SessionId::new();
+    let device = json!({ "device": "ios:harbor-17-pro" });
+    toolbox.call(session, "device_start", device).await;
+    let look = || toolbox.call(session, "get_accessibility_tree", json!({}));
+    look().await;
+    let tap = |id| asked(session, "device_tap", json!({ "ref": "e5" }), Some(id));
+    let before = toolbox.names(&tap("toolu_1"));
+    assert_eq!(before.as_deref(), Some("Sign in"));
+
+    assert!(!toolbox.answer(tap("toolu_1")).await.failed);
+    look().await;
+    assert_eq!(toolbox.names(&tap("toolu_1")), before, "the hook came late");
+    assert_ne!(
+        toolbox.names(&tap("toolu_2")),
+        before,
+        "another screen is open"
     );
 }
