@@ -1,10 +1,12 @@
 mod acting;
 mod acts;
 mod bench;
+mod common;
 mod demo;
 mod handle;
 mod machine;
 mod picture;
+mod registry;
 mod screen;
 mod starting;
 mod sweep;
@@ -29,6 +31,7 @@ pub use machine::{Listed, Machine, ThisMac};
 
 use crate::reply::Reply;
 use bench::Bench;
+use registry::Registry;
 use starting::TOO_MANY;
 
 const CAPTURES: &str = "captures";
@@ -73,7 +76,7 @@ impl Toolbox {
             shared: Arc::new(Shared {
                 bus,
                 captures: home.join(CAPTURES),
-                machine,
+                machine: Registry::over(machine),
                 started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
                 swept: AtomicBool::new(false),

@@ -13,7 +13,7 @@ use crate::gatekeeper::Signal;
 use crate::reply::Reply;
 
 const PATIENCE: Duration = Duration::from_secs(4);
-const HELD: &str = "The person is using this device now. Wait a little, then read the screen \
+pub(super) const HELD: &str = "The person is using this device now. Wait a little, then read the screen \
                     again with get_accessibility_tree before you go on.";
 const CHANGED: &str = "The person used this device after you last read the screen. Read it again \
                        with get_accessibility_tree before you go on.";
