@@ -3,6 +3,7 @@ mod blank;
 mod cards;
 mod clear;
 pub(crate) mod composer;
+mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
 mod drafts;
@@ -20,11 +21,13 @@ mod run;
 mod said;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
+mod stop;
 mod tasks;
 mod thinking;
 pub(crate) mod usage;
 
-use composer_state::{EffortState, GoalState, QueueState, SlashState};
+use composer_state::{EffortState, GoalState, SlashState};
+use queue::QueueState;
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};

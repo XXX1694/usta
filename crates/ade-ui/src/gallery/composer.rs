@@ -327,6 +327,6 @@ pub fn queue(cx: &App) -> AnyElement {
     });
     div()
         .w(width::COMPOSER_ROOMY)
-        .child(queue_list(rows, cx))
+        .child(queue_list(rows, None, cx))
         .into_any_element()
 }

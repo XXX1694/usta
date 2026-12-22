@@ -1,4 +1,5 @@
-use std::time::Duration;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::{Duration, Instant};
 
 use ade_core::{AgentStatus, SessionId};
 use gpui_kit::assets::IconName;
@@ -13,11 +14,20 @@ use super::SessionView;
 use crate::ids;
 use crate::motion;
 use crate::tokens::{Type, space};
-use crate::widgets::row_icon;
+use crate::widgets::{Idle as _, row_icon};
 
 const SETTLE: Duration = Duration::from_secs(3);
 const QUEUED: &str = "Queued, sent when Claude Code finishes";
+const WAITING: &str = "Queued, waiting for you";
+const SEND_NOW: &str = "Send now";
 const REMOVE: &str = "Remove from the queue";
+
+#[derive(Default)]
+pub(super) struct QueueState {
+    pending: HashMap<SessionId, VecDeque<String>>,
+    awaiting: HashMap<SessionId, Instant>,
+    held: HashSet<SessionId>,
+}
 
 impl SessionView {
     pub(super) fn queue_or_submit(
@@ -36,7 +46,11 @@ impl SessionView {
             .session(session)
             .is_some_and(|session| session.agent_status == AgentStatus::Working);
         if now || !working || text.trim().is_empty() {
-            return self.submit(text, cx);
+            let sent = self.submit(text, cx);
+            if sent && !self.queue.pending.contains_key(&session) {
+                self.queue.held.remove(&session);
+            }
+            return sent;
         }
         self.queue
             .pending
@@ -59,6 +73,7 @@ impl SessionView {
         if let Some(pending) = self.queue.pending.get_mut(&session) {
             pending.remove(at);
         }
+        self.drop_emptied();
         cx.notify();
     }
 
@@ -75,25 +90,52 @@ impl SessionView {
             .filter(|session| self.queue_may_send(*session, cx))
             .collect();
         for session in ready {
-            let Some(text) = self
-                .queue
-                .pending
-                .get_mut(&session)
-                .and_then(|pending| pending.pop_front())
-            else {
-                continue;
-            };
-            let sent = self
-                .cockpit
-                .update(cx, |cockpit, cx| cockpit.send_prompt_to(session, &text, cx));
-            if sent {
-                self.queue.awaiting.insert(session, motion::now(cx));
-                self.note_sent(session, &text, cx);
-            } else if let Some(pending) = self.queue.pending.get_mut(&session) {
-                pending.push_front(text);
-            }
+            self.send_next(session, cx);
         }
-        self.queue.pending.retain(|_, pending| !pending.is_empty());
+    }
+
+    pub(super) fn hold_queue(&mut self, session: SessionId) {
+        self.queue.held.insert(session);
+    }
+
+    fn send_queued_now(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if self.send_next(session, cx) {
+            self.queue.held.remove(&session);
+        }
+        cx.notify();
+    }
+
+    fn send_next(&mut self, session: SessionId, cx: &mut Context<Self>) -> bool {
+        let Some(text) = self
+            .queue
+            .pending
+            .get_mut(&session)
+            .and_then(|pending| pending.pop_front())
+        else {
+            return false;
+        };
+        let sent = self
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.send_prompt_to(session, &text, cx));
+        if sent {
+            self.queue.awaiting.insert(session, motion::now(cx));
+            self.note_sent(session, &text, cx);
+            self.drop_emptied();
+        } else if let Some(pending) = self.queue.pending.get_mut(&session) {
+            pending.push_front(text);
+        }
+        sent
+    }
+
+    fn drop_emptied(&mut self) {
+        let QueueState { pending, held, .. } = &mut self.queue;
+        pending.retain(|session, pending| {
+            let kept = !pending.is_empty();
+            if !kept {
+                held.remove(session);
+            }
+            kept
+        });
     }
 
     fn queue_may_send(&mut self, session: SessionId, cx: &Context<Self>) -> bool {
@@ -103,6 +145,9 @@ impl SessionView {
         };
         if status == AgentStatus::Working {
             self.queue.awaiting.remove(&session);
+            return false;
+        }
+        if self.queue.held.contains(&session) {
             return false;
         }
         let now = motion::now(cx);
@@ -133,16 +178,31 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
         .child(remove.ghost().icon(IconName::X).tooltip(REMOVE))
 }
 
-pub fn queue_list(rows: impl IntoIterator<Item = AnyElement>, cx: &App) -> Div {
+pub fn queue_list(
+    rows: impl IntoIterator<Item = AnyElement>,
+    send_now: Option<Button>,
+    cx: &App,
+) -> Div {
     v_flex()
         .w_full()
         .gap(space::S0_5)
         .child(
-            div()
+            h_flex()
+                .w_full()
                 .px(space::S2)
+                .gap(space::S2)
                 .type_caption()
                 .text_color(cx.theme().muted_foreground)
-                .child(QUEUED),
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(if send_now.is_some() { WAITING } else { QUEUED }),
+                )
+                .children(
+                    send_now.map(|button| button.ghost().icon(IconName::ArrowUp).label(SEND_NOW)),
+                ),
         )
         .children(rows)
 }
@@ -164,8 +224,14 @@ pub(super) fn queued_rows(
             .test_support()
             .into_any_element()
     });
+    let send_now = view.queue.held.contains(&session).then(|| {
+        let blocked = view.cockpit.read(cx).send_block_for(session, cx).is_some();
+        Button::new(ids::QUEUE_SEND)
+            .idle(cx, blocked)
+            .on_click(cx.listener(move |view, _, _, cx| view.send_queued_now(session, cx)))
+    });
     Some(
-        queue_list(rows, cx)
+        queue_list(rows, send_now, cx)
             .id(ids::QUEUE)
             .test_support()
             .into_any_element(),

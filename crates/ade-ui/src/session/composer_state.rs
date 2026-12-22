@@ -1,5 +1,4 @@
-use std::collections::{HashMap, VecDeque};
-use std::time::Instant;
+use std::collections::HashMap;
 
 use ade_core::SessionId;
 use gpui_kit::component::slider::SliderState;
@@ -54,10 +53,4 @@ pub struct GoalState {
     pub mode: bool,
     pub active: HashMap<SessionId, Goal>,
     pub clock: Option<Task<()>>,
-}
-
-#[derive(Default)]
-pub struct QueueState {
-    pub pending: HashMap<SessionId, VecDeque<String>>,
-    pub awaiting: HashMap<SessionId, Instant>,
 }

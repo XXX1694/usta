@@ -1,14 +1,19 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use ade_core::{AgentKind, BusEvent, PermissionMode, SessionId, TaskSession, UserReply, time};
+use ade_core::{
+    AgentKind, AgentStatus, BusEvent, PermissionMode, SessionId, TaskSession, UserReply, time,
+};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
 
 use super::{Change, Cockpit};
+use crate::motion;
 
 const SHIFT_TAB: &str = "\u{1b}[Z";
+const ESCAPE: &str = "\u{1b}";
+const STOP_PAUSE: Duration = Duration::from_secs(1);
 const STARTING: Duration = Duration::from_secs(8);
 const WITH_AUTO: [PermissionMode; 4] = [
     PermissionMode::Default,
@@ -55,6 +60,7 @@ struct Started {
 pub(super) struct AgentLinks {
     asks: HashMap<SessionId, ModeAsk>,
     started: HashMap<SessionId, Started>,
+    stopped: HashMap<SessionId, Instant>,
     auto: Option<bool>,
 }
 
@@ -62,6 +68,7 @@ impl AgentLinks {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.asks.remove(&id);
         self.started.remove(&id);
+        self.stopped.remove(&id);
     }
 }
 
@@ -147,6 +154,31 @@ impl Cockpit {
 
     pub fn can_switch_mode(&self, id: SessionId) -> bool {
         !self.has_open_card(id)
+    }
+
+    pub fn can_interrupt(&self, id: SessionId, cx: &App) -> bool {
+        self.state.session(id).is_some_and(|session| {
+            session.agent == AgentKind::Claude && session.agent_status == AgentStatus::Working
+        }) && !self.has_open_card(id)
+            && self.terminals.read(cx).running_agent(id, cx).is_some()
+    }
+
+    pub fn interrupt(&mut self, id: SessionId, cx: &mut Context<Self>) -> bool {
+        if !self.can_interrupt(id, cx) {
+            return false;
+        }
+        let now = motion::now(cx);
+        let just_sent = self
+            .links
+            .stopped
+            .get(&id)
+            .is_some_and(|sent| now.saturating_duration_since(*sent) < STOP_PAUSE);
+        let view = self.terminals.read(cx).running_agent(id, cx);
+        if let (false, Some(view)) = (just_sent, view) {
+            view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+            self.links.stopped.insert(id, now);
+        }
+        true
     }
 
     pub fn switch_mode(&mut self, id: SessionId, mode: PermissionMode, cx: &mut Context<Self>) {
