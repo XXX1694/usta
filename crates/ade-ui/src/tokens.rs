@@ -167,7 +167,6 @@ pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
 pub mod width {
     use gpui_kit::{Pixels, px};
 
-    pub const INDEX: Pixels = px(24.);
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
     pub const LABEL: Pixels = px(96.);
@@ -181,7 +180,6 @@ pub mod width {
     pub const LANE_ACTION: Pixels = px(72.);
     pub const LANE_STATE: Pixels = px(116.);
     pub const CHOICE: Pixels = px(128.);
-    pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
     pub const LANE: Pixels = px(370.);
     pub const SAMPLE: Pixels = px(480.);

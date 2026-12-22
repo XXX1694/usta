@@ -221,11 +221,14 @@ pub const QA_RESULT: &str = "qa-result";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
 pub const PROJECT_TABS: &str = "project-tabs";
+pub const PROJECT_RUN: &str = "project-run";
+pub const PROJECT_NEW_SESSION: &str = "project-new-session";
 pub const PROJECT_SCROLL: &str = "project-scroll";
 pub const PROJECT_PROBLEM: &str = "project-problem";
 pub const WORKTREES: &str = "worktrees";
 pub const WORKTREES_LIMIT: &str = "worktrees-limit";
 pub const WORKTREES_TIDY: &str = "worktrees-tidy";
+pub const WORKTREES_NONE: &str = "worktrees-none";
 pub const WORKTREES_REFRESH: &str = "worktrees-refresh";
 pub const WORKTREES_PROBLEM: &str = "worktrees-problem";
 
@@ -251,9 +254,11 @@ pub const CHECKS_TIME_LIMIT: &str = "checks-time-limit";
 pub const CHECK_NAME: &str = "check-name";
 pub const CHECK_COMMAND: &str = "check-command";
 pub const CHECK_ADD: &str = "check-add";
+pub const CHECK_FORM: &str = "check-form";
 pub const KIT_ADD: &str = "kit-add";
 pub const KIT_NEW: &str = "kit-new";
 pub const KIT_IMPORT: &str = "kit-import";
+pub const KIT_EMPTY: &str = "kit-empty";
 pub const KIT_NAME: &str = "kit-name";
 pub const KIT_DESCRIPTION: &str = "kit-description";
 pub const KIT_BODY: &str = "kit-body";
@@ -314,6 +319,10 @@ pub fn sidebar_waiting(id: SessionId) -> ElementId {
 
 pub fn suggestion_use(field: &'static str) -> ElementId {
     scoped("suggestion-use", field.to_owned())
+}
+
+pub fn check_listed(scope: &'static str, name: &str) -> ElementId {
+    scoped(scope, format!("check {name}"))
 }
 
 pub fn check_row(name: &str) -> ElementId {
