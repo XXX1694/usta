@@ -99,7 +99,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         agents: Agents::with(toolbox),
         player,
         phone,
-        errands: phones::errands_on_a_real_device(),
+        errands: phones::errands_of_the_film(),
         board: run,
         playing: None,
         _heard: [listen(replies, cx), hear(prompts, cx)],

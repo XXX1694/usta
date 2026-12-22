@@ -253,6 +253,7 @@ pub fn quick() -> Patience {
         check: Duration::from_millis(100),
         quiet: Duration::from_millis(300),
         pause: Duration::from_millis(5),
+        still: None,
     }
 }
 

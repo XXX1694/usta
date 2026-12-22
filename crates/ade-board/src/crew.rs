@@ -6,7 +6,8 @@ use std::time::Instant;
 
 use crate::board::{Going, Shared};
 use crate::film::film;
-use crate::lane::{Outcome, Player, Script};
+use crate::lane::{Player, Script};
+use crate::outcome::Outcome;
 use crate::report::keep_still;
 use crate::ring::{Ring, Snap};
 use crate::scenario::Platform;

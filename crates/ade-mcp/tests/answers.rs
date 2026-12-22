@@ -145,3 +145,15 @@ fn a_press_that_worked_stays_a_success_when_the_screen_cannot_be_read() {
     let quick = desk.call("device_tap", json!({ "ref": "e20", "look": false }));
     assert_eq!(quick.text, "Tapped e20.");
 }
+
+#[test]
+fn after_an_unseen_act_a_reference_is_looked_up_where_it_is_now() {
+    let field = |name: &str, reference: &str| node("textbox", name, reference);
+    let before = page(vec![field("Name", "e2"), field("City", "e3")]);
+    let (stage, desk) = staged(vec![before.clone(), before.clone(), before]);
+    desk.call("device_tap", json!({ "ref": "e2", "look": false }));
+    desk.call("device_tap", json!({ "ref": "e3", "look": false }));
+    desk.call("device_key", json!({ "key": "enter", "look": false }));
+    let log = stage.log.lock().unwrap().clone();
+    assert_eq!(log, ["tap e2", "read", "tap e3", "key enter"]);
+}

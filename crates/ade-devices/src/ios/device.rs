@@ -247,6 +247,9 @@ impl Device for IosDevice {
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
+        if key == Key::Back && self.hand().goes_back()? {
+            return Ok(());
+        }
         let words = input::keystroke(key)?;
         if self.hand().presses(key)? {
             return Ok(());

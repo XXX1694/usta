@@ -2,12 +2,14 @@ use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
 use ade_bridge::Asked;
+use ade_devices::live::Calm;
 use ade_devices::{Device, DeviceError, Target};
 use serde_json::Value;
 
 use super::acts::{Deed, Draft};
 use super::bench::Bench;
 use super::handle::{advice, word};
+use super::machine::WEB;
 use super::screen::{Focus, Screen};
 use crate::gatekeeper::Signal;
 use crate::reply::Reply;
@@ -127,6 +129,15 @@ pub(super) fn looks_afterwards(asked: &Asked) -> bool {
     asked.arguments["look"].as_bool() != Some(false)
 }
 
+fn look_where_it_is_now(screen: &Screen) -> Result<(), String> {
+    if screen.platform == WEB || !screen.has_an_old_look() {
+        return Ok(());
+    }
+    let_through(screen, Manners::GoesOnFromTheTree)?;
+    let looked = screen.settled(Calm::when_nothing_was_done());
+    looked.map(drop).map_err(|error| error.to_string())
+}
+
 pub(super) fn act<T>(
     bench: &Bench,
     asked: &Asked,
@@ -135,6 +146,9 @@ pub(super) fn act<T>(
     run: impl FnOnce(&mut dyn Device) -> Result<T, DeviceError>,
 ) -> Result<Used<T>, String> {
     let screen = pick(bench, &asked.arguments)?;
+    if manners == Manners::GoesOnFromTheTree && word(&asked.arguments, "ref").is_some() {
+        look_where_it_is_now(&screen)?;
+    }
     let (done, crashed) = {
         let mut device = admitted(&screen, manners)?;
         let Plan {
@@ -168,8 +182,9 @@ pub(super) fn act<T>(
         let moves = manners != Manners::OnlyLooks;
         if moves {
             screen.move_focus(Focus::Unknown);
-            if looks_afterwards(asked) {
-                screen.eyes.open(&screen.live);
+            screen.eyes.open(&screen.live);
+            if !looks_afterwards(asked) {
+                screen.acted_unseen();
             }
         }
         let done = run(device.as_mut()).map_err(|error| told(error.to_string(), hides.as_deref()));

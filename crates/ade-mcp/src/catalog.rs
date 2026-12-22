@@ -167,7 +167,7 @@ fn listed() -> Vec<Entry> {
         ),
         entry(
             DEVICE_KEY,
-            "Press one key.",
+            "Press one key. On an iPhone or iPad back is a swipe from the left edge.",
             json!({ "key": {
                 "type": "string",
                 "enum": ["enter", "tab", "escape", "backspace", "back", "home"],

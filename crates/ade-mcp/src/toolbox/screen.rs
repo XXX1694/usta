@@ -23,6 +23,7 @@ pub(crate) enum Focus {
 struct Look {
     tree: Option<Arc<Node>>,
     touches: u64,
+    is_old: bool,
     focus: Focus,
     secrets: Vec<String>,
 }
@@ -64,6 +65,7 @@ impl Screen {
         let mut look = self.look();
         look.tree = Some(tree);
         look.touches = touches;
+        look.is_old = false;
         look.focus = Focus::AsSeen;
     }
 
@@ -100,6 +102,14 @@ impl Screen {
 
     pub(crate) fn lent_to_a_run(&self) -> Option<&'static str> {
         *self.lent.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn acted_unseen(&self) {
+        self.look().is_old = true;
+    }
+
+    pub(crate) fn has_an_old_look(&self) -> bool {
+        self.look().is_old
     }
 
     pub(crate) fn was_touched_since_the_look(&self) -> bool {

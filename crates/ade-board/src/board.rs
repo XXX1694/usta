@@ -10,8 +10,9 @@ use chrono::Local;
 use tokio::sync::watch;
 
 use crate::crew::{self, Group, grouped};
-use crate::lane::{Done, Patience};
 use crate::limit::Limit;
+use crate::outcome::Done;
+use crate::patience::Patience;
 use crate::report;
 use crate::room::Room;
 use crate::scenario::Scenario;
