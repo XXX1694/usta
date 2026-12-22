@@ -7,25 +7,34 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use futures_channel::oneshot;
 use gpui_kit::{
-    Action, ActivityGuard, AnyWindowHandle, BackgroundExecutor, ClipboardItem, CursorStyle,
-    ForegroundExecutor, Keymap, Menu, MenuItem, PathPromptOptions, Platform, PlatformDisplay,
-    PlatformInfo, PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem,
-    PlatformWindow, Task, ThermalState, WindowAppearance, WindowParams,
+    Action, ActivationPolicy, ActivityGuard, AnyWindowHandle, BackgroundExecutor, ClipboardItem,
+    CursorStyle, ForegroundExecutor, Keymap, Menu, MenuItem, PathPromptOptions, Platform,
+    PlatformDisplay, PlatformInfo, PlatformKeyboardLayout, PlatformKeyboardMapper,
+    PlatformTextSystem, PlatformWindow, Task, ThermalState, WindowAppearance, WindowParams,
 };
 
 use super::clock::Clock;
 
-const NO_KEYCHAIN: &str = "a scripted run keeps no credentials";
+const NO_KEYCHAIN: &str = "a driven run keeps no credentials";
 
-pub struct Scripted {
+pub struct Unseen {
     real: Rc<dyn Platform>,
     background: BackgroundExecutor,
     foreground: ForegroundExecutor,
     clipboard: RefCell<Option<ClipboardItem>>,
 }
 
-impl Scripted {
-    pub fn over(real: Rc<dyn Platform>) -> (Rc<Self>, Arc<Clock>) {
+impl Unseen {
+    pub fn over(real: Rc<dyn Platform>) -> Rc<Self> {
+        Rc::new(Self {
+            background: real.background_executor(),
+            foreground: real.foreground_executor(),
+            real,
+            clipboard: RefCell::default(),
+        })
+    }
+
+    pub fn by_the_clock(real: Rc<dyn Platform>) -> (Rc<Self>, Arc<Clock>) {
         let clock = Clock::stopped(Arc::clone(real.background_executor().dispatcher()));
         let platform = Self {
             real,
@@ -34,6 +43,14 @@ impl Scripted {
             clipboard: RefCell::default(),
         };
         (Rc::new(platform), clock)
+    }
+}
+
+pub fn unseen(params: WindowParams) -> WindowParams {
+    WindowParams {
+        show: false,
+        focus: false,
+        ..params
     }
 }
 
@@ -51,23 +68,17 @@ macro_rules! forwarded {
     };
 }
 
-impl Platform for Scripted {
+impl Platform for Unseen {
     forwarded! {
         fn platform_info() -> PlatformInfo;
         fn text_system() -> Arc<dyn PlatformTextSystem>;
-        fn run(launched: Box<dyn FnOnce()>);
         fn quit();
         fn restart(program: Option<PathBuf>, arguments: Vec<OsString>);
-        fn activate(ignoring_other_apps: bool);
-        fn hide();
-        fn hide_other_apps();
-        fn unhide_other_apps();
         fn displays() -> Vec<Rc<dyn PlatformDisplay>>;
         fn primary_display() -> Option<Rc<dyn PlatformDisplay>>;
         fn on_displays_changed(callback: Box<dyn FnMut()>);
         fn active_window() -> Option<AnyWindowHandle>;
         fn window_stack() -> Option<Vec<AnyWindowHandle>>;
-        fn open_window(handle: AnyWindowHandle, params: WindowParams) -> Result<Box<dyn PlatformWindow>>;
         fn window_appearance() -> WindowAppearance;
         fn set_window_appearance(appearance: Option<WindowAppearance>);
         fn text_scale_factor() -> f32;
@@ -94,6 +105,29 @@ impl Platform for Scripted {
         fn on_keyboard_layout_change(callback: Box<dyn FnMut()>);
     }
 
+    fn run(&self, launched: Box<dyn FnOnce()>) {
+        self.real.set_activation_policy(ActivationPolicy::Accessory);
+        self.real.run(launched);
+    }
+
+    fn open_window(
+        &self,
+        handle: AnyWindowHandle,
+        params: WindowParams,
+    ) -> Result<Box<dyn PlatformWindow>> {
+        let window = self.real.open_window(handle, unseen(params))?;
+        super::veil();
+        Ok(window)
+    }
+
+    fn activate(&self, _: bool) {}
+
+    fn hide(&self) {}
+
+    fn hide_other_apps(&self) {}
+
+    fn unhide_other_apps(&self) {}
+
     fn background_executor(&self) -> BackgroundExecutor {
         self.background.clone()
     }
@@ -103,7 +137,7 @@ impl Platform for Scripted {
     }
 
     fn open_url(&self, url: &str) {
-        tracing::info!(url, "a scripted run opens no pages");
+        tracing::info!(url, "a driven run opens no pages");
     }
 
     fn on_open_urls(&self, _: Box<dyn FnMut(Vec<String>)>) {}
@@ -174,4 +208,38 @@ impl Platform for Scripted {
 
 fn refused() -> Result<()> {
     bail!(NO_KEYCHAIN)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{Bounds, WindowKind, point, px, size};
+
+    use super::*;
+
+    #[test]
+    fn a_driven_window_asks_not_to_be_shown() {
+        for kind in [WindowKind::Normal, WindowKind::PopUp, WindowKind::Floating] {
+            let asked = unseen(WindowParams {
+                bounds: Bounds::new(point(px(0.), px(0.)), size(px(1440.), px(900.))),
+                titlebar: None,
+                kind,
+                is_movable: true,
+                app_owns_titlebar_drag: false,
+                is_resizable: true,
+                is_minimizable: true,
+                focus: true,
+                show: true,
+                icon: None,
+                display_id: None,
+                app_id: None,
+                window_min_size: None,
+                #[cfg(target_os = "macos")]
+                tabbing_identifier: None,
+                #[cfg(target_os = "macos")]
+                use_display_p3: false,
+            });
+            assert!(!asked.show && !asked.focus);
+            assert_eq!(asked.bounds.size.width, px(1440.));
+        }
+    }
 }

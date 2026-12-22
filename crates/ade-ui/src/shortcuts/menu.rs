@@ -7,6 +7,7 @@ use super::{
     GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowChanges, ShowPreview,
     StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
+use crate::offscreen;
 use crate::quit;
 use crate::shell::Shell;
 
@@ -39,7 +40,11 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         let cockpit = shell.read(cx).cockpit().clone();
         quit::request(&cockpit, window, cx);
     });
-    anywhere::<Minimize>(shell, handle, cx, |_, window, _| window.minimize_window());
+    anywhere::<Minimize>(shell, handle, cx, |_, window, _| {
+        if !offscreen::is_driven() {
+            window.minimize_window();
+        }
+    });
     anywhere::<Zoom>(shell, handle, cx, |_, window, _| window.zoom_window());
 }
 

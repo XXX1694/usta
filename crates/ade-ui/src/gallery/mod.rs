@@ -278,7 +278,7 @@ pub fn open(smoking: bool, cx: &mut App) {
         if smoking {
             smoke::arm(window, cx);
         }
-        offscreen::keep_the_pointer_out(window, cx);
+        offscreen::put_the_pointer_aside(window, cx);
         cx.new(|_| Gallery {
             scroll: ScrollHandle::new(),
         })

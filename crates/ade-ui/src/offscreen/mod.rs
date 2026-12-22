@@ -60,21 +60,28 @@ pub fn application() -> Result<(Application, Option<Script>)> {
 
 #[cfg(all(feature = "driver", debug_assertions))]
 pub fn application() -> Result<(Application, Option<Script>)> {
-    let Some(from) = std::env::var(SCRIPT).ok().filter(|from| !from.is_empty()) else {
+    if !is_driven() {
         return Ok((gpui_kit::application(), None));
-    };
+    }
     let real = gpui_kit::platform::current_platform(false);
+    let Some(from) = std::env::var(SCRIPT).ok().filter(|from| !from.is_empty()) else {
+        let platform = platform::Unseen::over(real);
+        return Ok((Application::with_platform(platform), None));
+    };
     let patience = real.background_executor();
-    let (platform, clock) = platform::Scripted::over(real);
+    let (platform, clock) = platform::Unseen::by_the_clock(real);
     let script = Script::read(&from, clock, patience)?;
     Ok((Application::with_platform(platform), Some(script)))
 }
 
-pub fn keep_the_pointer_out(window: &mut Window, cx: &mut App) {
-    if !ABLE || std::env::var_os(ASKED).is_none_or(|asked| asked.is_empty()) {
+pub fn is_driven() -> bool {
+    ABLE && std::env::var_os(ASKED).is_some_and(|asked| !asked.is_empty())
+}
+
+pub fn put_the_pointer_aside(window: &mut Window, cx: &mut App) {
+    if !is_driven() {
         return;
     }
-    ignore_the_mouse();
     window.defer(cx, |window, cx| {
         let aside = gpui_kit::MouseMoveEvent {
             position: gpui_kit::point(gpui_kit::px(1.), gpui_kit::px(1.)),
@@ -84,19 +91,20 @@ pub fn keep_the_pointer_out(window: &mut Window, cx: &mut App) {
     });
 }
 
-#[cfg(all(feature = "driver", target_os = "macos"))]
-fn ignore_the_mouse() {
+#[cfg(all(feature = "driver", debug_assertions, target_os = "macos"))]
+fn veil() {
     let Some(main_thread) = objc2::MainThreadMarker::new() else {
         return;
     };
     let app = objc2_app_kit::NSApplication::sharedApplication(main_thread);
     for window in app.windows() {
         window.setIgnoresMouseEvents(true);
+        window.setAlphaValue(0.0);
     }
 }
 
-#[cfg(not(all(feature = "driver", target_os = "macos")))]
-fn ignore_the_mouse() {}
+#[cfg(all(feature = "driver", debug_assertions, not(target_os = "macos")))]
+fn veil() {}
 
 #[cfg(test)]
 mod tests {
@@ -117,5 +125,37 @@ mod tests {
         assert!(allowed(Some(socket), Some(script), true).is_ok());
         assert!(allowed(None, Some(script), true).is_err());
         assert!(allowed(None, Some(script), false).is_err());
+    }
+
+    #[test]
+    fn every_window_comes_through_this_door() {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut folders = vec![source.clone()];
+        let mut files = Vec::new();
+        while let Some(folder) = folders.pop() {
+            let entries = std::fs::read_dir(&folder).into_iter().flatten().flatten();
+            for path in entries.map(|entry| entry.path()) {
+                if path.is_dir() {
+                    folders.push(path);
+                } else {
+                    files.push(path);
+                }
+            }
+        }
+        assert!(files.len() > 100);
+        let doors = [
+            "gpui_kit::application()",
+            "current_platform(",
+            "with_platform(",
+            ".activate_window()",
+            ".toggle_fullscreen()",
+        ];
+        let away = source.join("offscreen");
+        for file in files.iter().filter(|file| !file.starts_with(&away)) {
+            let text = std::fs::read_to_string(file).unwrap_or_default();
+            for door in doors {
+                assert!(!text.contains(door), "{} uses {door}", file.display());
+            }
+        }
     }
 }
