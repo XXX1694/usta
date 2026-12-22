@@ -3,7 +3,6 @@
 mod support;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -42,15 +41,17 @@ turn=$(grep -c reader "$here/calls")
         fs::write(folder.path().join("dump"), DUMP).unwrap();
         fs::write(folder.path().join("page"), format!("page 12 {PAGE}\n")).unwrap();
         fs::write(&adb, script).unwrap();
-        fs::set_permissions(&adb, fs::Permissions::from_mode(0o755)).unwrap();
         Self { folder, adb }
     }
 
     fn device(&self) -> AndroidDevice {
-        Sdk::with(Program::at(&self.adb), None)
-            .reading_fast()
-            .attach("emulator-5554")
-            .unwrap()
+        Sdk::with(
+            Program::at("/bin/sh").with(&[&self.adb.to_string_lossy()]),
+            None,
+        )
+        .reading_fast()
+        .attach("emulator-5554")
+        .unwrap()
     }
 
     fn calls(&self) -> Vec<String> {
@@ -212,4 +213,60 @@ fn the_shipped_reader_is_built_from_the_source_beside_it() {
         let name = source.unwrap().file_name();
         assert!(listed.contains(&*name.to_string_lossy()), "{name:?}");
     }
+}
+
+fn swipes(answer: &str) -> (Emulator, Result<(), String>) {
+    let answers = format!(
+        r#"echo ready; while read -r line; do echo "$line" >> "$here/calls"; {answer}; done"#
+    );
+    let emulator = Emulator::whose_reader(&answers);
+    let swiped = emulator.device().swipe((540, 1800), (540, 600));
+    (emulator, swiped.map_err(|error| error.to_string()))
+}
+
+const SWIPE: &str = "swipe 540 1800 540 600 300";
+
+#[test]
+fn a_swipe_is_drawn_by_a_finger_that_sends_every_move() {
+    let (emulator, swiped) = swipes("echo swiped");
+    assert_eq!(swiped, Ok(()));
+    assert_eq!(emulator.calls(), ["reader", SWIPE]);
+}
+
+#[test]
+fn an_emulator_too_slow_for_a_swipe_says_so_and_is_not_swiped_another_way() {
+    let (emulator, swiped) = swipes("echo slow 4200");
+    let why = swiped.unwrap_err();
+    assert!(why.contains("needed 4.2 s to notice a finger"), "{why}");
+    assert!(why.contains("Nothing was swiped"), "{why}");
+    assert_eq!(emulator.calls(), ["reader", SWIPE]);
+}
+
+#[test]
+fn a_swipe_that_got_lost_halfway_is_not_repeated_in_silence() {
+    let (emulator, swiped) = swipes("exit 1");
+    let why = swiped.unwrap_err();
+    assert!(why.contains("may have arrived only in part"), "{why}");
+    assert_eq!(emulator.calls(), ["reader", SWIPE]);
+}
+
+#[test]
+fn a_screen_that_another_program_reads_is_swiped_all_the_same() {
+    let taken = r#"echo "lost Proxy@1already registered!"
+while read -r line; do echo "$line" >> "$here/calls"; echo swiped; done"#;
+    let emulator = Emulator::whose_reader(taken);
+    emulator.device().swipe((540, 1800), (540, 600)).unwrap();
+    assert_eq!(emulator.calls(), ["reader", SWIPE]);
+}
+
+#[test]
+fn an_android_that_lends_no_finger_is_swiped_the_old_way() {
+    let stage = support::Stage::open();
+    let adb = stage.fake("adb").build();
+    let mut device = Sdk::with(adb.program(), None)
+        .attach("emulator-5554")
+        .unwrap();
+    device.swipe((540, 1800), (540, 600)).unwrap();
+    let old = "-s emulator-5554 shell input swipe 540 1800 540 600 300";
+    assert_eq!(adb.calls(), [old]);
 }

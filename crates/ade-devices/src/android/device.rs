@@ -21,7 +21,7 @@ const PRESSED: Duration = Duration::from_millis(12);
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_WIDTH_AT: usize = 16;
 const PNG_HEIGHT_AT: usize = 20;
-const SWIPE_MILLISECONDS: &str = "300";
+const SWIPE_MILLISECONDS: u32 = 300;
 
 pub struct AndroidDevice {
     link: Link,
@@ -202,10 +202,13 @@ impl Device for AndroidDevice {
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
-        let ends = [from.0, from.1, to.0, to.1].map(|number| number.to_string());
-        let [x1, y1, x2, y2] = &ends;
-        self.link
-            .input(&["swipe", x1, y1, x2, y2, SWIPE_MILLISECONDS])
+        let ends = [from.0, from.1, to.0, to.1];
+        if self.reader.swipes(&self.link, ends, SWIPE_MILLISECONDS)? {
+            return Ok(());
+        }
+        let [x1, y1, x2, y2] = ends.map(|number| number.to_string());
+        let takes = SWIPE_MILLISECONDS.to_string();
+        self.link.input(&["swipe", &x1, &y1, &x2, &y2, &takes])
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {

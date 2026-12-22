@@ -5,6 +5,10 @@ use super::link::Link;
 use crate::error::DeviceError;
 use crate::kept::Kept;
 
+const SWIPES_WITHIN: Duration = Duration::from_secs(12);
+const LOST_ON_THE_WAY: &str = "The swipe may have arrived only in part, the emulator stopped \
+                               answering. Read the screen again before you go on.";
+const NOT_BEGUN: &str = "The emulator does not answer, nothing was swiped. Try again in a moment.";
 const DEX: &[u8] = include_bytes!("../../android-reader/reader.dex");
 const MAIN: &str = "dev.usta.reader.Reader";
 const STARTS_WITHIN: Duration = Duration::from_secs(6);
@@ -28,6 +32,8 @@ enum Way {
 
 enum Said {
     Page(String),
+    Swiped,
+    Slow(Duration),
     Lost(String),
     Unfit(String),
 }
@@ -42,10 +48,20 @@ fn is_silent(page: &str) -> bool {
     !WORDS.iter().any(|words| page.contains(words))
 }
 
+fn too_slow(needed: Duration) -> String {
+    format!(
+        "The emulator is too slow for a swipe now: it needed {:.1} s to notice a finger, and the \
+         swipe would have arrived as a tap. Nothing was swiped. Try again in a moment.",
+        needed.as_secs_f32()
+    )
+}
+
 fn heard(line: &str) -> Said {
     let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
     match (kind, rest.split_once(' ')) {
         ("page", Some((_, page))) => Said::Page(page.to_owned()),
+        ("swiped", _) => Said::Swiped,
+        ("slow", _) => Said::Slow(Duration::from_millis(rest.parse().unwrap_or_default())),
         ("unfit", _) => Said::Unfit(rest.to_owned()),
         ("lost", _) => Said::Lost(rest.to_owned()),
         _ => Said::Lost("it answered in other words".to_owned()),
@@ -109,7 +125,59 @@ impl Reader {
                     self.loses(link, &why);
                     return Ok(None);
                 }
+                Said::Swiped | Said::Slow(_) => {
+                    self.loses(link, "it answered another question");
+                    return Ok(None);
+                }
             }
+        }
+    }
+
+    pub(super) fn swipes(
+        &mut self,
+        link: &Link,
+        ends: [i32; 4],
+        takes: u32,
+    ) -> Result<bool, DeviceError> {
+        let kept = match &mut self.way {
+            Way::Fast(kept) => kept.take(),
+            Way::Slow => return Ok(false),
+        };
+        let mut reader = match kept.map_or_else(|| started(link), |reader| Ok((reader, None))) {
+            Ok((_, Some(trouble))) if matches!(heard(&trouble), Said::Unfit(_)) => {
+                self.gives_up(link, &trouble);
+                return Ok(false);
+            }
+            Ok((reader, _)) => reader,
+            Err(error) => {
+                self.loses(link, &error.to_string());
+                return match self.way {
+                    Way::Slow => Ok(false),
+                    Way::Fast(_) => Err(DeviceError::Refused(NOT_BEGUN.to_owned())),
+                };
+            }
+        };
+        let [x1, y1, x2, y2] = ends;
+        let asked = format!("swipe {x1} {y1} {x2} {y2} {takes}\n");
+        let answered = reader
+            .tell(asked.as_bytes())
+            .and_then(|()| reader.answer(SWIPES_WITHIN));
+        let said = answered.map_or_else(|error| Said::Lost(error.to_string()), |line| heard(&line));
+        if !matches!(said, Said::Lost(_)) {
+            self.way = Way::Fast(Some(reader));
+        }
+        match said {
+            Said::Swiped => Ok(true),
+            Said::Unfit(why) => {
+                self.gives_up(link, &why);
+                Ok(false)
+            }
+            Said::Slow(needed) => Err(DeviceError::Refused(too_slow(needed))),
+            Said::Lost(why) => {
+                tracing::debug!(why, "a swipe got lost");
+                Err(DeviceError::Refused(LOST_ON_THE_WAY.to_owned()))
+            }
+            Said::Page(_) => Err(DeviceError::Refused(LOST_ON_THE_WAY.to_owned())),
         }
     }
 
