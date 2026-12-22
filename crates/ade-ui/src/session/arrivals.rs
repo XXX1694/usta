@@ -3,10 +3,11 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentStatus, EventId, TimelineItem};
+use ade_core::{AgentStatus, EventId, TimelineItem, time};
+use chrono::{DateTime, Utc};
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Pixels, Window, canvas, div};
+use gpui_kit::{AnyElement, App, Context, Div, Pixels, Window, canvas, div};
 
 use super::SessionView;
 use super::items::{Place, Shape};
@@ -29,12 +30,32 @@ pub(super) struct Arrivals {
     tall: Rc<RefCell<HashMap<EventId, Pixels>>>,
     closed: HashMap<EventId, (Instant, Pixels)>,
     silent: HashSet<EventId>,
+    told: HashSet<EventId>,
     at_work: bool,
     rested: Option<Instant>,
 }
 
 pub(super) fn in_its_turn(status: AgentStatus) -> bool {
     matches!(status, AgentStatus::Working | AgentStatus::NeedsYou)
+}
+
+fn runs_alone(item: &TimelineItem) -> Option<DateTime<Utc>> {
+    let TimelineItem::Row(row) = item else {
+        return None;
+    };
+    let running = row.events().iter().find(|event| event.is_running());
+    running
+        .filter(|_| !row.is_merged())
+        .map(|event| event.started_at)
+}
+
+fn is_brief(begun: DateTime<Utc>, status: AgentStatus) -> bool {
+    let runs = (time::now() - begun).to_std().unwrap_or_default();
+    match status {
+        AgentStatus::NeedsYou => false,
+        AgentStatus::Working => runs < timing::LONG_STEP,
+        _ => true,
+    }
 }
 
 fn late(share: f32) -> f32 {
@@ -106,16 +127,27 @@ impl SessionView {
         progress(true, self.arrivals.rested, timing::TURN, window, cx)
     }
 
-    pub(super) fn is_silent(&mut self, item: &TimelineItem, cx: &App) -> bool {
+    pub(super) fn is_silent(&mut self, item: &TimelineItem, cx: &Context<Self>) -> bool {
         let key = item.key();
-        let runs = matches!(item, TimelineItem::Row(row)
-            if !row.is_merged() && row.events().iter().any(|event| event.is_running()));
-        if runs {
+        let status = self.shown_status(cx);
+        let begun = runs_alone(item);
+        let was_told = self.arrivals.told.contains(&key);
+        if begun.is_some_and(|begun| !was_told && is_brief(begun, status)) {
             self.arrivals.silent.insert(key);
-        } else if self.arrivals.silent.remove(&key) {
+            if status == AgentStatus::Working {
+                self.keep_the_clock(cx);
+            }
+            return true;
+        }
+        if begun.is_some() {
+            self.arrivals.told.insert(key);
+        } else {
+            self.arrivals.told.remove(&key);
+        }
+        if self.arrivals.silent.remove(&key) {
             self.arrivals.fresh.insert(key, motion::now(cx));
         }
-        runs
+        false
     }
 
     pub(super) fn close_slip(&mut self, card: EventId, cx: &App) {

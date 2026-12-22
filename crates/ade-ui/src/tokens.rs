@@ -188,6 +188,7 @@ pub mod motion {
     pub const VERB: Duration = Duration::from_millis(3_200);
     pub const FRESH: Duration = Duration::from_millis(600);
     pub const SECOND: Duration = Duration::from_secs(1);
+    pub const LONG_STEP: Duration = Duration::from_secs(5);
     pub const AGES: Duration = Duration::from_secs(20);
 }
 

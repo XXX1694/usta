@@ -134,3 +134,25 @@ fn nothing_ticks_while_a_card_waits_and_nobody_works(cx: &mut TestAppContext) {
     let mut desk = desk(AgentStatus::NeedsYou, |_| Vec::new(), cx);
     assert!(!desk.draws_after(Duration::from_secs(5)));
 }
+
+#[gpui_kit::test]
+fn a_step_that_has_just_begun_has_no_row_yet(cx: &mut TestAppContext) {
+    let (mut desk, step) = stepping(AgentStatus::Working, 0, cx);
+    assert!(!desk.shows(step));
+}
+
+#[gpui_kit::test]
+fn a_step_that_takes_long_can_be_opened_while_it_runs(cx: &mut TestAppContext) {
+    let (mut desk, step) = stepping(AgentStatus::Working, 30, cx);
+    assert!(desk.shows(step));
+}
+
+#[gpui_kit::test]
+fn a_running_step_is_shown_while_a_card_waits_and_stays(cx: &mut TestAppContext) {
+    let (mut desk, step) = stepping(AgentStatus::Working, 0, cx);
+    assert!(!desk.shows(step));
+    desk.turns(AgentStatus::NeedsYou);
+    assert!(desk.shows(step));
+    desk.turns(AgentStatus::Working);
+    assert!(desk.shows(step), "a row once seen does not go");
+}
