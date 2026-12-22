@@ -3,24 +3,28 @@ use serde_json::Value;
 use crate::error::DeviceError;
 use crate::tree::Bounds;
 
+use super::eyes::Spot;
 use super::ui::{IDENTIFIER, NAMES, VALUES, bounds_of, first_said, is_group, said};
 
 const MOST: usize = 40;
-pub(super) const QUESTION: &str = "describe-ui";
 
 struct Hollow<'a> {
     element: &'a mut Value,
     identifier: String,
-    at: (i32, i32),
+    at: Spot,
 }
 
-pub(super) fn look_into(page: &mut Value, ask: impl Fn(&str) -> Result<String, DeviceError>) {
+pub(super) fn look_into(
+    page: &mut Value,
+    ask: impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
+) {
     let hollow = hollow_elements(page);
     if hollow.is_empty() {
         return;
     }
-    match ask(&questions(&hollow)) {
-        Ok(answers) => fill(hollow, &answers),
+    let spots: Vec<Spot> = hollow.iter().map(|asked| asked.at).collect();
+    match ask(&spots) {
+        Ok(answers) => fill(hollow, answers),
         Err(error) => tracing::debug!(%error, "axe could not look into the empty elements"),
     }
 }
@@ -40,23 +44,8 @@ fn hollow_elements(page: &mut Value) -> Vec<Hollow<'_>> {
     found
 }
 
-fn questions(hollow: &[Hollow<'_>]) -> String {
-    hollow
-        .iter()
-        .map(|asked| format!("{QUESTION} --point {},{}\n", asked.at.0, asked.at.1))
-        .collect()
-}
-
-pub(super) fn answers_in(answers: &str) -> impl Iterator<Item = Value> {
-    answers
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|answer| answer["command"] == QUESTION)
-        .map(|mut answer| answer["data"]["result"].take())
-}
-
-fn fill(hollow: Vec<Hollow<'_>>, answers: &str) {
-    for (asked, told) in hollow.into_iter().zip(answers_in(answers)) {
+fn fill(hollow: Vec<Hollow<'_>>, answers: Vec<Value>) {
+    for (asked, told) in hollow.into_iter().zip(answers) {
         let same = told
             .as_object()
             .and_then(|told| said(told, IDENTIFIER))
