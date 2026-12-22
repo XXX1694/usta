@@ -14,6 +14,7 @@ struct Kind {
 struct Seen {
     kind: Kind,
     own: u64,
+    speaks: bool,
     around: u64,
     beside: Rc<[u64]>,
     reference: String,
@@ -51,6 +52,7 @@ fn walk(node: &Node, parent: u64, beside: &Rc<[u64]>, seen: &mut Vec<Seen>) {
             id: node.id.clone(),
         },
         own,
+        speaks: says_something(node),
         around: own.rotate_left(1) ^ parent,
         beside: Rc::clone(beside),
         reference: node.reference.clone(),
@@ -105,6 +107,10 @@ fn kept(before: &[Seen], now: &[Seen]) -> Vec<Option<String>> {
         let alike = places.iter().copied();
         alike.filter(|at| all[*at].around == wanted).collect()
     };
+    let saying = |all: &[Seen], places: &[usize], wanted: u64| -> Vec<usize> {
+        let alike = places.iter().copied();
+        alike.filter(|at| all[*at].own == wanted).collect()
+    };
     for (kind, places) in &new {
         let Some(known) = old.get(kind) else { continue };
         if let ([one], [other]) = (known.as_slice(), places.as_slice()) {
@@ -114,6 +120,14 @@ fn kept(before: &[Seen], now: &[Seen]) -> Vec<Option<String>> {
             continue;
         }
         for at in places {
+            let words = now[*at].own;
+            let (then, today) = (saying(before, known, words), saying(now, places, words));
+            if now[*at].speaks
+                && let ([one], [_]) = (then.as_slice(), today.as_slice())
+            {
+                kept[*at] = Some(before[*one].reference.clone());
+                continue;
+            }
             let here = now[*at].around;
             let (then, today) = (around(before, known, here), around(now, places, here));
             if then.len() == today.len()
@@ -221,6 +235,23 @@ mod tests {
         );
         let fresh = reference(&second, "Remove", 0);
         assert!(first.iter().all(|(_, known)| known != fresh), "{second:?}");
+    }
+
+    #[test]
+    fn a_row_without_a_name_is_known_by_its_words_when_the_page_around_it_loads() {
+        let row = |words: &'static [&'static str]| ("button", words);
+        let (net, apps) = (row(&["Network", "Wi-Fi"]), row(&["Apps", "Recent"]));
+        let mut steady = Steady::default();
+        let first = steady.named(numbered(&[net, apps, row(&["Storage"])]));
+        let second = steady.named(numbered(&[net, apps, row(&["Storage", "85% used"])]));
+        let references = |page: &Node| -> Vec<String> {
+            page.children
+                .iter()
+                .map(|row| row.reference.clone())
+                .collect()
+        };
+        assert_eq!(references(&second)[..2], references(&first)[..2]);
+        assert_ne!(references(&second)[2], references(&first)[2]);
     }
 
     #[test]

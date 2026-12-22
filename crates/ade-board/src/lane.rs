@@ -386,9 +386,20 @@ impl<'a> Player<'a> {
     }
 
     fn found(&mut self, aim: &Aim, purpose: Purpose) -> Result<Found, String> {
-        self.until(self.script.patience.find, |page| {
-            aim.find_to(purpose, page).ok_or_else(|| aim.missed(page))
-        })
+        let find = |page: &Node| aim.find_to(purpose, page).ok_or_else(|| aim.missed(page));
+        let at_once = match &self.page {
+            Some(page) => find(page).ok(),
+            None => None,
+        };
+        if let Some(found) = at_once {
+            return Ok(found);
+        }
+        let came = self.until(self.script.patience.find, find)?;
+        if purpose == Purpose::Look {
+            return Ok(came);
+        }
+        self.settle()?;
+        self.until(self.script.patience.find, find)
     }
 
     fn check(
