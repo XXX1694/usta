@@ -1,14 +1,19 @@
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::AgentStatus;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, Entity, Global, Window};
+use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
 
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask};
+use crate::storage::Stored;
 
 const TITLE: &str = "Quit Usta?";
 const QUIT: &str = "Quit Usta";
+const LONGEST_SAVE: Duration = Duration::from_secs(3);
+const TRY_AGAIN: Duration = Duration::from_millis(100);
 
 pub fn warning(working: usize, running: usize, queued: usize) -> Option<String> {
     let stopped = match running {
@@ -45,6 +50,47 @@ pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
     warning(working, terminals.running(cx), view.queued_messages())
 }
 
+struct Saving(Arc<Stored>);
+
+impl Global for Saving {}
+
+pub fn save_first(stored: Arc<Stored>, cx: &mut App) {
+    cx.set_global(Saving(stored));
+}
+
+pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
+    let executor = cx.background_executor().clone();
+    let limit = executor.timer(LONGEST_SAVE);
+    cx.background_spawn(async move {
+        let written = async {
+            while !stored.recorder.flush().await {
+                executor.timer(TRY_AGAIN).await;
+            }
+        };
+        tokio::select! {
+            biased;
+            () = written => true,
+            () = limit => false,
+        }
+    })
+}
+
+fn leave(cx: &mut App) -> bool {
+    let Some(stored) = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0)) else {
+        cx.quit();
+        return true;
+    };
+    let saved = saved(stored, cx);
+    cx.spawn(async move |cx| {
+        if !saved.await {
+            tracing::error!("Usta quits before everything was stored");
+        }
+        cx.update(|cx| cx.quit());
+    })
+    .detach();
+    false
+}
+
 #[derive(Default)]
 struct Asked(Weak<()>);
 
@@ -57,8 +103,7 @@ fn is_asking(window: &mut Window, cx: &mut App) -> bool {
 
 pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
     let Some(note) = blocker(cockpit, cx) else {
-        cx.quit();
-        return true;
+        return leave(cx);
     };
     if is_asking(window, cx) {
         return false;
@@ -73,7 +118,7 @@ pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> 
     };
     ask(question, window, cx, move |_, cx| {
         let _open = &asking;
-        cx.quit();
+        leave(cx);
     });
     false
 }

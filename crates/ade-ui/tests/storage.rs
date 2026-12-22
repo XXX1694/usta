@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
@@ -205,6 +206,6 @@ async fn a_quit_stores_what_is_left_and_closes_open_requests() {
     let session = TaskSession::new("s", "", "/work");
     bus.publish_session(session.clone());
     bus.publish_trace(open_request(session.id));
-    assert!(storage::put_away(stored).await);
+    assert!(storage::put_away(Arc::new(stored)).await);
     assert!(is_closed(&Store::open(&path).unwrap(), session.id));
 }

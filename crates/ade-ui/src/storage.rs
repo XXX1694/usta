@@ -51,7 +51,7 @@ pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Resul
     })
 }
 
-pub async fn put_away(stored: Stored) -> bool {
+pub async fn put_away(stored: Arc<Stored>) -> bool {
     let saved = stored.recorder.flush().await;
     close_requests(&stored.store) && saved
 }

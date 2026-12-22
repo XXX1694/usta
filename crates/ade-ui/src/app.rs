@@ -23,8 +23,8 @@ use crate::terminals::ToolServer;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::{
-    assets, gallery, layout_memory, prefs, projects, shortcuts, smoke, storage, terminal, theme,
-    tools,
+    assets, gallery, layout_memory, prefs, projects, quit, shortcuts, smoke, storage, terminal,
+    theme, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -172,6 +172,8 @@ fn connect(
         Some(Ok(stored)) => {
             let store = Arc::clone(&stored.store);
             cockpit.update(cx, |cockpit, cx| cockpit.use_store(store, cx));
+            let stored = Arc::new(stored);
+            quit::save_first(Arc::clone(&stored), cx);
             kept = Some(stored);
         }
         Some(Err(problem)) => {

@@ -1,0 +1,111 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::Cell;
+use std::path::Path;
+use std::process::Command;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{EventBus, Stage, TaskSession, TraceEvent, TraceKind};
+use ade_ui::quit;
+use ade_ui::storage::{self, Stored};
+use gpui_kit::TestAppContext;
+use tokio::runtime::{Builder, Runtime};
+
+struct Scene {
+    runtime: Runtime,
+    stored: Arc<Stored>,
+    _bus: EventBus,
+    said: TraceEvent,
+    folder: tempfile::TempDir,
+}
+
+fn in_the_file(folder: &Path, statement: &str) {
+    let done = Command::new("/usr/bin/sqlite3")
+        .arg(folder.join("usta.db"))
+        .arg(statement)
+        .status()
+        .unwrap();
+    assert!(done.success());
+}
+
+fn with_a_store_that_refuses() -> Scene {
+    let folder = tempfile::tempdir().unwrap();
+    let runtime = Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let bus = EventBus::new(64);
+    let path = folder.path().join("usta.db");
+    let started = storage::start(runtime.handle(), bus.clone(), path);
+    let stored = Arc::new(runtime.block_on(started).unwrap().unwrap());
+    in_the_file(folder.path(), "ALTER TABLE trace_events RENAME TO away");
+    let session = TaskSession::new("s", "", "/work");
+    let said = TraceEvent::new(
+        session.id,
+        Stage::Direct,
+        "claude",
+        TraceKind::Message,
+        "Hi",
+    );
+    let said = said.finished();
+    bus.publish_trace(said.clone());
+    Scene {
+        runtime,
+        stored,
+        _bus: bus,
+        said,
+        folder,
+    }
+}
+
+fn leave(stage: &Scene, cx: &mut TestAppContext) -> Rc<Cell<Option<bool>>> {
+    cx.executor().allow_parking();
+    let saved = cx.update(|cx| quit::saved(Arc::clone(&stage.stored), cx));
+    let told = Rc::new(Cell::new(None));
+    let tell = Rc::clone(&told);
+    cx.spawn(async move |_| tell.set(Some(saved.await)))
+        .detach();
+    told
+}
+
+fn wait(cx: &mut TestAppContext, steps: usize, told: &Cell<Option<bool>>) {
+    for _ in 0..steps {
+        cx.run_until_parked();
+        if told.get().is_some() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(40));
+        cx.executor().advance_clock(Duration::from_millis(100));
+    }
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn leaving_waits_until_a_store_in_trouble_has_taken_everything(cx: &mut TestAppContext) {
+    let stage = with_a_store_that_refuses();
+    let told = leave(&stage, cx);
+    wait(cx, 5, &told);
+    assert_eq!(told.get(), None);
+
+    in_the_file(
+        stage.folder.path(),
+        "ALTER TABLE away RENAME TO trace_events",
+    );
+    wait(cx, 20, &told);
+    assert_eq!(told.get(), Some(true));
+    let kept = stage.stored.store.trace_events(stage.said.session_id);
+    assert_eq!(kept.unwrap(), std::slice::from_ref(&stage.said));
+    stage.runtime.shutdown_background();
+}
+
+#[gpui_kit::test]
+fn leaving_does_not_wait_for_ever(cx: &mut TestAppContext) {
+    let stage = with_a_store_that_refuses();
+    let told = leave(&stage, cx);
+    wait(cx, 60, &told);
+    assert_eq!(told.get(), Some(false));
+    stage.runtime.shutdown_background();
+}
