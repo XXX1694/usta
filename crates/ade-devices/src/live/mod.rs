@@ -1,5 +1,6 @@
 mod bell;
 mod clock;
+mod doing;
 mod feed;
 mod hand;
 mod hold;
@@ -8,6 +9,7 @@ mod memory;
 mod picture;
 mod place;
 mod polled;
+mod quiet;
 mod shape;
 mod small;
 mod view;
@@ -20,6 +22,7 @@ use tokio::sync::watch;
 
 pub use bell::Bell;
 pub use clock::Clock;
+pub use doing::Handed;
 pub use feed::Feed;
 pub use hand::{Act, Button, Hand, Phase, Roll, Side, Touch, Wheel};
 pub use hold::{AFTER_A_TOUCH, AFTER_TAKING_OVER, Hold, Holding};
@@ -30,6 +33,7 @@ pub use picture::Surface;
 pub use picture::{Picture, Pixels, Turn};
 pub use place::{Area, Place};
 pub use polled::polled;
+pub use quiet::{Attention, Calm, Rest};
 pub use shape::{Bezel, Edge, Front, Shape, SideButton};
 
 use crate::error::DeviceError;

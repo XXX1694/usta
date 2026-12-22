@@ -1,0 +1,182 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ade_devices::DeviceError;
+use ade_devices::live::{
+    Act, Calm, Feed, Grip, Handed, Live, Memory, Phase, Picture, Place, Rest, Source, Touch,
+};
+
+const SIDE: usize = 192;
+
+struct Glass {
+    live: Live,
+    feed: Feed,
+    heard: Arc<Mutex<Vec<Act>>>,
+}
+
+fn glass(refuses: Option<Phase>) -> Glass {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let noting = Arc::clone(&heard);
+    let grip = Grip {
+        fingers: 1,
+        types: true,
+        ..Grip::default()
+    };
+    let (live, feed) = Live::open("", Source::best("fake", grip), move |act, _| {
+        let refused = matches!(&act, Act::Touch(touch) if Some(touch.phase) == refuses);
+        noting.lock().unwrap().push(act);
+        if refused {
+            return Err(DeviceError::Refused("not now".to_owned()));
+        }
+        Ok(())
+    });
+    Glass { live, feed, heard }
+}
+
+fn show(feed: &Feed, dots: impl Fn(usize, usize) -> u8) {
+    let mut bytes = vec![255_u8; SIDE * SIDE * 4];
+    for y in 0..SIDE {
+        for x in 0..SIDE {
+            let at = (y * SIDE + x) * 4;
+            bytes[at..at + 3].fill(dots(x, y));
+        }
+    }
+    let memory = Arc::new(Memory::holding(&bytes).unwrap());
+    feed.show(Picture::rgba(memory, (SIDE as u32, SIDE as u32), SIDE * 4).unwrap());
+}
+
+fn block(from: usize, side: usize) -> impl Fn(usize, usize) -> u8 {
+    move |x, y| {
+        let inside = (from..from + side).contains(&x) && (from..from + side).contains(&y);
+        if inside { 0 } else { 200 }
+    }
+}
+
+fn calm() -> Calm {
+    Calm {
+        react: Duration::from_millis(200),
+        quiet: Duration::from_millis(80),
+        most: Duration::from_millis(600),
+    }
+}
+
+#[test]
+fn a_screen_is_quiet_a_moment_after_its_last_strong_change() {
+    let Glass { live, feed, .. } = glass(None);
+    show(&feed, |_, _| 200);
+    let mut attention = live.attend();
+    attention.before_the_act();
+    let moving = thread::spawn(move || {
+        for step in 1..=10 {
+            thread::sleep(Duration::from_millis(15));
+            show(&feed, block(step * 10, 60));
+        }
+        (Instant::now(), feed)
+    });
+    let rest = attention.until_quiet(calm());
+    let ended = Instant::now();
+    let (last, _feed) = moving.join().unwrap();
+    assert_eq!(rest, Rest::Quiet { changed: true });
+    let waited = ended.duration_since(last);
+    assert!((60..200).contains(&waited.as_millis()), "{waited:?}");
+}
+
+#[test]
+fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
+    let Glass { live, feed, .. } = glass(None);
+    show(&feed, |_, _| 200);
+    let mut attention = live.attend();
+    attention.before_the_act();
+    let begun = Instant::now();
+    assert_eq!(
+        attention.until_quiet(calm()),
+        Rest::Quiet { changed: false }
+    );
+    assert!((190..320).contains(&begun.elapsed().as_millis()));
+
+    attention.before_the_act();
+    let blinking = thread::spawn(move || {
+        for step in 0..12 {
+            thread::sleep(Duration::from_millis(20));
+            show(&feed, block(50, if step % 2 == 0 { 3 } else { 0 }));
+        }
+    });
+    let begun = Instant::now();
+    assert_eq!(attention.until_quiet(calm()), Rest::Quiet { changed: true });
+    assert!(begun.elapsed() < Duration::from_millis(180));
+    blinking.join().unwrap();
+}
+
+#[test]
+fn a_video_does_not_make_it_wait_for_ever_and_no_picture_is_said() {
+    let Glass { live, feed, .. } = glass(None);
+    let mut attention = live.attend();
+    attention.before_the_act();
+    assert_eq!(attention.until_quiet(calm()), Rest::Blind);
+    show(&feed, |_, _| 200);
+    attention.before_the_act();
+    let playing = thread::spawn(move || {
+        for step in 0..60 {
+            thread::sleep(Duration::from_millis(15));
+            show(&feed, block(step * 2, 60));
+        }
+    });
+    let begun = Instant::now();
+    assert_eq!(attention.until_quiet(calm()), Rest::Moving);
+    assert!((590..800).contains(&begun.elapsed().as_millis()));
+    playing.join().unwrap();
+}
+
+#[test]
+fn ustas_touch_is_answered_when_it_is_done_and_is_not_the_persons() {
+    let Glass { live, feed, heard } = glass(None);
+    let at = Place::new(0.25, 0.75);
+    assert!(matches!(live.tap_for_usta(at), Ok(Handed::NotNow)));
+    show(&feed, |_, _| 200);
+    assert!(
+        matches!(live.tap_for_usta(at), Ok(Handed::NotNow)),
+        "nobody keeps it awake"
+    );
+    let _attention = live.attend();
+    assert!(matches!(live.tap_for_usta(at), Ok(Handed::Done)));
+    let touch = |phase| Act::Touch(Touch::one(phase, at));
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [touch(Phase::Down), touch(Phase::Up)]
+    );
+    assert!(matches!(live.type_for_usta("да"), Ok(Handed::Done)));
+    assert_eq!(
+        heard.lock().unwrap().last(),
+        Some(&Act::Text("да".to_owned()))
+    );
+    assert!(!live.hold().is_held() && live.hold().touches() == 0);
+    assert!(live.swipe_for_usta(at, Place::MIDDLE).is_ok());
+    let heard = heard.lock().unwrap();
+    assert_eq!(
+        heard.last(),
+        Some(&Act::Touch(Touch::one(Phase::Up, Place::MIDDLE)))
+    );
+    assert!(live.hand().trouble().borrow().is_none());
+}
+
+#[test]
+fn a_hand_that_cannot_press_leaves_it_to_the_old_way_but_a_lost_lift_is_an_error() {
+    let refusing = glass(Some(Phase::Down));
+    show(&refusing.feed, |_, _| 200);
+    let _attention = refusing.live.attend();
+    let tapped = refusing.live.tap_for_usta(Place::MIDDLE);
+    assert!(matches!(tapped, Ok(Handed::NotNow)));
+
+    let losing = glass(Some(Phase::Up));
+    show(&losing.feed, |_, _| 200);
+    let _attention = losing.live.attend();
+    assert!(losing.live.tap_for_usta(Place::MIDDLE).is_err());
+    let last = losing.heard.lock().unwrap().last().cloned();
+    assert_eq!(
+        last,
+        Some(Act::Touch(Touch::one(Phase::Cancel, Place::MIDDLE)))
+    );
+}

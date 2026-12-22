@@ -1,10 +1,12 @@
 use std::collections::VecDeque;
+use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
+use super::ENDED;
 use super::feed::Feed;
 use super::hold::Hold;
 use super::keys::Press;
@@ -14,6 +16,8 @@ use crate::error::DeviceError;
 
 const BEAT: Duration = Duration::from_micros(8_333);
 const THREAD: &str = "usta-hand";
+const PATIENCE: Duration = Duration::from_secs(10);
+const THE_HAND: &str = "the hand of the live screen";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -143,9 +147,16 @@ impl Act {
     }
 }
 
+type Carried = SyncSender<Result<(), DeviceError>>;
+
+struct Queued {
+    act: Act,
+    carried: Option<Carried>,
+}
+
 #[derive(Default)]
 struct Waiting {
-    acts: VecDeque<Act>,
+    acts: VecDeque<Queued>,
     busy: bool,
     over: bool,
 }
@@ -157,7 +168,7 @@ struct Queue {
 }
 
 enum Next {
-    Act(Act),
+    Act(Queued),
     Quiet,
     Over,
 }
@@ -167,17 +178,18 @@ impl Queue {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn put(&self, act: Act) {
+    fn put(&self, act: Act, carried: Option<Carried>) {
         let mut waiting = self.waiting();
         if waiting.over {
             return;
         }
-        let taken_in = waiting
-            .acts
-            .back_mut()
-            .is_some_and(|last| last.takes_in(&act));
+        let taken_in = carried.is_none()
+            && waiting
+                .acts
+                .back_mut()
+                .is_some_and(|last| last.carried.is_none() && last.act.takes_in(&act));
         if !taken_in {
-            waiting.acts.push_back(act);
+            waiting.acts.push_back(Queued { act, carried });
         }
         drop(waiting);
         self.heard.notify_all();
@@ -196,7 +208,10 @@ impl Queue {
             let step_at = stepped + BEAT;
             let too_soon = !waiting.over
                 && waiting.acts.len() == 1
-                && waiting.acts.front().is_some_and(Act::is_a_step)
+                && waiting
+                    .acts
+                    .front()
+                    .is_some_and(|next| next.carried.is_none() && next.act.is_a_step())
                 && now < step_at;
             if !too_soon && let Some(act) = waiting.acts.pop_front() {
                 waiting.busy = true;
@@ -262,11 +277,21 @@ impl Hand {
         if act.takes_the_screen() {
             self.hold.touched();
         }
-        self.queue.put(act);
+        self.queue.put(act, None);
     }
 
     pub fn turn_for_usta(&self, side: Side) {
-        self.queue.put(Act::Turn(side));
+        self.queue.put(Act::Turn(side), None);
+    }
+
+    pub(super) fn carry_for_usta(&self, act: Act) -> Result<(), DeviceError> {
+        let (carried, answer) = sync_channel(1);
+        self.queue.put(act, Some(carried));
+        match answer.recv_timeout(PATIENCE) {
+            Ok(answer) => answer,
+            Err(RecvTimeoutError::Disconnected) => Err(DeviceError::Refused(ENDED.to_owned())),
+            Err(RecvTimeoutError::Timeout) => Err(DeviceError::TimedOut(THE_HAND.to_owned())),
+        }
     }
 
     pub(super) fn hold(&self) -> &Hold {
@@ -302,7 +327,14 @@ fn work(
     loop {
         let grip = feed.source().grip;
         let (acts, over) = match queue.next(stepped, fingers.quiet_at()) {
-            Next::Act(act) => {
+            Next::Act(Queued {
+                act,
+                carried: Some(carried),
+            }) => {
+                let _ = carried.send(carry(act, feed));
+                continue;
+            }
+            Next::Act(Queued { act, .. }) => {
                 if act.is_a_step() {
                     stepped = Instant::now();
                 }
