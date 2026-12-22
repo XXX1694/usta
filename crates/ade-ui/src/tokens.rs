@@ -32,6 +32,10 @@ pub mod size {
     pub const BAR: Pixels = px(48.);
     pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
+    pub const CODE_LINE: Pixels = px(20.);
+    pub const TITLE_LINE: Pixels = px(22.);
+    pub const ASKED: Pixels = px(320.);
+    pub const PLAN: Pixels = px(400.);
     pub const LOGO: Pixels = px(28.);
     pub const TILE_SM: Pixels = px(24.);
     pub const TILE: Pixels = px(40.);
@@ -158,6 +162,7 @@ pub mod width {
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
     pub const SAMPLE: Pixels = px(480.);
+    pub const CARD_SAMPLE: Pixels = px(760.);
     pub const POPOVER: Pixels = px(288.);
     pub const TOAST: Pixels = px(360.);
     pub const COMPOSER_ROOMY: Pixels = px(600.);

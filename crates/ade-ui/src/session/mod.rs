@@ -1,6 +1,6 @@
 mod actions;
 mod blank;
-mod cards;
+pub(crate) mod cards;
 mod clear;
 pub(crate) mod composer;
 mod composer_state;
@@ -70,6 +70,7 @@ pub struct SessionView {
     slash: SlashState,
     goal: GoalState,
     queue: QueueState,
+    cards: cards::HeldCards,
     composer_width: Rc<Cell<Pixels>>,
     _subscriptions: [Subscription; 4],
 }
@@ -137,6 +138,7 @@ impl SessionView {
             slash: SlashState::default(),
             goal: GoalState::default(),
             queue: QueueState::default(),
+            cards: cards::HeldCards::default(),
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             _subscriptions: subscriptions,
         }
@@ -309,6 +311,7 @@ impl SessionView {
             window,
             cx,
         );
+        self.hold(&item, window, cx);
         let body = items::item(self, ix, &item, lead, reveal, cx);
         if self.is_fresh(key, cx) {
             motion::entering(body, ids::entered(key), cx)

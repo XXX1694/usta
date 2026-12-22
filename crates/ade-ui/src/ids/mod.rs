@@ -4,8 +4,10 @@ use gpui_kit::{ElementId, SharedString};
 use crate::cockpit::{GroupKey, HomeKey};
 
 mod changes;
+mod permission;
 
 pub use changes::*;
+pub use permission::*;
 
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
@@ -299,14 +301,6 @@ pub fn timeline_event(id: EventId) -> ElementId {
 
 pub fn agent_text(id: EventId) -> ElementId {
     scoped("agent-text", id.to_string())
-}
-
-pub fn permission_card(id: EventId) -> ElementId {
-    scoped("permission-card", id.to_string())
-}
-
-pub fn permission_action(id: EventId, action: &'static str) -> ElementId {
-    ElementId::from((scoped("permission", id.to_string()), action))
 }
 
 pub fn question_card(id: EventId) -> ElementId {

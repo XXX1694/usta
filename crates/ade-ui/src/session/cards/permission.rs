@@ -1,0 +1,131 @@
+use std::sync::Arc;
+
+use ade_core::{PermissionDecision, RowLabel, TraceEvent, TracePayload, UserReply};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
+
+use super::super::SessionView;
+use super::super::items::head;
+use super::face::{Face, actions, face, is_plan};
+use crate::ids;
+use crate::status::agent_name;
+
+fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
+    match decision {
+        PermissionDecision::AllowOnce if plan => "Plan approved",
+        PermissionDecision::AllowAcceptingEdits if plan => "Plan approved, edits accepted",
+        PermissionDecision::Deny if plan => "Kept planning",
+        PermissionDecision::AllowOnce => "Allowed",
+        PermissionDecision::AllowAlways => "Always allowed",
+        PermissionDecision::AllowAcceptingEdits => "Allowed, edits accepted",
+        PermissionDecision::Deny => "Denied",
+        PermissionDecision::Cancelled => "Cancelled",
+    }
+}
+
+fn answered(
+    event: &TraceEvent,
+    tool: &str,
+    detail: &str,
+    decision: PermissionDecision,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let refused = matches!(
+        decision,
+        PermissionDecision::Deny | PermissionDecision::Cancelled
+    );
+    head(
+        ids::permission_card(event.id),
+        if refused {
+            IconName::ShieldAlert
+        } else {
+            IconName::ShieldCheck
+        },
+        None,
+        RowLabel {
+            text: decision_word(decision, is_plan(tool)).to_owned(),
+            code: Some(ade_core::asked::revealed(detail).into_owned()),
+            note: None,
+        },
+        None,
+        None,
+        cx,
+    )
+}
+
+pub(in super::super) fn permission(
+    view: &SessionView,
+    event: &Arc<TraceEvent>,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let TracePayload::Permission {
+        request_id,
+        tool,
+        detail,
+        asked,
+        decision,
+    } = &event.payload
+    else {
+        return div().into_any_element();
+    };
+    if let Some(decision) = decision {
+        return answered(event, tool, detail, *decision, cx);
+    }
+    let id = event.id;
+    let Some(held) = view.cards.get(id) else {
+        return div().into_any_element();
+    };
+    let session_id = event.session_id;
+    let sent = view.has_replied(id);
+    let cockpit = view.cockpit.read(cx);
+    let agent = cockpit
+        .state()
+        .session(session_id)
+        .map_or("The agent", |session| agent_name(session.agent));
+    let in_terminal = cockpit
+        .terminals()
+        .read(cx)
+        .running_agent(session_id, cx)
+        .is_some();
+    let terminal = in_terminal.then(|| {
+        Button::new(ids::permission_action(id, "terminal"))
+            .outline()
+            .label("Show in terminal")
+            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+            }))
+    });
+    let footer = actions(id, tool, sent, cx)
+        .into_iter()
+        .map(|(decision, button)| {
+            let request_id = request_id.clone();
+            button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                let reason = (decision == PermissionDecision::Deny)
+                    .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
+                    .flatten();
+                let reply = UserReply::Permission {
+                    session_id,
+                    request_id: request_id.clone(),
+                    decision,
+                    reason,
+                };
+                this.reply(id, reply, cx);
+            }))
+        })
+        .collect();
+    let shown = Face {
+        id,
+        agent,
+        tool,
+        asked: asked.as_ref(),
+        detail,
+        held,
+        sent,
+    };
+    face(shown, footer, terminal, cx)
+        .test_support()
+        .into_any_element()
+}

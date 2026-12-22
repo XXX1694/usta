@@ -1,0 +1,254 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{
+    AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
+    PermissionDecision, SessionId, TraceKind, TracePayload, UserReply,
+};
+use ade_ui::{ids, shortcuts};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
+
+use support::{feed, frame, next_reply, open, open_session, trace, world};
+
+struct Card {
+    id: EventId,
+    session: SessionId,
+    replies: BusSubscription,
+}
+
+fn shown<'a>(
+    cx: &'a mut TestAppContext,
+    tool: &str,
+    asked: Asked,
+) -> (Card, &'a mut VisualTestContext) {
+    let bus = EventBus::new(64);
+    let replies = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    let (_, running, _, mut events) = world();
+    let request =
+        trace(&running, TraceKind::Permission, tool).with_payload(TracePayload::Permission {
+            request_id: "permission-1".to_owned(),
+            tool: tool.to_owned(),
+            detail: "short".to_owned(),
+            asked: Some(asked),
+            decision: None,
+        });
+    let id = request.id;
+    events.extend((0..40).map(|turn| {
+        let message = trace(&running, TraceKind::Message, &format!("note {turn}"));
+        BusEvent::Trace(Arc::new(message))
+    }));
+    events.push(BusEvent::Trace(Arc::new(request)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let card = Card {
+        id,
+        session: running.id,
+        replies,
+    };
+    (card, cx)
+}
+
+fn command() -> Asked {
+    Asked::new(AskedKind::Command, &"echo harmless &&\n".repeat(200))
+}
+
+fn click(cx: &mut VisualTestContext, id: gpui_kit::ElementId) {
+    cx.update(|window, cx| window.click(id, cx));
+    frame(cx);
+}
+
+fn press(cx: &mut VisualTestContext, key: &str) {
+    cx.update(|window, cx| window.press(key, cx));
+    frame(cx);
+}
+
+fn write(cx: &mut VisualTestContext, text: &str) {
+    cx.update(|window, cx| window.input(text, cx));
+    frame(cx);
+}
+
+fn reply(card: &Card, decision: PermissionDecision, reason: Option<&str>) -> UserReply {
+    UserReply::Permission {
+        session_id: card.session,
+        request_id: "permission-1".to_owned(),
+        decision,
+        reason: reason.map(str::to_owned),
+    }
+}
+
+#[gpui_kit::test]
+fn a_long_command_scrolls_inside_the_card_above_its_buttons(cx: &mut TestAppContext) {
+    let (card, cx) = shown(cx, "Bash", command());
+    cx.update(|window, _| {
+        let body = window.find(ids::permission_body(card.id)).bounds();
+        assert!(body.size.height <= px(320.), "{body:?}");
+        let allow = window.find(ids::permission_action(card.id, "allow"));
+        assert!(allow.visible());
+        assert!(allow.bounds().top() >= body.bottom());
+    });
+}
+
+fn wheel(cx: &mut VisualTestContext, id: gpui_kit::ElementId, by: f32) {
+    let position = cx.update(|window, _| window.find(id).bounds().center());
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(by))),
+        ..ScrollEvent::default()
+    });
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn a_wheel_over_the_command_scrolls_it_and_not_the_feed(cx: &mut TestAppContext) {
+    let (card, cx) = shown(cx, "Bash", command());
+    let body = ids::permission_body(card.id);
+    let before = cx.update(|window, _| window.find(body.clone()).bounds());
+    wheel(cx, body.clone(), -200.);
+    wheel(cx, body.clone(), 100.);
+    let after = cx.update(|window, _| window.find(body).bounds());
+    assert_eq!(before, after);
+}
+
+#[gpui_kit::test]
+fn the_primary_action_is_last_at_the_right_edge(cx: &mut TestAppContext) {
+    let (card, cx) = shown(cx, "Bash", command());
+    cx.update(|window, _| {
+        let of = |action| {
+            window
+                .find(ids::permission_action(card.id, action))
+                .bounds()
+        };
+        assert!(of("deny").right() < of("always").left());
+        assert!(of("always").right() < of("allow").left());
+        let whole = window.find(ids::permission_card(card.id)).bounds();
+        assert!(whole.right() - of("allow").right() < px(24.));
+    });
+}
+
+#[gpui_kit::test]
+fn enter_in_the_field_denies_with_what_was_written(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    click(cx, ids::permission_reason(card.id));
+    press(cx, "enter");
+    assert!(card.replies.try_recv().is_none());
+
+    write(cx, "use pnpm");
+    press(cx, "enter");
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::Deny, Some("use pnpm"))
+    );
+}
+
+#[gpui_kit::test]
+fn the_deny_button_takes_the_words_along(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    click(cx, ids::permission_reason(card.id));
+    write(cx, "use pnpm");
+    click(cx, ids::permission_action(card.id, "deny"));
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::Deny, Some("use pnpm"))
+    );
+}
+
+#[gpui_kit::test]
+fn allow_does_not_send_the_words(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    click(cx, ids::permission_reason(card.id));
+    write(cx, "use pnpm");
+    click(cx, ids::permission_action(card.id, "allow"));
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::AllowOnce, None)
+    );
+}
+
+#[gpui_kit::test]
+fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    click(cx, ids::permission_reason(card.id));
+    write(cx, "use");
+    press(cx, "escape");
+    write(cx, " nothing more");
+    press(cx, "enter");
+    assert!(card.replies.try_recv().is_none());
+
+    click(cx, ids::permission_reason(card.id));
+    for _ in 0..3 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::AllowOnce, None)
+    );
+}
+
+#[gpui_kit::test]
+fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut TestAppContext) {
+    let bus = EventBus::new(64);
+    let mut replies = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    let (_, mut waiting, _, mut events) = world();
+    waiting.agent_status = AgentStatus::NeedsYou;
+    let request =
+        trace(&waiting, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
+            request_id: "permission-1".to_owned(),
+            tool: "Bash".to_owned(),
+            detail: "short".to_owned(),
+            asked: Some(command()),
+            decision: None,
+        });
+    events.push(BusEvent::Session(Arc::new(waiting.clone())));
+    events.push(BusEvent::Trace(Arc::new(request)));
+    feed(&shell, cx, events);
+    cx.update(|window, cx| {
+        shortcuts::bind_keys(cx);
+        shortcuts::bind(&shell, window, cx);
+    });
+    frame(cx);
+
+    press(cx, "cmd-shift-a");
+    frame(cx);
+    press(cx, "enter");
+    assert!(replies.try_recv().is_none());
+    for _ in 0..4 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+
+    assert_eq!(
+        next_reply(&mut replies),
+        UserReply::Permission {
+            session_id: waiting.id,
+            request_id: "permission-1".to_owned(),
+            decision: PermissionDecision::AllowOnce,
+            reason: None,
+        }
+    );
+}
+
+#[gpui_kit::test]
+fn a_plan_offers_approval_with_edits_and_keeps_planning(cx: &mut TestAppContext) {
+    let plan = Asked::new(AskedKind::Plan, "## Add unlock\n\n1. Add a port");
+    let (mut card, cx) = shown(cx, "ExitPlanMode", plan);
+    cx.update(|window, _| {
+        assert!(
+            window
+                .try_find(ids::permission_action(card.id, "always"))
+                .is_none()
+        );
+        assert!(window.find(ids::permission_body(card.id)).visible());
+    });
+    click(cx, ids::permission_action(card.id, "accept"));
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::AllowAcceptingEdits, None)
+    );
+}

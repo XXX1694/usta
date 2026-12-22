@@ -127,6 +127,7 @@ The window is flat: canvas, chrome and surface, separated by hairlines. No shado
 | A page | `page::column()` + `page::title(text, Some(page::subtitle(..)))` |
 | A section on a page | `widgets::section_label` + its rows, `S2` apart |
 | A card | `.card(cx)` from `surface::Card`: `CARD` padding, `LG`, hairline, canvas. A card that waits for the person is `.waiting_card(waiting, cx)`: the waiting ring and the glow while it waits, a plain card after. A toast sets `.bg(theme.popover)` after it |
+| What an agent asks | `session/cards`: title row (`title_row`, the mark centred on the first line), the path, one warning line per note, the whole request (a command, a diff or a plan) in a box no taller than `size::ASKED` / `size::PLAN` or 0.36 of the window, "N lines · scroll to read to the end" when it scrolls, one optional field whose words go back with a denial, then the buttons at the right edge, secondary first and the primary last. A cut request says how many characters are not shown and offers Show in terminal. Control and bidirectional characters are spelled out (`ade_core::revealed`), never drawn |
 | A list row | `surface::list_row(id, selected, window, cx)`: `ROW` 32, `S3` sides, `S2` gap, `MD`, the selected fill or the hover fill fading over `motion::FAST`. `row_frame()` is the same shape without state, for samples |
 | An action | kit `Button`, always with a variant: `primary` only for the commit that Enter runs, `outline` for a clear boundary (empty states, secondary decisions), `ghost` for toolbars, `danger` for destruction. The kit's default (no variant) is not used |
 | An action without a label | `Button::new(id).ghost().icon(..).tooltip(..)` |
@@ -160,7 +161,7 @@ One command, one key, the same in the palette, the app menu and Settings (`short
 | ⌘K, ⌘⇧P, ⌘P | Command palette (sessions, projects, commands) | Linear and Zed, VS Code, Cursor |
 | ⌘1 … ⌘9 | The first to ninth session in the sidebar's order | browser and editor tabs |
 | ⌃Tab, ⌘⇧] / ⌃⇧Tab, ⌘⇧[ | Next / previous session | browsers, VS Code |
-| ⌘⇧A | Next session that needs you | Usta |
+| ⌘⇧A | Next session that needs you, with the keyboard on its open request | Usta |
 | ⌘⇧F | Search the sessions (shows the sidebar first) | VS Code, Zed |
 | ⌘B | Show or hide the sidebar | VS Code, Cursor, Zed |
 | ⌘J | Show or hide the side panel | VS Code, Cursor |

@@ -44,6 +44,8 @@ Names that exist in the binary but were not triggered: `PostToolUseFailure` (`er
 - `AskUserQuestion` is answered from a `PreToolUse` hook: `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": {"questions": <same>, "answers": {"<question text>": "<option label>"}}}}`. The tool then finishes without showing its dialog and `PostToolUse` carries the answers (observed). While that hook is pending the terminal shows nothing to answer.
 - `PreToolUse` in general: `permissionDecision` `allow` / `deny` / `ask` / `defer`, `permissionDecisionReason`, `updatedInput`, `additionalContext` (documented).
 
+- `ExitPlanMode` reaches `PermissionRequest` with `tool_input` `{plan, planFilePath?}` (documented). Usta answers it with allow, deny with a message, or allow with `updatedPermissions: [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]`. The last one follows the documented shape and has not been observed live for this tool.
+
 ## Sessions
 
 - `--session-id <uuid>` is honoured for a new session (observed). `--resume <id>` continues with the same id and `SessionStart.source = "resume"` (observed).
