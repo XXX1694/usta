@@ -7,6 +7,7 @@ use crate::storage;
 
 const WORKTREES: &str = "worktrees";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
+const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -18,6 +19,13 @@ pub struct Launch {
     pub data: Option<PathBuf>,
     pub projects: Vec<PathBuf>,
     pub proxy: Option<Proxying>,
+    pub screen: Option<Screening>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Screening {
+    pub simulator: String,
+    pub port: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +53,12 @@ impl Launch {
                         .next()
                         .with_context(|| format!("`--data` needs a file\n{USAGE}"))?;
                     launch.data = Some(PathBuf::from(file));
+                }
+                ade_devices::ios::SCREEN_FLAG => {
+                    let (Some(simulator), Some(port)) = (args.next(), args.next()) else {
+                        bail!("{SCREEN_NEEDS}\n{USAGE}");
+                    };
+                    launch.screen = Some(Screening { simulator, port });
                 }
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
@@ -196,6 +210,20 @@ mod tests {
         assert_eq!(gallery.bridge_home(), None);
         assert_eq!(gallery.worktrees_home(), None);
         assert_eq!(gallery.prefs_file(), None);
+    }
+
+    #[test]
+    fn the_screen_helper_mode_needs_a_simulator_and_a_port() {
+        let helping = parse(&["--simulator-screen", "udid", "port"]).unwrap_or_default();
+        assert_eq!(
+            helping.screen,
+            Some(Screening {
+                simulator: "udid".to_owned(),
+                port: "port".to_owned(),
+            })
+        );
+        assert_eq!(parse(&[]).unwrap_or_default().screen, None);
+        assert!(parse(&["--simulator-screen", "udid"]).is_err());
     }
 
     #[test]

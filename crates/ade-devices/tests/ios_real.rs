@@ -2,6 +2,9 @@
 
 mod support;
 
+use std::thread::sleep;
+use std::time::Duration;
+
 use ade_devices::ios::{IosDevice, Simctl, parse_ui};
 use ade_devices::{Device, DeviceError, Target};
 use support::{Fake, Script, Stage, fails, lines, says};
@@ -159,6 +162,7 @@ fn a_title_named_like_its_app_is_kept() {
 fn text_the_keyboard_has_no_key_for_is_pasted() {
     let stage = Stage::open();
     let xcrun = xcrun(&stage)
+        .on(&format!("simctl pbpaste {UDID}"), says("old clip"))
         .hearing(&format!("simctl pbcopy {UDID}"), says(""))
         .build();
     let axe = stage
@@ -174,6 +178,18 @@ fn text_the_keyboard_has_no_key_for_is_pasted() {
 
     assert_eq!(xcrun.heard(), "Привет, мир");
     assert_eq!(axe.calls().last().unwrap(), PASTE);
+    let calls = xcrun.calls_once_there_are(4);
+    let copy = format!("simctl pbcopy {UDID}");
+    assert_eq!(
+        calls[1..],
+        [format!("simctl pbpaste {UDID}"), copy.clone(), copy]
+    );
+    sleep(Duration::from_millis(200));
+    assert_eq!(
+        xcrun.heard(),
+        "Привет, мирold clip",
+        "the old clipboard was not put back"
+    );
 }
 
 #[test]

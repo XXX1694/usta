@@ -36,6 +36,16 @@ pub struct Desk<'a> {
 }
 
 pub fn desk(cx: &mut TestAppContext, phones: usize) -> Desk<'_> {
+    let mut desk = desk_on(cx, phones, Arc::new(Phones));
+    for _ in 0..2 {
+        desk.touch(Phase::Down, 0.5);
+        desk.touch(Phase::Up, 0.5);
+        desk.settle();
+    }
+    desk
+}
+
+pub fn desk_on(cx: &mut TestAppContext, phones: usize, machine: Arc<dyn Machine>) -> Desk<'_> {
     let bus = EventBus::new(1_024);
     let (shell, cx) = open_on(cx, &bus);
     cx.executor().allow_parking();
@@ -54,7 +64,7 @@ pub fn desk(cx: &mut TestAppContext, phones: usize) -> Desk<'_> {
     feed(&shell, cx, events);
     open_session(&shell, cx, busy.id);
     let home = tempfile::tempdir().unwrap();
-    let toolbox = Toolbox::on(bus, home.path(), Arc::new(Phones));
+    let toolbox = Toolbox::on(bus, home.path(), machine);
     let cockpit = cockpit(&shell, cx);
     cockpit.update(cx, |cockpit, cx| {
         cockpit.use_tools(toolbox.clone(), None, cx);
@@ -70,18 +80,12 @@ pub fn desk(cx: &mut TestAppContext, phones: usize) -> Desk<'_> {
         panel.read_with(cx, |panel, cx| panel.shown_screens(busy.id, cx)) == phones
     });
     let screens = panel.read_with(cx, |panel, _| panel.screens(busy.id));
-    let mut desk = Desk {
+    Desk {
         screens,
         cx,
         _home: home,
         _toolbox: toolbox,
-    };
-    for _ in 0..2 {
-        desk.touch(Phase::Down, 0.5);
-        desk.touch(Phase::Up, 0.5);
-        desk.settle();
     }
-    desk
 }
 
 impl Desk<'_> {

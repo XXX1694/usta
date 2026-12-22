@@ -1,7 +1,10 @@
 use std::env;
+use std::fmt;
 use std::fs;
 use std::path::PathBuf;
 use std::process;
+#[cfg(target_os = "macos")]
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -14,35 +17,67 @@ use crate::live::Area;
 use crate::program::Program;
 use crate::tree::{Bounds, Node};
 
+#[cfg(target_os = "macos")]
+use super::clipboard::Clipboard;
 use super::hollow::{fill, hollow_elements, questions};
+#[cfg(target_os = "macos")]
+use super::live;
 use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
 use super::ui::{parse_ui, read_page, tree_of};
-use super::{AXE_HINT, PICTURE, QUICK, SLOW, input, probe};
+use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe};
+#[cfg(target_os = "macos")]
+use crate::live::Live;
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const OFF: &str = "is not booted";
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 
-#[derive(Debug)]
 pub struct IosDevice {
     simctl: Program,
     axe: Option<Program>,
+    #[cfg(target_os = "macos")]
+    tools: Simctl,
+    #[cfg(target_os = "macos")]
+    clipboard: Clipboard,
+    #[cfg(target_os = "macos")]
+    live: OnceLock<Live>,
     udid: String,
     snapshot: Option<Node>,
     shoots_to_stdout: Option<bool>,
 }
 
+impl fmt::Debug for IosDevice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("IosDevice")
+            .field("udid", &self.udid)
+            .finish_non_exhaustive()
+    }
+}
+
 impl IosDevice {
-    pub(super) fn over(simctl: Program, axe: Option<Program>, udid: String) -> Self {
+    pub(super) fn over(tools: Simctl, udid: String) -> Self {
         Self {
-            simctl,
-            axe,
+            simctl: tools.simctl.clone(),
+            axe: tools.axe.clone(),
+            #[cfg(target_os = "macos")]
+            clipboard: Clipboard::of(tools.simctl.clone(), &udid),
+            #[cfg(target_os = "macos")]
+            live: OnceLock::new(),
+            #[cfg(target_os = "macos")]
+            tools,
             udid,
             snapshot: None,
             shoots_to_stdout: None,
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn sharing(mut self, clipboard: Clipboard) -> Self {
+        self.clipboard = clipboard;
+        self
     }
 
     fn axe_program(&self) -> Result<&Program, DeviceError> {
@@ -116,8 +151,14 @@ impl IosDevice {
     }
 
     fn pasted(&self, text: &str) -> Result<(), DeviceError> {
-        self.simctl.fed(&["pbcopy", &self.udid], text, QUICK)?;
-        self.axe(&input::PASTE, QUICK).map(drop)
+        let press = || self.axe(&input::PASTE, QUICK).map(drop);
+        #[cfg(target_os = "macos")]
+        return self.clipboard.paste(text, press);
+        #[cfg(not(target_os = "macos"))]
+        return self
+            .simctl
+            .fed(&["pbcopy", &self.udid], text, QUICK)
+            .and_then(|_| press());
     }
 
     fn is_missing(&self, bundle: &str) -> bool {
@@ -268,6 +309,12 @@ impl Device for IosDevice {
         let rotation = self.rotation()?;
         let taken = self.taken()?;
         upright(taken, rotation).map(Frame::png)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn live(&self) -> Option<Live> {
+        let open = || live::open(&self.tools, &self.udid, self.clipboard.clone());
+        Some(self.live.get_or_init(open).clone())
     }
 
     fn place_of(&self, target: &Target) -> Option<Area> {
