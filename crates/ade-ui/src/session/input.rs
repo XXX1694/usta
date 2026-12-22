@@ -26,6 +26,16 @@ pub fn mention_of(path: &Path, root: Option<&Path>) -> String {
     }
 }
 
+pub(super) fn mentioned(written: &str, paths: &[PathBuf], root: Option<&Path>) -> String {
+    let mentions: Vec<String> = paths.iter().map(|path| mention_of(path, root)).collect();
+    let glue = if written.is_empty() || written.ends_with(char::is_whitespace) {
+        ""
+    } else {
+        " "
+    };
+    format!("{written}{glue}{} ", mentions.join(" "))
+}
+
 impl SessionView {
     pub(super) fn sync_placeholder(
         &mut self,
@@ -91,6 +101,9 @@ impl SessionView {
     }
 
     pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.shown else {
+            return;
+        };
         let root = self.project_root(cx);
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -106,7 +119,7 @@ impl SessionView {
                 };
                 cx.update(|window, cx| {
                     view.update(cx, |view, cx| {
-                        view.mention(&paths, root.as_deref(), window, cx);
+                        view.mention_into(session, &paths, root.as_deref(), window, cx);
                     })
                     .ok();
                 })
@@ -148,14 +161,7 @@ impl SessionView {
         if paths.is_empty() {
             return;
         }
-        let mentions: Vec<String> = paths.iter().map(|path| mention_of(path, root)).collect();
-        let written = self.composer.read(cx).value().to_string();
-        let glue = if written.is_empty() || written.ends_with(char::is_whitespace) {
-            ""
-        } else {
-            " "
-        };
-        let text = format!("{written}{glue}{} ", mentions.join(" "));
+        let text = mentioned(&self.composer.read(cx).value(), paths, root);
         self.composer.update(cx, |composer, cx| {
             composer.set_value(text, window, cx);
             composer.focus(window, cx);
