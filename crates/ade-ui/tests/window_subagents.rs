@@ -62,7 +62,7 @@ fn tell(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<TraceEven
         .map(|event| BusEvent::Trace(Arc::new(event)))
         .collect();
     feed(shell, cx, events);
-    frame(cx);
+    pass(ARRIVED, cx);
 }
 
 fn start(
