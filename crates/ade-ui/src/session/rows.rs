@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
+use super::board_line;
 use super::entry::{Line, Toggle, line};
 use super::sheet::Sheet;
 use super::walk::opens;
@@ -80,6 +81,7 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
         }
         RowKind::Subagent => "Subagent",
         RowKind::Device => "Device",
+        RowKind::Board => "Device board",
         RowKind::Tool => "Tool",
         RowKind::Work => "Work",
     };
@@ -94,6 +96,9 @@ pub(super) fn tools(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
+    if row.kind() == RowKind::Board {
+        return board_line::board(view, row, sheet, window, cx);
+    }
     let (added, removed) = row.diff_stat();
     let failures = row.failures();
     let danger = cx.theme().danger;

@@ -35,6 +35,7 @@ cargo run -p ade-ui -- --smoke
 | `ade-bridge` | Claude Code bridge: local hook endpoint, hook installer, status line forwarder, transcript tailing, activity mapping |
 | `ade-git` | gix status, similar diffs, worktree slot pool and GC |
 | `ade-project` | Stack detection, project profiles, agent kit (`.claude/agents`, `.claude/skills`), gates via Stop hook |
+| `ade-board` | Scenarios as TOML, the runner without a model, variants, the limit, reports and films; knows devices, not agents |
 | `ade-mcp` | Built-in MCP server, screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
 

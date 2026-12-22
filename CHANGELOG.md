@@ -18,6 +18,7 @@
 - Preview is a live screen you can use: touches, drags, two fingers with Option, the wheel, typing in any script and the buttons of the device, on a flat drawing of the device itself. A web page takes the mouse and the keyboard too.
 - The agent's cursor on that screen: it goes to the element, frames it, presses, swipes and types, says in a few words what it does and shows the result of a check. Every subagent has a colour and a shape of its own. Passwords are never shown.
 - Take over: touch the screen, type into it or press Take over, and the agent waits. Give back, or a quiet moment, lets it go on. The line under the screen always says who has it.
+- The device board: one saved scenario runs on several simulators, emulators and web pages at once, without a model. Every lane shows its live screen and its step; the row where devices part is the only bright one. A run can be started from Preview, from the new Scenarios tab of a project, from the palette (`⌘⇧D`) or by the agent, with variants of theme, text size, language and orientation. How many devices this Mac runs at once is said in words. The report shows the failed step with its picture and the seconds before it, and goes to the agent as a draft.
 - The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
 
 ### Changed

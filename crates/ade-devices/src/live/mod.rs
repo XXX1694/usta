@@ -9,9 +9,10 @@ mod picture;
 mod place;
 mod polled;
 mod shape;
+mod small;
 mod wheel;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
@@ -34,12 +35,12 @@ use crate::error::DeviceError;
 
 pub const ENDED: &str = "The device was stopped.";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pace {
-    Full,
-    Low,
     #[default]
     Paused,
+    Low,
+    Full,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,12 +115,42 @@ pub struct Wish {
     pub closed: bool,
 }
 
+#[derive(Default)]
+struct Watched {
+    by_the_viewer: Pace,
+    by_usta: u32,
+}
+
 struct Reins {
     feed: Feed,
     hand: Hand,
+    watched: Mutex<Watched>,
+}
+
+pub struct Awake {
+    reins: Arc<Reins>,
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        self.reins
+            .watch(|watched| watched.by_usta = watched.by_usta.saturating_sub(1));
+    }
 }
 
 impl Reins {
+    fn watch(&self, change: impl FnOnce(&mut Watched)) {
+        let mut watched = self.watched.lock().unwrap_or_else(PoisonError::into_inner);
+        change(&mut watched);
+        let least = if watched.by_usta > 0 {
+            Pace::Low
+        } else {
+            Pace::Paused
+        };
+        let pace = watched.by_the_viewer.max(least);
+        self.feed.wish_for(|wish| wish.pace = pace);
+    }
+
     fn let_go(&self) {
         self.hand.close();
         self.feed.wish_for(|wish| wish.closed = true);
@@ -163,6 +194,7 @@ impl Live {
             reins: Arc::new(Reins {
                 feed: feed.clone(),
                 hand,
+                watched: Mutex::default(),
             }),
         };
         (live, feed)
@@ -198,7 +230,15 @@ impl Live {
     }
 
     pub fn pace(&self, pace: Pace) {
-        self.reins.feed.wish_for(|wish| wish.pace = pace);
+        self.reins.watch(|watched| watched.by_the_viewer = pace);
+    }
+
+    #[must_use]
+    pub fn keep_awake(&self) -> Awake {
+        self.reins.watch(|watched| watched.by_usta += 1);
+        Awake {
+            reins: Arc::clone(&self.reins),
+        }
     }
 
     pub fn restart(&self) {

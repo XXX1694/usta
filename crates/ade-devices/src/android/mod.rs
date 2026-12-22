@@ -1,5 +1,6 @@
 mod avd;
 mod boot;
+mod browser;
 mod controller;
 mod device;
 mod door;
@@ -11,6 +12,7 @@ mod input;
 mod keys;
 mod link;
 mod live;
+mod settings;
 
 use std::collections::HashMap;
 use std::env;

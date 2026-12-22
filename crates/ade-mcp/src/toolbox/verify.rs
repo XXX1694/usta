@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use ade_bridge::Asked;
 use serde_json::Value;
 
 use super::acting::pick;
 use super::acts::{Deed, Draft};
 use super::bench::Bench;
+use super::board::claim_in;
 use super::handle::{advice, needed, platform, shortened, word};
 use super::{picture, words};
 use crate::gatekeeper::{Phase, Reason, Signal};
@@ -36,6 +39,7 @@ pub(super) fn begin(bench: &Bench, arguments: &Value, name: &str) -> Result<Repl
     }
     let _ = bench.work().gate.signal(Signal::Begin);
     bench.step(platform(bench), "verify_begin", name, None);
+    bench.tape.begun(bench, name);
     Ok(Reply::ok(
         "The run is open. Read the screen with get_accessibility_tree, report each check with \
          verify_check, then call verify_finish.",
@@ -48,6 +52,9 @@ pub(super) fn check(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let passed = arguments["passed"]
         .as_bool()
         .ok_or("The argument passed is missing: true or false.")?;
+    let screen = bench.work().active().map(Arc::clone);
+    let said = format!("{name} {}", word(arguments, "detail").unwrap_or_default());
+    let claim = claim_in(arguments, screen.as_deref(), &said)?;
     let signal = if passed {
         Signal::CheckPassed
     } else {
@@ -71,6 +78,9 @@ pub(super) fn check(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     };
     bench.step(platform(bench), action, &detail, None);
     result(bench, asked, passed, words::check(name));
+    if let Some(screen) = screen {
+        bench.tape.checked(&screen, name, passed, claim);
+    }
     Ok(Reply::ok(match (passed, left) {
         (true, _) => "Recorded as passed.".to_owned(),
         (false, 0) => "Recorded as failed. No failure capture is left in this run.".to_owned(),
@@ -91,6 +101,7 @@ pub(super) fn finish(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     };
     let counts = format!("{passed} passed, {failed} failed");
     bench.step(platform(bench), "verify_finish", &counts, None);
+    bench.tape.finished(bench);
     result(bench, asked, phase == Phase::Passed, counts.clone());
     Ok(Reply::ok(if phase == Phase::Passed {
         format!(

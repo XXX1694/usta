@@ -7,6 +7,7 @@ mod draw;
 mod ears;
 #[cfg(target_os = "macos")]
 mod filter;
+mod flat;
 mod glance;
 mod holder;
 mod input;
@@ -33,6 +34,7 @@ use tokio::sync::watch;
 
 pub use body::Family;
 pub use cursor::Cursors;
+pub use flat::{Print, flat};
 use glance::Glance;
 use painter::Painter;
 pub use screen::Screen;
@@ -138,6 +140,10 @@ impl Drop for Pane {
 impl Shown {
     pub fn number(&self) -> u64 {
         self.number
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        self.size
     }
 
     pub fn taken(&self) -> Instant {

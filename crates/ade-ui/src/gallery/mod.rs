@@ -1,4 +1,5 @@
 mod asking;
+mod board;
 mod components;
 mod composer;
 mod controls;
@@ -27,7 +28,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 33] = [
+const SECTIONS: [(&str, &str, Sample); 34] = [
     (
         "Controls",
         "A button is a word with room around it: the ground comes under the pointer and answers a press with a lighter fill. One solid word commits. A field is a line on the sheet.",
@@ -189,6 +190,11 @@ const SECTIONS: [(&str, &str, Sample); 33] = [
         devices::agents,
     ),
     (
+        "Device board",
+        "One scenario on several devices. The steps stand once, each lane has a mark per step, and the row where lanes part is the only bright one. A finished lane keeps its last picture. The name of the run says the result.",
+        board::board,
+    ),
+    (
         "Text helpers",
         "Section labels and inline code.",
         components::text,
@@ -303,6 +309,7 @@ pub fn open(smoking: bool, cx: &mut App) {
         }
         offscreen::put_the_pointer_aside(window, cx);
         devices::set_up(window, cx);
+        board::set_up(window, cx);
         cx.new(|_| Gallery {
             scroll: ScrollHandle::new(),
         })

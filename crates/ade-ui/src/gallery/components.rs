@@ -63,7 +63,7 @@ const STATUSES: [AgentStatus; 7] = [
     AgentStatus::Failed,
 ];
 
-const TOOLS: [RowKind; 9] = [
+const TOOLS: [RowKind; 10] = [
     RowKind::Read,
     RowKind::Edit,
     RowKind::Command,
@@ -71,6 +71,7 @@ const TOOLS: [RowKind; 9] = [
     RowKind::Git,
     RowKind::Subagent,
     RowKind::Device,
+    RowKind::Board,
     RowKind::Tool,
     RowKind::Work,
 ];

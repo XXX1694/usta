@@ -1,19 +1,31 @@
 use serde_json::Value;
 
+use crate::error::DeviceError;
 use crate::tree::Bounds;
 
 use super::ui::{IDENTIFIER, NAMES, VALUES, bounds_of, first_said, is_group, said};
 
 const MOST: usize = 40;
-const QUESTION: &str = "describe-ui";
+pub(super) const QUESTION: &str = "describe-ui";
 
-pub(super) struct Hollow<'a> {
+struct Hollow<'a> {
     element: &'a mut Value,
     identifier: String,
     at: (i32, i32),
 }
 
-pub(super) fn hollow_elements(page: &mut Value) -> Vec<Hollow<'_>> {
+pub(super) fn look_into(page: &mut Value, ask: impl Fn(&str) -> Result<String, DeviceError>) {
+    let hollow = hollow_elements(page);
+    if hollow.is_empty() {
+        return;
+    }
+    match ask(&questions(&hollow)) {
+        Ok(answers) => fill(hollow, &answers),
+        Err(error) => tracing::debug!(%error, "axe could not look into the empty elements"),
+    }
+}
+
+fn hollow_elements(page: &mut Value) -> Vec<Hollow<'_>> {
     let roots = match page {
         Value::Array(roots) => roots.as_mut_slice(),
         single => std::slice::from_mut(single),
@@ -28,20 +40,23 @@ pub(super) fn hollow_elements(page: &mut Value) -> Vec<Hollow<'_>> {
     found
 }
 
-pub(super) fn questions(hollow: &[Hollow<'_>]) -> String {
+fn questions(hollow: &[Hollow<'_>]) -> String {
     hollow
         .iter()
         .map(|asked| format!("{QUESTION} --point {},{}\n", asked.at.0, asked.at.1))
         .collect()
 }
 
-pub(super) fn fill(hollow: Vec<Hollow<'_>>, answers: &str) {
-    let answers = answers
+pub(super) fn answers_in(answers: &str) -> impl Iterator<Item = Value> {
+    answers
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|answer| answer["command"] == QUESTION);
-    for (asked, mut answer) in hollow.into_iter().zip(answers) {
-        let told = answer["data"]["result"].take();
+        .filter(|answer| answer["command"] == QUESTION)
+        .map(|mut answer| answer["data"]["result"].take())
+}
+
+fn fill(hollow: Vec<Hollow<'_>>, answers: &str) {
+    for (asked, told) in hollow.into_iter().zip(answers_in(answers)) {
         let same = told
             .as_object()
             .and_then(|told| said(told, IDENTIFIER))

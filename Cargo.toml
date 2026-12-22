@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/ade-board",
     "crates/ade-bridge",
     "crates/ade-core",
     "crates/ade-devices",
@@ -20,6 +21,7 @@ repository = "https://github.com/XXX1694/usta"
 publish = false
 
 [workspace.dependencies]
+ade-board = { path = "crates/ade-board" }
 ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
@@ -46,7 +48,9 @@ mach2 = "0.8.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSResponder", "NSWindow"] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video"] }
 objc2-core-foundation = "0.3.2"
+objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "CMSampleBuffer", "CMTime", "objc2-core-video"] }
 objc2-core-video = { version = "0.3.2", features = ["objc2-io-surface", "objc2-metal"] }
 objc2-foundation = "0.3.2"
 objc2-io-surface = "0.3.2"

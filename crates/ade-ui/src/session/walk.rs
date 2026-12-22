@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{EventId, TimelineItem, TraceEvent};
+use ade_core::{EventId, RowKind, TimelineItem, TraceEvent};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, Context, KeyDownEvent, Pixels, Role, TestSupportExt, Window, div,
@@ -22,7 +22,7 @@ pub(super) fn opens(events: &[Arc<TraceEvent>]) -> bool {
 
 fn is_stop(item: &TimelineItem) -> bool {
     match item {
-        TimelineItem::Row(row) => opens(row.events()),
+        TimelineItem::Row(row) => row.kind() == RowKind::Board || opens(row.events()),
         TimelineItem::Gate(event) | TimelineItem::Error(event) => {
             opens(std::slice::from_ref(event))
         }
@@ -174,6 +174,9 @@ impl SessionView {
 
     fn press_here(&mut self, here: Option<Stop>, cx: &mut Context<Self>) {
         if let Some(Stop { ix, key }) = here {
+            if self.open_the_board(key, cx) {
+                return;
+            }
             self.toggle(key, ix, cx);
             self.walk.go(key);
         }

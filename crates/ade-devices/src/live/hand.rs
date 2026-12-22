@@ -265,6 +265,10 @@ impl Hand {
         self.queue.put(act);
     }
 
+    pub fn turn_for_usta(&self, side: Side) {
+        self.queue.put(Act::Turn(side));
+    }
+
     pub(super) fn hold(&self) -> &Hold {
         &self.hold
     }

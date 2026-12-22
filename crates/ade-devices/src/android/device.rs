@@ -5,11 +5,13 @@ use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live, Place, Turn};
+use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::tree::{Bounds, Node};
 
+use super::browser::{PageWatch, wake};
 use super::dump::{hierarchy_in, laid_in, parse_dump};
 use super::link::Link;
-use super::{QUICK, SLOW, input, live};
+use super::{QUICK, SLOW, input, live, settings};
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_WIDTH_AT: usize = 16;
@@ -22,6 +24,7 @@ pub struct AndroidDevice {
     laid: Turn,
     size: Option<(i32, i32)>,
     live: OnceLock<Live>,
+    pages: PageWatch,
 }
 
 impl fmt::Debug for AndroidDevice {
@@ -41,7 +44,18 @@ impl AndroidDevice {
             laid: Turn::Upright,
             size: None,
             live: OnceLock::new(),
+            pages: PageWatch::default(),
         }
+    }
+
+    fn dumped(&self) -> Result<String, DeviceError> {
+        let words = ["exec-out", "uiautomator", "dump", "/dev/tty"];
+        let printed = self.link.text(&words, SLOW)?;
+        hierarchy_in(&printed).map(str::to_owned)
+    }
+
+    fn is_in_a_hand(&self) -> bool {
+        self.live.get().is_some_and(|live| live.hold().is_held())
     }
 
     fn held(&self) -> Turn {
@@ -110,12 +124,19 @@ impl Device for AndroidDevice {
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
-        let printed = self
-            .link
-            .text(&["exec-out", "uiautomator", "dump", "/dev/tty"], SLOW)?;
-        let hierarchy = hierarchy_in(&printed)?;
-        let tree = parse_dump(hierarchy)?;
-        self.laid = laid_in(hierarchy);
+        let mut hierarchy = self.dumped()?;
+        if !self.is_in_a_hand()
+            && let Some(browser) = self.pages.lost_in(&hierarchy)
+        {
+            tracing::debug!(
+                browser,
+                "the page is gone from the tree, leaving it for a moment"
+            );
+            wake(&self.link, browser)?;
+            hierarchy = self.dumped()?;
+        }
+        let tree = parse_dump(&hierarchy)?;
+        self.laid = laid_in(&hierarchy);
         self.snapshot = Some(tree.clone());
         Ok(tree.compact())
     }
@@ -170,6 +191,36 @@ impl Device for AndroidDevice {
 
     fn live(&self) -> Option<Live> {
         Some(self.live.get_or_init(|| live::over(&self.link)).clone())
+    }
+
+    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        match setting {
+            Setting::Orientation(wanted) => match self.live() {
+                Some(live) => turn_to(&live, *wanted),
+                None => Err(DeviceError::Unsupported(setting.name())),
+            },
+            other => settings::set(&self.link, other, app),
+        }
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        if before.setting != "orientation" {
+            return settings::put_back(&self.link, before);
+        }
+        let live = self
+            .live()
+            .ok_or(DeviceError::Unsupported(before.setting))?;
+        turn_back(&live, before)
+    }
+
+    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
+        match input::package_of(app) {
+            Some(package) => {
+                let words = ["am", "force-stop", package];
+                self.link.shell(&words, QUICK).map(drop)
+            }
+            None => Ok(()),
+        }
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {

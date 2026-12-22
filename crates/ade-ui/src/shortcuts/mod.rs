@@ -28,6 +28,7 @@ actions!(
         ToggleSidebar,
         ShowChanges,
         ShowPreview,
+        ShowBoard,
         NextSession,
         PreviousSession,
         NextNeedsYou,
@@ -122,6 +123,12 @@ pub fn commands() -> Vec<Command> {
             || Box::new(ShowPreview),
         ),
         command(
+            "Run on several devices",
+            IconName::Columns3,
+            &["board", "scenario", "devices", "report", "test"],
+            || Box::new(ShowBoard),
+        ),
+        command(
             "Show or hide the terminal",
             IconName::Terminal,
             &["shell", "toggle"],
@@ -176,6 +183,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
+        KeyBinding::new("cmd-shift-d", ShowBoard, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
         KeyBinding::new("cmd-shift-a", NextNeedsYou, None),
@@ -316,6 +324,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     in_cockpit::<ShowPreview>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
+    in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
     in_cockpit::<NextSession>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.step_session(1, cx);
     });

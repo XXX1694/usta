@@ -1,6 +1,7 @@
 mod actions;
 mod arrivals;
 mod blank;
+mod board_line;
 pub(crate) mod cards;
 mod clear;
 pub(crate) mod composer;
@@ -61,6 +62,7 @@ use gpui_kit::{
     Pixels, Subscription, TestSupportExt, Window, div, list,
 };
 
+use crate::board::Moved;
 use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
 use crate::focus::Walk;
@@ -102,7 +104,7 @@ pub struct SessionView {
     arrivals: arrivals::Arrivals,
     hold: hold::Hold,
     texts: edge::Texts,
-    _subscriptions: [Subscription; 7],
+    _subscriptions: [Subscription; 8],
 }
 
 impl SessionView {
@@ -116,6 +118,7 @@ impl SessionView {
         });
         let effort_slider = cx.new(|_| effort::slider_state());
         let terminals = cockpit.read(cx).terminals().clone();
+        let desk = cockpit.read(cx).desk().clone();
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
         list.set_follow_mode(FollowMode::Tail);
         let subscriptions =
@@ -152,6 +155,7 @@ impl SessionView {
                 cx.observe(&composer, |_, _, cx| cx.notify()),
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
+                cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
             ];
         Self {
             cockpit,

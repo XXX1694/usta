@@ -16,6 +16,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
+use crate::board;
 use crate::cockpit::{CenterView, Cockpit, ProjectSetup};
 use crate::ids;
 use crate::page;
@@ -28,14 +29,16 @@ pub enum ProjectTab {
     #[default]
     Run,
     Checks,
+    Scenarios,
     Kit,
     Worktrees,
 }
 
 impl ProjectTab {
-    pub const ALL: [ProjectTab; 4] = [
+    pub const ALL: [ProjectTab; 5] = [
         ProjectTab::Run,
         ProjectTab::Checks,
+        ProjectTab::Scenarios,
         ProjectTab::Kit,
         ProjectTab::Worktrees,
     ];
@@ -44,6 +47,7 @@ impl ProjectTab {
         match self {
             ProjectTab::Run => "Run",
             ProjectTab::Checks => "Checks",
+            ProjectTab::Scenarios => "Scenarios",
             ProjectTab::Kit => "Agents and skills",
             ProjectTab::Worktrees => "Worktrees",
         }
@@ -73,12 +77,20 @@ pub struct ProjectView {
     written_for: Option<ProjectId>,
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
-    _observer: Subscription,
+    _observers: [Subscription; 2],
 }
 
 impl ProjectView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let observer = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        let desk = cockpit.read(cx).desk().clone();
+        let observers = [
+            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&desk, |this, _, cx| {
+                if this.tab == ProjectTab::Scenarios {
+                    cx.notify();
+                }
+            }),
+        ];
         Self {
             cockpit,
             tab: ProjectTab::default(),
@@ -86,7 +98,7 @@ impl ProjectView {
             written_for: None,
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
-            _observer: observer,
+            _observers: observers,
         }
     }
 
@@ -107,6 +119,7 @@ impl ProjectView {
         let state = self.cockpit.read(cx).state();
         self.parked
             .retain(|project, _| state.project(*project).is_some());
+        self.look_for_scenarios(cx);
     }
 
     fn forms_of(&mut self, project: ProjectId) -> Option<&mut Forms> {
@@ -129,7 +142,20 @@ impl ProjectView {
                     cockpit.review_worktrees(project, true, cx);
                 });
             }
+            self.look_for_scenarios(cx);
             cx.notify();
+        }
+    }
+
+    fn look_for_scenarios(&self, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let project = self.shown(cx).and_then(|id| view.state().project(id));
+        let Some(root) = project.map(|project| project.root.clone()) else {
+            return;
+        };
+        if self.tab == ProjectTab::Scenarios {
+            let desk = view.desk().clone();
+            desk.update(cx, |desk, cx| desk.look_around(root, cx));
         }
     }
 
@@ -140,7 +166,7 @@ impl ProjectView {
             }
             ProjectTab::Checks => checks_tab::asks(setup.standing()),
             ProjectTab::Kit => !matches!(self.forms.kit.mode, kit::Mode::List),
-            ProjectTab::Worktrees => false,
+            ProjectTab::Scenarios | ProjectTab::Worktrees => false,
         }
     }
 
@@ -203,6 +229,10 @@ impl Render for ProjectView {
         let body = match self.tab {
             ProjectTab::Run => run::run_tab(self, id, &setup, leaf, cx),
             ProjectTab::Checks => checks_tab::checks_tab(self, id, &setup, leaf, cx),
+            ProjectTab::Scenarios => {
+                let place = (id, project.name.as_str(), project.root.as_path());
+                board::saved(&self.cockpit, place, leaf, cx)
+            }
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, leaf, cx),
             ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, leaf, cx),
         };
