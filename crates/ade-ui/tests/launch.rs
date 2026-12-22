@@ -197,7 +197,7 @@ fn starting_again_and_a_claude_tab_follow_what_the_session_uses_now(cx: &mut Tes
         line.contains("--model sonnet --effort low --append-system-prompt 'You orchestrate"),
         "{line}"
     );
-    assert_eq!(agent.session(), id.to_string());
+    assert_eq!(agent.session(), "", "only the agent tab is the session's");
 }
 
 #[gpui_kit::test]
