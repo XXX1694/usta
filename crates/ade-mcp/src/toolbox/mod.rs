@@ -4,6 +4,7 @@ mod bench;
 mod common;
 mod demo;
 mod handle;
+mod lent;
 mod machine;
 mod picture;
 mod registry;
