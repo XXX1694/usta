@@ -10,6 +10,7 @@ use crate::frame::Frame;
 use crate::live::Area;
 use crate::program::Program;
 use crate::setting::{Before, Setting, turn_back, turn_to};
+use crate::steady::Steady;
 use crate::tree::{Bounds, Node};
 
 use super::camera::Camera;
@@ -42,6 +43,7 @@ pub struct IosDevice {
     udid: String,
     snapshot: Option<Node>,
     camera: Camera,
+    steady: Steady,
     speaks: Option<String>,
 }
 
@@ -68,6 +70,7 @@ impl IosDevice {
             tools,
             udid,
             snapshot: None,
+            steady: Steady::default(),
             speaks: None,
         }
     }
@@ -196,7 +199,7 @@ impl Device for IosDevice {
         let ask = |asked: &str| self.answered(asked);
         look_into(&mut page, ask);
         read_the_web_page(&mut page, ask);
-        let tree = tree_of(&page)?;
+        let tree = self.steady.named(tree_of(&page)?);
         self.snapshot = Some(tree.clone());
         Ok(tidy(tree.compact()))
     }

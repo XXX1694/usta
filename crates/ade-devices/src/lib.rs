@@ -10,6 +10,7 @@ pub mod live;
 mod loans;
 mod program;
 mod setting;
+mod steady;
 mod tree;
 pub mod web;
 

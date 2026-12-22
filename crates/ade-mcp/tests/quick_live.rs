@@ -89,7 +89,12 @@ fn main() {
     if let Ok(udid) = std::env::var("USTA_SIMULATOR") {
         let phone = Simulator::booted(&udid);
         let rows = ["button \"General\"", "button \"Accessibility\""];
-        settings_presses(&phone.id(), "com.apple.Preferences", &rows, "button \"Settings\"");
+        settings_presses(
+            &phone.id(),
+            "com.apple.Preferences",
+            &rows,
+            "button \"Settings\"",
+        );
     }
     if let Ok(avd) = std::env::var("USTA_AVD") {
         let phone = Emulator::booted_for_nothing_to_stay(&avd);

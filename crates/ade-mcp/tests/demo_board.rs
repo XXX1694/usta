@@ -63,7 +63,10 @@ fn the_company_of_the_demo_plays_one_scenario_and_one_lane_fails() {
     let film = playback(lane.film.as_deref().unwrap()).unwrap();
     let last = &film.last().unwrap().bgra;
     let light = last.iter().map(|byte| u64::from(*byte)).sum::<u64>() / last.len() as u64;
-    assert!(light < 128, "it ends in the dark, before the theme went back");
+    assert!(
+        light < 128,
+        "it ends in the dark, before the theme went back"
+    );
     let earlier = board.earlier();
     assert_eq!(earlier.len(), 1);
     let read = earlier[0].run.as_ref().unwrap();

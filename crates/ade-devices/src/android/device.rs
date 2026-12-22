@@ -7,6 +7,7 @@ use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live, Place, Turn};
 use crate::setting::{Before, Setting, turn_back, turn_to};
+use crate::steady::Steady;
 use crate::tree::{Bounds, Node};
 
 use super::browser::{PageWatch, wake};
@@ -26,6 +27,7 @@ pub struct AndroidDevice {
     size: Option<(i32, i32)>,
     live: OnceLock<Live>,
     pages: PageWatch,
+    steady: Steady,
 }
 
 impl fmt::Debug for AndroidDevice {
@@ -46,6 +48,7 @@ impl AndroidDevice {
             size: None,
             live: OnceLock::new(),
             pages: PageWatch::default(),
+            steady: Steady::default(),
         }
     }
 
@@ -140,7 +143,7 @@ impl Device for AndroidDevice {
             wake(&self.link, browser)?;
             hierarchy = self.dumped()?;
         }
-        let tree = parse_dump(&hierarchy)?;
+        let tree = self.steady.named(parse_dump(&hierarchy)?);
         self.laid = laid_in(&hierarchy);
         self.snapshot = Some(tree.clone());
         Ok(tree.compact())
