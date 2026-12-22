@@ -3,6 +3,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod beside;
 #[cfg(target_os = "macos")]
 mod emulator;
 mod idle;
@@ -14,13 +15,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Project, TaskSession, ToolStatus, TraceEvent, TraceKind,
-    TracePayload,
+    AgentKind, AgentStatus, BusEvent, Project, SessionId, TaskSession, ToolStatus, TraceEvent,
+    TraceKind, TracePayload,
 };
-use ade_ui::cockpit::{Choices, PanelTab};
-use ade_ui::ids;
+use ade_ui::cockpit::{Choices, Cockpit, PanelTab};
+use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{Entity, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
 use support::repo::{Repo, lines};
 use support::{
     cockpit, feed, open, open_session, project, session, trace, use_plain_shell, wait_until,
@@ -305,9 +306,15 @@ fn a_change_across_many_files_is_drawn_within_the_frame_budget(cx: &mut TestAppC
     within_budget(scroll.report(), "a scrolled change across many files");
 }
 
-#[gpui_kit::test]
-#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
-fn a_large_review_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+struct Review<'a> {
+    shell: Entity<Shell>,
+    cockpit: Entity<Cockpit>,
+    session: SessionId,
+    _repo: Repo,
+    cx: &'a mut VisualTestContext,
+}
+
+fn review(cx: &mut TestAppContext) -> Review<'_> {
     let (shell, cx) = open(cx, None);
     use_plain_shell(&shell, cx);
     let repo = Repo::new();
@@ -348,6 +355,25 @@ fn a_large_review_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     wait_until(cx, "the review of every file", |cx| {
         changed(cx) == Some(REVIEWED_FILES)
     });
+    Review {
+        shell,
+        cockpit,
+        session,
+        _repo: repo,
+        cx,
+    }
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn a_large_review_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    let Review {
+        cockpit,
+        session,
+        _repo: _kept,
+        cx,
+        ..
+    } = review(cx);
     let shown: usize = cockpit.read_with(cx, |cockpit, _| {
         let session = cockpit.state().session(session).unwrap();
         let view = cockpit.git_of(session).unwrap();
