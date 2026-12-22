@@ -21,7 +21,7 @@ pub mod trace;
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
-pub use demo::{DemoConfig, DemoFeed, Played, Player, Scene, Staged};
+pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};

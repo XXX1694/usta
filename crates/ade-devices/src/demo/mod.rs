@@ -70,6 +70,7 @@ impl Screen {
                 Element("button", "Create an account", [176, 808, 123, 20]),
             ],
             Screen::FaceId => &[
+                Element("image", "Face ID", [149, 542, 104, 104]),
                 Element("heading", "Unlock Harbor", [129, 671, 144, 20]),
                 Element("text", "Look at your phone to sign in", [106, 702, 190, 38]),
                 Element("button", "Use password instead", [24, 764, 354, 52]),
@@ -95,7 +96,7 @@ impl Screen {
 
     fn after(self, pressed: &str) -> Self {
         match (self, pressed) {
-            (_, "Email" | PASSWORD | "Name or code") => self,
+            (_, "Email" | PASSWORD | "Name or code" | "Currency" | "Trips") => self,
             (Screen::SignIn, "Sign in") => Screen::Trips,
             (Screen::FaceId, "Use password instead") => Screen::SignIn,
             (Screen::Currency, _) => Screen::Trips,
@@ -131,12 +132,17 @@ impl Element {
 pub struct DemoPhone {
     phone: Arc<Phone>,
     live: Live,
+    beats: Beats,
 }
 
 impl DemoPhone {
     pub fn keeping_time_with(beats: &Beats) -> Self {
         let (phone, live) = phone::switched_on(beats);
-        Self { phone, live }
+        Self {
+            phone,
+            live,
+            beats: beats.clone(),
+        }
     }
 
     fn screen(&self) -> Screen {
@@ -217,16 +223,22 @@ impl Device for DemoPhone {
                 .find(|element| element.contains(*x, *y))
                 .map(|element| element.1.to_owned()),
         };
+        self.beats.act();
         self.phone
             .go(pressed.map_or(screen.next(), |name| screen.after(&name)));
         Ok(())
     }
 
     fn type_text(&mut self, _: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        into.map_or(Ok(()), |reference| self.named(reference).map(drop))
+        if let Some(reference) = into {
+            self.named(reference)?;
+        }
+        self.beats.act();
+        Ok(())
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
+        self.beats.act();
         match key {
             Key::Back | Key::Escape => self.step_back(),
             Key::Home => self.phone.go(Screen::SignIn),
@@ -238,6 +250,7 @@ impl Device for DemoPhone {
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
         let (across, down) = (to.0 - from.0, to.1 - from.1);
+        self.beats.act();
         if across.abs() <= down.abs() {
             self.phone.scroll_by(-down as f32 / POINTS.1 as f32);
         } else if across > 0 {

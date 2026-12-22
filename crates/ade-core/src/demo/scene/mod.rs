@@ -5,6 +5,7 @@ mod invoices;
 mod moves;
 mod offline;
 mod others;
+mod pair;
 mod player;
 mod sign_in;
 mod splits;
@@ -15,7 +16,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-pub use player::{Played, Player};
+pub use beat::Call;
+pub use player::{Called, Played, Player};
 
 use crate::bus::BusEvent;
 use crate::ids::SessionId;
@@ -34,6 +36,7 @@ pub enum Scene {
     Plan,
     Question,
     Preview,
+    PreviewPair,
 }
 
 pub struct Staged {
@@ -45,7 +48,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 8] = [
+    pub const ALL: [Scene; 9] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -54,6 +57,7 @@ impl Scene {
         Scene::Plan,
         Scene::Question,
         Scene::Preview,
+        Scene::PreviewPair,
     ];
 
     pub fn name(self) -> &'static str {
@@ -66,11 +70,16 @@ impl Scene {
             Scene::Plan => "plan",
             Scene::Question => "question",
             Scene::Preview => "preview",
+            Scene::PreviewPair => "preview-pair",
         }
     }
 
     pub fn named(name: &str) -> Option<Scene> {
         Scene::ALL.into_iter().find(|scene| scene.name() == name)
+    }
+
+    pub fn has_a_phone(self) -> bool {
+        matches!(self, Scene::Preview | Scene::PreviewPair)
     }
 
     pub fn held_at() -> DateTime<Utc> {
@@ -87,6 +96,7 @@ impl Scene {
             Scene::Plan => &offline::PLANNING,
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,
+            Scene::PreviewPair => &pair::ROLE,
         }
     }
 
@@ -110,7 +120,7 @@ impl Scene {
         Staged {
             events,
             shown,
-            phone: shown.filter(|_| self == Scene::Preview),
+            phone: shown.filter(|_| self.has_a_phone()),
             turns,
             player: Player::new(tellers, lead, star.cues),
         }

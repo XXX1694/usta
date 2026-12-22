@@ -11,6 +11,7 @@ const MODEL: &str = "iPhone 17 Pro";
 const NAME: &str = "The demo phone";
 const THREAD: &str = "usta-demo-phone";
 const BEAT: Duration = Duration::from_micros(16_667);
+const LOOK_AGAIN: Duration = Duration::from_millis(1);
 const ASLEEP: Duration = Duration::from_secs(3600);
 
 #[derive(Default)]
@@ -23,6 +24,8 @@ struct ByHand {
 pub struct Beats {
     clock: Clock,
     by_hand: Option<Arc<Mutex<ByHand>>>,
+    an_act: Duration,
+    busy: Arc<Mutex<Vec<Instant>>>,
 }
 
 impl Beats {
@@ -30,6 +33,35 @@ impl Beats {
         Self {
             clock: Clock::by_hand(),
             by_hand: Some(Arc::default()),
+            ..Self::default()
+        }
+    }
+
+    pub fn with_acts_of(self, an_act: Duration) -> Self {
+        Self { an_act, ..self }
+    }
+
+    pub fn is_waited_for(&self) -> bool {
+        let now = self.clock.now();
+        locked(&self.busy).iter().any(|until| *until > now)
+    }
+
+    pub(super) fn act(&self) {
+        if self.an_act.is_zero() {
+            return;
+        }
+        if self.are_real() {
+            thread::sleep(self.an_act);
+            return;
+        }
+        let until = self.clock.now() + self.an_act;
+        locked(&self.busy).push(until);
+        while self.clock.now() < until {
+            thread::sleep(LOOK_AGAIN);
+        }
+        let mut busy = locked(&self.busy);
+        if let Some(at) = busy.iter().position(|known| *known == until) {
+            busy.swap_remove(at);
         }
     }
 

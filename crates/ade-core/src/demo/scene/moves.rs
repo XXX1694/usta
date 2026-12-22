@@ -158,11 +158,11 @@ impl Teller {
                 self.session.activity = Some((*activity).to_owned());
                 self.session.attention = None;
             }
-            Move::Touches => {}
+            Move::Calls(..) => {}
         }
     }
 
-    fn member(&self, at: usize) -> Option<(crate::ids::EventId, String)> {
+    pub(super) fn member(&self, at: usize) -> Option<(crate::ids::EventId, String)> {
         let member = self.crew.get(at)?;
         Some((member.launch, member.agent.clone()))
     }

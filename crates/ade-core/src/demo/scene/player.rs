@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::beat::{Cue, Move};
+use super::beat::{Call, Cue, Move, Who};
 use super::teller::Teller;
 use crate::bus::BusEvent;
 use crate::ids::SessionId;
@@ -15,7 +15,12 @@ const REFUSED: &str = "Understood, I'll do without it.";
 
 pub struct Played {
     pub events: Vec<BusEvent>,
-    pub touches: bool,
+    pub called: Vec<Called>,
+}
+
+pub struct Called {
+    pub agent: Option<String>,
+    pub calls: &'static [Call],
 }
 
 pub struct Player {
@@ -50,12 +55,20 @@ impl Player {
         let cue = self.cues.next()?;
         let lead = self.lead;
         let teller = self.teller(lead)?;
+        let mut called = Vec::new();
         for step in cue.moves {
             teller.make(step);
+            if let Move::Calls(who, calls) = step {
+                let agent = match who {
+                    Who::Main => None,
+                    Who::Helper(at) => teller.member(*at).map(|(_, agent)| agent),
+                };
+                called.push(Called { agent, calls });
+            }
         }
         Some(Played {
             events: teller.take_events(),
-            touches: cue.moves.iter().any(|step| matches!(step, Move::Touches)),
+            called,
         })
     }
 

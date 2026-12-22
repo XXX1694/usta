@@ -1,3 +1,4 @@
+use serde_json::Value;
 use uuid::Uuid;
 
 use crate::asked::AskedKind;
@@ -141,5 +142,29 @@ pub(super) enum Move {
         status: AgentStatus,
         activity: &'static str,
     },
-    Touches,
+    Calls(Who, &'static [Call]),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Call {
+    pub tool: &'static str,
+    given: &'static str,
+}
+
+impl Call {
+    pub(super) const fn of(tool: &'static str, given: &'static str) -> Self {
+        Self { tool, given }
+    }
+
+    pub fn arguments(&self) -> Value {
+        serde_json::from_str(self.given).unwrap_or_default()
+    }
+}
+
+pub(super) const fn on_the_phone(action: &'static str, detail: &'static str) -> Step {
+    Step::Device {
+        platform: "ios",
+        action,
+        detail,
+    }
 }

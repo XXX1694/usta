@@ -80,7 +80,7 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
             }
         }
         assert_eq!(first.shown.is_none(), scene == Scene::Home);
-        assert_eq!(first.phone.is_some(), scene == Scene::Preview);
+        assert_eq!(first.phone.is_some(), scene.has_a_phone());
         assert!(first.shown.is_none_or(|shown| known.contains(&shown)));
     }
 }
@@ -310,6 +310,26 @@ fn the_phone_is_being_checked() {
     assert!(actions.contains(&"verify_begin".to_owned()));
     assert!(actions.contains(&"check_passed".to_owned()));
     assert!(!actions.contains(&"verify_finish".to_owned()));
+}
+
+#[test]
+fn the_agents_of_a_phone_scene_really_call_their_tools() {
+    for (scene, agents) in [
+        (Scene::Preview, vec!["qa"]),
+        (Scene::PreviewPair, vec!["design", "qa"]),
+    ] {
+        let mut staged = scene.set();
+        let mut callers = BTreeSet::new();
+        while let Some(played) = staged.player.play() {
+            for called in played.called {
+                callers.insert(called.agent.unwrap());
+                for call in called.calls {
+                    assert!(call.arguments().is_object(), "{}", call.tool);
+                }
+            }
+        }
+        assert_eq!(Vec::from_iter(callers), agents);
+    }
 }
 
 #[test]
