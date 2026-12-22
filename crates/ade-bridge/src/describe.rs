@@ -2,6 +2,7 @@ use ade_core::asked::revealed;
 use serde_json::Value;
 
 use crate::asked::PLAN_TOOL;
+use crate::private::kept;
 
 const SUMMARY_LIMIT: usize = 96;
 const DETAIL_LIMIT: usize = 400;
@@ -161,6 +162,7 @@ pub fn tool_label(tool: &str) -> String {
 }
 
 pub fn summary(tool: &str, input: &Value) -> String {
+    let input = &*kept(tool, input);
     let line = match tool {
         "Read" => path_name(input).map(|name| format!("Read {name}")),
         "Edit" | "MultiEdit" | "NotebookEdit" => {
@@ -218,6 +220,7 @@ pub fn activity(tool: &str, input: &Value) -> String {
 }
 
 pub fn detail(tool: &str, input: &Value) -> String {
+    let input = &*kept(tool, input);
     if tool == PLAN_TOOL {
         let title = said_line(text(input, "plan").unwrap_or_default(), SUMMARY_LIMIT);
         return revealed(&title).into_owned();

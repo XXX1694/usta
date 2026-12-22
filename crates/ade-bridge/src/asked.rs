@@ -4,11 +4,21 @@ use ade_core::{Asked, AskedKind};
 use serde_json::Value;
 use similar::{ChangeTag, TextDiff};
 
+use crate::private::{as_a_password, is_private, kept};
+
 const DIFF_PATIENCE: Duration = Duration::from_millis(200);
 
 pub const PLAN_TOOL: &str = "ExitPlanMode";
 
-pub fn asked(tool: &str, input: &Value) -> Asked {
+pub fn asked(tool: &str, input: &Value, is_password: bool) -> Asked {
+    if is_private(tool) {
+        let shown = if is_password {
+            whole(&as_a_password(tool, input))
+        } else {
+            whole(input)
+        };
+        return whole_input(&kept(tool, input)).never_saving(&shown);
+    }
     let shaped = match tool {
         "Bash" => command(input),
         "Edit" => edit(input),
@@ -153,14 +163,18 @@ fn plan(input: &Value) -> Option<Asked> {
 }
 
 fn whole_input(input: &Value) -> Asked {
+    Asked::new(AskedKind::Input, &whole(input))
+}
+
+fn whole(input: &Value) -> String {
     let only = input
         .as_object()
         .filter(|fields| fields.len() == 1)
         .and_then(|fields| fields.values().next())
         .and_then(Value::as_str);
     match only {
-        Some(only) => Asked::new(AskedKind::Input, only),
-        None if input.is_null() => Asked::new(AskedKind::Input, ""),
-        None => Asked::new(AskedKind::Input, &format!("{input:#}")),
+        Some(only) => only.to_owned(),
+        None if input.is_null() => String::new(),
+        None => format!("{input:#}"),
     }
 }

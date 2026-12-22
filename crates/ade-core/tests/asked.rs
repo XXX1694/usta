@@ -138,3 +138,20 @@ fn a_reply_without_a_reason_still_reads() {
     .unwrap();
     assert!(matches!(reply, UserReply::Permission { reason: None, .. }));
 }
+
+#[test]
+fn what_is_never_saved_is_shown_but_not_written() {
+    let asked = Asked::new(AskedKind::Input, "text: ••••").never_saving("text: hunter2");
+    assert_eq!(asked.shown(), "text: hunter2");
+
+    let written = serde_json::to_string(&asked).unwrap();
+    assert!(!written.contains("hunter2"), "{written}");
+    let read: Asked = serde_json::from_str(&written).unwrap();
+    assert_eq!(read.shown(), "text: ••••");
+
+    let long = format!("start {} end", "x".repeat(2 * ASKED_BYTES));
+    let shown = Asked::new(AskedKind::Input, "").never_saving(&long);
+    let shown = shown.shown();
+    assert!(shown.starts_with("start") && shown.ends_with("end"));
+    assert!(shown.contains("characters are not shown") && shown.len() < 2 * ASKED_BYTES);
+}

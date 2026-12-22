@@ -14,6 +14,7 @@ mod overwrite;
 mod paste;
 mod patch;
 mod patience;
+mod private;
 mod report;
 mod server;
 mod shell_steps;

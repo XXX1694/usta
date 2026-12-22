@@ -34,6 +34,10 @@ pub trait Tools: Send + Sync + 'static {
     fn call(&self, asked: Asked) -> Answering;
 
     fn heard(&self, _session: SessionId, _tool_use: &str, _by: Caller) {}
+
+    fn types_a_password(&self, _session: SessionId, _arguments: &Value) -> bool {
+        false
+    }
 }
 
 pub(crate) fn as_tool_use(id: &str) -> Option<&str> {

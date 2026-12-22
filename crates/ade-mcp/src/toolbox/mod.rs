@@ -175,6 +175,11 @@ impl Tools for Toolbox {
     fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
         self.bench(session).acts.heard(tool_use, by);
     }
+
+    fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {
+        let known = self.shared.benches().get(&session).cloned();
+        known.is_some_and(|bench| handle::types_a_password(&bench, arguments))
+    }
 }
 
 pub struct Viewport {

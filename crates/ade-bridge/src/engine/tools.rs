@@ -14,6 +14,7 @@ use crate::describe::{
 };
 use crate::event::ToolCall;
 use crate::patch::file_change;
+use crate::private::kept;
 
 const OUTPUT_LIMIT: usize = 24 * 1024;
 const LAUNCHED: &str = "async_launched";
@@ -76,7 +77,7 @@ impl Live {
         self.trace_by(by, kind, summary(tool, input))
             .with_payload(TracePayload::Tool {
                 tool: tool_label(tool),
-                input: input.clone(),
+                input: kept(tool, input).into_owned(),
                 output: None,
                 status: ToolStatus::Running,
             })
