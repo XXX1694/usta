@@ -132,6 +132,9 @@ fn lane_html(out: &mut String, run: &RunState, lane: &LaneState) {
             .map(|name| safe(&name.to_string_lossy()))
             .unwrap_or_default()
     };
+    if let Some(unseen) = &lane.unseen {
+        let _ = write!(out, "<p class=\"quiet\">{}</p>", safe(unseen));
+    }
     if let Some(still) = &lane.still {
         let _ = write!(out, "<img src=\"{}\" alt=\"The failed step\">", name(still));
     }

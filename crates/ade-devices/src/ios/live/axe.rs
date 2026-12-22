@@ -1,7 +1,3 @@
-use std::io::{BufRead, BufReader, ErrorKind, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Stdio};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -13,6 +9,7 @@ use crate::device::Device;
 use crate::error::DeviceError;
 use crate::ios::IosDevice;
 use crate::ios::panel::{Panel, panel_in};
+use crate::kept::Kept;
 use crate::live::{Act, Button, Phase, Place, Side, Touch, Turn};
 use crate::program::Program;
 
@@ -22,18 +19,12 @@ const SLOWEST: f32 = 3.0;
 const FIRST_MODIFIER: u32 = 224;
 const PATIENCE: Duration = Duration::from_secs(10);
 
-struct Serving {
-    child: Child,
-    asks: ChildStdin,
-    answers: Receiver<String>,
-}
-
 pub(super) struct AxeHand {
     axe: Program,
     udid: String,
     device: IosDevice,
     turns: Turns,
-    serving: Option<Serving>,
+    serving: Option<Kept>,
     pressed: Option<(Place, Instant)>,
     patience: Duration,
 }
@@ -115,7 +106,7 @@ impl AxeHand {
             Some(serving) => serving,
             None => self.serve()?,
         };
-        writeln!(serving.asks, "{line}")?;
+        serving.tell(format!("{line}\n").as_bytes())?;
         let said = serving.answer(self.patience);
         self.serving = Some(serving);
         let answer: Value = serde_json::from_str(&said?)
@@ -132,63 +123,15 @@ impl AxeHand {
         Ok(answer)
     }
 
-    fn serve(&self) -> Result<Serving, DeviceError> {
-        let mut child = self
-            .axe
-            .command(&["serve", "--udid", &self.udid])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let (Some(asks), Some(answers)) = (child.stdin.take(), child.stdout.take()) else {
-            return Err(DeviceError::Parse("axe has no pipes".to_owned()));
-        };
-        let mut serving = Serving {
-            child,
-            asks,
-            answers: lines_of(answers),
-        };
+    fn serve(&self) -> Result<Kept, DeviceError> {
+        let mut serving = Kept::start(self.axe.command(&["serve", "--udid", &self.udid]))?;
         serving.answer(self.patience)?;
         Ok(serving)
     }
 
     fn leave(&mut self) {
-        if let Some(mut serving) = self.serving.take() {
-            let _ = serving.child.kill();
-            let _ = serving.child.wait();
-        }
+        self.serving = None;
     }
-}
-
-impl Drop for AxeHand {
-    fn drop(&mut self) {
-        self.leave();
-    }
-}
-
-impl Serving {
-    fn answer(&mut self, patience: Duration) -> Result<String, DeviceError> {
-        let silence = match self.answers.recv_timeout(patience) {
-            Ok(line) => return Ok(line),
-            Err(RecvTimeoutError::Timeout) => ErrorKind::TimedOut,
-            Err(RecvTimeoutError::Disconnected) => ErrorKind::BrokenPipe,
-        };
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        Err(DeviceError::Io(silence.into()))
-    }
-}
-
-fn lines_of(answers: ChildStdout) -> Receiver<String> {
-    let (said, heard) = channel();
-    thread::spawn(move || {
-        for line in BufReader::new(answers).lines().map_while(Result::ok) {
-            if said.send(line).is_err() {
-                return;
-            }
-        }
-    });
-    heard
 }
 
 pub(super) fn turn_at(rotation: u32) -> Turn {
@@ -232,6 +175,8 @@ fn combined(asked: &[Asked]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::io::ErrorKind;
+
     use super::super::typing::PASTE;
     use super::*;
     use crate::ios::Simctl;

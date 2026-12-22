@@ -39,6 +39,17 @@ pub fn read(file: &str, text: &str) -> Result<Scenario, Unreadable> {
     scenario(table.get_ref()).map_err(told)
 }
 
+pub(crate) fn read_step(text: &str) -> Result<Step, String> {
+    let table = Table::parse(text).map_err(|error| error.message().replace('\n', ", "))?;
+    let steps = table
+        .get_ref()
+        .iter()
+        .find(|(key, _)| key.get_ref() == "steps");
+    let read = steps.map(|(_, value)| self::steps(value));
+    let mut read = read.unwrap_or(Ok(Vec::new())).map_err(|(_, why)| why)?;
+    read.pop().ok_or_else(|| "the step is empty".to_owned())
+}
+
 fn scenario(table: &Table) -> Result<Scenario, Fault> {
     let version = table
         .iter()

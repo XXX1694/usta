@@ -101,13 +101,14 @@ impl Users {
 struct Pages {
     users: u64,
     commons: Vec<Arc<Common>>,
+    arriving: Vec<Named>,
     leaving: Vec<Arc<Common>>,
 }
 
 #[derive(Default)]
 pub(super) struct Book {
     pages: Mutex<Pages>,
-    left: Condvar,
+    moved: Condvar,
 }
 
 struct Goodbye<'a> {
@@ -120,7 +121,21 @@ impl Drop for Goodbye<'_> {
         let mut pages = locked(&self.book.pages);
         pages.leaving.retain(|it| !Arc::ptr_eq(it, self.common));
         drop(pages);
-        self.book.left.notify_all();
+        self.book.moved.notify_all();
+    }
+}
+
+struct Arrival<'a> {
+    book: &'a Book,
+    named: &'a Named,
+}
+
+impl Drop for Arrival<'_> {
+    fn drop(&mut self) {
+        let mut pages = locked(&self.book.pages);
+        pages.arriving.retain(|named| named != self.named);
+        drop(pages);
+        self.book.moved.notify_all();
     }
 }
 
@@ -130,20 +145,37 @@ impl Book {
         let mut waited = false;
         while pages.leaving.iter().any(|common| is_it(common)) {
             waited = true;
-            pages = self
-                .left
-                .wait(pages)
-                .unwrap_or_else(PoisonError::into_inner);
+            pages = self.once_moved(pages);
         }
         (pages, waited)
     }
 
+    fn once_moved<'a>(&self, pages: MutexGuard<'a, Pages>) -> MutexGuard<'a, Pages> {
+        self.moved
+            .wait(pages)
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn once_it_is_there_or_gone(&self, named: &Named) -> (MutexGuard<'_, Pages>, bool) {
+        let mut pages = locked(&self.pages);
+        let mut has_left = false;
+        loop {
+            let leaves = pages.leaving.iter().any(|common| common.named == *named);
+            if !leaves && !pages.arriving.contains(named) {
+                return (pages, has_left);
+            }
+            has_left |= leaves;
+            pages = self.once_moved(pages);
+        }
+    }
+
     fn joined(self: &Arc<Self>, id: &str, device: Box<dyn Device>) -> Option<Handle> {
         let named = (device.platform(), device.label());
-        let (mut pages, waited) = self.once_nobody_leaves(|common| common.named == named);
-        if waited && !device.lent() {
+        let (mut pages, has_left) = self.once_it_is_there_or_gone(&named);
+        if has_left && !device.lent() {
             return None;
         }
+        let mut arrival = None;
         let known = pages.commons.iter().find(|common| common.named == named);
         let common = if let Some(common) = known.map(Arc::clone) {
             let mut users = locked(&common.users);
@@ -154,7 +186,14 @@ impl Book {
             drop(users);
             common
         } else {
-            let common = Arc::new(Common::over(named, device));
+            pages.arriving.push(named.clone());
+            drop(pages);
+            arrival = Some(Arrival {
+                book: self,
+                named: &named,
+            });
+            let common = Arc::new(Common::over(named.clone(), device));
+            pages = locked(&self.pages);
             pages.commons.push(Arc::clone(&common));
             common
         };
@@ -167,6 +206,7 @@ impl Book {
         });
         locked(&common.asked_as).push(id.to_owned());
         drop(pages);
+        drop(arrival);
         Some(Handle::of(common, Arc::clone(self), user))
     }
 

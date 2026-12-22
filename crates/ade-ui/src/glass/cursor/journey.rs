@@ -93,6 +93,10 @@ impl Journey {
     }
 
     pub(super) fn go(&mut self, now: Instant, to: Place, calm: bool) {
+        let is_on_its_way = self.rests == to && self.legs.last().is_some_and(|leg| !leg.slides);
+        if !calm && is_on_its_way && self.is_moving(now) {
+            return;
+        }
         let from = self.at(now);
         *self = Self::resting(to);
         if !calm && from != to {
@@ -104,6 +108,21 @@ impl Journey {
                 slides: false,
             });
         }
+    }
+
+    pub(super) fn go_on(&mut self, now: Instant, to: Place, calm: bool) {
+        let from = std::mem::replace(&mut self.rests, to);
+        if calm || from == to {
+            return;
+        }
+        let begins = self.arrives().map_or(now, |arrives| arrives.max(now)) + time::DWELL;
+        self.legs.push(Leg {
+            from,
+            to,
+            begins,
+            lasts: travel(from, to).min(time::AHEAD),
+            slides: false,
+        });
     }
 
     pub(super) fn swipe(&mut self, now: Instant, from: Place, to: Place, calm: bool) {
@@ -188,6 +207,26 @@ mod tests {
             journey.at(answered + time::HURRY),
             Place::new(0.1, 0.05)
         ));
+    }
+
+    #[test]
+    fn on_its_way_to_the_next_place_it_first_finishes_the_one_it_is_at() {
+        let start = Instant::now();
+        let next = Place::new(0.5, 0.6);
+        let mut journey = Journey::resting(HERE);
+        journey.go(start, THERE, false);
+        journey.hurry(start + MS * 40);
+        journey.go_on(start + MS * 41, next, false);
+        let pressed = start + MS * 40 + time::HURRY;
+        assert!(near(journey.at(pressed + time::DWELL / 2), THERE));
+        let there = pressed + MS + time::DWELL + time::FAR;
+        assert!(near(journey.at(there), next));
+        let mut still = Journey::resting(HERE);
+        still.go_on(start, THERE, true);
+        assert!(
+            near(still.at(start), THERE),
+            "without motion it is simply there"
+        );
     }
 
     #[test]

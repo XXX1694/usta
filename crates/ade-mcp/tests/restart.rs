@@ -29,12 +29,14 @@ async fn asking_for_the_started_page_again_keeps_it_unless_it_crashed() {
 
     assert!(!again.failed);
     assert!(again.text.contains("already started"), "{}", again.text);
-    assert!(desk.notes.taken().is_empty());
+    assert!(desk.notes.taken().iter().all(|call| call == "rest"));
 
     desk.notes.crashed.store(true, Ordering::SeqCst);
     let fresh = desk.call("device_start", json!({})).await;
     assert!(fresh.text.starts_with("Started web."), "{}", fresh.text);
-    assert_eq!(desk.notes.taken(), ["stop", "start web"]);
+    let mut done = desk.notes.taken();
+    done.retain(|call| call != "rest");
+    assert_eq!(done, ["stop", "start web"]);
 }
 
 #[tokio::test]

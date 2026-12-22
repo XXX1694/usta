@@ -7,6 +7,7 @@ use ade_mcp::{Act, Caller, Deed};
 use super::journey::Journey;
 use super::marks::{Drawn, Mark, Said, Tone, reason};
 use super::pace::{Next, share};
+use super::steps::Steps;
 use crate::agent_look::{Sign, sign_of, size, time};
 
 #[derive(Clone, Debug)]
@@ -21,6 +22,7 @@ pub(super) struct Track {
     drawn: Vec<Drawn>,
     said: Option<Said>,
     dips: Option<Instant>,
+    steps: Steps,
     came: Instant,
     heard: Instant,
 }
@@ -53,6 +55,7 @@ impl Track {
             drawn: Vec::new(),
             said: None,
             dips: None,
+            steps: Steps::default(),
             came: now,
             heard: now,
         }
@@ -97,6 +100,7 @@ impl Track {
     }
 
     pub(super) fn begin(&mut self, act: Arc<Act>, now: Instant, calm: bool) {
+        self.steps.begin(now);
         self.heard = now;
         self.leave_the_last(now, calm);
         self.area = act.area;
@@ -140,6 +144,12 @@ impl Track {
         }
     }
 
+    pub(super) fn heads(&mut self, to: Place, now: Instant, calm: bool) {
+        if self.act.is_none() {
+            self.journey.go_on(now, to, calm);
+        }
+    }
+
     pub(super) fn end(&mut self, failed: Option<&str>, now: Instant) {
         let Some(act) = self.act.take() else {
             return;
@@ -152,7 +162,7 @@ impl Track {
                 let sooner = match drawn.mark {
                     Mark::Press { .. } => arrives,
                     Mark::Trail { .. } => slides,
-                    Mark::Frame { .. } => None,
+                    Mark::Frame { .. } | Mark::Step { .. } => None,
                 };
                 drawn.begins = sooner.unwrap_or(drawn.begins).min(drawn.begins);
             }
@@ -169,7 +179,7 @@ impl Track {
                     drawn.fades = Some(settled + time::LINGER);
                 }
                 Mark::Trail { .. } => drawn.fades = Some(settled + time::LINGER),
-                Mark::Press { .. } => {}
+                Mark::Press { .. } | Mark::Step { .. } => {}
             }
         }
         if let Some(said) = &mut self.said {
@@ -202,6 +212,7 @@ impl Track {
         self.journey.go(now, at, calm);
         let arrives = self.journey.arrives().unwrap_or(now);
         self.dips = Some(arrives);
+        self.steps.press(at, arrives);
         if area.width > 0. && area.height > 0. {
             self.draw(
                 act,
@@ -214,7 +225,8 @@ impl Track {
         }
         self.draw(act, Mark::Press { at }, arrives);
         if types && let Some(said) = &mut self.said {
-            said.typed_from = (!calm).then_some(arrives);
+            let letter_by_letter = !calm && !self.steps.are_quick();
+            said.typed_from = letter_by_letter.then_some(arrives);
         }
     }
 
@@ -250,7 +262,7 @@ impl Track {
                     drawn.mark = Mark::Trail { from: to, to };
                     drawn.fades = Some(now);
                 }
-                Mark::Trail { .. } | Mark::Frame { .. } => {
+                Mark::Trail { .. } | Mark::Frame { .. } | Mark::Step { .. } => {
                     let fades = drawn.fades.unwrap_or(now).min(now);
                     drawn.fades = Some(if calm { now - time::FADE } else { fades });
                 }
@@ -322,7 +334,7 @@ impl Track {
             Mark::Press { .. } => now < drawn.begins + time::PRESS,
             _ => drawn.fades.is_none_or(|fades| now < fades + fade),
         });
-        let mut marks = Vec::new();
+        let mut marks = self.steps.marks(now, calm, next);
         for drawn in &self.drawn {
             if now < drawn.begins {
                 *next = next.change(now, drawn.begins, false);

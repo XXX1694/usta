@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_board::{
@@ -24,6 +24,7 @@ pub struct Traits {
     pub breaks: bool,
     pub crashes: bool,
     pub will_not_start: bool,
+    pub meets: Option<Arc<Barrier>>,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -38,6 +39,7 @@ pub struct Phone {
     traits: Traits,
     log: Log,
     signed_in: bool,
+    email: String,
     crashed: bool,
     shade: u8,
     live: Live,
@@ -56,6 +58,15 @@ fn part(role: &str, name: &str, reference: &str, row: i32) -> Node {
         }),
         ..Node::new(role)
     }
+}
+
+fn in_fours(text: &str) -> String {
+    let letters: Vec<char> = text.chars().collect();
+    let fours: Vec<String> = letters
+        .chunks(4)
+        .map(|four| four.iter().collect())
+        .collect();
+    fours.join(" ")
 }
 
 impl Phone {
@@ -80,7 +91,10 @@ impl Phone {
             ]
         } else {
             vec![
-                part("textbox", "Email", "e2", 1),
+                Node {
+                    value: self.email.clone(),
+                    ..part("textbox", "Email", "e2", 1)
+                },
                 Node {
                     secret: true,
                     ..part("textbox", "Password", "e3", 2)
@@ -130,6 +144,9 @@ impl Seat for Phone {
         self.redraw();
         match doing {
             Doing::Open(app) => {
+                if let Some(meets) = &self.traits.meets {
+                    meets.wait();
+                }
                 self.signed_in = false;
                 self.note(format!("open {app}"));
             }
@@ -147,7 +164,14 @@ impl Seat for Phone {
                 }
                 self.signed_in |= Some(name.as_str()) == self.traits.sign_in.or(Some("Sign in"));
             }
-            Doing::Type { text, secret, .. } => self.note(format!("type {text} secret {secret}")),
+            Doing::Type {
+                text, secret, into, ..
+            } => {
+                if into.is_some_and(|field| field.name == "Email") {
+                    self.email = in_fours(text);
+                }
+                self.note(format!("type {text} secret {secret}"));
+            }
             Doing::Press(key) => self.note(format!("press {}", key.name())),
             Doing::Swipe { from, to } => self.note(format!("swipe {from:?} {to:?}")),
         }
@@ -213,7 +237,7 @@ impl Seats for Phones {
         })
     }
 
-    fn take(&self, _: &str, place: &Place) -> Result<Box<dyn Seat>, String> {
+    fn take(&self, _: &str, place: &Place, _: &dyn Fn() -> bool) -> Result<Box<dyn Seat>, String> {
         let kind = place.device.split('#').next().unwrap();
         let traits = self.traits[kind].clone();
         if traits.will_not_start {
@@ -225,6 +249,7 @@ impl Seats for Phones {
             traits,
             log: Arc::clone(&self.log),
             signed_in: false,
+            email: String::new(),
             crashed: false,
             shade: 0,
             live,
@@ -249,6 +274,7 @@ pub fn quick() -> Patience {
         check: Duration::from_millis(100),
         quiet: Duration::from_millis(300),
         pause: Duration::from_millis(5),
+        still: None,
     }
 }
 
@@ -269,7 +295,8 @@ pub fn desk_with(traits: &[(&'static str, Traits)], limit: Limit) -> Desk {
     };
     let reports = tempfile::tempdir().unwrap();
     Desk {
-        board: Board::with(Arc::new(phones), reports.path(), limit, quick()),
+        board: Board::with(Arc::new(phones), reports.path(), limit, quick())
+            .told_of_short_memory_by(|| false),
         log,
         reports,
     }

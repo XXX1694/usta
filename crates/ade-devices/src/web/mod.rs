@@ -26,7 +26,7 @@ use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
 use crate::setting::{Before, Setting};
 use crate::tree::Node;
-use area::{area_of, whole_view};
+use area::{area_of, is_in_sight, whole_view};
 use chrome::Chrome;
 use wire::Wire;
 
@@ -145,20 +145,20 @@ impl WebDevice {
             .ok_or_else(|| DeviceError::NoSuchElement(reference.to_owned()))
     }
 
+    fn corners_of(&mut self, node: Value) -> Option<Vec<f64>> {
+        let model = self.ask("DOM.getBoxModel", node).ok()?;
+        let quad = model["model"]["content"].as_array()?;
+        let corners: Vec<f64> = quad.iter().filter_map(Value::as_f64).collect();
+        (corners.len() == 8).then_some(corners)
+    }
+
     fn centre_of(&mut self, reference: &str) -> Result<(f64, f64), DeviceError> {
         let node = json!({ "backendNodeId": Self::node_of(reference)? });
         self.ask("DOM.scrollIntoViewIfNeeded", node.clone())
             .map_err(|error| stale(error, reference))?;
-        let model = self
-            .ask("DOM.getBoxModel", node)
-            .map_err(|_| DeviceError::NotOnScreen(reference.to_owned()))?;
-        let corners: Vec<f64> = model["model"]["content"]
-            .as_array()
-            .map(|quad| quad.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default();
-        if corners.len() != 8 {
-            return Err(DeviceError::NotOnScreen(reference.to_owned()));
-        }
+        let corners = self
+            .corners_of(node)
+            .ok_or_else(|| DeviceError::NotOnScreen(reference.to_owned()))?;
         self.boxed = Some((reference.to_owned(), area_of(&corners)));
         let across = (corners[0] + corners[2] + corners[4] + corners[6]) / 4.0;
         let down = (corners[1] + corners[3] + corners[5] + corners[7]) / 4.0;
@@ -279,7 +279,6 @@ impl Device for WebDevice {
             Target::Point { x, y } => (f64::from(*x), f64::from(*y)),
         };
         self.click(across, down)?;
-        thread::sleep(SETTLE);
         Ok(())
     }
 
@@ -304,7 +303,6 @@ impl Device for WebDevice {
         };
         self.ask("Input.dispatchKeyEvent", stroke.down())?;
         self.ask("Input.dispatchKeyEvent", stroke.up())?;
-        thread::sleep(SETTLE);
         Ok(())
     }
 
@@ -318,8 +316,11 @@ impl Device for WebDevice {
             "deltaY": from.1 - to.1,
         });
         self.ask("Input.dispatchMouseEvent", wheel)?;
-        thread::sleep(SETTLE);
         Ok(())
+    }
+
+    fn is_loading(&mut self) -> bool {
+        self.wire.inbox().leaving
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
@@ -344,6 +345,15 @@ impl Device for WebDevice {
                 .filter(|(boxed, _)| boxed == reference)
                 .map(|(_, area)| *area),
         }
+    }
+
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        let Target::Element(reference) = target else {
+            return self.place_of(target);
+        };
+        let node = Self::node_of(reference).ok()?;
+        let corners = self.corners_of(json!({ "backendNodeId": node }))?;
+        Some(area_of(&corners)).filter(is_in_sight)
     }
 
     fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {

@@ -11,7 +11,6 @@ use ade_core::{
 };
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
-use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 use serde_json::json;
 

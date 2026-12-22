@@ -1,11 +1,9 @@
-use std::sync::Arc;
-
-use ade_devices::Device;
+use std::sync::{Arc, MutexGuard};
 
 use super::acting::{Manners, let_through};
 use super::bench::{Bench, Choice, Work};
 use super::handle::advice;
-use super::machine::WEB;
+use super::screen::Screen;
 use crate::gatekeeper::{Gatekeeper, Phase};
 use crate::reply::Reply;
 
@@ -47,27 +45,22 @@ pub(super) fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
     if let Some(reply) = already_running(bench, id)? {
         return Ok(reply);
     }
-    let device = bench.bring(id)?;
-    let mut work = bench.work();
+    let screen = bench.bring(id)?;
+    let (mut work, same) = beside(bench, &screen);
     if !bench.is_open() {
         drop(work);
-        bench.send_away(device);
+        bench.send_away(&screen);
         return Err(CLOSED.to_owned());
     }
-    let same = work
-        .screens
-        .iter()
-        .find(|screen| screen.id == id || is_the_same(screen.device().as_ref(), device.as_ref()))
-        .map(|screen| screen.id.clone());
     if let Some(same) = same {
         let run_dropped = switch(bench, &mut work, &same);
         drop(work);
-        bench.send_away(device);
+        bench.send_away(&screen);
         return Ok(Reply::ok(said(already(id), run_dropped)));
     }
-    let platform = device.platform();
+    let platform = screen.platform;
     let run_dropped = work.active.is_some() && drop_run(&mut work);
-    bench.attach(&mut work, id, device);
+    bench.attach(&mut work, screen);
     drop(work);
     bench.step(platform, "device_start", id, None);
     let text = format!(
@@ -76,19 +69,43 @@ pub(super) fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
     Ok(Reply::ok(said(text, run_dropped)))
 }
 
+fn beside<'a>(bench: &'a Bench, newcomer: &Screen) -> (MutexGuard<'a, Work>, Option<String>) {
+    let mut others: Vec<Arc<Screen>> = Vec::new();
+    loop {
+        let work = bench.work();
+        if work.find(&newcomer.id).is_some() {
+            return (work, Some(newcomer.id.clone()));
+        }
+        let is_known = |screen: &Arc<Screen>| others.iter().any(|it| Arc::ptr_eq(it, screen));
+        let mut alike = work.screens.iter().filter(|it| it.is_named_like(newcomer));
+        let Some(alike) = alike.find(|it| !is_known(it)).map(Arc::clone) else {
+            return (work, None);
+        };
+        drop(work);
+        let is_the_same = alike.is_the_same(newcomer.device().as_ref());
+        let work = bench.work();
+        if is_the_same && work.find(&alike.id).is_some() {
+            return (work, Some(alike.id.clone()));
+        }
+        others.push(alike);
+    }
+}
+
 fn already_running(bench: &Bench, id: &str) -> Result<Option<Reply>, String> {
-    let mut work = bench.work();
-    let Some(screen) = work.find(id).map(Arc::clone) else {
+    let known = bench.work().find(id).map(Arc::clone);
+    let Some(screen) = known else {
         return Ok(None);
     };
-    if !screen.device().crashed() {
-        let run_dropped = switch(bench, &mut work, id);
-        return Ok(Some(Reply::ok(said(already(id), run_dropped))));
+    if screen.device().crashed() {
+        let gone = bench.let_go(id);
+        return gone.map(|()| None).map_err(|error| error.to_string());
     }
-    bench
-        .detach(&mut work, id)
-        .map(|_| None)
-        .map_err(|error| error.to_string())
+    let mut work = bench.work();
+    if work.find(id).is_none() {
+        return Ok(None);
+    }
+    let run_dropped = switch(bench, &mut work, id);
+    Ok(Some(Reply::ok(said(already(id), run_dropped))))
 }
 
 fn switch(bench: &Bench, work: &mut Work, id: &str) -> bool {
@@ -118,13 +135,6 @@ fn already(id: &str) -> String {
         "{id} is already started; the tools act on it now. For a fresh one, call device_stop \
          first."
     )
-}
-
-pub(super) fn is_the_same(attached: &dyn Device, wanted: &dyn Device) -> bool {
-    let same_screen = attached.platform() != WEB
-        && attached.platform() == wanted.platform()
-        && attached.label() == wanted.label();
-    same_screen && (attached.lent() || !wanted.lent())
 }
 
 pub(super) fn stop(bench: &Bench, wanted: Option<&str>) -> Result<Reply, String> {

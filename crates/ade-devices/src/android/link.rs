@@ -2,14 +2,16 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use crate::error::DeviceError;
+use crate::kept::Kept;
 use crate::program::Program;
 
-use super::is_emulator;
+use super::{QUICK, is_emulator};
 
 #[derive(Clone, Debug)]
 pub(super) struct Link {
     adb: Program,
     serial: String,
+    pub(super) reads_fast: bool,
 }
 
 impl Link {
@@ -22,6 +24,7 @@ impl Link {
         Ok(Link {
             adb: adb.clone(),
             serial: serial.to_owned(),
+            reads_fast: false,
         })
     }
 
@@ -42,6 +45,12 @@ impl Link {
         self.text(&args, patience)
     }
 
+    pub(super) fn avd_name(&self) -> Option<String> {
+        let said = self.text(&["emu", "avd", "name"], QUICK).ok()?;
+        let name = said.lines().next().map(str::trim)?;
+        (!name.is_empty()).then(|| name.to_owned())
+    }
+
     pub(super) fn run(&self, script: &str, patience: Duration) -> Result<(), DeviceError> {
         self.adb
             .fed(&self.addressed(&["shell", "sh"]), script, patience)
@@ -56,6 +65,10 @@ impl Link {
             .stderr(Stdio::null())
             .spawn()?;
         Ok(())
+    }
+
+    pub(super) fn kept(&self, args: &[&str]) -> Result<Kept, DeviceError> {
+        Kept::start(self.adb.command(&self.addressed(args)))
     }
 
     fn addressed<'a>(&'a self, args: &[&'a str]) -> Vec<&'a str> {

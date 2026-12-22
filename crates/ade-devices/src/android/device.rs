@@ -1,18 +1,23 @@
 use std::fmt;
 use std::sync::OnceLock;
+use std::time::Duration;
 
+use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live, Place, Turn};
 use crate::setting::{Before, Setting, turn_back, turn_to};
+use crate::steady::Steady;
 use crate::tree::{Bounds, Node};
 
 use super::browser::{PageWatch, wake};
 use super::dump::{hierarchy_in, laid_in, parse_dump};
 use super::link::Link;
+use super::reader::Reader;
 use super::{QUICK, SLOW, input, live, settings};
 
+const PRESSED: Duration = Duration::from_millis(12);
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_WIDTH_AT: usize = 16;
 const PNG_HEIGHT_AT: usize = 20;
@@ -24,7 +29,10 @@ pub struct AndroidDevice {
     laid: Turn,
     size: Option<(i32, i32)>,
     live: OnceLock<Live>,
+    avd: OnceLock<String>,
     pages: PageWatch,
+    steady: Steady,
+    reader: Reader,
 }
 
 impl fmt::Debug for AndroidDevice {
@@ -39,19 +47,29 @@ impl fmt::Debug for AndroidDevice {
 impl AndroidDevice {
     pub(super) fn over(link: Link) -> Self {
         Self {
+            reader: Reader::wanted(link.reads_fast),
+            pages: PageWatch::beside(link.reads_fast),
             link,
             snapshot: None,
             laid: Turn::Upright,
             size: None,
             live: OnceLock::new(),
-            pages: PageWatch::default(),
+            avd: OnceLock::new(),
+            steady: Steady::default(),
         }
     }
 
-    fn dumped(&self) -> Result<String, DeviceError> {
+    fn dumped(&mut self) -> Result<String, DeviceError> {
+        if let Some(page) = self.reader.page(&self.link)? {
+            return Ok(page);
+        }
         let words = ["exec-out", "uiautomator", "dump", "/dev/tty"];
         let printed = self.link.text(&words, SLOW)?;
         hierarchy_in(&printed).map(str::to_owned)
+    }
+
+    fn taps_with_a_finger(&self, (x, y): (i32, i32)) -> Result<(), DeviceError> {
+        self.link.input(&["tap", &x.to_string(), &y.to_string()])
     }
 
     fn is_in_a_hand(&self) -> bool {
@@ -77,6 +95,13 @@ impl AndroidDevice {
         Err(DeviceError::Refused(format!(
             "no app with the package {package} is installed on this emulator"
         )))
+    }
+
+    fn hand(&self) -> ByHand<'_> {
+        ByHand {
+            live: self.live.get(),
+            pressed: PRESSED,
+        }
     }
 
     fn point_of(&self, target: &Target) -> Result<(i32, i32), DeviceError> {
@@ -107,6 +132,13 @@ impl Device for AndroidDevice {
         self.link.serial().to_owned()
     }
 
+    fn lasting_name(&self) -> Option<String> {
+        if self.avd.get().is_none() {
+            let _ = self.avd.set(self.link.avd_name()?);
+        }
+        self.avd.get().cloned()
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         let words = input::opening(target)?;
         if let Some(package) = input::package_in(target) {
@@ -135,21 +167,32 @@ impl Device for AndroidDevice {
             wake(&self.link, browser)?;
             hierarchy = self.dumped()?;
         }
-        let tree = parse_dump(&hierarchy)?;
+        let tree = self.steady.named(parse_dump(&hierarchy)?);
         self.laid = laid_in(&hierarchy);
         self.snapshot = Some(tree.clone());
         Ok(tree.compact())
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
-        let (x, y) = self.point_of(target)?;
-        self.link.input(&["tap", &x.to_string(), &y.to_string()])
+        let point = self.point_of(target)?;
+        self.taps_with_a_finger(point)
     }
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        input::typed(text)?;
         if let Some(reference) = into {
-            self.tap(&Target::Element(reference.to_owned()))?;
+            let field = Target::Element(reference.to_owned());
+            let point = self.point_of(&field)?;
+            if !self.hand().can_type() {
+                input::typed(text)?;
+            }
+            let tap = || self.taps_with_a_finger(point);
+            match self.live.get() {
+                Some(live) => live.until_a_field_takes(tap)?,
+                None => tap()?,
+            }
+        }
+        if !text.is_ascii() && self.hand().types(text)? {
+            return Ok(());
         }
         self.link.type_in(text)
     }

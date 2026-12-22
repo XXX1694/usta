@@ -5,7 +5,7 @@ mod support;
 use std::fs;
 use std::time::{Duration, Instant};
 
-use ade_board::{LaneIs, RunIs};
+use ade_board::RunIs;
 use ade_mcp::{News, SCENARIO};
 use serde_json::json;
 use support::harbor::{ONE, Pier, TWO, pier, pier_with, run_in};
@@ -168,7 +168,7 @@ fn two_phones_play_it_at_once_without_the_agent_and_one_of_them_is_the_agents_ow
 
 #[test]
 fn while_a_scenario_runs_the_agent_waits_and_the_view_sees_every_lane() {
-    let pier = pier_with(Duration::from_millis(40));
+    let pier = pier_with(Duration::from_millis(200));
     recorded(&pier);
     let order = json!({ "name": "sign-in", "devices": [ONE, TWO], "values": values() });
     let run = run_in(&pier.told("scenario_run", order));
@@ -177,8 +177,11 @@ fn while_a_scenario_runs_the_agent_waits_and_the_view_sees_every_lane() {
     let seen = loop {
         let state = board.state().borrow().clone();
         let state = state.run(&run).unwrap().clone();
-        let plays = |at: usize| matches!(state.lanes[at].state, LaneIs::Playing { .. });
-        if plays(0) && plays(1) {
+        let works = |at: usize| {
+            let lane = &state.lanes[at];
+            lane.screen.is_some() && !lane.state.is_over()
+        };
+        if works(0) && works(1) {
             break state;
         }
         assert!(Instant::now() < gives_up, "{state:#?}");
@@ -187,7 +190,10 @@ fn while_a_scenario_runs_the_agent_waits_and_the_view_sees_every_lane() {
     for (lane, id) in seen.lanes.iter().zip([ONE, TWO]) {
         let screen = board.screen(&seen, lane).unwrap();
         assert_eq!((screen.id(), screen.open()), (id, true));
-        assert!(screen.live().pictures().borrow().is_some());
+        while screen.live().pictures().borrow().is_none() {
+            assert!(Instant::now() < gives_up, "no picture of {id}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
     for (tool, arguments) in [
         ("device_tap", json!({ "x": 10, "y": 10 })),
@@ -256,6 +262,60 @@ fn a_run_ends_with_its_session_and_first_puts_everything_back() {
     }
 }
 
+fn a_dark_run_going_on(pier: &Pier) {
+    recorded(pier);
+    let order = json!({
+        "name": "Sign in",
+        "devices": [ONE, TWO],
+        "variants": [{ "theme": "dark" }],
+        "values": values(),
+    });
+    pier.told("scenario_run", order);
+    let gives_up = Instant::now() + Duration::from_secs(10);
+    let is_dark = |phone: &str| pier.notes(phone).contains(&"set theme".to_owned());
+    while !(is_dark(ONE) && is_dark(TWO)) {
+        assert!(Instant::now() < gives_up, "the run never began");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn quitting_during_a_run_gives_the_devices_back_before_it_waits_for_the_run() {
+    let pier = pier_with(Duration::from_millis(150));
+    a_dark_run_going_on(&pier);
+
+    pier.toolbox.close_all();
+
+    let log = pier.log.lock().unwrap().clone();
+    let at = |line: &str| log.iter().position(|known| known == line);
+    let given_back = at("machine abandon").unwrap();
+    for phone in [ONE, TWO] {
+        let light = at(&format!("{phone} put back theme")).unwrap();
+        assert!(given_back < light, "{log:?}");
+    }
+}
+
+#[test]
+fn a_quit_can_wait_until_every_device_has_its_settings_back() {
+    let pier = pier_with(Duration::from_millis(50));
+    a_dark_run_going_on(&pier);
+
+    assert!(pier.toolbox.end_runs());
+
+    for phone in [ONE, TWO] {
+        let notes = pier.notes(phone);
+        assert!(notes.contains(&"put back theme".to_owned()), "{notes:?}");
+    }
+    assert!(
+        !pier
+            .log
+            .lock()
+            .unwrap()
+            .contains(&"machine abandon".to_owned())
+    );
+    assert!(pier.toolbox.end_runs(), "nothing is left to wait for");
+}
+
 #[test]
 fn what_an_usta_that_was_killed_still_owes_is_put_back_when_the_device_starts_again() {
     let first = pier_with(Duration::from_millis(40));
@@ -274,6 +334,8 @@ fn what_an_usta_that_was_killed_still_owes_is_put_back_when_the_device_starts_ag
         std::thread::sleep(Duration::from_millis(1));
     }
     let left = fs::read(&owed).unwrap();
+    let written = String::from_utf8_lossy(&left);
+    assert!(written.contains("ios:ios:two for good"), "{written}");
     first.until_over(&run);
     assert!(!owed.exists(), "a debt that is paid is forgotten");
 

@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
 
 use super::kit::Mode;
+use super::model::model_choice;
 use super::{ProjectView, written};
 use crate::fill;
 use crate::folio::blank;
@@ -227,6 +228,16 @@ pub(super) fn editor(
         .child(save)
         .child(div().flex_1().min_w_0().child(keep))
         .child(cancel);
+    let chooser = match &fields.mode {
+        Mode::Edit { extra, .. } if kind == KitKind::Agent => Some(page::field(
+            leaf,
+            "Model",
+            model_choice(extra, cx),
+            None,
+            cx,
+        )),
+        _ => None,
+    };
     v_flex()
         .w_full()
         .child(
@@ -247,6 +258,7 @@ pub(super) fn editor(
             None,
             cx,
         ))
+        .children(chooser)
         .child(page::field(
             leaf,
             "Instructions",

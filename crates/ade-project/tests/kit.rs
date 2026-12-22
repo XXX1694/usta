@@ -3,7 +3,8 @@
 use std::fs;
 
 use ade_project::{
-    Document, Kit, KitKind, ProjectError, describe, drafts, plain_name, slug, valid_name,
+    Document, Kit, KitKind, ProjectError, choose_model, describe, drafts, model_in, plain_name,
+    slug, valid_name,
 };
 
 #[test]
@@ -354,4 +355,38 @@ fn a_description_that_reads_as_a_yaml_keyword_stays_text() {
         );
         assert_eq!(Document::parse(&text, "skill").description, word);
     }
+}
+
+#[test]
+fn the_tester_runs_on_a_fast_model_that_can_be_chosen_and_an_edited_copy_is_never_renewed() {
+    let home = tempfile::tempdir().unwrap();
+    let library = Kit::library(home.path());
+    library.seed().unwrap();
+    let qa = || library.read(KitKind::Agent, "qa").unwrap();
+    assert_eq!(model_in(&qa().extra).as_deref(), Some("haiku"));
+    assert!(qa().body.contains("device_steps"));
+
+    let before = Document::parse(include_str!("../library/before/qa.md"), "qa");
+    library.write(KitKind::Agent, &before).unwrap();
+    library.seed().unwrap();
+    assert!(
+        qa().body.contains("device_steps"),
+        "an untouched one is renewed"
+    );
+
+    let mut mine = before.clone();
+    mine.body.push_str("\n\nAlso check the Kazakh texts.");
+    library.write(KitKind::Agent, &mine).unwrap();
+    library.seed().unwrap();
+    assert_eq!(qa(), mine);
+
+    let mut extra = vec!["tools: Read".to_owned()];
+    choose_model(&mut extra, Some("opus"));
+    choose_model(&mut extra, Some("haiku"));
+    assert_eq!(extra, ["tools: Read", "model: haiku"]);
+    choose_model(&mut extra, None);
+    assert_eq!(
+        (extra.as_slice(), model_in(&extra)),
+        (["tools: Read".to_owned()].as_slice(), None)
+    );
 }
