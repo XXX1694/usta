@@ -2,7 +2,9 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ade_devices::live::{Act, Live, Phase, Picture, Pixels, Place, Touch};
+use ade_devices::live::{
+    Act, Key, Live, Modifiers, Phase, Picture, Pixels, Place, Press, Roll, Touch, Wheel,
+};
 
 const EVERY: usize = 8;
 const BEAT: Duration = Duration::from_micros(16_667);
@@ -105,4 +107,29 @@ pub fn load() -> f64 {
     let mut averages = [0.0; 3];
     unsafe { libc::getloadavg(averages.as_mut_ptr(), 3) };
     averages[0]
+}
+
+pub fn notch(live: &Live, by: f32) {
+    live.hand().send(Act::Wheel(Wheel {
+        at: Place::MIDDLE,
+        by: (0.0, by),
+        roll: Roll::Notch,
+    }));
+    thread::sleep(Duration::from_secs(2));
+}
+
+pub fn chord(live: &Live, letter: char) {
+    let with = Modifiers {
+        command: true,
+        ..Modifiers::default()
+    };
+    let key = Key::Letter(letter);
+    live.hand().send(Act::Press(Press { key, with }));
+}
+
+pub fn type_like_a_person(live: &Live, text: &str) {
+    for letter in text.chars() {
+        live.hand().send(Act::Text(letter.to_string()));
+        thread::sleep(Duration::from_millis(60));
+    }
 }

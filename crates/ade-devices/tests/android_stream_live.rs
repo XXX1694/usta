@@ -11,10 +11,10 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use ade_devices::android::{AndroidDevice, Sdk};
-use ade_devices::live::{Act, Button, Key, Live, Modifiers, Pace, Phase, Press, Side, State, Turn};
+use ade_devices::live::{Act, Button, Live, Pace, Phase, Side, State, Turn};
 use ade_devices::{Device, Target};
 use support::emulator::until;
-use support::watching::{Eye, finger, load, spread, swaying};
+use support::watching::{Eye, chord, finger, load, notch, spread, swaying, type_like_a_person};
 
 const AVD: &str = "Pixel_9_Pro_API35";
 const PATIENCE: Duration = Duration::from_secs(240);
@@ -22,6 +22,7 @@ const SETTINGS: &str = "com.android.settings/.homepage.SettingsHomepageActivity"
 const ADB: &str = "Library/Android/sdk/platform-tools/adb";
 const SETTLE: Duration = Duration::from_secs(2);
 const RUN: Duration = Duration::from_secs(10);
+const NOTCH: f32 = 0.12;
 const HOLDER: &str = "USTA_HOLDS_AN_EMULATOR";
 const LEFTOVERS: &str = "^/[^ ]*/sdk/emulator/[^ ]*(qemu-system|netsimd|crashpad_handler)";
 const HEADLESS: &str = "^/[^ ]*/qemu-system-[a-z0-9]*-headless";
@@ -181,20 +182,29 @@ fn touching(live: &Live, eye: &mut Eye) -> Duration {
     waits[waits.len() / 2]
 }
 
-fn chord(live: &Live, letter: char) {
-    let with = Modifiers {
-        command: true,
-        ..Modifiers::default()
-    };
-    let key = Key::Letter(letter);
-    live.hand().send(Act::Press(Press { key, with }));
-}
-
-fn type_like_a_person(live: &Live, text: &str) {
-    for letter in text.chars() {
-        live.hand().send(Act::Text(letter.to_string()));
-        sleep(Duration::from_millis(60));
+#[test]
+#[ignore = "boots the real emulator: cargo test -p ade-devices --test android_stream_live a_lone -- --ignored --nocapture"]
+fn a_lone_notch_of_the_wheel_scrolls_a_real_emulator() {
+    let mut booted = Booted::alone();
+    let live = booted.live.clone();
+    drop(booted.look());
+    for by in [-NOTCH, NOTCH / 2.0] {
+        booted.settings();
+        let mut row = || {
+            let row = booted.reference("\"Battery\"");
+            let place = booted.device.place_of(&Target::Element(row));
+            place.unwrap().center().y
+        };
+        if by > 0.0 {
+            notch(&live, -NOTCH);
+        }
+        let before = row();
+        notch(&live, by);
+        let moved = row() - before;
+        println!("a lone notch of {by} moved the list by {moved:.3}");
+        assert!((moved - by).abs() < 0.03, "{moved}");
     }
+    booted.end();
 }
 
 #[test]

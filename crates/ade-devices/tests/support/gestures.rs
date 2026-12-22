@@ -2,18 +2,36 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use ade_devices::Device;
-use ade_devices::live::{Act, Pace, Phase, Place, Touch};
+use ade_devices::live::{Act, Pace, Phase, Place, Roll, Touch, Wheel};
 
 use super::simulated::{Bench, SAFARI, SETTINGS, SETTLE};
 
 const SECOND: Duration = Duration::from_secs(1);
+const NOTCH: f32 = 0.12;
 const FRAME: Duration = Duration::from_millis(16);
 
 impl Bench {
     pub fn gestures(&mut self) {
+        self.scrolls_by_a_lone_notch();
         self.takes_a_touch_back();
         self.pinches();
         self.goes_slower_and_rests();
+    }
+
+    fn scrolls_by_a_lone_notch(&mut self) {
+        self.device.open(SETTINGS).unwrap();
+        sleep(SETTLE);
+        let (name, before) = self.a_row_in_the_middle();
+        self.act(Act::Wheel(Wheel {
+            at: Place::MIDDLE,
+            by: (0.0, -NOTCH),
+            roll: Roll::Notch,
+        }));
+        sleep(SETTLE);
+        let after = self.place(&format!("\"{name}\""));
+        let moved = before.y - after.y;
+        println!("=== a lone notch of {NOTCH} moved the list by {moved:.3}");
+        assert!((moved - NOTCH).abs() < 0.03, "{moved}");
     }
 
     fn takes_a_touch_back(&mut self) {
