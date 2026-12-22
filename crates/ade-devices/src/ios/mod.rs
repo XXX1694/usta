@@ -4,6 +4,7 @@ mod camera;
 mod clipboard;
 mod device;
 mod devices;
+mod eyes;
 mod hollow;
 mod input;
 #[cfg(target_os = "macos")]
@@ -65,6 +66,7 @@ pub struct Simctl {
     simctl: Program,
     axe: Option<Program>,
     screen: Option<Program>,
+    keeps_axe: bool,
     boots: Boots,
     under_way: Leash,
     loans: Loans,
@@ -79,7 +81,7 @@ impl Simctl {
         let axe = find_program("axe", &[]).map(Program::at);
         let found = Simctl::with(Program::at(xcrun).with(&["simctl"]), axe);
         let usta = Program::at(env::current_exe()?).with(&[SCREEN_FLAG]);
-        Ok(found.screened_by(usta))
+        Ok(found.screened_by(usta).keeping_axe())
     }
 
     pub fn with(simctl: Program, axe: Option<Program>) -> Simctl {
@@ -87,6 +89,7 @@ impl Simctl {
             simctl,
             axe,
             screen: None,
+            keeps_axe: false,
             boots: Boots::default(),
             under_way: Leash::default(),
             loans: Loans::default(),
@@ -109,6 +112,12 @@ impl Simctl {
     #[must_use]
     pub fn lending(mut self, loans: Loans) -> Simctl {
         self.loans = loans;
+        self
+    }
+
+    #[must_use]
+    pub fn keeping_axe(mut self) -> Simctl {
+        self.keeps_axe = true;
         self
     }
 

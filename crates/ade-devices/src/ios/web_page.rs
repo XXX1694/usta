@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::hollow::{QUESTION, answers_in};
+use super::eyes::Spot;
 use super::ui::{IDENTIFIER, NAMES, VALUES, bounds_of, first_said, is_group, said};
 use crate::error::DeviceError;
 use crate::tree::Bounds;
@@ -76,7 +76,7 @@ fn web_view_in(element: &mut Value) -> Option<&mut Value> {
 
 pub(super) fn read_the_web_page(
     page: &mut Value,
-    ask: impl Fn(&str) -> Result<String, DeviceError>,
+    ask: impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
 ) {
     let Some(mut web) = WebPage::shown_in(page) else {
         return;
@@ -87,7 +87,7 @@ pub(super) fn read_the_web_page(
             continue;
         }
         match ask(&asked) {
-            Ok(answers) => web.hear(&answers),
+            Ok(answers) => web.hear(answers),
             Err(error) => {
                 tracing::debug!(%error, "axe could not read the web page");
                 break;
@@ -126,20 +126,20 @@ impl WebPage {
         })
     }
 
-    fn questions(&self, sweep: &Sweep) -> String {
+    fn questions(&self, sweep: &Sweep) -> Vec<Spot> {
         let Bounds {
             x,
             y,
             width,
             height,
         } = self.view;
-        let mut asked = String::new();
+        let mut asked = Vec::new();
         for share in sweep.across {
             let across = x + width * share / 100;
             let mut down = y + EDGE;
             while down < y + height {
                 if !self.is_known((across, down)) {
-                    asked.push_str(&format!("{QUESTION} --point {across},{down}\n"));
+                    asked.push((across, down));
                 }
                 down += sweep.down;
             }
@@ -147,8 +147,8 @@ impl WebPage {
         asked
     }
 
-    fn hear(&mut self, answers: &str) {
-        for answer in answers_in(answers) {
+    fn hear(&mut self, answers: Vec<Value>) {
+        for answer in answers {
             let Some(mark) = marked(&answer) else {
                 continue;
             };

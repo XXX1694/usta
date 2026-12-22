@@ -13,6 +13,7 @@ use crate::tree::{Bounds, Node};
 use super::browser::{PageWatch, wake};
 use super::dump::{hierarchy_in, laid_in, parse_dump};
 use super::link::Link;
+use super::reader::Reader;
 use super::{QUICK, SLOW, input, live, settings};
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
@@ -28,6 +29,7 @@ pub struct AndroidDevice {
     live: OnceLock<Live>,
     pages: PageWatch,
     steady: Steady,
+    reader: Reader,
 }
 
 impl fmt::Debug for AndroidDevice {
@@ -42,17 +44,21 @@ impl fmt::Debug for AndroidDevice {
 impl AndroidDevice {
     pub(super) fn over(link: Link) -> Self {
         Self {
+            reader: Reader::wanted(link.reads_fast),
+            pages: PageWatch::beside(link.reads_fast),
             link,
             snapshot: None,
             laid: Turn::Upright,
             size: None,
             live: OnceLock::new(),
-            pages: PageWatch::default(),
             steady: Steady::default(),
         }
     }
 
-    fn dumped(&self) -> Result<String, DeviceError> {
+    fn dumped(&mut self) -> Result<String, DeviceError> {
+        if let Some(page) = self.reader.page(&self.link)? {
+            return Ok(page);
+        }
         let words = ["exec-out", "uiautomator", "dump", "/dev/tty"];
         let printed = self.link.text(&words, SLOW)?;
         hierarchy_in(&printed).map(str::to_owned)

@@ -16,12 +16,13 @@ use crate::tree::{Bounds, Node};
 use super::camera::Camera;
 #[cfg(target_os = "macos")]
 use super::clipboard::Clipboard;
+use super::eyes::{Eyes, Spot};
 use super::hollow::look_into;
 #[cfg(target_os = "macos")]
 use super::live;
 use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
-use super::ui::{parse_ui, read_page, tree_of};
+use super::ui::tree_of;
 use super::web_page::read_the_web_page;
 use super::{AXE_HINT, QUICK, SLOW, Simctl, input, settings};
 #[cfg(target_os = "macos")]
@@ -45,6 +46,7 @@ pub struct IosDevice {
     camera: Camera,
     steady: Steady,
     speaks: Option<String>,
+    eyes: Eyes,
 }
 
 impl fmt::Debug for IosDevice {
@@ -59,6 +61,7 @@ impl fmt::Debug for IosDevice {
 impl IosDevice {
     pub(super) fn over(tools: Simctl, udid: String) -> Self {
         Self {
+            eyes: Eyes::of(tools.axe.clone(), &udid, tools.keeps_axe),
             simctl: tools.simctl.clone(),
             camera: Camera::of(tools.simctl.clone(), &udid),
             axe: tools.axe.clone(),
@@ -116,11 +119,6 @@ impl IosDevice {
             .filter(|bounds| !bounds.is_empty())
             .map(Bounds::center)
             .ok_or_else(|| DeviceError::NotOnScreen(reference.clone()))
-    }
-
-    fn answered(&self, asked: &str) -> Result<String, DeviceError> {
-        self.axe_program()?
-            .fed(&["serve", "--udid", &self.udid], asked, SLOW)
     }
 
     fn panel(&self) -> Result<Panel, DeviceError> {
@@ -195,8 +193,8 @@ impl Device for IosDevice {
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
-        let mut page = read_page(&self.axe(&["describe-ui"], SLOW)?)?;
-        let ask = |asked: &str| self.answered(asked);
+        let mut page = self.eyes.page()?;
+        let ask = |spots: &[Spot]| self.eyes.at(spots);
         look_into(&mut page, ask);
         read_the_web_page(&mut page, ask);
         let tree = self.steady.named(tree_of(&page)?);
@@ -210,7 +208,7 @@ impl Device for IosDevice {
             Err(error) if is_off(&error) => return Err(error),
             Err(error) => tracing::debug!(%error, "axe did not name the active screen"),
         }
-        let tree = parse_ui(&self.axe(&["describe-ui"], SLOW)?)?;
+        let tree = tree_of(&self.eyes.page()?)?;
         tree.extent()
             .ok_or_else(|| DeviceError::Parse("describe-ui gave the screen no size".to_owned()))
     }

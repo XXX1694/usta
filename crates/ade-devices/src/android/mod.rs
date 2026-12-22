@@ -12,6 +12,7 @@ mod input;
 mod keys;
 mod link;
 mod live;
+mod reader;
 mod settings;
 
 use std::collections::HashMap;
@@ -56,6 +57,7 @@ pub struct Sdk {
     loans: Loans,
     started: Arc<Mutex<HashMap<String, Started>>>,
     registry: PathBuf,
+    reads_fast: bool,
 }
 
 struct Started {
@@ -86,7 +88,7 @@ impl Sdk {
         let adb = find_program("adb", &inside("platform-tools"))
             .ok_or_else(|| DeviceError::missing("adb", ADB_HINT))?;
         let emulator = find_program("emulator", &inside("emulator"));
-        Ok(Sdk::with(Program::at(adb), emulator.map(Program::at)))
+        Ok(Sdk::with(Program::at(adb), emulator.map(Program::at)).reading_fast())
     }
 
     pub fn with(adb: Program, emulator: Option<Program>) -> Sdk {
@@ -96,12 +98,19 @@ impl Sdk {
             loans: Loans::default(),
             started: Arc::default(),
             registry: at_home(REGISTRY).unwrap_or_default(),
+            reads_fast: false,
         }
     }
 
     #[must_use]
     pub fn registered_in(mut self, registry: impl Into<PathBuf>) -> Sdk {
         self.registry = registry.into();
+        self
+    }
+
+    #[must_use]
+    pub fn reading_fast(mut self) -> Sdk {
+        self.reads_fast = true;
         self
     }
 
@@ -159,7 +168,9 @@ impl Sdk {
     }
 
     pub fn attach(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
-        self.link(serial).map(AndroidDevice::over)
+        let mut link = self.link(serial)?;
+        link.reads_fast = self.reads_fast;
+        Ok(AndroidDevice::over(link))
     }
 
     fn started(&self) -> MutexGuard<'_, HashMap<String, Started>> {
