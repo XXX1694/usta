@@ -207,6 +207,47 @@ Same measurement, on the `beta` branch with the embers drawn on one canvas each.
 
 The overview grows by 0.9 ms, inside the 1 ms allowance: it draws 96 marks of seven dots each, and the background behind it. The first version of the embers, eight divs a mark, cost 6.15 ms there and was replaced by one canvas a mark. The background costs about 0.1 ms a frame when it stands still. The shared clock halves the wakeups of a session with a working agent (96 → 50 in 2 s): the embers, the shimmer and the background step together instead of at their own phases. Without a working agent the window still asks for no frames, and a mouse over the background wakes it only until 0.6 s after the mouse stops.
 
+### The look «Лист», the reader and the drawings: frame times
+
+Same measurement, Apple M4 Pro, release, on 2026-12-23: `9d76200` (the last commit before this work) and the state after it, in turn, with `.ade/runtime/top-tier/measure.sh` (local). Three rounds on a quiet machine (load 4 to 2.9), after is `313ab71`.
+
+| Scenario | Before: median / p95 | After: median / p95 |
+| - | - | - |
+| Home, 48 sessions, one update a frame | 18.07 / 18.80 ms | 5.40 / 5.48 ms |
+| Same, every row built because a screen reader or another helper listens | 18.20 / 19.22 ms | 10.80 / 11.08 ms |
+| Session with 10 rows, redraw | 1.31 / 1.71 ms | 1.28 / 1.31 ms |
+| Backlog of 6,000 events, 100 a frame | 3.68 / 3.94 ms (219 ms in all) | 3.80 / 7.68 ms (282 ms in all) |
+| Timeline at the limit, one new event a frame | 1.94 / 2.28 ms | 2.28 / 3.12 ms |
+| Same, wheel scrolling | 2.16 / 2.34 ms | 1.78 / 1.94 ms |
+| Same, redraw with nothing new | 1.91 / 1.94 ms | 1.88 / 1.92 ms |
+| Changes without git, 300 files, redraw | 1.63 / 1.65 ms | 1.62 / 1.68 ms |
+| Changes without git, 300 files, scrolling | 1.82 / 1.95 ms | 1.53 / 1.64 ms |
+| Git review, 40 files, redraw | 2.91 / 2.99 ms | 2.94 / 3.07 ms |
+| Git review, 40 files, scrolling | 3.08 / 5.37 ms | 2.91 / 5.16 ms |
+| A tick of a working agent beside an open diff of 40 files | 1.48 / 1.50 ms | 0.27 / 0.28 ms |
+| Same, without the panel | 0.41 / 0.42 ms | 0.30 / 0.31 ms |
+| Idle Home, no agent working | 0.40 / 0.41 ms; 0 wakeups, 0 frames | 0.35 / 0.36 ms; 0 wakeups, 0 frames |
+| Idle session, no agent working | 0.48 / 0.49 ms; 0 wakeups, 0 frames | 0.46 / 0.47 ms; 0 wakeups, 0 frames |
+| Idle Home, one agent working | 0.41 / 0.82 ms; 50 wakeups, 0 frames | 0.37 / 0.74 ms; 50 wakeups, 0 frames |
+| Idle session, one agent working | 0.51 / 1.04 ms; 50 wakeups, 0 frames | 0.50 / 0.91 ms; 50 wakeups, 0 frames |
+
+The first run had two places that got slower: one new event a frame at 2.28 / 3.12 ms instead of 1.94 / 2.28 ms, and a backlog of 282 ms instead of 219. A profile put it on one thing, the arrival of a message: it was laid out with its first word, the rest was appended, the kit read the appended text in the background and the window was drawn once more for each message. Now the whole message is laid out in its first frame, only the last one still fades in, and at most three plain rows open at once (`4ed071c`, `tests/arriving.rs`).
+
+The timeline again on `e2c95a1`, seven rounds in turn. The machine was not quiet (load 10 to 25), so only the two columns compare with each other, not with the table above:
+
+| Scenario | Before: median / p95 | After: median / p95 |
+| - | - | - |
+| Session with 10 rows, redraw | 1.58 / 2.01 ms | 1.58 / 2.05 ms |
+| Backlog of 6,000 events, 100 a frame | 5.58 / 6.45 ms (352 ms in all) | 5.06 / 5.64 ms (302 ms in all) |
+| Timeline at the limit, one new event a frame | 2.81 / 3.58 ms | 2.68 / 3.36 ms |
+| Same, ten events a second on a clock that goes | 2.85 / 3.71 ms | 3.02 / 3.72 ms |
+| Same, wheel scrolling | 3.11 / 3.67 ms | 2.55 / 2.88 ms |
+| Same, redraw with nothing new | 2.69 / 2.99 ms | 2.51 / 2.89 ms |
+
+With one event a frame the clock of the test stands still, so every row counts as arriving at the same moment and none opens; the row with ten events a second was added because of that.
+
+What stays: at ten events a second a frame with a new row costs about 0.17 ms more at the median and the same at p95. That is the row that opens and the words that fade in. With Reduce motion the chat is 4 to 9 % faster than before.
+
 ### The improvement built inside Usta
 
 The task came from the end-to-end tests: the bridge records the absolute path Claude Code reports for an edit, so the Changes tab of a folder without git listed files as `/Users/…/project/src/a.rs`.
@@ -529,7 +570,7 @@ Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pix
 
 ## Known issues
 
-- **Home with many sessions was drawn slower since design pass 5, and the last figure is still high.** `--test perf`, `overview_48_sessions_1_update_a_frame`: 4.05 ms median after the first design pass, 23 to 29 ms on design pass 5, about 24 ms on 2026-12-22 at 17:06, after rows were built only near the view and menus only on demand (`a56716e`). It was not measured again after the second round of the look. The other scenarios stayed inside the frame budget.
+- **Home with many sessions costs more than after the first design pass.** `overview_48_sessions_1_update_a_frame` takes 5.40 / 5.48 ms on 2026-12-23. It was 4.05 / 4.19 ms after the first design pass, 23 to 29 ms on design pass 5 and 18.07 / 18.80 ms on `9d76200`; rows are built only near the view now. While accessibility is active every row is built, for the screen reader, and a frame takes 10.80 / 11.08 ms; another helper app can switch that on too.
 - **A finger may stay down on an emulator that Usta did not start, after a SIGKILL of Usta.** Suspected in the review, neither proven nor fixed. An emulator that Usta started ends by itself.
 - **A simulator that the person restarted while Usta ran may be shut down at quit.** Usta booted it first and may still take it for its own. The look back at the next start compares the boot time; quitting does not.
 - **An old database may hold, in clear, text that an agent typed on a device,** passwords too. Since `c4505d9` such text is never written down. Rows from before are left as they are, because Usta does not rewrite the owner's data by itself; deleting a session deletes its rows, though SQLite may keep the bytes in free pages for a while.
