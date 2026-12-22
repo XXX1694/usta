@@ -264,6 +264,13 @@ impl SessionView {
         Some(motion::now(cx).saturating_duration_since(*since))
     }
 
+    pub fn clock_from(&mut self, session: SessionId, worked: Duration, cx: &mut Context<Self>) {
+        if let Some(since) = motion::now(cx).checked_sub(worked) {
+            self.working.insert(session, since);
+            cx.notify();
+        }
+    }
+
     fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
         if session.agent_status != AgentStatus::Working {
             self.working.remove(&session.id);

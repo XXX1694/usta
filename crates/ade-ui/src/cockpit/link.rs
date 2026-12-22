@@ -137,8 +137,7 @@ impl Cockpit {
         let Some(session) = self.state.session(id) else {
             return Some(SendBlock::NotRunning);
         };
-        let running = self.terminals.read(cx).running_agent(session.id, cx);
-        if running.is_none() {
+        if !self.has_agent(session.id, cx) {
             return Some(SendBlock::NotRunning);
         }
         if session.agent != AgentKind::Claude {
@@ -163,7 +162,7 @@ impl Cockpit {
             .session(id)
             .is_some_and(|session| session.agent == AgentKind::Claude && session.main_agent_works())
             && !self.has_open_card(id)
-            && self.terminals.read(cx).running_agent(id, cx).is_some()
+            && self.has_agent(id, cx)
     }
 
     pub fn interrupt(&mut self, id: SessionId, cx: &mut Context<Self>) -> bool {

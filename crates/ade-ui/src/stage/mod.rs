@@ -1,0 +1,216 @@
+mod git;
+mod phones;
+
+use std::time::Duration;
+
+use ade_core::{
+    BusEvent, BusRecv, BusSubscription, EventBus, Played, Player, Scene, SessionId, Staged,
+};
+use ade_mcp::Toolbox;
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, Global, Task};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+use crate::bridge;
+use crate::cockpit::{Cockpit, PanelTab};
+use crate::shell::Shell;
+
+pub use phones::{demo_toolbox, hand_out};
+
+const FACE_ID_BUTTON: (f32, f32) = (0.5, 0.79);
+const COMMAND: char = '/';
+
+pub struct Stage {
+    cockpit: Entity<Cockpit>,
+    toolbox: Toolbox,
+    player: Player,
+    phone: Option<SessionId>,
+    playing: Option<Task<()>>,
+    _heard: [Task<()>; 2],
+}
+
+struct OnStage(Entity<Stage>);
+
+impl Global for OnStage {}
+
+pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus, cx: &mut App) {
+    let Staged {
+        events,
+        shown,
+        phone,
+        turns,
+        player,
+    } = scene.set();
+    let (ear, prompts) = unbounded_channel();
+    let view = shell.read(cx);
+    let (cockpit, session) = (view.cockpit().clone(), view.session().clone());
+    let agents: Vec<SessionId> = events
+        .iter()
+        .filter_map(|event| match event {
+            BusEvent::Session(session) if session.is_active() => Some(session.id),
+            _ => None,
+        })
+        .collect();
+    if let Some(Err(error)) = phone.map(|phone| toolbox.hand_over(phone, phones::PHONE)) {
+        tracing::warn!(%error, "the demo phone was not handed over");
+    }
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
+        cockpit.stand_in(agents.iter().copied(), ear, cx);
+        for agent in agents {
+            show_git(cockpit, agent, cx);
+        }
+        cockpit.use_tools(toolbox.clone(), None, cx);
+        if let Some(shown) = shown {
+            cockpit.open_session(shown, cx);
+        }
+        if phone.is_some() {
+            cockpit.show_panel(PanelTab::Preview, cx);
+        }
+    });
+    session.update(cx, |view, cx| {
+        for (session, turn) in turns {
+            view.clock_from(session, turn, cx);
+        }
+    });
+    let replies = bus.subscribe();
+    let stage = cx.new(|cx| Stage {
+        cockpit,
+        toolbox,
+        player,
+        phone,
+        playing: None,
+        _heard: [listen(replies, cx), hear(prompts, cx)],
+    });
+    cx.set_global(OnStage(stage));
+}
+
+pub fn current(cx: &App) -> Option<Entity<Stage>> {
+    cx.try_global::<OnStage>().map(|on| on.0.clone())
+}
+
+fn show_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>) {
+    let Some(known) = cockpit.state().session(session).cloned() else {
+        return;
+    };
+    let view = git::view_of(&known, cockpit.state().timeline(session));
+    cockpit.show_git(known.project_root.clone(), view, cx);
+}
+
+fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {
+    bridge::pump(replies, cx, |stage, batch, cx| {
+        for message in batch {
+            let BusRecv::Event(BusEvent::Reply(reply)) = message else {
+                continue;
+            };
+            let events = stage.player.hear(&reply);
+            let card_closed = events
+                .iter()
+                .any(|event| matches!(event, BusEvent::Trace(_)));
+            stage.tell(events, cx);
+            if card_closed {
+                stage.go_on(reply.session_id(), cx);
+            }
+        }
+    })
+}
+
+fn hear(mut prompts: UnboundedReceiver<(SessionId, String)>, cx: &mut Context<Stage>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        while let Some((session, text)) = prompts.recv().await {
+            let heard = this.update(cx, |stage, cx| {
+                if text.starts_with(COMMAND) {
+                    return;
+                }
+                let events = stage.player.prompt(session, &text);
+                stage.tell(events, cx);
+                stage.go_on(session, cx);
+            });
+            if heard.is_err() {
+                return;
+            }
+        }
+    })
+}
+
+impl Stage {
+    pub fn cue(&mut self, cx: &mut Context<Self>) -> bool {
+        self.playing = None;
+        self.play(cx)
+    }
+
+    pub fn cues_left(&self) -> usize {
+        self.player.cues_left()
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.phone.is_none_or(|phone| {
+            let screens = self.toolbox.viewport(phone).screens();
+            screens
+                .first()
+                .is_some_and(|screen| screen.frames().latest().is_some())
+        })
+    }
+
+    fn play(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(Played { events, touches }) = self.player.play() else {
+            return false;
+        };
+        self.tell(events, cx);
+        if touches {
+            self.touch(cx);
+        }
+        true
+    }
+
+    fn go_on(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if !self.player.leads(session) {
+            return;
+        }
+        self.playing = Some(cx.spawn(async move |this, cx| {
+            loop {
+                let pause = this.update(cx, |stage, _| stage.player.pause());
+                let Ok(Some(pause)) = pause else {
+                    return;
+                };
+                rest(pause, cx).await;
+                if this.update(cx, |stage, cx| stage.play(cx)).is_err() {
+                    return;
+                }
+            }
+        }));
+    }
+
+    fn touch(&self, cx: &mut Context<Self>) {
+        let Some(phone) = self.phone else {
+            return;
+        };
+        for screen in self.toolbox.viewport(phone).screens() {
+            cx.background_spawn(async move {
+                if let Err(error) = screen.touch(FACE_ID_BUTTON) {
+                    tracing::warn!(%error, "the demo phone was not touched");
+                }
+            })
+            .detach();
+        }
+    }
+
+    fn tell(&self, events: Vec<BusEvent>, cx: &mut Context<Self>) {
+        let (sessions, traces): (Vec<BusEvent>, Vec<BusEvent>) = events
+            .into_iter()
+            .partition(|event| matches!(event, BusEvent::Session(_)));
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.receive(traces.into_iter().map(BusRecv::Event).collect(), cx);
+            for event in &sessions {
+                if let BusEvent::Session(session) = event {
+                    show_git(cockpit, session.id, cx);
+                }
+            }
+            cockpit.receive(sessions.into_iter().map(BusRecv::Event).collect(), cx);
+        });
+    }
+}
+
+async fn rest(pause: Duration, cx: &mut gpui_kit::AsyncApp) {
+    cx.background_executor().timer(pause).await;
+}

@@ -15,6 +15,7 @@ mod review;
 mod run;
 mod setup;
 mod slots;
+mod stand_in;
 mod state;
 mod trouble;
 mod undo;
@@ -108,6 +109,7 @@ pub struct Cockpit {
     reviews: review::Reviews,
     slots: slots::Slots,
     devices: devices::Devices,
+    stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
     _probe: Option<[Task<()>; 2]>,
     _terminal_events: Subscription,
@@ -152,6 +154,7 @@ impl Cockpit {
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             devices: devices::Devices::default(),
+            stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _probe: None,
             _terminal_events: terminal_events,

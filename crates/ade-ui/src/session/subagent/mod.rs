@@ -2,8 +2,7 @@ mod face;
 
 pub(crate) use face::{Glance, header, nested, report, stacked, state_of};
 
-use ade_core::Subagent;
-use chrono::Utc;
+use ade_core::{Subagent, time};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
@@ -36,7 +35,7 @@ pub(super) fn block(
         open: view.is_expanded(key),
         unfolded: reveal.progress(),
         room: composer::room(view.composer_width.get()),
-        now: Utc::now(),
+        now: time::now(),
     };
     let hover = fill::hover(cx);
     let (first, last) = (!joins(place.before), !joins(place.after));

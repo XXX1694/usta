@@ -127,7 +127,11 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> bool {
         let text = text.trim();
-        let view = (!text.is_empty() && self.send_block_for(session, cx).is_none())
+        let ready = !text.is_empty() && self.send_block_for(session, cx).is_none();
+        if ready && self.stand_in_hears(session, text) {
+            return true;
+        }
+        let view = ready
             .then(|| self.terminals.read(cx).running_agent(session, cx))
             .flatten();
         let Some(view) = view else {

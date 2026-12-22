@@ -17,6 +17,7 @@ use gpui_kit::{
 };
 
 use crate::ids;
+use crate::offscreen;
 use crate::smoke;
 use crate::theme::layout;
 use crate::tokens::{Type, space};
@@ -277,6 +278,7 @@ pub fn open(smoking: bool, cx: &mut App) {
         if smoking {
             smoke::arm(window, cx);
         }
+        offscreen::keep_the_pointer_out(window, cx);
         cx.new(|_| Gallery {
             scroll: ScrollHandle::new(),
         })

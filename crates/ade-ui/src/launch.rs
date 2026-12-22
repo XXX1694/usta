@@ -1,18 +1,19 @@
 use std::path::PathBuf;
 
+use ade_core::Scene;
 use anyhow::{Context as _, Result, bail};
 
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
-pub const USAGE: &str =
-    "usage: ade-ui [--smoke] [--demo] [--gallery] [--data <file>] [project folder]...";
+pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
     pub smoke: bool,
     pub demo: bool,
+    pub scene: Option<Scene>,
     pub gallery: bool,
     pub data: Option<PathBuf>,
     pub projects: Vec<PathBuf>,
@@ -34,6 +35,10 @@ impl Launch {
             match arg.as_str() {
                 "--smoke" => launch.smoke = true,
                 "--demo" => launch.demo = true,
+                "--scene" => {
+                    launch.scene = Some(scene_of(args.next())?);
+                    launch.demo = true;
+                }
                 "--gallery" => launch.gallery = true,
                 "--data" => {
                     let file = args
@@ -100,6 +105,13 @@ impl Launch {
     }
 }
 
+fn scene_of(name: Option<String>) -> Result<Scene> {
+    let known: Vec<&str> = Scene::ALL.iter().map(|scene| scene.name()).collect();
+    name.as_deref()
+        .and_then(Scene::named)
+        .with_context(|| format!("`--scene` needs one of: {}\n{USAGE}", known.join(", ")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +172,20 @@ mod tests {
         assert_eq!(demo.prefs_file(), None);
         assert!(parse(&["--data"]).is_err());
         assert!(parse(&["--verbose"]).is_err());
+    }
+
+    #[test]
+    fn a_scene_is_a_demo_and_touches_nothing_of_the_person() {
+        let staged = parse(&["--demo", "--scene", "permission-edit"]).unwrap_or_default();
+        assert_eq!(staged.scene, Some(Scene::PermissionEdit));
+        let alone = parse(&["--scene", "home", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        assert!(alone.demo);
+        assert_eq!(alone.store_path(), None);
+        assert_eq!(alone.bridge_home(), None);
+        assert_eq!(alone.prefs_file(), None);
+        assert_eq!(alone.worktrees_home(), None);
+        assert!(parse(&["--scene"]).is_err());
+        assert!(parse(&["--scene", "nowhere"]).is_err());
     }
 
     #[test]
