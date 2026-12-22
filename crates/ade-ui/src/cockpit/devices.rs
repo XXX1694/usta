@@ -43,6 +43,9 @@ impl Cockpit {
         for session in self.state.sessions() {
             toolbox.works_in(session.id, &session.project_root);
         }
+        let lent = toolbox.clone();
+        self.desk
+            .update(cx, |desk, cx| desk.attach(move || lent.board(), cx));
         self.devices.toolbox = Some(toolbox);
         cx.notify();
         if let Some(server) = server {

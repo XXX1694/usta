@@ -26,6 +26,7 @@ driver = [
 ]
 
 [dependencies]
+ade-board.workspace = true
 ade-bridge.workspace = true
 ade-core.workspace = true
 ade-devices.workspace = true

@@ -2,7 +2,9 @@ use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, ProjectId, SessionId, TaskSession};
+use ade_core::{
+    BusEvent, BusRecv, BusSubscription, EventBus, ProjectId, Scene, SessionId, TaskSession,
+};
 use ade_devices::{Beats, Device, DeviceError};
 use ade_mcp::{DemoMachine, Listed, Machine, ThisMac, Toolbox};
 
@@ -15,6 +17,9 @@ const FOLDER: &str = "usta-demo";
 const MOST: usize = 4;
 const UNHEARD: usize = 16;
 const AN_ACT: Duration = Duration::from_millis(180);
+const A_LOOK: Duration = Duration::from_millis(240);
+const A_QUICK_ACT: Duration = Duration::from_millis(110);
+const A_QUICK_LOOK: Duration = Duration::from_millis(60);
 const REAL_DEVICE: &str = "USTA_STAGE_DEVICE";
 const REAL_CALLS: &str = "USTA_STAGE_CALLS";
 
@@ -70,6 +75,23 @@ impl Machine for RealDevice {
 
 pub fn scene_toolbox() -> Toolbox {
     demo_toolbox(&EventBus::new(UNHEARD))
+}
+
+pub fn toolbox_for(scene: Scene) -> Toolbox {
+    let beats = match scene {
+        Scene::Board => beats().clone().with_looks_of(A_LOOK),
+        Scene::BoardReport => Beats::default()
+            .with_acts_of(A_QUICK_ACT)
+            .with_looks_of(A_QUICK_LOOK),
+        _ => return scene_toolbox(),
+    };
+    let home = std::env::temp_dir().join(FOLDER);
+    let company = DemoMachine::with_company(beats);
+    Toolbox::on(EventBus::new(UNHEARD), &home, Arc::new(company))
+}
+
+pub(super) fn waited_for() -> usize {
+    beats().waiting()
 }
 
 pub(super) fn is_waited_for() -> bool {

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -11,10 +12,14 @@ use super::{Panel, live, runtime, verification};
 use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
+use crate::shortcuts::ShowBoard;
+use crate::theme::layout;
 use crate::tokens::{size, space};
-use crate::widgets::empty_state;
+use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
+const SEVERAL: &str = "Several devices";
+const ON_SEVERAL: &str = "Run on several devices";
 const NO_ADDRESS: &str = "No preview address";
 const NO_ADDRESS_NOTE: &str = "Say in the project settings where the running app answers.";
 const BAD_ADDRESS: &str = "This preview address cannot be opened";
@@ -105,14 +110,23 @@ pub(super) fn preview(
     };
     let surfaces = surfaces(panel, session, active, cx);
     let control = strip_control(&run, stage.runs_here, cx);
-    let strip = (surfaces.is_some() || control.is_some()).then(|| {
+    let board = (active != Surface::Runtime).then(|| several_devices(panel, cx));
+    let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
         h_flex()
             .flex_none()
             .h(size::SUBBAR)
             .px(space::S5)
             .gap(space::S3)
             .children(surfaces)
-            .child(h_flex().flex_1().min_w_0().justify_end().children(control))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .justify_end()
+                    .gap(space::S1)
+                    .children(board)
+                    .children(control),
+            )
     });
     v_flex()
         .size_full()
@@ -122,6 +136,20 @@ pub(super) fn preview(
             body.child(verification::verification(steps, cx))
         })
         .into_any_element()
+}
+
+fn several_devices(panel: &Panel, cx: &App) -> Button {
+    let cockpit = panel.cockpit.clone();
+    let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
+    Button::new(ids::PREVIEW_BOARD)
+        .icon(inline_icon(IconName::Columns3))
+        .when(roomy, |button| button.label(SEVERAL))
+        .accessibility_label(ON_SEVERAL)
+        .tooltip_with_action(ON_SEVERAL, &ShowBoard, None)
+        .word(cx.theme().muted_foreground, cx)
+        .on_click(move |_, _, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));
+        })
 }
 
 fn surfaces(

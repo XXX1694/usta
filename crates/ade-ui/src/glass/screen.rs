@@ -24,6 +24,7 @@ pub struct Screen {
     pub(super) key: String,
     place: usize,
     narrow: bool,
+    bare: bool,
     pub(super) live: Live,
     pub(super) laid: Shared,
     pub(super) touches: Entity<Touches>,
@@ -86,6 +87,7 @@ impl Screen {
             key: key.into(),
             place: 0,
             narrow: false,
+            bare: false,
             touches: cx.new(|_| Touches::over(laid.clone())),
             cursors: cx.new(|_| Cursors::over(laid.clone(), pane.shown())),
             live,
@@ -127,6 +129,11 @@ impl Screen {
             (self.place, self.narrow) = (place, narrow);
             cx.notify();
         }
+    }
+
+    pub fn without_its_line(mut self) -> Self {
+        self.bare = true;
+        self
     }
 
     pub(super) fn is_narrow(&self) -> bool {
@@ -351,6 +358,6 @@ impl Render for Screen {
         v_flex()
             .size_full()
             .child(glass)
-            .child(self.bar(focused, cx))
+            .when(!self.bare, |body| body.child(self.bar(focused, cx)))
     }
 }

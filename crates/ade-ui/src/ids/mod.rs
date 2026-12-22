@@ -3,6 +3,7 @@ use gpui_kit::{ElementId, SharedString};
 
 use crate::cockpit::{GroupKey, HomeKey};
 
+mod board;
 mod changes;
 mod composer;
 mod forms;
@@ -12,6 +13,7 @@ mod permission;
 mod preview;
 mod subagent;
 
+pub use board::*;
 pub use changes::*;
 pub use composer::*;
 pub use forms::*;

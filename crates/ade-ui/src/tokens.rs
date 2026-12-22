@@ -284,6 +284,23 @@ pub mod leaf {
     pub const HOVER: f32 = 0.6;
 }
 
+pub mod board {
+    use std::ops::Range;
+
+    use gpui_kit::{Pixels, px};
+
+    pub const LANE: Range<Pixels> = px(136.)..px(188.);
+    pub const GAP: Pixels = px(12.);
+    pub const STEPS: Range<Pixels> = px(188.)..px(460.);
+    pub const STEPS_SHARE: f32 = 0.2;
+    pub const PHONE: f32 = 0.47;
+    pub const PAGE: f32 = 1.5;
+    pub const PICTURE: Pixels = px(360.);
+    pub const SAYS: Pixels = px(36.);
+    pub const NUMBER: Pixels = px(18.);
+    pub const EARLIER: usize = 6;
+}
+
 pub mod phone {
     use gpui_kit::{Pixels, px};
 

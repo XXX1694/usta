@@ -1,4 +1,5 @@
 mod agents;
+mod board;
 mod git;
 mod phones;
 
@@ -20,7 +21,7 @@ use crate::panel::Panel;
 use crate::shell::Shell;
 use agents::{Agents, Errand};
 
-pub use phones::{demo_toolbox, hand_out, pass, scene_toolbox};
+pub use phones::{demo_toolbox, hand_out, pass, scene_toolbox, toolbox_for};
 
 const COMMAND: char = '/';
 
@@ -31,6 +32,7 @@ pub struct Stage {
     player: Player,
     phone: Option<SessionId>,
     errands: Option<VecDeque<Errand>>,
+    board: Option<board::OnTheBoard>,
     playing: Option<Task<()>>,
     _heard: [Task<()>; 2],
 }
@@ -86,6 +88,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             view.clock_from(session, turn, cx);
         }
     });
+    let page = shell.read(cx).board().clone();
+    let shown = shown.filter(|_| scene.has_a_board());
+    let run = shown.and_then(|session| board::set(scene, session, &cockpit, page, &toolbox, cx));
     let replies = bus.subscribe();
     let stage = cx.new(|cx| Stage {
         cockpit,
@@ -94,6 +99,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         player,
         phone,
         errands: phones::errands_on_a_real_device(),
+        board: run,
         playing: None,
         _heard: [listen(replies, cx), hear(prompts, cx)],
     });
@@ -159,6 +165,10 @@ impl Stage {
     }
 
     pub fn is_ready(&self, cx: &App) -> bool {
+        self.board.as_ref().is_none_or(|board| board.is_ready(cx)) && self.has_its_phone(cx)
+    }
+
+    fn has_its_phone(&self, cx: &App) -> bool {
         self.phone.is_none_or(|phone| {
             let screens = self.panel.read(cx).screens(phone);
             screens.first().is_some_and(|screen| {
@@ -169,6 +179,10 @@ impl Stage {
     }
 
     pub fn is_settled(&self, cx: &App) -> bool {
+        self.board.as_ref().is_none_or(|board| board.is_settled(cx)) && self.phone_is_settled(cx)
+    }
+
+    fn phone_is_settled(&self, cx: &App) -> bool {
         self.phone.is_none_or(|phone| {
             let screens = self.panel.read(cx).screens(phone);
             let held = |screen: &Entity<Screen>| screen.read(cx).is_waited_for();
