@@ -18,6 +18,7 @@ mod emblem;
 pub mod field;
 mod fill;
 mod focus;
+mod folio;
 mod format;
 mod gallery;
 pub mod glass;

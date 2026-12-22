@@ -321,7 +321,7 @@ impl Render for Shell {
         } else if matches!(shown, CenterView::Project(_)) {
             self.project.clone().into_any_element()
         } else if shown == CenterView::Settings {
-            settings::settings(window, cx)
+            settings::settings(&self.cockpit, window, cx)
         } else {
             home::home(&self.cockpit, window, cx)
         };

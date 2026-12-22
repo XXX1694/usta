@@ -11,23 +11,17 @@ mod worktrees;
 use std::collections::HashMap;
 
 use ade_core::ProjectId;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, Entity, SharedString, Stateful, Subscription,
-    TestSupportExt, Window, div, relative,
-};
+use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
-use crate::cockpit::{CenterView, Cockpit};
+use crate::cockpit::{CenterView, Cockpit, ProjectSetup};
 use crate::ids;
 use crate::page;
 use crate::segmented::{Segment, segmented};
-use crate::tokens::{Type, space};
+use crate::tokens::space;
 use crate::widgets::quiet;
-
-const CONTROL_SHARE: f32 = 0.56;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProjectTab {
@@ -78,6 +72,7 @@ pub struct ProjectView {
     forms: Forms,
     written_for: Option<ProjectId>,
     parked: HashMap<ProjectId, Forms>,
+    scroll: ScrollHandle,
     _observer: Subscription,
 }
 
@@ -90,6 +85,7 @@ impl ProjectView {
             forms: Forms::new(window, cx),
             written_for: None,
             parked: HashMap::new(),
+            scroll: ScrollHandle::new(),
             _observer: observer,
         }
     }
@@ -137,6 +133,17 @@ impl ProjectView {
         }
     }
 
+    fn asks(&self, setup: &ProjectSetup, cx: &App) -> bool {
+        match self.tab {
+            ProjectTab::Run => {
+                !setup.run_reviewed() || self.forms.run.edited(&setup.config.run, cx)
+            }
+            ProjectTab::Checks => checks_tab::asks(setup.standing()),
+            ProjectTab::Kit => !matches!(self.forms.kit.mode, kit::Mode::List),
+            ProjectTab::Worktrees => false,
+        }
+    }
+
     fn shown(&self, cx: &App) -> Option<ProjectId> {
         match self.cockpit.read(cx).view() {
             CenterView::Project(project) => Some(project),
@@ -164,66 +171,6 @@ fn written(state: &Entity<InputState>, cx: &App) -> String {
     state.read(cx).value().trim().to_owned()
 }
 
-fn input(id: impl Into<ElementId>, state: &Entity<InputState>) -> impl IntoElement {
-    div()
-        .id(id)
-        .w_full()
-        .child(Input::new(state))
-        .test_support()
-}
-
-fn command_input(
-    id: impl Into<ElementId>,
-    state: &Entity<InputState>,
-    cx: &App,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .w_full()
-        .font_family(cx.theme().mono_font_family.clone())
-        .child(Input::new(state))
-        .test_support()
-}
-
-fn labeled(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
-    h_flex()
-        .w_full()
-        .items_start()
-        .gap(space::S6)
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .pt(space::S0_5)
-                .child(div().type_body().child(label))
-                .child(
-                    div()
-                        .type_caption()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(hint),
-                ),
-        )
-        .child(
-            div()
-                .w(relative(CONTROL_SHARE))
-                .flex_none()
-                .min_w_0()
-                .child(control),
-        )
-}
-
-fn form_row(id: impl Into<ElementId>, row: Div) -> Stateful<Div> {
-    row.id(id).px(space::CARD).py(space::S3)
-}
-
-fn form_end(left: AnyElement, buttons: impl IntoElement) -> Div {
-    h_flex()
-        .w_full()
-        .gap(space::S4)
-        .child(div().flex_1().min_w_0().child(left))
-        .child(h_flex().flex_none().gap(space::S2).child(buttons))
-}
-
 impl Render for ProjectView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(id) = self.shown(cx) else {
@@ -236,48 +183,46 @@ impl Render for ProjectView {
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
         self.forms.run.sync(&setup.config.run, window, cx);
+        let leaf = page::leaf(&self.cockpit, cx);
         let shown = cx.entity();
-        let theme = cx.theme();
         let selected = ProjectTab::ALL
             .iter()
             .position(|known| *known == self.tab)
             .unwrap_or_default();
+        let tabs = segmented(
+            ids::PROJECT_TABS,
+            ProjectTab::ALL.iter().map(|tab| Segment::new(tab.label())),
+            selected,
+            move |index: &usize, _, cx| {
+                if let Some(tab) = ProjectTab::ALL.get(*index).copied() {
+                    shown.update(cx, |this, cx| this.show(tab, cx));
+                }
+            },
+            cx,
+        );
         let body = match self.tab {
-            ProjectTab::Run => run::run_tab(self, id, &setup, cx),
-            ProjectTab::Checks => checks_tab::checks_tab(self, id, &setup, cx),
-            ProjectTab::Kit => kit::kit_tab(self, id, &setup, cx),
-            ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, cx),
+            ProjectTab::Run => run::run_tab(self, id, &setup, leaf, cx),
+            ProjectTab::Checks => checks_tab::checks_tab(self, id, &setup, leaf, cx),
+            ProjectTab::Kit => kit::kit_tab(self, id, &setup, leaf, cx),
+            ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, leaf, cx),
         };
-        let column = page::column()
-            .child(header::header(self, &project, cx))
-            .child(h_flex().child(segmented(
-                ids::PROJECT_TABS,
-                ProjectTab::ALL.iter().map(|tab| Segment::new(tab.label())),
-                selected,
-                move |index: &usize, _, cx| {
-                    if let Some(tab) = ProjectTab::ALL.get(*index).copied() {
-                        shown.update(cx, |this, cx| this.show(tab, cx));
-                    }
-                },
+        let danger = cx.theme().danger;
+        let problem = setup
+            .problem
+            .clone()
+            .map(|problem| page::remark(leaf, ids::PROJECT_PROBLEM, problem, danger));
+        let column = leaf
+            .column()
+            .child(header::header(
+                self,
+                &project,
+                leaf,
+                self.asks(&setup, cx),
                 cx,
-            )))
-            .when_some(setup.problem.clone(), |column, problem| {
-                column.child(
-                    div()
-                        .id(ids::PROJECT_PROBLEM)
-                        .type_meta()
-                        .text_color(theme.danger)
-                        .child(SharedString::from(problem))
-                        .test_support(),
-                )
-            })
+            ))
+            .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
+            .children(problem)
             .child(body);
-        div()
-            .id(ids::PROJECT_SCROLL)
-            .size_full()
-            .bg(theme.background)
-            .child(column)
-            .overflow_y_scrollbar()
-            .into_any_element()
+        page::scrolled(ids::PROJECT_SCROLL, &self.scroll, column, cx).into_any_element()
     }
 }

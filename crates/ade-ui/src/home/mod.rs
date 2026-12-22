@@ -1,6 +1,6 @@
 mod fold;
 mod keys;
-mod leaf;
+pub(crate) mod leaf;
 mod opening;
 mod quiet;
 mod rows;
@@ -92,7 +92,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .into_any_element()
 }
 
-fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {
+pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {
     let view = cockpit.read(cx);
     let widths = view.fit_widths();
     if view.sidebar_shown() {

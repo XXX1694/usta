@@ -164,7 +164,7 @@ impl Render for Panel {
             cx,
         );
         let row = if self.cockpit.read(cx).terminal_maximized() {
-            column_head::row(&self.cockpit, space::S3, true, window, cx).gap(space::S3)
+            column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
         } else {
             h_flex().px(space::S5)
         };

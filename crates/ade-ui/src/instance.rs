@@ -3,17 +3,19 @@ use std::io;
 use std::path::Path;
 
 use ade_core::{AgentKind, AgentStatus};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, TitleBar, h_flex, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Context, IntoElement, SharedString, Window, WindowBounds, WindowOptions, div, size,
 };
 
 use crate::format::home_path;
+use crate::page::hint;
 use crate::theme::layout;
 use crate::tokens::{self, Type, space};
 use crate::widgets::agent_mark;
+use crate::words::Words as _;
 use crate::{assets, ids, offscreen, shortcuts, theme};
 
 const LOCK_FILE: &str = "usta.lock";
@@ -71,45 +73,43 @@ impl Refusal {
 impl Render for Refusal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        let sign = h_flex()
+            .h(tokens::size::HEADLINE)
+            .flex_none()
+            .w(tokens::size::ICON)
+            .child(agent_mark(
+                AgentKind::Claude,
+                AgentStatus::Idle,
+                true,
+                ids::REFUSAL_MARK,
+                cx,
+            ));
+        let quit = Button::new(ids::REFUSAL_QUIT)
+            .label("Quit this one")
+            .commit(false, cx)
+            .on_click(|_, _, cx| cx.quit());
+        let words = v_flex()
+            .flex_1()
+            .min_w_0()
+            .items_start()
+            .gap(space::S2)
+            .child(div().type_title().child(TITLE))
+            .child(hint(self.message.clone(), cx))
+            .child(div().pt(space::S3).child(quit));
         v_flex()
             .size_full()
             .justify_end()
-            .p(space::S5)
-            .gap(space::S5)
+            .px(space::S8)
+            .pb(space::S8)
             .bg(theme.background)
             .text_color(theme.foreground)
             .child(
                 h_flex()
+                    .w_full()
                     .items_start()
-                    .gap(space::S4)
-                    .child(h_flex().h(tokens::size::TILE_SM).child(agent_mark(
-                        AgentKind::Claude,
-                        AgentStatus::Idle,
-                        true,
-                        ids::REFUSAL_MARK,
-                        cx,
-                    )))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(space::S1)
-                            .child(div().type_title().font_semibold().child(TITLE))
-                            .child(
-                                div()
-                                    .type_meta()
-                                    .text_color(theme.muted_foreground)
-                                    .child(self.message.clone()),
-                            ),
-                    ),
-            )
-            .child(
-                h_flex().justify_end().child(
-                    Button::new(ids::REFUSAL_QUIT)
-                        .primary()
-                        .label("Quit this one")
-                        .on_click(|_, _, cx| cx.quit()),
-                ),
+                    .gap(space::S5)
+                    .child(sign)
+                    .child(words),
             )
     }
 }

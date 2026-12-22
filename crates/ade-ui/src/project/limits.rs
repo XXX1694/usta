@@ -1,14 +1,11 @@
 use ade_core::ProjectId;
 use ade_project::Gates;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Stateful, div};
+use gpui_kit::{App, Context, Div, Stateful};
 
 use super::ProjectView;
+use crate::choice::{Hang, Options, choice};
 use crate::ids;
 use crate::page;
-use crate::tokens::{Type, width};
 
 const RETRY_CHOICES: [u32; 6] = [0, 1, 2, 3, 5, 10];
 const TIME_LIMITS: [u64; 6] = [60, 300, 600, 1_200, 1_800, 3_000];
@@ -21,33 +18,22 @@ fn minutes(seconds: u64) -> String {
     }
 }
 
-pub(super) fn choice<T: Copy + PartialEq + 'static>(
-    id: &'static str,
-    label: String,
-    choices: Vec<(T, String)>,
-    current: T,
+fn tries(count: u32) -> String {
+    match count {
+        0 => "No more tries".to_owned(),
+        1 => "1 more try".to_owned(),
+        many => format!("{many} more tries"),
+    }
+}
+
+pub(super) fn picked<T: 'static>(
     cx: &Context<ProjectView>,
-    pick: impl Fn(&mut ProjectView, T, &mut Context<ProjectView>) + Clone + 'static,
-) -> impl IntoElement {
+    pick: impl Fn(&mut ProjectView, T, &mut Context<ProjectView>) + 'static,
+) -> impl Fn(T, &mut App) + 'static {
     let view = cx.weak_entity();
-    Button::new(id)
-        .outline()
-        .w(width::CHOICE)
-        .accessibility_label(label.clone())
-        .child(div().type_meta().child(label))
-        .dropdown_caret(true)
-        .dropdown_menu(move |menu, _, _| {
-            choices.iter().fold(menu, |menu, (value, label)| {
-                let (view, pick, value) = (view.clone(), pick.clone(), *value);
-                menu.item(
-                    PopupMenuItem::new(label.clone())
-                        .checked(value == current)
-                        .on_click(move |_, _, cx| {
-                            view.update(cx, |this, cx| pick(this, value, cx)).ok();
-                        }),
-                )
-            })
-        })
+    move |value, cx| {
+        view.update(cx, |this, cx| pick(this, value, cx)).ok();
+    }
 }
 
 pub(super) fn limit_rows(
@@ -55,32 +41,23 @@ pub(super) fn limit_rows(
     gates: &Gates,
     cx: &Context<ProjectView>,
 ) -> [Stateful<Div>; 2] {
-    let tries = |count: u32| match count {
-        0 => "No more tries".to_owned(),
-        1 => "1 more try".to_owned(),
-        many => format!("{many} more tries"),
-    };
     let retries = choice(
         ids::CHECKS_RETRIES,
-        tries(gates.retries),
-        RETRY_CHOICES
-            .iter()
-            .map(|count| (*count, tries(*count)))
-            .collect(),
-        gates.retries,
+        Hang::End,
+        Options::named(gates.retries, &RETRY_CHOICES, tries),
+        picked(cx, move |this, retries, cx| {
+            this.set_retries(project, retries, cx);
+        }),
         cx,
-        move |this, retries, cx| this.set_retries(project, retries, cx),
     );
     let time = choice(
         ids::CHECKS_TIME_LIMIT,
-        minutes(gates.timeout_seconds),
-        TIME_LIMITS
-            .iter()
-            .map(|limit| (*limit, minutes(*limit)))
-            .collect(),
-        gates.timeout_seconds,
+        Hang::End,
+        Options::named(gates.timeout_seconds, &TIME_LIMITS, minutes),
+        picked(cx, move |this, seconds, cx| {
+            this.set_time_limit(project, seconds, cx);
+        }),
         cx,
-        move |this, seconds, cx| this.set_time_limit(project, seconds, cx),
     );
     [
         page::setting(

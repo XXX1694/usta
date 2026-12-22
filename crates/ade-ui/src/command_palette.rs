@@ -160,8 +160,8 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
             .placeholder("Go to a session, a project or a command")
             .bordered(false)
             .large()
-            .rounded(radius::XL - layout::HAIRLINE)
-            .bg(cx.theme().background)
+            .rounded(radius::LG - layout::HAIRLINE)
+            .bg(cx.theme().popover)
             .max_h(layout::PALETTE_HEIGHT)
             .on_query(move |query, window, _| {
                 if typed.replace(!query.is_empty()) == query.is_empty() {
@@ -196,7 +196,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
         };
         dialog
             .w(layout::PALETTE_WIDTH)
-            .rounded(radius::XL)
+            .rounded(radius::LG)
             .close_button(false)
             .p_0()
             .child(div().id(ids::PALETTE).child(list).test_support())

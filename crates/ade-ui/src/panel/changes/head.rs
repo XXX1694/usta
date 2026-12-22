@@ -16,6 +16,8 @@ use crate::panel::Panel;
 use crate::tokens::{Type, inner_ring, size, space};
 use crate::widgets::diff_stat;
 
+const VIEWED: &str = "Viewed";
+
 pub(super) struct Listed<'a> {
     pub(super) session: SessionId,
     pub(super) path: &'a str,
@@ -109,6 +111,18 @@ fn head(
     let (session, content, path) = (file.session, file.content, file.path.to_owned());
     let stop = Stop::Head(file.place);
     let ring = inner_ring(cx.theme().ring);
+    let tick = Checkbox::new(file.id(ids::viewed(file.path)))
+        .small()
+        .flex_none()
+        .accessibility_label(VIEWED)
+        .checked(viewed)
+        .tab_stop(panel.walks_in(file.place))
+        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+            if *checked {
+                this.review.shelf.fold_at_the_top(&path);
+            }
+            this.set_viewed(session, path.clone(), checked.then_some(content), cx);
+        }));
     h_flex()
         .relative()
         .when(!file.pinned, |head| head.children(panel.sighted(stop)))
@@ -120,24 +134,11 @@ fn head(
         .child(place(file, viewed, cx))
         .child(diff_stat(file.added, file.removed, true, cx))
         .child(
-            Checkbox::new(file.id(ids::viewed(file.path)))
-                .small()
+            div()
+                .id(ElementId::from((ids::viewed(file.path), "hint")))
                 .flex_none()
-                .accessibility_label("Viewed")
-                .checked(viewed)
-                .tab_stop(panel.walks_in(file.place))
-                .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                    if *checked {
-                        this.review.shelf.fold_at_the_top(&path);
-                    }
-                    this.set_viewed(session, path.clone(), checked.then_some(content), cx);
-                }))
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().muted_foreground)
-                        .child("Viewed"),
-                ),
+                .tooltip(|window, cx| Tooltip::new(VIEWED).build(window, cx))
+                .child(tick),
         )
         .children(menu)
 }
@@ -181,7 +182,7 @@ fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
                 div()
                     .flex_none()
                     .type_meta()
-                    .text_color(theme.success)
+                    .text_color(theme.muted_foreground)
                     .child("staged"),
             )
         })

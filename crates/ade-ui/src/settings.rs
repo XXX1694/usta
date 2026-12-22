@@ -1,22 +1,25 @@
 use ade_core::{Effort, ModelChoice, PermissionMode, Prefs};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, SharedString, Stateful, TestSupportExt, Window, div,
+    AnyElement, App, Div, ElementId, Entity, ScrollHandle, SharedString, TestSupportExt, Window,
+    div,
 };
 
-use crate::choice::{Fit, choice};
+use crate::choice::{Hang, Options, choice};
+use crate::cockpit::Cockpit;
+use crate::folio::measure;
 use crate::ids;
 use crate::key_caps::key_caps;
-use crate::page;
+use crate::page::{self, Leaf, Opening};
 use crate::prefs;
 use crate::shortcuts::{self, Command};
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{Idle as _, inline_icon, mono};
+use crate::words::Words as _;
 
 const FONT_STEP: f32 = 1.;
 const FOLLOW_SYSTEM: &str = "Use macOS setting";
@@ -49,8 +52,8 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
         .when(chosen.is_some(), |row| {
             row.child(
                 Button::new(ids::SETTINGS_MOTION_SYSTEM)
-                    .ghost()
                     .label(FOLLOW_SYSTEM)
+                    .word(cx.theme().muted_foreground, cx)
                     .on_click(|_, _, cx| prefs::change(cx, |prefs| prefs.reduce_motion = None)),
             )
         })
@@ -79,6 +82,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         Button::new(id)
             .ghost()
             .icon(inline_icon(icon))
+            .text_color(cx.theme().muted_foreground)
             .tooltip(name)
             .idle(cx, !allowed)
             .on_click(move |_, _, cx| {
@@ -86,6 +90,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
             })
     };
     h_flex()
+        .mr(-space::ICON_EDGE)
         .gap(space::S1)
         .child(step(
             ids::SETTINGS_FONT_SMALLER,
@@ -111,48 +116,53 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
 fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {
     let caps = key_caps((command.action)().as_ref(), window, cx)?;
     Some(
-        h_flex()
-            .flex_1()
-            .min_w_0()
-            .h(size::ROW_LG)
-            .px(space::CARD)
+        half()
             .gap(space::S3)
-            .child(div().flex_1().min_w_0().truncate().child(command.label))
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .type_body()
+                    .child(command.label),
+            )
             .child(caps),
     )
 }
 
-fn shortcut_rows(window: &Window, cx: &App) -> Vec<Stateful<Div>> {
+fn half() -> Div {
+    h_flex().flex_1().min_w_0().h(size::ROW_LG)
+}
+
+fn shortcuts_list(window: &Window, cx: &App) -> Div {
     let palette = Command {
         label: "Command palette",
         icon: IconName::Search,
         keywords: &[],
         action: || Box::new(shortcuts::OpenPalette),
     };
-    let line = cx.theme().border;
     let mut left: Vec<Div> = [palette]
         .iter()
         .chain(&shortcuts::commands())
         .filter_map(|command| shortcut(command, window, cx))
         .collect();
     let mut right = left.split_off(left.len().div_ceil(2)).into_iter();
-    left.into_iter()
-        .enumerate()
-        .map(|(at, half)| {
-            let other = right
-                .next()
-                .unwrap_or_else(|| div().flex_1().h(size::ROW_LG));
-            h_flex()
-                .id(ids::shortcut_row(at))
-                .w_full()
-                .child(half)
-                .child(other.border_l_1().border_color(line))
-        })
-        .collect()
+    let rows = left.into_iter().enumerate().map(|(at, first)| {
+        h_flex()
+            .id(ids::shortcut_row(at))
+            .w_full()
+            .gap(space::S6)
+            .child(first)
+            .child(right.next().unwrap_or_else(half))
+    });
+    v_flex().w_full().pt(measure::INDEX).children(rows)
 }
 
-fn new_sessions(chosen: &Prefs, cx: &App) -> Div {
-    page::block(
+fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    page::section(
+        leaf,
         "New sessions",
         [
             page::setting(
@@ -160,11 +170,10 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Div {
                 "Always the latest version of it",
                 choice(
                     ids::SETTINGS_MODEL,
-                    Fit::Column,
-                    chosen.default_model,
-                    &ModelChoice::ALL,
-                    ModelChoice::label,
+                    Hang::End,
+                    Options::known(chosen.default_model, &ModelChoice::ALL, ModelChoice::label),
                     |model, cx| prefs::change(cx, |prefs| prefs.default_model = model),
+                    cx,
                 ),
                 cx,
             ),
@@ -173,11 +182,10 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Div {
                 "How long Claude thinks before it acts",
                 choice(
                     ids::SETTINGS_EFFORT,
-                    Fit::Column,
-                    chosen.default_effort,
-                    &Effort::ALL,
-                    Effort::label,
+                    Hang::End,
+                    Options::known(chosen.default_effort, &Effort::ALL, Effort::label),
                     |effort, cx| prefs::change(cx, |prefs| prefs.default_effort = effort),
+                    cx,
                 ),
                 cx,
             ),
@@ -186,11 +194,14 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Div {
                 "What Claude Code may do without asking you",
                 choice(
                     ids::SETTINGS_MODE,
-                    Fit::Column,
-                    chosen.default_mode,
-                    &PermissionMode::ALL,
-                    PermissionMode::label,
+                    Hang::End,
+                    Options::known(
+                        chosen.default_mode,
+                        &PermissionMode::ALL,
+                        PermissionMode::label,
+                    ),
                     |mode, cx| prefs::change(cx, |prefs| prefs.default_mode = mode),
+                    cx,
                 ),
                 cx,
             ),
@@ -211,8 +222,9 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Div {
     )
 }
 
-fn claude_code(chosen: &Prefs, cx: &App) -> Div {
-    page::block(
+fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    page::section(
+        leaf,
         "Claude Code",
         [page::setting(
             "Device tools without asking",
@@ -230,8 +242,9 @@ fn claude_code(chosen: &Prefs, cx: &App) -> Div {
     )
 }
 
-fn terminal(chosen: &Prefs, cx: &App) -> Div {
-    page::block(
+fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    page::section(
+        leaf,
         "Terminal",
         [
             page::setting(
@@ -257,8 +270,9 @@ fn terminal(chosen: &Prefs, cx: &App) -> Div {
     )
 }
 
-fn attention(chosen: &Prefs, cx: &App) -> Div {
-    page::block(
+fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    page::section(
+        leaf,
         "Notifications and motion",
         [
             page::setting(
@@ -284,33 +298,36 @@ fn attention(chosen: &Prefs, cx: &App) -> Div {
     )
 }
 
-pub fn settings(window: &Window, cx: &App) -> AnyElement {
-    let theme = cx.theme();
+pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let scroll = window
+        .use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new())
+        .read(cx)
+        .clone();
+    let leaf = page::leaf(cockpit, cx);
     let chosen = prefs::current(cx);
-    let column = page::column()
+    let title = Opening {
+        title: "Settings".into(),
+        sign: None,
+        under: None,
+        actions: None,
+    };
+    let problem = prefs::problem(cx)
+        .map(|problem| page::remark(leaf, ids::SETTINGS_PROBLEM, problem, cx.theme().danger));
+    let column = leaf
+        .column()
         .id(ids::SETTINGS)
-        .child(page::title("Settings", None))
-        .when_some(prefs::problem(cx), |column, problem| {
-            column.child(
-                div()
-                    .id(ids::SETTINGS_PROBLEM)
-                    .type_meta()
-                    .text_color(theme.danger)
-                    .child(problem)
-                    .test_support(),
-            )
-        })
-        .child(new_sessions(&chosen, cx))
-        .child(claude_code(&chosen, cx))
-        .child(terminal(&chosen, cx))
-        .child(attention(&chosen, cx))
-        .child(page::block("Shortcuts", shortcut_rows(window, cx), cx))
+        .child(page::opening(leaf, title))
+        .children(problem)
+        .child(new_sessions(leaf, &chosen, cx))
+        .child(claude_code(leaf, &chosen, cx))
+        .child(terminal(leaf, &chosen, cx))
+        .child(attention(leaf, &chosen, cx))
+        .child(page::chapter(
+            leaf,
+            "Shortcuts",
+            shortcuts_list(window, cx),
+            cx,
+        ))
         .test_support();
-    div()
-        .id(ids::SETTINGS_SCROLL)
-        .size_full()
-        .bg(theme.background)
-        .child(column)
-        .overflow_y_scrollbar()
-        .into_any_element()
+    page::scrolled(ids::SETTINGS_SCROLL, &scroll, column, cx).into_any_element()
 }
