@@ -4,6 +4,7 @@ mod blank;
 mod board_line;
 pub(crate) mod cards;
 mod clear;
+mod clock;
 pub(crate) mod composer;
 mod composer_keys;
 mod composer_state;
@@ -103,6 +104,7 @@ pub struct SessionView {
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
+    clock: clock::Clock,
     hold: hold::Hold,
     texts: edge::Texts,
     _subscriptions: [Subscription; 8],
@@ -189,6 +191,7 @@ impl SessionView {
             room: Rc::new(Cell::new(paper::ANNOTATED)),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
+            clock: clock::Clock::default(),
             hold: hold::Hold::default(),
             texts: edge::Texts::default(),
             _subscriptions: subscriptions,
@@ -275,6 +278,7 @@ impl SessionView {
         let key = item.key();
         self.hold(&item, window, cx);
         self.wake_until_ready(key, window, cx);
+        self.count_along(&item, cx);
         if let TimelineItem::Prompt(event) = &item {
             self.keep_paste(event);
         }
