@@ -5,36 +5,13 @@ mod support;
 use std::path::{Path, PathBuf};
 
 use ade_core::{AgentKind, AgentStatus, PermissionMode, SessionId};
-use ade_ui::Shell;
 use ade_ui::cockpit::{SlotStart, Standing};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::repo::{commit_all, write};
-use support::yard::{branch_of, desk};
-use support::{cockpit, frame, open, wait_until};
-
-fn quitting_agent(shell: &Entity<Shell>, folder: &Path, cx: &mut VisualTestContext) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-
-    let script = folder.join("quitting-agent");
-    let body = concat!(
-        "#!/bin/sh\n",
-        "printf '%s\\n' \"$*\" > \"$0.args\"\n",
-        "pwd > \"$0.folder\"\n",
-        "printf 'ready\\n'\n",
-        "read line\n",
-    );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let program = script.to_string_lossy().into_owned();
-    cockpit(shell, cx).update(cx, |cockpit, cx| {
-        cockpit
-            .terminals()
-            .update(cx, |terminals, _| terminals.set_shell(program));
-    });
-    script
-}
+use support::yard::{branch_of, desk, quitting_agent};
+use support::{frame, open, wait_until};
 
 fn noted(script: &Path, kind: &str) -> String {
     let mut path = script.to_path_buf().into_os_string();

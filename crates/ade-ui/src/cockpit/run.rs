@@ -130,12 +130,25 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let line = self.setup_command(session).map(str::to_owned);
-        if !self.run_named(session, SETUP_TAB, line, window, cx) {
+        if !self.start_setup(session, window, cx) {
             return false;
         }
         self.panel_tab = PanelTab::Terminal;
         self.reveal_panel();
+        cx.notify();
+        true
+    }
+
+    pub(super) fn start_setup(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let line = self.setup_command(session).map(str::to_owned);
+        if !self.run_named(session, SETUP_TAB, line, window, cx) {
+            return false;
+        }
         let shown = self
             .terminals
             .read(cx)

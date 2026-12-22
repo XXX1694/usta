@@ -139,13 +139,14 @@ impl Cockpit {
         if in_slot {
             self.resume_in_slot(id, window, cx)
         } else {
-            self.resume_now(id, window, cx)
+            self.resume_now(id, true, window, cx)
         }
     }
 
     pub(super) fn resume_now(
         &mut self,
         id: SessionId,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -159,12 +160,16 @@ impl Cockpit {
         let Some(conversation) = session.agent_session.clone() else {
             return false;
         };
-        self.open_session(id, cx);
+        if front {
+            self.open_session(id, cx);
+        } else {
+            self.load_history(id, cx);
+        }
         let started = self.terminals.update(cx, |terminals, cx| {
             if session.slot.is_some() {
                 terminals.share_caches(id);
             }
-            terminals.resume_agent(&session, &conversation, window, cx)
+            terminals.resume_agent(&session, &conversation, front, window, cx)
         });
         if started.is_none() {
             return false;
@@ -174,9 +179,11 @@ impl Cockpit {
         session.attention = None;
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-        self.view = CenterView::Session;
-        self.panel_tab = PanelTab::Terminal;
-        self.reveal_panel();
+        if front {
+            self.view = CenterView::Session;
+            self.panel_tab = PanelTab::Terminal;
+            self.reveal_panel();
+        }
         cx.notify();
         true
     }

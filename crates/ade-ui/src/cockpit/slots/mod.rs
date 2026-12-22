@@ -1,3 +1,4 @@
+mod arrival;
 mod merging;
 mod work;
 
@@ -7,10 +8,13 @@ use std::sync::Arc;
 
 use ade_core::{AgentKind, BusEvent, PermissionMode, ProjectId, SessionId, TaskSession};
 use ade_git::{GitError, Holders, Slot};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
+use self::arrival::Vantage;
 use self::work::Yard;
 use super::Cockpit;
+use crate::toasts::{self, Toast};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotRow {
@@ -171,13 +175,14 @@ impl Cockpit {
         let branch = wanted.branch.trim().to_owned();
         let in_use = self.holders(cx);
         let hooks = self.hooks.clone();
+        let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
             work::prepare(&yard, &holder, &branch, &in_use, hooks.as_ref())
         });
         cx.spawn_in(window, async move |this, cx| {
             let slot = job.await;
             this.update_in(cx, |this, window, cx| {
-                this.slot_ready(session, wanted, slot, window, cx);
+                this.slot_ready(session, wanted, slot, &vantage, window, cx);
             })
             .ok();
         })
@@ -191,6 +196,7 @@ impl Cockpit {
         id: SessionId,
         wanted: SlotStart,
         slot: Result<Slot, GitError>,
+        vantage: &Vantage,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -198,10 +204,13 @@ impl Cockpit {
         let slot = match slot {
             Ok(slot) => slot,
             Err(error) => {
+                let problem = work::explain(&error);
+                if !window.has_active_dialog(cx) {
+                    let toast = Toast::error(problem.clone()).title(wanted.branch);
+                    toasts::push(toast, window, cx);
+                }
                 self.slots.arriving.remove(&id);
-                self.slots
-                    .problems
-                    .insert(wanted.project, work::explain(&error));
+                self.slots.problems.insert(wanted.project, problem);
                 cx.notify();
                 return;
             }
@@ -218,10 +227,16 @@ impl Cockpit {
             .with_permission_mode(wanted.mode)
             .with_slot(slot.index);
         session.branch = slot.branch;
-        self.launch(session, window, cx);
+        let front = self.has_not_moved(vantage, window, cx);
+        self.launch(session, front, window, cx);
         self.slots.arriving.remove(&id);
         if wanted.setup {
-            self.run_setup(id, window, cx);
+            self.start_setup(id, window, cx);
+        }
+        if front {
+            self.focus_after_dialogs(id, window, cx);
+        } else {
+            self.say_it_started(id, wanted.branch, window, cx);
         }
         self.review_worktrees(wanted.project, false, cx);
     }
@@ -250,6 +265,8 @@ impl Cockpit {
         self.slots.arriving.insert(id);
         let holder = id.to_string();
         let hooks = self.hooks.clone();
+        let title = session.title.clone();
+        let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
             work::reclaim(&yard, index, &holder, &branch, hooks.as_ref())
         });
@@ -259,9 +276,16 @@ impl Cockpit {
                 this.slots.preparing = None;
                 match slot {
                     Ok(_) => {
-                        this.resume_now(id, window, cx);
+                        let front = this.has_not_moved(&vantage, window, cx);
+                        if this.resume_now(id, front, window, cx) && !front {
+                            this.say_it_started(id, title, window, cx);
+                        }
                     }
-                    Err(error) => this.say_slot_is_gone(id, &error, cx),
+                    Err(error) => {
+                        let toast = Toast::error(work::explain(&error)).title(title);
+                        toasts::push(toast, window, cx);
+                        this.say_slot_is_gone(id, &error, cx);
+                    }
                 }
                 this.slots.arriving.remove(&id);
                 this.review_worktrees(project, false, cx);

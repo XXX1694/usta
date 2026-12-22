@@ -155,7 +155,7 @@ impl Shell {
         };
         toasts::push(
             toast
-                .key(format!("session-{id}"))
+                .key(toasts::of_session(id))
                 .title(note.title.clone())
                 .on_click(move |_, cx| {
                     opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));

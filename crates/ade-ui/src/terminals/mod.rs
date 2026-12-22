@@ -159,6 +159,7 @@ impl Terminals {
     pub fn open_agent(
         &mut self,
         session: &TaskSession,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> TabId {
@@ -168,7 +169,7 @@ impl Terminals {
                 .find(|preset| preset.agent() == session.agent)
                 .map_or("Agent", Preset::tab_name),
             agent: true,
-            front: true,
+            front,
             command: agent_command(&self.shell, session, self.offer(cx)),
             directory: session.project_root.clone(),
         };
@@ -179,6 +180,7 @@ impl Terminals {
         &mut self,
         session: &TaskSession,
         conversation: &str,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
@@ -188,7 +190,7 @@ impl Terminals {
             let start = Start {
                 name: Preset::Claude.tab_name(),
                 agent: true,
-                front: true,
+                front,
                 command,
                 directory: session.project_root.clone(),
             };

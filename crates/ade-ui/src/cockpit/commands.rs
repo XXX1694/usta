@@ -114,12 +114,13 @@ impl Cockpit {
             .with_project(project.id)
             .with_agent(agent)
             .with_permission_mode(mode);
-        Some(self.launch(session, window, cx))
+        Some(self.launch(session, true, window, cx))
     }
 
     pub(super) fn launch(
         &mut self,
         mut session: TaskSession,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SessionId {
@@ -130,13 +131,15 @@ impl Cockpit {
             if session.slot.is_some() {
                 terminals.share_caches(id);
             }
-            terminals.open_agent(&session, window, cx);
+            terminals.open_agent(&session, front, window, cx);
         });
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-        self.selected = Some(id);
-        self.view = CenterView::Session;
-        self.panel_tab = PanelTab::Terminal;
-        self.reveal_panel();
+        if front {
+            self.selected = Some(id);
+            self.view = CenterView::Session;
+            self.panel_tab = PanelTab::Terminal;
+            self.reveal_panel();
+        }
         self.follow_git(&[], cx);
         cx.notify();
         id
