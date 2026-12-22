@@ -3,9 +3,11 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, ScrollHandle, SharedString, Stateful, TestSupportExt, div,
+    AnyElement, App, Div, ElementId, Pixels, ScrollHandle, SharedString, Stateful, TestSupportExt,
+    div,
 };
 
+use crate::column_head::edge;
 use crate::ids;
 use crate::surface::grouped;
 use crate::theme::layout;
@@ -22,7 +24,7 @@ pub fn column() -> Div {
         .gap(space::S8)
 }
 
-pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
+pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
     let area = div()
         .id(id)
         .size_full()
@@ -39,6 +41,9 @@ pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement)
             scroll,
             area,
         ))
+        .when(scroll.offset().y < Pixels::ZERO, |page| {
+            page.child(edge(cx).top_0())
+        })
         .vertical_scrollbar(scroll)
 }
 

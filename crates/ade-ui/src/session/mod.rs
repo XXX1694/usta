@@ -261,6 +261,11 @@ impl SessionView {
         )
     }
 
+    fn scrolled_under(&self, session: &TaskSession) -> bool {
+        let top = self.list.logical_scroll_top();
+        session.tasks.is_empty() && (top.item_ix > 0 || top.offset_in_item > Pixels::ZERO)
+    }
+
     fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &App) -> Div {
         let quiet = self.list.item_count() == 0;
         let sheet = self.sheet();
@@ -341,8 +346,12 @@ impl Render for SessionView {
                     .min_h_0()
                     .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
-                    .child(column_head::fade(cx))
-                    .child(column_head::fade_below(cx))
+                    .when(self.scrolled_under(&session), |feed| {
+                        feed.child(column_head::edge(cx).top_0())
+                    })
+                    .when(!self.list.is_following_tail(), |feed| {
+                        feed.child(column_head::edge(cx).bottom_0())
+                    })
                     .test_support()
                     .vertical_scrollbar(&self.list)
                     .children(jump::watched(self, cx))

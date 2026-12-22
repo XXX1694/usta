@@ -329,9 +329,10 @@ impl Render for Sidebar {
                         ids::SIDEBAR_GROUPS,
                         &self.scroll,
                         v_flex().px(space::S2).pb(space::S3).children(blocks),
+                        cx,
                     ))
                     .when(self.scroll.max_offset().y > Pixels::ZERO, |list| {
-                        list.child(column_head::fade_below(cx))
+                        list.child(column_head::edge(cx).bottom_0())
                     }),
             )
             .child(foot)

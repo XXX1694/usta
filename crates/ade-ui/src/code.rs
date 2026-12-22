@@ -29,8 +29,8 @@ const FUNCTION: u32 = 0x92b4d4;
 const TYPE: u32 = 0xd3c493;
 const PROPERTY: u32 = 0xd2a6b4;
 const TAG: u32 = 0xd59d8f;
-const COMMENT: u32 = 0x9c978f;
-const OPERATOR: u32 = 0xa9a59d;
+const COMMENT: u32 = 0xaba69e;
+const OPERATOR: u32 = 0xb1ada5;
 const ADDED: u32 = 0x82cf86;
 const REMOVED: u32 = 0xf4918f;
 

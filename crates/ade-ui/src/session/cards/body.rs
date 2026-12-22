@@ -2,7 +2,7 @@ use ade_core::asked::revealed;
 use ade_core::{Asked, AskedKind, EventId};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Pixels, SharedString, div, px};
+use gpui_kit::{App, Div, Pixels, SharedString, div};
 
 use super::Held;
 use crate::code::code_block;
@@ -12,8 +12,7 @@ use crate::ids;
 use crate::session::reader::{reader, to_the_end};
 use crate::session::said::said;
 use crate::syntax::Lang;
-use crate::theme::layout;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{DIM_ALPHA, Type, size, space};
 
 const SHELL_TOOL: &str = "Bash";
 const ROW_CHARS: usize = 60;
@@ -114,7 +113,6 @@ pub(super) fn body(
     let content = if plan {
         div()
             .flex_none()
-            .ml(-layout::HAIRLINE)
             .type_prose()
             .child(said(id, &markdown(asked), cx))
     } else {
@@ -124,25 +122,31 @@ pub(super) fn body(
         };
         code_block(&lines, lang, cx)
             .flex_none()
-            .border_0()
-            .rounded(px(0.))
+            .rounded(Pixels::ZERO)
+            .bg(fill::card(cx))
+            .when(asked.kind != AskedKind::Change, |code| code.ml(-space::S3))
     };
-    let surface = if plan {
+    let line = if plan {
         fill::card(cx)
     } else {
-        fill::inset(cx)
+        theme.input.opacity(DIM_ALPHA)
     };
     v_flex()
         .w_full()
         .gap(space::S2)
-        .child(reader(
-            ids::permission_body(id),
-            &held.reading,
-            held.room,
-            surface,
-            content,
-            cx,
-        ))
+        .child(
+            reader(
+                ids::permission_body(id),
+                &held.reading,
+                held.room,
+                fill::card(cx),
+                content,
+                cx,
+            )
+            .border_x_0()
+            .rounded(Pixels::ZERO)
+            .border_color(line),
+        )
         .children(more.map(|more| {
             div()
                 .type_caption()

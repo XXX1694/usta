@@ -8,7 +8,7 @@ use super::SessionView;
 use super::sheet::Sheet;
 use crate::ids;
 use crate::surface::Card as _;
-use crate::tokens::{radius, sheet as paper, space};
+use crate::tokens::{sheet as paper, space};
 use crate::words::Words as _;
 
 const LATEST: &str = "Latest";
@@ -34,7 +34,6 @@ pub fn lifted(button: Button, cx: &App) -> Div {
         .flex_none()
         .block_mouse_except_scroll()
         .slip(cx)
-        .rounded(radius::LG)
         .child(button)
 }
 

@@ -4,7 +4,7 @@ use gpui_kit::{AnyElement, App, Div, Hsla, Pixels, Rgba, SharedString, div};
 
 use crate::fill;
 use crate::theme::layout;
-use crate::tokens::{Type, glow, radius, space};
+use crate::tokens::{Type, radius, space};
 use crate::widgets::mono;
 
 const SWATCH: Pixels = space::S10;
@@ -229,7 +229,7 @@ pub fn radii(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn lifted(name: &'static str, lift: Vec<gpui_kit::BoxShadow>, cx: &App) -> Div {
+fn flat(name: &'static str, cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
         .gap(space::S3)
@@ -239,10 +239,7 @@ fn lifted(name: &'static str, lift: Vec<gpui_kit::BoxShadow>, cx: &App) -> Div {
                 .w(crate::tokens::width::FIELD)
                 .h(space::S12)
                 .rounded(radius::LG)
-                .border_1()
-                .border_color(theme.border)
-                .bg(fill::card(cx))
-                .shadow(lift),
+                .bg(fill::card(cx)),
         )
         .child(
             div()
@@ -257,8 +254,7 @@ pub fn elevation(cx: &App) -> AnyElement {
     h_flex()
         .gap(space::S8)
         .p(space::S4)
-        .child(lifted("flat", Vec::new(), cx))
-        .child(lifted("glow · needs you", glow(fill::waiting(cx)), cx))
+        .child(flat("a fill", cx))
         .child(
             v_flex()
                 .gap(space::S3)

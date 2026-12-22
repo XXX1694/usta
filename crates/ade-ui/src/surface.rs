@@ -5,7 +5,7 @@ use gpui_kit::{App, Div, ElementId, Stateful, TestSupportExt, Window};
 use crate::fill;
 use crate::motion::hover_fill;
 use crate::theme::layout;
-use crate::tokens::{glow, radius, resting, size, space, toc};
+use crate::tokens::{radius, size, space, toc};
 use crate::widgets::waiting_border;
 
 pub trait Card: Styled + Sized {
@@ -18,25 +18,18 @@ pub trait Card: Styled + Sized {
     }
 
     fn waiting_card(self, waiting: bool, cx: &App) -> Self {
-        lifted(self.card(cx), waiting, cx)
+        asking(self.card(cx), waiting, cx)
     }
 
     fn slip(self, cx: &App) -> Self {
-        self.bg(fill::card(cx))
-            .rounded(radius::XL)
-            .shadow(resting(cx))
+        self.bg(fill::card(cx)).rounded(radius::LG)
     }
 }
 
 impl<T: Styled> Card for T {}
 
-fn lifted<T: Styled>(surface: T, waiting: bool, cx: &App) -> T {
-    let surface = surface.border_color(waiting_border(waiting, cx));
-    if waiting {
-        surface.shadow(glow(fill::waiting(cx)))
-    } else {
-        surface
-    }
+fn asking<T: Styled>(surface: T, waiting: bool, cx: &App) -> T {
+    surface.border_color(waiting_border(waiting, cx))
 }
 
 pub fn grouped(rows: impl IntoIterator<Item = Stateful<Div>>, waiting: bool, cx: &App) -> Div {
@@ -49,7 +42,7 @@ pub fn grouped(rows: impl IntoIterator<Item = Stateful<Div>>, waiting: bool, cx:
         .rounded(radius::LG)
         .border_1()
         .bg(fill::card(cx));
-    lifted(frame, waiting, cx).children(rows.into_iter().enumerate().map(|(at, row)| {
+    asking(frame, waiting, cx).children(rows.into_iter().enumerate().map(|(at, row)| {
         row.when(at > 0, |row| row.border_t_1().border_color(line))
             .when(at == 0, |row| row.rounded_t(corner))
             .when(at == last, |row| row.rounded_b(corner))

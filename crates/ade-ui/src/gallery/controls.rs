@@ -9,7 +9,7 @@ use gpui_kit::{
 
 use super::components::gallery_id;
 use crate::fill;
-use crate::tokens::{Type, inner_ring, press, radius, size, space, width};
+use crate::tokens::{Type, inner_ring, radius, size, space, width};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -43,7 +43,7 @@ fn ringed(cx: &App) -> Vec<BoxShadow> {
 fn posed(button: Button, state: State, pointer: Hsla, pressed: Hsla, cx: &App) -> Button {
     match state {
         State::Pointer => button.bg(pointer),
-        State::Pressed => button.bg(pressed).top(press::DEPTH),
+        State::Pressed => button.bg(pressed),
         State::Keyboard => button.shadow(ringed(cx)),
         State::Loading => button.loading(true),
         State::Rest | State::Off => button,

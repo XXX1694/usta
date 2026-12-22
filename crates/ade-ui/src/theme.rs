@@ -110,7 +110,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         scrollbar: "#00000000",
         scrollbar_thumb: "#4a4642",
         scrollbar_thumb_hover: "#6a655f",
-        button_active: "#1d1b19",
+        button_active: "#45413d",
         button_hover: "#383532",
         skeleton: "#312f2c",
         overlay: "#14120f99",

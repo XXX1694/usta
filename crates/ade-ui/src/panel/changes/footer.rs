@@ -25,6 +25,7 @@ fn frame(cx: &App) -> Div {
     v_flex()
         .flex_none()
         .px(space::S5)
+        .bg(cx.theme().background)
         .border_t_1()
         .border_color(cx.theme().border)
 }

@@ -1,7 +1,6 @@
 use std::sync::{Arc, LazyLock};
 
-use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
+use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod space {
     use gpui_kit::{Pixels, px};
@@ -192,14 +191,11 @@ pub fn ease_out(t: f32) -> f32 {
     1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
 }
 
-const GLOW_ALPHA: f32 = 0.32;
 pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
 pub const IDLE_MIX: f32 = 0.86;
 pub const TRACK_MIX: f32 = 0.3;
 pub const SOFT_MIX: f32 = 0.55;
-const GLOW_BLUR: Pixels = px(14.);
-const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);
 
 fn shadow(color: Hsla, blur: Pixels, spread: Pixels) -> BoxShadow {
@@ -212,38 +208,11 @@ fn shadow(color: Hsla, blur: Pixels, spread: Pixels) -> BoxShadow {
     }
 }
 
-pub fn glow(color: Hsla) -> Vec<BoxShadow> {
-    vec![
-        shadow(color.opacity(RING_ALPHA), px(0.), RING),
-        shadow(color.opacity(GLOW_ALPHA), GLOW_BLUR, px(0.)),
-    ]
-}
-
-const CONTACT: f32 = 0.30;
-const CAST: f32 = 0.26;
-
-pub fn resting(cx: &App) -> Vec<BoxShadow> {
-    let shade = cx.theme().overlay.opacity(1.0);
-    let cast = |alpha: f32, down: f32, blur: f32| BoxShadow {
-        offset: point(px(0.), px(down)),
-        ..shadow(shade.opacity(alpha), px(blur), px(0.))
-    };
-    vec![cast(CONTACT, 1., 2.), cast(CAST, 10., 28.)]
-}
-
 pub fn inner_ring(color: Hsla) -> Vec<BoxShadow> {
     vec![BoxShadow {
         inset: true,
         ..shadow(color, px(0.), RING)
     }]
-}
-
-pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
-    vec![shadow(
-        color.opacity(GLOW_ALPHA * strength),
-        HALO_BLUR,
-        px(0.),
-    )]
 }
 
 pub mod markdown {
@@ -313,7 +282,6 @@ pub mod phone {
 pub mod press {
     use gpui_kit::{Pixels, px};
 
-    pub const DEPTH: Pixels = px(1.);
     pub const PAD: Pixels = px(9.4);
 }
 

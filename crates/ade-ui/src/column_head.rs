@@ -3,8 +3,8 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, TitleBar, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Entity, Pixels, TestSupportExt, TitlebarOptions, Window, WindowOptions, div,
-    linear_color_stop, linear_gradient, point, transparent_black,
+    App, Div, Entity, Pixels, TestSupportExt, TitlebarOptions, Window, WindowOptions, div, point,
+    transparent_black,
 };
 
 use crate::cockpit::Cockpit;
@@ -84,34 +84,13 @@ pub fn sidebar_row(cockpit: &Entity<Cockpit>, window: &Window, cx: &App) -> Div 
         .children(waiting_button(cockpit, worded, cx))
 }
 
-pub fn fade(cx: &App) -> Div {
-    let canvas = cx.theme().background;
+pub fn edge(cx: &App) -> Div {
     div()
         .absolute()
-        .top_0()
         .left_0()
-        .right(space::S3)
-        .h(space::S4)
-        .bg(linear_gradient(
-            180.,
-            linear_color_stop(canvas, 0.),
-            linear_color_stop(canvas.opacity(0.), 1.),
-        ))
-}
-
-pub fn fade_below(cx: &App) -> Div {
-    let canvas = cx.theme().background;
-    div()
-        .absolute()
-        .bottom_0()
-        .left_0()
-        .right(space::S4)
-        .h(space::S4)
-        .bg(linear_gradient(
-            0.,
-            linear_color_stop(canvas, 0.),
-            linear_color_stop(canvas.opacity(0.), 1.),
-        ))
+        .right_0()
+        .h(layout::HAIRLINE)
+        .bg(cx.theme().border)
 }
 
 fn lights_room(window: &Window) -> Pixels {

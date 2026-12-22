@@ -14,9 +14,7 @@ use crate::fill;
 use crate::marks::SHELL_ICON;
 use crate::motion::ticker;
 use crate::status::{Tone, gate_word, status_label};
-use crate::tokens::{Type, halo, motion, size, space, width};
-
-const EMBER_HALO: f32 = 1.6;
+use crate::tokens::{Type, motion, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
     Icon::new(icon).with_size(Size::Size(size::ICON))
@@ -37,7 +35,7 @@ pub fn agent_mark(
     id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
-    drawn_mark(agent, status, lit, EMBER_HALO, id.into(), cx)
+    drawn_mark(agent, status, lit, id.into(), cx)
 }
 
 pub fn list_mark(
@@ -47,14 +45,13 @@ pub fn list_mark(
     id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
-    drawn_mark(agent, status, lit, 0.0, id.into(), cx)
+    drawn_mark(agent, status, lit, id.into(), cx)
 }
 
 fn drawn_mark(
     agent: AgentKind,
     status: AgentStatus,
     lit: bool,
-    glowing: f32,
     id: ElementId,
     cx: &App,
 ) -> AnyElement {
@@ -73,10 +70,7 @@ fn drawn_mark(
         return embers(size::ICON, color, None, seed).into_any_element();
     }
     let accent = theme.ring;
-    let mark = div()
-        .flex_none()
-        .rounded_full()
-        .when(glowing > 0.0, |mark| mark.shadow(halo(accent, glowing)));
+    let mark = div().flex_none().rounded_full();
     if cx.reduce_motion() {
         return mark
             .child(embers(size::ICON, accent, None, seed))

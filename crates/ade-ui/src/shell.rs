@@ -334,8 +334,7 @@ impl Render for Shell {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .child(div().size_full().child(center))
-                    .when(!in_session, |page| page.child(column_head::fade(cx))),
+                    .child(div().size_full().child(center)),
             )
             .children(toasts::layer(cx));
         div()

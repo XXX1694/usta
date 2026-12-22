@@ -4,7 +4,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, FontWeight, Hsla};
 
 use crate::fill;
-use crate::tokens::{mix, press};
+use crate::tokens::mix;
 use crate::widgets::Idle as _;
 
 const NEAR: f32 = 0.7;
@@ -26,7 +26,6 @@ impl Words for Button {
                 .active(fill::pressed(cx)),
         )
         .font_weight(FontWeight::MEDIUM)
-        .active(|word| word.top(press::DEPTH))
     }
 
     fn commit(self, disabled: bool, cx: &App) -> Self {
@@ -36,9 +35,7 @@ impl Words for Button {
                 .idle(cx, true)
                 .font_weight(FontWeight::MEDIUM);
         }
-        self.primary()
-            .font_weight(FontWeight::SEMIBOLD)
-            .active(|block| block.top(press::DEPTH))
+        self.primary().font_weight(FontWeight::SEMIBOLD)
     }
 
     fn receding(self, near: f32, cx: &App) -> Self {

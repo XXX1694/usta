@@ -381,7 +381,7 @@ pub fn cards(cx: &App) -> AnyElement {
         ),
         labelled(
             "waiting_card",
-            card("Waits for you", "The amber ring and the one glow.").waiting_card(true, cx),
+            card("Waits for you", "The amber line.").waiting_card(true, cx),
             cx,
         ),
     ])

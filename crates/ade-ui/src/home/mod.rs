@@ -86,7 +86,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     div()
         .size_full()
         .on_key_down(move |event, window, cx| keys.walked(event, window, cx))
-        .child(page::scrolled(ids::HOME_SCROLL, &scroll, body))
+        .child(page::scrolled(ids::HOME_SCROLL, &scroll, body, cx))
         .into_any_element()
 }
 
