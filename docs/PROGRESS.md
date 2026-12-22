@@ -438,6 +438,12 @@ Decisions:
 - **A run in the chat** is a trace of the kind `RowKind::Board`: a device act whose platform is `board:<run>`. It never merges with its neighbours, and its state is read from the desk, so it keeps up after the call has returned.
 - **Secrets** are typed into hidden fields of the form, go into the order, and are cleared when the run begins or the page is left. A test looks for the text in everything Usta wrote.
 
+- **The film ends at the failure.** It used to go on while the settings were put back, so a dark lane ended in the light. For the same reason a lane keeps the picture from before that moment.
+
+Seen for real through the view (2026-12-22, 18:10): "Buy a ticket" from the project page on a web page, the Pixel 9 Pro emulator (started `-read-only`) and the iPhone 17 Pro simulator, each as it is and dark. Six lanes in 1 min 8 s, live pictures and cursors in all of them, the planted fault caught in both lanes of the emulator, the simulator started by the run and shut down after it, the emulator's theme back. The report of an earlier run was listed again after a restart. A physical phone on the cable is never offered. Stills in `.ade/runtime/top-tier/look/board/real`.
+
+Not seen: a run that a real Claude Code session starts, Take over on a real device from the board, a real window (an unseen one draws only the frames the driver asks for).
+
 Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pixel with large text loses a button) and `--scene board-report`. Both run the real engine on demo devices.
 
 ## Known issues

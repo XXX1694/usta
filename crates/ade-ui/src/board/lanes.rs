@@ -20,6 +20,8 @@ use crate::widgets::{agent_mark, inline_icon};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
+const HEADS: &str = "heads";
+const RESULTS: &str = "results";
 const TAKE_OVER: &str = "Take over";
 const TAKE_OVER_NOTE: &str = "The lane waits 20 seconds for you, then it fails";
 const GIVE_BACK: &str = "Give back";
@@ -47,7 +49,13 @@ pub(super) fn sideways(
         .child(
             h_flex()
                 .flex_none()
-                .items_start()
+                .map(|lanes| {
+                    if row == RESULTS {
+                        lanes.items_end()
+                    } else {
+                        lanes.items_start()
+                    }
+                })
                 .w(grid.all_lanes)
                 .gap(board::GAP)
                 .children(
@@ -205,7 +213,7 @@ fn head(
     let label = format!("{}: {says}", lane.name);
     let said = h_flex()
         .w_full()
-        .min_h(board::SAYS)
+        .min_h(board::SAYS + space::S2)
         .items_start()
         .gap(space::S2)
         .type_note()
@@ -252,7 +260,12 @@ pub(super) fn heads(
         .enumerate()
         .map(|(at, lane)| head(page, run, at, lane, grid, cx))
         .collect();
-    let strip = sideways(page, "heads", grid, cells, cx);
+    let row = if run.is == RunIs::Going {
+        HEADS
+    } else {
+        RESULTS
+    };
+    let strip = sideways(page, row, grid, cells, cx);
     h_flex()
         .w_full()
         .items_start()

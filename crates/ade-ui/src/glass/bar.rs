@@ -238,6 +238,7 @@ impl Screen {
     fn starting(&self, step: &str, cx: &Context<Self>) -> AnyElement {
         centred(
             div()
+                .min_w_0()
                 .max_w(width::NAME)
                 .text_center()
                 .type_meta()
