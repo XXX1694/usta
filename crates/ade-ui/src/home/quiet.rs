@@ -174,9 +174,13 @@ fn project_row(
             keys.acts(spot, window, cx),
         ))
         .test_support();
-    let menu = cockpit.clone();
+    let (menu, opened) = (cockpit.clone(), cockpit.clone());
     let frame = entry_frame(ids::home_project(id), keys, spot, window, cx)
-        .when(shown.is_some(), |row| row.cursor_pointer())
+        .when_some(shown, |row, last| {
+            row.cursor_pointer().on_click(move |_, _, cx| {
+                opened.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
+            })
+        })
         .map(|row| match last {
             Some(last) => row.child(
                 keys.stop(spot, inner, cx)
@@ -184,7 +188,8 @@ fn project_row(
                     .occlude(true),
             ),
             None => row.child(inner),
-        });
+        })
+        .test_support();
     let notes = beside(title.map(|title| (title, quiet)), None, cx).pt(paper::ENTRY);
     leaf.row(
         Some(notes),
