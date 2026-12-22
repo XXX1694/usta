@@ -15,6 +15,9 @@ const ASK_AGAIN: Duration = Duration::from_millis(150);
 const SOMEBODY_ELSE: &str = "Another program reads the screen of this emulator now, for example an \
                              instrumented test. Android lets only one do that. Read it again when \
                              the other one is done.";
+const WORDS: [&str; 2] = [" text=\"", " content-desc=\""];
+const COMES_WITHIN: Duration = Duration::from_millis(1_500);
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
 const MOST_LOSSES: u8 = 3;
 const INSTEAD: &str = "Usta reads its screen with uiautomator, two seconds a time";
 
@@ -32,6 +35,11 @@ enum Said {
 pub(super) struct Reader {
     way: Way,
     losses: u8,
+    says_nothing: bool,
+}
+
+fn is_silent(page: &str) -> bool {
+    !WORDS.iter().any(|words| page.contains(words))
 }
 
 fn heard(line: &str) -> Said {
@@ -57,16 +65,31 @@ impl Reader {
         Self {
             way: if fast { Way::Fast(None) } else { Way::Slow },
             losses: 0,
+            says_nothing: false,
         }
     }
 
     pub(super) fn page(&mut self, link: &Link) -> Result<Option<String>, DeviceError> {
+        let mut silent_since = None;
+        loop {
+            let page = self.asked(link)?;
+            let is_silent = page.as_deref().is_some_and(is_silent);
+            let since: Instant = *silent_since.get_or_insert_with(Instant::now);
+            if !is_silent || self.says_nothing || since.elapsed() >= COMES_WITHIN {
+                self.says_nothing = is_silent;
+                return Ok(page);
+            }
+            thread::sleep(LOOK_AGAIN);
+        }
+    }
+
+    fn asked(&mut self, link: &Link) -> Result<Option<String>, DeviceError> {
         let mut taken_since = None;
         loop {
             let Way::Fast(kept) = &mut self.way else {
                 return Ok(None);
             };
-            match asked(kept, link) {
+            match heard_from(kept, link) {
                 Said::Page(page) => {
                     self.losses = 0;
                     return Ok(Some(page));
@@ -106,7 +129,7 @@ impl Reader {
     }
 }
 
-fn asked(kept: &mut Option<Kept>, link: &Link) -> Said {
+fn heard_from(kept: &mut Option<Kept>, link: &Link) -> Said {
     let answered = match kept {
         Some(reader) => question(reader),
         None => started(link).and_then(|(mut reader, hello)| {
