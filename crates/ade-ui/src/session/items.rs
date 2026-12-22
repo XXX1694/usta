@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
 use ade_core::{AgentKind, AgentStatus, EventId, TimelineItem, TraceEvent, TracePayload};
-use gpui_kit::component::h_flex;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Pixels, TestSupportExt, Window, div, px};
+use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div, px};
 
 use super::prompt::prompt;
 use super::said::said;
+use super::sheet::{Sheet, note};
 use super::{SessionView, cards, rows, subagent};
 use crate::ids;
 use crate::status::agent_name;
-use crate::theme::layout;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, sheet, size, space};
 use crate::widgets::agent_mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,24 +35,14 @@ impl Shape {
         }
     }
 
-    fn first_line(self) -> Pixels {
-        match self {
-            Shape::Prompt | Shape::Text => size::PROSE_LINE,
-            Shape::Row => size::ROW_SM,
-            Shape::Block => size::ROW_XL,
-            Shape::Card => space::CARD * 2. + size::TITLE_LINE,
-        }
-    }
-
     pub(super) fn gap_after(self, before: Option<Shape>) -> Pixels {
         match (before, self) {
             (None, _) => space::S6,
-            (_, Shape::Prompt) => space::S8,
-            (Some(Shape::Prompt), _) => space::S5,
-            (_, Shape::Card) | (Some(Shape::Card), _) => space::S4,
+            (_, Shape::Prompt) => sheet::CHAPTER,
+            (Some(Shape::Prompt), _) => space::S4,
+            (_, Shape::Card) | (Some(Shape::Card), _) => space::S6,
             (Some(Shape::Row), Shape::Row) | (Some(Shape::Block), Shape::Block) => px(0.),
-            (Some(Shape::Row), Shape::Text) | (Some(Shape::Text), Shape::Row) => space::S2,
-            _ => space::S3,
+            _ => sheet::HALF,
         }
     }
 }
@@ -64,16 +54,6 @@ pub(super) struct Place {
     pub lead: Option<AgentKind>,
 }
 
-pub(super) fn column(child: impl IntoElement) -> Div {
-    div().w_full().px(space::GUTTER).child(
-        div()
-            .w_full()
-            .max_w(layout::CONTENT_WIDTH)
-            .mx_auto()
-            .child(child),
-    )
-}
-
 pub(super) fn item(
     view: &SessionView,
     ix: usize,
@@ -82,45 +62,41 @@ pub(super) fn item(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let shape = Shape::of(item);
-    let gap = shape.gap_after(place.before);
+    let gap = Shape::of(item).gap_after(place.before);
     let body = match item {
         TimelineItem::Prompt(event) => prompt(view, ix, event, window, cx),
-        TimelineItem::Subagent(crew) => subagent::block(view, ix, crew, place, window, cx),
-        other => step(view, ix, other, window, cx),
+        TimelineItem::Subagent(crew) => subagent::block(view, ix, crew, window, cx),
+        TimelineItem::Text(event) => {
+            let lead = place.lead.map(|agent| speaker(item.key(), agent, cx));
+            text(event, view.sheet(), lead, view.pours(event.id), cx)
+        }
+        other => step(view, ix, other, view.sheet(), window, cx),
     };
-    let lead = place.lead.map(|agent| {
-        h_flex()
-            .absolute()
-            .top_0()
-            .left(-space::HANG)
-            .h(shape.first_line())
-            .child(speaker(item.key(), agent, cx))
-    });
-    column(
-        div()
-            .w_full()
-            .pt(gap)
-            .when(place.after.is_none(), |last| last.pb(space::S4))
-            .child(div().relative().w_full().child(body).children(lead)),
-    )
-    .into_any_element()
+    div()
+        .w_full()
+        .pt(gap)
+        .when(place.after.is_none(), |last| last.pb(space::S6))
+        .child(body)
+        .into_any_element()
 }
 
 pub(super) fn step(
     view: &SessionView,
     ix: usize,
     item: &TimelineItem,
+    sheet: Sheet,
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     match item {
-        TimelineItem::Prompt(event) | TimelineItem::Text(event) => text(event),
-        TimelineItem::Row(row) => rows::tools(view, ix, row, window, cx),
-        TimelineItem::Gate(event) => rows::check(view, ix, event, window, cx),
-        TimelineItem::Error(event) => rows::error(view, ix, event, window, cx),
-        TimelineItem::Permission(event) => cards::permission(view, event, cx),
-        TimelineItem::Question(event) => cards::question(view, event, cx),
+        TimelineItem::Prompt(event) | TimelineItem::Text(event) => {
+            text(event, sheet, None, false, cx)
+        }
+        TimelineItem::Row(row) => rows::tools(view, ix, row, sheet, window, cx),
+        TimelineItem::Gate(event) => rows::check(view, ix, event, sheet, window, cx),
+        TimelineItem::Error(event) => rows::error(view, ix, event, sheet, window, cx),
+        TimelineItem::Permission(event) => cards::permission(view, event, sheet, cx),
+        TimelineItem::Question(event) => cards::question(view, event, sheet, cx),
         TimelineItem::Subagent(_) => div().into_any_element(),
     }
 }
@@ -132,10 +108,13 @@ pub(super) fn body_of(event: &TraceEvent) -> &str {
     }
 }
 
-fn speaker(key: EventId, agent: AgentKind, cx: &App) -> impl IntoElement {
+fn speaker(key: EventId, agent: AgentKind, cx: &App) -> AnyElement {
     div()
         .id(ids::speaker(key))
+        .flex()
         .flex_none()
+        .items_center()
+        .h(size::PROSE_LINE)
         .child(agent_mark(
             agent,
             AgentStatus::Idle,
@@ -144,14 +123,46 @@ fn speaker(key: EventId, agent: AgentKind, cx: &App) -> impl IntoElement {
             cx,
         ))
         .tooltip(move |window, cx| Tooltip::new(agent_name(agent)).build(window, cx))
+        .into_any_element()
 }
 
-fn text(event: &Arc<TraceEvent>) -> AnyElement {
-    div()
-        .id(ids::timeline_event(event.id))
-        .w_full()
-        .type_prose()
-        .child(said(event.id, body_of(event)))
-        .test_support()
+pub(super) fn hour(event: &TraceEvent, line: Pixels, beside: Pixels, cx: &App) -> AnyElement {
+    let at = event.started_at.with_timezone(&chrono::Local);
+    note(
+        at.format("%H:%M").to_string(),
+        beside,
+        line,
+        cx.theme().muted_foreground,
+    )
+    .into_any_element()
+}
+
+fn first_word(text: &str) -> &str {
+    let end = text.find(char::is_whitespace).unwrap_or(text.len());
+    &text[..end]
+}
+
+fn text(
+    event: &Arc<TraceEvent>,
+    sheet: Sheet,
+    lead: Option<AnyElement>,
+    pours: bool,
+    cx: &App,
+) -> AnyElement {
+    let whole = body_of(event);
+    let written = if pours { first_word(whole) } else { whole };
+    sheet
+        .row(
+            lead,
+            div()
+                .id(ids::timeline_event(event.id))
+                .w_full()
+                .map(|said| match sheet {
+                    Sheet::Inner => said.type_body(),
+                    _ => said.type_prose(),
+                })
+                .child(said(event.id, written, cx))
+                .test_support(),
+        )
         .into_any_element()
 }

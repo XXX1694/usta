@@ -1,6 +1,7 @@
 mod asking;
 mod components;
 mod composer;
+mod controls;
 mod devices;
 mod foundations;
 mod look;
@@ -25,7 +26,12 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 31] = [
+const SECTIONS: [(&str, &str, Sample); 32] = [
+    (
+        "Controls",
+        "A button is a word with room around it: the ground comes under the pointer and answers a press with a lighter fill. One solid word commits. A field is a line on the sheet.",
+        controls::controls,
+    ),
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -33,7 +39,7 @@ const SECTIONS: [(&str, &str, Sample); 31] = [
     ),
     (
         "Type",
-        "Manrope for the interface, JetBrains Mono for code, paths and figures.",
+        "SF Pro for the interface and the text, SF Mono for code, paths and figures. Every role carries its weight.",
         foundations::typography,
     ),
     (
@@ -53,7 +59,7 @@ const SECTIONS: [(&str, &str, Sample); 31] = [
     ),
     (
         "Elevation",
-        "The window is flat. One amber glow marks what needs the person; the halo belongs only to the mark of a working agent (Agent marks).",
+        "The window is flat: solid fills, one-pixel lines and space. Only menus, dialogs and toasts have a shadow, because they float.",
         foundations::elevation,
     ),
     (
@@ -113,12 +119,12 @@ const SECTIONS: [(&str, &str, Sample); 31] = [
     ),
     (
         "Cards",
-        "Every card is one call: hairline, card surface, LG and CARD padding. What waits for the person takes the amber ring and the glow instead.",
+        "Every card is one call: hairline, card surface, LG and CARD padding. What waits for the person takes the amber line instead.",
         components::cards,
     ),
     (
         "Asking",
-        "One frame for everything that waits: XL corners, the amber ring and the only glow in the window. A command, a change or a plan is shown whole and scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
+        "One frame for everything that waits: a change of tone and an amber rule, no shadow. A command, a change or a plan is shown whole and scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
         asking::asking,
     ),
     (

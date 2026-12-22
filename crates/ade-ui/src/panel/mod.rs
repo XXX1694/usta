@@ -142,7 +142,7 @@ impl Render for Panel {
         let tabs = self.cockpit.clone();
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, cx),
-            PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
+            PanelTab::Preview => preview::preview(self, &session, &steps, &checks, window, cx),
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
         };
         let head = segmented(
@@ -166,15 +166,13 @@ impl Render for Panel {
         let row = if self.cockpit.read(cx).terminal_maximized() {
             column_head::row(&self.cockpit, space::S3, true, window, cx).gap(space::S3)
         } else {
-            h_flex().px(space::S3)
+            h_flex().px(space::S5)
         };
         v_flex()
             .size_full()
-            .bg(theme.background)
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
-                theme.background,
-                Rule::Ruled,
+                Rule::Open,
                 row.child(head),
                 cx,
             ))

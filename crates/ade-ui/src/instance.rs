@@ -118,7 +118,7 @@ pub fn refuse(folder: &Path) -> anyhow::Result<()> {
     let folder = folder.to_path_buf();
     let (application, script) = offscreen::application()?;
     application
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(crate::assets::FineIcons)
         .run(move |cx| {
             open_refusal(&folder, cx);
             if let Some(script) = script {

@@ -126,6 +126,7 @@ impl Sidebar {
             .state()
             .project_of(session)
             .map(|project| project.name.clone());
+        let asks = Flag::of(session) == Some(Flag::NeedsYou);
         let lit = selected || moving || Flag::of(session) == Some(Flag::Ready);
         let title = h_flex()
             .w_full()
@@ -137,7 +138,11 @@ impl Sidebar {
             } else {
                 theme.muted_foreground
             })
-            .when(moving, |title| title.font_medium())
+            .map(|title| match (selected, asks) {
+                (true, _) => title.font_semibold(),
+                (false, true) => title.font_medium(),
+                (false, false) => title,
+            })
             .child(mark(session, selected, PLACE, cx))
             .child(
                 div()
@@ -190,10 +195,12 @@ fn trailing(
         .flex_none()
         .justify_end()
         .h(size::KEY)
-        .min_w(size::KEY)
-        .when(!moving, |slot| {
+        .map(|slot| {
+            if moving {
+                return slot.w(Pixels::ZERO);
+            }
             let said = SharedString::from(age(session.updated_at, now));
-            slot.child(
+            slot.min_w(size::KEY).child(
                 div()
                     .type_caption()
                     .text_color(cx.theme().muted_foreground)

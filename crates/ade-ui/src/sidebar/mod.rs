@@ -21,6 +21,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::column_head::{self, Rule};
+use crate::field;
 use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
 use crate::page::scrolled;
@@ -315,24 +316,26 @@ impl Render for Sidebar {
         let blocks = self.list(&query, window, cx);
         let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
+        let live = self.cockpit.read(cx).state().anyone_working();
+        let grain = field::corner(self.scroll.clone(), live, window, cx);
         let theme = cx.theme();
         let head = column_head::column_head(
             ids::SIDEBAR_HEAD,
-            theme.sidebar,
             Rule::Open,
             column_head::sidebar_row(&self.cockpit, window, cx),
             cx,
         );
         v_flex()
             .size_full()
-            .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
             .child(head)
             .child(navigation)
             .child(
                 div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
+                    .child(grain)
                     .on_key_down(cx.listener(|this, event, window, cx| {
                         this.walked(event, window, cx);
                     }))
@@ -340,7 +343,11 @@ impl Render for Sidebar {
                         ids::SIDEBAR_GROUPS,
                         &self.scroll,
                         v_flex().px(space::S2).pb(space::S3).children(blocks),
-                    )),
+                        cx,
+                    ))
+                    .when(self.scroll.max_offset().y > Pixels::ZERO, |list| {
+                        list.child(column_head::edge(cx).bottom_0())
+                    }),
             )
             .child(foot)
     }

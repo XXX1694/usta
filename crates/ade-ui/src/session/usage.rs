@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, Stateful, TestSuppor
 use super::SessionView;
 use super::controls::Room;
 use super::slash::COMMANDS;
+use crate::fill;
 use crate::format;
 use crate::ids;
 use crate::tokens::{Type, space};
@@ -73,7 +74,7 @@ pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<D
     let percent = context.percent();
     let figure = if room == Room::Roomy {
         format!(
-            "{} / {}",
+            "{} of {}",
             format::tokens(context.used_tokens),
             format::tokens(context.window_tokens)
         )
@@ -85,10 +86,11 @@ pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<D
         .flex_none()
         .px(space::S2)
         .type_meta()
+        .tabular()
         .text_color(if fills_up(context) {
             theme.warning
         } else {
-            theme.muted_foreground
+            fill::idle(cx)
         })
         .child(SharedString::from(figure))
         .tooltip(move |window, cx| {

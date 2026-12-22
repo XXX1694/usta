@@ -88,7 +88,7 @@ pub fn heads(cx: &App) -> AnyElement {
         .w(width::SAMPLE)
         .border_1()
         .border_color(theme.border)
-        .child(column_head(HEAD, theme.background, Rule::Ruled, row, cx))
+        .child(column_head(HEAD, Rule::Ruled, row, cx))
         .child(div().h(size::ROW_XL))
         .into_any_element()
 }

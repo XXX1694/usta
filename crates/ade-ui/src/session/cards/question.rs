@@ -1,30 +1,31 @@
 use std::sync::Arc;
 
-use ade_core::{QuestionAnswer, RowLabel, TraceEvent, TracePayload, UserReply};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
+use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, Div, Role, SharedString, TestSupportExt, div, relative,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, HighlightStyle, Role, SharedString,
+    StyledText, TestSupportExt, div,
 };
 
 use super::super::SessionView;
-use super::super::rows::{Line, line};
-use super::{footer, frame, moved, title_row};
+use super::super::entry;
+use super::super::sheet::Sheet;
+use super::{beside, moved, slip, title_line, waits};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{Idle as _, row_icon};
+use crate::widgets::Idle as _;
+use crate::words::Words as _;
 
-const QUESTION: &str = "Question";
+const ASKED: &str = "Asked";
 
 pub(in super::super) fn question(
     view: &SessionView,
     event: &Arc<TraceEvent>,
+    sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let TracePayload::Question {
@@ -45,26 +46,22 @@ pub(in super::super) fn question(
                 .unwrap_or_else(|| format!("option {}", index + 1)),
             QuestionAnswer::Skipped => "Skipped".to_owned(),
         };
-        let said = div()
-            .flex_none()
-            .max_w(relative(layout::NOTE_SHARE))
-            .truncate()
-            .text_color(cx.theme().foreground)
-            .child(SharedString::from(chosen));
-        return line(
-            Line {
-                id: ids::question_card(id),
-                icon: IconName::MessageCircleQuestionMark,
-                tint: None,
-                label: RowLabel {
-                    text: question.clone(),
-                    ..RowLabel::default()
-                },
-                extra: Some(said.into_any_element()),
-                toggle: None,
-            },
-            cx,
-        );
+        let theme = cx.theme();
+        let told = if sheet.annotated() {
+            question.clone()
+        } else {
+            format!("{ASKED} {question}")
+        };
+        let text = SharedString::from(format!("{told}  {chosen}"));
+        let answer = HighlightStyle {
+            color: Some(theme.foreground),
+            font_weight: Some(FontWeight::MEDIUM),
+            ..HighlightStyle::default()
+        };
+        let from = text.len() - chosen.len();
+        let whole = from..text.len();
+        let body = div().child(StyledText::new(text).with_highlights([(whole, answer)]));
+        return entry::answered(ids::question_card(id), ASKED, None, body, sheet, cx);
     }
     let Some(keys) = view.cards.options(id) else {
         return div().into_any_element();
@@ -95,7 +92,7 @@ pub(in super::super) fn question(
     };
     let actions = {
         let skip = Button::new(ids::question_action(id, "skip"))
-            .ghost()
+            .word(theme.foreground, cx)
             .label(if in_terminal {
                 "Answer in terminal"
             } else {
@@ -106,27 +103,18 @@ pub(in super::super) fn question(
         let ready = !sent && choice.is_some();
         let go_on = (!options.is_empty()).then(|| {
             Button::new(ids::question_action(id, "continue"))
-                .primary()
                 .label("Continue")
-                .idle_solid(cx, !ready)
+                .commit(!ready, cx)
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     this.answer(id, window, cx);
                 }))
         });
-        std::iter::once(skip).chain(go_on)
+        go_on.into_iter().chain([skip])
     };
-    frame(!sent, cx)
+    let card = slip(cx)
+        .child(waits(!sent, cx))
         .id(ids::question_card(id))
-        .child(title_row(
-            div()
-                .id(ids::question_mark(id))
-                .child(
-                    row_icon(IconName::MessageCircleQuestionMark)
-                        .text_color(theme.muted_foreground),
-                )
-                .tooltip(|window, cx| Tooltip::new(QUESTION).build(window, cx)),
-            question.clone(),
-        ))
+        .child(title_line(question.clone()))
         .child(
             v_flex()
                 .id(ids::question_options(id))
@@ -159,44 +147,39 @@ pub(in super::super) fn question(
         .when(elsewhere && in_terminal, |card| {
             card.child(moved(ids::question_action(id, "moved"), cx))
         })
-        .child(footer(actions))
+        .child(h_flex().w_full().gap(space::S2).children(actions))
         .on_key_down(cx.listener(move |this, event, window, cx| {
             this.question_key(id, event, window, cx);
         }))
         .test_support()
-        .track_focus(&keys.card)
-        .into_any_element()
+        .track_focus(&keys.card);
+    sheet.row(beside(event, sheet, cx), card).into_any_element()
 }
 
 pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
     let theme = cx.theme();
+    let ink = if chosen {
+        theme.primary
+    } else {
+        theme.muted_foreground
+    };
     h_flex()
         .w_full()
-        .min_h(size::ROW_LG)
+        .items_start()
         .py(space::S1)
-        .px(space::ICON_EDGE)
-        .gap(space::ICON_EDGE)
+        .px(space::S2)
+        .gap(space::S3)
         .rounded(radius::MD)
-        .when(chosen, |row| row.bg(fill::selected(cx)))
+        .type_prose()
+        .when(chosen, |row| {
+            row.bg(fill::selected(cx)).font_weight(FontWeight::MEDIUM)
+        })
         .child(
-            h_flex()
+            div()
                 .flex_none()
-                .size(size::KEY)
-                .justify_center()
-                .rounded(radius::MD)
-                .border_1()
-                .border_color(if chosen {
-                    theme.foreground
-                } else {
-                    theme.input
-                })
-                .type_caption()
-                .font_family(theme.mono_font_family.clone())
-                .text_color(if chosen {
-                    theme.foreground
-                } else {
-                    theme.muted_foreground
-                })
+                .w(size::DIGIT)
+                .tabular()
+                .text_color(ink)
                 .child(SharedString::from((index + 1).to_string())),
         )
         .child(

@@ -3,15 +3,17 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, TitleBar, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Entity, Hsla, Pixels, TestSupportExt, TitlebarOptions, Window, WindowOptions, div,
-    linear_color_stop, linear_gradient, point,
+    App, Div, Entity, Pixels, TestSupportExt, TitlebarOptions, Window, WindowOptions, div, point,
+    transparent_black,
 };
 
 use crate::cockpit::Cockpit;
+use crate::fill;
 use crate::ids;
 use crate::shortcuts::{NextNeedsYou, ToggleSidebar};
 use crate::theme::layout;
 use crate::tokens::{size, space};
+use crate::words::Words as _;
 
 const HIDE_SIDEBAR: &str = "Hide sidebar";
 const SHOW_SIDEBAR: &str = "Show sidebar";
@@ -33,16 +35,10 @@ pub fn window_options() -> WindowOptions {
     }
 }
 
-pub fn column_head(
-    id: &'static str,
-    fill: Hsla,
-    rule: Rule,
-    row: Div,
-    cx: &App,
-) -> impl IntoElement + use<> {
+pub fn column_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl IntoElement + use<> {
     let line = match rule {
         Rule::Ruled => cx.theme().border,
-        Rule::Open => fill,
+        Rule::Open => transparent_black(),
     };
     div()
         .id(id)
@@ -55,7 +51,7 @@ pub fn column_head(
                 .window_controls(false)
                 .h(size::HEAD)
                 .p_0()
-                .bg(fill)
+                .bg(transparent_black())
                 .border_color(line),
         )
         .child(div().absolute().inset_0().child(row.size_full()))
@@ -88,19 +84,13 @@ pub fn sidebar_row(cockpit: &Entity<Cockpit>, window: &Window, cx: &App) -> Div 
         .children(waiting_button(cockpit, worded, cx))
 }
 
-pub fn fade(cx: &App) -> Div {
-    let canvas = cx.theme().background;
+pub fn edge(cx: &App) -> Div {
     div()
         .absolute()
-        .top_0()
         .left_0()
-        .right(space::S3)
-        .h(space::S4)
-        .bg(linear_gradient(
-            180.,
-            linear_color_stop(canvas, 0.),
-            linear_color_stop(canvas.opacity(0.), 1.),
-        ))
+        .right_0()
+        .h(layout::HAIRLINE)
+        .bg(cx.theme().border)
 }
 
 fn lights_room(window: &Window) -> Pixels {
@@ -135,7 +125,7 @@ fn waiting_button(cockpit: &Entity<Cockpit>, worded: bool, cx: &App) -> Option<B
         return None;
     }
     let button = Button::new(ids::TITLE_WAITING)
-        .warning()
+        .word(fill::waiting(cx), cx)
         .tooltip_with_action(NEXT_WAITING, &NextNeedsYou, None)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx));
     Some(if worded {

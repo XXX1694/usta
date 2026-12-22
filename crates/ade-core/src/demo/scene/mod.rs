@@ -37,6 +37,7 @@ pub enum Scene {
     Question,
     Preview,
     PreviewPair,
+    Asking,
 }
 
 pub struct Staged {
@@ -48,7 +49,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 9] = [
+    pub const ALL: [Scene; 10] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -58,6 +59,7 @@ impl Scene {
         Scene::Question,
         Scene::Preview,
         Scene::PreviewPair,
+        Scene::Asking,
     ];
 
     pub fn name(self) -> &'static str {
@@ -71,6 +73,7 @@ impl Scene {
             Scene::Question => "question",
             Scene::Preview => "preview",
             Scene::PreviewPair => "preview-pair",
+            Scene::Asking => "asking",
         }
     }
 
@@ -97,6 +100,7 @@ impl Scene {
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,
             Scene::PreviewPair => &pair::ROLE,
+            Scene::Asking => &invoices::BEFORE_ASKING,
         }
     }
 

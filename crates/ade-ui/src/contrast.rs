@@ -36,11 +36,10 @@ fn ratio(ink: Hsla, surface: Hsla) -> f32 {
     (front.max(back) + 0.05) / (front.min(back) + 0.05)
 }
 
-fn surfaces(cx: &App) -> [(&'static str, Hsla); 8] {
+fn surfaces(cx: &App) -> [(&'static str, Hsla); 7] {
     let theme = cx.theme();
     [
         ("the selected fill", fill::selected(cx)),
-        ("a prompt", fill::bubble(cx)),
         ("canvas", theme.background),
         ("chrome", theme.sidebar),
         ("card", fill::card(cx)),
@@ -67,6 +66,7 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
         let theme = cx.theme();
         for (place, surface) in surfaces(cx) {
             at_least(TEXT, "text", theme.foreground, place, surface);
+            at_least(TEXT, "soft text", fill::soft(cx), place, surface);
             at_least(TEXT, "quiet text", theme.muted_foreground, place, surface);
             at_least(TEXT, "the accent", theme.primary, place, surface);
             at_least(TEXT, "amber", fill::waiting(cx), place, surface);
@@ -105,6 +105,13 @@ fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
         let theme = cx.theme();
         for (place, surface) in [("canvas", theme.background), ("card", fill::card(cx))] {
             at_least(LARGE_OR_CONTROL, "a switch", theme.switch, place, surface);
+            at_least(
+                LARGE_OR_CONTROL,
+                "a field's line",
+                theme.input,
+                place,
+                surface,
+            );
             at_least(LARGE_OR_CONTROL, "focus", fill::ring(cx), place, surface);
             at_least(
                 LARGE_OR_CONTROL,

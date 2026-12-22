@@ -7,7 +7,7 @@ use gpui_kit::{
     AnyElement, App, Context, Entity, Pixels, StyleRefinement, Subscription, Window, div,
 };
 
-use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
+use crate::cockpit::{CenterView, Change, Cockpit, PanelTab, Trouble};
 use crate::column_head::{self, Rule};
 use crate::field;
 use crate::home;
@@ -285,13 +285,31 @@ impl Render for Shell {
         }
         let view = self.cockpit.read(cx);
         let live = view.state().anyone_working();
-        let column = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings)
-        {
-            None
-        } else if in_session {
-            Some(layout::CONTENT_WIDTH)
+        let widths = view.fit_widths();
+        let left = if fit.sidebar {
+            widths.sidebar
         } else {
-            Some(layout::INBOX_WIDTH)
+            Pixels::ZERO
+        };
+        let panel = fit.panel.then_some(widths.panel.min(widest));
+        let columns = field::Columns {
+            left,
+            center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
+            panel,
+        };
+        let blank = match view.panel_tab() {
+            PanelTab::Changes => view
+                .selected_session()
+                .is_none_or(|session| session.diff.files == 0),
+            PanelTab::Preview => true,
+            PanelTab::Terminal => false,
+        };
+        let zones = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings) {
+            Vec::new()
+        } else if in_session {
+            field::beside_text(columns, blank)
+        } else {
+            field::beside_page(columns, home::PAGE)
         };
         let center = if maximized {
             self.panel.clone().into_any_element()
@@ -304,15 +322,11 @@ impl Render for Shell {
         } else {
             home::home(&self.cockpit, window, cx)
         };
-        let backdrop = column.map(|column| {
-            let column = column.to_pixels(window.rem_size());
-            field::field(column, live, window, cx)
-        });
+        let backdrop = (!zones.is_empty()).then(|| field::field(zones, live, window, cx));
         let theme = cx.theme();
         let head = (!in_session).then(|| {
             column_head::column_head(
                 ids::PAGE_HEAD,
-                theme.background,
                 Rule::Open,
                 column_head::row(&self.cockpit, space::S3, true, window, cx),
                 cx,
@@ -327,9 +341,7 @@ impl Render for Shell {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .children(backdrop)
-                    .child(div().size_full().child(center))
-                    .when(!in_session, |page| page.child(column_head::fade(cx))),
+                    .child(div().size_full().child(center)),
             )
             .children(toasts::layer(cx));
         div()
@@ -337,6 +349,7 @@ impl Render for Shell {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .children(backdrop)
             .child(
                 h_resizable(ids::SHELL_COLUMNS)
                     .with_state(&self.columns)

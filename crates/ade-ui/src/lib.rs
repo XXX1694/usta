@@ -60,6 +60,7 @@ pub mod toasts;
 mod tokens;
 mod tools;
 mod widgets;
+mod words;
 
 pub use app::run;
 pub use launch::Launch;

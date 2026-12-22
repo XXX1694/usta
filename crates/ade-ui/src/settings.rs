@@ -96,7 +96,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         .child(
             mono(SharedString::from(format!("{current:.0} px")), cx)
                 .id(ids::SETTINGS_FONT_SIZE)
-                .w(width::TAG)
+                .w(width::FIGURE)
                 .text_center()
                 .test_support(),
         )

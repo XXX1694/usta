@@ -1,4 +1,5 @@
 mod actions;
+mod arrivals;
 mod blank;
 pub(crate) mod cards;
 mod clear;
@@ -9,6 +10,7 @@ pub(crate) mod controls;
 mod drafts;
 pub(crate) mod effort;
 pub(crate) mod effort_face;
+mod entry;
 mod feed;
 mod goal;
 pub(crate) mod goal_card;
@@ -24,6 +26,8 @@ mod recall;
 mod rows;
 mod run;
 mod said;
+mod setting;
+pub(crate) mod sheet;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod stop;
@@ -61,8 +65,7 @@ use crate::focus::Walk;
 use crate::ids;
 use crate::motion::{self, Reveal, Toggles};
 use crate::theme::layout;
-use crate::tokens::motion as timing;
-use crate::tokens::{size, space};
+use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
 
 pub struct SessionView {
@@ -76,9 +79,7 @@ pub struct SessionView {
     pastes: HashMap<EventId, prompt::Paste>,
     page_room: Pixels,
     trimmed: u64,
-    fresh: HashMap<EventId, Instant>,
     working: HashMap<SessionId, Instant>,
-    last_arrival: Option<Instant>,
     folds: Toggles<EventId>,
     tasks_open: Option<bool>,
     short: bool,
@@ -95,6 +96,8 @@ pub struct SessionView {
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
     clock: Option<Task<()>>,
+    room: Rc<Cell<Pixels>>,
+    arrivals: arrivals::Arrivals,
     _subscriptions: [Subscription; 7],
 }
 
@@ -157,9 +160,7 @@ impl SessionView {
             pastes: HashMap::new(),
             page_room: size::PLAN,
             trimmed: 0,
-            fresh: HashMap::new(),
             working: HashMap::new(),
-            last_arrival: None,
             folds: Toggles::default(),
             tasks_open: None,
             short: false,
@@ -176,6 +177,8 @@ impl SessionView {
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             clock: None,
+            room: Rc::new(Cell::new(paper::ANNOTATED)),
+            arrivals: arrivals::Arrivals::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -239,32 +242,6 @@ impl SessionView {
         )
     }
 
-    fn arrived(&mut self, at: usize, trimmed_before: u64, cx: &App) {
-        let now = motion::now(cx);
-        let calm = self
-            .last_arrival
-            .is_none_or(|last| now.saturating_duration_since(last) >= timing::CALM);
-        self.last_arrival = Some(now);
-        if !calm {
-            return;
-        }
-        self.fresh
-            .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
-        if let Some((item, _)) = self
-            .row_now(at, trimmed_before)
-            .and_then(|row| self.item_at(row, cx))
-        {
-            self.fresh.insert(item.key(), now);
-        }
-    }
-
-    fn is_fresh(&self, key: EventId, cx: &App) -> bool {
-        let now = motion::now(cx);
-        self.fresh
-            .get(&key)
-            .is_some_and(|since| now.saturating_duration_since(*since) < timing::FRESH)
-    }
-
     pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
         let since = self.working.get(&session)?;
         Some(motion::now(cx).saturating_duration_since(*since))
@@ -290,11 +267,20 @@ impl SessionView {
         )
     }
 
+    fn scrolled_under(&self, session: &TaskSession) -> bool {
+        let top = self.list.logical_scroll_top();
+        session.tasks.is_empty() && (top.item_ix > 0 || top.offset_in_item > Pixels::ZERO)
+    }
+
     fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &App) -> Div {
         let quiet = self.list.item_count() == 0;
-        let line = thinking::thinking_bar(session, since, cx)
-            .or_else(|| blank::resume_bar(&self.cockpit, session, cx).filter(|_| !quiet))
-            .or_else(|| blank::silent_bar(&self.cockpit, session, cx).filter(|_| !quiet));
+        let sheet = self.sheet();
+        let line = thinking::thinking_bar(session, since, sheet, cx).or_else(|| {
+            blank::resume_bar(&self.cockpit, session, cx)
+                .or_else(|| blank::silent_bar(&self.cockpit, session, cx))
+                .filter(|_| !quiet)
+                .map(|bar| sheet.row(None, bar).into_any_element())
+        });
         h_flex().w_full().min_h(size::ROW).children(line)
     }
 
@@ -316,12 +302,10 @@ impl SessionView {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);
         }
+        self.pour(&item, window, cx);
+        self.note_turn(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
-        if self.is_fresh(key, cx) {
-            motion::entering(body, ids::entered(key), cx)
-        } else {
-            body
-        }
+        self.placed(&item, place, body, window, cx)
     }
 }
 
@@ -345,14 +329,20 @@ impl Render for SessionView {
             &session,
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
+        let sheet = self.sheet();
         v_flex()
+            .relative()
             .size_full()
+            .child(sheet::measured(self.room.clone(), cx.entity()))
             .on_drop(cx.listener(|view, dropped: &ExternalPaths, window, cx| {
                 view.drop_files(dropped, window, cx);
             }))
             .child(self.header(&session, project.as_deref(), window, cx))
-            .children(tasks::checklist(&session, self.tasks_open(), window, cx).map(items::column))
-            .children(goal_card::card(self, &session, block.is_none(), cx).map(items::column))
+            .children(tasks::checklist(&session, self.tasks_open(), sheet, cx))
+            .children(
+                goal_card::card(self, &session, block.is_none(), cx)
+                    .map(|card| sheet.row(None, card)),
+            )
             .child(if self.list.item_count() == 0 {
                 blank::blank(&self.cockpit, &session, cx)
             } else {
@@ -363,24 +353,29 @@ impl Render for SessionView {
                     .min_h_0()
                     .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
-                    .child(column_head::fade(cx))
-                    .child(jump::fade_out(cx))
+                    .when(self.scrolled_under(&session), |feed| {
+                        feed.child(column_head::edge(cx).top_0())
+                    })
+                    .when(!self.list.is_following_tail(), |feed| {
+                        feed.child(column_head::edge(cx).bottom_0())
+                    })
                     .test_support()
                     .vertical_scrollbar(&self.list)
                     .children(jump::watched(self, cx))
                     .into_any_element()
             })
             .child(
-                items::column(
-                    v_flex()
-                        .w_full()
-                        .gap(space::S1)
-                        .children(queue::queued_rows(self, session.id, cx))
-                        .child(self.status(&session, since, cx))
-                        .child(composer::composer(self, &session, window, cx)),
-                )
-                .flex_none()
-                .pb(space::S4),
+                v_flex()
+                    .w_full()
+                    .flex_none()
+                    .gap(space::S1)
+                    .pb(space::S4)
+                    .children(
+                        queue::queued_rows(self, session.id, cx)
+                            .map(|queue| sheet.row(None, queue)),
+                    )
+                    .child(self.status(&session, since, cx))
+                    .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )
             .into_any_element()
     }

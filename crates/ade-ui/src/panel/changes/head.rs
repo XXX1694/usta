@@ -114,7 +114,7 @@ fn head(
         .when(!file.pinned, |head| head.children(panel.sighted(stop)))
         .when(panel.is_lit(stop), |head| head.shadow(ring))
         .h(size::ROW_XL)
-        .pl(space::S3)
+        .pl(space::S5)
         .pr(edge)
         .gap(space::S3)
         .child(place(file, viewed, cx))
@@ -160,6 +160,7 @@ fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
                 .max_w(relative(1.))
                 .truncate()
                 .text_ellipsis_middle()
+                .type_body()
                 .font_medium()
                 .when(viewed, |name| name.text_color(theme.muted_foreground))
                 .child(SharedString::from(name.to_owned())),

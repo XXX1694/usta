@@ -17,7 +17,7 @@ use ade_git::{ChangeKind, FileDiff};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
+use gpui_kit::{AnyElement, Context, Entity, FocusHandle, TestSupportExt, Window, div, list};
 
 use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
@@ -49,6 +49,7 @@ pub(super) struct ReviewState {
     pub(super) target: Option<Target>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
+    pub(super) field: FocusHandle,
     pub(super) shelf: Shelf,
     walk: Walk<Stop>,
     lit: Option<Stop>,
@@ -82,6 +83,7 @@ impl ReviewState {
             target: None,
             comment,
             message,
+            field: cx.focus_handle(),
             shelf: Shelf::new(),
             walk: Walk::new(cx),
             lit: None,

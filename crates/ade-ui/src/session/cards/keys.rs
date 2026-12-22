@@ -93,6 +93,7 @@ impl SessionView {
         for card in answered {
             self.give_back(card, window, cx);
             self.cards.forget(card);
+            self.close_slip(card, cx);
         }
     }
 

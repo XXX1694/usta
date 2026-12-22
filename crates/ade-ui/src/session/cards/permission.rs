@@ -1,17 +1,22 @@
 use std::sync::Arc;
 
-use ade_core::{PermissionDecision, RowLabel, TraceEvent, TracePayload, UserReply};
-use gpui_kit::assets::IconName;
+use ade_core::{PermissionDecision, TraceEvent, TracePayload, UserReply};
 use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
 
 use super::super::SessionView;
-use super::super::rows::{Line, line};
+use super::super::entry;
+use super::super::sheet::Sheet;
 use super::asker::Asker;
+use super::beside;
 use super::face::{Face, actions, face, is_plan};
 use crate::ids;
 use crate::status::agent_name;
+use crate::tokens::space;
+use crate::widgets::mono;
+use crate::words::Words as _;
 
 fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
     match decision {
@@ -31,37 +36,33 @@ fn answered(
     tool: &str,
     detail: &str,
     decision: PermissionDecision,
+    sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let refused = matches!(
-        decision,
-        PermissionDecision::Deny | PermissionDecision::Cancelled
-    );
-    let label = RowLabel {
-        text: decision_word(decision, is_plan(tool)).to_owned(),
-        code: Some(ade_core::asked::revealed(detail).into_owned()),
-        note: None,
-    };
-    line(
-        Line {
-            id: ids::permission_card(event.id),
-            icon: if refused {
-                IconName::ShieldAlert
-            } else {
-                IconName::ShieldCheck
-            },
-            tint: None,
-            label,
-            extra: None,
-            toggle: None,
-        },
-        cx,
-    )
+    let word = decision_word(decision, is_plan(tool));
+    let (verb, rest) = word.split_once(", ").unwrap_or((word, ""));
+    let detail = ade_core::asked::revealed(detail).into_owned();
+    let body = h_flex()
+        .gap(space::S2)
+        .when(!sheet.annotated(), |line| {
+            line.child(div().flex_none().child(verb.to_owned()))
+        })
+        .child(
+            mono(detail, cx)
+                .min_w_0()
+                .truncate()
+                .text_color(cx.theme().foreground),
+        )
+        .when(!rest.is_empty(), |line| {
+            line.child(div().flex_none().child(rest.to_owned()))
+        });
+    entry::answered(ids::permission_card(event.id), verb, None, body, sheet, cx)
 }
 
 pub(in super::super) fn permission(
     view: &SessionView,
     event: &Arc<TraceEvent>,
+    sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let TracePayload::Permission {
@@ -75,7 +76,7 @@ pub(in super::super) fn permission(
         return div().into_any_element();
     };
     if let Some(decision) = decision {
-        return answered(event, tool, detail, *decision, cx);
+        return answered(event, tool, detail, *decision, sheet, cx);
     }
     let id = event.id;
     let Some(held) = view.cards.get(id) else {
@@ -96,7 +97,7 @@ pub(in super::super) fn permission(
     let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
         Button::new(ids::permission_action(id, "terminal"))
-            .outline()
+            .word(cx.theme().foreground, cx)
             .label(if moved {
                 "Answer in terminal"
             } else {
@@ -140,8 +141,8 @@ pub(in super::super) fn permission(
         held,
         sent,
     };
-    face(shown, footer, terminal, cx)
+    let slip = face(shown, footer, terminal, cx)
         .test_support()
-        .track_focus(&card)
-        .into_any_element()
+        .track_focus(&card);
+    sheet.row(beside(event, sheet, cx), slip).into_any_element()
 }

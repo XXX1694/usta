@@ -6,10 +6,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnimationExt, AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
+use super::sheet::{Sheet, note};
 use crate::craft::{clock, shimmer, verb};
 use crate::ids;
 use crate::motion::{now, ticker};
-use crate::tokens::{Type, mix, motion, space};
+use crate::tokens::{Type, face, mix, motion, size, space};
 use crate::widgets::agent_mark;
 
 const BRIGHT_TINT: f32 = 0.3;
@@ -33,6 +34,7 @@ impl SessionView {
 pub(super) fn thinking_bar(
     session: &TaskSession,
     since: Option<Instant>,
+    sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
     if session.agent_status != AgentStatus::Working {
@@ -62,41 +64,50 @@ pub(super) fn thinking_bar(
         )
         .into_any_element()
     };
-    let mark = agent_mark(
+    let mark = beside_mark(session, cx);
+    let clock = SharedString::from(clock(elapsed));
+    let beside = h_flex()
+        .h(size::ROW)
+        .gap(space::S2)
+        .when(!calm && sheet.annotated(), |beside| {
+            beside.child(note(clock.clone(), face::BODY, size::ROW, base))
+        })
+        .child(mark);
+    let line = h_flex()
+        .id(ids::SESSION_THINKING)
+        .w_full()
+        .h(size::ROW)
+        .gap(space::S3)
+        .type_body()
+        .text_color(base)
+        .when(!sheet.annotated(), |line| {
+            line.child(beside_mark(session, cx))
+        })
+        .child(said)
+        .when(!calm && !sheet.annotated(), |line| {
+            line.child(div().flex_none().type_note().child(clock))
+        })
+        .children(doing.map(|doing| {
+            div()
+                .min_w_0()
+                .truncate()
+                .type_meta()
+                .child(SharedString::from(doing))
+        }))
+        .test_support();
+    Some(
+        sheet
+            .row(Some(beside.into_any_element()), line)
+            .into_any_element(),
+    )
+}
+
+fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {
+    agent_mark(
         session.agent,
         AgentStatus::Working,
         true,
         ids::thinking(session.id),
         cx,
-    );
-    Some(
-        h_flex()
-            .id(ids::SESSION_THINKING)
-            .relative()
-            .w_full()
-            .gap(space::S2)
-            .type_meta()
-            .text_color(base)
-            .child(
-                h_flex()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .left(-space::HANG)
-                    .child(mark),
-            )
-            .child(said)
-            .when(!calm, |bar| {
-                bar.child(div().flex_none().child(SharedString::from(clock(elapsed))))
-            })
-            .children(doing.map(|doing| {
-                div()
-                    .min_w_0()
-                    .pl(space::S2)
-                    .truncate()
-                    .child(SharedString::from(doing))
-            }))
-            .test_support()
-            .into_any_element(),
     )
 }

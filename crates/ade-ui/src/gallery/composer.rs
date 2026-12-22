@@ -322,13 +322,13 @@ pub fn queue(cx: &App) -> AnyElement {
     let send_now = Button::new(gallery_id("queued-send", "waiting"));
     let buttons = h_flex()
         .gap(space::S1)
-        .child(stop_button())
+        .child(stop_button(cx))
         .child(
             Button::new(gallery_id("send", "working"))
                 .primary()
                 .icon(IconName::ArrowUp),
         )
-        .child(lifted(jump_button(), cx));
+        .child(lifted(jump_button(cx), cx));
     v_flex()
         .w(width::COMPOSER_ROOMY)
         .gap(space::S6)

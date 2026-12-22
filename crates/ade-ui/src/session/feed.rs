@@ -23,6 +23,7 @@ impl SessionView {
             self.replied.clear();
             self.readings.clear();
             self.pastes.clear();
+            self.arrivals = Default::default();
             self.effort.close();
             self.slash.closed = None;
             self.restart_list(cx);
@@ -67,6 +68,7 @@ impl SessionView {
         };
         if self.list.item_count() > self.timeline_extent(cx).0 {
             self.list.splice(row..row + 1, 0);
+            self.leave_room(row, cx);
         }
         self.remeasure(row.saturating_sub(1), usize::MAX);
     }

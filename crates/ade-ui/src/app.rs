@@ -124,7 +124,7 @@ pub fn run(launch: Launch) -> Result<()> {
         .map_or_else(Layout::default, Layout::load);
     let (application, script) = offscreen::application()?;
     application
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(crate::assets::FineIcons)
         .run(move |cx| {
             layout_memory::install(layout_file, kept, cx);
             start(launch, feeds, chosen, cx);

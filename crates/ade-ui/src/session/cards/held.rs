@@ -18,6 +18,7 @@ pub(crate) struct Held {
     pub reason: Entity<InputState>,
     pub reading: Reading,
     pub card: FocusHandle,
+    pub field: FocusHandle,
     pub room: Pixels,
 }
 
@@ -28,6 +29,7 @@ impl Held {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
+            field: cx.focus_handle(),
             room: size::ASKED,
         }
     }

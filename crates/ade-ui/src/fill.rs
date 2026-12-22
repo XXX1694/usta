@@ -2,14 +2,15 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, rgb};
 
 use crate::theme::device;
-use crate::tokens::{BUBBLE_MIX, FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, RING_ALPHA, mix};
+use crate::tokens::{FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, RING_ALPHA, SOFT_MIX, mix};
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
 }
 
-pub fn bubble(cx: &App) -> Hsla {
-    mix(card(cx), hover(cx), BUBBLE_MIX)
+pub fn soft(cx: &App) -> Hsla {
+    let theme = cx.theme();
+    mix(theme.muted_foreground, theme.foreground, SOFT_MIX)
 }
 
 pub fn inset(cx: &App) -> Hsla {
@@ -18,6 +19,10 @@ pub fn inset(cx: &App) -> Hsla {
 
 pub fn hover(cx: &App) -> Hsla {
     cx.theme().accent
+}
+
+pub fn pressed(cx: &App) -> Hsla {
+    cx.theme().button_active
 }
 
 pub fn selected(cx: &App) -> Hsla {

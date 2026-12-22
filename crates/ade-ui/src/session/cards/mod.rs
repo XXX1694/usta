@@ -12,14 +12,18 @@ pub(super) use held::{HeldCards, room};
 pub(super) use permission::permission;
 pub(super) use question::question;
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use ade_core::TraceEvent;
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
+use super::items::hour;
+use super::sheet::{Sheet, note, rule};
+use crate::fill;
 use crate::surface::Card as _;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, face as letter, sheet, size, space};
 
+const WAITS: &str = "Needs you";
 const IN_TERMINAL: &str = "The answer is now given in the terminal";
 
 fn moved(id: ElementId, cx: &App) -> AnyElement {
@@ -37,38 +41,43 @@ fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn frame(waiting: bool, cx: &App) -> Div {
+fn slip(cx: &App) -> Div {
     v_flex()
-        .w_full()
+        .relative()
+        .ml(-sheet::SLIP)
+        .pl(sheet::SLIP)
+        .mr(-sheet::SLIP_END)
+        .pr(sheet::SLIP_END)
+        .pt(space::S4)
+        .pb(space::S5)
         .gap(space::S3)
-        .waiting_card(waiting, cx)
-        .rounded(radius::XL)
+        .slip(cx)
 }
 
-fn title_row(mark: impl IntoElement, title: impl Into<SharedString>) -> Div {
-    h_flex()
-        .w_full()
-        .items_start()
-        .gap(space::S2)
-        .child(
-            h_flex()
-                .flex_none()
-                .h(size::TITLE_LINE)
-                .items_center()
-                .child(mark),
-        )
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(div().w_full().type_body().font_medium().child(title.into())),
-        )
+fn title_line(title: impl Into<SharedString>) -> Div {
+    div().w_full().type_title().child(title.into())
 }
 
-fn footer(buttons: impl IntoIterator<Item = Button>) -> Div {
-    h_flex()
-        .w_full()
-        .justify_end()
-        .gap(space::S2)
-        .children(buttons)
+fn waits(waiting: bool, cx: &App) -> Div {
+    rule(if waiting {
+        fill::waiting(cx)
+    } else {
+        cx.theme().input
+    })
+    .top(space::S5)
+    .bottom(space::S5)
+    .left(sheet::SLIP - sheet::RULE_HANG)
+}
+
+pub(super) fn beside(event: &TraceEvent, sheet: Sheet, cx: &App) -> Option<AnyElement> {
+    let line = size::HEADLINE;
+    sheet.annotated().then(|| {
+        v_flex()
+            .pt(space::S4)
+            .pr(sheet::SLIP - sheet::GAP + space::S4)
+            .items_end()
+            .child(note(WAITS, letter::TITLE, line, fill::waiting(cx)))
+            .child(hour(event, size::META_LINE, letter::NOTE, cx))
+            .into_any_element()
+    })
 }
