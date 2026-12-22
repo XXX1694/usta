@@ -4,6 +4,7 @@ mod bench;
 mod board;
 mod common;
 mod demo;
+mod draw;
 mod handle;
 mod lent;
 mod listed;
@@ -50,6 +51,7 @@ struct Shared {
     swept: AtomicBool,
     folders: Mutex<HashMap<SessionId, PathBuf>>,
     boards: Boards,
+    drawn: draw::Drawn,
 }
 
 impl Shared {
@@ -91,6 +93,7 @@ impl Toolbox {
                 swept: AtomicBool::new(false),
                 folders: Mutex::default(),
                 boards,
+                drawn: draw::Drawn::default(),
             }),
         }
     }
@@ -126,6 +129,9 @@ impl Toolbox {
     }
 
     pub fn answer_now(&self, asked: &Asked) -> Reply {
+        if let Some(reply) = draw::answer(self, asked) {
+            return reply;
+        }
         let bench = self.bench(asked.session);
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());

@@ -32,6 +32,7 @@ pub enum TraceKind {
     Error,
     Question,
     Subagent,
+    Drawing,
 }
 
 impl TraceKind {
@@ -45,7 +46,8 @@ impl TraceKind {
             | TraceKind::Handoff
             | TraceKind::Error
             | TraceKind::Question
-            | TraceKind::Subagent => DetailLevel::Activity,
+            | TraceKind::Subagent
+            | TraceKind::Drawing => DetailLevel::Activity,
             TraceKind::Thought
             | TraceKind::ToolCall
             | TraceKind::FileEdit
@@ -72,6 +74,7 @@ impl TraceKind {
             TraceKind::Error => "Error",
             TraceKind::Question => "Question",
             TraceKind::Subagent => "Subagent",
+            TraceKind::Drawing => "Drawing",
         }
     }
 }
@@ -168,6 +171,13 @@ pub enum TracePayload {
         question: String,
         options: Vec<String>,
         answer: Option<QuestionAnswer>,
+    },
+    Drawing {
+        key: String,
+        drawing: serde_json::Value,
+    },
+    Redrawn {
+        drawing: EventId,
     },
 }
 

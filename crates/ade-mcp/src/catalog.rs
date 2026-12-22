@@ -1,5 +1,7 @@
 use serde_json::{Value, json};
 
+use crate::drawing;
+
 pub const SERVER: &str = "usta";
 pub const INSTRUCTIONS: &str = "Device tools of Usta. When the user asks to start, open or check \
 an emulator, a simulator, a phone or an app on one, use only these tools: list_devices, then \
@@ -77,6 +79,7 @@ pub fn entries() -> Vec<Entry> {
     {
         entry.input["properties"]["device"] = json!({ "type": "string", "description": WHICH });
     }
+    entries.extend(drawing::entries());
     entries
 }
 

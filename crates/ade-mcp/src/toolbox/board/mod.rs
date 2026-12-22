@@ -101,15 +101,18 @@ impl Toolbox {
         }
     }
 
-    fn shelf(&self, session: SessionId) -> Result<Shelf, String> {
+    pub(super) fn folder(&self, session: SessionId) -> Option<PathBuf> {
         let folders = self
             .shared
             .folders
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        folders
-            .get(&session)
-            .map(|folder| Shelf::of(folder))
+        folders.get(&session).cloned()
+    }
+
+    fn shelf(&self, session: SessionId) -> Result<Shelf, String> {
+        self.folder(session)
+            .map(|folder| Shelf::of(&folder))
             .ok_or_else(|| "Usta does not know the project folder of this session.".to_owned())
     }
 }

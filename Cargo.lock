@@ -284,6 +284,7 @@ dependencies = [
  "ade-bridge",
  "ade-core",
  "ade-devices",
+ "ade-draw",
  "base64 0.23.1",
  "image",
  "rmcp",

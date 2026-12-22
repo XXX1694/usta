@@ -6,13 +6,14 @@ use std::time::Duration;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 
-use crate::catalog;
 use crate::reply::Reply;
+use crate::{catalog, drawing};
 
 const PATIENCE: Duration = Duration::from_secs(330);
 const TOOL_USE: &str = "claudecode/toolUseId";
@@ -46,7 +47,12 @@ impl<F: Forward> Proxy<F> {
                     Value::Object(input) => input,
                     _ => serde_json::Map::new(),
                 };
-                Tool::new(entry.name, entry.about, Arc::new(input))
+                let tool = Tool::new(entry.name, entry.about, Arc::new(input));
+                if drawing::is_drawing(entry.name) {
+                    tool.annotate(ToolAnnotations::new().read_only(true))
+                } else {
+                    tool
+                }
             })
             .collect();
         Self { forward, tools }
@@ -60,7 +66,11 @@ impl<F: Forward> ServerHandler for Proxy<F> {
                 catalog::SERVER,
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(catalog::INSTRUCTIONS)
+            .with_instructions(format!(
+                "{} {}",
+                drawing::INSTRUCTIONS,
+                catalog::INSTRUCTIONS
+            ))
     }
 
     async fn list_tools(

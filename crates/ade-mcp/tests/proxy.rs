@@ -82,7 +82,7 @@ async fn the_catalogue_is_offered_and_calls_are_passed_on_with_their_arguments()
         .map(|entry| entry.name.to_owned())
         .collect();
     assert_eq!(offered, catalogue);
-    assert_eq!(offered.len(), 20);
+    assert_eq!(offered.len(), 23);
     assert!(offered.contains(&"report_progress".to_owned()));
     for entry in catalog::entries() {
         assert_eq!(entry.input["type"], "object", "{}", entry.name);

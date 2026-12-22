@@ -15,6 +15,7 @@ ade-board.workspace = true
 ade-bridge.workspace = true
 ade-core.workspace = true
 ade-devices.workspace = true
+ade-draw.workspace = true
 base64.workspace = true
 image.workspace = true
 rmcp.workspace = true

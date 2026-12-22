@@ -14,6 +14,7 @@ pub enum RowKind {
     Subagent,
     Device,
     Board,
+    Redrawn,
     Tool,
     Work,
 }
@@ -23,6 +24,7 @@ impl RowKind {
         match event.kind {
             TraceKind::FileEdit => Some(RowKind::Edit),
             TraceKind::Subagent => Some(RowKind::Subagent),
+            TraceKind::Drawing => Some(RowKind::Redrawn),
             TraceKind::DeviceAction => Some(match event.board_run() {
                 Some(_) => RowKind::Board,
                 None => RowKind::Device,
@@ -51,7 +53,8 @@ impl RowKind {
     }
 
     pub fn joins(self, next: RowKind) -> bool {
-        let stands_alone = |kind| matches!(kind, RowKind::Subagent | RowKind::Board);
+        let stands_alone =
+            |kind| matches!(kind, RowKind::Subagent | RowKind::Board | RowKind::Redrawn);
         !stands_alone(self) && !stands_alone(next)
     }
 }

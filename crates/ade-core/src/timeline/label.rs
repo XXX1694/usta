@@ -34,6 +34,7 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         RowKind::Device | RowKind::Board => format!("{} device actions", events.len()),
         RowKind::Command | RowKind::Git => format!("Ran {} commands", events.len()),
         RowKind::Subagent => format!("{} subagents", events.len()),
+        RowKind::Redrawn => format!("{} drawings", events.len()),
         RowKind::Tool | RowKind::Work => format!("{} tool calls", events.len()),
     };
     let code = match (kind, targets.as_slice()) {
@@ -147,7 +148,7 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
             code: target.map(first_line),
             note: outcome_of(event),
         },
-        RowKind::Subagent => RowLabel {
+        RowKind::Subagent | RowKind::Redrawn => RowLabel {
             text: event.summary.clone(),
             code: None,
             note: None,

@@ -77,11 +77,14 @@ impl ToolServer {
     fn flags(&self, session: SessionId, unasked: bool) -> String {
         let config = ade_mcp::registration(&self.program, &self.home, &session.to_string());
         let mut flags = format!(" --mcp-config {}", ade_bridge::quote(&config));
-        if unasked {
-            let every_tool = format!("mcp__{}__*", ade_mcp::catalog::SERVER);
-            flags.push_str(" --allowedTools ");
-            flags.push_str(&ade_bridge::quote(&every_tool));
-        }
+        let server = ade_mcp::catalog::SERVER;
+        let allowed = if unasked {
+            format!("mcp__{server}__*")
+        } else {
+            ade_mcp::drawing::allowed(server)
+        };
+        flags.push_str(" --allowedTools ");
+        flags.push_str(&ade_bridge::quote(&allowed));
         flags
     }
 }
@@ -230,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tools_are_allowed_ahead_only_when_the_user_chose_so() {
+    fn only_drawing_is_allowed_ahead_until_the_user_allows_the_device_tools() {
         let tools = ToolServer {
             program: PathBuf::from("/opt/usta/ade-ui"),
             home: PathBuf::from("/data/usta"),
@@ -246,7 +249,8 @@ mod tests {
         let resumed =
             resume_command("/bin/zsh", &asking, "6020c294-1a2b", Some(offer(true))).unwrap();
 
-        assert!(!asked.args[3].contains("--allowedTools"));
+        let drawing = "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture";
+        assert!(asked.args[3].ends_with(&format!(" --allowedTools '{drawing}'")));
         assert!(unasked.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
         assert!(resumed.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
         let through_a_shell = std::process::Command::new("/bin/sh")

@@ -2,7 +2,7 @@ use ade_core::asked::revealed;
 use serde_json::Value;
 
 use crate::asked::PLAN_TOOL;
-use crate::private::kept;
+use crate::private::{OUR_TOOLS, kept};
 
 const SUMMARY_LIMIT: usize = 96;
 const DETAIL_LIMIT: usize = 400;
@@ -149,7 +149,16 @@ pub fn is_silent(tool: &str) -> bool {
             | "AskUserQuestion"
             | PLAN_TOOL
             | "SubagentHandback"
-    )
+    ) || drawing(tool).is_some()
+}
+
+fn drawing(tool: &str) -> Option<&'static str> {
+    match tool.strip_prefix(OUR_TOOLS)? {
+        "draw_diagram" => Some("Drawing a diagram"),
+        "draw_chart" => Some("Drawing a chart"),
+        "draw_picture" => Some("Drawing a picture"),
+        _ => None,
+    }
 }
 
 pub fn tool_label(tool: &str) -> String {
@@ -211,7 +220,7 @@ pub fn activity(tool: &str, input: &Value) -> String {
         "AskUserQuestion" => Some("Asking you a question".to_owned()),
         PLAN_TOOL => Some(PLAN_READY.to_owned()),
         "TodoWrite" | "TaskCreate" | "TaskUpdate" => Some("Updating tasks".to_owned()),
-        _ => None,
+        _ => drawing(tool).map(str::to_owned),
     };
     shorten(
         &revealed(&line.unwrap_or_else(|| format!("Using {}", tool_label(tool)))),

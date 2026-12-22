@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod drawing;
 pub mod gatekeeper;
 mod proxy;
 mod register;
