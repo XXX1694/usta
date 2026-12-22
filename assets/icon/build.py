@@ -1,4 +1,5 @@
 import math
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -10,17 +11,21 @@ CENTER = CANVAS / 2
 CORNER = 185.4
 SMOOTHING = 1.528
 CORNER_POINTS = 90
-MARK = 560.0
-SMALL_MARK = 640.0
-VIEW = (56.0, 48.0, 428.0)
+MARK = 602.0
+SMALL_MARK = 688.0
+VIEW = (40.0, 32.0, 460.0)
 SMALL_ICON = 64
 
 HEAD = (
-    "M92 232C92 130 174 54 278 54C388 54 466 132 466 238C466 270 460 296 447 322"
-    "C440 288 416 266 380 266H318C303 266 295 274 297 288C301 334 320 370 350 400"
-    "L262 470V404L170 470V398L74 458C88 400 92 330 92 232Z"
+    "M120.4 216.4C129.9 127.1 198.3 70.1 285.7 68.2C337 67.2 380.7 81.5 411.1 111.9"
+    "C456.7 123.3 489 161.3 490.9 214.5C491.8 260.1 479.5 300 452.9 339.9"
+    "C454.8 301.9 439.6 279.1 407.3 270.6L344.6 258.2C321.8 254.4 306.6 265.8 309.4 285.8"
+    "C315.1 323.8 333.2 353.2 361.7 377.9L281.9 455.8C283.8 431.1 280 410.2 272.4 393.1L190.7 455.8"
+    "C196.4 433 194.5 412.1 188.8 393.1L101.4 438.7C112.8 415.9 118.5 393.1 118.5 372.2L48.2 387.4"
+    "C76.7 357 95.7 324.7 103.3 288.6L59.6 286.7C91.9 267.7 112.8 244.9 120.4 216.4Z"
 )
-EYE = "M250 152L350 176A51 51 0 0 1 250 152Z"
+EYE = "M245.8 146.1L361.7 184.1C344.6 201.2 319.9 205 297.1 196.4C272.4 186.9 253.4 168.9 245.8 146.1Z"
+PUPIL = (301.5, 178.1)
 LARGE_EYE = 1.18
 
 THEMES = {
@@ -40,16 +45,23 @@ THEMES = {
     },
 }
 
-ROWS = 10
-ROW_GAP = 11.0
-ROUND = 2.4
-WRITING = 2 * ROUND
-CLOSING = 0.35
-LIT = 2.6
+ROWS = 11
+TOP = 60.0
+STEP = 400 / ROWS
+ROW_GAP = 10.0
+WORD_GAP = 9.0
+CURSOR = 15.0
+WRITING = 2.3
+CLOSING = 0.3
+LIT = 1.9
+LEAVING = 0.35
 SAMPLE = 0.08
-AROUND = 70.0
+AROUND = 54.0
 SPARK = "#eafff3"
 GLOW = "#5cd67a"
+BODY = "#2ddcc8"
+MIST = "#9ffbe9"
+DEEP = "#1ea796"
 
 ICONSET = [
     ("16x16", 16),
@@ -96,7 +108,7 @@ def mark(theme: dict, small: bool) -> str:
     return (
         f'<g transform="translate({left:.2f} {top:.2f}) scale({scale:.4f})">'
         f'<path d="{HEAD}" fill="{theme["mark"]}"/>'
-        f'<path d="{EYE}" fill="{theme["tile"]}" transform="translate(300 178) scale({eye}) translate(-300 -178)"/></g>'
+        f'<path d="{EYE}" fill="{theme["tile"]}" transform="translate({PUPIL[0]} {PUPIL[1]}) scale({eye}) translate(-{PUPIL[0]} -{PUPIL[1]})"/></g>'
     )
 
 
@@ -132,47 +144,86 @@ def animated(name: str, values: list[float], length: float, digits: int = 1) -> 
     return f'<animate attributeName="{name}" dur="{length:.2f}s" repeatCount="indefinite" values="{listed}"/>'
 
 
-def written(moment: float, row: int) -> tuple[float, float]:
-    closing = smooth((moment - WRITING) / CLOSING)
-    turn = (moment / ROUND - row / ROWS) % 1.0
-    typed = min(1.0, turn / 0.4)
-    share = max(0.0, 1 - (1 - typed) ** 1.6 - smooth((turn - 0.9) / 0.1))
-    return max(closing, share), 1.0 if typed < 1 and closing < 0.05 else 0.0
+def outline() -> list[tuple[float, float]]:
+    spots: list[tuple[float, float]] = []
+    for command, tail in re.findall(r"([MCL])([^MCLZ]*)", HEAD):
+        numbers = [float(number) for number in tail.split()]
+        points = list(zip(numbers[::2], numbers[1::2]))
+        if command != "C":
+            spots.append(points[0])
+            continue
+        start, (first, second, end) = spots[-1], points
+        for bend in range(1, 15):
+            share, rest = bend / 14, 1 - bend / 14
+            weights = (rest**3, 3 * rest**2 * share, 3 * rest * share**2, share**3)
+            spots.append(tuple(sum(weight * point[axis] for weight, point in zip(weights, (start, first, second, end))) for axis in (0, 1)))
+    return spots
+
+
+def span(spots: list[tuple[float, float]], top: float) -> tuple[float, float]:
+    edges = []
+    for y in (top, top + STEP / 4, top + STEP / 2, top + 3 * STEP / 4, top + STEP):
+        for (x0, y0), (x1, y1) in zip(spots, spots[1:] + spots[:1]):
+            if (y0 > y) != (y1 > y):
+                edges.append(x0 + (y - y0) / (y1 - y0) * (x1 - x0))
+    return min(edges) - 6, max(edges) + 8
+
+
+def chance(seed: float) -> float:
+    wave = math.sin(seed * 127.1 + 311.7) * 43758.5453
+    return wave - math.floor(wave)
+
+
+def words(row: int, left: float, right: float, y: float) -> str:
+    drawn, at, word = [], left, 0
+    while at < right - 4:
+        seed = row * 17 + word * 3 + 1
+        width = min(34 + chance(seed) * 104, right - at)
+        kind = chance(seed + 90)
+        tint = MIST if kind > 0.82 else DEEP if kind < 0.24 else BODY
+        if width > WORD_GAP + 2:
+            drawn.append(f'<rect x="{at:.1f}" y="{y:.1f}" width="{width - WORD_GAP:.1f}" height="{STEP - ROW_GAP:.1f}" rx="7" fill="{tint}"/>')
+        at += width
+        word += 1
+    return "".join(drawn)
 
 
 def alive() -> str:
-    length = WRITING + CLOSING + LIT
+    length = WRITING + CLOSING + LIT + LEAVING
     moments = [step * SAMPLE for step in range(int(length / SAMPLE) + 1)]
-    step = 432 / ROWS
+    spots = outline()
     clips, rows = [], []
     for row in range(ROWS):
-        y = 46 + row * step + ROW_GAP / 2
-        shown = [written(moment, row) for moment in moments]
-        widths = [412 * share for share, _ in shown]
-        clips.append(f'<clipPath id="row{row}"><rect x="64" y="{y:.1f}" width="412" height="{step - ROW_GAP:.1f}" rx="8">{animated("width", widths, length)}</rect></clipPath>')
-        cursor = [max(64.0, 64 + width - 26) for width in widths]
-        rows.append(f'<path d="{HEAD}" fill="#2ddcc8" clip-path="url(#row{row})"/>')
+        top = TOP + row * STEP
+        y = top + ROW_GAP / 2
+        left, right = span(spots, top)
+        done = [min(1.0, max(0.0, (moment / WRITING * (ROWS + 0.12) - row) / 1.12)) for moment in moments]
+        reach = [(right - left) * (1 - (1 - share) ** 1.25) for share in done]
+        clips.append(f'<clipPath id="row{row}"><rect x="{left:.1f}" y="{top:.1f}" width="{right - left:.1f}" height="{STEP:.1f}">{animated("width", reach, length)}</rect></clipPath>')
+        rows.append(f'<g clip-path="url(#row{row})">{words(row, left, right, y)}</g>')
+        typing = [1.0 if 0 < share < 1 else 0.0 for share in done]
         rows.append(
-            f'<rect x="64" y="{y:.1f}" width="26" height="{step - ROW_GAP:.1f}" rx="7" fill="{SPARK}" clip-path="url(#head)">'
-            f'{animated("x", cursor, length)}{animated("opacity", [on for _, on in shown], length, 0)}</rect>'
+            f'<rect x="{left:.1f}" y="{y - 3:.1f}" width="{CURSOR:g}" height="{STEP - ROW_GAP + 6:.1f}" rx="4" fill="{SPARK}" opacity="0">'
+            f'{animated("x", [left + width - 4 for width in reach], length)}{animated("opacity", typing, length, 0)}</rect>'
         )
-    done = WRITING + CLOSING
-    whole = [smooth((moment - WRITING) / CLOSING) for moment in moments]
-    lit = [smooth((moment - done) / 0.2) * (1 - smooth((moment - length + 0.25) / 0.2)) for moment in moments]
-    halo = [value * (150 + 90 * (1 - smooth((moment - done - 0.2) / 0.6))) for value, moment in zip(lit, moments)]
+    done_at = WRITING + CLOSING
+    gone = [1 - smooth((moment - length + LEAVING) / (LEAVING - SAMPLE)) for moment in moments]
+    whole = [smooth((moment - WRITING) / CLOSING) * stays for moment, stays in zip(moments, gone)]
+    lit = [smooth((moment - done_at + 0.1) / 0.2) * stays for moment, stays in zip(moments, gone)]
+    halo = [value * (150 + 100 * (1 - smooth((moment - done_at - 0.15) / 0.6))) for value, moment in zip(lit, moments)]
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{VIEW[0] - AROUND:g} {VIEW[1] - AROUND:g} {VIEW[2] + 2 * AROUND:g} {VIEW[2] + 2 * AROUND:g}">
 <defs>
 <clipPath id="head"><path d="{HEAD}"/></clipPath>
-<mask id="open"><rect width="512" height="512" fill="#fff"/><path d="{EYE}" fill="#000"/></mask>
+<mask id="open"><rect width="560" height="560" fill="#fff"/><path d="{EYE}" fill="#000"/></mask>
 <radialGradient id="halo"><stop offset="0" stop-color="{SPARK}" stop-opacity=".9"/><stop offset=".35" stop-color="{GLOW}" stop-opacity=".45"/><stop offset="1" stop-color="{GLOW}" stop-opacity="0"/></radialGradient>
 {"".join(clips)}
 </defs>
 <g mask="url(#open)">
-<path d="{HEAD}" fill="#2ddcc8" fill-opacity=".18"/>
-{"".join(rows)}
-<path d="{HEAD}" fill="#2ddcc8" opacity="0">{animated("opacity", whole, length, 2)}</path>
+<path d="{HEAD}" fill="{BODY}" fill-opacity=".18"/>
+<g clip-path="url(#head)">{animated("opacity", gone, length, 2)}{"".join(rows)}</g>
+<path d="{HEAD}" fill="{BODY}" opacity="0">{animated("opacity", whole, length, 2)}</path>
 </g>
-<circle cx="299" cy="184" r="0" fill="url(#halo)">{animated("r", halo, length)}</circle>
+<circle cx="{PUPIL[0]}" cy="{PUPIL[1]}" r="0" fill="url(#halo)">{animated("r", halo, length)}</circle>
 <path d="{EYE}" fill="{SPARK}" opacity="0">{animated("opacity", lit, length, 2)}</path>
 </svg>
 """
