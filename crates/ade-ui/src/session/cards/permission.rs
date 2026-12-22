@@ -6,7 +6,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FollowMode, ListOffset, Pixels, TestSupportExt, div,
+    AnyElement, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria, TestSupportExt,
+    div,
 };
 
 use super::super::SessionView;
@@ -27,8 +28,8 @@ use crate::words::Words as _;
 
 fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
     match decision {
-        PermissionDecision::AllowOnce if plan => "Plan approved",
-        PermissionDecision::AllowAcceptingEdits if plan => "Plan approved, edits accepted",
+        PermissionDecision::AllowOnce if plan => "Approved",
+        PermissionDecision::AllowAcceptingEdits if plan => "Approved, edits accepted",
         PermissionDecision::Deny if plan => "Kept planning",
         PermissionDecision::AllowOnce => "Allowed",
         PermissionDecision::AllowAlways => "Always allowed",
@@ -47,7 +48,6 @@ fn answered(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let word = decision_word(decision, is_plan(tool));
-    let rest = word.split_once(", ").map_or("", |(_, rest)| rest);
     let icon = match decision {
         PermissionDecision::Deny => IconName::Ban,
         PermissionDecision::Cancelled => IconName::X,
@@ -60,13 +60,18 @@ fn answered(
     } else {
         mono(detail, cx)
     };
-    let rest = if plan { word } else { rest };
     let body = h_flex()
         .gap(space::S2)
         .child(said.min_w_0().truncate().text_color(cx.theme().foreground))
-        .when(!rest.is_empty(), |line| {
-            line.child(div().flex_none().child(rest.to_lowercase()))
-        });
+        .child(
+            div()
+                .id(ids::decided(event.id))
+                .flex_none()
+                .role(Aria::Label)
+                .aria_label(word)
+                .child(word)
+                .test_support(),
+        );
     entry::answered(
         ids::permission_card(event.id),
         event.id,

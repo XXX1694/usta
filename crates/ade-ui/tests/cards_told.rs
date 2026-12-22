@@ -134,3 +134,21 @@ fn answered(decision: PermissionDecision, cx: &mut TestAppContext) -> String {
     assert!(word.size.width > px(20.));
     label(cx, ids::decided(id.unwrap()))
 }
+
+#[gpui_kit::test]
+fn a_card_allowed_once_says_so(cx: &mut TestAppContext) {
+    assert_eq!(answered(PermissionDecision::AllowOnce, cx), "Allowed");
+}
+
+#[gpui_kit::test]
+fn a_card_allowed_for_good_says_so(cx: &mut TestAppContext) {
+    assert_eq!(
+        answered(PermissionDecision::AllowAlways, cx),
+        "Always allowed"
+    );
+}
+
+#[gpui_kit::test]
+fn a_refused_card_says_so(cx: &mut TestAppContext) {
+    assert_eq!(answered(PermissionDecision::Deny, cx), "Denied");
+}

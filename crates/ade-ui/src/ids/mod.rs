@@ -382,3 +382,7 @@ pub fn import_description(source: &str) -> ElementId {
 fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
 }
+
+pub fn decided(card: EventId) -> ElementId {
+    scoped("decided", card.to_string())
+}
