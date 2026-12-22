@@ -58,6 +58,7 @@ fn converted(raw: &Value, known: &HashMap<&str, &Value>) -> Option<Node> {
         value,
         states: states(raw),
         bounds: None,
+        id: String::new(),
         children,
     })
 }

@@ -3,6 +3,7 @@ mod chrome;
 mod inbox;
 mod keys;
 mod live;
+mod settings;
 mod wire;
 
 use std::io::{Read, Write};
@@ -22,6 +23,7 @@ use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
+use crate::setting::{Before, Setting};
 use crate::tree::Node;
 use chrome::Chrome;
 use wire::Wire;
@@ -173,6 +175,23 @@ impl WebDevice {
             self.ask("Input.dispatchMouseEvent", event)?;
         }
         Ok(())
+    }
+
+    fn asks(
+        &mut self,
+        asked: Option<Vec<(&str, Value)>>,
+        name: &'static str,
+    ) -> Result<(), DeviceError> {
+        let asked = asked.ok_or(DeviceError::Unsupported(name))?;
+        for (method, params) in asked {
+            self.ask(method, params)?;
+        }
+        Ok(())
+    }
+
+    fn agent(&mut self) -> Result<String, DeviceError> {
+        let version = self.wire.call(None, "Browser.getVersion", json!({}))?;
+        Ok(version["userAgent"].as_str().unwrap_or_default().to_owned())
     }
 
     fn go_back(&mut self) -> Result<(), DeviceError> {
@@ -338,6 +357,17 @@ impl Device for WebDevice {
                 .filter(|(boxed, _)| boxed == reference)
                 .map(|(_, area)| *area),
         }
+    }
+
+    fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {
+        let agent = self.agent()?;
+        self.asks(settings::asked(setting, &agent), setting.name())?;
+        Ok(Before::new(setting.name(), agent, ""))
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        let asked = settings::asked_back(before.setting, &before.app);
+        self.asks(asked, before.setting)
     }
 
     fn problems(&mut self) -> Vec<String> {

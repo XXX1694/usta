@@ -10,6 +10,7 @@ mod keyboard;
 mod live;
 mod panel;
 mod probe;
+mod settings;
 mod shape;
 mod tidy;
 mod ui;

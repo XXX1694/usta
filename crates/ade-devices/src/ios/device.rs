@@ -15,6 +15,7 @@ use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::Area;
 use crate::program::Program;
+use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::tree::{Bounds, Node};
 
 #[cfg(target_os = "macos")]
@@ -25,12 +26,14 @@ use super::live;
 use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
 use super::ui::{parse_ui, read_page, tree_of};
-use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe};
+use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe, settings};
 #[cfg(target_os = "macos")]
 use crate::live::Live;
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const OFF: &str = "is not booted";
+const SAFARI_SPEAKS: &str =
+    "a page in Safari takes the simulator's own language, only an app can be started in another";
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 
@@ -46,6 +49,7 @@ pub struct IosDevice {
     udid: String,
     snapshot: Option<Node>,
     shoots_to_stdout: Option<bool>,
+    speaks: Option<String>,
 }
 
 impl fmt::Debug for IosDevice {
@@ -71,6 +75,7 @@ impl IosDevice {
             udid,
             snapshot: None,
             shoots_to_stdout: None,
+            speaks: None,
         }
     }
 
@@ -232,7 +237,18 @@ impl Device for IosDevice {
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         let target = target.trim();
         let verb = input::opening(target)?;
-        let Err(error) = self.simctl.text(&[verb, &self.udid, target], SLOW) else {
+        let opened = match self.speaks.as_deref().filter(|_| verb == input::LAUNCH) {
+            Some(language) => {
+                let words = input::launching_in(language);
+                let [again, languages, spoken, locale, place] = &words;
+                let asked = [
+                    verb, again, &self.udid, target, languages, spoken, locale, place,
+                ];
+                self.simctl.text(&asked, SLOW)
+            }
+            None => self.simctl.text(&[verb, &self.udid, target], SLOW),
+        };
+        let Err(error) = opened else {
             return Ok(());
         };
         if verb == input::LAUNCH && self.is_missing(target) {
@@ -319,6 +335,44 @@ impl Device for IosDevice {
 
     fn place_of(&self, target: &Target) -> Option<Area> {
         self.snapshot.as_ref()?.place_of(target)
+    }
+
+    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        match setting {
+            Setting::Language(language) => {
+                if input::opening(app)? != input::LAUNCH {
+                    return Err(DeviceError::Refused(SAFARI_SPEAKS.to_owned()));
+                }
+                let was = self.speaks.replace(language.clone()).unwrap_or_default();
+                Ok(Before::new(setting.name(), app, was))
+            }
+            Setting::Orientation(wanted) => match self.live() {
+                Some(live) => turn_to(&live, *wanted),
+                None => Err(DeviceError::Unsupported(setting.name())),
+            },
+            other => settings::set(&self.simctl, &self.udid, other),
+        }
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        match (before.setting, self.live()) {
+            ("language", _) => {
+                self.speaks = Some(before.was().to_owned()).filter(|was| !was.is_empty());
+                self.quit_app(&before.app)
+            }
+            ("orientation", Some(live)) => turn_back(&live, before),
+            _ => settings::put_back(&self.simctl, &self.udid, before),
+        }
+    }
+
+    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
+        if input::opening(app).is_ok_and(|verb| verb == input::LAUNCH) {
+            let ended = self.simctl.text(&["terminate", &self.udid, app], QUICK);
+            if let Err(error) = ended {
+                tracing::debug!(%error, "the app was not running");
+            }
+        }
+        Ok(())
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {

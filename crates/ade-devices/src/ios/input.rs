@@ -44,6 +44,20 @@ pub(super) fn opening(target: &str) -> Result<&'static str, DeviceError> {
     }
 }
 
+pub(super) fn launching_in(language: &str) -> [String; 5] {
+    let plain: String = language
+        .chars()
+        .filter(|letter| letter.is_ascii_alphanumeric() || *letter == '-')
+        .collect();
+    [
+        "--terminate-running-process".to_owned(),
+        "-AppleLanguages".to_owned(),
+        format!("({plain})"),
+        "-AppleLocale".to_owned(),
+        plain.replace('-', "_"),
+    ]
+}
+
 pub(super) fn keystroke(key: Key) -> Result<[&'static str; 2], DeviceError> {
     match key {
         Key::Enter => Ok(["key", "40"]),
