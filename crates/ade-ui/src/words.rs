@@ -67,12 +67,6 @@ impl Words for Button {
 
     fn opens(self, cx: &App) -> Self {
         let sign = inline_icon(IconName::ChevronDown).text_color(fill::idle(cx));
-        self.child(
-            div()
-                .flex_none()
-                .ml(-press::NEARER)
-                .mr(-press::NEARER)
-                .child(sign),
-        )
+        self.child(div().ml(-press::NEARER).mr(-press::NEARER).child(sign))
     }
 }
