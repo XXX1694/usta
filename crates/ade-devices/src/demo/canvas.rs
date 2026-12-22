@@ -7,7 +7,7 @@ use image::imageops;
 use image::{ImageFormat, RgbaImage};
 
 use super::Screen;
-use super::world::Scene;
+use super::world::{Look, Scene};
 use crate::error::DeviceError;
 use crate::live::{Memory, Picture, Turn};
 
@@ -28,19 +28,22 @@ const LINES: usize =
 const BEHIND: [u8; PIXEL] = [241, 244, 247, 255];
 const DARK: [u8; PIXEL] = [0, 0, 0, 255];
 const SPARE: usize = 6;
+const LOST: (Range<usize>, Range<usize>) = (795..1104, 426..564);
+const BESIDE_THE_LOST: usize = 12;
 
 pub(super) const LONGEST_WAY: f32 = LINES as f32;
 
 type Pixels = Arc<Vec<u8>>;
+type Name = (Screen, bool, Look);
 
 pub(super) fn list_on(turn: Turn) -> Range<usize> {
     if turn.is_sideways() { LYING_LIST } else { LIST }
 }
 
-fn kept(name: (Screen, bool), make: impl FnOnce() -> Vec<u8>) -> Pixels {
-    static KEPT: OnceLock<Mutex<HashMap<(Screen, bool), Pixels>>> = OnceLock::new();
+fn kept(name: Name, make: impl FnOnce() -> Vec<u8>) -> Pixels {
+    static KEPT: OnceLock<Mutex<HashMap<Name, Pixels>>> = OnceLock::new();
     let kept = KEPT.get_or_init(Mutex::default);
-    let known = |kept: &Mutex<HashMap<(Screen, bool), Pixels>>| {
+    let known = |kept: &Mutex<HashMap<Name, Pixels>>| {
         let kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
         kept.get(&name).cloned()
     };
@@ -52,12 +55,39 @@ fn kept(name: (Screen, bool), make: impl FnOnce() -> Vec<u8>) -> Pixels {
     Arc::clone(kept.entry(name).or_insert(made))
 }
 
-fn upright(screen: Screen) -> Pixels {
-    kept((screen, false), || {
+fn upright(screen: Screen, look: Look) -> Pixels {
+    kept((screen, false, look), || {
+        if look != Look::default() {
+            return changed(&upright(screen, Look::default()), screen, look);
+        }
         image::load_from_memory_with_format(screen.picture(), ImageFormat::Png)
             .map(|picture| picture.into_rgba8().into_raw())
             .unwrap_or_else(|_| DARK.repeat(WIDTH * HEIGHT))
     })
+}
+
+fn changed(usual: &[u8], screen: Screen, look: Look) -> Vec<u8> {
+    let mut pixels = usual.to_vec();
+    if look.short && screen == Screen::Trips {
+        let (across, down) = LOST;
+        for y in down {
+            let from = (y * WIDTH + across.start - BESIDE_THE_LOST) * PIXEL;
+            let behind = [pixels[from], pixels[from + 1], pixels[from + 2], u8::MAX];
+            let row = &mut pixels[(y * WIDTH + across.start) * PIXEL..];
+            for pixel in row.as_chunks_mut::<PIXEL>().0.iter_mut().take(across.len()) {
+                *pixel = behind;
+            }
+        }
+    }
+    if look.dark {
+        for [red, green, blue, _] in pixels.as_chunks_mut::<PIXEL>().0 {
+            let ends = (*red).max(*green).max(*blue).abs_diff(u8::MAX);
+            let least = (*red).min(*green).min(*blue);
+            let turned = |part: u8| part - least + ends;
+            (*red, *green, *blue) = (turned(*red), turned(*green), turned(*blue));
+        }
+    }
+    pixels
 }
 
 fn line(at: usize) -> usize {
@@ -69,9 +99,9 @@ fn line(at: usize) -> usize {
     }
 }
 
-fn lying(screen: Screen) -> Pixels {
-    kept((screen, true), || {
-        let source = upright(screen);
+fn lying(screen: Screen, look: Look) -> Pixels {
+    kept((screen, true, look), || {
+        let source = upright(screen, look);
         let is_a_list = screen == Screen::Trips;
         let long = if is_a_list {
             LYING_LIST.start + LINES
@@ -107,7 +137,7 @@ fn draw(scene: Scene, rows: &mut [u8]) {
 }
 
 fn draw_upright(scene: Scene, rows: &mut [u8]) {
-    let source = upright(scene.screen);
+    let source = upright(scene.screen, scene.look);
     let offset = scene.offset.round() as usize;
     let scrolled = scene.screen == Screen::Trips;
     for (y, row) in rows.chunks_mut(STRIDE).enumerate().take(HEIGHT) {
@@ -121,7 +151,7 @@ fn draw_upright(scene: Scene, rows: &mut [u8]) {
 }
 
 fn draw_lying(scene: Scene, rows: &mut [u8]) {
-    let source = lying(scene.screen);
+    let source = lying(scene.screen, scene.look);
     let is_a_list = scene.screen == Screen::Trips;
     let long = source.len() / PIXEL / WIDTH;
     let list = LYING_LIST.start * PIXEL;
@@ -210,7 +240,7 @@ mod tests {
     #[test]
     fn a_scrolled_list_moves_under_a_head_that_stays() {
         let still = drawn(Scene::of(Screen::Trips));
-        let source = upright(Screen::Trips);
+        let source = upright(Screen::Trips, Look::default());
         assert_eq!(&still[..ROW], &source[..ROW]);
         let moved = drawn(Scene {
             offset: 100.0,
@@ -227,6 +257,21 @@ mod tests {
             offset: end,
             ..Scene::of(Screen::Trips)
         });
+    }
+
+    #[test]
+    fn a_dark_screen_turns_light_into_dark_and_a_short_one_lacks_a_button() {
+        let look = |dark, short| {
+            drawn(Scene {
+                look: Look { dark, short },
+                ..Scene::of(Screen::Trips)
+            })
+        };
+        let (usual, dark, short) = (look(false, false), look(true, false), look(false, true));
+        assert!(pixel(&usual, 20, 300)[0] > 230 && pixel(&dark, 20, 300)[0] < 30);
+        assert_eq!(pixel(&usual, 830, 500), [255, 255, 255, 255]);
+        assert_eq!(pixel(&short, 830, 500), pixel(&short, 760, 500));
+        assert_eq!(pixel(&short, 300, 1200), pixel(&usual, 300, 1200));
     }
 
     #[test]

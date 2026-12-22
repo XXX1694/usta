@@ -7,9 +7,16 @@ const SLOWING: f32 = 0.95;
 const REST: f32 = 0.6;
 const FRESH: f32 = 0.6;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) struct Look {
+    pub dark: bool,
+    pub short: bool,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Scene {
     pub screen: Screen,
+    pub look: Look,
     pub offset: f32,
     pub turn: Turn,
     pub locked: bool,
@@ -55,9 +62,10 @@ pub(super) struct World {
 
 impl World {
     pub(super) fn go(&mut self, screen: Screen) {
-        let turn = self.scene.turn;
+        let Scene { turn, look, .. } = self.scene;
         self.scene = Scene {
             turn,
+            look,
             ..Scene::of(screen)
         };
         self.finger = None;

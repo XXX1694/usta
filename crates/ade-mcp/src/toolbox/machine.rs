@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use ade_board::{Limit, Patience};
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::ios::Simctl;
 use ade_devices::live::{Area, Live};
@@ -25,6 +26,16 @@ pub trait Machine: Send + Sync + 'static {
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError>;
 
     fn abandon(&self) {}
+
+    fn rules(&self) -> Option<Rules> {
+        None
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Rules {
+    pub limit: Limit,
+    pub patience: Patience,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -97,7 +108,8 @@ fn emulators() -> Result<Vec<Listed>, DeviceError> {
         .into_iter()
         .map(|running| {
             let about = format!("a running emulator, {}", running.state);
-            let listed = Listed::ready(format!("{ANDROID}:{}", running.serial), about);
+            let id = format!("{ANDROID}:{}", running.serial);
+            let listed = Listed::ready(id, about).already_on();
             match sdk.avd_behind(&running.serial) {
                 Some(avd) => listed.named(spoken(&avd)),
                 None => listed,
@@ -131,7 +143,13 @@ fn simulators() -> Result<Vec<Listed>, DeviceError> {
         .map(|simulator| {
             let state = if simulator.booted { ", booted" } else { "" };
             let about = format!("{}, {}{state}", simulator.name, simulator.runtime);
-            Listed::ready(format!("{IOS}:{}", simulator.udid), about).named(simulator.name)
+            let listed = Listed::ready(format!("{IOS}:{}", simulator.udid), about);
+            let listed = listed.named(simulator.name);
+            if simulator.booted {
+                listed.already_on()
+            } else {
+                listed
+            }
         })
         .collect();
     if listed.is_empty() {

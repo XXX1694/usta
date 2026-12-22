@@ -1,23 +1,27 @@
 mod canvas;
+mod kind;
 mod phone;
 mod world;
 
 use std::sync::Arc;
 
+pub use kind::DemoKind;
 pub use phone::Beats;
 
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live};
+use crate::setting::{Before, Orientation, Setting, TextSize, Theme};
 use crate::tree::{Bounds, Node};
 use phone::Phone;
 use world::Scene;
 
 pub const DEMO_PHONE: &str = "ios:harbor-phone";
-const LABEL: &str = "Harbor phone";
 const PASSWORD: &str = "Password";
+const SETTLE_UP: &str = "Settle up";
 const POINTS: (i32, i32) = (402, 874);
+const SIDEWAYS: &str = "sideways";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 enum Screen {
@@ -78,7 +82,7 @@ impl Screen {
             Screen::Trips => &[
                 Element("heading", "Trips", [20, 70, 80, 32]),
                 Element("button", "Search", [342, 62, 40, 40]),
-                Element("button", "Settle up", [269, 146, 95, 38]),
+                Element("button", SETTLE_UP, [269, 146, 95, 38]),
                 Element("cell", "Lisbon in October", [20, 284, 362, 191]),
                 Element("cell", "Almaty mountains", [20, 489, 362, 191]),
                 Element("button", "New expense", [176, 791, 50, 50]),
@@ -130,6 +134,7 @@ impl Element {
 }
 
 pub struct DemoPhone {
+    kind: DemoKind,
     phone: Arc<Phone>,
     live: Live,
     beats: Beats,
@@ -137,8 +142,13 @@ pub struct DemoPhone {
 
 impl DemoPhone {
     pub fn keeping_time_with(beats: &Beats) -> Self {
-        let (phone, live) = phone::switched_on(beats);
+        Self::of(DemoKind::HARBOR, beats)
+    }
+
+    pub fn of(kind: DemoKind, beats: &Beats) -> Self {
+        let (phone, live) = phone::switched_on(beats, kind.model);
         Self {
+            kind,
             phone,
             live,
             beats: beats.clone(),
@@ -166,8 +176,10 @@ impl DemoPhone {
     }
 
     fn page(&self) -> Node {
+        let lost = |element: &Element| self.phone.scene().look.short && element.1 == SETTLE_UP;
         let children = (1..)
             .zip(self.screen().elements())
+            .filter(|(_, element)| !lost(element))
             .map(|(number, element)| Node {
                 reference: format!("e{number}"),
                 name: element.1.to_owned(),
@@ -197,11 +209,11 @@ impl Default for DemoPhone {
 
 impl Device for DemoPhone {
     fn platform(&self) -> &'static str {
-        "ios"
+        self.kind.platform
     }
 
     fn label(&self) -> String {
-        LABEL.to_owned()
+        self.kind.label.to_owned()
     }
 
     fn open(&mut self, _: &str) -> Result<(), DeviceError> {
@@ -210,6 +222,7 @@ impl Device for DemoPhone {
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
+        self.beats.look();
         Ok(self.page())
     }
 
@@ -275,6 +288,41 @@ impl Device for DemoPhone {
 
     fn place_of(&self, target: &Target) -> Option<Area> {
         self.page().place_of(target)
+    }
+
+    fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {
+        let was = self.phone.scene();
+        match setting {
+            Setting::Theme(theme) => {
+                self.phone
+                    .look_like(|look| look.dark = *theme == Theme::Dark);
+            }
+            Setting::TextSize(size) => {
+                let short = self.kind.loses_a_button_to_large_text
+                    && matches!(size, TextSize::Large | TextSize::Huge);
+                self.phone.look_like(|look| look.short = short);
+            }
+            Setting::Orientation(wanted) => {
+                if was.is_turned() != (*wanted == Orientation::Landscape) {
+                    self.phone.turn();
+                }
+            }
+            Setting::Language(_) => {}
+        }
+        let sideways = if was.is_turned() { SIDEWAYS } else { "" };
+        Ok(Before::new(setting.name(), "", sideways))
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        match before.setting {
+            "theme" => self.phone.look_like(|look| look.dark = false),
+            "text size" => self.phone.look_like(|look| look.short = false),
+            "orientation" if self.phone.scene().is_turned() != (before.was() == SIDEWAYS) => {
+                self.phone.turn();
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {

@@ -11,7 +11,7 @@ mod setting;
 mod tree;
 pub mod web;
 
-pub use demo::{Beats, DEMO_PHONE, DemoPhone};
+pub use demo::{Beats, DEMO_PHONE, DemoKind, DemoPhone};
 pub use device::{Device, Key, Target};
 pub use error::DeviceError;
 pub use frame::{Frame, FrameFormat};

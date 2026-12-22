@@ -28,7 +28,7 @@ use tokio::sync::{broadcast, watch};
 pub use acts::{Act, Deed, News};
 pub use board::{BoardView, SCENARIO};
 pub use demo::DemoMachine;
-pub use machine::{Listed, Machine, ThisMac};
+pub use machine::{Listed, Machine, Rules, ThisMac};
 
 use crate::reply::Reply;
 use bench::Bench;

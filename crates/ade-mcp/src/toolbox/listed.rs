@@ -4,6 +4,7 @@ pub struct Listed {
     pub name: String,
     pub about: String,
     pub ready: bool,
+    pub is_on: bool,
 }
 
 impl Listed {
@@ -14,7 +15,14 @@ impl Listed {
             id,
             about: about.into(),
             ready: true,
+            is_on: false,
         }
+    }
+
+    #[must_use]
+    pub fn already_on(mut self) -> Self {
+        self.is_on = true;
+        self
     }
 
     #[must_use]

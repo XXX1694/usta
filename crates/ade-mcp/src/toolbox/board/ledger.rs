@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ade_devices::{Before, Device, DeviceError};
 use serde::{Deserialize, Serialize};
 
-use crate::toolbox::machine::{Listed, Machine, WEB};
+use crate::toolbox::machine::{Listed, Machine, Rules, WEB};
 
 const FILE: &str = "owed.json";
 const FRESH: &str = "owed.json.new";
@@ -168,5 +168,9 @@ impl Machine for Honest {
 
     fn abandon(&self) {
         self.machine.abandon();
+    }
+
+    fn rules(&self) -> Option<Rules> {
+        self.machine.rules()
     }
 }
