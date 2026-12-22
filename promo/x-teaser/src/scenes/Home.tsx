@@ -2,6 +2,7 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { viewAt, type Shot } from "../camera";
 import { glide, plunge } from "../look";
 import { AppWindow } from "../parts/AppWindow";
+import { Slab } from "../parts/Slab";
 import { Space } from "../parts/Space";
 import { Words } from "../parts/Words";
 import { beat, CUTS } from "../time";
@@ -15,10 +16,10 @@ const even = (share: number) => share;
 const hold = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 const SHOTS: Shot[] = [
-  { at: 0, x: 892, y: 104, zoom: 2.72, left: 960, top: 540 },
-  { at: LEAVES, x: 892, y: 104, zoom: 2.64, left: 960, top: 540, ease: even },
-  { at: WIDE, x: 720, y: 450, zoom: 1.12, left: 960, top: 690, ease: glide },
-  { at: DIVES, x: 720, y: 450, zoom: 1.15, left: 960, top: 690, ease: even },
+  { at: 0, x: 892, y: 104, zoom: 2.4, left: 960, top: 540 },
+  { at: LEAVES, x: 892, y: 104, zoom: 2.34, left: 960, top: 540, ease: even },
+  { at: WIDE, x: 720, y: 450, zoom: 0.875, left: 960, top: 604, ease: glide },
+  { at: DIVES, x: 720, y: 450, zoom: 0.895, left: 960, top: 600, ease: even },
   { at: LONG, x: 1231, y: 490, zoom: 8, left: 960, top: 540, ease: plunge },
 ];
 
@@ -32,8 +33,8 @@ export const Home = () => {
   return (
     <>
       <div style={{ position: "absolute", inset: 0, opacity: enter * near }}>
-        <Space x={view.left} y={view.top} pitch={26 * lean} yaw={-13 * lean} roll={4 * lean} reach={2100}>
-          <AppWindow film="e-home" view={view} from={20} framed={wide} />
+        <Space x={view.left} y={view.top} pitch={22 * lean} yaw={-14 * lean} roll={3.4 * lean} reach={2100}>
+          <AppWindow film="e-home" view={view} from={20} framed={wide} behind={<Slab strength={wide} />} />
         </Space>
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, top: 70, textAlign: "center" }}>

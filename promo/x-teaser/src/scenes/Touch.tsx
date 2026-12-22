@@ -3,13 +3,14 @@ import { project, viewAt, type Shot } from "../camera";
 import { smooth } from "../logo/state";
 import { color, glide, settle } from "../look";
 import { AppWindow } from "../parts/AppWindow";
+import { Face, glassOf, Thickness, type Device } from "../parts/Device";
 import { COVERS, Dot } from "../parts/Dot";
 import { Space } from "../parts/Space";
 import { Words } from "../parts/Words";
 import { beat, CUTS } from "../time";
 
-const PANEL = { x: 972, y: 104, width: 456, height: 554, round: 0 };
-const PHONE = { x: 1076, y: 113, width: 248, height: 511, round: 55 };
+const BAR = { x: 972, y: 629, width: 456, height: 30, round: 0 };
+const PHONE: Device = { kind: "iphone", x: 1077.5, y: 114, width: 244.5, height: 508.5 };
 const FROM = 50;
 const PRESS = 108 - FROM;
 const RELEASE = 144 - FROM;
@@ -35,10 +36,13 @@ export const Touch = () => {
   const ring = interpolate(frame, [PRESS, PRESS + 26], [0, 1], { easing: settle, ...hold });
   const hand = project(view, 1356 - 126 * reach - 4 * drag, 640 - 140 * reach - 190 * drag);
   const orbit = frame / LONG;
+  const held = interpolate(frame, [PRESS, PRESS + 8], [0, 1], hold);
   return (
     <>
       <Space yaw={20 - 26 * orbit} pitch={7 - 5 * orbit} depth={-26 * press}>
-        <AppWindow film="c-take" view={view} from={FROM} clip={PANEL} body={PHONE} />
+        <AppWindow film="c-take" view={view} from={FROM} clips={[glassOf(PHONE), BAR]} behind={<Thickness device={PHONE} zoom={view.zoom} />}>
+          <Face device={PHONE} held={held} glare={0.25 + 0.6 * orbit} />
+        </AppWindow>
         {frame >= PRESS && <Dot left={hand.left} top={hand.top} radius={FINGER + 70 * ring} strength={0.4 * (1 - ring)} />}
         <div style={{ position: "absolute", inset: 0, transform: "translateZ(24px)" }}>
           <Dot left={hand.left} top={hand.top} radius={FINGER * (1 - 0.2 * press) * (1 + 0.5 * lift) + COVERS * shrink ** 1.5} strength={(shrink > 0 ? 1 : 0.94) * (1 - lift)} />

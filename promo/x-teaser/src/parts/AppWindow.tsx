@@ -1,15 +1,13 @@
 import { Video } from "@remotion/media";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { staticFile } from "remotion";
 import type { View } from "../camera";
-import { color } from "../look";
+import { FINE, Stage } from "./Stage";
 
 export type Pane = { x: number; y: number; width: number; height: number; round: number };
 
 export const WHOLE: Pane = { x: 0, y: 0, width: 1440, height: 900, round: 12 };
 const LIGHTS = ["#ff5f57", "#febc2e", "#28c840"];
-const LAYERS = 9;
-const THICK = 4.5;
 
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
@@ -21,65 +19,57 @@ export const unfold = (from: Pane, to: Pane, share: number): Pane => ({
   round: mix(from.round, to.round, share),
 });
 
-const cut = ({ x, y, width, height, round }: Pane) => `inset(${y}px ${WHOLE.width - x - width}px ${WHOLE.height - y - height}px ${x}px round ${round}px)`;
-
 type Props = {
   film: string;
   view: View;
   from?: number;
   rate?: number;
   framed?: number;
-  clip?: Pane;
-  body?: Pane;
-  solid?: number;
+  clips?: Pane[];
+  behind?: ReactNode;
   children?: ReactNode;
 };
 
-const FINE = 2;
-
-const at = ({ x, y, width, height, round }: Pane, inset = 0) => ({
-  position: "absolute" as const,
-  left: (x + inset) * FINE,
-  top: (y + inset) * FINE,
-  width: (width - inset * 2) * FINE,
-  height: (height - inset * 2) * FINE,
-  borderRadius: round * FINE,
-});
-
-export const AppWindow = ({ film, view, from = 0, rate = 1, framed = 0, clip = WHOLE, body, solid = 1, children }: Props) => (
-  <div
-    style={{
-      position: "absolute",
-      left: 0,
-      top: 0,
-      width: WHOLE.width * FINE,
-      height: WHOLE.height * FINE,
-      transformOrigin: "0 0",
-      transformStyle: "preserve-3d",
-      transform: `translate(${view.left - view.x * view.zoom}px, ${view.top - view.y * view.zoom}px) scale(${view.zoom / FINE})`,
-    }}
-  >
-    {body &&
-      solid > 0 &&
-      Array.from({ length: LAYERS }, (_, layer) => (
-        <div
-          key={layer}
-          style={{
-            ...at(body, 1.5),
-            background: "#0c0c0d",
-            boxShadow: `inset 0 0 0 ${FINE}px ${layer === LAYERS - 1 ? "#5a5a60" : "#2a2a2d"}`,
-            transform: `translateZ(${-(LAYERS - layer) * THICK}px)`,
-            opacity: solid,
-          }}
-        />
-      ))}
-    <div style={{ position: "absolute", left: 0, top: 0, width: WHOLE.width, height: WHOLE.height, zoom: FINE, clipPath: cut(clip) }}>
-      <Video src={staticFile(`film/${film}.mp4`)} trimBefore={from} playbackRate={rate} muted style={{ width: WHOLE.width, height: WHOLE.height, display: "block" }} />
-      {LIGHTS.map((light, index) => (
-        <div key={light} style={{ position: "absolute", left: 19 + index * 20, top: 20, width: 12, height: 12, borderRadius: 6, background: light, opacity: framed }} />
-      ))}
+export const AppWindow = ({ film, view, from = 0, rate = 1, framed = 0, clips = [WHOLE], behind, children }: Props) => {
+  const id = `cut-${useId().replace(/[^a-z0-9]/gi, "")}`;
+  const edge = clips[0];
+  return (
+    <Stage view={view}>
+      {behind}
+      <svg width={0} height={0} style={{ position: "absolute" }}>
+        <clipPath id={id} clipPathUnits="objectBoundingBox">
+          {clips.map(({ x, y, width, height, round }, index) => (
+            <rect
+              key={index}
+              x={x / WHOLE.width}
+              y={y / WHOLE.height}
+              width={width / WHOLE.width}
+              height={height / WHOLE.height}
+              rx={round / WHOLE.width}
+              ry={round / WHOLE.height}
+            />
+          ))}
+        </clipPath>
+      </svg>
+      <div style={{ position: "absolute", left: 0, top: 0, width: WHOLE.width, height: WHOLE.height, zoom: FINE, clipPath: `url(#${id})`, transform: "translateZ(0.2px)" }}>
+        <Video src={staticFile(`film/${film}.mp4`)} trimBefore={from} playbackRate={rate} muted style={{ width: WHOLE.width, height: WHOLE.height, display: "block" }} />
+        {LIGHTS.map((light, index) => (
+          <div key={light} style={{ position: "absolute", left: 19 + index * 20, top: 20, width: 12, height: 12, borderRadius: 6, background: light, opacity: framed }} />
+        ))}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: edge.x * FINE,
+          top: edge.y * FINE,
+          width: edge.width * FINE,
+          height: edge.height * FINE,
+          borderRadius: edge.round * FINE,
+          boxShadow: `inset 0 0 0 ${1.4 * FINE}px #55565c`,
+          opacity: framed,
+        }}
+      />
       {children}
-    </div>
-    <div style={{ ...at(clip), boxShadow: `inset 0 0 0 ${FINE}px #343436`, opacity: framed }} />
-  </div>
-);
+    </Stage>
+  );
+};

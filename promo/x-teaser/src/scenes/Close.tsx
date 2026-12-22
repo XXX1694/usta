@@ -1,5 +1,6 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { color, HANDLE, sans } from "../look";
+import { MIDDLE, PUPIL } from "../logo/shape";
 import { COVERS, Dot } from "../parts/Dot";
 import { ProudEagle } from "../parts/Eagle";
 import { Ornament } from "../parts/Ornament";
@@ -7,9 +8,12 @@ import { Words } from "../parts/Words";
 import { beat, CUTS, FPS, HEIGHT, WIDTH } from "../time";
 
 const LONG = beat(CUTS.end - CUTS.close);
-export const FALLS = 26;
+const FALLS = 26;
 const EAGLE = { left: 960, top: 272, side: 236 };
-const EYE = { left: EAGLE.left + EAGLE.side * 0.068, top: EAGLE.top - EAGLE.side * 0.182 };
+const EYE = {
+  left: EAGLE.left + (EAGLE.side * (PUPIL.x - MIDDLE.x)) / MIDDLE.side,
+  top: EAGLE.top + (EAGLE.side * (PUPIL.y - MIDDLE.y)) / MIDDLE.side,
+};
 
 const hold = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -30,7 +34,7 @@ export const Close = () => {
         <Words text={HANDLE} at={FALLS + 40} size={100} tint={color.agent} style={{ marginTop: 16 }} />
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, top: 866, textAlign: "center", fontFamily: sans }}>
-        <Words text="Usta, the first Kazakh agentic IDE. Coming to macOS." at={FALLS + 84} size={44} weight={450} tint={color.quiet} step={2} />
+        <Words text="The first Kazakh agentic IDE. New beta coming soon." at={FALLS + 84} size={44} weight={450} tint={color.quiet} step={2} />
       </div>
     </div>
   );

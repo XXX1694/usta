@@ -1,5 +1,5 @@
 import { color } from "../look";
-import { EYE, HEAD, mix } from "./shape";
+import { EYE, HEAD, mix, PUPIL } from "./shape";
 import { good, smooth } from "./state";
 
 const SPARK = "#eafff3";
@@ -19,9 +19,9 @@ export const LitEye = ({ glow, breath, flash, near, id }: { glow: number; breath
         <stop offset="1" stopColor={good} stopOpacity={0} />
       </linearGradient>
     </defs>
-    <circle cx={299} cy={184} r={(118 + breath * 26 + flash * 120) * near} fill={`url(#${id}-halo)`} opacity={glow * (0.78 + 0.22 * breath)} />
-    <rect x={299 - 430 * flash} y={184 - 7 * flash} width={860 * flash} height={14 * flash} rx={7} fill={`url(#${id}-ray)`} opacity={glow} />
-    <g transform={`translate(299 172) scale(${near}) translate(-299 -172)`}>
+    <circle cx={PUPIL.x} cy={PUPIL.y} r={(118 + breath * 26 + flash * 120) * near} fill={`url(#${id}-halo)`} opacity={glow * (0.78 + 0.22 * breath)} />
+    <rect x={PUPIL.x - 430 * flash} y={PUPIL.y - 7 * flash} width={860 * flash} height={14 * flash} rx={7} fill={`url(#${id}-ray)`} opacity={glow} />
+    <g transform={`translate(${PUPIL.x} ${PUPIL.y}) scale(${near}) translate(${-PUPIL.x} ${-PUPIL.y})`}>
       <path d={EYE} fill={color.ground} />
       <path d={EYE} fill={SPARK} opacity={glow} />
     </g>

@@ -2,19 +2,28 @@ import { beat, CUTS } from "./time";
 
 export type Sound = { at: number; file: string; level: number; length: number };
 
+const SOFT_PEAK = 44;
+const DEEP_PEAK = 62;
+
+const soft = (peak: number, level: number): Sound => ({ at: peak - SOFT_PEAK, file: "sweep-soft.wav", level, length: 200 });
+const deep = (peak: number, level: number): Sound => ({ at: peak - DEEP_PEAK, file: "sweep-deep.wav", level, length: 190 });
+
+export const FAR = beat(CUTS.brand) + 22;
+export const NEAR = beat(CUTS.close) + 26;
+
 export const SOUNDS: Sound[] = [
-  { at: beat(CUTS.phone + 6.4), file: "air-woosh-deep", level: 0.35, length: 120 },
-  { at: beat(CUTS.phone + 10.9), file: "whoosh-fast", level: 0.42, length: 60 },
-  { at: beat(CUTS.brand) + 22, file: "cry", level: 0.2, length: 320 },
-  { at: beat(CUTS.touch) - 26, file: "air-woosh-quick", level: 0.42, length: 70 },
-  { at: beat(CUTS.touch) + 58, file: "switch-tap", level: 0.55, length: 40 },
-  { at: beat(CUTS.board) + 12, file: "air-woosh-deep", level: 0.34, length: 120 },
-  { at: beat(CUTS.report) - 24, file: "whoosh-fast", level: 0.42, length: 60 },
-  { at: beat(CUTS.report) + 8, file: "switch-click-quick", level: 0.5, length: 40 },
-  { at: beat(CUTS.report + 2.6), file: "bass-hit-short", level: 0.35, length: 90 },
-  { at: beat(CUTS.home + 1.5), file: "air-woosh-deep", level: 0.3, length: 120 },
-  { at: beat(CUTS.states) - 24, file: "whoosh-fast", level: 0.4, length: 60 },
-  { at: beat(CUTS.facts + 7) - 13, file: "air-woosh-quick", level: 0.34, length: 60 },
-  { at: beat(CUTS.close) - 4, file: "air-woosh-quick", level: 0.4, length: 70 },
-  { at: beat(CUTS.close) + 26, file: "cry", level: 0.5, length: 320 },
+  soft(beat(CUTS.phone + 7.6), 0.42),
+  deep(beat(CUTS.brand) - 4, 0.24),
+  { at: FAR, file: "cry-far.wav", level: 0.24, length: 250 },
+  soft(beat(CUTS.touch), 0.5),
+  { at: beat(CUTS.touch) + 58, file: "switch-tap.mp3", level: 0.3, length: 40 },
+  soft(beat(CUTS.board) + 40, 0.42),
+  deep(beat(CUTS.report) - 2, 0.2),
+  { at: beat(CUTS.report) + 10, file: "switch-click-quick.mp3", level: 0.32, length: 40 },
+  soft(beat(CUTS.home + 2.6), 0.36),
+  deep(beat(CUTS.states) - 2, 0.2),
+  deep(beat(CUTS.facts) - 2, 0.2),
+  soft(beat(CUTS.facts + 7), 0.4),
+  soft(beat(CUTS.close) + 12, 0.42),
+  { at: NEAR, file: "cry-near.wav", level: 0.36, length: 310 },
 ];

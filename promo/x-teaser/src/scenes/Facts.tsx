@@ -21,11 +21,11 @@ const Fact = ({ text, note, proof, bright = false }: FactProps) => {
       <div style={{ position: "absolute", inset: 0, transform: `scale(${1 + frame * 0.0005})` }}>
         {proof && (
           <Space x={960} y={720} pitch={34 - 26 * enter} depth={-260 * (1 - enter)}>
-            <AppWindow film="a-pair" from={330} clip={proof} view={{ x: proof.x + proof.width / 2, y: proof.y + proof.height / 2, zoom: 2.1, left: WIDTH / 2, top: 740 }} />
+            <AppWindow film="a-pair" from={330} clips={[proof]} view={{ x: proof.x + proof.width / 2, y: proof.y + proof.height / 2, zoom: 2.1, left: WIDTH / 2, top: 740 }} />
           </Space>
         )}
         <div style={{ position: "absolute", left: 0, right: 0, top: proof ? 296 : note ? 410 : 420, textAlign: "center", whiteSpace: "nowrap" }}>
-          <Words text={text} at={-5} size={164} weight={680} step={2} tint={bright ? color.ground : color.text} />
+          <Words text={text} at={-5} size={156} weight={680} step={2} tint={bright ? color.ground : color.text} />
         </div>
         {note && (
           <div style={{ position: "absolute", left: 0, right: 0, top: 626, textAlign: "center" }}>
