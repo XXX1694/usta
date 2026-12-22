@@ -51,7 +51,7 @@ fn answered(
                 IconName::ShieldCheck
             },
             tint: None,
-            label: label.signed(event.subagent()),
+            label,
             extra: None,
             toggle: None,
         },

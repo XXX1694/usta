@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, EventId, SessionId, Stage, Subagent, Timeline, TimelineItem, ToolStatus,
-    TraceEvent, TraceKind, TracePayload,
+    AgentStatus, EventId, PermissionDecision, SessionId, Stage, Subagent, Timeline, TimelineItem,
+    ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::component::v_flex;
@@ -67,6 +67,18 @@ impl Script {
         self.tell(Some(by), after, TraceKind::Command, said);
     }
 
+    fn asks(&mut self, by: EventId, after: i64, decision: Option<PermissionDecision>) {
+        let payload = TracePayload::Permission {
+            request_id: "gallery".to_owned(),
+            tool: "Bash".to_owned(),
+            detail: "rm -r build".to_owned(),
+            asked: None,
+            decision,
+        };
+        let said = Said("Bash".to_owned(), payload);
+        self.tell(Some(by), after, TraceKind::Permission, said);
+    }
+
     fn reports(&mut self, by: EventId, after: i64, summary: &str, text: &str) {
         let payload = TracePayload::Text {
             text: text.to_owned(),
@@ -90,17 +102,10 @@ fn crew() -> Vec<Arc<Subagent>> {
     script.ran(done, 9, "python -m pytest -q");
     script.reports(done, 64, "Subagent reported back", REPORT);
     let working = script.launch("Create the geometry module and its tests");
+    script.asks(working, 15, Some(PermissionDecision::Deny));
     script.ran(working, 18, "uvx pytest -q test_geometry.py");
     let waiting = script.launch("Clean the build folder");
-    let ask = TracePayload::Permission {
-        request_id: "gallery".to_owned(),
-        tool: "Bash".to_owned(),
-        detail: "rm -r build".to_owned(),
-        asked: None,
-        decision: None,
-    };
-    let ask = Said("Bash".to_owned(), ask);
-    script.tell(Some(waiting), 20, TraceKind::Permission, ask);
+    script.asks(waiting, 20, None);
     let failed = script.launch("Read the design file");
     let why = "The file is private: ask its owner for access.";
     script.reports(failed, 12, "Agent \"Read the design file\" failed", why);
@@ -167,7 +172,7 @@ pub fn subagents(cx: &App) -> AnyElement {
     v_flex()
         .gap(space::S6)
         .child(labelled(
-            "done, working, waits for you, failed, ended without a report",
+            "done, working after a denial, waits for you, failed, ended without a report",
             stack("subagent", &members, Room::Roomy, cx).w(width::CARD_SAMPLE),
             cx,
         ))

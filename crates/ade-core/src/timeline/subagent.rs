@@ -8,7 +8,9 @@ use super::label::event_label;
 use super::row::{RowKind, RowLabel};
 use super::rows::Rows;
 use crate::ids::EventId;
-use crate::trace::{SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::trace::{
+    PermissionDecision, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload,
+};
 
 const ROWS_KEPT: usize = 40;
 const DEFAULT_KIND: &str = "general-purpose";
@@ -39,6 +41,7 @@ pub struct Subagent {
     rows: Rows,
     steps: usize,
     asks: Vec<EventId>,
+    denied: Vec<EventId>,
     started_at: DateTime<Utc>,
     heard_at: DateTime<Utc>,
     ending: Option<Ending>,
@@ -54,6 +57,16 @@ fn is_message(event: &TraceEvent) -> bool {
 
 fn is_report(event: &TraceEvent) -> bool {
     event.kind == TraceKind::Subagent && !is_launch(event) && !is_message(event)
+}
+
+fn was_denied(event: &TraceEvent) -> bool {
+    matches!(
+        event.payload,
+        TracePayload::Permission {
+            decision: Some(PermissionDecision::Deny),
+            ..
+        }
+    )
 }
 
 impl Subagent {
@@ -79,6 +92,7 @@ impl Subagent {
             rows: Rows::default(),
             steps: 0,
             asks: Vec::new(),
+            denied: Vec::new(),
             started_at,
             heard_at: started_at,
             ending: None,
@@ -100,6 +114,10 @@ impl Subagent {
 
     pub fn steps(&self) -> usize {
         self.steps
+    }
+
+    pub fn denied(&self) -> usize {
+        self.denied.len()
     }
 
     pub fn items(&self) -> &[TimelineItem] {
@@ -214,6 +232,9 @@ impl Subagent {
             }
             self.steps += usize::from(RowKind::of(&event).is_some());
         }
+        if was_denied(&event) && !self.denied.contains(&event.id) {
+            self.denied.push(event.id);
+        }
         if event.kind == TraceKind::Error {
             self.ending = Some(Ending {
                 state: SubagentState::Failed,
@@ -226,6 +247,7 @@ impl Subagent {
 
     pub(super) fn asked(&mut self, event: &TraceEvent) {
         self.asks.retain(|asked| *asked != event.id);
+        self.heard_at = self.heard_at.max(event.started_at);
         if event.awaits_user() {
             self.asks.push(event.id);
         }

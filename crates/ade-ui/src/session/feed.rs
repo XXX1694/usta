@@ -61,6 +61,16 @@ impl SessionView {
         }
     }
 
+    fn take_out(&mut self, from: usize, trimmed_before: u64, cx: &App) {
+        let Some(row) = self.row_now(from, trimmed_before) else {
+            return;
+        };
+        if self.list.item_count() > self.timeline_extent(cx).0 {
+            self.list.splice(row..row + 1, 0);
+        }
+        self.remeasure(row.saturating_sub(1), usize::MAX);
+    }
+
     pub(super) fn row_now(&self, at: usize, trimmed_before: u64) -> Option<usize> {
         let absolute = trimmed_before.checked_add(u64::try_from(at).ok()?)?;
         let row = usize::try_from(absolute.checked_sub(self.trimmed)?).ok()?;
@@ -77,6 +87,9 @@ impl SessionView {
                 change,
                 trimmed_before,
             } if Some(session) == self.shown => {
+                if let TimelineChange::Moved { from, .. } = change {
+                    self.take_out(from, trimmed_before, cx);
+                }
                 self.sync_list(cx);
                 if let Some(row) = self.row_now(change.at(), trimmed_before) {
                     self.remeasure(row.saturating_sub(1), row + 2);

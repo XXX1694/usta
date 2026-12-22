@@ -148,6 +148,19 @@ fn second_line(glance: &Glance<'_>, cx: &App) -> Div {
     }
 }
 
+fn denied(subagent: &Subagent) -> Option<impl IntoElement + use<>> {
+    (subagent.denied() > 0).then(|| {
+        div()
+            .id(ids::subagent_denied(subagent.key()))
+            .flex_none()
+            .child(SharedString::from(format!(
+                "{} denied · ",
+                subagent.denied()
+            )))
+            .test_support()
+    })
+}
+
 fn lane(width: Pixels, text: String) -> Div {
     div()
         .flex_none()
@@ -212,11 +225,14 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                         .overflow_hidden()
                         .opacity(left)
                         .type_meta()
-                        .text_color(match glance.state {
-                            SubagentState::Waiting => fill::waiting(cx),
-                            _ => theme.muted_foreground,
-                        })
-                        .child(second_line(glance, cx)),
+                        .text_color(theme.muted_foreground)
+                        .children(denied(subagent))
+                        .child(
+                            second_line(glance, cx)
+                                .when(glance.state == SubagentState::Waiting, |line| {
+                                    line.text_color(fill::waiting(cx))
+                                }),
+                        ),
                 ),
         )
         .child(
