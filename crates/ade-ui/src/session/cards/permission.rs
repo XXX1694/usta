@@ -113,7 +113,6 @@ pub(in super::super) fn permission(
     });
     let answers = actions(id, tool, sent, cx)
         .into_iter()
-        .filter(|_| !moved)
         .map(|(decision, button)| {
             let request_id = request_id.clone();
             button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
