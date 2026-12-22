@@ -8,10 +8,19 @@
 - The license: MIT or Apache-2.0, at your option.
 - The design system: `docs/DESIGN.md` (colour roles, type, spacing, radius, depth, motion, icons, components and words) and `ade-ui --gallery`, a window that shows every token and component and touches no data.
 - A project shows the colour logo of its stack (Flutter, Swift, Next.js, Go and 26 more) in the sidebar, on Home and in the project header, and its silhouette in the command palette.
-- A new Claude Code session starts on the latest Opus with High effort and works as an orchestrator: it plans, delegates and checks, and its subagents write the code. Model, Effort and Orchestrator are in the New session dialog, their defaults in Settings → Claude Code. Usta refuses code edits that come from the orchestrator itself; Markdown files stay open to it. Sessions from before keep working as they did.
+- A new Claude Code session starts on the latest Opus with High effort and works as an orchestrator: it plans, delegates and checks, and its subagents write the code. Model, Effort and Orchestrator are in the New session dialog, their defaults in Settings → New sessions. Usta refuses code edits that come from the orchestrator itself; Markdown files stay open to it. Sessions from before keep working as they did.
+- Every subagent has a block of its own in the feed: its task, its state, how many steps and how long, what it does now, and its report. Several at once read as one stack.
+- A permission card shows the whole request: a command with a line count and a scroll, a change as a diff, a plan as text. Hidden characters are spelled out. A denial can say what to do instead, and a card says which subagent asks.
+- Stop (`Esc` in the composer, `⌘⇧.` anywhere), earlier prompts with `↑`, a button to the latest message, a draft per session, Undo after a discard.
+- Earlier sessions under every project, in the command palette and on Home; rename, end, archive and delete a session from its menu.
+- The window remembers its place, columns, pins and folded groups. The macOS menu bar has Edit, View, Session, Window and Help.
+- One Usta per data folder: a second one says so and closes.
 
 ### Changed
 
+- A new look: surfaces that step from dark to light, one line for the three column heads instead of an empty title bar, two-line rows for active sessions, Home as grouped rows under a headline that says whether anything needs you, amber for what waits for you and turquoise for the agent, larger text for what is said and quieter rows for what is done.
+- Changes puts the file name first, shows one line number, wraps between words and drops the raw `@@` lines.
+- The New session dialog, Settings, the command palette, the project page and every question share one layout.
 - One hover fill and one selected fill everywhere, selected always the stronger; one ring for what waits for you and for the focused composer.
 - Buttons and fields use the kit's medium size: 26 px controls with 13 px icons instead of 19.5 px with 11 px.
 - Pages share one column and one title; dialogs and the command palette have the 12 px radius; the kit's own large radius is 8.
@@ -27,6 +36,14 @@
 - Enter in the New session dialog starts the session; it used to close the dialog and start nothing.
 - The New session dialog stays open while a worktree is being prepared.
 - The effort chip keeps its level after a restart.
+- A message written in one session no longer follows you into another, and `/clear` clears the session it was asked for.
+- A subagent's permission card stays open when the main agent stops or is spoken to; checks wait until the subagents are done; their reports are not shown as your messages.
+- Approve on a plan card reaches Claude Code.
+- A failed commit keeps its message, and a commit whose hook hangs is stopped after ten minutes.
+- A repository made during a session is noticed; an ended session keeps the numbers it ended with; checks no longer look running after a restart.
+- A worktree session that becomes ready does not take the screen from you.
+- Removing a skill never deletes through a link that leaves the project; a full disk no longer loses a batch of history; a recycled worktree is always backed up.
+- A web dialog no longer blocks the page for the agent, a rotated Android screen takes touches where you see them, and an emulator that Usta started is ended with it.
 
 ## 0.1.0-beta, 2026-12-20
 

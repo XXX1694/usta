@@ -91,7 +91,6 @@ Acceptance: Claude Code in the dock can drive a sample app on at least one platf
 
 From `docs/research/agent-ide-review.md`; not part of any phase yet.
 
-- The chosen effort level kept across restarts (levels per model and hiding `xhigh` are done, 2026-12-21).
 - An interface text-size setting next to the terminal's (Zed, Cursor).
 - The goal card's verdict (Achieved, Couldn't be achieved) read from the transcript once its `goal_status` record is documented.
 - A checkpoint before a goal starts, to go back to in one click (opcode).
