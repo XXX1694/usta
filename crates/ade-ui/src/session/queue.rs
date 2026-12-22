@@ -29,6 +29,19 @@ fn rests(status: AgentStatus) -> bool {
     )
 }
 
+fn flush_after_settle(cx: &mut Context<SessionView>) {
+    let pause = cx.background_executor().timer(SETTLE);
+    cx.spawn(async move |this, cx| {
+        pause.await;
+        this.update(cx, |view, cx| {
+            view.flush_queue(cx);
+            cx.notify();
+        })
+        .ok();
+    })
+    .detach();
+}
+
 #[derive(Default)]
 pub(super) struct QueueState {
     pending: HashMap<SessionId, VecDeque<String>>,
@@ -126,6 +139,7 @@ impl SessionView {
             .update(cx, |cockpit, cx| cockpit.send_prompt_to(session, &text, cx));
         if sent {
             self.queue.awaiting.insert(session, motion::now(cx));
+            flush_after_settle(cx);
             self.note_sent(session, &text, cx);
             self.drop_emptied();
         } else if let Some(pending) = self.queue.pending.get_mut(&session) {

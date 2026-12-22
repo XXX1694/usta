@@ -40,3 +40,24 @@ fn a_queue_waits_while_the_session_needs_the_person(cx: &mut TestAppContext) {
         agent_screen(&shell, id, cx).contains("then add tests")
     });
 }
+
+#[gpui_kit::test]
+fn a_queue_goes_on_after_a_command_that_starts_no_turn(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "/model opus", "enter");
+    write(cx, "then add tests", "enter");
+
+    status(&shell, id, AgentStatus::Idle, cx);
+    settle(cx);
+    wait_until(cx, "the command to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("/model opus")
+    });
+    cx.executor().advance_clock(Duration::from_secs(4));
+    settle(cx);
+    drain(cx);
+    assert!(agent_screen(&shell, id, cx).contains("then add tests"));
+}
