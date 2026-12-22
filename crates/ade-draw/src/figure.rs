@@ -105,6 +105,37 @@ pub enum Shape {
         ink: Ink,
         ring: Option<Ink>,
     },
+    Bar {
+        area: Area,
+        end: Side,
+        ink: Ink,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    Every,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reading {
+    pub ink: Option<Ink>,
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stop {
+    pub area: Area,
+    pub at: Point,
+    pub line: Option<(Point, Point)>,
+    pub dots: Vec<(Point, Ink)>,
+    pub title: String,
+    pub readings: Vec<Reading>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +151,7 @@ pub struct Figure {
     pub marks: Vec<Mark>,
     pub spots: Vec<(Part, Area)>,
     pub ties: Vec<(usize, usize)>,
+    pub stops: Vec<Stop>,
 }
 
 impl Figure {

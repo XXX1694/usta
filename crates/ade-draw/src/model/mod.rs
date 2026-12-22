@@ -1,4 +1,9 @@
+mod chart;
+mod story;
+
+pub use chart::{Axis, Chart, Form, Limit, Series};
 use serde::{Deserialize, Serialize};
+pub use story::{Actor, Moment, Sequence, Step, Timeline};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -55,6 +60,22 @@ pub enum Direction {
     Right,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Heads {
+    #[default]
+    End,
+    Start,
+    Both,
+    Neither,
+}
+
+impl Heads {
+    fn is_usual(&self) -> bool {
+        *self == Heads::End
+    }
+}
+
 fn is_false(on: &bool) -> bool {
     !on
 }
@@ -86,10 +107,8 @@ pub struct Edge {
     pub label: String,
     #[serde(default, skip_serializing_if = "is_false")]
     pub dashed: bool,
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub plain: bool,
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub both: bool,
+    #[serde(default, skip_serializing_if = "Heads::is_usual")]
+    pub heads: Heads,
     #[serde(default, skip_serializing_if = "is_false")]
     pub matters: bool,
 }
@@ -112,4 +131,30 @@ pub struct Diagram {
     pub edges: Vec<Edge>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Frame>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Picture {
+    pub svg: String,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum Body {
+    Diagram(Diagram),
+    Sequence(Sequence),
+    Timeline(Timeline),
+    Chart(Chart),
+    Picture(Picture),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Drawing {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub says: String,
+    pub body: Body,
 }

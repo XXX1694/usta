@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use crate::figure::{Align, Face, Figure, Ink, Shape};
+use crate::figure::{Align, Face, Figure, Ink, Shape, Side};
 use crate::model::Kind;
 use crate::shape::{Area, Point};
 
@@ -275,6 +275,16 @@ fn shape(out: &mut String, shape: &Shape, palette: &Palette<'_>) {
             ),
             None => Ok(()),
         },
+        Shape::Bar {
+            area,
+            end,
+            ink: own,
+        } => write!(
+            out,
+            "<path d=\"{}\" fill=\"{}\"/>",
+            bar(*area, *end),
+            ink(*own)
+        ),
         Shape::Dot {
             at,
             radius,
@@ -325,5 +335,42 @@ fn text_mark(
         near(at.y + face.size() * BASELINE),
         face.size(),
         safe(text)
+    )
+}
+
+pub const TIP: f32 = 3.0;
+
+pub fn corners(area: Area, end: Side) -> [f32; 4] {
+    let round = TIP.min(area.width / 2.0).min(area.height / 2.0);
+    match end {
+        Side::Top => [round, round, 0.0, 0.0],
+        Side::Right => [0.0, round, round, 0.0],
+        Side::Bottom => [0.0, 0.0, round, round],
+        Side::Left => [round, 0.0, 0.0, round],
+        Side::Every => [round.min(2.0); 4],
+    }
+}
+
+fn bar(area: Area, end: Side) -> String {
+    let [a, b, c, d] = corners(area, end);
+    let (x, y, right, bottom) = (area.x, area.y, area.right(), area.bottom());
+    let at = near;
+    format!(
+        "M{} {}H{}A{b} {b} 0 0 1 {} {}V{}A{c} {c} 0 0 1 {} {}H{}A{d} {d} 0 0 1 {} {}V{}A{a} {a} 0 \
+         0 1 {} {}Z",
+        at(x + a),
+        at(y),
+        at(right - b),
+        at(right),
+        at(y + b),
+        at(bottom - c),
+        at(right - c),
+        at(bottom),
+        at(x + d),
+        at(x),
+        at(bottom - d),
+        at(y + a),
+        at(x + a),
+        at(y)
     )
 }

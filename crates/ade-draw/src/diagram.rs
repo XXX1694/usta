@@ -1,6 +1,6 @@
 use crate::figure::{Align, Face, Figure, Ink, Part, Shape};
 use crate::graph::{Care, Extent, Gaps, Item, Laid, Link, Pen, Plan, Room, lay};
-use crate::model::{Diagram, Direction, Edge, Look, Node};
+use crate::model::{Diagram, Direction, Edge, Heads, Look, Node};
 use crate::ruler::{Ruler, fitted, wrap};
 use crate::shape::{Area, Point};
 
@@ -418,7 +418,7 @@ fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure {
                 gap,
             },
         );
-        if !edge.plain {
+        if matches!(edge.heads, Heads::End | Heads::Both) {
             head(
                 &mut figure,
                 part,
@@ -427,7 +427,7 @@ fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure {
                 ink,
             );
         }
-        if edge.both {
+        if matches!(edge.heads, Heads::Start | Heads::Both) {
             head(&mut figure, part, points[1], points[0], ink);
         }
         if let Some(at) = label {
@@ -459,7 +459,7 @@ fn depth(diagram: &Diagram, pen: usize) -> usize {
     depth
 }
 
-fn head(figure: &mut Figure, part: Part, from: Point, tip: Point, ink: Ink) {
+pub(crate) fn head(figure: &mut Figure, part: Part, from: Point, tip: Point, ink: Ink) {
     figure.put(
         part,
         Shape::Head {
