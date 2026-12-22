@@ -45,6 +45,7 @@ pub mod shortcuts;
 mod sidebar;
 mod signal;
 mod smoke;
+pub mod stage;
 mod status;
 mod steps;
 pub mod storage;

@@ -93,11 +93,7 @@ pub(in super::super) fn permission(
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
     let asker = Asker::of(event, main, launch.map(Arc::as_ref));
-    let in_terminal = cockpit
-        .terminals()
-        .read(cx)
-        .running_agent(session_id, cx)
-        .is_some();
+    let in_terminal = cockpit.has_agent(session_id, cx);
     let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
         Button::new(ids::permission_action(id, "terminal"))

@@ -3,8 +3,7 @@ mod tally;
 
 pub(crate) use face::{Glance, header, nested, report, state_of};
 
-use ade_core::Subagent;
-use chrono::Utc;
+use ade_core::{Subagent, time};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
@@ -38,7 +37,7 @@ pub(super) fn block(
         turned: view.turned(key, window, cx),
         named_beside: sheet.annotated(),
         room: composer::room(view.composer_width.get()),
-        now: Utc::now(),
+        now: time::now(),
     };
     let hover = fill::hover(cx);
     let ring = inner_ring(cx.theme().ring);

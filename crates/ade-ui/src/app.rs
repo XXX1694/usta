@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_bridge::Bridge;
-use ade_core::{BusSubscription, DemoFeed, EventBus, Layout};
+use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, time};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -18,6 +18,7 @@ use crate::instance;
 use crate::launch::Launch;
 use crate::offscreen;
 use crate::shell::Shell;
+use crate::stage;
 use crate::storage::Stored;
 use crate::terminals::ToolServer;
 use crate::theme::layout;
@@ -38,6 +39,7 @@ struct Feeds {
     storage: Option<JoinHandle<Result<Stored>>>,
     bridge: Option<Result<Bridge, String>>,
     tooling: Option<Tooling>,
+    pretend: Option<Toolbox>,
 }
 
 struct Tooling {
@@ -51,6 +53,9 @@ pub fn run(launch: Launch) -> Result<()> {
     }
     offscreen::check()?;
     init_tracing();
+    if launch.scene.is_some() {
+        time::hold(Scene::held_at());
+    }
     let claimed = match launch.bridge_home() {
         Some(home) => match instance::claim(&home) {
             Some(claimed) => Some(claimed),
@@ -71,9 +76,14 @@ pub fn run(launch: Launch) -> Result<()> {
         .context("starting the background runtime")?;
     let bus = EventBus::new(BUS_CAPACITY);
     let subscription = bus.subscribe();
-    let demo = launch
-        .demo
-        .then(|| runtime.spawn(DemoFeed::new(bus.clone()).run()));
+    let pretend = launch.demo.then(|| stage::demo_toolbox(&bus));
+    let demo = pretend
+        .clone()
+        .filter(|_| launch.scene.is_none())
+        .map(|toolbox| {
+            runtime.spawn(stage::hand_out(bus.subscribe(), toolbox));
+            runtime.spawn(DemoFeed::new(bus.clone()).run())
+        });
     let served = launch.bridge_home().map(|home| {
         let toolbox = Toolbox::new(bus.clone(), &home);
         let bridge = runtime
@@ -98,17 +108,22 @@ pub fn run(launch: Launch) -> Result<()> {
         storage,
         bridge,
         tooling,
+        pretend,
     };
     let chosen = prefs::Loaded::read(launch.prefs_file());
     let layout_file = launch.layout_file();
     let kept = layout_file
         .as_deref()
         .map_or_else(Layout::default, Layout::load);
-    gpui_kit::application()
+    let (application, script) = offscreen::application()?;
+    application
         .with_assets(crate::assets::FineIcons)
         .run(move |cx| {
             layout_memory::install(layout_file, kept, cx);
             start(launch, feeds, chosen, cx);
+            if let Some(script) = script {
+                script.play(cx);
+            }
         });
     if let Some(demo) = demo {
         demo.abort();
@@ -238,6 +253,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         storage,
         bridge,
         tooling,
+        pretend,
     } = feeds;
     let usual = || {
         let size = size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
@@ -260,10 +276,18 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         if launch.smoke {
             smoke::arm(window, cx);
         }
-        let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus), window, cx));
+        offscreen::keep_the_pointer_out(window, cx);
+        let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
-        if !launch.smoke {
+        if !launch.smoke && launch.scene.is_none() {
             cockpit.update(cx, |cockpit, cx| cockpit.probe_agents(cx));
+        }
+        match (pretend, launch.scene) {
+            (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),
+            (Some(toolbox), None) => {
+                cockpit.update(cx, |cockpit, cx| cockpit.use_tools(toolbox, None, cx));
+            }
+            (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
         if let Some(problem) = prefs::problem(cx) {

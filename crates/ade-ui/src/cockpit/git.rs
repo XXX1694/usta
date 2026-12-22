@@ -98,18 +98,18 @@ impl GitView {
     }
 }
 
-struct Tracked {
-    view: Option<Arc<GitView>>,
-    watch: Option<Watch>,
-    loading: bool,
-    stale: bool,
-    missing: bool,
-    _listener: Task<()>,
+pub(super) struct Tracked {
+    pub(super) view: Option<Arc<GitView>>,
+    pub(super) watch: Option<Watch>,
+    pub(super) loading: bool,
+    pub(super) stale: bool,
+    pub(super) missing: bool,
+    pub(super) _listener: Task<()>,
 }
 
 #[derive(Default)]
 pub(super) struct Gits {
-    roots: HashMap<PathBuf, Tracked>,
+    pub(super) roots: HashMap<PathBuf, Tracked>,
 }
 
 impl Cockpit {

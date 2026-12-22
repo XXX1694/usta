@@ -1,0 +1,29 @@
+@@ -6,16 +6,24 @@ type Props = {
+   onSort: (column: ColumnId) => void;
++  onResize: (column: ColumnId, width: number) => void;
+ };
+ 
+-export function InvoiceHeader({ columns, onSort }: Props) {
++export function InvoiceHeader({ columns, onSort, onResize }: Props) {
+   return (
+-    <thead>
++    <thead className="sticky top-0 z-10 bg-raised">
+       <tr>
+         {columns.map((column) => (
+-          <th key={column.id} onClick={() => onSort(column.id)}>
+-            {column.label}
++          <th key={column.id} style={{ width: column.width }}>
++            <button type="button" onClick={() => onSort(column.id)}>
++              {column.label}
++            </button>
++            <ResizeHandle
++              label={`Resize ${column.label}`}
++              width={column.width}
++              onDrag={(width) => onResize(column.id, width)}
++            />
+           </th>
+         ))}
+       </tr>
+     </thead>
+   );
+ }

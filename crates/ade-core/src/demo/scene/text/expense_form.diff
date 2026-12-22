@@ -1,0 +1,18 @@
+@@ -58,11 +58,16 @@ class _ExpenseFormState extends State<ExpenseForm> {
+           AmountField(controller: _amount),
+           PayerRow(payer: _payer, onTap: _pickPayer),
+-          PeopleRow(people: _people, onTap: _pickPeople),
++          SplitRow(split: _split, onTap: _openSplit),
+           NoteField(controller: _note),
+         ],
+       ),
+     );
+   }
++
++  Future<void> _openSplit() async {
++    final split = await showSplitSheet(context, _split, amount: _amount.money);
++    if (split != null) setState(() => _split = split);
++  }
+ 
+   Future<void> _pickPayer() async {
+     final payer = await showPeopleSheet(context, chosen: {_payer});

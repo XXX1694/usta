@@ -1,3 +1,4 @@
+use ade_core::time;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -82,7 +83,10 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
     };
     let end = whole.len();
     let sentence = StyledText::new(whole).with_highlights([(from..end, quiet)]);
-    let today = chrono::Local::now().format(TODAY).to_string();
+    let today = time::now()
+        .with_timezone(&chrono::Local)
+        .format(TODAY)
+        .to_string();
     let projects = counted(state.projects().len(), "project");
     let notes = v_flex()
         .items_end()

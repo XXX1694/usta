@@ -22,7 +22,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
 
 const HANDLER_DIFF: &str = "@@ -48,6 +48,47 @@ func (h *Handler) CreateTransfer(w http.ResponseWriter, r *http.Request) {\n+\tkey := r.Header.Get(\"Idempotency-Key\")\n+\tif key == \"\" {\n+\t\thttpx.Error(w, http.StatusBadRequest, \"missing Idempotency-Key\")\n+\t\treturn\n+\t}\n+\tif stored, ok, err := h.keys.Lookup(r.Context(), key); err != nil {\n+\t\thttpx.Internal(w, err)\n+\t\treturn\n+\t} else if ok {\n+\t\thttpx.Replay(w, stored)\n+\t\treturn\n+\t}";
 
-const IDEMPOTENCY_KEYS: Job = Job {
+pub(super) const IDEMPOTENCY_KEYS: Job = Job {
     title: "Idempotency keys for POST /transfers",
     prompt: "Retried POST /transfers must not create a second transfer. Accept an Idempotency-Key header and replay the stored response.",
     branch: "feature/idempotency-keys",
@@ -109,7 +109,7 @@ const IDEMPOTENCY_KEYS: Job = Job {
     ],
 };
 
-const RATE_LIMIT_HEADERS: Job = Job {
+pub(super) const RATE_LIMIT_HEADERS: Job = Job {
     title: "Rate limit headers on /accounts",
     prompt: "Return X-RateLimit-Limit, X-RateLimit-Remaining and Retry-After from the accounts endpoints.",
     branch: "feature/rate-limit-headers",

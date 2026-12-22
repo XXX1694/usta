@@ -33,12 +33,7 @@ enum Action {
 }
 
 fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (&'static str, Option<Action>) {
-    let running = cockpit
-        .terminals()
-        .read(cx)
-        .running_agent(session.id, cx)
-        .is_some();
-    if !running {
+    if !cockpit.has_agent(session.id, cx) {
         return match cockpit.can_resume(session.id, cx) {
             true => (RESUMABLE, Some(Action::Resume)),
             false if session.is_active() => (IN_TERMINAL, Some(Action::Terminal)),

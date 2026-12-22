@@ -1,0 +1,147 @@
+use std::time::Duration;
+
+use super::beat::{Cue, Move};
+use super::teller::Teller;
+use crate::bus::BusEvent;
+use crate::ids::SessionId;
+use crate::reply::UserReply;
+use crate::session::AgentStatus;
+use crate::time;
+use crate::trace::{PermissionDecision, QuestionAnswer, TracePayload};
+
+const BACK_TO_WORK: &str = "Carrying on with the answer";
+const READING: &str = "Reading the message";
+const REFUSED: &str = "Understood, I'll do without it.";
+
+pub struct Played {
+    pub events: Vec<BusEvent>,
+    pub touches: bool,
+}
+
+pub struct Player {
+    tellers: Vec<Teller>,
+    lead: SessionId,
+    cues: std::slice::Iter<'static, Cue>,
+}
+
+impl Player {
+    pub(super) fn new(tellers: Vec<Teller>, lead: SessionId, cues: &'static [Cue]) -> Self {
+        Self {
+            tellers,
+            lead,
+            cues: cues.iter(),
+        }
+    }
+
+    pub fn cues_left(&self) -> usize {
+        self.cues.len()
+    }
+
+    pub fn leads(&self, session: SessionId) -> bool {
+        self.lead == session
+    }
+
+    pub fn pause(&self) -> Option<Duration> {
+        let next = self.cues.as_slice().first()?;
+        Some(Duration::from_millis(u64::from(next.after)))
+    }
+
+    pub fn play(&mut self) -> Option<Played> {
+        let cue = self.cues.next()?;
+        let lead = self.lead;
+        let teller = self.teller(lead)?;
+        for step in cue.moves {
+            teller.make(step);
+        }
+        Some(Played {
+            events: teller.take_events(),
+            touches: cue.moves.iter().any(|step| matches!(step, Move::Touches)),
+        })
+    }
+
+    pub fn prompt(&mut self, session: SessionId, text: &str) -> Vec<BusEvent> {
+        let Some(teller) = self.teller(session) else {
+            return Vec::new();
+        };
+        teller.prompt(text);
+        teller.works(READING);
+        teller.take_events()
+    }
+
+    pub fn hear(&mut self, reply: &UserReply) -> Vec<BusEvent> {
+        let Some(teller) = self.teller(reply.session_id()) else {
+            return Vec::new();
+        };
+        if let UserReply::PermissionMode { mode, .. } = reply {
+            teller.session.permission_mode = *mode;
+            return teller.take_events();
+        }
+        let asked = teller
+            .open
+            .take_if(|card| request_of(&card.payload) == reply.request_id());
+        let Some(mut card) = asked else {
+            return Vec::new();
+        };
+        let refused = answer(&mut card.payload, reply);
+        teller.publish(card, 0);
+        teller.works(BACK_TO_WORK);
+        if refused {
+            teller.say(REFUSED);
+        }
+        teller.take_events()
+    }
+
+    fn teller(&mut self, session: SessionId) -> Option<&mut Teller> {
+        let teller = self
+            .tellers
+            .iter_mut()
+            .find(|teller| teller.session_id() == session)?;
+        teller.wake(time::now());
+        Some(teller)
+    }
+}
+
+impl Teller {
+    fn works(&mut self, activity: &str) {
+        self.session.agent_status = AgentStatus::Working;
+        self.session.activity = Some(activity.to_owned());
+        self.session.attention = None;
+    }
+}
+
+fn request_of(payload: &TracePayload) -> Option<&str> {
+    match payload {
+        TracePayload::Permission { request_id, .. } | TracePayload::Question { request_id, .. } => {
+            Some(request_id)
+        }
+        _ => None,
+    }
+}
+
+fn answer(payload: &mut TracePayload, reply: &UserReply) -> bool {
+    match (payload, reply) {
+        (
+            TracePayload::Permission {
+                asked, decision, ..
+            },
+            UserReply::Permission {
+                decision: chosen, ..
+            },
+        ) => {
+            *asked = None;
+            *decision = Some(*chosen);
+            *chosen == PermissionDecision::Deny
+        }
+        (
+            TracePayload::Question { answer, .. },
+            UserReply::Question {
+                answer: chosen @ (QuestionAnswer::Chosen { .. } | QuestionAnswer::Skipped),
+                ..
+            },
+        ) => {
+            *answer = Some(*chosen);
+            false
+        }
+        _ => false,
+    }
+}
