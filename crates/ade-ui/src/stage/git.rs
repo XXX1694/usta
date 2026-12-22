@@ -6,7 +6,6 @@ use crate::cockpit::GitView;
 
 const BASE: &str = "main";
 const HEAD: &str = "3f9c2ab";
-const COMMITS: u32 = 2;
 const HUNK: &str = "@@ ";
 const NEW_FILE: &str = "@@ -0,0 ";
 const TESTS: &str = "test/";
@@ -31,7 +30,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         },
         files,
         base: Some(BASE.to_owned()),
-        unmerged: COMMITS,
+        unmerged: 0,
         remote: true,
     }
 }
