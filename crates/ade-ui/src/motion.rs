@@ -17,13 +17,6 @@ pub fn now(cx: &App) -> Instant {
     cx.background_executor().now()
 }
 
-pub fn ticker(length: Duration) -> Animation {
-    let steps = length.as_millis() / motion::STEP.as_millis().max(1);
-    Animation::new(length)
-        .repeat_synced()
-        .with_steps(usize::try_from(steps).unwrap_or(1).max(1))
-}
-
 pub fn progress(
     on: bool,
     since: Option<Instant>,

@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
@@ -164,7 +165,8 @@ fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
                 .type_body()
                 .font_medium()
                 .when(viewed, |name| name.text_color(theme.muted_foreground))
-                .child(SharedString::from(name.to_owned())),
+                .child(SharedString::from(name.to_owned()))
+                .test_text(name.to_owned()),
         )
         .when(!folder.is_empty(), |row| {
             row.child(

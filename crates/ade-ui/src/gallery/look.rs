@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus};
+use ade_core::{AgentKind, AgentStatus, Toil};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -119,8 +119,9 @@ pub fn inbox(cx: &App) -> AnyElement {
     let working = list_mark(
         AgentKind::Claude,
         AgentStatus::Working,
+        Toil::Writes,
         false,
-        gallery_id("inbox", "embers"),
+        gallery_id("inbox", "mark"),
         cx,
     );
     v_flex()

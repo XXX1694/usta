@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, EventId, Scene, SessionId, TaskSession, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, BusEvent, EventId, Scene, SessionId, TaskSession, TraceEvent, TraceKind,
+    TracePayload,
 };
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::snapshots;
@@ -16,7 +17,8 @@ use serde_json::{Value, json};
 use support::agent::settle;
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
-use support::{feed, frame, open, open_session, trace, world};
+use support::wakeups::{live_for, pass, watch};
+use support::{feed, frame, open, open_session, project, session, trace, world};
 
 const PARTS: [&str; 4] = ["Phone", "API", "Queue", "Database"];
 
@@ -278,4 +280,33 @@ fn every_drawing_of_the_demo_can_be_read(cx: &mut TestAppContext) {
     );
     later(cx, 900);
     assert!(!pictures(cx).is_empty());
+}
+
+#[gpui_kit::test]
+fn a_drawing_asks_for_frames_while_it_arrives_and_never_afterwards(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    let harbor = project("harbor_app");
+    let rests = session(&harbor, "How it works", AgentStatus::Idle);
+    let of = rests.id;
+    let known = [
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(rests)),
+    ];
+    feed(&shell, cx, known.into());
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    open_session(&shell, cx, of);
+    settle(cx);
+    pass(90, cx);
+    assert_eq!(pass(30, cx), 0, "the chat was not at rest before");
+    let plan = drawing(of, "plan", flow("How it works", &PARTS));
+    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(plan))]);
+    let plate = ids::drawing(EventId::derived(of, "plan"));
+    assert!(pass(30, cx) >= 28, "the lines did not draw themselves");
+    pass(60, cx);
+    assert!(bounds(cx, plate).is_some());
+    let woke = watch(&shell, cx);
+    assert_eq!(pass(120, cx), 0, "a finished drawing asks for frames");
+    live_for(Duration::from_secs(2), cx);
+    assert_eq!(woke.count(), 0, "a finished drawing wakes the window");
 }

@@ -84,7 +84,7 @@ fn mark(state: SubagentState, id: ElementId, cx: &App) -> Option<AnyElement> {
             .flex_none()
             .size(size::ICON)
             .justify_center()
-            .child(still_mark(AgentKind::Claude, AgentStatus::Working, id, cx))
+            .child(still_mark(AgentKind::Claude, AgentStatus::Working, 0.0, cx))
             .tooltip(move |window, cx| Tooltip::new(word(state)).build(window, cx))
             .into_any_element()
     })

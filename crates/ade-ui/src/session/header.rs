@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, Project, TaskSession};
+use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -11,9 +11,10 @@ use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::ids;
+use crate::motion::progress;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, sheet, size, space};
+use crate::tokens::{Type, motion, sheet, size, space};
 use crate::widgets::{diff_stat, dot, gate_label, status_chip, still_mark};
 
 impl SessionView {
@@ -46,7 +47,9 @@ impl SessionView {
         };
         let status = session.agent_status;
         let beside = self.sheet().annotated() && view.sidebar_shown();
-        let mark = || still_mark(session.agent, status, ids::pulse("header", id), cx);
+        let since = self.finished.get(&id).copied();
+        let proud = progress(true, since, motion::PRIDE, window, cx);
+        let mark = || status_mark(session.agent, status, proud, cx);
         let tight = room == Room::Tight;
         let title = v_flex()
             .id(ids::SESSION_NAME)
@@ -82,7 +85,9 @@ impl SessionView {
                 .w(margin)
                 .items_end()
                 .child(h_flex().h(size::KEY).child(match status {
-                    AgentStatus::Working => mark(),
+                    AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::ReadyForReview => {
+                        mark().into_any_element()
+                    }
                     _ => status_dot(status, cx).into_any_element(),
                 }))
                 .children(checks_sign(session.gate_status, cx));
@@ -160,7 +165,20 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
     .join(" · ")
 }
 
+fn status_mark(
+    agent: AgentKind,
+    status: AgentStatus,
+    proud: f32,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    status_sign(status, still_mark(agent, status, proud, cx))
+}
+
 fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
+    status_sign(status, dot(Tone::from(status).color(cx)))
+}
+
+fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement {
     let label = status_label(status);
     h_flex()
         .id(ids::SESSION_STATUS)
@@ -168,7 +186,7 @@ fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
         .justify_center()
         .role(Role::Image)
         .aria_label(label)
-        .child(dot(Tone::from(status).color(cx)))
+        .child(sign)
         .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
 }

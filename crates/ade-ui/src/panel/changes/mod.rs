@@ -77,6 +77,9 @@ impl ReviewState {
             }
         })
         .detach();
+        for field in [&comment, &message] {
+            cx.observe(field, |_, _, cx| cx.notify()).detach();
+        }
         Self {
             columns: Columns::default(),
             target: None,

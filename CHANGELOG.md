@@ -4,7 +4,7 @@
 
 ### Added
 
-- The app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a link preview image for the repository (`assets/social`).
+- A new mark, the head of an eagle: the app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a new link preview image for the repository (`assets/social`). In the window it shows what an agent does: it reads, writes or thinks, turns amber when it waits for you, and its eye lights up when the work is ready.
 - `scripts/bundle-macos.sh` builds `Usta.app` and a disk image. macOS notifications work from there.
 - The license: MIT or Apache-2.0, at your option.
 - The design system: `docs/DESIGN.md` and `ade-ui --gallery`, a window that shows every token and component and touches no data.
@@ -65,6 +65,7 @@
 - `back` works on an iPhone: a swipe from the left edge.
 - Two sessions on one device share it: taking over holds back both agents, and only the last session switches it off.
 - What an agent types on a device is no longer stored. Sessions from before may still hold such text, passwords too, until you delete them.
+- Ten working agents wake the window no more often than one, and an idle window rests.
 
 ## 0.1.0-beta, 2026-12-20
 

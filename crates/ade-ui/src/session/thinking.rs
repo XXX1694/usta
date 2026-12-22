@@ -1,17 +1,18 @@
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, SessionId, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession, Toil};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnimationExt, AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
 use super::sheet::Sheet;
 use crate::craft::{clock, shimmer, verb};
 use crate::ids;
-use crate::motion::{now, ticker};
+use crate::motion::now;
+use crate::pulse::in_time;
 use crate::tokens::{Type, mix, motion, size, space};
-use crate::widgets::agent_mark;
+use crate::widgets::toiling_mark;
 
 const BRIGHT_TINT: f32 = 0.3;
 const STILL: &str = "Working";
@@ -31,9 +32,13 @@ impl SessionView {
 
     pub(super) fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
         if session.agent_status != AgentStatus::Working {
-            self.working.remove(&session.id);
+            let worked = self.working.remove(&session.id).is_some();
+            if worked && session.agent_status == AgentStatus::ReadyForReview {
+                self.finished.insert(session.id, now(cx));
+            }
             return None;
         }
+        self.finished.remove(&session.id);
         Some(*self.working.entry(session.id).or_insert_with(|| now(cx)))
     }
 }
@@ -65,11 +70,10 @@ pub(super) fn thinking_bar(
     let said = if calm {
         said.child(word).into_any_element()
     } else {
-        said.with_animation(
-            ids::verb(session.id),
-            ticker(motion::SHIMMER),
-            move |said, at| said.child(shimmer(word.clone(), base, bright, at)),
-        )
+        in_time(motion::SHIMMER, move |at| {
+            let said = said.child(shimmer(word, base, bright, at));
+            said.into_any_element()
+        })
         .into_any_element()
     };
     let clock = SharedString::from(clock(elapsed));
@@ -102,10 +106,10 @@ pub(super) fn thinking_bar(
 }
 
 fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {
-    agent_mark(
+    toiling_mark(
         session.agent,
-        AgentStatus::Working,
-        true,
+        Toil::of(session.activity.as_deref()),
+        size::MARK,
         ids::thinking(session.id),
         cx,
     )
