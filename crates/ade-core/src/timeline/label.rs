@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use super::row::{RowKind, RowLabel};
+use crate::deeds::{self, Tense};
 use crate::trace::{ToolStatus, TraceEvent, TracePayload};
 
 const NOTE_LIMIT: usize = 64;
@@ -35,7 +36,7 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         RowKind::Command | RowKind::Git => format!("Ran {} commands", events.len()),
         RowKind::Subagent => format!("{} subagents", events.len()),
         RowKind::Redrawn => format!("{} drawings", events.len()),
-        RowKind::Tool | RowKind::Work => format!("{} tool calls", events.len()),
+        RowKind::Tool | RowKind::Work => capitalized(&used(events).unwrap_or_default()),
     };
     let code = match (kind, targets.as_slice()) {
         (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
@@ -82,7 +83,6 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
             "device action",
             "device actions",
         ),
-        (count(&[RowKind::Tool]), "used", "tool", "tools"),
     ]
     .into_iter()
     .filter(|(number, ..)| *number > 0)
@@ -90,6 +90,7 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
         let noun = if number == 1 { one } else { many };
         format!("{verb} {number} {noun}")
     })
+    .chain(used(events))
     .collect();
     let note = events
         .iter()
@@ -105,6 +106,47 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
         code: None,
         note,
     }
+}
+
+fn used(events: &[Arc<TraceEvent>]) -> Option<String> {
+    let mut servers: Vec<(String, usize)> = Vec::new();
+    let mut own = 0;
+    for event in events {
+        let TracePayload::Tool { tool, .. } = &event.payload else {
+            continue;
+        };
+        if RowKind::of(event) != Some(RowKind::Tool) {
+            continue;
+        }
+        let Some(server) = deeds::other_server(tool) else {
+            own += 1;
+            continue;
+        };
+        match servers.iter_mut().find(|(known, _)| *known == server) {
+            Some((_, times)) => *times += 1,
+            None => servers.push((server, 1)),
+        }
+    }
+    let tools = match own {
+        0 => None,
+        1 => Some("1 tool".to_owned()),
+        many => Some(format!("{many} tools")),
+    };
+    let is_all = servers.iter().map(|(_, times)| times).sum::<usize>() == events.len();
+    let named = match servers.as_slice() {
+        [] => None,
+        [(only, times)] if *times > 1 && is_all => Some(format!("{only} {times} times")),
+        [(only, _)] => Some(only.clone()),
+        [(one, _), (other, _)] if tools.is_none() => Some(format!("{one} and {other}")),
+        [(one, _), (other, _)] => Some(format!("{one}, {other}")),
+        many => Some(format!("{} services", many.len())),
+    };
+    let what = match (named, tools) {
+        (Some(named), Some(tools)) => format!("{named} and {tools}"),
+        (Some(only), None) | (None, Some(only)) => only,
+        (None, None) => return None,
+    };
+    Some(format!("used {what}"))
 }
 
 fn capitalized(text: &str) -> String {
@@ -161,30 +203,53 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
             code: None,
             note: None,
         },
-        RowKind::Device => match &event.payload {
-            TracePayload::Device { action, detail, .. } => RowLabel {
-                text: action.replace('_', " "),
-                code: None,
-                note: Some(detail.clone()),
+        RowKind::Device => RowLabel {
+            text: match &event.payload {
+                TracePayload::Device { action, detail, .. } => deeds::told_step(action, detail),
+                TracePayload::Tool { tool, input, .. } => {
+                    deeds::retold(tool, &event.summary, input, tense_of(event))
+                }
+                _ => event.summary.clone(),
             },
-            _ => RowLabel {
-                text: event.summary.clone(),
-                code: None,
-                note: None,
-            },
+            code: None,
+            note: why_failed(event),
         },
         RowKind::Tool => match &event.payload {
-            TracePayload::Tool { tool, .. } => RowLabel {
-                text: tool.clone(),
-                code: target.map(first_line),
-                note: why_failed(event),
-            },
+            TracePayload::Tool { tool, input, .. } => {
+                let skill = input.get("skill").and_then(Value::as_str);
+                let skill = skill.map(|skill| format!("the {skill} skill"));
+                RowLabel {
+                    text: deeds::say(tool, tense_of(event), skill.as_deref()),
+                    code: target.map(shown_target),
+                    note: why_failed(event),
+                }
+            }
             _ => RowLabel {
                 text: event.summary.clone(),
                 code: None,
                 note: None,
             },
         },
+    }
+}
+
+fn tense_of(event: &TraceEvent) -> Tense {
+    if event.is_running() {
+        Tense::Running
+    } else if event_failed(event) {
+        Tense::Asked
+    } else {
+        Tense::Done
+    }
+}
+
+fn shown_target(target: &str) -> String {
+    let line = first_line(target);
+    let is_path = line.starts_with(['/', '~']) && !line.contains(char::is_whitespace);
+    if is_path {
+        file_name(&line).to_owned()
+    } else {
+        line
     }
 }
 
