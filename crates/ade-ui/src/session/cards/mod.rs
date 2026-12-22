@@ -76,13 +76,15 @@ pub(super) fn beside(
     sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
-    sheet.annotated().then(|| {
+    sheet.has_a_lane().then(|| {
         v_flex()
             .pt(space::S4)
             .pr(space::S3)
             .items_end()
             .child(sign)
-            .child(hour(event, size::META_LINE, letter::NOTE, cx))
+            .when(sheet.annotated(), |lane| {
+                lane.child(hour(event, size::META_LINE, letter::NOTE, cx))
+            })
             .into_any_element()
     })
 }

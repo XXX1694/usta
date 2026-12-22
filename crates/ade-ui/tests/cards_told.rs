@@ -1,0 +1,105 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{
+    AgentStatus, Asked, AskedKind, BusEvent, EventBus, EventId, PermissionDecision, TaskSession,
+    TraceEvent, TraceKind, TracePayload, UserReply,
+};
+use ade_ui::{Shell, ids, prefs};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+use support::pointer::bounds;
+use support::wakeups::{let_cards_rest, nudge, pass};
+use support::{feed, frame, next_reply, open, open_session, project, session, trace, world};
+
+const PARSED_LATE: usize = 40;
+const TASK: &str = "Walk through every screen of the sign-in flow and compare it with the design";
+const HIDDEN: &str = "publish \u{202E}hs.lla-eteled";
+const SPELLED: &str = "publish ⟨U+202E⟩hs.lla-eteled";
+
+fn waiting(
+    cx: &mut TestAppContext,
+    tell: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
+) -> (Entity<Shell>, TaskSession, &mut VisualTestContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let mut asks = session(&harbor, "Biometric unlock", AgentStatus::NeedsYou);
+    asks.attention = Some("Asks something".to_owned());
+    let mut events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(asks.clone())),
+    ];
+    let told = tell(&asks).into_iter();
+    events.extend(told.map(|event| BusEvent::Trace(Arc::new(event))));
+    feed(&shell, cx, events);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    open_session(&shell, cx, asks.id);
+    let_cards_rest(cx);
+    (shell, asks, cx)
+}
+
+fn permission(
+    of: &TaskSession,
+    asked: Option<Asked>,
+    decision: Option<PermissionDecision>,
+) -> TraceEvent {
+    let plan = asked
+        .as_ref()
+        .is_some_and(|asked| asked.kind == AskedKind::Plan);
+    let tool = if plan { "ExitPlanMode" } else { "Bash" };
+    trace(of, TraceKind::Permission, tool).with_payload(TracePayload::Permission {
+        request_id: "permission-1".to_owned(),
+        tool: tool.to_owned(),
+        detail: "rm -r build".to_owned(),
+        asked,
+        decision,
+    })
+}
+
+fn label(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> String {
+    let id = id.into();
+    cx.update(|window, _| window.find(id).label().unwrap_or_default().to_owned())
+}
+
+#[gpui_kit::test]
+fn a_card_says_which_subagent_asks_at_every_width(cx: &mut TestAppContext) {
+    let mut card = None;
+    let (_, _, cx) = waiting(cx, |of| {
+        let launch = trace(of, TraceKind::Subagent, TASK);
+        let mut ask = permission(of, None, None).with_parent(launch.id);
+        ask.agent = "ui-designer".to_owned();
+        card = Some(ask.id);
+        vec![launch, ask]
+    });
+    let card = card.unwrap();
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        let_cards_rest(cx);
+        let told = label(cx, ids::permission_card(card));
+        assert!(told.contains("ui-designer"), "{told:?} at {width}");
+        assert!(told.contains(TASK), "{told:?} at {width}");
+        let sign = bounds(cx, ids::emblem(card)).expect("the sign of the role is there");
+        let slip = bounds(cx, ids::permission_card(card)).unwrap();
+        assert!(sign.right() <= slip.left() + px(24.), "at {width}");
+    }
+}
+
+fn long_plan() -> String {
+    let step = "Move one more screen to the new tokens and measure it again.\n\n";
+    format!("## A long plan\n\n{}", step.repeat(120))
+}
+
+fn answered(decision: PermissionDecision, cx: &mut TestAppContext) -> String {
+    let mut id = None;
+    let (_, _, cx) = waiting(cx, |of| {
+        let card = permission(of, None, Some(decision)).finished();
+        id = Some(card.id);
+        vec![card]
+    });
+    let word = bounds(cx, ids::decided(id.unwrap())).expect("the decision is drawn");
+    assert!(word.size.width > px(20.));
+    label(cx, ids::decided(id.unwrap()))
+}

@@ -113,6 +113,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         Face {
             id,
             agent: AGENT,
+            kind: None,
             sign: None,
             task: None,
             tool: sample.tool,

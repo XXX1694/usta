@@ -161,7 +161,9 @@ pub(in super::super) fn permission(
         Some(kind) => {
             let ink = fill::waiting(cx);
             let icon = Role::of(kind).icon();
-            emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink).into_any_element()
+            emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink)
+                .test_support()
+                .into_any_element()
         }
         None => own_mark(view, event, cx),
     };
@@ -170,6 +172,7 @@ pub(in super::super) fn permission(
     let shown = Face {
         id,
         agent: &asker.name,
+        kind: asker.kind.as_deref(),
         sign: inline,
         task: asker.task.as_deref(),
         tool,
