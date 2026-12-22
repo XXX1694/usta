@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use super::bell::Bell;
 use super::feed::Feed;
 use super::hand::{Act, Button, Phase, Touch};
 use super::keys::{Key, Press};
@@ -22,23 +23,81 @@ const PATIENCE: u32 = 3;
 
 type Shared = Arc<Mutex<Box<dyn Device>>>;
 
+type Carry = Box<dyn FnMut(Act, &Feed) -> Result<(), DeviceError> + Send>;
+
+#[derive(Default)]
+struct Relief {
+    is_here: Mutex<bool>,
+    bell: Arc<Bell>,
+}
+
+impl Relief {
+    fn is_here(&self) -> MutexGuard<'_, bool> {
+        self.is_here.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn comes(&self) {
+        *self.is_here() = true;
+        self.bell.ring();
+    }
+}
+
+pub(crate) struct StandIn {
+    feed: Feed,
+    way: Arc<Mutex<Carry>>,
+    relief: Arc<Relief>,
+}
+
+impl StandIn {
+    pub(crate) fn feed(&self) -> &Feed {
+        &self.feed
+    }
+
+    pub(crate) fn says(&self, why: &str) {
+        self.feed.work_through(source(why));
+    }
+
+    pub(crate) fn is_relieved_by(
+        &self,
+        better: Source,
+        carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
+    ) {
+        let mut way = self.way.lock().unwrap_or_else(PoisonError::into_inner);
+        self.relief.comes();
+        *way = Box::new(carry);
+        self.feed.work_through(better);
+    }
+}
+
 pub fn polled(device: Shared, model: &str, why: &str) -> Live {
+    standing_in(device, model, why).0
+}
+
+pub(crate) fn standing_in(device: Shared, model: &str, why: &str) -> (Live, StandIn) {
+    let relief = Arc::<Relief>::default();
     let mut carrier = Carrier {
         device: Arc::clone(&device),
+        relief: Arc::clone(&relief),
         pressed: None,
     };
-    let (live, feed) = Live::open(model, source(why), move |act, feed| {
+    let way: Arc<Mutex<Carry>> = Arc::new(Mutex::new(Box::new(move |act, feed| {
         carrier.carry(act)?;
         carrier.look_again(feed);
         Ok(())
+    })));
+    let carrying = Arc::clone(&way);
+    let (live, feed) = Live::open(model, source(why), move |act, feed| {
+        let mut way = carrying.lock().unwrap_or_else(PoisonError::into_inner);
+        way(act, feed)
     });
+    let (watched, until) = (feed.clone(), Arc::clone(&relief));
     let watching = thread::Builder::new()
         .name(THREAD.to_owned())
-        .spawn(move || watch(&device, &feed));
+        .spawn(move || watch(&device, &watched, &until));
     if let Err(error) = watching {
         tracing::error!(%error, "the screenshots have no thread");
     }
-    live
+    (live, StandIn { feed, way, relief })
 }
 
 fn source(why: &str) -> Source {
@@ -55,12 +114,12 @@ fn locked(device: &Shared) -> MutexGuard<'_, Box<dyn Device>> {
     device.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn watch(device: &Shared, feed: &Feed) {
+fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
     let mut wish = feed.wish();
     let mut last: Option<Arc<Frame>> = None;
     let mut resting = true;
     let mut failures = 0;
-    while !wish.closed {
+    while !wish.closed && !*relief.is_here() {
         let pause = match wish.pace {
             Pace::Full => FULL,
             Pace::Low => LOW,
@@ -69,7 +128,7 @@ fn watch(device: &Shared, feed: &Feed) {
                     locked(device).rest();
                     resting = true;
                 }
-                wish = feed.rest(wish, ASLEEP);
+                wish = feed.rest_beside(&relief.bell, wish, ASLEEP);
                 continue;
             }
         };
@@ -84,12 +143,13 @@ fn watch(device: &Shared, feed: &Feed) {
         match taken {
             Ok(Some(frame)) => {
                 failures = 0;
-                show(frame, &mut last, feed);
+                show(frame, &mut last, feed, relief);
             }
             Ok(None) => failures = 0,
             Err(error) => {
                 failures += 1;
-                if failures == PATIENCE {
+                let is_relieved = relief.is_here();
+                if failures == PATIENCE && !*is_relieved {
                     feed.say(State::Lost {
                         why: error.to_string(),
                         retrying: true,
@@ -97,11 +157,15 @@ fn watch(device: &Shared, feed: &Feed) {
                 }
             }
         }
-        wish = feed.rest(wish, pause);
+        wish = feed.rest_beside(&relief.bell, wish, pause);
     }
 }
 
-fn show(frame: Frame, last: &mut Option<Arc<Frame>>, feed: &Feed) {
+fn show(frame: Frame, last: &mut Option<Arc<Frame>>, feed: &Feed, relief: &Relief) {
+    let is_relieved = relief.is_here();
+    if *is_relieved {
+        return;
+    }
     if last.as_deref() == Some(&frame) {
         feed.say(State::Live);
         return;
@@ -118,6 +182,7 @@ fn show(frame: Frame, last: &mut Option<Arc<Frame>>, feed: &Feed) {
 
 struct Carrier {
     device: Shared,
+    relief: Arc<Relief>,
     pressed: Option<Place>,
 }
 
@@ -164,7 +229,7 @@ impl Carrier {
         }
         let taken = locked(&self.device).frame();
         if let Ok(Some(frame)) = taken {
-            show(frame, &mut None, feed);
+            show(frame, &mut None, feed, &self.relief);
         }
     }
 }

@@ -5,9 +5,10 @@ use ade_devices::android::Sdk;
 use ade_devices::live::{Act, Live, Phase, Picture, Pixels, Place, State, Touch};
 
 use super::emulator::{Emulator, Shown};
-use super::{Fake, Stage, says};
+use super::{Fake, Script, Stage, says};
 
 pub const DISCOVERY: &str = "-s emulator-5554 emu avd discoverypath";
+pub const STARTED: &str = "-s emulator-5554 shell getprop sys.boot_completed";
 pub const DUMP: &str = "-s emulator-5554 exec-out uiautomator dump /dev/tty";
 
 pub struct Rig {
@@ -27,9 +28,13 @@ pub fn attached(emulator: &Emulator) -> Rig {
 
 pub fn attached_showing(emulator: &Emulator, page: &str) -> Rig {
     let stage = Stage::open();
+    attached_through(emulator, page, stage.fake("adb"), stage)
+}
+
+pub fn attached_through(emulator: &Emulator, page: &str, adb: Script, stage: Stage) -> Rig {
     let path = format!("{}\r\nOK\r\n", emulator.discovery.display());
-    let adb = stage
-        .fake("adb")
+    let adb = adb
+        .on(STARTED, says("1\n"))
         .on(DISCOVERY, says(&path))
         .on(DUMP, says(page))
         .on(PASTE, says(""))

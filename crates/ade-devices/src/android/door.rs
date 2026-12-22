@@ -33,20 +33,39 @@ pub(super) struct Door {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub(super) struct Shut(String);
+#[error("{why}")]
+pub(super) struct Shut {
+    why: String,
+    pub(super) is_for_good: bool,
+}
+
+impl Shut {
+    pub(super) fn for_good(why: impl Into<String>) -> Self {
+        Self {
+            why: why.into(),
+            is_for_good: true,
+        }
+    }
+
+    pub(super) fn for_now(why: impl Into<String>) -> Self {
+        Self {
+            why: why.into(),
+            is_for_good: false,
+        }
+    }
+}
 
 impl Door {
     pub(super) fn of(link: &Link) -> Result<Self, Shut> {
         let said = link
             .text(&["emu", "avd", "discoverypath"], QUICK)
-            .map_err(|error| Shut(format!("{NO_DOOR} ({error})")))?;
+            .map_err(|error| Shut::for_now(format!("{NO_DOOR} ({error})")))?;
         let path = said.lines().next().map(str::trim).unwrap_or_default();
         Self::described_in(Path::new(path))
     }
 
     pub(super) fn described_in(file: &Path) -> Result<Self, Shut> {
-        let shut = || Shut(NO_DOOR.to_owned());
+        let shut = || Shut::for_good(NO_DOOR);
         let process = file
             .file_name()
             .and_then(|name| name.to_str())
@@ -70,7 +89,7 @@ impl Door {
             .filter(|token| !token.is_empty())
             .map(|token| Token((*token).to_owned()));
         if token.is_none() && fields.contains_key("grpc.jwks") {
-            return Err(Shut(SIGNED_ONLY.to_owned()));
+            return Err(Shut::for_good(SIGNED_ONLY));
         }
         Ok(Self {
             port,
@@ -108,9 +127,9 @@ mod tests {
         launcher.dir=/sdk/emulator\ngrpc.jwks=/somewhere\n";
 
     fn described(name: &str, text: &str) -> Result<Door, Shut> {
-        let folder = tempfile::tempdir().map_err(|error| Shut(error.to_string()))?;
+        let folder = tempfile::tempdir().map_err(|error| Shut::for_now(error.to_string()))?;
         let file = folder.path().join(name);
-        fs::write(&file, text).map_err(|error| Shut(error.to_string()))?;
+        fs::write(&file, text).map_err(|error| Shut::for_now(error.to_string()))?;
         Door::described_in(&file)
     }
 

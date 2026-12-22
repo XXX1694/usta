@@ -5,6 +5,7 @@ mod feed;
 mod hand;
 mod hold;
 mod keys;
+mod likeness;
 mod memory;
 mod picture;
 mod place;
@@ -28,12 +29,14 @@ pub use feed::Feed;
 pub use hand::{Act, Button, Hand, Phase, Roll, Side, Touch, Wheel};
 pub use hold::{AFTER_A_TOUCH, AFTER_TAKING_OVER, Hold, Holding};
 pub use keys::{Key, Modifiers, Press};
+pub(crate) use likeness::Likeness;
 pub use memory::Memory;
 #[cfg(target_os = "macos")]
 pub use picture::Surface;
 pub use picture::{Picture, Pixels, Turn};
 pub use place::{Area, Place};
 pub use polled::polled;
+pub(crate) use polled::{StandIn, standing_in};
 pub use quiet::{Attention, Calm, Rest};
 pub use shape::{Bezel, Edge, Front, Shape, SideButton};
 
@@ -125,8 +128,7 @@ pub struct Wish {
 
 #[derive(Clone)]
 pub struct Live {
-    model: Arc<str>,
-    shape: Option<Arc<Shape>>,
+    likeness: Arc<Likeness>,
     view: Arc<View>,
 }
 
@@ -147,9 +149,10 @@ impl Live {
     ) -> (Self, Feed) {
         let feed = Feed::new(source);
         let hand = Hand::over(feed.clone(), Hold::by(clock), carry);
+        let likeness = Likeness::default();
+        likeness.is(model, None);
         let live = Self {
-            model: model.into(),
-            shape: None,
+            likeness: Arc::new(likeness),
             view: Arc::new(View::of(feed.clone(), hand)),
         };
         (live, feed)
@@ -164,16 +167,24 @@ impl Live {
     }
 
     pub fn model(&self) -> &str {
-        &self.model
+        self.likeness.model()
     }
 
-    pub fn shaped(mut self, shape: Shape) -> Self {
-        self.shape = Some(Arc::new(shape));
+    pub fn shaped(self, shape: Shape) -> Self {
+        self.likeness.is("", Some(shape));
         self
     }
 
     pub fn shape(&self) -> Option<&Shape> {
-        self.shape.as_deref()
+        self.likeness.shape()
+    }
+
+    pub(crate) fn feed(&self) -> &Feed {
+        &self.view.reins.feed
+    }
+
+    pub(crate) fn likeness(&self) -> Arc<Likeness> {
+        Arc::clone(&self.likeness)
     }
 
     pub fn pictures(&self) -> watch::Receiver<Option<Arc<Picture>>> {

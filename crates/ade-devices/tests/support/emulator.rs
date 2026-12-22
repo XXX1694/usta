@@ -36,12 +36,14 @@ pub struct Notes {
     pub files: Vec<PathBuf>,
     pub watching: usize,
     pub connected: usize,
+    pub turned_away: usize,
 }
 
 struct Shared {
     notes: Mutex<Notes>,
     shown: watch::Sender<Shown>,
     severed: watch::Sender<u32>,
+    asleep: watch::Sender<bool>,
     up_for_ms: u64,
     refuses: Option<&'static str>,
 }
@@ -80,6 +82,7 @@ impl Emulator {
             notes: Mutex::default(),
             shown: watch::channel(shown).0,
             severed: watch::channel(0).0,
+            asleep: watch::channel(false).0,
             up_for_ms,
             refuses,
         });
@@ -95,6 +98,10 @@ impl Emulator {
             process,
             _registry: registry,
         }
+    }
+
+    pub fn sleeps(&self, is_asleep: bool) {
+        self.shared.asleep.send_replace(is_asleep);
     }
 
     pub fn show(&self, shown: Shown) {
@@ -188,7 +195,10 @@ async fn answer(
     let pass = request.headers().get("authorization").cloned();
     let let_in = pass.is_some_and(|pass| pass == format!("Bearer {TOKEN}").as_str());
     let refusal = if let_in { shared.refuses } else { Some("16") };
+    let mut asleep = shared.asleep.subscribe();
+    asleep.wait_for(|is_asleep| !is_asleep).await.ok()?;
     if let Some(status) = refusal {
+        shared.notes.lock().unwrap().turned_away += 1;
         let refused = Response::builder()
             .header("grpc-status", status)
             .header("grpc-message", "no")
