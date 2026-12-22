@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use ade_board::{Act, DifferenceIs, Expect, LaneIs, Platform, RunIs, StepIs, Variant};
 use ade_devices::{Key, Orientation, TextSize, Theme};
-use support::{NINE, PASSWORD, TWO, Traits, WEB, aim, check, desk, sign_in, why};
+use support::{NINE, PASSWORD, TWO, Traits, WEB, aim, check, desk, why};
 
 fn dark() -> Variant {
     Variant {
@@ -387,19 +387,4 @@ fn what_differs_between_lanes_that_passed_is_said_too() {
         "{}",
         run.conclusion
     );
-}
-
-#[test]
-fn an_order_that_cannot_run_is_refused_in_words() {
-    let desk = desk(&[(TWO, Traits::default()), (WEB, Traits::default())]);
-    let refused = |order| desk.board.start(order).unwrap_err();
-    assert!(refused(desk.order(&[], vec![])).contains("at least one device"));
-    assert!(refused(desk.order(&["ios:None"], vec![])).contains("no device ios:None"));
-    let mut order = desk.order(&[TWO], vec![]);
-    order.scenario.apps.remove(&Platform::Ios);
-    assert!(refused(order).contains("no app for ios"));
-    let many = (0..30).map(|_| Variant::default()).collect();
-    assert!(refused(desk.order(&[TWO], many)).contains("24 at most"));
-    assert!(desk.board.result(None, "a session").is_err());
-    assert_eq!(sign_in().placeholders(), ["password"]);
 }

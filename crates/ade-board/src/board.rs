@@ -16,7 +16,6 @@ use crate::report;
 use crate::room::Room;
 use crate::scenario::{Platform, Scenario};
 use crate::seat::{Seats, Stop};
-use crate::shelf::file_name;
 use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState, StepState};
 use crate::variant::{Place, Variant, lane_name};
 use crate::words::conclude;
@@ -191,7 +190,7 @@ impl Board {
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             report::sweep(&self.shared.reports, SystemTime::now());
         }
-        let id = new_id(&scenario.name);
+        let id = report::new_id(&scenario.name);
         let stop = Stop::default();
         let going = Arc::new(Going {
             folder: self.shared.reports.join(&id),
@@ -300,13 +299,6 @@ fn grouped(places: &[Place], variants: &[Variant], pages: &AtomicUsize) -> Vec<G
         }
     }
     groups
-}
-
-fn new_id(name: &str) -> String {
-    let unique = uuid::Uuid::now_v7().simple().to_string();
-    let tail = &unique[unique.len() - 6..];
-    let short: String = file_name(name).chars().take(32).collect();
-    format!("{}-{short}-{tail}", Local::now().format("%Y%m%d-%H%M"))
 }
 
 impl Shared {
