@@ -405,7 +405,9 @@ On the real simulator (iPhone 17 Pro, iOS 26.4, Settings, debug build, load 20) 
 
 The body is drawn from the device's own files when the source knows them (`Live::shape()`: Apple's device type and chrome, the AVD's layout), otherwise from the table in `glass/table.rs`. The simulator's own stream has the island in the picture, so it is not drawn over it; a fallback without it gets the drawn one. An iOS fallback has a button that asks for the stream again (`Source::until_a_restart`); the Android fallback has none, because its screenshots do not hear a restart. An emulator younger than 20 s says "Just started, slow at first" and takes touches (`Feed::is_slow_for`).
 
-A lone notch of a wheel now moves the finger 1.4 % past the touch slop, waits 20 ms and then goes the whole way (`live/wheel.rs`), for every device that has no wheel of its own.
+On the real emulator (Pixel 9 Pro, API 35, Settings, debug build, load 2) the same measurement gives median 44.8 ms, p95 51.7 ms, 60 touches, and 56.5 painted pictures a second while the list moves.
+
+A lone notch of a wheel moved nothing before, on Android and on iOS alike. Now the finger first passes the touch slop (1.4 % of the screen, then 40 ms), glides the whole way in shrinking steps of 16 ms, stands still and lifts (`live/wheel.rs`). Without the glide a simulator took the notch for a fling. On both real devices a notch of 6 or 12 % moves the list by 6 or 12 %, within half a percent.
 
 Not seen: a real window, so neither the cadence on the display nor the delay to the glass; a 120 Hz display. The steps before a device is attached (booting) are not shown yet, because the toolbox attaches it only when it is ready.
 

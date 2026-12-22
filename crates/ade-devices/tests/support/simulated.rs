@@ -72,6 +72,7 @@ fn drive(simctl: &Simctl, udid: &str) {
     let source = bench.live.status().borrow().source.clone();
     assert_eq!(source.not_the_best, None);
     bench.eye.save("home");
+    bench.scrolls_by_a_lone_notch();
     bench.moves();
     bench.answers();
     bench.types();

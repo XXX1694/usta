@@ -11,13 +11,12 @@ const FRAME: Duration = Duration::from_millis(16);
 
 impl Bench {
     pub fn gestures(&mut self) {
-        self.scrolls_by_a_lone_notch();
         self.takes_a_touch_back();
         self.pinches();
         self.goes_slower_and_rests();
     }
 
-    fn scrolls_by_a_lone_notch(&mut self) {
+    pub fn scrolls_by_a_lone_notch(&mut self) {
         self.device.open(SETTINGS).unwrap();
         sleep(SETTLE);
         let long = self.place("button \"Accessibility\"");
