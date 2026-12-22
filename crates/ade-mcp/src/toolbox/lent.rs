@@ -74,6 +74,14 @@ impl Device for Lent {
         self.device.place_of(target)
     }
 
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        self.device.locate(target)
+    }
+
+    fn is_loading(&mut self) -> bool {
+        self.device.is_loading()
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         self.device.touch_size()
     }

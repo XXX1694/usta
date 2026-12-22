@@ -7,8 +7,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ade_devices::Node;
+use ade_mcp::News;
 use serde_json::json;
-use support::stand_in::{node, page, staged};
+use support::stand_in::{FOUND, node, page, staged};
 
 #[test]
 fn a_press_is_answered_with_what_it_changed_and_the_rest_keeps_its_references() {
@@ -169,4 +170,46 @@ fn a_reading_after_an_unseen_act_waits_for_the_screen_to_rest() {
     let begun = Instant::now();
     desk.call("get_accessibility_tree", json!({}));
     assert!(begun.elapsed() < Duration::from_millis(100));
+}
+
+#[test]
+fn a_list_tells_where_an_element_was_when_the_device_knows_it_only_afterwards() {
+    let (_, desk) = staged(vec![page(vec![])]);
+    let mut news = desk.screen().news();
+    let steps = json!([{ "tap": "e20" }]);
+    let reply = desk.call("device_steps", json!({ "steps": steps }));
+    assert!(reply.text.starts_with("Played 1 step"), "{}", reply.text);
+    let heard: Vec<News> = std::iter::from_fn(|| news.try_recv().ok()).collect();
+    let told = |news: &News| matches!(news, News::At { area, .. } if *area == FOUND);
+    let landed = |news: &News| matches!(news, News::Landed { .. });
+    let at = heard.iter().position(told);
+    assert!(
+        at.is_some() && at < heard.iter().position(landed),
+        "{heard:?}"
+    );
+}
+
+#[test]
+fn a_device_that_can_find_an_element_tells_its_place_before_the_press() {
+    let (stage, desk) = staged(vec![page(vec![])]);
+    stage.knows_places.store(true, Ordering::SeqCst);
+    let mut news = desk.screen().news();
+    desk.call("device_tap", json!({ "ref": "e20" }));
+    desk.call("device_steps", json!({ "steps": [{ "tap": "e21" }] }));
+    let heard: Vec<News> = std::iter::from_fn(|| news.try_recv().ok()).collect();
+    let placed = |news: &&News| matches!(news, News::Began(act) if act.area == Some(FOUND));
+    assert_eq!(heard.iter().filter(placed).count(), 2, "{heard:?}");
+}
+
+#[test]
+fn a_page_that_loads_is_read_when_it_is_there() {
+    let (stage, desk) = staged(vec![page(vec![])]);
+    stage.loads.store(5, Ordering::SeqCst);
+    desk.call("device_tap", json!({ "ref": "e20", "look": true }));
+    assert_eq!(stage.loads.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        stage.log.lock().unwrap().len(),
+        2,
+        "it is read once, at the end"
+    );
 }

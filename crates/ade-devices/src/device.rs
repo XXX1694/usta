@@ -81,6 +81,10 @@ pub trait Device: Send {
         None
     }
 
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        self.place_of(target)
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         Err(DeviceError::Refused(
             "this device does not take touches from the preview".to_owned(),

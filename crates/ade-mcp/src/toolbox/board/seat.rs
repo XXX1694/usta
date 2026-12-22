@@ -7,7 +7,7 @@ use ade_devices::live::{Calm, Live};
 use ade_devices::{Before, Device, DeviceError, Frame, Node, Setting, Target};
 
 use super::ledger::Ledger;
-use crate::toolbox::acts::{Deed, Draft};
+use crate::toolbox::acts::{Begun, Deed, Draft};
 use crate::toolbox::bench::Bench;
 use crate::toolbox::looking::after_opening;
 use crate::toolbox::screen::{Focus, Screen};
@@ -109,16 +109,27 @@ impl LaneSeat {
         }
     }
 
-    fn tell(&self, draft: Draft, run: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    fn begin(&self, draft: Draft) -> Begun<'_> {
         let acts = &self.bench.acts;
         let begun = match &self.who {
             Who::Scenario => acts.begin_by(runner(), draft),
             Who::Agent { tool_use, .. } => acts.begin(tool_use.as_deref(), draft),
         };
         self.screen.eyes.open(&self.screen.live);
-        match run() {
+        begun
+    }
+
+    fn tell(
+        &self,
+        device: &mut dyn Device,
+        (draft, at): (Draft, Option<&Target>),
+        run: impl FnOnce(&mut dyn Device) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let late = at.filter(|_| draft.area.is_none());
+        let begun = self.begin(draft);
+        match run(device) {
             Ok(()) => {
-                begun.landed(None);
+                begun.landed(late.and_then(|at| device.place_of(at)));
                 Ok(())
             }
             Err(why) => {
@@ -147,20 +158,24 @@ impl LaneSeat {
         match doing {
             Doing::Open(app) => {
                 let draft = self.draft(Deed::Open, words::open(app));
-                self.tell(draft, || device.open(app).map_err(said))
+                self.tell(device, (draft, None), |device| {
+                    device.open(app).map_err(said)
+                })
             }
             Doing::Tap { target, node } => {
                 let mut draft = self.draft(Deed::Tap, words::tap(*node));
-                draft.area = device.place_of(target);
-                self.tell(draft, || device.tap(target).map_err(said))
+                draft.area = device.locate(target);
+                self.tell(device, (draft, Some(target)), |device| {
+                    device.tap(target).map_err(said)
+                })
             }
             Doing::Type {
                 text, shown, into, ..
             } => {
                 let mut draft = self.draft(Deed::Type, words::typed(shown, &field));
                 let reference = into.map(|node| node.reference.as_str());
-                draft.area = reference
-                    .and_then(|reference| device.place_of(&Target::Element(reference.to_owned())));
+                let field_at = reference.map(|known| Target::Element(known.to_owned()));
+                draft.area = field_at.as_ref().and_then(|at| device.locate(at));
                 let typed = |error: DeviceError| {
                     let why = said(error);
                     if field != Field::Open && why.contains(text) {
@@ -169,17 +184,23 @@ impl LaneSeat {
                         why
                     }
                 };
-                self.tell(draft, || device.type_text(text, reference).map_err(typed))
+                self.tell(device, (draft, field_at.as_ref()), |device| {
+                    device.type_text(text, reference).map_err(typed)
+                })
             }
             Doing::Press(key) => {
                 let draft = self.draft(Deed::Key, words::press(*key));
-                self.tell(draft, || device.key(*key).map_err(said))
+                self.tell(device, (draft, None), |device| {
+                    device.key(*key).map_err(said)
+                })
             }
             Doing::Swipe { from, to } => {
                 let ends = place(device, *from).zip(place(device, *to));
                 let words = words::swipe(*from, *to).to_owned();
                 let draft = self.draft(Deed::Swipe { ends }, words);
-                self.tell(draft, || device.swipe(*from, *to).map_err(said))
+                self.tell(device, (draft, None), |device| {
+                    device.swipe(*from, *to).map_err(said)
+                })
             }
         }
     }
@@ -254,7 +275,7 @@ impl Seat for LaneSeat {
 
     fn heads_for(&mut self, next: &Node) {
         let there = Target::Element(next.reference.clone());
-        let Some(area) = self.device().place_of(&there) else {
+        let Some(area) = self.device().locate(&there) else {
             return;
         };
         let acts = &self.bench.acts;
@@ -294,7 +315,7 @@ impl Seat for LaneSeat {
 
     fn checked(&mut self, name: &str, passed: bool) {
         let draft = self.draft(Deed::Check { passed }, words::check(name));
-        let _ = self.tell(draft, || Ok(()));
+        self.begin(draft).landed(None);
     }
 
     fn still(&mut self) -> Result<Frame, String> {

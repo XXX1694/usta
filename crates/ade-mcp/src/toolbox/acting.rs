@@ -167,7 +167,7 @@ pub(super) fn act<T>(
                 (Deed::Swipe { ends }, None)
             }
         };
-        let area = target.as_ref().and_then(|at| device.place_of(at));
+        let area = target.as_ref().and_then(|at| device.locate(at));
         let begun = bench.acts.begin(
             asked.tool_use.as_deref(),
             Draft {

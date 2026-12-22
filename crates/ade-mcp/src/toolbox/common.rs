@@ -125,6 +125,16 @@ impl Device for Handle {
         (!is_behind).then(|| device.place_of(target)).flatten()
     }
 
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        let mut device = self.looking().ok()?;
+        let is_behind = self.common.is_behind(self.user, is_reference(target));
+        (!is_behind).then(|| device.locate(target)).flatten()
+    }
+
+    fn is_loading(&mut self) -> bool {
+        self.looking().is_ok_and(|mut device| device.is_loading())
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         self.looking()?.touch_size()
     }

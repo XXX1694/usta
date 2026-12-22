@@ -1,10 +1,10 @@
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use ade_devices::live::{Feed, Grip, Live, Memory, Picture, Source};
+use ade_devices::live::{Area, Feed, Grip, Live, Memory, Picture, Source};
 use ade_devices::{Bounds, Device, DeviceError, Frame, Key, Node, Target};
 use ade_mcp::{Listed, Machine};
 use serde_json::json;
@@ -12,6 +12,13 @@ use serde_json::json;
 use super::desk::{Desk, desk};
 
 pub const PHONE: &str = "android:stand-in";
+
+pub const FOUND: Area = Area {
+    left: 0.1,
+    top: 0.2,
+    width: 0.3,
+    height: 0.1,
+};
 
 #[derive(Default)]
 pub struct Stage {
@@ -21,6 +28,8 @@ pub struct Stage {
     pub breaks: AtomicBool,
     pub comes_late: AtomicBool,
     pub tree_comes_first: AtomicBool,
+    pub knows_places: AtomicBool,
+    pub loads: AtomicUsize,
     feed: Mutex<Option<Feed>>,
 }
 
@@ -121,6 +130,27 @@ impl Device for Phone {
 
     fn live(&self) -> Option<Live> {
         Some(self.live.clone())
+    }
+
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        let knows = self.stage.knows_places.load(Ordering::SeqCst);
+        knows.then_some(FOUND).or_else(|| self.place_of(target))
+    }
+
+    fn is_loading(&mut self) -> bool {
+        let left = |left: usize| left.checked_sub(1);
+        let loads = &self.stage.loads;
+        loads
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, left)
+            .is_ok()
+    }
+
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        let Target::Element(reference) = target else {
+            return None;
+        };
+        let log = self.stage.log.lock().unwrap();
+        log.contains(&format!("tap {reference}")).then_some(FOUND)
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {
