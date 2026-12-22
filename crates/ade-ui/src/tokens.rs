@@ -239,7 +239,8 @@ pub mod markdown {
     pub const HEADINGS: [(Pixels, Pixels); 3] =
         [(px(24.), px(32.)), (px(20.), px(28.)), (px(17.), px(27.))];
     pub const INLINE_CODE: Pixels = px(14.4);
-    pub const CELL: Pixels = px(5.);
+    pub const CELL: Pixels = px(6.);
+    pub const CELL_TEXT: Pixels = px(15.);
 }
 
 pub mod toc {
