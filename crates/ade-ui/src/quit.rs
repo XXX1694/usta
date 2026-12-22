@@ -1,7 +1,9 @@
+use std::rc::{Rc, Weak};
+
 use ade_core::AgentStatus;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::{App, Entity, Styled as _, Window};
+use gpui_kit::{App, Entity, Global, Styled as _, Window};
 
 use crate::cockpit::Cockpit;
 use crate::tokens::radius;
@@ -32,12 +34,28 @@ pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
     warning(working, terminals.running(cx))
 }
 
+#[derive(Default)]
+struct Asked(Weak<()>);
+
+impl Global for Asked {}
+
+fn is_asking(window: &mut Window, cx: &mut App) -> bool {
+    let asked = cx.default_global::<Asked>().0.strong_count() > 0;
+    asked && window.has_active_dialog(cx)
+}
+
 pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
     let Some(note) = blocker(cockpit, cx) else {
         cx.quit();
         return true;
     };
+    if is_asking(window, cx) {
+        return false;
+    }
+    let question = Rc::new(());
+    cx.set_global(Asked(Rc::downgrade(&question)));
     window.open_alert_dialog(cx, move |alert, _, _| {
+        let asked = Rc::clone(&question);
         alert
             .rounded(radius::XL)
             .confirm()
@@ -45,6 +63,11 @@ pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> 
             .description(note.clone())
             .ok_text("Quit")
             .ok_variant(ButtonVariant::Danger)
+            .on_close(move |_, _, cx| {
+                if cx.global::<Asked>().0.ptr_eq(&Rc::downgrade(&asked)) {
+                    cx.set_global(Asked::default());
+                }
+            })
             .on_ok(|_, _, cx| {
                 cx.quit();
                 true

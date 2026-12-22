@@ -171,11 +171,30 @@ fn quitting_asks_first_while_a_terminal_is_running(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("cmd-q");
     frame(cx);
-    cx.update(|window, cx| {
-        assert!(window.has_active_dialog(cx));
-        window.close_all_dialogs(cx);
-    });
+    cx.simulate_keystrokes("cmd-q");
     frame(cx);
+    cx.update(|window, cx| assert!(window.has_active_dialog(cx)));
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(!window.has_active_dialog(cx), "one question, asked once");
+    });
+
+    cx.simulate_keystrokes("cmd-n");
+    frame(cx);
+    cx.simulate_keystrokes("cmd-q");
+    frame(cx);
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(
+            window.has_active_dialog(cx),
+            "it is asked over a dialog too"
+        );
+    });
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
 
     let collapsed = cockpit.read_with(cx, |cockpit, _| cockpit.panel_collapsed());
     cx.simulate_keystrokes("ctrl-`");
