@@ -5,6 +5,7 @@ mod clipboard;
 mod device;
 mod devices;
 mod eyes;
+mod glimpse;
 mod hollow;
 mod input;
 #[cfg(target_os = "macos")]

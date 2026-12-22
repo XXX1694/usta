@@ -1,5 +1,4 @@
 use std::fmt;
-#[cfg(target_os = "macos")]
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -7,7 +6,7 @@ use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
-use crate::live::Area;
+use crate::live::{Area, Live};
 use crate::program::Program;
 use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::steady::Steady;
@@ -17,6 +16,7 @@ use super::camera::Camera;
 #[cfg(target_os = "macos")]
 use super::clipboard::Clipboard;
 use super::eyes::{Eyes, Spot};
+use super::glimpse::Glimpse;
 use super::hollow::look_into;
 #[cfg(target_os = "macos")]
 use super::live;
@@ -25,8 +25,6 @@ use super::tidy::tidy;
 use super::ui::tree_of;
 use super::web_page::read_the_web_page;
 use super::{AXE_HINT, QUICK, SLOW, Simctl, input, settings};
-#[cfg(target_os = "macos")]
-use crate::live::Live;
 
 const PRESSED: Duration = Duration::from_millis(40);
 const OFF: &str = "is not booted";
@@ -40,7 +38,6 @@ pub struct IosDevice {
     tools: Simctl,
     #[cfg(target_os = "macos")]
     clipboard: Clipboard,
-    #[cfg(target_os = "macos")]
     live: OnceLock<Live>,
     udid: String,
     snapshot: Option<Node>,
@@ -68,7 +65,6 @@ impl IosDevice {
             axe: tools.axe.clone(),
             #[cfg(target_os = "macos")]
             clipboard: tools.clipboard_of(&udid),
-            #[cfg(target_os = "macos")]
             live: OnceLock::new(),
             #[cfg(target_os = "macos")]
             tools,
@@ -200,7 +196,8 @@ impl Device for IosDevice {
         let mut page = self.eyes.page()?;
         let ask = |spots: &[Spot]| self.eyes.at(spots);
         look_into(&mut page, ask);
-        read_the_web_page(&mut page, ask);
+        let glimpse = |screen| Glimpse::of_the(self.live.get()?, screen);
+        read_the_web_page(&mut page, glimpse, ask);
         let tree = self.steady.named(tree_of(&page)?);
         self.snapshot = Some(tree.clone());
         Ok(tidy(tree.compact()))

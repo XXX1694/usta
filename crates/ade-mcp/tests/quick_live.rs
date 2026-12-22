@@ -43,8 +43,8 @@ fn found(agent: &Agent, wanted: &str, lost: &mut usize) -> String {
             return reference;
         }
         *lost += 1;
-        assert!(*lost < 40, "no {wanted} in\n{outline}");
-        thread::sleep(Duration::from_millis(200));
+        assert!(*lost < 20, "no {wanted} in\n{outline}");
+        thread::sleep(Duration::from_millis(700));
     }
 }
 

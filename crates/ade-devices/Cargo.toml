@@ -37,3 +37,7 @@ objc2-io-surface.workspace = true
 [[test]]
 name = "ios_stream_live"
 harness = false
+
+[[test]]
+name = "reading_live"
+harness = false
