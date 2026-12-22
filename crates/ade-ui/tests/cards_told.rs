@@ -6,14 +6,14 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, EventBus, EventId, PermissionDecision, TaskSession,
-    TraceEvent, TraceKind, TracePayload, UserReply,
+    TraceEvent, TraceKind, TracePayload,
 };
 use ade_ui::{Shell, ids, prefs};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 use support::pointer::bounds;
 use support::wakeups::{let_cards_rest, nudge, pass};
-use support::{feed, frame, next_reply, open, open_session, project, session, trace, world};
+use support::{feed, frame, open, open_session, project, session, trace, world};
 
 const PARSED_LATE: usize = 40;
 const TASK: &str = "Walk through every screen of the sign-in flow and compare it with the design";
@@ -90,6 +90,37 @@ fn a_card_says_which_subagent_asks_at_every_width(cx: &mut TestAppContext) {
 fn long_plan() -> String {
     let step = "Move one more screen to the new tokens and measure it again.\n\n";
     format!("## A long plan\n\n{}", step.repeat(120))
+}
+
+#[gpui_kit::test]
+fn a_long_plan_is_drawn_before_it_can_be_approved(cx: &mut TestAppContext) {
+    let text = long_plan();
+    assert!(text.len() > 4_096);
+    let bus = EventBus::new(64);
+    let mut replies = bus.subscribe();
+    let (shell, cx) = open(cx, Some(bus));
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
+    let (_, running, _, mut events) = world();
+    let plan = permission(&running, Some(Asked::new(AskedKind::Plan, &text)), None);
+    let card = plan.id;
+    events.push(BusEvent::Trace(Arc::new(plan)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let approve = ids::permission_action(card, "allow");
+    let height = |cx: &mut VisualTestContext| {
+        bounds(cx, ids::permission_body(card)).map_or(px(0.), |body| body.size.height)
+    };
+    let mut told = None;
+    for _ in 0..PARSED_LATE {
+        nudge(cx);
+        let drawn = height(cx);
+        cx.update(|window, cx| window.click(approve.clone(), cx));
+        if told.is_none() && replies.try_recv().is_some() {
+            told = Some(drawn);
+        }
+    }
+    let drawn = told.expect("a drawn plan can be approved");
+    assert!(drawn > px(200.), "approved while {drawn:?} of it was drawn");
 }
 
 fn answered(decision: PermissionDecision, cx: &mut TestAppContext) -> String {

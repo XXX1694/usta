@@ -111,10 +111,17 @@ impl SessionView {
         }
     }
 
+    fn is_drawn(&self, card: EventId, cx: &App) -> bool {
+        let held = self.cards.get(card);
+        held.is_none_or(|held| held.is_drawn(cx))
+    }
+
     pub(super) fn ready_share(&self, card: EventId, cx: &App) -> f32 {
-        self.cards
-            .rest(card)
-            .map_or(0.0, |rest| rest.share(now(cx)))
+        if !self.is_drawn(card, cx) {
+            return 0.0;
+        }
+        let rest = self.cards.rest(card);
+        rest.map_or(0.0, |rest| rest.share(now(cx)))
     }
 
     pub(in super::super) fn wake_until_ready(&self, card: EventId, window: &Window, cx: &App) {
@@ -133,7 +140,7 @@ impl SessionView {
 
     pub(super) fn is_meant(&self, card: EventId, click: Option<&ClickEvent>, cx: &App) -> bool {
         let rest = self.cards.rest(card);
-        rest.is_some_and(|rest| rest.is_meant(click, now(cx)))
+        self.is_drawn(card, cx) && rest.is_some_and(|rest| rest.is_meant(click, now(cx)))
     }
 
     pub(super) fn reply_if_meant(
