@@ -105,6 +105,7 @@ fn verdict(
 }
 
 fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
+    let command = check.run.clone();
     page::entry(id)
         .gap(space::S3)
         .child(
@@ -116,10 +117,13 @@ fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
                 .child(SharedString::from(check.name.clone())),
         )
         .child(
-            mono(check.run.clone(), cx)
+            mono(command.clone(), cx)
+                .id(ids::check_command(&check.name))
+                .aria_label(command)
                 .flex_1()
                 .min_w_0()
-                .text_color(cx.theme().muted_foreground),
+                .text_color(cx.theme().muted_foreground)
+                .test_support(),
         )
 }
 
@@ -132,7 +136,7 @@ fn check_row(
     let theme = cx.theme();
     let name = check.name.clone();
     check_line(ids::check_row(&check.name), check, cx)
-        .h(size::ROW_TWO)
+        .min_h(size::ROW_TWO)
         .when(unapproved, |row| {
             row.child(
                 div()

@@ -383,6 +383,10 @@ fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
 }
 
+pub fn check_command(name: &str) -> ElementId {
+    scoped("check-command", name.to_owned())
+}
+
 pub fn decided(card: EventId) -> ElementId {
     scoped("decided", card.to_string())
 }
