@@ -37,6 +37,15 @@ impl Turn {
             Turn::ThreeQuarters => Place::new(1.0 - y, x),
         }
     }
+
+    pub fn shown(self, native: Place) -> Place {
+        let back = match self {
+            Turn::Quarter => Turn::ThreeQuarters,
+            Turn::ThreeQuarters => Turn::Quarter,
+            same => same,
+        };
+        back.native(native)
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -166,6 +175,14 @@ mod tests {
         assert_eq!(Turn::Quarter.native(shown), Place::new(0.125, 0.75));
         assert_eq!(Turn::Half.native(shown), Place::new(0.75, 0.875));
         assert_eq!(Turn::ThreeQuarters.native(shown), Place::new(0.875, 0.25));
+        for turn in [
+            Turn::Upright,
+            Turn::Quarter,
+            Turn::Half,
+            Turn::ThreeQuarters,
+        ] {
+            assert_eq!(turn.shown(turn.native(shown)), shown);
+        }
     }
 
     #[test]

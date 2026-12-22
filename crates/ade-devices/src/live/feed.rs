@@ -35,13 +35,21 @@ impl Feed {
         }
     }
 
-    pub fn show(&self, mut picture: Picture) {
+    pub fn show(&self, picture: Picture) {
+        self.show_as(picture, State::Live);
+    }
+
+    pub fn show_during(&self, picture: Picture, step: &str) {
+        self.show_as(picture, State::Starting(step.to_owned()));
+    }
+
+    fn show_as(&self, mut picture: Picture, state: State) {
         if self.is_over() {
             return;
         }
         picture.number = self.shown.fetch_add(1, Ordering::Relaxed) + 1;
         self.pictures.send_replace(Some(Arc::new(picture)));
-        self.say(State::Live);
+        self.say(state);
     }
 
     pub fn say(&self, state: State) {
@@ -66,6 +74,10 @@ impl Feed {
 
     pub fn source(&self) -> Source {
         self.status.borrow().source.clone()
+    }
+
+    pub fn state(&self) -> State {
+        self.status.borrow().state.clone()
     }
 
     pub fn is_over(&self) -> bool {

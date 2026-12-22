@@ -68,6 +68,8 @@ pub enum Button {
     Lock,
     Back,
     Recents,
+    Louder,
+    Quieter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
