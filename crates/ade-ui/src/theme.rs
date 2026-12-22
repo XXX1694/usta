@@ -37,71 +37,74 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         config.mono_font_family = Some(MONO_FONT.into());
     }
     palette!(config.colors, {
-        background: "#111113",
-        foreground: "#ececee",
-        border: "#232327",
-        input: "#2a2a2f",
+        background: "#141417",
+        foreground: "#ededf0",
+        border: "#2b2b31",
+        input: "#3e3e46",
         ring: "#2fd3c1",
-        caret: "#ececee",
+        caret: "#ededf0",
         selection: "#2fd3c14d",
-        accent: "#1d1d21",
-        accent_foreground: "#ececee",
-        muted: "#18181b",
-        muted_foreground: "#8c8c95",
-        popover: "#18181b",
-        popover_foreground: "#ececee",
+        accent: "#2a2a30",
+        accent_foreground: "#ededf0",
+        muted: "#0e0e10",
+        muted_foreground: "#a0a0aa",
+        group_box: "#1c1c20",
+        group_box_foreground: "#ededf0",
+        popover: "#1f1f24",
+        popover_foreground: "#ededf0",
         primary: "#2fd3c1",
         primary_hover: "#52dccd",
         primary_active: "#26bcab",
         primary_foreground: "#0b0d10",
-        secondary: "#18181b",
-        secondary_hover: "#1d1d21",
-        secondary_active: "#26262b",
-        secondary_foreground: "#ececee",
+        secondary: "#1c1c20",
+        secondary_hover: "#2a2a30",
+        secondary_active: "#34343c",
+        secondary_foreground: "#ededf0",
         danger: "#e5636b",
         danger_hover: "#eb7b82",
         danger_active: "#d4525a",
-        danger_foreground: "#111113",
+        danger_foreground: "#141417",
         success: "#6fcf73",
         success_hover: "#8ad88d",
         success_active: "#5cbd60",
-        success_foreground: "#111113",
+        success_foreground: "#141417",
         warning: "#e2a646",
         warning_hover: "#e8b663",
         warning_active: "#d09535",
-        warning_foreground: "#111113",
+        warning_foreground: "#141417",
         info: "#2fd3c1",
         info_hover: "#52dccd",
         info_active: "#26bcab",
         info_foreground: "#0b0d10",
         link: "#52dccd",
-        sidebar: "#151517",
-        sidebar_foreground: "#ececee",
-        sidebar_border: "#232327",
-        sidebar_accent: "#1f1f23",
-        sidebar_accent_foreground: "#ececee",
+        sidebar: "#0e0e10",
+        sidebar_foreground: "#ededf0",
+        sidebar_border: "#2b2b31",
+        sidebar_accent: "#2a2a30",
+        sidebar_accent_foreground: "#ededf0",
         sidebar_primary: "#2fd3c1",
         sidebar_primary_foreground: "#0b0d10",
-        title_bar: "#151517",
-        title_bar_border: "#232327",
-        status_bar: "#151517",
-        status_bar_border: "#232327",
-        list: "#111113",
-        list_even: "#111113",
-        list_head: "#151517",
-        list_hover: "#18181b",
-        list_active: "#1d1d21",
+        title_bar: "#0e0e10",
+        title_bar_border: "#2b2b31",
+        status_bar: "#0e0e10",
+        status_bar_border: "#2b2b31",
+        list: "#141417",
+        list_even: "#141417",
+        list_head: "#1c1c20",
+        list_hover: "#2a2a30",
+        list_active: "#34343c",
         list_active_border: "#2fd3c1",
-        tab_bar: "#111113",
-        tab: "#111113",
-        tab_active: "#26262b",
-        tab_active_foreground: "#ececee",
-        tab_foreground: "#8c8c95",
-        tab_bar_segmented: "#2a2a2f",
+        tab_bar: "#141417",
+        tab: "#141417",
+        tab_active: "#34343c",
+        tab_active_foreground: "#ededf0",
+        tab_foreground: "#a0a0aa",
+        tab_bar_segmented: "#2a2a30",
+        switch: "#73737e",
         progress_bar: "#2fd3c1",
-        scrollbar_thumb: "#2f2f35",
-        scrollbar_thumb_hover: "#45454d",
-        skeleton: "#18181b",
+        scrollbar_thumb: "#3e3e46",
+        scrollbar_thumb_hover: "#5a5a64",
+        skeleton: "#1c1c20",
         overlay: "#0000008c",
     });
     config
@@ -112,19 +115,27 @@ pub mod layout {
 
     use gpui_kit::{Pixels, Rems, px, rems};
 
+    pub const TRAFFIC_LIGHTS: Pixels = px(19.);
+    #[cfg(target_os = "macos")]
+    pub const LIGHTS_ROOM: Pixels = px(86.);
+    #[cfg(not(target_os = "macos"))]
+    pub const LIGHTS_ROOM: Pixels = px(12.);
+    pub const CORNER_ROOM: Pixels = px(180.);
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
     pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
     pub const SHORT_WINDOW: Pixels = px(760.);
     pub const SIDEBAR_WIDTH: Pixels = px(264.);
+    pub const SIDEBAR_WORDED: Pixels = px(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
-    pub const PANEL_WIDTH: Pixels = px(440.);
+    pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     pub const CENTER_MIN: Pixels = px(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
     pub const CONTENT_WIDTH: Rems = rems(52.);
-    pub const INBOX_WIDTH: Rems = rems(56.);
+    pub const INBOX_WIDTH: Rems = rems(64.);
+    pub const INBOX_ROOMY: Pixels = px(840.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const BUBBLE_SHARE: f32 = 0.82;
     pub const DETAIL_LINES: usize = 28;
@@ -139,8 +150,8 @@ pub mod layout {
     pub const WHEEL_BURST: u32 = 12;
     pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
     pub const HAIRLINE: Pixels = px(1.);
-    pub const DIALOG_WIDTH: Pixels = px(440.);
-    pub const PALETTE_WIDTH: Pixels = px(560.);
+    pub const DIALOG_WIDTH: Pixels = px(520.);
+    pub const PALETTE_WIDTH: Pixels = px(640.);
     pub const PALETTE_HEIGHT: Pixels = px(360.);
 }
 

@@ -14,7 +14,7 @@ use crate::fill;
 use crate::marks::SHELL_ICON;
 use crate::motion::ticker;
 use crate::status::{Tone, gate_word, status_label};
-use crate::tokens::{Type, glow, halo, motion, size, space};
+use crate::tokens::{Type, glow, halo, motion, size, space, width};
 
 const EMBER_HALO: f32 = 1.6;
 
@@ -37,11 +37,31 @@ pub fn agent_mark(
     id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
+    drawn_mark(agent, status, lit, EMBER_HALO, id.into(), cx)
+}
+
+pub fn list_mark(
+    agent: AgentKind,
+    status: AgentStatus,
+    lit: bool,
+    id: impl Into<ElementId>,
+    cx: &App,
+) -> AnyElement {
+    drawn_mark(agent, status, lit, 0.0, id.into(), cx)
+}
+
+fn drawn_mark(
+    agent: AgentKind,
+    status: AgentStatus,
+    lit: bool,
+    glowing: f32,
+    id: ElementId,
+    cx: &App,
+) -> AnyElement {
     let working = status == AgentStatus::Working;
     if agent == AgentKind::Shell {
         return glyph(SHELL_ICON, size::ICON, lit || working, cx).into_any_element();
     }
-    let id = id.into();
     let seed = embers::seed(&id);
     let theme = cx.theme();
     if !working {
@@ -56,7 +76,7 @@ pub fn agent_mark(
     let mark = div()
         .flex_none()
         .rounded_full()
-        .shadow(halo(accent, EMBER_HALO));
+        .when(glowing > 0.0, |mark| mark.shadow(halo(accent, glowing)));
     if cx.reduce_motion() {
         return mark
             .child(embers(size::ICON, accent, None, seed))
@@ -113,9 +133,15 @@ pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         .items_center()
         .justify_center()
         .p(space::S6)
-        .text_center()
-        .text_color(cx.theme().muted_foreground)
-        .child(text.into())
+        .child(
+            div()
+                .w_full()
+                .min_w_0()
+                .max_w(width::NOTE)
+                .text_center()
+                .text_color(cx.theme().muted_foreground)
+                .child(text.into()),
+        )
 }
 
 pub fn section_label(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -194,7 +220,7 @@ pub fn glyph(icon: IconName, size: Pixels, lit: bool, cx: &App) -> Svg {
 pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
     let theme = cx.theme();
     if waiting {
-        fill::ring(cx)
+        fill::waiting_ring(cx)
     } else {
         theme.border
     }

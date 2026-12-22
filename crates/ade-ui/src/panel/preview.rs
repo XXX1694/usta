@@ -4,7 +4,6 @@ use std::sync::Arc;
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div, img, px};
@@ -13,6 +12,7 @@ use super::{Panel, live, runtime};
 use crate::cockpit::RunState;
 use crate::format::{counted, is_web_address};
 use crate::ids;
+use crate::segmented::{Segment, segmented};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{dot, mono, quiet, row_icon};
@@ -174,21 +174,17 @@ pub(super) fn preview(
                 .h(size::SUBBAR)
                 .px(space::S3)
                 .gap(space::S3)
-                .child(
-                    TabBar::new(ids::PREVIEW_SURFACES)
-                        .segmented()
-                        .selected_index(selected)
-                        .on_click(move |index: &usize, _, cx| {
-                            if let Some(surface) = choices.get(*index).copied() {
-                                pick.update(cx, |cockpit, cx| cockpit.show_surface(surface, cx));
-                            }
-                        })
-                        .children(
-                            surfaces
-                                .iter()
-                                .map(|surface| Tab::new().label(surface.label())),
-                        ),
-                )
+                .child(segmented(
+                    ids::PREVIEW_SURFACES,
+                    surfaces.iter().map(|surface| Segment::new(surface.label())),
+                    selected,
+                    move |index: &usize, _, cx| {
+                        if let Some(surface) = choices.get(*index).copied() {
+                            pick.update(cx, |cockpit, cx| cockpit.show_surface(surface, cx));
+                        }
+                    },
+                    cx,
+                ))
                 .child(run_control(panel, session.id, cx)),
         )
         .child(div().flex_1().min_h_0().child(body))

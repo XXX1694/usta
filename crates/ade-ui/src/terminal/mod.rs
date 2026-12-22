@@ -18,6 +18,7 @@ use gpui_kit::{
 
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
+use crate::fill;
 use crate::prefs;
 use crate::theme::layout;
 use crate::widgets::quiet;
@@ -354,7 +355,7 @@ impl Render for TerminalView {
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .size_full()
-            .bg(cx.theme().background)
+            .bg(fill::inset(cx))
             .on_key_down(cx.listener(Self::key_down))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::paste))

@@ -3,6 +3,14 @@ use gpui_kit::{App, Hsla};
 
 use crate::tokens::{IDLE_MIX, RING_ALPHA, mix};
 
+pub fn card(cx: &App) -> Hsla {
+    cx.theme().group_box
+}
+
+pub fn inset(cx: &App) -> Hsla {
+    cx.theme().muted
+}
+
 pub fn hover(cx: &App) -> Hsla {
     cx.theme().accent
 }
@@ -13,6 +21,14 @@ pub fn selected(cx: &App) -> Hsla {
 
 pub fn ring(cx: &App) -> Hsla {
     cx.theme().ring.opacity(RING_ALPHA)
+}
+
+pub fn waiting(cx: &App) -> Hsla {
+    cx.theme().warning
+}
+
+pub fn waiting_ring(cx: &App) -> Hsla {
+    waiting(cx).opacity(RING_ALPHA)
 }
 
 pub fn idle(cx: &App) -> Hsla {

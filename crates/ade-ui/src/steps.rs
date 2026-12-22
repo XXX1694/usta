@@ -48,10 +48,11 @@ pub fn meter(shown: f32, progress: TaskProgress, cx: &App) -> Div {
                         .bg(theme.primary),
                 ),
         )
-        .child(SharedString::from(format!(
-            "{} / {}",
-            progress.done, progress.total
-        )))
+        .child(figures(progress))
+}
+
+pub fn figures(progress: TaskProgress) -> SharedString {
+    SharedString::from(format!("{} / {}", progress.done, progress.total))
 }
 
 pub fn rail(tasks: &[SessionTask], activity: Option<&str>, cx: &App) -> Div {
@@ -139,15 +140,13 @@ fn node(state: TaskState, cx: &App) -> Div {
             .size(size::NODE)
             .rounded_full()
             .border_2()
-            .border_color(theme.primary)
-            .bg(theme.background),
+            .border_color(theme.primary),
         TaskState::Pending => div()
             .flex_none()
             .size(size::DOT)
             .rounded_full()
             .border_1()
-            .border_color(groove(cx))
-            .bg(theme.background),
+            .border_color(groove(cx)),
     }
 }
 

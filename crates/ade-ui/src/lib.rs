@@ -5,6 +5,8 @@ mod bridge;
 pub mod cockpit;
 mod code;
 pub mod command_palette;
+#[cfg(test)]
+mod contrast;
 pub mod craft;
 pub mod detail;
 mod embers;
@@ -25,6 +27,7 @@ pub mod prefs;
 pub mod project;
 pub mod projects;
 pub mod quit;
+mod segmented;
 mod session;
 mod settings;
 mod shell;

@@ -1,0 +1,156 @@
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::{App, Hsla, Rgba, TestAppContext};
+
+use crate::{fill, theme};
+
+const TEXT: f32 = 4.5;
+const LARGE_OR_CONTROL: f32 = 3.0;
+
+fn linear(channel: f32) -> f32 {
+    if channel <= 0.040_45 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn luminance(color: Rgba) -> f32 {
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+fn over(ink: Hsla, surface: Hsla) -> Rgba {
+    let (ink, surface): (Rgba, Rgba) = (ink.into(), surface.into());
+    let blend = |front: f32, back: f32| back + (front - back) * ink.a;
+    Rgba {
+        r: blend(ink.r, surface.r),
+        g: blend(ink.g, surface.g),
+        b: blend(ink.b, surface.b),
+        a: 1.0,
+    }
+}
+
+fn ratio(ink: Hsla, surface: Hsla) -> f32 {
+    let front = luminance(over(ink, surface));
+    let back = luminance(surface.into());
+    (front.max(back) + 0.05) / (front.min(back) + 0.05)
+}
+
+fn surfaces(cx: &App) -> [(&'static str, Hsla); 6] {
+    let theme = cx.theme();
+    [
+        ("canvas", theme.background),
+        ("chrome", theme.sidebar),
+        ("card", fill::card(cx)),
+        ("inset", fill::inset(cx)),
+        ("popover", theme.popover),
+        ("hover", fill::hover(cx)),
+    ]
+}
+
+#[track_caller]
+fn at_least(least: f32, name: &str, ink: Hsla, place: &str, surface: Hsla) {
+    let found = ratio(ink, surface);
+    assert!(
+        found >= least,
+        "{name} on {place} is {found:.2}:1, under {least}:1"
+    );
+}
+
+#[gpui_kit::test]
+fn text_reads_on_every_surface(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        for (place, surface) in surfaces(cx) {
+            at_least(TEXT, "text", theme.foreground, place, surface);
+            at_least(TEXT, "quiet text", theme.muted_foreground, place, surface);
+            at_least(TEXT, "the accent", theme.primary, place, surface);
+            at_least(TEXT, "amber", fill::waiting(cx), place, surface);
+        }
+        let selected = fill::selected(cx);
+        at_least(
+            TEXT,
+            "text",
+            theme.foreground,
+            "the selected fill",
+            selected,
+        );
+        at_least(
+            TEXT,
+            "quiet text",
+            theme.muted_foreground,
+            "the selected fill",
+            selected,
+        );
+        for (place, surface) in [
+            ("canvas", theme.background),
+            ("chrome", theme.sidebar),
+            ("card", fill::card(cx)),
+        ] {
+            at_least(TEXT, "red", theme.danger, place, surface);
+            at_least(TEXT, "green", theme.success, place, surface);
+            at_least(TEXT, "idle text", fill::idle(cx), place, surface);
+        }
+        at_least(
+            TEXT,
+            "a primary label",
+            theme.primary_foreground,
+            "the accent",
+            theme.primary,
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        for (place, surface) in [("canvas", theme.background), ("card", fill::card(cx))] {
+            at_least(LARGE_OR_CONTROL, "a switch", theme.switch, place, surface);
+            at_least(LARGE_OR_CONTROL, "focus", fill::ring(cx), place, surface);
+            at_least(
+                LARGE_OR_CONTROL,
+                "what waits",
+                fill::waiting_ring(cx),
+                place,
+                surface,
+            );
+        }
+        at_least(
+            LARGE_OR_CONTROL,
+            "a switch thumb",
+            theme.switch_thumb,
+            "its track",
+            theme.switch,
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        let ladder = [
+            theme.sidebar,
+            theme.background,
+            fill::card(cx),
+            theme.popover,
+            fill::hover(cx),
+            fill::selected(cx),
+        ];
+        let levels: Vec<f32> = ladder
+            .into_iter()
+            .map(|surface| luminance(surface.into()))
+            .collect();
+        assert!(
+            levels.windows(2).all(|pair| pair[0] < pair[1]),
+            "{levels:?}"
+        );
+        assert_eq!(theme.sidebar, fill::inset(cx));
+    });
+}

@@ -30,14 +30,16 @@ pub fn hex(color: Hsla) -> SharedString {
 fn surfaces(cx: &App) -> Vec<(&'static str, Hsla)> {
     let theme = cx.theme();
     vec![
-        ("background", theme.background),
+        ("fill · inset", fill::inset(cx)),
         ("sidebar", theme.sidebar),
-        ("muted", theme.muted),
+        ("background", theme.background),
+        ("fill · card", fill::card(cx)),
         ("popover", theme.popover),
         ("fill · hover", fill::hover(cx)),
         ("fill · selected", fill::selected(cx)),
         ("border", theme.border),
         ("input", theme.input),
+        ("switch", theme.switch),
     ]
 }
 
@@ -47,7 +49,10 @@ fn inks(cx: &App) -> Vec<(&'static str, Hsla)> {
         ("foreground", theme.foreground),
         ("muted_foreground", theme.muted_foreground),
         ("primary", theme.primary),
-        ("ring · waiting", fill::ring(cx)),
+        ("fill · idle", fill::idle(cx)),
+        ("fill · ring", fill::ring(cx)),
+        ("fill · waiting", fill::waiting(cx)),
+        ("fill · waiting_ring", fill::waiting_ring(cx)),
         ("selection", theme.selection),
         ("link", theme.link),
         ("success", theme.success),
@@ -123,6 +128,7 @@ pub fn typography(cx: &App) -> AnyElement {
             div().type_title().font_medium(),
             cx,
         ))
+        .child(type_row("prose · 15/24", div().type_prose(), cx))
         .child(type_row("body · 14/22", div().type_body(), cx))
         .child(type_row(
             "meta · 13/18",
@@ -180,6 +186,7 @@ pub fn spacing(cx: &App) -> AnyElement {
         ("S8", space::S8),
         ("S10", space::S10),
         ("S12", space::S12),
+        ("ICON_EDGE", space::ICON_EDGE),
     ];
     v_flex()
         .gap(space::S2)
@@ -202,7 +209,7 @@ fn tile(name: &'static str, corner: Pixels, cx: &App) -> Div {
                 .rounded(corner)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.muted),
+                .bg(fill::card(cx)),
         )
         .child(
             div()
@@ -234,7 +241,7 @@ fn lifted(name: &'static str, lift: Vec<gpui_kit::BoxShadow>, cx: &App) -> Div {
                 .rounded(radius::LG)
                 .border_1()
                 .border_color(theme.border)
-                .bg(theme.background)
+                .bg(fill::card(cx))
                 .shadow(lift),
         )
         .child(
@@ -251,7 +258,7 @@ pub fn elevation(cx: &App) -> AnyElement {
         .gap(space::S8)
         .p(space::S4)
         .child(lifted("flat", Vec::new(), cx))
-        .child(lifted("glow · needs you", glow(theme.ring), cx))
+        .child(lifted("glow · needs you", glow(fill::waiting(cx)), cx))
         .child(
             v_flex()
                 .gap(space::S3)

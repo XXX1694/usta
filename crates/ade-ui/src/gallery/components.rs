@@ -73,11 +73,11 @@ const TOOLS: [RowKind; 9] = [
     RowKind::Work,
 ];
 
-fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
+pub(super) fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("gallery-{part}-{name}")))
 }
 
-fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) -> Div {
+pub(super) fn labelled(label: impl Into<SharedString>, sample: impl IntoElement, cx: &App) -> Div {
     v_flex().items_start().gap(space::S2).child(sample).child(
         div()
             .type_caption()
@@ -114,6 +114,11 @@ pub fn buttons(cx: &App) -> AnyElement {
             labelled(
                 "ghost",
                 Button::new(id("ghost")).label("Cancel").ghost(),
+                cx,
+            ),
+            labelled(
+                "warning · waits for you",
+                Button::new(id("warning")).label("Answer").warning(),
                 cx,
             ),
             labelled(
@@ -370,12 +375,12 @@ pub fn cards(cx: &App) -> AnyElement {
     row([
         labelled(
             "card",
-            card("At rest", "Hairline, canvas, LG, CARD padding.").card(cx),
+            card("At rest", "Hairline, card surface, LG, CARD padding.").card(cx),
             cx,
         ),
         labelled(
             "waiting_card",
-            card("Waits for you", "The waiting ring and the glow.").waiting_card(true, cx),
+            card("Waits for you", "The amber ring and the one glow.").waiting_card(true, cx),
             cx,
         ),
     ])

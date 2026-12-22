@@ -9,7 +9,6 @@ mod worktrees;
 use ade_core::ProjectId;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -20,6 +19,7 @@ use crate::brands::stack_tile;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::ids;
 use crate::page;
+use crate::segmented::{Segment, segmented};
 use crate::tokens::{Type, size, space};
 use crate::widgets::{mono, quiet};
 
@@ -162,6 +162,7 @@ impl Render for ProjectView {
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.run.sync(id, &setup.config.run, window, cx);
         self.kit.follow(id);
+        let shown = cx.entity();
         let theme = cx.theme();
         let selected = ProjectTab::ALL
             .iter()
@@ -190,23 +191,17 @@ impl Render for ProjectView {
                     ))
                     .child(page::title(project.name.clone(), Some(path))),
             )
-            .child(
-                h_flex().child(
-                    TabBar::new(ids::PROJECT_TABS)
-                        .segmented()
-                        .selected_index(selected)
-                        .on_click(cx.listener(|this, index: &usize, _, cx| {
-                            if let Some(tab) = ProjectTab::ALL.get(*index).copied() {
-                                this.show(tab, cx);
-                            }
-                        }))
-                        .children(
-                            ProjectTab::ALL
-                                .iter()
-                                .map(|tab| Tab::new().label(tab.label())),
-                        ),
-                ),
-            )
+            .child(h_flex().child(segmented(
+                ids::PROJECT_TABS,
+                ProjectTab::ALL.iter().map(|tab| Segment::new(tab.label())),
+                selected,
+                move |index: &usize, _, cx| {
+                    if let Some(tab) = ProjectTab::ALL.get(*index).copied() {
+                        shown.update(cx, |this, cx| this.show(tab, cx));
+                    }
+                },
+                cx,
+            )))
             .when_some(setup.problem.clone(), |column, problem| {
                 column.child(
                     div()

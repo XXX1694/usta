@@ -15,6 +15,7 @@ use gpui_kit::{
 };
 
 use crate::detail::{DetailLine, LineTone};
+use crate::fill;
 use crate::syntax::{Lang, Lexer, Spans, Token, highlight};
 use crate::tokens::{Type, radius, size, space};
 
@@ -192,7 +193,7 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .overflow_hidden()
         .border_1()
         .border_color(theme.border)
-        .bg(theme.muted)
+        .bg(fill::inset(cx))
         .font_family(theme.mono_font_family.clone())
         .type_code()
         .children(lines.iter().map(|line| {
