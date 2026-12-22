@@ -3,24 +3,19 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, HighlightStyle, Role, SharedString, StyledText, TestSupportExt,
-    div, relative,
-};
+use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
 
 use super::SessionView;
 use super::sheet::Sheet;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
+use crate::steps;
 use crate::theme::layout;
-use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, size, space};
+use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
 const TITLE: &str = "Tasks";
-const DONE: char = '✓';
-const NO_BREAK: char = '\u{a0}';
-const BETWEEN: &str = "   ";
 const ALL_DONE: &str = "All of them are done";
 
 pub(super) fn checklist(
@@ -71,22 +66,10 @@ pub(super) fn checklist(
         .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
         .test_support()
         .into_any_element();
-    let doing = session
-        .activity
-        .as_deref()
-        .filter(|_| !session.waits_for_subagents);
     let shown: Vec<Div> = if open {
-        let left = session
-            .tasks
-            .iter()
-            .filter(|task| task.state != TaskState::Done)
-            .map(|task| line(task, doing, None, cx));
-        done_in_one(&session.tasks, cx)
-            .into_iter()
-            .chain(left)
-            .collect()
+        vec![steps::list(&session.tasks, cx)]
     } else {
-        now_and_next(session, doing, short, cx)
+        now_and_next(session, short, cx)
     };
     let list = v_flex().w_full().children(shown).map(|list| match open {
         true => list.id(ids::TASKS_LIST).test_support().into_any_element(),
@@ -102,29 +85,13 @@ pub(super) fn checklist(
             .w_full()
             .flex_none()
             .pt(space::S2)
-            .map(|block| {
-                if sheet.annotated() {
-                    return block.child(sheet.row(Some(toggle), list));
-                }
-                let row = h_flex()
-                    .w_full()
-                    .items_start()
-                    .gap(space::S3)
-                    .child(
-                        div()
-                            .flex_none()
-                            .ml(-size::ICON_SM - space::S1)
-                            .child(toggle),
-                    )
-                    .child(div().flex_1().min_w_0().child(list));
-                block.child(sheet.row(None, row))
-            })
+            .child(sheet.row(Some(toggle), list))
             .child(sheet.row(None, ruled))
             .into_any_element(),
     )
 }
 
-fn now_and_next(session: &TaskSession, doing: Option<&str>, short: bool, cx: &App) -> Vec<Div> {
+fn now_and_next(session: &TaskSession, short: bool, cx: &App) -> Vec<Div> {
     let left: Vec<&SessionTask> = session
         .tasks
         .iter()
@@ -143,11 +110,9 @@ fn now_and_next(session: &TaskSession, doing: Option<&str>, short: bool, cx: &Ap
     let next = left.iter().enumerate().find(|(index, _)| *index != at);
     let next = next.filter(|_| !short).map(|(_, task)| {
         let more = (more > 0).then(|| format!("and {more} more"));
-        line(task, None, more, cx)
+        line(task, more, cx)
     });
-    std::iter::once(line(now, doing, None, cx))
-        .chain(next)
-        .collect()
+    std::iter::once(line(now, None, cx)).chain(next).collect()
 }
 
 fn said(text: impl Into<SharedString>) -> Div {
@@ -157,42 +122,14 @@ fn said(text: impl Into<SharedString>) -> Div {
         .child(div().min_w_0().truncate().child(text.into()))
 }
 
-fn done_in_one(tasks: &[SessionTask], cx: &App) -> Option<Div> {
+fn line(task: &SessionTask, more: Option<String>, cx: &App) -> Div {
     let theme = cx.theme();
-    let sign = HighlightStyle {
-        color: Some(theme.primary),
-        ..HighlightStyle::default()
-    };
-    let mut text = String::new();
-    let mut signs = Vec::new();
-    for task in tasks.iter().filter(|task| task.state == TaskState::Done) {
-        if !text.is_empty() {
-            text.push_str(BETWEEN);
-        }
-        text.push_str(&task.title);
-        text.push(NO_BREAK);
-        let from = text.len();
-        text.push(DONE);
-        signs.push((from..text.len(), sign));
-    }
-    (!text.is_empty()).then(|| {
-        div()
-            .w_full()
-            .py(space::S0_5)
-            .type_body()
-            .text_color(theme.muted_foreground)
-            .child(StyledText::new(text).with_highlights(signs))
-    })
-}
-
-fn line(task: &SessionTask, doing: Option<&str>, more: Option<String>, cx: &App) -> Div {
-    let theme = cx.theme();
-    let ink = match task.state {
-        TaskState::Done => theme.muted_foreground,
-        TaskState::InProgress => theme.foreground,
-        TaskState::Pending => fill::idle(cx),
-    };
     let at_work = task.state == TaskState::InProgress;
+    let ink = if at_work {
+        theme.foreground
+    } else {
+        fill::idle(cx)
+    };
     h_flex()
         .w_full()
         .h(sheet::ENTRY)
@@ -203,9 +140,6 @@ fn line(task: &SessionTask, doing: Option<&str>, more: Option<String>, cx: &App)
             div()
                 .min_w_0()
                 .truncate()
-                .when(at_work && doing.is_some(), |title| {
-                    title.flex_none().max_w(relative(layout::TITLE_SHARE))
-                })
                 .when(at_work, |title| title.font_medium())
                 .child(SharedString::from(task.title.clone())),
         )
@@ -213,15 +147,6 @@ fn line(task: &SessionTask, doing: Option<&str>, more: Option<String>, cx: &App)
             div()
                 .flex_none()
                 .type_meta()
-                .text_color(fill::idle(cx))
                 .child(SharedString::from(more))
-        }))
-        .children(doing.filter(|_| at_work).map(|doing| {
-            div()
-                .min_w_0()
-                .truncate()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(doing.to_owned()))
         }))
 }

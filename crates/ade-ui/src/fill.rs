@@ -1,7 +1,7 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, rgb};
 
-use crate::theme::{device, diff};
+use crate::theme::{device, diff, ink};
 use crate::tokens::{
     ADDED_ALPHA, FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, REMOVED_ALPHA, RING_ALPHA, SOFT_MIX,
     mix,
@@ -51,6 +51,14 @@ pub fn waiting_ring(cx: &App) -> Hsla {
 pub fn idle(cx: &App) -> Hsla {
     let theme = cx.theme();
     mix(theme.background, theme.muted_foreground, IDLE_MIX)
+}
+
+pub fn control() -> Hsla {
+    rgb(ink::CONTROL).into()
+}
+
+pub fn off() -> Hsla {
+    rgb(ink::OFF).into()
 }
 
 pub fn idle_lit(cx: &App) -> Hsla {

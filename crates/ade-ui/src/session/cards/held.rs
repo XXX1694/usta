@@ -1,14 +1,18 @@
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use ade_core::{
-    Asked, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload,
-    UserReply,
+    Asked, AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent,
+    TracePayload, UserReply,
 };
+use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window};
+use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
+use super::body::markdown;
 use crate::session::reader::Reading;
 use crate::status::agent_name;
 use crate::tokens::{size, space};
@@ -21,43 +25,67 @@ pub(crate) struct Held {
     pub card: FocusHandle,
     pub field: FocusHandle,
     pub room: Pixels,
+    pub plan: Option<Entity<TextViewState>>,
+    pub whole: bool,
+    pub measured: Rc<Cell<Measured>>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct Measured {
+    pub card: Pixels,
+    pub block: Pixels,
+    pub content: Pixels,
 }
 
 impl Held {
-    pub(crate) fn new(agent: &str, window: &mut Window, cx: &mut App) -> Self {
-        let placeholder = format!("Tell {agent} what to do instead (optional)");
+    pub(crate) fn new(agent: &str, plan: bool, window: &mut Window, cx: &mut App) -> Self {
+        let refusal = if plan { "Keep planning" } else { "Deny" };
+        let placeholder = format!("{refusal}, and tell {agent} what to do instead");
         Self {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
             room: size::ASKED,
+            plan: None,
+            whole: false,
+            measured: Rc::default(),
         }
     }
 
-    pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
-        self.room = whole_lines(room(plan, window), plan);
+    pub(crate) fn is_cut(&self) -> bool {
+        self.measured.get().content > self.room
     }
 
-    fn fit_beside(&mut self, asked: Option<&Asked>, plan: bool, feed: Pixels, window: &Window) {
-        let warned = asked.map_or(0, |asked| asked.notes.len() + usize::from(asked.hidden > 0));
-        let around = size::AROUND_ASKED + size::ROW_TWO * warned as f32;
-        let room = room(plan, window).min((feed - around).max(size::ASKED_LEAST));
-        self.room = whole_lines(room, plan);
+    pub(crate) fn read_as_a_plan(&mut self, asked: &Asked, cx: &mut App) {
+        let text = markdown(asked);
+        let plan = self
+            .plan
+            .get_or_insert_with(|| {
+                cx.new(|cx| TextViewState::markdown(&text, cx).hit_testable(true))
+            })
+            .clone();
+        plan.update(cx, |plan, cx| plan.set_text(&text, cx));
+    }
+
+    pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
+        self.room = room(plan, window);
+    }
+
+    fn fit_beside(&mut self, feed: Pixels) {
+        let Measured { card, block, .. } = self.measured.get();
+        let around = if card > block && block > px(0.) {
+            card - block
+        } else {
+            size::AROUND_ASKED
+        };
+        self.room = (feed - around - space::S6 - space::S3).max(size::ASKED_LEAST);
     }
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (!words.is_empty()).then_some(words)
     }
-}
-
-fn whole_lines(room: Pixels, prose: bool) -> Pixels {
-    if prose {
-        return room;
-    }
-    let lines = ((room - space::S2) / size::CODE_LINE).floor();
-    space::S2 + size::CODE_LINE * lines
 }
 
 pub(crate) fn room(prose: bool, window: &Window) -> Pixels {
@@ -101,6 +129,16 @@ impl HeldCards {
             Hands::Permission { held, .. } => Some(held),
             Hands::Question(_) => None,
         }
+    }
+
+    pub(super) fn show_whole(&mut self, id: EventId) -> bool {
+        let Some(Hands::Permission { held, .. }) =
+            self.0.get_mut(&id).map(|waiting| &mut waiting.hands)
+        else {
+            return false;
+        };
+        held.whole = !held.whole;
+        held.whole
     }
 
     pub(super) fn options(&self, id: EventId) -> Option<&Options> {
@@ -166,19 +204,16 @@ impl SessionView {
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
-            request_id,
-            tool,
-            asked,
-            ..
+            request_id, asked, ..
         } = &event.payload
         else {
             return;
         };
-        let plan = super::face::is_plan(tool);
-        let (asked, feed) = (asked.as_ref(), self.feed.get());
+        let plan = asked.as_ref().filter(|asked| asked.kind == AskedKind::Plan);
+        let feed = self.feed.get();
         if let Some(waiting) = self.cards.0.get_mut(&id) {
             if let Hands::Permission { held, .. } = &mut waiting.hands {
-                held.fit_beside(asked, plan, feed, window);
+                held.fit_beside(feed);
             }
             return;
         }
@@ -189,8 +224,11 @@ impl SessionView {
             .state()
             .session(session_id)
             .map_or("the agent", |session| agent_name(session.agent));
-        let mut held = Held::new(agent, window, cx);
-        held.fit_beside(asked, plan, feed, window);
+        let mut held = Held::new(agent, plan.is_some(), window, cx);
+        held.fit_beside(feed);
+        if let Some(plan) = plan {
+            held.read_as_a_plan(plan, cx);
+        }
         let request_id = request_id.clone();
         let subscription = cx.subscribe_in(
             &held.reason,

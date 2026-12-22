@@ -125,7 +125,7 @@ pub fn buttons(cx: &App) -> AnyElement {
         ),
         labelled(
             "word · opens a list",
-            button("opens", "Auto").receding(0., cx).opens(cx),
+            button("opens", "Auto").control(cx).opens(cx),
             cx,
         ),
         labelled(

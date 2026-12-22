@@ -19,6 +19,7 @@ pub mod measure {
     pub const LABEL: Pixels = px(84.);
     pub const LABEL_GAP: Pixels = px(20.);
     pub const NAME: Pixels = px(200.);
+    pub const SPLIT: Pixels = px(720.);
 }
 
 pub fn aside(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {

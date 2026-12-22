@@ -48,7 +48,7 @@ fn chips(cx: &App) -> Div {
         .children(Effort::ALL.iter().map(|effort| {
             let chip = Button::new(gallery_id("effort", effort.label()))
                 .label(effort.label())
-                .receding(0., cx)
+                .control(cx)
                 .opens(cx);
             labelled(effort_command(*effort), chip, cx)
         }))
@@ -233,25 +233,24 @@ pub fn context(cx: &App) -> AnyElement {
         used_tokens,
         window_tokens: 200_000,
     };
-    let figure = |used_tokens: u64, room: Room| context_figure(used(used_tokens), room, cx);
-    let full = |room: Room| {
-        h_flex()
-            .gap(space::S1)
-            .child(compact_button(used(151_000), room, cx))
-            .when(room > Room::Tight, |line| line.child(figure(151_000, room)))
-    };
     h_flex()
         .flex_wrap()
         .items_end()
         .gap(space::S6)
-        .child(labelled("calm", figure(28_400, Room::Roomy), cx))
-        .child(labelled("from 70 %", full(Room::Roomy), cx))
+        .child(labelled("calm", context_figure(used(28_400), cx), cx))
         .child(labelled(
-            "in a narrow composer",
-            figure(28_400, Room::Tight),
+            "from 70 %",
+            h_flex()
+                .gap(space::S1)
+                .child(compact_button(used(151_000), Room::Roomy, cx))
+                .child(context_figure(used(151_000), cx)),
             cx,
         ))
-        .child(labelled("narrow, from 70 %", full(Room::Tight), cx))
+        .child(labelled(
+            "from 70 %, narrow: a click compacts",
+            compact_button(used(151_000), Room::Tight, cx),
+            cx,
+        ))
         .into_any_element()
 }
 

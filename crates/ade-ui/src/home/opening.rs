@@ -6,7 +6,6 @@ use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, div};
 
 use super::leaf::{Leaf, note};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::fill;
 use crate::format::counted;
 use crate::segmented::{Segment, segmented};
 use crate::tokens::{Type, face, size, space};
@@ -102,15 +101,11 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
             size::META_LINE,
             theme.muted_foreground,
         ));
-    let pending = state.pending().len();
     let filter = cockpit.clone();
     let launcher = cockpit.clone();
     let choose = segmented(
         ids::HOME_PENDING,
-        [
-            Segment::new(ALL),
-            Segment::new(WAITING).counted(pending, fill::waiting(cx)),
-        ],
+        [Segment::new(ALL), Segment::new(WAITING)],
         if pending_only { WAITING_AT } else { 0 },
         move |at: &usize, _, cx| {
             let only = *at == WAITING_AT;

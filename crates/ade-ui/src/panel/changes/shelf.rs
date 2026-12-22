@@ -161,7 +161,7 @@ impl Shelf {
 
 impl Panel {
     pub(in crate::panel) fn follow_files(&mut self, session: SessionId, shown: Shown) {
-        let split = self.review.split;
+        let split = self.shows_split();
         let target = self.review.target.clone();
         let viewed = &self.viewed;
         let shape = |path: &str, content: u64| {

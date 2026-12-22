@@ -92,6 +92,34 @@ fn a_session_works_in_its_own_worktree_and_the_merged_one_is_used_again(cx: &mut
 }
 
 #[gpui_kit::test]
+fn an_edit_in_the_first_worktree_shows_without_other_news(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.review_worktrees(desk.project, false, cx);
+    });
+    wait_until(cx, "the project to be known without worktrees", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .worktrees(desk.project)
+                .is_some_and(|known| known.repository && known.slots.is_empty())
+        })
+    });
+
+    assert!(desk.start("usta/first", cx));
+    let (session, slot) = desk.started(None, cx);
+    write(&slot, "src/app.txt", "app, improved\n");
+    wait_until(cx, "the edit to show in Changes", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let session = cockpit.state().session(session).unwrap();
+            cockpit
+                .git_of(session)
+                .is_some_and(|view| view.files.len() == 1)
+        })
+    });
+}
+
+#[gpui_kit::test]
 fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
     cx: &mut TestAppContext,
 ) {

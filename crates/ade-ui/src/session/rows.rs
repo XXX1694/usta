@@ -16,7 +16,7 @@ use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, last_line};
 use crate::emblem::deed_icon;
 use crate::ids;
-use crate::status::{Tone, gate_word};
+use crate::status::{Tone, gate_sign, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::widgets::{diff_stat, mono};
@@ -122,7 +122,7 @@ pub(super) fn tools(
         key: row.key(),
         icon: deed_icon(kind, events),
         named,
-        at_work: events.last().is_some_and(|event| event.is_running()),
+        at_work: sheet == Sheet::Inner && events.last().is_some_and(|event| event.is_running()),
         tint: (alone && failures > 0).then_some(danger),
         label,
         extra,
@@ -178,6 +178,10 @@ pub(super) fn check(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
+    let (icon, tint) = match &event.payload {
+        TracePayload::Gate { status, .. } => gate_sign(*status, cx),
+        _ => (IconName::CircleDashed, None),
+    };
     let (extra, label) = match &event.payload {
         TracePayload::Gate {
             check,
@@ -212,10 +216,10 @@ pub(super) fn check(
     let line = Line {
         id: ids::timeline_row(event.id),
         key: event.id,
-        icon: IconName::ClipboardCheck,
+        icon,
         named: CHECK.to_owned(),
-        at_work: event.is_running(),
-        tint: None,
+        at_work: false,
+        tint,
         label,
         extra,
         said: None,

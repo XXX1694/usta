@@ -279,7 +279,7 @@ impl Face {
         };
         let (mark, end) = match self {
             Face::Session { session, project } => (
-                signal::mark(session, true, PLACE, cx),
+                signal::mark(session, true, false, PLACE, cx),
                 h_flex()
                     .children(project.clone().map(aside))
                     .child(state_of(session, cx)),

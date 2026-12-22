@@ -3,7 +3,7 @@ use std::ops::Range;
 use gpui_kit::{Pixels, ShapedLine, px};
 
 const HANG_COLUMNS: f32 = 2.;
-const DEEPEST_HANG: f32 = 0.5;
+const DEEPEST_HANG: f32 = 0.75;
 const SHORTEST_ROW: f32 = 0.34;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,18 +85,12 @@ impl Wrapping<'_> {
             .unwrap_or(self.cells.len())
     }
 
-    fn indent(&self, from: usize, hang: Pixels) -> Pixels {
-        let word = self.x(self.word_end(from)) - self.x(from);
-        if from == 0 {
-            px(0.)
-        } else if word <= self.room {
-            hang.min(self.room - word)
-        } else {
-            hang
-        }
+    fn is_break(&self, cell: usize) -> bool {
+        self.is_space(cell - 1)
+            || breaks_between(self.cells[cell - 1].glyph, self.cells[cell].glyph)
     }
 
-    fn cut(&self, start: usize, over: usize) -> usize {
+    fn cut(&self, start: usize, over: usize, hang: Pixels) -> usize {
         if self.is_space(over) {
             return self.past_spaces(over);
         }
@@ -104,18 +98,22 @@ impl Wrapping<'_> {
             .rev()
             .find(|cell| self.is_space(cell - 1) && !self.is_space(*cell));
         let end = self.x(self.word_end(over));
-        if let Some(word) = word.filter(|word| end - self.x(*word) <= self.room) {
+        if let Some(word) = word.filter(|word| end - self.x(*word) <= self.room - hang) {
             return word;
         }
-        let shortest = self.x(start) + self.room * SHORTEST_ROW;
-        (start + 1..=over)
-            .rev()
-            .take_while(|cell| self.x(*cell) >= shortest)
-            .find(|cell| {
-                self.is_space(cell - 1)
-                    || breaks_between(self.cells[cell - 1].glyph, self.cells[*cell].glyph)
-            })
-            .unwrap_or(over)
+        let Some(last) = (start + 1..=over).rev().find(|cell| self.is_break(*cell)) else {
+            return over;
+        };
+        let next = (last + 1..self.cells.len())
+            .find(|cell| self.is_space(*cell) || self.is_break(*cell))
+            .unwrap_or(self.cells.len());
+        let fits = self.x(next) - self.x(last) <= self.room - hang;
+        let shortest = self.x(start) + (self.room - hang) * SHORTEST_ROW;
+        if fits || self.x(last) >= shortest {
+            last
+        } else {
+            over
+        }
     }
 
     fn rows(&self) -> Vec<Row> {
@@ -132,7 +130,7 @@ impl Wrapping<'_> {
         let mut rows = Vec::new();
         let mut from = 0;
         while from < count {
-            let indent = self.indent(from, hang);
+            let indent = if from == 0 { px(0.) } else { hang };
             let limit = self.x(from) + self.room - indent;
             let over = (from..count).find(|cell| self.x(cell + 1) > limit);
             let to = match over {
@@ -141,7 +139,7 @@ impl Wrapping<'_> {
                     let over = over.max(from + 1).min(count - 1);
                     let start = from.max(first_word);
                     if start < over {
-                        self.cut(start, over)
+                        self.cut(start, over, hang)
                     } else {
                         over
                     }
@@ -227,9 +225,10 @@ mod tests {
     }
 
     #[test]
-    fn a_word_that_fits_on_a_line_of_its_own_is_never_split() {
+    fn a_word_that_fits_beside_the_indent_is_never_split() {
         let text = "    await biometrics.authenticate(reason: event.reason);";
-        for columns in 31..text.len() {
+        let longest = "biometrics.authenticate(reason:".len() + 6;
+        for columns in longest..text.len() {
             for (row, _) in wrapped(text, columns) {
                 for word in row.split_whitespace() {
                     assert!(
@@ -257,15 +256,47 @@ mod tests {
     }
 
     #[test]
-    fn a_deep_indent_leaves_half_of_the_line_for_the_text() {
-        let text = format!("{}value: another", " ".repeat(16));
-        assert_eq!(
-            wrapped(&text, 22),
-            rows(&[
-                (format!("{}value:", " ".repeat(16)).as_str(), 0.),
-                ("another", 11.)
-            ])
-        );
+    fn a_piece_that_fits_a_row_of_its_own_is_never_split() {
+        let text = "    id: ExpenseId(json['id'], fallback: Expense.unknownIdentifier),";
+        let words = [
+            "id",
+            "ExpenseId",
+            "json",
+            "'id'",
+            "fallback",
+            "Expense",
+            "unknownIdentifier",
+        ];
+        let longest = ".unknownIdentifier),".len() + 6;
+        for columns in longest..text.len() {
+            let rows = wrapped(text, columns);
+            for word in words {
+                assert!(
+                    rows.iter().any(|(row, _)| row.contains(word)),
+                    "{word} is split at {columns}: {rows:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_wrapped_row_never_starts_left_of_its_line() {
+        let text = "        amount: Money.fromJson(json['amount'] ?? json['total'], currency),";
+        for columns in 11..text.len() {
+            let rows = wrapped(text, columns);
+            assert!(rows.len() > 1, "at {columns}");
+            for (row, indent) in &rows[1..] {
+                assert!(*indent >= 8., "{row:?} starts at {indent} of {columns}");
+                assert_eq!(*indent, rows[1].1, "one indent at {columns}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_that_is_nearly_all_indent_keeps_a_quarter_for_the_text() {
+        let text = format!("{}value: another", " ".repeat(20));
+        let wrapped = wrapped(&text, 24);
+        assert!(wrapped[1..].iter().all(|(_, indent)| *indent == 18.));
     }
 
     #[test]

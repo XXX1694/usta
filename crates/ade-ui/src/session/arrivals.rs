@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{EventId, SubagentState, TimelineItem};
+use ade_core::{AgentStatus, EventId, TimelineItem};
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Pixels, Window, canvas, div};
@@ -11,26 +11,29 @@ use gpui_kit::{AnyElement, App, Div, Pixels, Window, canvas, div};
 use super::SessionView;
 use super::items::{Place, Shape};
 use super::sheet::Sheet;
-use super::subagent::state_of;
 use crate::ids;
 use crate::motion::{self, progress};
 use crate::surface::Card as _;
 use crate::tokens::motion as timing;
-use crate::tokens::{sheet as paper, space};
+use crate::tokens::sheet as paper;
 
 const INK_AFTER: f32 = 0.35;
 
 #[derive(Default)]
 pub(super) struct Arrivals {
     fresh: HashMap<EventId, Instant>,
-    last: Option<Instant>,
     crew: Option<Instant>,
     poured: HashSet<EventId>,
     pouring: Option<EventId>,
     tall: Rc<RefCell<HashMap<EventId, Pixels>>>,
     closed: HashMap<EventId, (Instant, Pixels)>,
-    left: Option<(EventId, Instant, Pixels)>,
-    turned: HashMap<EventId, (SubagentState, Option<Instant>)>,
+    silent: HashSet<EventId>,
+    at_work: bool,
+    rested: Option<Instant>,
+}
+
+pub(super) fn in_its_turn(status: AgentStatus) -> bool {
+    matches!(status, AgentStatus::Working | AgentStatus::NeedsYou)
 }
 
 fn late(share: f32) -> f32 {
@@ -40,11 +43,6 @@ fn late(share: f32) -> f32 {
 impl SessionView {
     pub(super) fn arrived(&mut self, at: usize, trimmed_before: u64, cx: &App) {
         let now = motion::now(cx);
-        let calm = self
-            .arrivals
-            .last
-            .is_none_or(|last| now.saturating_duration_since(last) >= timing::CALM);
-        self.arrivals.last = Some(now);
         let Some((item, _)) = self
             .row_now(at, trimmed_before)
             .and_then(|row| self.item_at(row, cx))
@@ -59,10 +57,8 @@ impl SessionView {
             let begins = after.map_or(now, |after| after.max(now));
             self.arrivals.crew = Some(begins);
             begins
-        } else if calm || item.awaits_user() {
-            now
         } else {
-            return;
+            now
         };
         self.arrivals.fresh.insert(item.key(), begins);
     }
@@ -89,71 +85,40 @@ impl SessionView {
         }
     }
 
-    pub(super) fn note_turn(&mut self, item: &TimelineItem, cx: &App) {
-        let TimelineItem::Subagent(subagent) = item else {
-            return;
-        };
-        let state = state_of(subagent, self.shown_status(cx));
-        let known = self.arrivals.turned.get(&subagent.key()).copied();
-        if known.is_none_or(|(was, _)| was != state) {
-            let since = known.map(|_| motion::now(cx));
-            self.arrivals.turned.insert(subagent.key(), (state, since));
+    pub(super) fn note_the_turn(&mut self, status: AgentStatus, cx: &App) {
+        let working = in_its_turn(status);
+        if self.arrivals.at_work && !working {
+            self.arrivals.rested = Some(motion::now(cx));
+            self.hold_the_text();
         }
+        if working {
+            self.arrivals.rested = None;
+        }
+        self.arrivals.at_work = working;
     }
 
-    pub(super) fn turned(&self, key: EventId, window: &Window, cx: &App) -> f32 {
-        let since = self.arrivals.turned.get(&key).and_then(|(_, since)| *since);
-        progress(true, since, timing::TURN, window, cx)
+    pub(super) fn rested(&self, window: &Window, cx: &App) -> f32 {
+        progress(true, self.arrivals.rested, timing::TURN, window, cx)
+    }
+
+    pub(super) fn is_silent(&mut self, item: &TimelineItem, cx: &App) -> bool {
+        let key = item.key();
+        let runs = matches!(item, TimelineItem::Row(row)
+            if !row.is_merged() && row.events().iter().any(|event| event.is_running()));
+        if runs {
+            self.arrivals.silent.insert(key);
+        } else if self.arrivals.silent.remove(&key) {
+            self.arrivals.fresh.insert(key, motion::now(cx));
+        }
+        runs
     }
 
     pub(super) fn close_slip(&mut self, card: EventId, cx: &App) {
         let tall = self.arrivals.tall.borrow_mut().remove(&card);
         if let Some(tall) = tall {
             self.arrivals.closed.insert(card, (motion::now(cx), tall));
+            self.hold_the_text();
         }
-    }
-
-    pub(super) fn leave_room(&mut self, row: usize, cx: &App) {
-        let now = motion::now(cx);
-        let latest = self
-            .arrivals
-            .closed
-            .values()
-            .filter(|(since, _)| now.saturating_duration_since(*since) < timing::CALM)
-            .max_by_key(|(since, _)| *since)
-            .copied();
-        let before = row
-            .checked_sub(1)
-            .and_then(|row| self.item_at(row, cx))
-            .map(|(item, _)| item.key());
-        self.arrivals.left = before
-            .zip(latest)
-            .map(|(before, (since, tall))| (before, since, tall));
-    }
-
-    fn with_room_below(
-        &self,
-        key: EventId,
-        body: AnyElement,
-        window: &Window,
-        cx: &App,
-    ) -> AnyElement {
-        let Some((_, since, tall)) = self.arrivals.left.filter(|(before, ..)| *before == key)
-        else {
-            return body;
-        };
-        let share = progress(true, Some(since), timing::ROOM, window, cx);
-        if share >= 1.0 {
-            return body;
-        }
-        let height = tall * (1.0 - share);
-        let ghost = div()
-            .w_full()
-            .h(height)
-            .pt(space::S6)
-            .overflow_hidden()
-            .child(self.sheet().row(None, ghost(height - space::S6, share, cx)));
-        div().w_full().child(body).child(ghost).into_any_element()
     }
 
     pub(super) fn placed(
@@ -168,20 +133,24 @@ impl SessionView {
         if item.awaits_user() {
             return self.opened(key, body, window, cx);
         }
-        let body = self.with_room_below(key, body, window, cx);
         if let Some((since, tall)) = self.arrivals.closed.get(&key).copied() {
             let share = progress(true, Some(since), timing::ROOM, window, cx);
             if share < 1.0 {
                 return closing(share, tall, place, self.sheet(), body, cx);
             }
         }
-        match self.fresh_since(key, cx) {
-            Some(since) if !matches!(item, TimelineItem::Text(_)) => {
-                let shown = progress(true, Some(since), timing::BASE, window, cx);
-                div().w_full().opacity(shown).child(body).into_any_element()
-            }
-            _ => body,
+        let Some(since) = self.fresh_since(key, cx) else {
+            return body;
+        };
+        let words = matches!(item, TimelineItem::Text(_));
+        let length = if words { timing::ROOM } else { timing::BASE };
+        let share = progress(true, Some(since), length, window, cx);
+        if share >= 1.0 {
+            return body;
         }
+        let ink = if words { 1.0 } else { share };
+        let body = div().w_full().opacity(ink).child(body).into_any_element();
+        MotionReveal::new(ids::entered(key), share, body).into_any_element()
     }
 
     fn opened(&self, key: EventId, body: AnyElement, window: &Window, cx: &App) -> AnyElement {
@@ -223,14 +192,9 @@ fn closing(
     cx: &App,
 ) -> AnyElement {
     let gap = Shape::Row.gap_after(place.before);
-    let foot = if place.after.is_none() {
-        space::S6
-    } else {
-        Pixels::ZERO
-    };
-    let settled = gap + paper::ENTRY + foot;
+    let settled = gap + paper::ENTRY;
     let height = tall + (settled - tall) * share;
-    let ghost = ghost(height - gap - foot, share, cx);
+    let ghost = ghost(height - gap, share, cx);
     div()
         .relative()
         .w_full()

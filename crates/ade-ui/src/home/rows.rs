@@ -21,7 +21,7 @@ use crate::signal::Flag;
 use crate::status::status_label;
 use crate::steps::{glide, share};
 use crate::tokens::{Type, face, leaf as paper, radius, size, space, width};
-use crate::widgets::{ROW_GROUP, diff_stat, list_mark};
+use crate::widgets::{ROW_GROUP, diff_stat, still_mark};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
 
@@ -277,10 +277,9 @@ fn whole_row(
         .gap(space::S3)
         .child(headed(&session.title))
         .children(working.then(|| {
-            list_mark(
+            still_mark(
                 session.agent,
                 session.agent_status,
-                false,
                 ids::pulse(PLACE, id),
                 cx,
             )

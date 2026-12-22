@@ -92,11 +92,11 @@ impl IntoElement for Asking {
 }
 
 fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
-    let held = window.use_keyed_state(SharedString::from(sample.key), cx, |window, cx| {
-        Held::new(AGENT, window, cx)
-    });
     let asked = (sample.asked)();
     let plan = asked.kind == AskedKind::Plan;
+    let held = window.use_keyed_state(SharedString::from(sample.key), cx, |window, cx| {
+        Held::new(AGENT, plan, window, cx)
+    });
     held.update(cx, |held, _| held.fit(plan, window));
     let held = held.read(cx);
     let id = sample_id(sample.key);
@@ -123,6 +123,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         },
         footer,
         terminal,
+        Button::new(SharedString::from(format!("{}-whole", sample.key))),
         cx,
     );
     v_flex()

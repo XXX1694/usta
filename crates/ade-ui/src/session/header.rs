@@ -11,10 +11,10 @@ use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::ids;
-use crate::status::{Tone, status_label};
+use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
-use crate::widgets::{diff_stat, dot, gate_chip, gate_label, list_mark, status_chip};
+use crate::widgets::{diff_stat, dot, gate_label, status_chip, still_mark};
 
 impl SessionView {
     pub(super) fn header(
@@ -46,18 +46,22 @@ impl SessionView {
         };
         let status = session.agent_status;
         let beside = self.sheet().annotated() && view.sidebar_shown();
-        let mark = || list_mark(session.agent, status, true, ids::pulse("header", id), cx);
+        let mark = || still_mark(session.agent, status, ids::pulse("header", id), cx);
+        let tight = room == Room::Tight;
         let title = v_flex()
             .id(ids::SESSION_NAME)
             .flex_1()
             .min_w_0()
             .child(
                 div()
-                    .truncate()
                     .type_running_head()
+                    .map(|title| match tight {
+                        true => title.text_ellipsis().line_clamp(2),
+                        false => title.truncate(),
+                    })
                     .child(SharedString::from(session.title.clone())),
             )
-            .when(!place.is_empty(), |name| {
+            .when(!place.is_empty() && !tight, |name| {
                 name.child(
                     div()
                         .truncate()
@@ -97,7 +101,7 @@ impl SessionView {
                         .flex_none()
                         .px(space::S1)
                         .gap(space::S3)
-                        .children(checks(session.gate_status, room, cx))
+                        .children(checks_sign(session.gate_status, cx))
                         .children(standing(status, room, cx)),
                 )
         };
@@ -107,7 +111,7 @@ impl SessionView {
                 .flex_none()
                 .gap(space::S0_5)
                 .children(project.map(|_| run::run_button(&self.cockpit, id, cx).text_color(quiet)))
-                .child(
+                .children((!tight).then(|| {
                     Button::new(ids::SESSION_PIN)
                         .ghost()
                         .text_color(quiet)
@@ -119,8 +123,8 @@ impl SessionView {
                         .tooltip(if pinned { "Unpin" } else { "Pin" })
                         .on_click(move |_, _, cx| {
                             pin.update(cx, |cockpit, cx| cockpit.toggle_pin(id, cx));
-                        }),
-                )
+                        })
+                }))
                 .child(
                     Button::new(ids::SESSION_PANEL_TOGGLE)
                         .ghost()
@@ -156,18 +160,6 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
     .join(" · ")
 }
 
-fn checks(status: GateStatus, room: Room, cx: &App) -> Option<impl IntoElement + use<>> {
-    let worded = room == Room::Roomy;
-    let label = gate_label(status);
-    gate_chip(status, worded, cx).map(|chip| {
-        chip.id(ids::SESSION_CHECKS)
-            .when(!worded, |chip| {
-                chip.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
-            })
-            .test_support()
-    })
-}
-
 fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
     let label = status_label(status);
     h_flex()
@@ -182,13 +174,11 @@ fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
 }
 
 fn checks_sign(status: GateStatus, cx: &App) -> Option<impl IntoElement + use<>> {
-    let theme = cx.theme();
-    let (icon, ink) = match status {
-        GateStatus::NotRun => return None,
-        GateStatus::Running => (IconName::CircleDashed, theme.muted_foreground),
-        GateStatus::Passed => (IconName::CircleCheck, theme.muted_foreground),
-        GateStatus::Failed => (IconName::CircleX, theme.danger),
-    };
+    if status == GateStatus::NotRun {
+        return None;
+    }
+    let (icon, tint) = gate_sign(status, cx);
+    let ink = tint.unwrap_or(cx.theme().muted_foreground);
     let id = ids::SESSION_CHECKS.into();
     Some(emblem(id, icon, gate_label(status), size::CAPTION_LINE, ink).test_support())
 }

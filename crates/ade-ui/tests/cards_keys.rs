@@ -183,10 +183,7 @@ fn arrows_walk_the_options_and_tab_leaves_them_as_one_stop(cx: &mut TestAppConte
     assert!(has_focus(cx, ids::question_option(id, 2)));
 
     press(cx, "tab");
-    assert!(has_focus(cx, ids::question_action(id, "continue")));
-    press(cx, "tab");
     assert!(has_focus(cx, ids::question_action(id, "skip")));
-    press(cx, "shift-tab");
     press(cx, "shift-tab");
     assert!(has_focus(cx, ids::question_option(id, 2)));
 }
@@ -209,19 +206,29 @@ fn enter_chooses_first_and_sends_only_what_is_chosen(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_click_on_an_option_takes_the_keyboard_only_within_the_card(cx: &mut TestAppContext) {
-    let (desk, id, cx) = asked(cx);
-    press(cx, "cmd-shift-a");
-    cx.update(|window, cx| window.click(ids::question_option(id, 2), cx));
-    frame(cx);
-    assert_eq!(choice(&desk, id, cx), Some(2));
-    assert!(has_focus(cx, ids::question_option(id, 2)));
-
+fn a_note_can_be_written_while_a_question_waits_and_one_click_answers_it(cx: &mut TestAppContext) {
+    let (mut desk, id, cx) = asked(cx);
     press(cx, "cmd-l");
+    cx.update(|window, cx| window.input("a note ", cx));
+    frame(cx);
+    assert!(desk.replies.try_recv().is_none());
+
+    cx.update(|window, cx| window.click(ids::question_option(id, 1), cx));
+    assert!(matches!(
+        next_reply(&mut desk.replies),
+        UserReply::Question {
+            answer: QuestionAnswer::Chosen { index: 1 },
+            ..
+        }
+    ));
     cx.update(|window, cx| {
-        window.click(ids::question_option(id, 1), cx);
-        window.input("a note for later", cx);
+        window.click(ids::question_option(id, 2), cx);
+        window.input("for later", cx);
     });
+    assert!(
+        desk.replies.try_recv().is_none(),
+        "a question is answered once"
+    );
     assert_eq!(choice(&desk, id, cx), Some(1));
     assert_eq!(written(&desk.shell, cx), "a note for later");
 }

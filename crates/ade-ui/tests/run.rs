@@ -87,6 +87,13 @@ fn run_starts_the_dev_command_and_runtime_shows_what_it_serves(cx: &mut TestAppC
         assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
     });
 
+    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    let blank = |cx: &mut VisualTestContext| panel.read_with(cx, |panel, cx| panel.is_blank(cx));
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    frame(cx);
+    assert!(blank(cx));
+
     cx.update(|window, cx| window.click(ids::SESSION_RUN, cx));
     wait_until(cx, "the dev command to run", |cx| {
         state(&desk, cx) == RunState::Running(dev.to_owned())
@@ -100,6 +107,7 @@ fn run_starts_the_dev_command_and_runtime_shows_what_it_serves(cx: &mut TestAppC
     wait_until(cx, "the requests to show", |cx| {
         cx.update(|window, _| window.try_find(ids::RUNTIME_REQUESTS).is_some())
     });
+    assert!(!blank(cx), "nothing is drawn under the output of the app");
     cx.update(|window, _| assert!(window.try_find(ids::RUNTIME_CHECKS).is_none()));
 
     let known = desk.cockpit.read_with(cx, |cockpit, _| {
