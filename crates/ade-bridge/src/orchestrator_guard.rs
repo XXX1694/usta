@@ -8,10 +8,19 @@ use crate::shell_steps::{Step, steps};
 pub const REASON: &str = "This session orchestrates: it does not write code itself. Give this \
 edit to a subagent with the Agent tool; edits made by subagents are allowed.";
 
-const CODE: [&str; 30] = [
+const CODE: [&str; 23] = [
     "rs", "ts", "tsx", "js", "jsx", "mjs", "py", "go", "swift", "kt", "java", "dart", "c", "cc",
-    "cpp", "h", "cs", "rb", "php", "sh", "sql", "css", "scss", "html", "vue", "svelte", "toml",
-    "yaml", "yml", "json",
+    "cpp", "h", "cs", "rb", "php", "sh", "scss", "vue", "svelte",
+];
+const DATA: [&str; 7] = ["json", "yaml", "yml", "toml", "sql", "html", "css"];
+const BUILT: [&str; 7] = [
+    "target",
+    "build",
+    "dist",
+    "out",
+    "coverage",
+    ".next",
+    "node_modules",
 ];
 const SCRATCH: [&str; 5] = [
     "/tmp",
@@ -20,6 +29,7 @@ const SCRATCH: [&str; 5] = [
     "/private/var/folders",
     "/dev",
 ];
+const OWN_FOLDER: &str = "/.claude/projects/";
 const KEYWORDS: [&str; 9] = [
     "do", "then", "else", "elif", "if", "while", "until", "!", "{",
 ];
@@ -33,7 +43,7 @@ pub fn verdict(tool_name: &str, input: &Value) -> Option<Value> {
         "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => ["file_path", "notebook_path"]
             .into_iter()
             .find_map(|field| input.get(field).and_then(Value::as_str))
-            .is_some_and(|path| !is_markdown(path)),
+            .is_some_and(|path| !is_markdown(path) && !is_temporary(path)),
         "Bash" => input
             .get("command")
             .and_then(Value::as_str)
@@ -47,13 +57,18 @@ fn writes_code(command: &str) -> bool {
     let Some(steps) = steps(command) else {
         return false;
     };
-    let mut shell = Shell::default();
+    let mut shell = Shell {
+        has_heredoc: command.contains("<<"),
+        ..Shell::default()
+    };
     steps.iter().any(|step| shell.writes_code(step))
 }
 
 #[derive(Default)]
 struct Shell {
     in_scratch: bool,
+    has_heredoc: bool,
+    fed_by_hand: bool,
     variables: HashMap<String, Option<String>>,
 }
 
@@ -64,7 +79,25 @@ impl Shell {
         if let Some("cd" | "pushd") = words.first().map(String::as_str) {
             self.enter(words.get(1).map(String::as_str));
         }
-        step.writes.iter().any(|path| self.is_code(path)) || self.edits_in_place(words)
+        let by_hand = self.is_by_hand(words);
+        let writes = step.writes.iter().any(|path| self.is_code(path, by_hand))
+            || self.edits_in_place(words);
+        self.fed_by_hand = by_hand;
+        writes
+    }
+
+    fn is_by_hand(&self, words: &[String]) -> bool {
+        let Some((program, arguments)) = words.split_first() else {
+            return true;
+        };
+        let mut said = arguments.iter().filter(|word| !word.starts_with('-'));
+        match base_name(program) {
+            ":" | "true" => true,
+            "cat" => self.has_heredoc && said.next().is_none(),
+            "echo" => said.any(|word| !word.starts_with('$')),
+            "printf" => said.any(|word| !word.starts_with(['$', '%'])),
+            _ => false,
+        }
     }
 
     fn remember(&mut self, words: &[String]) {
@@ -92,10 +125,13 @@ impl Shell {
         self.in_scratch = match folder {
             None => false,
             Some("-") => true,
-            Some(folder) => self
-                .resolved(folder)
-                .is_none_or(|folder| self.is_scratch(&folder)),
+            Some(folder) => self.leads_away(folder),
         };
+    }
+
+    fn leads_away(&self, folder: &str) -> bool {
+        self.resolved(folder)
+            .is_none_or(|folder| self.is_scratch(&folder))
     }
 
     fn resolved(&self, path: &str) -> Option<String> {
@@ -109,17 +145,17 @@ impl Shell {
 
     fn is_scratch(&self, path: &str) -> bool {
         if path.starts_with('/') {
-            return SCRATCH.iter().any(|root| {
-                path.strip_prefix(root)
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-            });
+            return is_temporary(path);
         }
         self.in_scratch && !path.starts_with('~')
     }
 
-    fn is_code(&self, path: &str) -> bool {
+    fn is_code(&self, path: &str, by_hand: bool) -> bool {
         self.resolved(path).is_some_and(|path| {
-            CODE.contains(&extension(&path).as_str()) && !self.is_scratch(&path)
+            let kind = extension(&path);
+            let kind = kind.as_str();
+            let written = CODE.contains(&kind) || (by_hand && DATA.contains(&kind));
+            written && !self.is_scratch(&path) && !is_built(&path)
         })
     }
 
@@ -150,7 +186,7 @@ impl Shell {
             }
             "tee" => arguments
                 .iter()
-                .any(|word| !word.starts_with('-') && self.is_code(word)),
+                .any(|word| !word.starts_with('-') && self.is_code(word, self.fed_by_hand)),
             "find" => {
                 let searches_scratch = arguments.first().is_some_and(|root| self.is_free(root));
                 let command = arguments
@@ -173,7 +209,7 @@ impl Shell {
         let mut words = arguments.iter().map(String::as_str);
         while let Some(word) = words.next() {
             match word {
-                "-C" => in_scratch = words.next().is_some_and(|folder| self.is_free(folder)),
+                "-C" => in_scratch = words.next().is_some_and(|folder| self.leads_away(folder)),
                 "-c" => {
                     words.next();
                 }
@@ -308,6 +344,20 @@ fn variable(path: &str) -> Option<(&str, &str)> {
 
 fn is_name(letter: char) -> bool {
     letter.is_ascii_alphanumeric() || letter == '_'
+}
+
+fn is_temporary(path: &str) -> bool {
+    path.contains(OWN_FOLDER)
+        || SCRATCH.iter().any(|root| {
+            path.strip_prefix(root)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+}
+
+fn is_built(path: &str) -> bool {
+    path.rsplit('/')
+        .skip(1)
+        .any(|folder| BUILT.contains(&folder))
 }
 
 fn is_markdown(path: &str) -> bool {
