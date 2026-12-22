@@ -2,7 +2,9 @@
 
 mod support;
 
-use ade_core::{EventId, PermissionDecision, TraceEvent, TraceKind, TracePayload, UserReply};
+use ade_core::{
+    EventId, PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload, UserReply,
+};
 use serde_json::{Value, json};
 
 use support::{Rig, bash, by, rig, subagent};
@@ -144,4 +146,35 @@ async fn a_start_heard_after_its_end_opens_no_second_row() {
         .collect();
     assert_eq!(reads.len(), 1);
     assert!(!reads[0].is_running());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_result_nobody_told_is_not_shown_as_a_failure() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Build it" }))
+        .await;
+    let recall = json!({
+        "tool_name": "mcp__memory__memory_list",
+        "tool_use_id": "toolu_quiet",
+        "tool_input": {},
+    });
+    rig.told("PreToolUse", recall).await;
+    let own = runs(&mut rig, bash("toolu_own", "ls")).await;
+    rig.told("Stop", support::stop("Done.", &[])).await;
+
+    assert_eq!(outcome(&rig.row(own)), (None, ""));
+    let quiet = rig
+        .rows()
+        .into_iter()
+        .find(|row| row.kind == TraceKind::ToolCall)
+        .unwrap();
+    assert!(!quiet.is_running());
+    assert!(matches!(
+        quiet.payload,
+        TracePayload::Tool {
+            status: ToolStatus::Completed,
+            output: None,
+            ..
+        }
+    ));
 }

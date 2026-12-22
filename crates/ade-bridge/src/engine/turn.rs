@@ -135,9 +135,15 @@ impl Live {
         }
     }
 
+    fn forget_tools_of(&mut self, by: &Agent, bus: &EventBus) {
+        for row in self.tools.end_all(Whose::Only(by)) {
+            bus.publish_trace(settled(row, Outcome::Unheard));
+        }
+    }
+
     pub(super) fn turn_is_past(&mut self, by: &Agent, bus: &EventBus) {
         self.cancel_asks(Whose::Only(by), PermissionDecision::Cancelled, bus);
-        self.let_tools_go(Whose::Only(by), UNFINISHED, bus);
+        self.forget_tools_of(by, bus);
     }
 
     pub(super) fn count_the_crew(&mut self, tasks: &[BackgroundTask], bus: &EventBus) {
@@ -148,7 +154,7 @@ impl Live {
             .map(|ask| ask.by().clone())
             .collect();
         for gone in self.crew.listed(tasks, &asking) {
-            self.let_tools_go(Whose::Only(&gone), UNFINISHED, bus);
+            self.forget_tools_of(&gone, bus);
         }
     }
 
@@ -275,7 +281,7 @@ impl Live {
         }
         let before = self.session.clone();
         for gone in self.crew.dismissed() {
-            self.let_tools_go(Whose::Only(&gone), UNFINISHED, bus);
+            self.forget_tools_of(&gone, bus);
         }
         if compacting {
             self.rest_as_before();

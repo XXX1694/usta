@@ -27,6 +27,7 @@ pub(super) struct Tools {
 pub(super) enum Outcome {
     Done(String),
     Failed(String),
+    Unheard,
 }
 
 impl Tools {
@@ -118,19 +119,20 @@ impl Tools {
 
 pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
     let (code, done, said) = match outcome {
-        Outcome::Done(said) => (0, ToolStatus::Completed, said),
-        Outcome::Failed(said) => (1, ToolStatus::Failed, said),
+        Outcome::Done(said) => (Some(0), ToolStatus::Completed, Some(said)),
+        Outcome::Failed(said) => (Some(1), ToolStatus::Failed, Some(said)),
+        Outcome::Unheard => (None, ToolStatus::Completed, None),
     };
     let payload = match row.payload.clone() {
         TracePayload::Command { command, .. } => TracePayload::Command {
             command,
-            exit_code: Some(code),
-            output: said,
+            exit_code: code,
+            output: said.unwrap_or_default(),
         },
         TracePayload::Tool { tool, input, .. } => TracePayload::Tool {
             tool,
             input,
-            output: Some(said),
+            output: said,
             status: done,
         },
         other => other,
