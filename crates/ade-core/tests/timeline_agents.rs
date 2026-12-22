@@ -214,11 +214,14 @@ fn whoever_never_reported_has_left_when_the_session_rests() {
     let launch = turn.apart("Add sub");
     let id = launch.id;
     turn.push(launch);
+    let other = turn.apart("Add tests");
+    turn.push(other);
     let step = by(id, turn.read("a.rs"));
     turn.push(step);
     let heard = turn.clock;
     assert!(turn.timeline.subagents_left());
     assert!(!turn.timeline.subagents_left());
+    assert_eq!(turn.subagent(1).state(), SubagentState::Left);
     assert_eq!(turn.subagent(0).state(), SubagentState::Left);
     assert_eq!(turn.subagent(0).ended_at(), Some(heard));
     let woken = by(id, turn.read("b.rs"));
@@ -287,6 +290,33 @@ fn steps_without_a_known_launch_still_belong_together() {
     assert_eq!(subagent.state(), SubagentState::Working);
     assert_eq!(subagent.steps(), 2);
     assert!(matches!(subagent.items()[1], TimelineItem::Text(_)));
+}
+
+#[test]
+fn steps_nobody_could_tell_apart_end_with_the_last_launch_of_their_type() {
+    let mut turn = Turn::new();
+    let launches = [
+        turn.launch("Look left", ToolStatus::Running, None),
+        turn.launch("Look right", ToolStatus::Running, None),
+    ];
+    for launch in launches.clone() {
+        turn.push(launch);
+    }
+    for _ in 0..2 {
+        let step = by(EventId::new(), turn.read("a.rs"));
+        turn.push(step);
+    }
+    let states = |turn: &Turn| [2, 3].map(|at| turn.subagent(at).state());
+    for (launch, expected) in launches
+        .into_iter()
+        .zip([SubagentState::Working, SubagentState::Done])
+    {
+        let done = turn
+            .launch("Looked", ToolStatus::Completed, Some("Nothing odd."))
+            .with_id(launch.id);
+        turn.push(done);
+        assert_eq!(states(&turn), [expected, expected]);
+    }
 }
 
 #[test]

@@ -231,12 +231,26 @@ impl Subagent {
         }
     }
 
-    pub(super) fn leave(&mut self) -> bool {
-        let held_by_the_turn = self
-            .launch
+    pub(super) fn is_unannounced(&self) -> bool {
+        self.launch.is_none()
+    }
+
+    pub(super) fn holds_the_turn(&self) -> bool {
+        self.launch
             .as_ref()
-            .is_some_and(|launch| launch.is_running());
-        if self.ending.is_some() || held_by_the_turn {
+            .is_some_and(|launch| launch.is_running())
+    }
+
+    pub(super) fn end_with_its_launch(&mut self, at: DateTime<Utc>) {
+        self.asks.clear();
+        self.ending = Some(Ending {
+            state: SubagentState::Done,
+            at,
+        });
+    }
+
+    pub(super) fn leave(&mut self) -> bool {
+        if self.ending.is_some() || self.holds_the_turn() {
             return false;
         }
         self.asks.clear();

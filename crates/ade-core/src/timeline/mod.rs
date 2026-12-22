@@ -6,6 +6,8 @@ mod subagent;
 
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
+
 pub use item::TimelineItem;
 pub use label::{event_label, file_name, target_of};
 pub use row::{RowKind, RowLabel, ToolRow};
@@ -125,6 +127,10 @@ impl Timeline {
         let id = event.id;
         if let Some((at, subagent)) = self.subagent(id) {
             subagent.hear(event);
+            if let Some(ended) = subagent.ended_at() {
+                let kind = subagent.kind().to_owned();
+                self.end_unannounced(&kind, ended);
+            }
             return TimelineChange::Changed { at };
         }
         let item = TimelineItem::Subagent(Arc::new(Subagent::launched(event)));
@@ -143,16 +149,34 @@ impl Timeline {
         }
     }
 
-    pub fn subagents_left(&mut self) -> bool {
-        let mut changed = false;
-        for item in self.rows.items_mut() {
-            if let TimelineItem::Subagent(subagent) = item
-                && subagent.is_open()
-            {
-                changed |= Arc::make_mut(subagent).leave();
+    fn open_subagents(&mut self) -> impl Iterator<Item = &mut Arc<Subagent>> {
+        self.rows.items_mut().filter_map(|item| match item {
+            TimelineItem::Subagent(subagent) if subagent.is_open() => Some(subagent),
+            _ => None,
+        })
+    }
+
+    fn end_unannounced(&mut self, kind: &str, at: DateTime<Utc>) {
+        let awaited = self
+            .open_subagents()
+            .any(|subagent| subagent.kind() == kind && subagent.holds_the_turn());
+        if awaited {
+            return;
+        }
+        for subagent in self.open_subagents() {
+            if subagent.kind() == kind && subagent.is_unannounced() {
+                Arc::make_mut(subagent).end_with_its_launch(at);
             }
         }
-        changed
+    }
+
+    pub fn subagents_left(&mut self) -> bool {
+        let gone = self
+            .open_subagents()
+            .map(|subagent| Arc::make_mut(subagent).leave())
+            .filter(|left| *left)
+            .count();
+        gone > 0
     }
 
     pub fn keep_last(&mut self, limit: usize) -> bool {
