@@ -1,15 +1,16 @@
 use crate::figure::Face;
 use crate::model::{Sequence, Step};
-use crate::ruler::{Ruler, fitted, wrap};
+use crate::ruler::{Ruler, wrap};
 
-use super::{PAD, SIGN, TURN};
+use super::{BOX, PAD, SIGN, TURN};
 
 const APART: f32 = 20.0;
 
 pub(super) struct Columns {
     pub x: Vec<f32>,
     pub half: Vec<f32>,
-    pub names: Vec<String>,
+    pub names: Vec<Vec<String>>,
+    pub head: f32,
     pub texts: Vec<Vec<String>>,
     pub width: f32,
 }
@@ -25,10 +26,10 @@ fn text_of(step: &Step) -> &str {
 }
 
 pub(super) fn columns(sequence: &Sequence, across: f32, room: f32, ruler: &dyn Ruler) -> Columns {
-    let names: Vec<String> = sequence
+    let names: Vec<Vec<String>> = sequence
         .actors
         .iter()
-        .map(|actor| fitted(&actor.name, Face::Name, across, ruler))
+        .map(|actor| wrap(&actor.name, Face::Name, across, 2, ruler))
         .collect();
     let half: Vec<f32> = sequence
         .actors
@@ -40,7 +41,8 @@ pub(super) fn columns(sequence: &Sequence, across: f32, room: f32, ruler: &dyn R
             } else {
                 0.0
             };
-            ((ruler.width(name, Face::Name) + sign) / 2.0 + PAD)
+            let lines = name.iter().map(|line| ruler.width(line, Face::Name));
+            ((lines.fold(0.0, f32::max) + sign) / 2.0 + PAD)
                 .ceil()
                 .max(28.0)
         })
@@ -67,6 +69,8 @@ pub(super) fn columns(sequence: &Sequence, across: f32, room: f32, ruler: &dyn R
         lines.fold(0.0, f32::max)
     };
     let count = names.len();
+    let lines = names.iter().map(Vec::len).max().unwrap_or(1);
+    let head = BOX + Face::Name.line() * (lines.max(1) as f32 - 1.0);
     let mut x = vec![0.0f32; count];
     x[0] = half[0];
     let mut edge = 0.0f32;
@@ -129,6 +133,7 @@ pub(super) fn columns(sequence: &Sequence, across: f32, room: f32, ruler: &dyn R
         x,
         half,
         names,
+        head,
         texts,
     }
 }

@@ -241,7 +241,7 @@ pub(super) fn free(
 pub(super) fn name(figure: &mut Figure, columns: &Columns, ix: usize, actor: &Actor) {
     let part = Part::Node(ix);
     let half = columns.half[ix];
-    let area = Area::new(columns.x[ix] - half, 0.0, half * 2.0, super::BOX);
+    let area = Area::new(columns.x[ix] - half, 0.0, half * 2.0, columns.head);
     figure.put(
         part,
         Shape::Box {
@@ -253,35 +253,21 @@ pub(super) fn name(figure: &mut Figure, columns: &Columns, ix: usize, actor: &Ac
         },
     );
     let middle = area.centre();
-    match actor.kind {
+    let lines = &columns.names[ix];
+    let line = Face::Name.line();
+    let top = middle.y - line * (lines.len() as f32 - 1.0) / 2.0;
+    let (x, align) = match actor.kind {
         Some(kind) => {
-            let sign = Area::new(area.x + PAD, middle.y - SIGN / 2.0, SIGN, SIGN);
-            figure.put(
-                part,
-                Shape::Sign {
-                    area: sign,
-                    kind,
-                    ink: Ink::Quiet,
-                },
-            );
-            let at = Point::new(sign.right() + 8.0, middle.y);
-            figure.write(
-                part,
-                at,
-                &columns.names[ix],
-                Face::Name,
-                Ink::Text,
-                Align::Start,
-            );
+            let area = Area::new(area.x + PAD, middle.y - SIGN / 2.0, SIGN, SIGN);
+            let ink = Ink::Quiet;
+            figure.put(part, Shape::Sign { area, kind, ink });
+            (area.right() + 8.0, Align::Start)
         }
-        None => figure.write(
-            part,
-            middle,
-            &columns.names[ix],
-            Face::Name,
-            Ink::Text,
-            Align::Middle,
-        ),
+        None => (middle.x, Align::Middle),
+    };
+    for (row, text) in lines.iter().enumerate() {
+        let at = Point::new(x, top + line * row as f32);
+        figure.write(part, at, text, Face::Name, Ink::Text, align);
     }
     figure.spots.push((part, area));
 }

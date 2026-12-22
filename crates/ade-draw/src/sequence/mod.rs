@@ -40,7 +40,7 @@ fn paint(sequence: &Sequence, columns: &Columns, ruler: &dyn Ruler) -> Figure {
         ruler,
         breaks: Vec::new(),
     };
-    let mut y = BOX + 10.0;
+    let mut y = columns.head + 10.0;
     let mut open: Vec<Block> = Vec::new();
     let mut closed: Vec<(Block, f32)> = Vec::new();
     for (ix, step) in sequence.steps.iter().enumerate() {
@@ -156,7 +156,7 @@ fn paint(sequence: &Sequence, columns: &Columns, ruler: &dyn Ruler) -> Figure {
         }
     }
     for (ix, x) in columns.x.iter().enumerate() {
-        for (from, to) in free(&pen.breaks, *x, BOX, bottom) {
+        for (from, to) in free(&pen.breaks, *x, columns.head, bottom) {
             let shape = rule(Point::new(*x, from), Point::new(*x, to), Ink::Edge, false);
             figure.put(Part::Node(ix), shape);
         }
