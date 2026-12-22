@@ -6,7 +6,7 @@ use std::process::Command;
 use std::thread::sleep;
 use std::time::Duration;
 
-use ade_devices::ios::{IosDevice, Simctl, Simulator};
+use ade_devices::ios::{Boots, IosDevice, Simctl, Simulator};
 use ade_devices::{Device, FrameFormat, Key, Target, find_program};
 
 const PNG: [u8; 4] = [0x89, b'P', b'N', b'G'];
@@ -67,6 +67,15 @@ fn read_and_type(device: &mut IosDevice) {
     let shorter = screen(device, "one letter less");
     assert!(shorter.contains("100% & \\\"ok\" ["), "{shorter}");
     tap(device, &shorter, "button \"close\"");
+    sleep(SETTLE);
+    let empty = screen(device, "settings once more");
+    tap(device, &empty, "textbox");
+    sleep(SETTLE);
+    device.type_text("-5 and two ", None).unwrap();
+    device.type_text("spaces", None).unwrap();
+    let kept = screen(device, "a space at the end");
+    assert!(kept.contains("-5 and two spaces"), "{kept}");
+    tap(device, &kept, "button \"close\"");
 }
 
 fn read_switches_and_scroll(device: &mut IosDevice) {
@@ -162,4 +171,28 @@ fn a_real_simulator_is_booted_driven_and_shut_down() {
     if let Err(panic) = driven {
         resume_unwind(panic);
     }
+}
+
+#[test]
+#[ignore = "boots a real iPhone simulator for half a minute: USTA_SIMULATOR=<udid> cargo test -p ade-devices --test ios_live left_on -- --ignored --nocapture"]
+fn a_real_simulator_left_on_goes_off_at_the_next_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let notes = folder.path().join("simulators.json");
+    let usta = || {
+        Simctl::locate()
+            .unwrap()
+            .noting(Boots::noted_in(notes.clone()))
+    };
+    let simulator = chosen(&usta());
+    assert!(!simulator.booted, "{} already runs", simulator.name);
+    usta().boot(&simulator.udid, PATIENCE).unwrap();
+    println!("--- noted {}", std::fs::read_to_string(&notes).unwrap());
+
+    usta().end_what_was_left_on();
+    let is_off = !chosen(&usta()).booted;
+    usta().shut_down(&simulator.udid).unwrap();
+
+    assert!(is_off, "it was left on");
+    let left = std::fs::read_to_string(&notes).unwrap();
+    assert!(!left.contains(&simulator.udid), "{left}");
 }
