@@ -5,16 +5,22 @@ use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use serde_json::Value;
+
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::program::Program;
 use crate::tree::{Bounds, Node};
 
-use super::ui::parse_ui;
-use super::{AXE_HINT, QUICK, SLOW, input, probe};
+use super::hollow::{fill, hollow_elements, questions};
+use super::panel::{Panel, in_plain_words, parse_panel, upright};
+use super::tidy::tidy;
+use super::ui::{parse_ui, read_page, tree_of};
+use super::{AXE_HINT, PICTURE, QUICK, SLOW, input, probe};
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+const OFF: &str = "is not booted";
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 
@@ -71,6 +77,54 @@ impl IosDevice {
             .ok_or_else(|| DeviceError::NotOnScreen(reference.clone()))
     }
 
+    fn look_into(&self, page: &mut Value) {
+        let hollow = hollow_elements(page);
+        if hollow.is_empty() {
+            return;
+        }
+        let asked = questions(&hollow);
+        let answers = self
+            .axe_program()
+            .and_then(|axe| axe.fed(&["serve", "--udid", &self.udid], &asked, SLOW));
+        match answers {
+            Ok(answers) => fill(hollow, &answers),
+            Err(error) => tracing::debug!(%error, "axe could not look into the empty elements"),
+        }
+    }
+
+    fn panel(&self) -> Result<Panel, DeviceError> {
+        let words = ["--output", "json", "displays", "--udid", self.udid.as_str()];
+        let said = self.axe_program()?.text(&words, QUICK);
+        parse_panel(&said.map_err(in_plain_words)?)
+    }
+
+    fn rotation(&self) -> Result<u32, DeviceError> {
+        match self.panel() {
+            Ok(panel) => Ok(panel.rotation),
+            Err(error) if is_off(&error) => Err(error),
+            Err(_) => Ok(0),
+        }
+    }
+
+    fn keyed(&self, text: &str) -> Result<(), DeviceError> {
+        if text.starts_with('-') {
+            let words = ["type", "--udid", self.udid.as_str(), "--", text];
+            return self.axe_program()?.text(&words, SLOW).map(drop);
+        }
+        self.axe(&["type", text], SLOW).map(drop)
+    }
+
+    fn pasted(&self, text: &str) -> Result<(), DeviceError> {
+        self.simctl.fed(&["pbcopy", &self.udid], text, QUICK)?;
+        self.axe(&input::PASTE, QUICK).map(drop)
+    }
+
+    fn is_missing(&self, bundle: &str) -> bool {
+        self.simctl
+            .text(&["get_app_container", &self.udid, bundle], QUICK)
+            .is_err_and(|error| input::has_no_container(&error))
+    }
+
     fn shoots_to_stdout(&mut self) -> bool {
         *self
             .shoots_to_stdout
@@ -80,7 +134,7 @@ impl IosDevice {
     fn shot(&self, destination: &str) -> Result<Vec<u8>, DeviceError> {
         self.simctl.output(
             &["io", &self.udid, "screenshot", "--type=png", destination],
-            SLOW,
+            PICTURE,
         )
     }
 
@@ -90,6 +144,37 @@ impl IosDevice {
         let read = taken.and_then(|_| Ok(fs::read(&file)?));
         let _ = fs::remove_file(&file);
         read
+    }
+
+    fn taken(&mut self) -> Result<Vec<u8>, DeviceError> {
+        if self.shoots_to_stdout() {
+            match self.shot("-") {
+                Ok(bytes) if is_png(&bytes) => return Ok(bytes),
+                Ok(_) => {
+                    tracing::debug!(
+                        "simctl did not print a PNG, taking screenshots through a file"
+                    );
+                }
+                Err(silent @ DeviceError::TimedOut(_)) => return Err(silent),
+                Err(refused) => {
+                    let saved = self.shot_through_file().ok().filter(|bytes| is_png(bytes));
+                    let Some(bytes) = saved else {
+                        return Err(refused);
+                    };
+                    tracing::debug!(%refused, "simctl could not print a screenshot, using a file");
+                    self.shoots_to_stdout = Some(false);
+                    return Ok(bytes);
+                }
+            }
+            self.shoots_to_stdout = Some(false);
+        }
+        let bytes = self.shot_through_file()?;
+        if !is_png(&bytes) {
+            return Err(DeviceError::Parse(
+                "simctl did not save a PNG image".to_owned(),
+            ));
+        }
+        Ok(bytes)
     }
 }
 
@@ -105,18 +190,31 @@ impl Device for IosDevice {
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         let target = target.trim();
         let verb = input::opening(target)?;
-        self.simctl
-            .text(&[verb, &self.udid, target], SLOW)
-            .map(drop)
+        let Err(error) = self.simctl.text(&[verb, &self.udid, target], SLOW) else {
+            return Ok(());
+        };
+        if verb == input::LAUNCH && self.is_missing(target) {
+            return Err(DeviceError::Refused(format!(
+                "no app with the bundle identifier {target} is installed on this simulator"
+            )));
+        }
+        Err(input::unopened(target, error))
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
-        let tree = parse_ui(&self.axe(&["describe-ui"], SLOW)?)?;
+        let mut page = read_page(&self.axe(&["describe-ui"], SLOW)?)?;
+        self.look_into(&mut page);
+        let tree = tree_of(&page)?;
         self.snapshot = Some(tree.clone());
-        Ok(tree.compact())
+        Ok(tidy(tree.compact()))
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        match self.panel() {
+            Ok(panel) => return Ok(panel.size),
+            Err(error) if is_off(&error) => return Err(error),
+            Err(error) => tracing::debug!(%error, "axe did not name the active screen"),
+        }
         let tree = parse_ui(&self.axe(&["describe-ui"], SLOW)?)?;
         tree.extent()
             .ok_or_else(|| DeviceError::Parse("describe-ui gave the screen no size".to_owned()))
@@ -137,11 +235,10 @@ impl Device for IosDevice {
         if text.is_empty() {
             return Ok(());
         }
-        if text.starts_with('-') {
-            let words = ["type", "--udid", self.udid.as_str(), "--", text];
-            return self.axe_program()?.text(&words, SLOW).map(drop);
+        match self.keyed(text) {
+            Err(error) if input::has_no_key(&error) => self.pasted(text),
+            typed => typed,
         }
-        self.axe(&["type", text], SLOW).map(drop)
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
@@ -167,38 +264,18 @@ impl Device for IosDevice {
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
-        if self.shoots_to_stdout() {
-            match self.shot("-") {
-                Ok(bytes) if is_png(&bytes) => return Ok(Frame::png(bytes)),
-                Ok(_) => {
-                    tracing::debug!(
-                        "simctl did not print a PNG, taking screenshots through a file"
-                    );
-                }
-                Err(refused) => {
-                    let saved = self.shot_through_file().ok().filter(|bytes| is_png(bytes));
-                    let Some(bytes) = saved else {
-                        return Err(refused);
-                    };
-                    tracing::debug!(%refused, "simctl could not print a screenshot, using a file");
-                    self.shoots_to_stdout = Some(false);
-                    return Ok(Frame::png(bytes));
-                }
-            }
-            self.shoots_to_stdout = Some(false);
-        }
-        let bytes = self.shot_through_file()?;
-        if !is_png(&bytes) {
-            return Err(DeviceError::Parse(
-                "simctl did not save a PNG image".to_owned(),
-            ));
-        }
-        Ok(Frame::png(bytes))
+        let rotation = self.rotation()?;
+        let taken = self.taken()?;
+        upright(taken, rotation).map(Frame::png)
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {
         Ok(())
     }
+}
+
+fn is_off(error: &DeviceError) -> bool {
+    matches!(error, DeviceError::Failed { detail, .. } if detail.contains(OFF))
 }
 
 fn is_png(bytes: &[u8]) -> bool {
