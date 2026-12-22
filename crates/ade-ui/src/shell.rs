@@ -155,11 +155,11 @@ impl Shell {
 
     fn widest_panel(&self, cx: &App) -> Pixels {
         let view = self.cockpit.read(cx);
-        let most = layout::PANEL_RANGE.end;
         if view.sidebar_shown() {
-            return most;
+            layout::PANEL_RANGE.end
+        } else {
+            view.widest_panel()
         }
-        (view.fit_widths().window - layout::CENTER_MIN).clamp(layout::PANEL_RANGE.start, most)
     }
 
     fn size_revealed_panel(&mut self, widest: Pixels, window: &mut Window, cx: &mut Context<Self>) {

@@ -193,7 +193,7 @@ pub(super) fn footer(
                 .gap(space::S3)
                 .child(standing(view.review(), cx))
                 .child(summary(stat, panel.viewed_files(), cx).flex_1().min_w_0())
-                .when(shown, |row| {
+                .when(shown && panel.can_split(cx), |row| {
                     row.mr(-space::S2)
                         .child(layout_button(panel.shows_split(), cx))
                 }),
