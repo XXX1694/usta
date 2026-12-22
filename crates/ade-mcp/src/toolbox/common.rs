@@ -1,7 +1,7 @@
 use std::sync::{Arc, MutexGuard, PoisonError};
 
 use ade_devices::live::{Area, Live};
-use ade_devices::{Device, DeviceError, Frame, Key, Node, Target};
+use ade_devices::{Before, Device, DeviceError, Frame, Key, Node, Setting, Target};
 
 use super::acting::HELD;
 use super::registry::{Book, Common};
@@ -127,6 +127,18 @@ impl Device for Handle {
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         self.looking()?.touch_size()
+    }
+
+    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        self.moving(false)?.set(setting, app)
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        self.looking()?.put_back(before)
+    }
+
+    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
+        self.moving(false)?.quit_app(app)
     }
 
     fn problems(&mut self) -> Vec<String> {

@@ -11,9 +11,11 @@ mod keyboard;
 mod live;
 mod panel;
 mod probe;
+mod settings;
 mod shape;
 mod tidy;
 mod ui;
+mod web_page;
 
 use std::env;
 #[cfg(target_os = "macos")]

@@ -120,7 +120,7 @@ fn already(id: &str) -> String {
     )
 }
 
-fn is_the_same(attached: &dyn Device, wanted: &dyn Device) -> bool {
+pub(super) fn is_the_same(attached: &dyn Device, wanted: &dyn Device) -> bool {
     let same_screen = attached.platform() != WEB
         && attached.platform() == wanted.platform()
         && attached.label() == wanted.label();

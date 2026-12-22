@@ -8,29 +8,31 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use serde_json::Value;
-
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::Area;
 use crate::program::Program;
+use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::tree::{Bounds, Node};
 
 #[cfg(target_os = "macos")]
 use super::clipboard::Clipboard;
-use super::hollow::{fill, hollow_elements, questions};
+use super::hollow::look_into;
 #[cfg(target_os = "macos")]
 use super::live;
 use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
 use super::ui::{parse_ui, read_page, tree_of};
-use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe};
+use super::web_page::read_the_web_page;
+use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe, settings};
 #[cfg(target_os = "macos")]
 use crate::live::Live;
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const OFF: &str = "is not booted";
+const SAFARI_SPEAKS: &str =
+    "a page in Safari takes the simulator's own language, only an app can be started in another";
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 
@@ -46,6 +48,7 @@ pub struct IosDevice {
     udid: String,
     snapshot: Option<Node>,
     shoots_to_stdout: Option<bool>,
+    speaks: Option<String>,
 }
 
 impl fmt::Debug for IosDevice {
@@ -71,6 +74,7 @@ impl IosDevice {
             udid,
             snapshot: None,
             shoots_to_stdout: None,
+            speaks: None,
         }
     }
 
@@ -113,19 +117,9 @@ impl IosDevice {
             .ok_or_else(|| DeviceError::NotOnScreen(reference.clone()))
     }
 
-    fn look_into(&self, page: &mut Value) {
-        let hollow = hollow_elements(page);
-        if hollow.is_empty() {
-            return;
-        }
-        let asked = questions(&hollow);
-        let answers = self
-            .axe_program()
-            .and_then(|axe| axe.fed(&["serve", "--udid", &self.udid], &asked, SLOW));
-        match answers {
-            Ok(answers) => fill(hollow, &answers),
-            Err(error) => tracing::debug!(%error, "axe could not look into the empty elements"),
-        }
+    fn answered(&self, asked: &str) -> Result<String, DeviceError> {
+        self.axe_program()?
+            .fed(&["serve", "--udid", &self.udid], asked, SLOW)
     }
 
     fn panel(&self) -> Result<Panel, DeviceError> {
@@ -229,7 +223,18 @@ impl Device for IosDevice {
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         let target = target.trim();
         let verb = input::opening(target)?;
-        let Err(error) = self.simctl.text(&[verb, &self.udid, target], SLOW) else {
+        let opened = match self.speaks.as_deref().filter(|_| verb == input::LAUNCH) {
+            Some(language) => {
+                let words = input::launching_in(language);
+                let [again, languages, spoken, locale, place] = &words;
+                let asked = [
+                    verb, again, &self.udid, target, languages, spoken, locale, place,
+                ];
+                self.simctl.text(&asked, SLOW)
+            }
+            None => self.simctl.text(&[verb, &self.udid, target], SLOW),
+        };
+        let Err(error) = opened else {
             return Ok(());
         };
         if verb == input::LAUNCH && self.is_missing(target) {
@@ -242,7 +247,9 @@ impl Device for IosDevice {
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
         let mut page = read_page(&self.axe(&["describe-ui"], SLOW)?)?;
-        self.look_into(&mut page);
+        let ask = |asked: &str| self.answered(asked);
+        look_into(&mut page, ask);
+        read_the_web_page(&mut page, ask);
         let tree = tree_of(&page)?;
         self.snapshot = Some(tree.clone());
         Ok(tidy(tree.compact()))
@@ -317,6 +324,49 @@ impl Device for IosDevice {
 
     fn place_of(&self, target: &Target) -> Option<Area> {
         self.snapshot.as_ref()?.place_of(target)
+    }
+
+    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        match setting {
+            Setting::Language(language) => {
+                if input::opening(app)? != input::LAUNCH {
+                    return Err(DeviceError::Refused(SAFARI_SPEAKS.to_owned()));
+                }
+                let was = self.speaks.replace(language.clone()).unwrap_or_default();
+                Ok(Before::new(setting.name(), app, was))
+            }
+            Setting::Orientation(wanted) => match self.live() {
+                Some(live) => turn_to(&live, *wanted),
+                None => Err(DeviceError::Unsupported(setting.name())),
+            },
+            other => settings::set(&self.simctl, &self.udid, other),
+        }
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        match before.setting {
+            "language" => {
+                self.speaks = Some(before.was().to_owned()).filter(|was| !was.is_empty());
+                self.quit_app(&before.app)
+            }
+            "orientation" => {
+                let live = self
+                    .live()
+                    .ok_or(DeviceError::Unsupported(before.setting))?;
+                turn_back(&live, before)
+            }
+            _ => settings::put_back(&self.simctl, &self.udid, before),
+        }
+    }
+
+    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
+        if input::opening(app).is_ok_and(|verb| verb == input::LAUNCH) {
+            let ended = self.simctl.text(&["terminate", &self.udid, app], QUICK);
+            if let Err(error) = ended {
+                tracing::debug!(%error, "the app was not running");
+            }
+        }
+        Ok(())
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {

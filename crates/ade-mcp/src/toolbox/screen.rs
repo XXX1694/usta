@@ -29,6 +29,7 @@ pub(crate) struct Screen {
     pub live: Live,
     device: Arc<Mutex<Box<dyn Device>>>,
     look: Mutex<Look>,
+    lent: AtomicBool,
     open: AtomicBool,
 }
 
@@ -43,6 +44,7 @@ impl Screen {
             live: given.unwrap_or_else(|| polled(Arc::clone(&device), "", NO_STREAM)),
             device,
             look: Mutex::default(),
+            lent: AtomicBool::new(false),
             open: AtomicBool::new(true),
         })
     }
@@ -57,6 +59,18 @@ impl Screen {
             touches,
             focus: Focus::AsSeen,
         };
+    }
+
+    pub(crate) fn tree(&self) -> Option<Arc<Node>> {
+        self.look().tree.clone()
+    }
+
+    pub(crate) fn lend_to_a_run(&self, lent: bool) {
+        self.lent.store(lent, Ordering::SeqCst);
+    }
+
+    pub(crate) fn is_lent_to_a_run(&self) -> bool {
+        self.lent.load(Ordering::SeqCst)
     }
 
     pub(crate) fn was_touched_since_the_look(&self) -> bool {

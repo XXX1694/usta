@@ -1,6 +1,7 @@
 mod agent_look;
 mod app;
 mod assets;
+pub mod board;
 mod brands;
 mod bridge;
 mod choice;

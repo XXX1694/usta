@@ -3,12 +3,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use ade_board::{Limit, Patience};
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::ios::{Boots, Simctl};
+use ade_devices::live::Clock;
 use ade_devices::web::{self, WebDevice};
 use ade_devices::{Device, DeviceError, Loans};
 
 use super::lent::Lent;
+pub use super::listed::Listed;
+use super::listed::spoken;
 
 pub const WEB: &str = "web";
 const ANDROID: &str = "android";
@@ -20,42 +24,23 @@ const NO_AVD: &str = "No Android virtual device exists. Create one in Android St
                       Manager.";
 const NO_SIMULATOR: &str = "No iOS simulator exists. Add one in Xcode, Settings, Components.";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Listed {
-    pub id: String,
-    pub about: String,
-    pub ready: bool,
-}
-
-impl Listed {
-    pub fn ready(id: impl Into<String>, about: impl Into<String>) -> Self {
-        Self {
-            id: id.into(),
-            about: about.into(),
-            ready: true,
-        }
-    }
-
-    pub fn missing(id: impl Into<String>, about: impl Into<String>) -> Self {
-        Self {
-            id: id.into(),
-            about: about.into(),
-            ready: false,
-        }
-    }
-
-    pub fn line(&self) -> String {
-        let mark = if self.ready { "ready" } else { "not available" };
-        format!("{} ({mark}): {}", self.id, self.about)
-    }
-}
-
 pub trait Machine: Send + Sync + 'static {
     fn list(&self) -> Vec<Listed>;
 
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError>;
 
     fn abandon(&self) {}
+
+    fn rules(&self) -> Option<Rules> {
+        None
+    }
+}
+
+#[derive(Clone)]
+pub struct Rules {
+    pub limit: Limit,
+    pub patience: Patience,
+    pub clock: Clock,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -143,7 +128,12 @@ fn emulators() -> Result<Vec<Listed>, DeviceError> {
         .into_iter()
         .map(|running| {
             let about = format!("a running emulator, {}", running.state);
-            Listed::ready(format!("{ANDROID}:{}", running.serial), about)
+            let id = format!("{ANDROID}:{}", running.serial);
+            let listed = Listed::ready(id, about).already_on();
+            match sdk.avd_behind(&running.serial) {
+                Some(avd) => listed.named(spoken(&avd)),
+                None => listed,
+            }
         })
         .collect();
     match sdk.avds() {
@@ -173,7 +163,13 @@ fn simulators() -> Result<Vec<Listed>, DeviceError> {
         .map(|simulator| {
             let state = if simulator.booted { ", booted" } else { "" };
             let about = format!("{}, {}{state}", simulator.name, simulator.runtime);
-            Listed::ready(format!("{IOS}:{}", simulator.udid), about)
+            let listed = Listed::ready(format!("{IOS}:{}", simulator.udid), about);
+            let listed = listed.named(simulator.name);
+            if simulator.booted {
+                listed.already_on()
+            } else {
+                listed
+            }
         })
         .collect();
     if listed.is_empty() {

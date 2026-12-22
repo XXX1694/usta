@@ -41,6 +41,6 @@ pub use timeline::{
     ToolRow,
 };
 pub use trace::{
-    PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
-    TracePayload, refused_by_claude,
+    BOARD, PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
+    TracePayload, board_platform, refused_by_claude,
 };

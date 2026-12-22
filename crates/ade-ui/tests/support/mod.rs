@@ -1,6 +1,7 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
 pub mod agent;
+pub mod board;
 pub mod device;
 pub mod kept;
 pub mod keys;

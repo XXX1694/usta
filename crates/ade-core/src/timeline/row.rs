@@ -13,6 +13,7 @@ pub enum RowKind {
     Git,
     Subagent,
     Device,
+    Board,
     Tool,
     Work,
 }
@@ -22,7 +23,10 @@ impl RowKind {
         match event.kind {
             TraceKind::FileEdit => Some(RowKind::Edit),
             TraceKind::Subagent => Some(RowKind::Subagent),
-            TraceKind::DeviceAction => Some(RowKind::Device),
+            TraceKind::DeviceAction => Some(match event.board_run() {
+                Some(_) => RowKind::Board,
+                None => RowKind::Device,
+            }),
             TraceKind::Command => Some(match &event.payload {
                 TracePayload::Command { command, .. } if is_git(command) => RowKind::Git,
                 _ => RowKind::Command,
@@ -47,7 +51,8 @@ impl RowKind {
     }
 
     pub fn joins(self, next: RowKind) -> bool {
-        self != RowKind::Subagent && next != RowKind::Subagent
+        let stands_alone = |kind| matches!(kind, RowKind::Subagent | RowKind::Board);
+        !stands_alone(self) && !stands_alone(next)
     }
 }
 

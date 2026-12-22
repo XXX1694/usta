@@ -115,22 +115,36 @@ impl Acts {
         if let Some(id) = tool_use.filter(|_| !proven) {
             kept(&mut calls.unproven, (id.to_owned(), act));
         }
-        self.tell(News::Began(Arc::new(Act {
-            id: act,
-            screen: draft.screen,
-            by: by.unwrap_or_default(),
-            proven,
-            deed: draft.deed,
-            area: draft.area,
-            done: words::done(&draft.words),
-            words: draft.words,
-        })));
+        self.announce(act, by.unwrap_or_default(), proven, draft);
         drop(calls);
         Begun {
             acts: self,
             act,
             ended: false,
         }
+    }
+
+    pub(crate) fn begin_by(&self, by: Caller, draft: Draft) -> Begun<'_> {
+        let act = self.begun.fetch_add(1, Ordering::Relaxed) + 1;
+        self.announce(act, by, true, draft);
+        Begun {
+            acts: self,
+            act,
+            ended: false,
+        }
+    }
+
+    fn announce(&self, act: u64, by: Caller, proven: bool, draft: Draft) {
+        self.tell(News::Began(Arc::new(Act {
+            id: act,
+            screen: draft.screen,
+            by,
+            proven,
+            deed: draft.deed,
+            area: draft.area,
+            done: words::done(&draft.words),
+            words: draft.words,
+        })));
     }
 
     fn tell(&self, news: News) {

@@ -1,5 +1,5 @@
 use ade_devices::live::{Area, Live};
-use ade_devices::{Device, DeviceError, Frame, Key, Loan, Node, Target};
+use ade_devices::{Before, Device, DeviceError, Frame, Key, Loan, Node, Setting, Target};
 
 pub(super) struct Lent {
     device: Box<dyn Device>,
@@ -76,6 +76,18 @@ impl Device for Lent {
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         self.device.touch_size()
+    }
+
+    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        self.device.set(setting, app)
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        self.device.put_back(before)
+    }
+
+    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
+        self.device.quit_app(app)
     }
 
     fn problems(&mut self) -> Vec<String> {

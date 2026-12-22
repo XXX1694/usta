@@ -83,6 +83,7 @@ impl Inks {
 pub(super) struct Easel<'a> {
     pub laid: Laid,
     pub inks: &'a Inks,
+    pub is_silent: bool,
 }
 
 fn square(middle: Point<Pixels>, half: Pixels) -> Bounds<Pixels> {
@@ -141,6 +142,9 @@ impl Easel<'_> {
         }
         for one in shown {
             self.arrow(one, window);
+        }
+        if self.is_silent {
+            return;
         }
         let mut labels = Vec::new();
         for (at, one) in shown.iter().enumerate() {

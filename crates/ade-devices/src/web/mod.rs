@@ -1,8 +1,10 @@
+mod area;
 mod axtree;
 mod chrome;
 mod inbox;
 mod keys;
 mod live;
+mod settings;
 mod wire;
 
 use std::io::{Read, Write};
@@ -22,7 +24,9 @@ use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
+use crate::setting::{Before, Setting};
 use crate::tree::Node;
+use area::{area_of, whole_view};
 use chrome::Chrome;
 use wire::Wire;
 
@@ -175,6 +179,23 @@ impl WebDevice {
         Ok(())
     }
 
+    fn asks(
+        &mut self,
+        asked: Option<Vec<(&str, Value)>>,
+        name: &'static str,
+    ) -> Result<(), DeviceError> {
+        let asked = asked.ok_or(DeviceError::Unsupported(name))?;
+        for (method, params) in asked {
+            self.ask(method, params)?;
+        }
+        Ok(())
+    }
+
+    fn agent(&mut self) -> Result<String, DeviceError> {
+        let version = self.wire.call(None, "Browser.getVersion", json!({}))?;
+        Ok(version["userAgent"].as_str().unwrap_or_default().to_owned())
+    }
+
     fn go_back(&mut self) -> Result<(), DeviceError> {
         let history = self.ask("Page.getNavigationHistory", json!({}))?;
         let current = history["currentIndex"].as_u64().unwrap_or_default();
@@ -187,23 +208,6 @@ impl WebDevice {
         self.ask("Page.navigateToHistoryEntry", json!({ "entryId": earlier }))?;
         self.wait_for_load(loads);
         Ok(())
-    }
-}
-
-fn area_of(corners: &[f64]) -> Area {
-    let side = |from: usize, whole: u32| {
-        let along = corners.iter().skip(from).step_by(2);
-        let least = along.clone().copied().fold(f64::INFINITY, f64::min);
-        let most = along.copied().fold(f64::NEG_INFINITY, f64::max);
-        let whole = f64::from(whole);
-        ((least / whole) as f32, ((most - least) / whole) as f32)
-    };
-    let ((left, width), (top, height)) = (side(0, VIEWPORT.0), side(1, VIEWPORT.1));
-    Area {
-        left,
-        top,
-        width,
-        height,
     }
 }
 
@@ -263,7 +267,9 @@ impl Device for WebDevice {
         self.dismiss_dialog();
         let answer = self.ask("Accessibility.getFullAXTree", json!({}))?;
         let nodes = answer["nodes"].as_array().cloned().unwrap_or_default();
-        Ok(axtree::convert(&nodes))
+        let mut page = axtree::convert(&nodes);
+        page.bounds = page.bounds.or_else(whole_view);
+        Ok(page)
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
@@ -338,6 +344,17 @@ impl Device for WebDevice {
                 .filter(|(boxed, _)| boxed == reference)
                 .map(|(_, area)| *area),
         }
+    }
+
+    fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {
+        let agent = self.agent()?;
+        self.asks(settings::asked(setting, &agent), setting.name())?;
+        Ok(Before::new(setting.name(), agent, ""))
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        let asked = settings::asked_back(before.setting, &before.app);
+        self.asks(asked, before.setting)
     }
 
     fn problems(&mut self) -> Vec<String> {

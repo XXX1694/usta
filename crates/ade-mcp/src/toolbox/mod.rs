@@ -1,10 +1,12 @@
 mod acting;
 mod acts;
 mod bench;
+mod board;
 mod common;
 mod demo;
 mod handle;
 mod lent;
+mod listed;
 mod machine;
 mod picture;
 mod registry;
@@ -27,11 +29,13 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast, watch};
 
 pub use acts::{Act, Deed, News};
+pub use board::{BoardView, SCENARIO};
 pub use demo::DemoMachine;
-pub use machine::{Listed, Machine, ThisMac};
+pub use machine::{Listed, Machine, Rules, ThisMac};
 
 use crate::reply::Reply;
 use bench::Bench;
+use board::Boards;
 use registry::Registry;
 
 const CAPTURES: &str = "captures";
@@ -44,6 +48,8 @@ struct Shared {
     started: Arc<AtomicUsize>,
     benches: Mutex<HashMap<SessionId, Arc<Bench>>>,
     swept: AtomicBool,
+    folders: Mutex<HashMap<SessionId, PathBuf>>,
+    boards: Boards,
 }
 
 impl Shared {
@@ -54,6 +60,7 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
+        self.boards.end_all();
         self.machine.abandon();
         for bench in self.benches().values() {
             bench.close();
@@ -72,6 +79,8 @@ impl Toolbox {
     }
 
     pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {
+        let boards = Boards::at(home);
+        let machine = boards.honest(machine);
         Self {
             shared: Arc::new(Shared {
                 bus,
@@ -80,6 +89,8 @@ impl Toolbox {
                 started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
                 swept: AtomicBool::new(false),
+                folders: Mutex::default(),
+                boards,
             }),
         }
     }
@@ -119,6 +130,9 @@ impl Toolbox {
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
+        if let Some(reply) = board::answer(self, asked) {
+            return reply;
+        }
         handle::handle(&bench, asked)
     }
 
@@ -145,6 +159,7 @@ impl Toolbox {
     }
 
     pub fn close(&self, session: SessionId) {
+        self.shared.boards.end_for(session);
         let bench = self.shared.benches().remove(&session);
         if let Some(bench) = bench {
             bench.close();
@@ -152,6 +167,7 @@ impl Toolbox {
     }
 
     pub fn close_all(&self) {
+        self.shared.boards.end_all();
         self.shared.machine.abandon();
         let benches: Vec<Arc<Bench>> = self
             .shared

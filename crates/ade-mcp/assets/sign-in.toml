@@ -1,0 +1,26 @@
+version = 1
+name = "Sign in"
+about = "Signing in shows the trips"
+
+[apps]
+ios = "app.harbor.expenses"
+android = "app.harbor.expenses"
+web = "http://localhost:4000/"
+
+[secrets]
+password = "of the test account"
+
+[[steps]]
+type = "anya@harbor.example"
+into = { role = "textbox", name = "Email" }
+
+[[steps]]
+type = "{password}"
+into = { role = "textbox", name = "Password" }
+
+[[steps]]
+tap = { role = "button", name = "Sign in" }
+
+[[steps]]
+check = "The trips are open"
+there = { role = "heading", name = "Trips" }

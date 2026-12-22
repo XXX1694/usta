@@ -14,7 +14,8 @@ get_accessibility_tree and act on an element by the reference in square brackets
 navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
 failure_capture) and once after verify_finish when every check passed (reason \
 final_design_review). A verification run is verify_begin, then verify_check for each thing you \
-checked, then verify_finish.";
+checked, then verify_finish. A finished run can be kept with scenario_save and repeated on several \
+devices without you: scenario_run returns at once, scenario_result tells how it went.";
 
 pub const REPORT_PROGRESS: &str = "report_progress";
 pub const LIST_DEVICES: &str = "list_devices";
@@ -31,6 +32,11 @@ pub const VERIFY_CHECK: &str = "verify_check";
 pub const VERIFY_FINISH: &str = "verify_finish";
 pub const DEVICE_SCREENSHOT: &str = "device_screenshot";
 pub const WEB_CONSOLE: &str = "web_console";
+pub const SCENARIO_SAVE: &str = "scenario_save";
+pub const SCENARIO_LIST: &str = "scenario_list";
+pub const SCENARIO_RUN: &str = "scenario_run";
+pub const SCENARIO_RESULT: &str = "scenario_result";
+pub const SCENARIO_STOP: &str = "scenario_stop";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -172,11 +178,20 @@ fn listed() -> Vec<Entry> {
         entry(
             VERIFY_CHECK,
             "Report one check of the run. A failed check allows one device_screenshot with the \
-             reason failure_capture.",
+             reason failure_capture. Pass ref or gone, so that the check can be repeated by \
+             scenario_run without you.",
             json!({
                 "name": text("What was checked."),
                 "passed": { "type": "boolean" },
                 "detail": text("What was seen."),
+                "ref": text("The element that proves it, from the last get_accessibility_tree."),
+                "is": {
+                    "type": "string",
+                    "enum": ["there", "enabled", "disabled", "value"],
+                    "description": "What is true of ref. Default: there. value: it has the value \
+                                    it shows now.",
+                },
+                "gone": text("Instead of ref: the name of an element that must not be there."),
             }),
             &["name", "passed"],
         ),
@@ -203,6 +218,82 @@ fn listed() -> Vec<Entry> {
              last call.",
             json!({}),
             &[],
+        ),
+        entry(
+            SCENARIO_SAVE,
+            "Keep the last finished verification run as a scenario in .ade/scenarios of the \
+             project: from the last open_app to verify_finish. Passwords are never written down.",
+            json!({
+                "name": text("Default: the name given to verify_begin."),
+                "about": text("One sentence about what it proves."),
+                "apps": {
+                    "type": "object",
+                    "description": "What to open on other platforms, for example {\"ios\": \
+                                    \"com.example.shop\", \"web\": \"http://localhost:5173\"}. \
+                                    From the Android emulator this Mac is 10.0.2.2.",
+                },
+                "replace": { "type": "boolean" },
+            }),
+            &[],
+        ),
+        entry(
+            SCENARIO_LIST,
+            "The scenarios of this project and how many devices this Mac runs at once.",
+            json!({}),
+            &[],
+        ),
+        entry(
+            SCENARIO_RUN,
+            "Run a scenario on several devices and in several variants at once, without a model. \
+             Returns the run's id at once. Every device is played once per variant.",
+            json!({
+                "name": text("From scenario_list."),
+                "devices": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Ids from list_devices, for example web, ios:<udid>, \
+                                    android:<avd>. They need not be started.",
+                },
+                "variants": {
+                    "type": "array",
+                    "description": "Default: one lane per device as it is. Everything changed is \
+                                    put back.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "theme": { "type": "string", "enum": ["light", "dark"] },
+                            "text_size": {
+                                "type": "string",
+                                "enum": ["small", "normal", "large", "huge"],
+                            },
+                            "language": text("For example ru or en-GB. Apps only on phones."),
+                            "orientation": {
+                                "type": "string",
+                                "enum": ["portrait", "landscape"],
+                            },
+                        },
+                    },
+                },
+                "values": {
+                    "type": "object",
+                    "description": "A value for each placeholder of the scenario, for example a \
+                                    password. Never written down.",
+                },
+            }),
+            &["name", "devices"],
+        ),
+        entry(
+            SCENARIO_RESULT,
+            "How a run went: per lane passed or where it failed and why, what differs between the \
+             lanes, and the path of the report. Short text only.",
+            json!({ "run": text("The id from scenario_run. Default: the last run.") }),
+            &[],
+        ),
+        entry(
+            SCENARIO_STOP,
+            "Stop a run. Its devices get their settings back.",
+            json!({ "run": text("The id from scenario_run.") }),
+            &["run"],
         ),
     ]
 }

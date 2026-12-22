@@ -81,7 +81,7 @@ pub fn run(launch: Launch) -> Result<()> {
     let bus = EventBus::new(BUS_CAPACITY);
     let subscription = bus.subscribe();
     let pretend = launch.demo.then(|| match launch.scene {
-        Some(_) => stage::scene_toolbox(),
+        Some(scene) => stage::toolbox_for(scene),
         None => stage::demo_toolbox(&bus),
     });
     let demo = pretend

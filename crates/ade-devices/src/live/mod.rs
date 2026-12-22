@@ -9,6 +9,7 @@ mod picture;
 mod place;
 mod polled;
 mod shape;
+mod small;
 mod view;
 mod wheel;
 
@@ -32,16 +33,17 @@ pub use polled::polled;
 pub use shape::{Bezel, Edge, Front, Shape, SideButton};
 
 use crate::error::DeviceError;
+pub use view::Awake;
 use view::View;
 
 pub const ENDED: &str = "The device was stopped.";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pace {
-    Full,
-    Low,
     #[default]
     Paused,
+    Low,
+    Full,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -187,6 +189,11 @@ impl Live {
 
     pub fn pace(&self, pace: Pace) {
         self.view.pace(pace);
+    }
+
+    #[must_use]
+    pub fn keep_awake(&self) -> Awake {
+        self.view.keep_awake()
     }
 
     pub fn restart(&self) {

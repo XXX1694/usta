@@ -4,7 +4,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, IntoElement, SharedString};
+use gpui_kit::{Anchor, App, ElementId, IntoElement, SharedString};
 
 use crate::tokens::press;
 use crate::words::Words as _;
@@ -48,7 +48,7 @@ impl<T: Copy + PartialEq> Options<T> {
 }
 
 pub fn choice<T: Copy + PartialEq + 'static>(
-    id: &'static str,
+    id: impl Into<ElementId>,
     hang: Hang,
     options: Options<T>,
     pick: impl Fn(T, &mut App) + 'static,

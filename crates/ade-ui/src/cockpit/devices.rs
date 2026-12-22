@@ -40,6 +40,12 @@ impl Cockpit {
         server: Option<ToolServer>,
         cx: &mut Context<Self>,
     ) {
+        for session in self.state.sessions() {
+            toolbox.works_in(session.id, &session.project_root);
+        }
+        let lent = toolbox.clone();
+        self.desk
+            .update(cx, |desk, cx| desk.attach(move || lent.board(), cx));
         self.devices.toolbox = Some(toolbox);
         cx.notify();
         if let Some(server) = server {
@@ -115,6 +121,11 @@ impl Cockpit {
     pub(super) fn follow_devices(&mut self, batch: &[BusRecv]) {
         let mut moved: Vec<SessionId> = Vec::new();
         for message in batch {
+            if let BusRecv::Event(BusEvent::Session(session)) = message
+                && let Some(toolbox) = &self.devices.toolbox
+            {
+                toolbox.works_in(session.id, &session.project_root);
+            }
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
             };

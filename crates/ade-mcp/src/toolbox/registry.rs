@@ -5,7 +5,7 @@ use ade_devices::live::{Live, polled};
 use ade_devices::{Device, DeviceError};
 
 use super::common::Handle;
-use super::machine::{Listed, Machine, WEB};
+use super::machine::{Listed, Machine, Rules, WEB};
 use super::screen::NO_STREAM;
 
 type Named = (&'static str, String);
@@ -236,5 +236,9 @@ impl Machine for Registry {
 
     fn abandon(&self) {
         self.machine.abandon();
+    }
+
+    fn rules(&self) -> Option<Rules> {
+        self.machine.rules()
     }
 }

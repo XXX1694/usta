@@ -24,6 +24,7 @@ pub struct Screen {
     pub(super) key: String,
     place: usize,
     narrow: bool,
+    bare: bool,
     pub(super) live: Live,
     pub(super) laid: Shared,
     pub(super) touches: Entity<Touches>,
@@ -88,6 +89,7 @@ impl Screen {
             key: key.into(),
             place: 0,
             narrow: false,
+            bare: false,
             touches: cx.new(|_| Touches::over(laid.clone())),
             cursors: cx.new(|_| Cursors::over(laid.clone(), pane.shown())),
             live,
@@ -130,6 +132,11 @@ impl Screen {
             (self.place, self.narrow) = (place, narrow);
             cx.notify();
         }
+    }
+
+    pub fn stand_alone(&mut self, cx: &mut Context<Self>) {
+        self.bare = true;
+        self.cursors.update(cx, |cursors, _| cursors.say_nothing());
     }
 
     pub(super) fn is_narrow(&self) -> bool {
@@ -187,6 +194,10 @@ impl Screen {
 
     pub fn is_filled(&self) -> bool {
         self.pane.latest().is_some()
+    }
+
+    pub fn last_picture(&self) -> Option<Arc<Shown>> {
+        self.pane.latest()
     }
 
     pub fn picture_bounds(&self) -> Option<Bounds<Pixels>> {
@@ -354,6 +365,6 @@ impl Render for Screen {
         v_flex()
             .size_full()
             .child(glass)
-            .child(self.bar(focused, cx))
+            .when(!self.bare, |body| body.child(self.bar(focused, cx)))
     }
 }

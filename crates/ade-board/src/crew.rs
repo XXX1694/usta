@@ -1,0 +1,202 @@
+use std::fs;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::PoisonError;
+use std::time::Instant;
+
+use crate::board::{Going, Shared};
+use crate::film::film;
+use crate::lane::{Outcome, Player, Script};
+use crate::report::keep_still;
+use crate::ring::{Ring, Snap};
+use crate::seat::Seat;
+use crate::state::{LaneIs, StepIs};
+use crate::variant::{Place, Variant};
+
+const BROKEN: &str = "the runner itself broke, this is a fault of Usta";
+
+pub(crate) struct Job {
+    pub lane: usize,
+    pub variant: Variant,
+}
+
+pub(crate) struct Group {
+    pub place: Place,
+    pub jobs: Vec<Job>,
+}
+
+pub(crate) fn work(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
+    let whole = AssertUnwindSafe(|| run_group(shared, going, group, ticket));
+    if catch_unwind(whole).is_err() {
+        for job in &group.jobs {
+            shared.lane(&going.id, job.lane, |lane| {
+                if !lane.state.is_over() {
+                    lane.state = LaneIs::Failed {
+                        step: None,
+                        why: BROKEN.to_owned(),
+                    };
+                }
+            });
+        }
+    }
+    shared.group_is_over(going);
+}
+
+fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
+    let each = |state: LaneIs| {
+        for job in &group.jobs {
+            shared.lane(&going.id, job.lane, |lane| {
+                if !lane.state.is_over() {
+                    lane.state = state.clone();
+                }
+            });
+        }
+    };
+    let is_stopped = |job: &Job| going.stops[job.lane].is_wanted();
+    let all_stopped = || group.jobs.iter().all(is_stopped);
+    let waits = |why: String| each(LaneIs::Waiting { why });
+    let Some(_pass) = shared.room.enter(ticket, &group.place, all_stopped, waits) else {
+        each(LaneIs::Stopped);
+        return;
+    };
+    let next = format!("Waits: {} runs another lane.", group.place.name);
+    each(LaneIs::Waiting { why: next });
+    let mut left = group.jobs.iter().filter(|job| !is_stopped(job));
+    let first = left.next().map(|job| job.lane).unwrap_or_default();
+    shared.lane(&going.id, first, |lane| lane.state = LaneIs::Preparing);
+    let mut seat = match shared.seats.take(&going.owner, &group.place) {
+        Ok(seat) => seat,
+        Err(why) => {
+            each(LaneIs::Failed {
+                step: None,
+                why: format!("the device could not be used: {why}"),
+            });
+            return;
+        }
+    };
+    let screen = seat.screen();
+    for job in &group.jobs {
+        if is_stopped(job) {
+            shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Stopped);
+            continue;
+        }
+        shared.lane(&going.id, job.lane, |lane| {
+            lane.state = LaneIs::Preparing;
+            lane.screen = Some(screen.clone());
+        });
+        run_lane(shared, going, group, job, seat.as_mut());
+        shared.lane(&going.id, job.lane, |lane| lane.screen = None);
+    }
+    if let Err(why) = seat.leave() {
+        let last = group.jobs.last().map(|job| job.lane).unwrap_or_default();
+        shared.lane(&going.id, last, |lane| {
+            lane.left_changed
+                .push(format!("{} could not be let go: {why}.", group.place.name));
+        });
+    }
+}
+
+fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut dyn Seat) {
+    let ring = seat.live().map(|live| Ring::around(&live));
+    let script = Script {
+        scenario: &going.scenario,
+        platform: group.place.platform,
+        variant: &job.variant,
+        values: &going.values,
+        patience: shared.patience,
+        clock: &shared.clock,
+    };
+    let stop = &going.stops[job.lane];
+    let mut evidence = None;
+    let (state, left_changed) = {
+        let mut player = Player::new(script, seat, stop);
+        let state = match player.prepare() {
+            Ok(()) => play(shared, going, job, &mut player),
+            Err(_) if stop.is_wanted() => LaneIs::Stopped,
+            Err(why) => LaneIs::Failed { step: None, why },
+        };
+        if matches!(state, LaneIs::Failed { .. }) {
+            let snaps = ring.as_ref().map(until_now).unwrap_or_default();
+            evidence = Some((player.still(), snaps));
+        }
+        shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Tidying);
+        (state, player.put_back())
+    };
+    let base = going.folder.join(format!("lane-{}", job.lane + 1));
+    let mut still = None;
+    let mut filmed = None;
+    if let Some((shot, snaps)) = evidence
+        && fs::create_dir_all(&going.folder).is_ok()
+    {
+        let file = base.with_extension("png");
+        match shot.and_then(|frame| keep_still(&file, &frame)) {
+            Ok(()) => still = Some(file),
+            Err(why) => tracing::warn!(why, "a failed step has no still"),
+        }
+        let file = base.with_extension("mp4");
+        match film(&snaps, &file) {
+            Ok(()) => filmed = Some(file),
+            Err(error) => tracing::warn!(%error, "a failed step has no film"),
+        }
+    }
+    shared.lane(&going.id, job.lane, |lane| {
+        lane.left_changed.extend(left_changed);
+        lane.still = still;
+        lane.film = filmed;
+        lane.state = state;
+        for step in &mut lane.steps {
+            if matches!(step.is, StepIs::Ahead | StepIs::Now) {
+                step.is = StepIs::NotReached;
+            }
+        }
+    });
+    for step in 0..going.scenario.steps.len() {
+        shared.compare(going, step);
+    }
+}
+
+fn until_now(ring: &Ring) -> Vec<Snap> {
+    let mut snaps = ring.last();
+    let last = snaps.last().cloned();
+    snaps.extend(last.map(|snap| Snap {
+        at: Instant::now(),
+        ..snap
+    }));
+    snaps
+}
+
+fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> LaneIs {
+    for (number, step) in going.scenario.steps.iter().enumerate() {
+        shared.lane(&going.id, job.lane, |lane| {
+            lane.state = LaneIs::Playing { step: number };
+            lane.steps[number].is = StepIs::Now;
+        });
+        let done = player.play(step);
+        let (is, why) = match &done.outcome {
+            Outcome::Passed => (StepIs::Passed, None),
+            Outcome::NotChecked => (StepIs::NotChecked, None),
+            Outcome::Failed(why) => (StepIs::Failed, Some(why.clone())),
+            Outcome::Stopped => (StepIs::NotReached, None),
+        };
+        shared.lane(&going.id, job.lane, |lane| {
+            let step = &mut lane.steps[number];
+            step.is = is;
+            step.took = (is != StepIs::NotReached).then_some(done.took);
+            step.why.clone_from(&why);
+            step.seen.clone_from(&done.seen);
+        });
+        let outcome = done.outcome.clone();
+        going.done.lock().unwrap_or_else(PoisonError::into_inner)[job.lane][number] = Some(done);
+        shared.compare(going, number);
+        match outcome {
+            Outcome::Stopped => return LaneIs::Stopped,
+            Outcome::Failed(why) => {
+                return LaneIs::Failed {
+                    step: Some(number),
+                    why,
+                };
+            }
+            Outcome::Passed | Outcome::NotChecked => {}
+        }
+    }
+    LaneIs::Passed
+}

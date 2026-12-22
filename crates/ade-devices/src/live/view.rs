@@ -12,7 +12,24 @@ pub(super) struct Reins {
     pub(super) feed: Feed,
     pub(super) hand: Hand,
     guests: AtomicU64,
-    paces: Mutex<BTreeMap<u64, Pace>>,
+    paces: Mutex<Paces>,
+}
+
+#[derive(Default)]
+struct Paces {
+    of_views: BTreeMap<u64, Pace>,
+    kept_awake: u32,
+}
+
+pub struct Awake {
+    reins: Arc<Reins>,
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        self.reins
+            .change(|paces| paces.kept_awake = paces.kept_awake.saturating_sub(1));
+    }
 }
 
 impl Reins {
@@ -22,19 +39,17 @@ impl Reins {
         self.feed.say(State::Closed(ENDED.to_owned()));
     }
 
-    fn keep(&self, view: u64, pace: Option<Pace>) {
+    fn change(&self, change: impl FnOnce(&mut Paces)) {
         let mut paces = self.paces.lock().unwrap_or_else(PoisonError::into_inner);
-        match pace {
-            Some(pace) => paces.insert(view, pace),
-            None => paces.remove(&view),
+        change(&mut paces);
+        let least = if paces.kept_awake > 0 {
+            Pace::Low
+        } else {
+            Pace::Paused
         };
-        let fastest = paces.values().copied().max_by_key(|pace| match pace {
-            Pace::Paused => 0,
-            Pace::Low => 1,
-            Pace::Full => 2,
-        });
+        let fastest = paces.of_views.values().copied().max();
         self.feed
-            .wish_for(|wish| wish.pace = fastest.unwrap_or_default());
+            .wish_for(|wish| wish.pace = fastest.unwrap_or_default().max(least));
     }
 }
 
@@ -79,7 +94,15 @@ impl View {
     pub(super) fn pace(&self, pace: Pace) {
         let has_left = self.has_left.lock().unwrap_or_else(PoisonError::into_inner);
         if !*has_left {
-            self.reins.keep(self.number, Some(pace));
+            self.reins
+                .change(|paces| paces.of_views.extend([(self.number, pace)]));
+        }
+    }
+
+    pub(super) fn keep_awake(&self) -> Awake {
+        self.reins.change(|paces| paces.kept_awake += 1);
+        Awake {
+            reins: Arc::clone(&self.reins),
         }
     }
 
@@ -93,7 +116,8 @@ impl View {
     fn leave(&self) {
         let mut has_left = self.has_left.lock().unwrap_or_else(PoisonError::into_inner);
         *has_left = true;
-        self.reins.keep(self.number, None);
+        self.reins
+            .change(|paces| paces.of_views.retain(|view, _| *view != self.number));
     }
 }
 

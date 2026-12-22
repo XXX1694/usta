@@ -7,6 +7,7 @@ use gpui_kit::{
     AnyElement, App, Context, Entity, Pixels, StyleRefinement, Subscription, Window, div,
 };
 
+use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
 use crate::field;
@@ -30,6 +31,7 @@ pub struct Shell {
     session: Entity<SessionView>,
     panel: Entity<Panel>,
     project: Entity<ProjectView>,
+    board: Entity<BoardPage>,
     columns: Entity<ResizableState>,
     panel_sized_for: Option<Pixels>,
     kept_widths: (Pixels, Pixels),
@@ -61,6 +63,7 @@ impl Shell {
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
+        let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
@@ -112,6 +115,7 @@ impl Shell {
             session,
             panel,
             project,
+            board,
             columns,
             panel_sized_for: None,
             kept_widths,
@@ -265,6 +269,10 @@ impl Shell {
     pub fn project(&self) -> &Entity<ProjectView> {
         &self.project
     }
+
+    pub fn board(&self) -> &Entity<BoardPage> {
+        &self.board
+    }
 }
 
 fn kept<V: Render>(view: &Entity<V>) -> AnyElement {
@@ -298,7 +306,11 @@ impl Render for Shell {
             panel,
         };
         let blank = self.panel.read(cx).is_blank(cx);
-        let zones = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings) {
+        let zones = if maximized
+            || matches!(
+                shown,
+                CenterView::Project(_) | CenterView::Board | CenterView::Settings
+            ) {
             Vec::new()
         } else if in_session {
             match self.session.read(cx).row_count() {
@@ -314,6 +326,8 @@ impl Render for Shell {
             kept(&self.session)
         } else if matches!(shown, CenterView::Project(_)) {
             self.project.clone().into_any_element()
+        } else if shown == CenterView::Board {
+            kept(&self.board)
         } else if shown == CenterView::Settings {
             settings::settings(&self.cockpit, window, cx)
         } else {
@@ -325,7 +339,10 @@ impl Render for Shell {
             column_head::column_head(
                 ids::PAGE_HEAD,
                 Rule::Open,
-                column_head::row(&self.cockpit, space::S3, true, window, cx),
+                column_head::row(&self.cockpit, space::S3, true, window, cx)
+                    .when(shown == CenterView::Board, |row| {
+                        row.child(board::way_back(&self.cockpit, cx))
+                    }),
                 cx,
             )
         });

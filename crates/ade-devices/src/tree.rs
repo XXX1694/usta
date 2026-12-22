@@ -50,6 +50,8 @@ pub struct Node {
     pub children: Vec<Node>,
     #[serde(skip)]
     pub secret: bool,
+    #[serde(skip)]
+    pub id: String,
 }
 
 impl Node {

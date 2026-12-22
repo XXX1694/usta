@@ -26,6 +26,7 @@ pub fn tool_icon(kind: RowKind) -> IconName {
         RowKind::Git => IconName::GitBranch,
         RowKind::Subagent => IconName::Bot,
         RowKind::Device => IconName::Smartphone,
+        RowKind::Board => IconName::Columns3,
         RowKind::Tool => IconName::Wrench,
         RowKind::Work => IconName::Layers,
     }
@@ -77,6 +78,7 @@ mod tests {
             RowKind::Git,
             RowKind::Subagent,
             RowKind::Device,
+            RowKind::Board,
             RowKind::Tool,
             RowKind::Work,
         ];
