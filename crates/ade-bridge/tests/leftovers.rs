@@ -178,3 +178,24 @@ async fn a_result_nobody_told_is_not_shown_as_a_failure() {
         }
     ));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_plan_leaves_its_card_and_no_row_of_a_tool() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Plan it" }))
+        .await;
+    let mut call = json!({
+        "tool_name": "ExitPlanMode",
+        "tool_use_id": "toolu_plan",
+        "tool_input": { "plan": "Say hello" },
+    });
+    let session = rig.told("PreToolUse", call.clone()).await;
+    assert_eq!(session.activity.as_deref(), Some("Plan ready for review"));
+    let (_request, card) = rig.asks(call.clone()).await;
+    call["tool_response"] = json!({ "plan": "Say hello" });
+    rig.told("PostToolUse", call).await;
+
+    let kinds: Vec<TraceKind> = rig.rows().iter().map(|row| row.kind).collect();
+    assert_eq!(kinds, [TraceKind::Prompt, TraceKind::Permission]);
+    assert!(rig.row(card.id).is_settled());
+}

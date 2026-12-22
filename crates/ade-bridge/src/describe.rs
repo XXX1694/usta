@@ -146,6 +146,7 @@ pub fn is_silent(tool: &str) -> bool {
             | "TaskList"
             | "TaskGet"
             | "AskUserQuestion"
+            | PLAN_TOOL
             | "SubagentHandback"
     )
 }
