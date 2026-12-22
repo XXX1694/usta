@@ -207,6 +207,9 @@ name = "ade-devices"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
+ "h2",
+ "http",
  "image",
  "libc",
  "objc2-core-foundation",
