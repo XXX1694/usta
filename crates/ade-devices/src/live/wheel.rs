@@ -177,7 +177,7 @@ impl Drag {
 
     fn tremble(&mut self) -> Act {
         self.stood += 1;
-        let by = if self.stood % 2 == 0 {
+        let by = if self.stood.is_multiple_of(2) {
             -TREMBLE
         } else {
             TREMBLE
