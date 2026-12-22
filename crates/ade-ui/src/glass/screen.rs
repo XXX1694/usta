@@ -157,14 +157,15 @@ impl Screen {
     }
 
     pub fn watch(&mut self, watched: bool, window: &Window, cx: &mut Context<Self>) {
-        if self.watched != watched {
-            self.watched = watched;
-            self.keep_pace(window);
-            cx.notify();
+        if self.watched == watched {
+            return;
         }
+        self.watched = watched;
+        self.keep_pace(window);
         if !watched {
             self.let_go(cx);
         }
+        cx.notify();
     }
 
     pub fn stand_at(&mut self, place: usize, narrow: bool, cx: &mut Context<Self>) {

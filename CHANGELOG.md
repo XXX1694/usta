@@ -15,6 +15,7 @@
 - Earlier sessions under every project, in the command palette and on Home; rename, end, archive and delete a session from its menu.
 - The window remembers its place, columns, pins and folded groups. The macOS menu bar has Edit, View, Session, Window and Help.
 - One Usta per data folder: a second one says so and closes.
+- Preview is a live screen you can use: touches, drags, two fingers with Option, the wheel, typing in any script and the buttons of the device, on a flat drawing of the device itself. A web page takes the mouse and the keyboard too.
 - The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
 
 ### Changed
