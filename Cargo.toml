@@ -5,6 +5,7 @@ members = [
     "crates/ade-bridge",
     "crates/ade-core",
     "crates/ade-devices",
+    "crates/ade-draw",
     "crates/ade-git",
     "crates/ade-mcp",
     "crates/ade-project",
@@ -25,6 +26,7 @@ ade-board = { path = "crates/ade-board" }
 ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
+ade-draw = { path = "crates/ade-draw" }
 ade-git = { path = "crates/ade-git" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
@@ -78,3 +80,6 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[profile.dev.package.ade-draw]
+opt-level = 2

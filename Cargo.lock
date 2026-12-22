@@ -253,6 +253,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-draw"
+version = "0.1.0"
+dependencies = [
+ "roxmltree",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ade-git"
 version = "0.1.0"
 dependencies = [
