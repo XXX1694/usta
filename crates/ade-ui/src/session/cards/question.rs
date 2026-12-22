@@ -1,5 +1,7 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
+use ade_core::asked::revealed;
 use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -42,12 +44,14 @@ pub(in super::super) fn question(
         return div().into_any_element();
     };
     let id = event.id;
+    let question = revealed(question);
+    let options: Vec<Cow<'_, str>> = options.iter().map(|option| revealed(option)).collect();
     if let Some(answer) = answer {
         let chosen = match answer {
-            QuestionAnswer::Chosen { index } => options
-                .get(*index)
-                .cloned()
-                .unwrap_or_else(|| format!("option {}", index + 1)),
+            QuestionAnswer::Chosen { index } => options.get(*index).map_or_else(
+                || format!("option {}", index + 1),
+                |option| option.to_string(),
+            ),
             QuestionAnswer::Skipped => "Skipped".to_owned(),
         };
         let theme = cx.theme();
@@ -100,22 +104,24 @@ pub(in super::super) fn question(
     let card = slip(cx)
         .child(waits(!sent, cx))
         .id(ids::question_card(id))
+        .role(Role::Group)
+        .aria_label(question.to_string())
         .map(|slip| view.guarded(id, slip))
-        .child(title_line(question.clone()))
+        .child(title_line(question.to_string()))
         .child(
             v_flex()
                 .id(ids::question_options(id))
                 .mx(-space::S2)
                 .role(Role::Group)
                 .opacity(not_yet(view.ready_share(id, cx)))
-                .aria_label(question.clone())
+                .aria_label(question.to_string())
                 .children(options.iter().zip(&keys.options).enumerate().map(
                     |(index, (label, focus))| {
                         let stop = index == choice.unwrap_or_default();
                         option(label, index, choice == Some(index), cx)
                             .id(ids::question_option(id, index))
                             .role(Role::Button)
-                            .aria_label(label.clone())
+                            .aria_label(label.to_string())
                             .aria_selected(choice == Some(index))
                             .aria_position_in_set(index + 1)
                             .aria_size_of_set(options.len())

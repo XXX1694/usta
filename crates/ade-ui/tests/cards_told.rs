@@ -152,3 +152,23 @@ fn a_card_allowed_for_good_says_so(cx: &mut TestAppContext) {
 fn a_refused_card_says_so(cx: &mut TestAppContext) {
     assert_eq!(answered(PermissionDecision::Deny, cx), "Denied");
 }
+
+#[gpui_kit::test]
+fn a_question_spells_out_what_hides_in_it(cx: &mut TestAppContext) {
+    let mut id = None;
+    let (_, _, cx) = waiting(cx, |of| {
+        let ask = trace(of, TraceKind::Question, "Which").with_payload(TracePayload::Question {
+            request_id: "question-1".to_owned(),
+            question: format!("Run {HIDDEN}?"),
+            options: vec![HIDDEN.to_owned(), "No".to_owned()],
+            answer: None,
+        });
+        id = Some(ask.id);
+        vec![ask]
+    });
+    let id: EventId = id.unwrap();
+    pass(1, cx);
+    assert_eq!(label(cx, ids::question_option(id, 0)), SPELLED);
+    assert_eq!(label(cx, ids::question_card(id)), format!("Run {SPELLED}?"));
+    frame(cx);
+}
