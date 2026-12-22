@@ -17,10 +17,6 @@ use super::said::dressed;
 use super::sheet::Sheet;
 use crate::tokens::{sheet, size, space};
 
-const INSIDE: Pixels = px(1.);
-const AIR_OVER_LETTERS: Pixels = px(6.);
-const ONE_OR_TWO_LINES: Pixels = px(64.);
-
 struct Kept {
     state: Entity<TextViewState>,
     drawn_at: u64,
@@ -79,23 +75,23 @@ impl SessionView {
         let (item, place) = self.item_at(ix, cx)?;
         let lead = Shape::of(&item).gap_after(place.before);
         let into = view.top() - row.top() - lead;
-        if into <= AIR_OVER_LETTERS {
+        if into <= sheet::AIR_OVER_LETTERS {
             return None;
         }
         let end = match &item {
             TimelineItem::Text(event) => {
                 let across = self.sheet().text_left(view.size.width) + space::S1;
-                let at = point(view.left() + across, view.top() + INSIDE);
+                let at = point(view.left() + across, view.top() + sheet::INSIDE);
                 let line = self.line_at(event.id, at, cx)?;
-                (view.top() - line.top() > AIR_OVER_LETTERS).then(|| line.bottom())?
+                (view.top() - line.top() > sheet::AIR_OVER_LETTERS).then(|| line.bottom())?
             }
             TimelineItem::Prompt(event) if opens_a_chapter(body_of(event)) => {
                 let line = size::CHAPTER_LINE;
                 let cut = (into / line).fract();
-                (line * cut > AIR_OVER_LETTERS)
+                (line * cut > sheet::AIR_OVER_LETTERS)
                     .then(|| row.top() + lead + line * (into / line).ceil())?
             }
-            _ if row.size.height <= lead + ONE_OR_TWO_LINES => row.bottom(),
+            _ if row.size.height <= lead + sheet::ONE_OR_TWO_LINES => row.bottom(),
             _ => return None,
         };
         (end <= row.bottom()).then_some(end)

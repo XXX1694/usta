@@ -141,6 +141,7 @@ pub(super) fn composer(
         send
     };
     let frame = composer_keys::bound(shell(focused, goal_mode, cx).id(ids::COMPOSER), cx)
+        .capture_key_up(cx.listener(SessionView::enter_let_go))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|view, _, window, cx| {

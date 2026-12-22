@@ -1,5 +1,7 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
+use ade_core::asked::revealed;
 use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -13,6 +15,7 @@ use gpui_kit::{
 use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
+use super::rest::not_yet;
 use super::{WAITS, beside, moved, slip, title_line, waits};
 use crate::emblem::emblem;
 use crate::fill;
@@ -41,12 +44,14 @@ pub(in super::super) fn question(
         return div().into_any_element();
     };
     let id = event.id;
+    let question = revealed(question);
+    let options: Vec<Cow<'_, str>> = options.iter().map(|option| revealed(option)).collect();
     if let Some(answer) = answer {
         let chosen = match answer {
-            QuestionAnswer::Chosen { index } => options
-                .get(*index)
-                .cloned()
-                .unwrap_or_else(|| format!("option {}", index + 1)),
+            QuestionAnswer::Chosen { index } => options.get(*index).map_or_else(
+                || format!("option {}", index + 1),
+                |option| option.to_string(),
+            ),
             QuestionAnswer::Skipped => "Skipped".to_owned(),
         };
         let theme = cx.theme();
@@ -73,16 +78,15 @@ pub(in super::super) fn question(
     let in_terminal = view.cockpit.read(cx).has_agent(session_id, cx);
     let skip = {
         let request_id = request_id.clone();
-        cx.listener(move |this, _: &ClickEvent, window, cx| {
+        cx.listener(move |this, click: &ClickEvent, window, cx| {
             let skipped = UserReply::Question {
                 session_id,
                 request_id: request_id.clone(),
                 answer: QuestionAnswer::Skipped,
             };
-            if !(elsewhere && in_terminal) {
-                this.reply(id, skipped, window, cx);
-            }
-            if in_terminal {
+            let told = (elsewhere && in_terminal)
+                || this.reply_if_meant(id, Some(click), skipped, window, cx);
+            if in_terminal && told {
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }
@@ -100,21 +104,25 @@ pub(in super::super) fn question(
     let card = slip(cx)
         .child(waits(!sent, cx))
         .id(ids::question_card(id))
-        .child(title_line(question.clone()))
+        .role(Role::Group)
+        .aria_label(question.to_string())
+        .map(|slip| view.guarded(id, slip))
+        .child(title_line(question.to_string()))
         .child(
             v_flex()
                 .id(ids::question_options(id))
                 .mx(-space::S2)
-                .role(Role::RadioGroup)
-                .aria_label(question.clone())
+                .role(Role::Group)
+                .opacity(not_yet(view.ready_share(id, cx)))
+                .aria_label(question.to_string())
                 .children(options.iter().zip(&keys.options).enumerate().map(
                     |(index, (label, focus))| {
                         let stop = index == choice.unwrap_or_default();
                         option(label, index, choice == Some(index), cx)
                             .id(ids::question_option(id, index))
-                            .role(Role::RadioButton)
-                            .aria_label(label.clone())
-                            .aria_toggled((choice == Some(index)).into())
+                            .role(Role::Button)
+                            .aria_label(label.to_string())
+                            .aria_selected(choice == Some(index))
                             .aria_position_in_set(index + 1)
                             .aria_size_of_set(options.len())
                             .cursor_pointer()
@@ -124,7 +132,7 @@ pub(in super::super) fn question(
                             .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
                                 this.point_at(id, index, window, cx);
                                 if !click.is_keyboard() {
-                                    this.answer(id, window, cx);
+                                    this.answer(id, Some(click), window, cx);
                                 }
                             }))
                             .test_support()

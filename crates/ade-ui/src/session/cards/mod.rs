@@ -5,12 +5,15 @@ mod held;
 mod keys;
 mod permission;
 mod question;
+mod rest;
+mod spent;
 
 pub(crate) use face::{Face, actions, face};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, room};
 pub(super) use permission::permission;
 pub(super) use question::question;
+pub(super) use spent::Spent;
 
 use ade_core::TraceEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -75,13 +78,15 @@ pub(super) fn beside(
     sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
-    sheet.annotated().then(|| {
+    sheet.has_a_lane().then(|| {
         v_flex()
             .pt(space::S4)
             .pr(space::S3)
             .items_end()
             .child(sign)
-            .child(hour(event, size::META_LINE, letter::NOTE, cx))
+            .when(sheet.annotated(), |lane| {
+                lane.child(hour(event, size::META_LINE, letter::NOTE, cx))
+            })
             .into_any_element()
     })
 }

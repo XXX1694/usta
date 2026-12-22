@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_core::asked::revealed;
 use ade_project::{Check, Standing};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -105,6 +106,7 @@ fn verdict(
 }
 
 fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
+    let command = revealed(&check.run).into_owned();
     page::entry(id)
         .gap(space::S3)
         .child(
@@ -113,13 +115,16 @@ fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
                 .w(width::FIELD)
                 .truncate()
                 .type_body()
-                .child(SharedString::from(check.name.clone())),
+                .child(SharedString::from(revealed(&check.name).into_owned())),
         )
         .child(
-            mono(check.run.clone(), cx)
+            mono(command.clone(), cx)
+                .id(ids::check_command(&check.name))
+                .aria_label(command)
                 .flex_1()
                 .min_w_0()
-                .text_color(cx.theme().muted_foreground),
+                .text_color(cx.theme().muted_foreground)
+                .test_support(),
         )
 }
 
@@ -132,7 +137,7 @@ fn check_row(
     let theme = cx.theme();
     let name = check.name.clone();
     check_line(ids::check_row(&check.name), check, cx)
-        .h(size::ROW_TWO)
+        .min_h(size::ROW_TWO)
         .when(unapproved, |row| {
             row.child(
                 div()

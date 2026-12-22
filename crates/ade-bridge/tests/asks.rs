@@ -256,6 +256,10 @@ async fn a_plan_is_announced_as_a_plan() {
     assert_eq!(asked.text, plan);
     assert_eq!(asked.path.as_deref(), Some("/Users/dev/.claude/plans/x.md"));
     assert_eq!(held.detail(), "Add unlock");
+    assert_eq!(
+        asked.always,
+        ["accepts every edit without asking for the rest of the session"]
+    );
     assert_eq!(held.card.summary, "Plan ready for review");
     rig.quiet().await;
     assert_eq!(
@@ -348,7 +352,7 @@ async fn the_card_carries_what_allow_always_sends() {
     let held = ask(&mut rig, "Bash", json!({ "command": "ls" })).await;
     assert_eq!(held.asked().always.len(), 1);
     let held = ask(&mut rig, "ExitPlanMode", json!({ "plan": "Say hello" })).await;
-    assert!(held.asked().always.is_empty());
+    assert_eq!(held.asked().always.len(), 1, "a plan can accept its edits");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -13,6 +13,7 @@ use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, 
 
 use super::super::SessionView;
 use super::body::markdown;
+use super::rest::Rest;
 use crate::session::reader::Reading;
 use crate::tokens::{size, space};
 
@@ -54,6 +55,11 @@ impl Held {
 
     pub(crate) fn is_cut(&self) -> bool {
         self.measured.get().content > self.room
+    }
+
+    pub(super) fn is_drawn(&self, cx: &App) -> bool {
+        let plan = self.plan.as_ref();
+        plan.is_none_or(|plan| !plan.read(cx).is_parsing())
     }
 
     pub(crate) fn read_as_a_plan(&mut self, asked: &Asked, cx: &mut App) {
@@ -109,7 +115,7 @@ impl Options {
 enum Hands {
     Permission {
         held: Held,
-        _subscriptions: [Subscription; 2],
+        _subscriptions: Vec<Subscription>,
     },
     Question(Options),
 }
@@ -117,6 +123,7 @@ enum Hands {
 struct Waiting {
     session: SessionId,
     hands: Hands,
+    rest: Rc<Rest>,
 }
 
 #[derive(Default)]
@@ -128,6 +135,14 @@ impl HeldCards {
             Hands::Permission { held, .. } => Some(held),
             Hands::Question(_) => None,
         }
+    }
+
+    pub(super) fn rest(&self, id: EventId) -> Option<&Rc<Rest>> {
+        Some(&self.0.get(&id)?.rest)
+    }
+
+    pub(super) fn rests(&self) -> impl Iterator<Item = &Rc<Rest>> {
+        self.0.values().map(|waiting| &waiting.rest)
     }
 
     pub(super) fn show_whole(&mut self, id: EventId) -> bool {
@@ -175,6 +190,18 @@ impl HeldCards {
 }
 
 impl SessionView {
+    pub fn choice(&self, question: EventId) -> Option<usize> {
+        self.choices.get(&question).copied()
+    }
+
+    pub fn has_replied(&self, card: EventId) -> bool {
+        self.replied.contains(&card)
+    }
+
+    pub fn waiting_cards(&self) -> usize {
+        self.cards.len()
+    }
+
     pub(in super::super) fn hold(
         &mut self,
         item: &TimelineItem,
@@ -197,6 +224,7 @@ impl SessionView {
         self.cards.0.entry(event.id).or_insert_with(|| Waiting {
             session: event.session_id,
             hands: Hands::Question(Options::new(options.len(), cx)),
+            rest: Rc::default(),
         });
     }
 
@@ -240,19 +268,50 @@ impl SessionView {
                     decision: PermissionDecision::Deny,
                     reason: Some(words),
                 };
-                this.reply(id, denied, window, cx);
+                this.reply_if_meant(id, None, denied, window, cx);
             },
         );
         let watched = cx.observe(&held.reason, |_, _, cx| cx.notify());
+        let plan = held.plan.as_ref();
+        let drawn = plan.map(|plan| cx.observe(plan, |_, _, cx| cx.notify()));
+        let subscriptions = [subscription, watched].into_iter().chain(drawn);
         self.cards.0.insert(
             id,
             Waiting {
                 session: session_id,
                 hands: Hands::Permission {
                     held,
-                    _subscriptions: [subscription, watched],
+                    _subscriptions: subscriptions.collect(),
                 },
+                rest: Rc::default(),
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+
+    #[gpui_kit::test]
+    fn a_long_plan_is_not_ready_before_it_is_read(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let cx = cx.add_empty_window();
+        let step = "Move one more screen to the new tokens.\n\n";
+        let plan = Asked::new(AskedKind::Plan, &step.repeat(200));
+        let mut held = cx.update(|window, cx| {
+            let mut held = Held::new(true, window, cx);
+            held.read_as_a_plan(&plan, cx);
+            held
+        });
+        cx.update(|_, cx| assert!(!held.is_drawn(cx), "nothing of it can be read yet"));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            assert!(held.is_drawn(cx));
+            held.read_as_a_plan(&plan, cx);
+            assert!(held.is_drawn(cx), "the same plan is not read again");
+        });
     }
 }

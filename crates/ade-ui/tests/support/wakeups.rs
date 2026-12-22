@@ -6,6 +6,7 @@ use ade_ui::Shell;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, Entity, Subscription, VisualTestContext};
 
+const UNTIL_CARDS_REST: usize = 40;
 pub const TICK: Duration = Duration::from_micros(16_667);
 
 pub struct Wakeups {
@@ -62,4 +63,8 @@ pub fn pass(ticks: usize, cx: &mut VisualTestContext) -> usize {
         cx.update(|window, cx| window.render_frame(cx));
     }
     requested
+}
+
+pub fn let_cards_rest(cx: &mut VisualTestContext) {
+    pass(UNTIL_CARDS_REST, cx);
 }

@@ -178,6 +178,9 @@ impl Desk {
     }
 
     pub fn use_earlier(&mut self, earlier: Vec<Archived>, cx: &mut Context<Self>) {
+        if !(self.earlier.is_empty() && earlier.is_empty()) {
+            cx.emit(Moved);
+        }
         self.earlier = earlier.into_iter().map(Past::from).collect();
         cx.notify();
     }
@@ -312,5 +315,36 @@ impl Desk {
             }
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+
+    #[gpui_kit::test]
+    fn a_run_found_in_the_archive_reaches_the_chat(cx: &mut TestAppContext) {
+        let desk = cx.update(|cx| cx.new(|_| Desk::default()));
+        let told = Rc::new(Cell::new(0));
+        let heard = Rc::clone(&told);
+        let _listens =
+            cx.update(|cx| cx.subscribe(&desk, move |_, _: &Moved, _| heard.set(heard.get() + 1)));
+        let kept = Archived {
+            id: "run-1".to_owned(),
+            page: None,
+            run: Ok(RunState::default()),
+        };
+        desk.update(cx, |desk, cx| desk.use_earlier(vec![kept], cx));
+        assert!(desk.read_with(cx, |desk, _| desk.run("run-1").is_some()));
+        assert_eq!(told.get(), 1, "the row of the run is drawn again");
+        desk.update(cx, |desk, cx| desk.use_earlier(Vec::new(), cx));
+        assert_eq!(told.get(), 2);
+        desk.update(cx, |desk, cx| desk.use_earlier(Vec::new(), cx));
+        assert_eq!(told.get(), 2, "nothing moved");
     }
 }

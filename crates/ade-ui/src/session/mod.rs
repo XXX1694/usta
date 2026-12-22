@@ -4,6 +4,7 @@ mod blank;
 mod board_line;
 pub(crate) mod cards;
 mod clear;
+mod clock;
 pub(crate) mod composer;
 mod composer_keys;
 mod composer_state;
@@ -94,6 +95,8 @@ pub struct SessionView {
     goal: GoalState,
     queue: QueueState,
     cards: cards::HeldCards,
+    cards_in_sight: bool,
+    spent: Option<cards::Spent>,
     walk: Walk<EventId>,
     walking: bool,
     drafts: drafts::Drafts,
@@ -102,6 +105,7 @@ pub struct SessionView {
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
+    clock: clock::Clock,
     hold: hold::Hold,
     texts: edge::Texts,
     _subscriptions: [Subscription; 8],
@@ -140,9 +144,10 @@ impl SessionView {
                         InputEvent::PressEnter {
                             shift: false,
                             secondary,
-                        } => this.send(*secondary, window, cx),
+                        } if !this.is_a_spent_enter(cx) => this.send(*secondary, window, cx),
                         InputEvent::Change => {
                             this.recall = None;
+                            this.spent = None;
                             this.slash.restart();
                             cx.notify();
                         }
@@ -179,6 +184,8 @@ impl SessionView {
             goal: GoalState::default(),
             queue: QueueState::default(),
             cards: cards::HeldCards::default(),
+            cards_in_sight: false,
+            spent: None,
             walk: Walk::new(cx),
             walking: false,
             drafts: drafts::Drafts::default(),
@@ -187,6 +194,7 @@ impl SessionView {
             room: Rc::new(Cell::new(paper::ANNOTATED)),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
+            clock: clock::Clock::default(),
             hold: hold::Hold::default(),
             texts: edge::Texts::default(),
             _subscriptions: subscriptions,
@@ -195,18 +203,6 @@ impl SessionView {
 
     pub fn is_expanded(&self, key: EventId) -> bool {
         self.expanded.contains(&key)
-    }
-
-    pub fn choice(&self, question: EventId) -> Option<usize> {
-        self.choices.get(&question).copied()
-    }
-
-    pub fn has_replied(&self, card: EventId) -> bool {
-        self.replied.contains(&card)
-    }
-
-    pub fn waiting_cards(&self) -> usize {
-        self.cards.len()
     }
 
     pub fn row_count(&self) -> usize {
@@ -284,6 +280,8 @@ impl SessionView {
         };
         let key = item.key();
         self.hold(&item, window, cx);
+        self.wake_until_ready(key, window, cx);
+        self.count_along(&item, cx);
         if let TimelineItem::Prompt(event) = &item {
             self.keep_paste(event);
         }

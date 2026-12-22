@@ -28,6 +28,7 @@ pub const REFUSAL_MARK: &str = "refusal-mark";
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
+pub const SIDEBAR_EDGE: &str = "sidebar-edge";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
 pub const SHELL_COLUMNS: &str = "shell-columns";
 pub const HOME_SHOW_ALL: &str = "home-show-all";
@@ -220,6 +221,7 @@ pub fn qa_capture(id: EventId) -> ElementId {
 pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
 pub const QA_RESULT: &str = "qa-result";
+pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
 pub const PROJECT_TABS: &str = "project-tabs";
@@ -381,4 +383,16 @@ pub fn import_description(source: &str) -> ElementId {
 
 fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
+}
+
+pub fn check_command(name: &str) -> ElementId {
+    scoped("check-command", name.to_owned())
+}
+
+pub fn run_command(label: &str) -> ElementId {
+    scoped("run-command", label.to_owned())
+}
+
+pub fn decided(card: EventId) -> ElementId {
+    scoped("decided", card.to_string())
 }

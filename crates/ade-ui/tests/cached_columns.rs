@@ -333,3 +333,38 @@ fn a_picture_of_a_device_leaves_the_columns_alone(cx: &mut TestAppContext) {
     let focus = screen.read_with(cx, |screen, cx| screen.focus_handle(cx));
     assert!(!cx.update(|window, _| focus.is_focused(window)));
 }
+
+fn has_a_lower_edge(desk: &mut Desk<'_>) -> bool {
+    desk.cx
+        .update(|window, _| window.try_find(ids::SIDEBAR_EDGE).is_some())
+}
+
+fn with_more_sessions(count: usize, desk: &mut Desk<'_>) {
+    let harbor = project("harbor_app");
+    let mut events = vec![BusEvent::Project(Arc::new(harbor.clone()))];
+    events.extend((0..count).map(|at| {
+        let more = session(&harbor, &format!("More work {at}"), AgentStatus::Idle);
+        BusEvent::Session(Arc::new(more))
+    }));
+    desk.publish(events);
+}
+
+#[gpui_kit::test]
+fn a_list_that_outgrows_the_window_has_its_lower_edge_at_once(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    assert!(!has_a_lower_edge(&mut desk), "two sessions fit");
+    with_more_sessions(48, &mut desk);
+    assert!(has_a_lower_edge(&mut desk), "nobody touched the list since");
+}
+
+#[gpui_kit::test]
+fn a_window_made_shorter_or_taller_moves_the_lower_edge_at_once(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    with_more_sessions(6, &mut desk);
+    desk.rest();
+    assert!(!has_a_lower_edge(&mut desk), "eight sessions fit");
+    desk.cx.simulate_resize(size(px(1440.), px(420.)));
+    assert!(has_a_lower_edge(&mut desk), "the list is cut now");
+    desk.cx.simulate_resize(size(px(1440.), px(900.)));
+    assert!(!has_a_lower_edge(&mut desk), "all of it is in sight again");
+}

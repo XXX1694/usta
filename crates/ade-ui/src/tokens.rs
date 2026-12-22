@@ -175,6 +175,9 @@ pub mod motion {
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
     pub const ROOM: Duration = Duration::from_millis(300);
+    pub const REST: Duration = Duration::from_millis(300);
+    pub const REPEAT: Duration = Duration::from_secs(2);
+    pub const SERIES: Duration = Duration::from_secs(1);
     pub const DEVELOP: Duration = Duration::from_millis(420);
     pub const TURN: Duration = Duration::from_millis(240);
     pub const STAGGER: Duration = Duration::from_millis(70);
@@ -185,6 +188,8 @@ pub mod motion {
     pub const SHIMMER: Duration = Duration::from_millis(2_400);
     pub const VERB: Duration = Duration::from_millis(3_200);
     pub const FRESH: Duration = Duration::from_millis(600);
+    pub const SECOND: Duration = Duration::from_secs(1);
+    pub const LONG_STEP: Duration = Duration::from_secs(5);
     pub const AGES: Duration = Duration::from_secs(20);
 }
 
@@ -266,6 +271,10 @@ pub mod sheet {
     pub const LANE: Pixels = px(34.);
     pub const LANE_GAP: Pixels = px(18.);
     pub const LANE_EDGE: Pixels = px(4.);
+    pub const INSIDE: Pixels = px(1.);
+    pub const AIR_OVER_LETTERS: Pixels = px(6.);
+    pub const ONE_OR_TWO_LINES: Pixels = px(64.);
+    pub const LONG_WORD: Pixels = px(110.);
 }
 
 pub mod leaf {
@@ -315,6 +324,8 @@ pub mod press {
 
     pub const PAD: Pixels = px(9.4);
     pub const NEARER: Pixels = px(3.);
+    pub const SLACK: Pixels = px(4.);
+    pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Pixels = px(52.);
     pub const ANSWER: Pixels = px(76.);

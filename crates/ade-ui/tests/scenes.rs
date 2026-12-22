@@ -10,6 +10,7 @@ use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use support::wakeups::let_cards_rest;
 use support::{cockpit, frame, open_on, wait_until};
 
 struct Set<'a> {
@@ -134,6 +135,7 @@ fn every_card_waits_and_an_answer_folds_it(cx: &mut TestAppContext) {
     let mut set = set(Scene::Permission, cx);
     let card = set.open_card().expect("a permission waits").key();
     assert!(set.sees(ids::permission_card(card)));
+    let_cards_rest(set.cx);
     set.cx.update(|window, cx| {
         window.click(ids::permission_action(card, "allow"), cx);
     });

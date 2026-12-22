@@ -13,8 +13,8 @@ use ade_mcp::{Listed, Toolbox};
 use ade_ui::cockpit::{Choices, PanelTab};
 use ade_ui::ids;
 use ade_ui::terminals::ToolServer;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{ImgResourceLoader, Resource, TestAppContext};
 use serde_json::json;
 
 use support::device::{Notes, OnePage, picture};
@@ -199,6 +199,14 @@ fn the_verification_card_shows_the_result_and_the_captures(cx: &mut TestAppConte
         assert!(window.find(ids::QA_CARD).visible());
         assert!(window.find(ids::QA_RESULT).visible());
         assert!(window.find(ids::qa_capture(shot.id)).visible());
+    });
+
+    let picture = Resource::Path(Arc::from(capture.as_path()));
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+    frame(cx);
+    cx.update(|_, cx| {
+        let is_kept = cx.has_asset::<ImgResourceLoader>(&picture);
+        assert!(!is_kept, "a picture nobody sees stays in memory");
     });
 }
 

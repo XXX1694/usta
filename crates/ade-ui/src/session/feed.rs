@@ -2,7 +2,7 @@ use ade_core::{AgentStatus, SessionId, Timeline, TimelineChange};
 use gpui_kit::{App, Context, FollowMode, Window};
 
 use super::SessionView;
-use crate::cockpit::Change;
+use crate::cockpit::{CenterView, Change};
 use crate::motion;
 
 impl SessionView {
@@ -13,7 +13,10 @@ impl SessionView {
     }
 
     pub(super) fn follow_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let selected = self.cockpit.read(cx).selected();
+        let cockpit = self.cockpit.read(cx);
+        let selected = cockpit.selected();
+        let in_sight = cockpit.view() == CenterView::Session;
+        self.look_at_the_cards(in_sight);
         if selected != self.shown {
             self.keep_draft(cx);
             self.recall = None;

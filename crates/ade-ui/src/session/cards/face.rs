@@ -3,11 +3,13 @@ use ade_core::{Asked, EventId, PermissionDecision};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, Input};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Div, Role, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::{body, noted_card};
+use super::rest::not_yet;
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::tokens::{Type, press, size, space};
@@ -37,6 +39,7 @@ pub(super) fn is_plan(tool: &str) -> bool {
 pub(crate) struct Face<'a> {
     pub id: EventId,
     pub agent: &'a str,
+    pub kind: Option<&'a str>,
     pub sign: Option<AnyElement>,
     pub task: Option<&'a str>,
     pub tool: &'a str,
@@ -44,6 +47,7 @@ pub(crate) struct Face<'a> {
     pub detail: &'a str,
     pub held: &'a Held,
     pub sent: bool,
+    pub ready: f32,
 }
 
 pub(crate) fn actions(
@@ -116,6 +120,7 @@ pub(crate) fn face(
     let Face {
         id,
         agent,
+        kind,
         sign,
         task,
         tool,
@@ -123,12 +128,22 @@ pub(crate) fn face(
         detail,
         held,
         sent,
+        ready,
     } = face;
     let plan = is_plan(tool);
     let title = if plan {
         PLAN_TITLE.to_owned()
     } else {
         format!("{agent} {}", wish(tool))
+    };
+    let task = task.map(|task| SharedString::from(revealed(task).into_owned()));
+    let kind = kind.map(|kind| revealed(kind).into_owned());
+    let who = [kind.as_deref(), task.as_deref()];
+    let who: Vec<&str> = who.into_iter().flatten().collect();
+    let who = SharedString::from(who.join(": "));
+    let named = match who.is_empty() {
+        true => SharedString::from(title.clone()),
+        false => SharedString::from(format!("{title}. {who}")),
     };
     let ring = theme.ring;
     let card_focus = held.card.clone();
@@ -166,11 +181,17 @@ pub(crate) fn face(
             )
             .test_support()
     });
-    let decide = h_flex().w_full().gap(space::S2).children(buttons);
+    let decide = h_flex()
+        .w_full()
+        .gap(space::S2)
+        .opacity(not_yet(ready))
+        .children(buttons);
     slip(cx)
         .child(noted_card(held))
         .child(waits(in_terminal || !sent, cx))
         .id(ids::permission_card(id))
+        .role(Role::Group)
+        .aria_label(named)
         .track_focus(&held.card)
         .child(
             v_flex()
@@ -184,9 +205,10 @@ pub(crate) fn face(
                         .child(title_line(title).flex_1().min_w_0()),
                 )
                 .children(task.map(|task| {
-                    beneath(revealed(task).into_owned(), cx)
+                    beneath(task, cx)
                         .id(ids::permission_action(id, "task"))
                         .truncate()
+                        .tooltip(move |window, cx| Tooltip::new(who.clone()).build(window, cx))
                         .test_support()
                 }))
                 .children(path.map(|path| {
@@ -219,13 +241,13 @@ pub(crate) fn face(
         .children(field)
 }
 
-fn beneath(text: String, cx: &App) -> Div {
+fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .w_full()
         .min_w_0()
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(text))
+        .child(text.into())
 }
 
 #[cfg(test)]
