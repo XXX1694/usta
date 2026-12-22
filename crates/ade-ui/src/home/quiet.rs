@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use ade_core::{Project, TaskSession};
+use ade_core::{Project, ProjectId, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, SharedString, Stateful, div};
+use gpui_kit::{App, Div, Entity, SharedString, Stateful, TestSupportExt, Window, div};
 
+use super::keys::{Keys, Spot};
 use super::rows::{lane, more_lane, quiet_text, two_lines};
 use crate::brands::stack_mark;
 use crate::cockpit::Cockpit;
@@ -22,13 +23,24 @@ const BEGIN: &str = "New session";
 const RESUME: &str = "Resume";
 const PLACE: &str = "home-project";
 
-pub(super) fn rows(cockpit: &Entity<Cockpit>, now: DateTime<Utc>, cx: &App) -> Vec<Stateful<Div>> {
+pub(super) fn listed(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<ProjectId> {
+    let quiet = cockpit.read(cx).state().quiet_projects();
+    quiet.into_iter().map(|(project, _)| project.id).collect()
+}
+
+pub(super) fn rows(
+    cockpit: &Entity<Cockpit>,
+    keys: &Keys,
+    now: DateTime<Utc>,
+    window: &Window,
+    cx: &App,
+) -> Vec<Stateful<Div>> {
     cockpit
         .read(cx)
         .state()
         .quiet_projects()
         .into_iter()
-        .map(|(project, last)| project_row(cockpit, project, last, now, cx))
+        .map(|(project, last)| project_row(cockpit, keys, project, last, now, window, cx))
         .collect()
 }
 
@@ -41,9 +53,11 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
 
 fn project_row(
     cockpit: &Entity<Cockpit>,
+    keys: &Keys,
     project: &Arc<Project>,
     last: Option<&Arc<TaskSession>>,
     now: DateTime<Utc>,
+    window: &Window,
     cx: &App,
 ) -> Stateful<Div> {
     let id = project.id;
@@ -60,12 +74,21 @@ fn project_row(
     .w_full()
     .truncate();
     let (resume, begin) = (cockpit.clone(), cockpit.clone());
-    let read = last.map(|last| (cockpit.clone(), last.id));
-    let inner = h_flex()
-        .id(last.map_or_else(
-            || ids::home_project_row(id),
-            |last| ids::session_menu(PLACE, last.id),
-        ))
+    let spot = Spot::Project(id);
+    let (here, near) = (keys.is_here(spot, cx), keys.is_near(spot, window, cx));
+    let shown = last.map(|last| last.id);
+    let inner = match shown {
+        Some(last) => {
+            let read = cockpit.clone();
+            let press = move |_: &mut Window, cx: &mut App| {
+                read.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
+            };
+            let line = h_flex().id(ids::session_menu(PLACE, last));
+            keys.walkable(line, spot, project.name.clone().into(), press, cx)
+        }
+        None => keys.sighted(h_flex().id(ids::home_project_row(id)), spot, cx),
+    };
+    let inner = inner
         .size_full()
         .pl(space::CARD)
         .pr(space::S3)
@@ -94,7 +117,9 @@ fn project_row(
             Button::new(ids::home_resume(last))
                 .outline()
                 .label(RESUME)
+                .tab_stop(here)
                 .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
                     resume.update(cx, |cockpit, cx| {
                         cockpit.resume_session(last, window, cx);
                     });
@@ -103,28 +128,29 @@ fn project_row(
         .when(last.is_none(), |row| {
             row.child(
                 div().flex_none().child(
-                    Button::new(ids::home_begin(id))
-                        .outline()
-                        .label(BEGIN)
-                        .on_click(move |_, window, cx| {
-                            new_session::open(&begin, Some(id), window, cx);
-                        }),
+                    keys.button(
+                        spot,
+                        Button::new(ids::home_begin(id))
+                            .outline()
+                            .label(BEGIN)
+                            .on_click(move |_, window, cx| {
+                                new_session::open(&begin, Some(id), window, cx);
+                            }),
+                        cx,
+                    ),
                 ),
             )
         })
-        .child(more_lane(cockpit, last.map(|last| last.id), PLACE));
+        .child(more_lane(cockpit, shown, PLACE, near))
+        .test_support();
     h_flex()
         .id(ids::home_project(id))
-        .when_some(read, |row, (cockpit, last)| {
-            row.cursor_pointer().on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
-            })
-        })
+        .when(shown.is_some(), |row| row.cursor_pointer())
         .group(ROW_GROUP)
         .h(size::ROW_INBOX)
         .map(|row| match last {
             Some(last) => row.child(
-                inner
+                keys.stop(spot, inner, cx)
                     .context_menu(session_menu::menu(cockpit, last.id))
                     .occlude(true),
             ),

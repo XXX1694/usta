@@ -30,6 +30,7 @@ pub const HOME_SHOW_ALL: &str = "home-show-all";
 pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";
 pub const HOME_PENDING: &str = "home-pending";
+pub const HOME_KEYS: &str = "home-keys";
 pub const HOME_SCROLL: &str = "home-scroll";
 pub const HOME_PROJECTS: &str = "home-projects";
 pub const SESSION_PIN: &str = "session-pin";

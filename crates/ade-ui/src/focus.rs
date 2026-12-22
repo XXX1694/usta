@@ -45,6 +45,10 @@ impl<K: Copy + PartialEq> Walk<K> {
         }
     }
 
+    pub fn focus(&self) -> &FocusHandle {
+        &self.focus
+    }
+
     pub fn is_focused(&self, window: &Window) -> bool {
         self.focus.is_focused(window)
     }

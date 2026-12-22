@@ -1,0 +1,106 @@
+use ade_core::{ProjectId, SessionId};
+use gpui_kit::component::button::Button;
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, Div, Entity, KeyDownEvent, Role, ScrollHandle, SharedString, Stateful, Window,
+};
+
+use crate::focus::{Keyboard as _, Walk};
+use crate::ids;
+use crate::theme::layout;
+use crate::tokens::radius;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Spot {
+    Session(SessionId),
+    Project(ProjectId),
+}
+
+struct State {
+    walk: Walk<Spot>,
+    scroll: ScrollHandle,
+}
+
+#[derive(Clone)]
+pub(super) struct Keys(Entity<State>);
+
+impl Keys {
+    pub(super) fn of(order: Vec<Spot>, window: &mut Window, cx: &mut App) -> Self {
+        let state = window.use_keyed_state(ids::HOME_KEYS, cx, |_, cx| State {
+            walk: Walk::new(cx),
+            scroll: ScrollHandle::new(),
+        });
+        let held = state.read(cx).walk.holds(window, cx);
+        state.update(cx, |state, _| state.walk.lay(order, None, held));
+        Self(state)
+    }
+
+    pub(super) fn scroll(&self, cx: &App) -> ScrollHandle {
+        self.0.read(cx).scroll.clone()
+    }
+
+    pub(super) fn is_here(&self, spot: Spot, cx: &App) -> bool {
+        self.0.read(cx).walk.is_here(spot)
+    }
+
+    pub(super) fn is_near(&self, spot: Spot, window: &Window, cx: &App) -> bool {
+        self.is_here(spot, cx) && self.0.read(cx).walk.holds(window, cx)
+    }
+
+    pub(super) fn stop<E: InteractiveElement>(&self, spot: Spot, row: E, cx: &App) -> E {
+        self.0.read(cx).walk.stop(spot, row)
+    }
+
+    pub(super) fn button(&self, spot: Spot, button: Button, cx: &App) -> Button {
+        let walk = &self.0.read(cx).walk;
+        if walk.is_here(spot) {
+            button.track_focus(walk.focus())
+        } else {
+            button.tab_stop(false)
+        }
+    }
+
+    pub(super) fn sighted(&self, row: Stateful<Div>, spot: Spot, cx: &App) -> Stateful<Div> {
+        let state = self.0.read(cx);
+        row.relative().when(state.walk.is_here(spot), |row| {
+            row.child(state.walk.sight_in(&state.scroll))
+        })
+    }
+
+    pub(super) fn walkable(
+        &self,
+        row: Stateful<Div>,
+        spot: Spot,
+        name: SharedString,
+        press: impl Fn(&mut Window, &mut App) + 'static,
+        cx: &App,
+    ) -> Stateful<Div> {
+        self.sighted(row, spot, cx)
+            .rounded(radius::LG - layout::HAIRLINE)
+            .role(Role::Button)
+            .aria_label(name)
+            .keyboard_ring(cx)
+            .kept_by_keyboard()
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                press(window, cx);
+            })
+    }
+
+    pub(super) fn walked(&self, event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
+        let state = self.0.read(cx);
+        if !state.walk.is_focused(window) || event.keystroke.modifiers.modified() {
+            return;
+        }
+        let moved = self.0.update(cx, |state, cx| {
+            let moved = state.walk.step(&event.keystroke.key);
+            if moved {
+                cx.notify();
+            }
+            moved
+        });
+        if moved {
+            cx.stop_propagation();
+        }
+    }
+}

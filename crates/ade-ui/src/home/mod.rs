@@ -1,17 +1,18 @@
 mod fold;
+mod keys;
 mod quiet;
 mod rows;
 mod welcome;
 
 use std::sync::Arc;
 
-use ade_core::{Project, TaskSession, time};
+use ade_core::{Project, ProjectId, TaskSession, time};
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Entity, Stateful, TestSupportExt, Window, div};
 
+use self::keys::{Keys, Spot};
 use self::rows::session_row;
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
 use crate::fill;
@@ -44,12 +45,24 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let roomy = center_width(cockpit, cx) >= layout::INBOX_ROOMY;
     let pending_only = cockpit.read(cx).pending_only();
     let sections = placed(cockpit, pending_only, cx);
+    let quiet: Vec<ProjectId> = if pending_only {
+        Vec::new()
+    } else {
+        quiet::listed(cockpit, cx)
+    };
+    let order = sections
+        .iter()
+        .flat_map(|(_, entries)| entries)
+        .map(|entry| Spot::Session(entry.session.id))
+        .chain(quiet.into_iter().map(Spot::Project))
+        .collect();
+    let keys = Keys::of(order, window, cx);
     let groups: Vec<AnyElement> = sections
         .into_iter()
         .map(|(key, entries)| {
             let rows: Vec<Stateful<Div>> = entries
                 .iter()
-                .map(|entry| session_row(cockpit, entry, roomy, now, window, cx))
+                .map(|entry| session_row(cockpit, entry, &keys, roomy, now, window, cx))
                 .collect();
             let waiting = key == HomeKey::NeedsYou;
             group(ids::home_section(key), key.title(), rows, waiting, cx)
@@ -57,18 +70,18 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .collect();
     let nothing = groups.is_empty() && pending_only;
     let projects = (!pending_only)
-        .then(|| quiet::rows(cockpit, now, cx))
+        .then(|| quiet::rows(cockpit, &keys, now, window, cx))
         .filter(|rows| !rows.is_empty());
     let body = page::column()
         .child(header(cockpit, pending_only, cx))
         .when(nothing, |body| body.child(nothing_waits(cockpit, cx)))
         .children(groups)
         .children(projects.map(|rows| group(ids::HOME_PROJECTS, "Projects", rows, false, cx)));
+    let scroll = keys.scroll(cx);
     div()
-        .id(ids::HOME_SCROLL)
         .size_full()
-        .child(body)
-        .overflow_y_scrollbar()
+        .on_key_down(move |event, window, cx| keys.walked(event, window, cx))
+        .child(page::scrolled(ids::HOME_SCROLL, &scroll, body))
         .into_any_element()
 }
 
