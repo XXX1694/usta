@@ -177,7 +177,7 @@ impl<B: Backstage> Supervisor<B> {
         }
         match self.phase {
             Phase::Resting if wish.pace != Pace::Paused => self.start(),
-            Phase::Resting | Phase::Pausing(_) | Phase::Off(_) => {}
+            Phase::Resting | Phase::Pausing(_) => {}
             _ => {
                 if let Err(error) = self.grasped.pace(wish.pace) {
                     self.ended(End::Broke(error.to_string()));

@@ -262,6 +262,25 @@ fn a_simulator_that_was_shut_down_comes_back_the_best_way() {
 }
 
 #[test]
+fn a_helper_that_waits_for_a_new_boot_hears_that_nobody_looks() {
+    let theatre = Theatre::with(&[]);
+    let live = theatre.open();
+    live.pace(Pace::Full);
+    wait_for("the picture", || state(&live) == State::Live);
+    theatre.script().power = Power::Off;
+    let stage = theatre.script().stage.clone();
+    if let Some(stage) = &stage {
+        stage.power(Power::Off);
+    }
+    wait_for("the loss", || matches!(state(&live), State::Lost { .. }));
+
+    live.pace(Pace::Paused);
+    wait_for("the rest", || theatre.has(&Note::Paced(Pace::Paused)));
+
+    assert_eq!(theatre.started().len(), 1);
+}
+
+#[test]
 fn a_deleted_simulator_closes_the_screen() {
     let theatre = Theatre::with(&[]);
     let live = theatre.open();
