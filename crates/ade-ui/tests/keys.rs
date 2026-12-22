@@ -110,6 +110,26 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn the_palette_offers_the_sessions_that_wait_first(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let working = session(&harbor, "Export to CSV", AgentStatus::Working);
+    let failed = session(&harbor, "Fix the login", AgentStatus::GateFailed);
+    let asking = session(&harbor, "Rename the invoice", AgentStatus::NeedsYou);
+    let mut events = vec![BusEvent::Project(Arc::new(harbor))];
+    events.extend(
+        [&working, &failed, &asking].map(|session| BusEvent::Session(Arc::new(session.clone()))),
+    );
+    feed(&shell, cx, events);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        let sections = command_palette::sections(cockpit);
+        let sessions: Vec<&str> = sections[0].rows.iter().map(|row| &*row.label).collect();
+        assert_eq!(sessions, [&*asking.title, &*working.title, &*failed.title]);
+    });
+}
+
+#[gpui_kit::test]
 fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");

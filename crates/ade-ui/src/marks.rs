@@ -1,8 +1,5 @@
-use ade_core::{AgentKind, RowKind};
+use ade_core::RowKind;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-
-use crate::embers;
 
 pub const SHELL_ICON: IconName = IconName::SquareTerminal;
 
@@ -31,13 +28,6 @@ pub fn tool_icon(kind: RowKind) -> IconName {
         RowKind::Device => IconName::Smartphone,
         RowKind::Tool => IconName::Wrench,
         RowKind::Work => IconName::Layers,
-    }
-}
-
-pub fn agent_icon(agent: AgentKind) -> Icon {
-    match agent {
-        AgentKind::Claude | AgentKind::Codex => embers::resting_icon(),
-        AgentKind::Shell => Icon::new(SHELL_ICON),
     }
 }
 
