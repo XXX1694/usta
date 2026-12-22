@@ -7,7 +7,7 @@ use gpui_kit::{
     AnyElement, App, Context, Entity, Pixels, StyleRefinement, Subscription, Window, div,
 };
 
-use crate::cockpit::{CenterView, Change, Cockpit, PanelTab, Trouble};
+use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
 use crate::field;
 use crate::home;
@@ -155,11 +155,11 @@ impl Shell {
 
     fn widest_panel(&self, cx: &App) -> Pixels {
         let view = self.cockpit.read(cx);
-        let most = layout::PANEL_RANGE.end;
         if view.sidebar_shown() {
-            return most;
+            layout::PANEL_RANGE.end
+        } else {
+            view.widest_panel()
         }
-        (view.fit_widths().window - layout::CENTER_MIN).clamp(layout::PANEL_RANGE.start, most)
     }
 
     fn size_revealed_panel(&mut self, widest: Pixels, window: &mut Window, cx: &mut Context<Self>) {
@@ -297,13 +297,7 @@ impl Render for Shell {
             center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
             panel,
         };
-        let blank = match view.panel_tab() {
-            PanelTab::Changes => view
-                .selected_session()
-                .is_none_or(|session| session.diff.files == 0),
-            PanelTab::Preview => true,
-            PanelTab::Terminal => false,
-        };
+        let blank = self.panel.read(cx).is_blank(cx);
         let zones = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings) {
             Vec::new()
         } else if in_session {

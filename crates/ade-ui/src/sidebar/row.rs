@@ -123,6 +123,10 @@ impl Sidebar {
         .into_any_element()
     }
 
+    fn moves(&self, id: SessionId, cx: &App) -> bool {
+        self.cockpit.read(cx).shown_session() != Some(id)
+    }
+
     fn point_at(&mut self, id: SessionId, cx: &mut Context<Self>) {
         if self.pointed != Some(id) {
             self.pointed = Some(id);
@@ -167,7 +171,7 @@ impl Sidebar {
             .w_full()
             .min_w_0()
             .gap(space::S2)
-            .type_body()
+            .type_meta()
             .text_color(if lit {
                 theme.foreground
             } else {
@@ -178,7 +182,7 @@ impl Sidebar {
                 (false, true) => title.font_medium(),
                 (false, false) => title,
             })
-            .child(mark(session, selected, PLACE, cx))
+            .child(mark(session, selected, self.moves(id, cx), PLACE, cx))
             .child(
                 div()
                     .flex_1()
@@ -192,6 +196,7 @@ impl Sidebar {
         self.walkable(row, spot, title_said, cx)
             .group(ROW_GROUP)
             .h(height(session))
+            .pr(space::S2)
             .child(
                 v_flex()
                     .flex_1()

@@ -3,16 +3,14 @@ mod zones;
 
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
-use std::sync::OnceLock;
 use std::time::Instant;
 
-use ade_core::EventId;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnimationExt, AnyElement, App, Bounds, DispatchPhase, Entity, Font, FontFeatures, Hsla,
-    MouseMoveEvent, Pixels, Point, ScrollHandle, SharedString, TestSupportExt, TextAlign, TextRun,
-    Window, canvas, div, font, point, px, transparent_black,
+    MouseMoveEvent, Pixels, Point, SharedString, TestSupportExt, TextAlign, TextRun, Window,
+    canvas, div, font, point, px, transparent_black,
 };
 
 use crate::ids;
@@ -104,78 +102,6 @@ fn set(zones: Vec<Zone>, live: bool, epoch: Instant, cx: &App) -> Scene {
         accent: theme.ring,
         face,
         strength: field::OPACITY,
-    }
-}
-
-pub fn corner(
-    list: ScrollHandle,
-    live: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> impl IntoElement + use<> {
-    let begun = now(cx);
-    let epoch = *window
-        .use_keyed_state(ids::FIELD_CORNER, cx, |_, _| begun)
-        .read(cx);
-    let mut scene = set(Vec::new(), live, epoch, cx);
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
-            let Some(listed) = list.bounds_for_item(0) else {
-                return;
-            };
-            let above = f32::from(listed.bottom() - bounds.origin.y);
-            let free = f32::from(bounds.size.height) - above;
-            if free < f32::from(field::LINE) * 2. {
-                return;
-            }
-            let margin = f32::from(field::MARGIN);
-            scene.zones.push(Zone {
-                side: Side::Left,
-                from: margin,
-                to: f32::from(bounds.size.width) - margin,
-                above,
-                dawn: f32::from(field::DAWN),
-                fade: f32::from(field::FADE),
-            });
-            scene.paint(bounds, window, cx);
-        },
-    )
-    .absolute()
-    .inset_0()
-}
-
-pub fn chapter(of: EventId, live: bool, cx: &App) -> AnyElement {
-    static EPOCH: OnceLock<Instant> = OnceLock::new();
-    let epoch = *EPOCH.get_or_init(|| now(cx));
-    let mut scene = set(Vec::new(), live, epoch, cx);
-    scene.strength = field::CHAPTER;
-    if scene.live {
-        scene.muted = scene.accent;
-    }
-    let ticking = scene.live;
-    let line = canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
-            let frame = scene.frame(bounds, window);
-            let zone = Zone::across(bounds.size.width);
-            let cells = (f32::from(bounds.size.width) / frame.cell) as usize;
-            let at = Row {
-                line: 0,
-                zone,
-                top: (f32::from(bounds.size.height - field::LINE) * HALF).round(),
-            };
-            scene.paint_row(&rows::chapter(of, cells), &at, &frame, window, cx);
-        },
-    )
-    .size_full();
-    let layer = div().size_full().child(line);
-    if ticking {
-        layer
-            .with_animation(ids::chapter(of), ticker(field::PERIOD), |layer, _| layer)
-            .into_any_element()
-    } else {
-        layer.into_any_element()
     }
 }
 
@@ -323,7 +249,7 @@ impl Scene {
 
     fn look(&self, glyph: &Glyph, at: &Row, frame: &Frame) -> (char, Hsla) {
         let left = at.zone.from + glyph.column as f32 * frame.cell;
-        let fade = at.zone.ink(left + frame.cell * HALF) * at.zone.rise(at.top);
+        let fade = at.zone.ink(left + frame.cell * HALF);
         let center = point(
             frame.origin.x + px(left + frame.cell * HALF),
             frame.origin.y + px(at.top + f32::from(field::LINE) * HALF),

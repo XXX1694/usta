@@ -83,7 +83,12 @@ impl Sidebar {
         let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
         self.walkable(row, spot, project.name.clone().into(), cx)
             .group(ROW_GROUP)
-            .type_body()
+            .type_meta()
+            .text_color(if selected {
+                cx.theme().foreground
+            } else {
+                cx.theme().muted_foreground
+            })
             .when(selected, |row| row.font_semibold())
             .when(!empty, |row| row.aria_expanded(!self.is_collapsed(key)))
             .pr(space::ICON_EDGE)

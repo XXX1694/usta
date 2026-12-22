@@ -16,6 +16,7 @@ mod feed;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
+mod hold;
 mod input;
 mod items;
 mod jump;
@@ -99,6 +100,7 @@ pub struct SessionView {
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
+    hold: hold::Hold,
     texts: edge::Texts,
     _subscriptions: [Subscription; 7],
 }
@@ -181,6 +183,7 @@ impl SessionView {
             room: Rc::new(Cell::new(paper::ANNOTATED)),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
+            hold: hold::Hold::default(),
             texts: edge::Texts::default(),
             _subscriptions: subscriptions,
         }
@@ -223,7 +226,6 @@ impl SessionView {
         let opens = before.is_none_or(TimelineItem::is_prompt) && !item.is_prompt();
         let place = Place {
             before: before.map(Shape::of),
-            after: items.get(ix + 1).map(Shape::of),
             lead: opens.then_some(session.agent),
         };
         Some((item, place))
@@ -285,11 +287,15 @@ impl SessionView {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);
         }
+        if self.is_silent(&item, cx) {
+            let nothing = div().into_any_element();
+            return self.held(ix, &item, nothing, cx).into_any_element();
+        }
         self.pour(&item, window, cx);
         self.keep_text(&item, cx);
-        self.note_turn(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
-        self.placed(&item, place, body, window, cx)
+        let body = self.placed(&item, place, body, window, cx);
+        self.held(ix, &item, body, cx).into_any_element()
     }
 }
 
@@ -313,6 +319,10 @@ impl Render for SessionView {
             &session,
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
+        let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
+        self.fold_the_composer(folded);
+        self.note_the_turn(session.agent_status, cx);
+        self.begin_frame();
         let sheet = self.sheet();
         v_flex()
             .relative()
@@ -363,16 +373,18 @@ impl Render for SessionView {
             })
             .child(
                 v_flex()
+                    .relative()
                     .w_full()
                     .flex_none()
                     .gap(space::S1)
                     .pb(space::S4)
                     .bg(cx.theme().background)
+                    .child(self.measured_foot())
                     .children(
                         queue::queued_rows(self, session.id, cx)
                             .map(|queue| sheet.row(None, queue)),
                     )
-                    .child(self.status(&session, since, cx))
+                    .children((!folded).then(|| self.status(&session, since, cx)))
                     .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )
             .into_any_element()

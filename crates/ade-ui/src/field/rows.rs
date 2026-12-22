@@ -68,10 +68,6 @@ pub fn row(line: usize, side: Side, cells: usize) -> Vec<Glyph> {
     written(seed, indent, end, cells)
 }
 
-pub fn chapter(of: impl Hash, cells: usize) -> Vec<Glyph> {
-    written(hash((SALT, of)), 0, cells, cells)
-}
-
 fn written(seed: u64, indent: usize, end: usize, cells: usize) -> Vec<Glyph> {
     let mut glyphs = Vec::new();
     let mut at = indent;

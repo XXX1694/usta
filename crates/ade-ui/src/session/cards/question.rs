@@ -18,8 +18,8 @@ use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::tokens::{Type, radius, size, space};
-use crate::widgets::Idle as _;
+use crate::tokens::{DIM_ALPHA, Type, press, size, space};
+use crate::widgets::{Idle as _, row_icon};
 use crate::words::Words as _;
 
 const ASKED: &str = "Asked";
@@ -98,16 +98,7 @@ pub(in super::super) fn question(
             })
             .idle(cx, sent)
             .on_click(skip);
-        let ready = !sent && choice.is_some();
-        let go_on = (!options.is_empty()).then(|| {
-            Button::new(ids::question_action(id, "continue"))
-                .label("Continue")
-                .commit(!ready, cx)
-                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                    this.answer(id, window, cx);
-                }))
-        });
-        go_on.into_iter().chain([skip])
+        skip
     };
     let card = slip(cx)
         .child(waits(!sent, cx))
@@ -117,7 +108,6 @@ pub(in super::super) fn question(
             v_flex()
                 .id(ids::question_options(id))
                 .mx(-space::S2)
-                .gap(space::S0_5)
                 .role(Role::RadioGroup)
                 .aria_label(question.clone())
                 .children(options.iter().zip(&keys.options).enumerate().map(
@@ -136,6 +126,7 @@ pub(in super::super) fn question(
                             .kept_by_keyboard()
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.point_at(id, index, window, cx);
+                                this.answer(id, window, cx);
                             }))
                             .test_support()
                             .track_focus(&focus.clone().tab_stop(stop && !sent))
@@ -145,7 +136,7 @@ pub(in super::super) fn question(
         .when(elsewhere && in_terminal, |card| {
             card.child(moved(ids::question_action(id, "moved"), cx))
         })
-        .child(h_flex().w_full().gap(space::S2).children(actions))
+        .child(h_flex().w_full().ml(-press::PAD).child(actions))
         .on_key_down(cx.listener(move |this, event, window, cx| {
             this.question_key(id, event, window, cx);
         }))
@@ -166,34 +157,37 @@ pub(in super::super) fn question(
 
 pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
     let theme = cx.theme();
-    let ink = if chosen {
-        theme.primary
-    } else {
-        theme.muted_foreground
-    };
     h_flex()
         .w_full()
         .items_start()
-        .py(space::S1)
+        .py(space::S2)
         .px(space::S2)
         .gap(space::S3)
-        .rounded(radius::MD)
         .type_prose()
-        .when(chosen, |row| {
-            row.bg(fill::selected(cx)).font_weight(FontWeight::MEDIUM)
+        .when(index > 0, |row| {
+            row.border_t_1()
+                .border_color(theme.input.opacity(DIM_ALPHA))
         })
-        .child(
-            div()
-                .flex_none()
-                .w(size::DIGIT)
-                .tabular()
-                .text_color(ink)
-                .child(SharedString::from((index + 1).to_string())),
-        )
+        .when(chosen, |row| row.font_weight(FontWeight::MEDIUM))
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .child(SharedString::from(label.to_owned())),
+        )
+        .children(chosen.then(|| {
+            h_flex()
+                .flex_none()
+                .h(size::PROSE_LINE)
+                .child(row_icon(IconName::Check).text_color(theme.primary))
+        }))
+        .child(
+            h_flex()
+                .flex_none()
+                .h(size::PROSE_LINE)
+                .w(size::DIGIT)
+                .type_note()
+                .text_color(fill::idle(cx))
+                .child(SharedString::from((index + 1).to_string())),
         )
 }

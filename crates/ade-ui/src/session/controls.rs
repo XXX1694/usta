@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Entity, Hsla, Window, div};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Hsla, Window, div};
 
 use super::SessionView;
 use super::slash::{self, CLEAR, COMMANDS, Command};
@@ -36,7 +36,6 @@ pub(super) struct Controls<'a> {
     pub enabled: bool,
     pub blocked: &'static str,
     pub room: Room,
-    pub near: f32,
 }
 
 impl Controls<'_> {
@@ -46,7 +45,7 @@ impl Controls<'_> {
 
     pub fn set(&self, button: Button, cx: &App) -> Button {
         button
-            .receding(self.near, cx)
+            .control(cx)
             .when(self.room == Room::Tight, |button| button.px(press::TIGHT))
     }
 
@@ -68,7 +67,7 @@ impl Controls<'_> {
             .icon(IconName::Plus)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(PLUS_HINT))
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 let attach = view.clone();
                 let clear = view.clone();
                 let mention = PopupMenuItem::element(|_, cx| {
@@ -120,7 +119,7 @@ impl Controls<'_> {
             .flex_shrink_1()
             .min_w_0();
         button
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 modes.iter().fold(menu, |menu, mode| {
                     let cockpit = cockpit.clone();
                     let mode = *mode;
@@ -149,7 +148,7 @@ impl Controls<'_> {
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
         button
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 ModelChoice::ALL.into_iter().fold(menu, |menu, model| {
                     let view = view.clone();
                     menu.item(

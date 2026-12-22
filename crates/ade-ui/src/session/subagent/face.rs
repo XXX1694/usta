@@ -13,7 +13,6 @@ use gpui_kit::{
 use super::super::controls::Room;
 use super::super::reader::{Reading, reader};
 use super::super::said::{first_words, said};
-use super::tally::{fits, tally};
 use crate::agent_look::Sign;
 use crate::cockpit::rests;
 use crate::craft::clock;
@@ -24,7 +23,7 @@ use crate::ids;
 use crate::role::Role;
 use crate::theme::layout;
 use crate::tokens::{Type, entry, radius, sheet, size, space, width};
-use crate::widgets::{ROW_GROUP, inline_icon, list_mark, mono};
+use crate::widgets::{ROW_GROUP, inline_icon, mono, still_mark};
 
 pub(super) const STARTING: &str = "Starting";
 const WAITS: &str = "Waits for your answer";
@@ -41,6 +40,7 @@ pub(crate) struct Glance<'a> {
     pub unfolded: f32,
     pub turned: f32,
     pub named_beside: bool,
+    pub keeps_its_height: bool,
     pub room: Room,
     pub now: DateTime<Utc>,
     pub sign: Option<Sign>,
@@ -77,49 +77,27 @@ fn word(state: SubagentState) -> &'static str {
     }
 }
 
-fn mark(id: ElementId, state: SubagentState, cx: &App) -> Option<AnyElement> {
+fn mark(state: SubagentState, id: ElementId, cx: &App) -> Option<AnyElement> {
     (state == SubagentState::Working).then(|| {
         h_flex()
             .id(id.clone())
             .flex_none()
             .size(size::ICON)
             .justify_center()
-            .child(list_mark(
-                AgentKind::Claude,
-                AgentStatus::Working,
-                true,
-                id,
-                cx,
-            ))
+            .child(still_mark(AgentKind::Claude, AgentStatus::Working, id, cx))
             .tooltip(move |window, cx| Tooltip::new(word(state)).build(window, cx))
             .into_any_element()
     })
 }
 
-fn steps(glance: &Glance<'_>, cx: &App) -> Option<AnyElement> {
-    let theme = cx.theme();
-    let subagent = glance.subagent;
-    let taken = subagent.steps();
-    if taken == 0 || glance.room == Room::Tight {
-        return None;
-    }
-    let counted = counted(taken, "step");
-    if !glance.live() || !fits(taken) {
-        return Some(
-            div()
-                .flex_none()
-                .child(SharedString::from(counted))
-                .into_any_element(),
-        );
-    }
-    Some(
+fn steps(glance: &Glance<'_>) -> Option<Div> {
+    let taken = glance.subagent.steps();
+    (taken > 0 && glance.room > Room::Tight).then(|| {
         div()
-            .id(ids::subagent_tally(subagent.key()))
             .flex_none()
-            .child(tally(taken, theme.muted_foreground, theme.primary))
-            .tooltip(move |window, cx| Tooltip::new(counted.clone()).build(window, cx))
-            .into_any_element(),
-    )
+            .tabular()
+            .child(SharedString::from(counted(taken, "step")))
+    })
 }
 
 fn spent(glance: &Glance<'_>, cx: &App) -> Option<String> {
@@ -223,7 +201,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
     let live = glance.live();
     let title = subagent.task().unwrap_or(subagent.kind());
     let inline = (!glance.named_beside).then(|| who(subagent, glance.sign, size::HEADLINE, cx));
-    let two_lines = live || !glance.named_beside;
+    let two_lines = glance.keeps_its_height || live;
     let folded = if two_lines { 0.0 } else { glance.turned };
     let left = 1.0 - glance.told_below();
     let told = (!two_lines).then(|| {
@@ -264,8 +242,8 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
             h_flex()
                 .flex_none()
                 .gap(space::S2)
-                .children(steps(glance, cx))
-                .children(mark(ids::subagent_mark(subagent.key()), glance.state, cx))
+                .children(steps(glance))
+                .children(mark(glance.state, ids::subagent_mark(subagent.key()), cx))
                 .children(spent(glance, cx).map(|spent| lane(width::SPENT, spent))),
         );
     let now = (folded < 1.0).then(|| {
@@ -285,6 +263,9 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                         second_line(glance, cx)
                             .when(glance.state == SubagentState::Waiting, |line| {
                                 line.text_color(fill::waiting(cx))
+                            })
+                            .when(glance.state == SubagentState::Failed, |line| {
+                                line.text_color(theme.danger)
                             }),
                     )
             }))

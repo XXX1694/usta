@@ -4,11 +4,10 @@ use gpui_kit::{HighlightStyle, Hsla, SharedString, StyledText};
 
 use crate::tokens::{mix, motion};
 
-pub const VERBS: [&str; 10] = [
+pub const VERBS: [&str; 9] = [
     "Forging",
     "Tempering",
     "Chiseling",
-    "Planing",
     "Measuring twice",
     "Joining",
     "Sanding",

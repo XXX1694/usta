@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, TestSupportExt, div};
 
-use super::body::body;
+use super::body::{body, noted_card};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::tokens::{Type, press, size, space};
@@ -16,6 +16,8 @@ use crate::words::Words as _;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
 const PLAN_TITLE: &str = "Plan ready for review";
+const WIDER_PLAN: &str = "Approve and accept edits";
+const ALWAYS: &str = "Allow always";
 
 fn wish(tool: &str) -> String {
     match tool {
@@ -51,29 +53,30 @@ pub(crate) fn actions(
     cx: &App,
 ) -> Vec<(PermissionDecision, Button)> {
     let plan = is_plan(tool);
-    let button = |action| Button::new(ids::permission_action(id, action));
+    let button = |action| Button::new(ids::permission_action(id, action)).px(press::TIGHT);
     let ink = cx.theme().foreground;
     let deny = button("deny")
         .label(if plan { "Keep planning" } else { "Deny" })
-        .word(ink, cx)
+        .offered(ink, cx)
         .idle(cx, sent);
     let (wider, wider_button) = if plan {
         (
             PermissionDecision::AllowAcceptingEdits,
-            button("accept").label("Approve and accept edits"),
+            button("accept").label(WIDER_PLAN),
         )
     } else {
         (
             PermissionDecision::AllowAlways,
-            button("always").label("Allow always"),
+            button("always").label(ALWAYS),
         )
     };
     let once = button("allow")
         .label(if plan { "Approve" } else { "Allow" })
-        .commit(sent, cx);
+        .commit(sent, cx)
+        .min_w(press::ANSWER);
     vec![
         (PermissionDecision::AllowOnce, once),
-        (wider, wider_button.word(ink, cx).idle(cx, sent)),
+        (wider, wider_button.offered(ink, cx).idle(cx, sent)),
         (PermissionDecision::Deny, deny),
     ]
 }
@@ -106,6 +109,7 @@ pub(crate) fn face(
     face: Face<'_>,
     buttons: Vec<Button>,
     terminal: Option<Button>,
+    open: Button,
     cx: &App,
 ) -> Stateful<Div> {
     let theme = cx.theme();
@@ -136,16 +140,11 @@ pub(crate) fn face(
         .filter(|asked| !in_terminal && !asked.always.is_empty())
         .map(|asked| {
             let lasting = asked.always.join("; ");
-            let text = if plan {
-                capitalized(&lasting)
-            } else {
-                format!("Allow always {lasting}")
-            };
+            let name = if plan { WIDER_PLAN } else { ALWAYS };
+            let text = format!("{name} {lasting}");
             quiet(ids::permission_action(id, "lasting"), text, cx)
         });
-    let mut buttons = buttons;
-    let refusal = (!in_terminal).then(|| buttons.pop()).flatten();
-    let field = refusal.map(|deny| {
+    let field = (!in_terminal).then(|| {
         h_flex()
             .id(ids::permission_reason(id))
             .w_full()
@@ -165,11 +164,11 @@ pub(crate) fn face(
                         .disabled(sent),
                 ),
             )
-            .child(div().flex_none().mr(-press::PAD).child(deny))
             .test_support()
     });
     let decide = h_flex().w_full().gap(space::S2).children(buttons);
     slip(cx)
+        .child(noted_card(held))
         .child(waits(in_terminal || !sent, cx))
         .id(ids::permission_card(id))
         .track_focus(&held.card)
@@ -210,26 +209,14 @@ pub(crate) fn face(
                     .children(terminal),
             )
         })
-        .child(body(id, tool, asked, detail, held, cx))
+        .child(body(id, tool, asked, detail, held, open, cx))
         .when(in_terminal, |card| {
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })
-        .child(
-            v_flex()
-                .w_full()
-                .gap(space::S2)
-                .children(lasting)
-                .child(decide),
-        )
+        .child(v_flex().w_full().gap(space::S1).child(decide).children(
+            lasting.map(|lasting| div().w_full().pl(press::ANSWER + space::S2).child(lasting)),
+        ))
         .children(field)
-}
-
-fn capitalized(text: &str) -> String {
-    let mut letters = text.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 fn beneath(text: String, cx: &App) -> Div {

@@ -175,7 +175,7 @@ const SECTIONS: [(&str, &str, Sample); 33] = [
     ),
     (
         "Diffs",
-        "One look in the feed, in requests and in Changes: one line number, the sign in a lane of its own, a 2 px stripe and a 10 % tint. A hunk is one quiet line. Long lines wrap between words and hang by two columns.",
+        "One look in the feed, in requests and in Changes: one line number that never runs backwards, so a removed line has none, the sign in a lane of its own, a 2 px stripe and a 10 % tint. A hunk is one quiet line. A long line wraps between words and its rows hang two columns right of its start.",
         components::diffs,
     ),
     (

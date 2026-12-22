@@ -21,7 +21,6 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::column_head::{self, Rule};
-use crate::field;
 use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
 use crate::page::scrolled;
@@ -318,8 +317,6 @@ impl Render for Sidebar {
         let blocks = self.list(&query, window, cx);
         let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
-        let live = self.cockpit.read(cx).state().anyone_working();
-        let grain = field::corner(self.scroll.clone(), live, window, cx);
         let theme = cx.theme();
         let head = column_head::column_head(
             ids::SIDEBAR_HEAD,
@@ -337,7 +334,6 @@ impl Render for Sidebar {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .child(grain)
                     .on_key_down(cx.listener(|this, event, window, cx| {
                         this.walked(event, window, cx);
                     }))

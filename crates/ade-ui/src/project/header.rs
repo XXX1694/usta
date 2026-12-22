@@ -89,6 +89,7 @@ pub(super) fn header(
             mono(home_path(&project.root), cx)
                 .min_w_0()
                 .truncate()
+                .text_ellipsis_middle()
                 .text_color(cx.theme().muted_foreground),
         )
         .into_any_element();

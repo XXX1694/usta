@@ -1,5 +1,6 @@
 mod arrival;
 mod merging;
+mod surveys;
 mod work;
 
 use std::collections::{HashMap, HashSet};
@@ -12,6 +13,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use self::arrival::Vantage;
+use self::surveys::Surveys;
 use self::work::Yard;
 use super::{Choices, Cockpit};
 use crate::toasts::{self, Toast};
@@ -33,7 +35,7 @@ pub struct Worktrees {
 pub(super) struct Slots {
     home: Option<PathBuf>,
     known: HashMap<ProjectId, Arc<Worktrees>>,
-    reading: HashSet<ProjectId>,
+    surveys: Surveys,
     preparing: Option<ProjectId>,
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, String>,
@@ -130,7 +132,7 @@ impl Cockpit {
         let Some(yard) = self.yard(project) else {
             return;
         };
-        if !self.slots.reading.insert(project) {
+        if !self.slots.surveys.begin(project, measure) {
             return;
         }
         let in_use = self.holders(cx);
@@ -138,7 +140,7 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let found = job.await;
             this.update(cx, |this, cx| {
-                this.slots.reading.remove(&project);
+                let again = this.slots.surveys.end(project);
                 match found {
                     Ok(found) => {
                         this.slots.known.insert(project, Arc::new(found));
@@ -149,6 +151,9 @@ impl Cockpit {
                 }
                 this.follow_git(&[], cx);
                 cx.notify();
+                if let Some(measure) = again {
+                    this.review_worktrees(project, measure, cx);
+                }
             })
             .ok();
         })

@@ -1,21 +1,28 @@
 use ade_core::asked::revealed;
 use ade_core::{Asked, AskedKind, EventId};
-use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::base::TextView;
+use gpui_kit::base::text::TextViewState;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Pixels, SharedString, div};
+use gpui_kit::{
+    App, Bounds, Div, Entity, Hsla, Pixels, canvas, div, fill as fill_quad, point, px, size as area,
+};
 
 use super::Held;
+use super::held::Measured;
 use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
 use crate::ids;
-use crate::session::reader::{reader, to_the_end};
-use crate::session::said::said;
+use crate::session::reader::reader;
+use crate::session::said::{dressed, said};
 use crate::syntax::Lang;
-use crate::tokens::{DIM_ALPHA, Type, size, space};
+use crate::tokens::{DIM_ALPHA, Type, press, size, space};
+use crate::words::Words as _;
 
 const SHELL_TOOL: &str = "Bash";
-const ROW_CHARS: usize = 60;
+const LESS: &str = "Show less";
 
 fn gap_note(hidden: u64) -> String {
     format!("⋯ {hidden} characters hidden here ⋯")
@@ -57,7 +64,7 @@ fn lines(asked: &Asked) -> Vec<DetailLine> {
     lines
 }
 
-fn markdown(asked: &Asked) -> String {
+pub(super) fn markdown(asked: &Asked) -> String {
     if asked.hidden == 0 {
         return revealed(asked.shown()).into_owned();
     }
@@ -69,22 +76,59 @@ fn markdown(asked: &Asked) -> String {
     )
 }
 
-fn extent(lines: &[DetailLine], room: Pixels) -> Option<String> {
-    let rows: usize = lines
-        .iter()
-        .map(|line| line.text.chars().count().div_ceil(ROW_CHARS).max(1))
-        .sum();
-    let fits = size::CODE_LINE * rows as f32 + space::S4 <= room;
-    if fits {
-        return None;
+fn all_of(lines: &[DetailLine]) -> String {
+    match lines {
+        [only] => format!("Show all {} characters", only.text.chars().count()),
+        many => format!("Show all {} lines", many.len()),
     }
-    Some(match lines {
-        [only] => format!(
-            "1 line, {} characters · scroll to read to the end",
-            only.text.chars().count()
-        ),
-        many => to_the_end(many.len()),
-    })
+}
+
+fn whole_lines(room: Pixels) -> Pixels {
+    let lines = ((room - space::S2) / size::CODE_LINE).floor().max(1.);
+    space::S2 + size::CODE_LINE * lines
+}
+
+fn noted(held: &Held, note: fn(&mut Measured, Pixels)) -> impl IntoElement + use<> {
+    let measured = held.measured.clone();
+    canvas(
+        move |bounds, window, cx| {
+            let mut now = measured.get();
+            note(&mut now, bounds.size.height);
+            if measured.replace(now) != now {
+                let view = window.current_view();
+                window.defer(cx, move |_, cx| cx.notify(view));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
+pub(super) fn noted_card(held: &Held) -> impl IntoElement + use<> {
+    noted(held, |measured, height| measured.card = height)
+}
+
+fn whole_last_line(plan: &Entity<TextViewState>, surface: Hsla) -> impl IntoElement + use<> {
+    let plan = plan.clone();
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            let at = point(bounds.left() + space::S1, bounds.bottom() - px(1.));
+            let plan = plan.read(cx);
+            let line = plan
+                .source_offset_for_point(at)
+                .and_then(|hit| plan.bounds_for_source_offset(hit.offset(), hit.affinity()));
+            let Some(line) = line.filter(|line| line.top() < at.y && line.bottom() > at.y) else {
+                return;
+            };
+            let from = point(bounds.left(), line.top());
+            let cover = area(bounds.size.width, bounds.bottom() - line.top());
+            window.paint_quad(fill_quad(Bounds::new(from, cover), surface));
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 pub(super) fn body(
@@ -93,6 +137,7 @@ pub(super) fn body(
     asked: Option<&Asked>,
     detail: &str,
     held: &Held,
+    open: Button,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -109,50 +154,76 @@ pub(super) fn body(
         return div();
     }
     let plan = asked.kind == AskedKind::Plan;
-    let more = extent(&lines, held.room);
-    let content = if plan {
-        div()
-            .flex_none()
-            .type_prose()
-            .child(said(id, &markdown(asked), cx))
-    } else {
-        let lang = match asked.kind {
-            AskedKind::Change => asked.path.as_deref().and_then(Lang::of_path),
-            _ => (tool == SHELL_TOOL).then_some(Lang::Shell),
-        };
-        code_block(&lines, lang, cx)
-            .flex_none()
-            .rounded(Pixels::ZERO)
-            .bg(fill::card(cx))
-            .when(asked.kind != AskedKind::Change, |code| code.ml(-space::S3))
+    let cut = !held.whole && held.is_cut();
+    let ground = fill::card(cx);
+    let content = match held.plan.as_ref().filter(|_| plan) {
+        Some(state) => div().type_prose().child(dressed(TextView::new(state), cx)),
+        None if plan => div().type_prose().child(said(id, &markdown(asked), cx)),
+        None => {
+            let lang = match asked.kind {
+                AskedKind::Change => asked.path.as_deref().and_then(Lang::of_path),
+                _ => (tool == SHELL_TOOL).then_some(Lang::Shell),
+            };
+            code_block(&lines, lang, cx)
+                .rounded(Pixels::ZERO)
+                .bg(ground)
+                .when(asked.kind != AskedKind::Change, |code| code.ml(-space::S3))
+        }
     };
-    let line = if plan {
-        fill::card(cx)
+    let content = div()
+        .relative()
+        .flex_none()
+        .w_full()
+        .child(content)
+        .child(noted(held, |measured, height| measured.content = height));
+    let room = match (held.whole, cut) {
+        (true, _) => Pixels::MAX,
+        (false, false) => held.room,
+        (false, true) if plan => held.room - size::ROW_XL,
+        (false, true) => whole_lines(held.room - size::ROW_XL),
+    };
+    let line = if plan && !cut {
+        ground
     } else {
         theme.input.opacity(DIM_ALPHA)
     };
+    let whole = held.plan.as_ref().filter(|_| plan && cut);
     v_flex()
+        .relative()
         .w_full()
-        .gap(space::S2)
+        .gap(space::S1)
+        .child(noted(held, |measured, height| measured.block = height))
         .child(
-            reader(
-                ids::permission_body(id),
-                &held.reading,
-                held.room,
-                fill::card(cx),
-                content,
-                cx,
-            )
-            .border_x_0()
-            .rounded(Pixels::ZERO)
-            .border_color(line),
-        )
-        .children(more.map(|more| {
             div()
-                .type_caption()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(more))
-        }))
+                .relative()
+                .w_full()
+                .child(
+                    reader(
+                        ids::permission_body(id),
+                        &held.reading,
+                        room,
+                        ground,
+                        content,
+                        cx,
+                    )
+                    .border_x_0()
+                    .rounded(Pixels::ZERO)
+                    .border_color(line),
+                )
+                .children(whole.map(|plan| whole_last_line(plan, ground))),
+        )
+        .when(cut || held.whole, |block| {
+            let label = match held.whole {
+                true => LESS.to_owned(),
+                false => all_of(&lines),
+            };
+            block.child(
+                h_flex()
+                    .h(size::ROW_LG)
+                    .ml(-press::PAD)
+                    .child(open.label(label).word(fill::control(), cx)),
+            )
+        })
 }
 
 #[cfg(test)]

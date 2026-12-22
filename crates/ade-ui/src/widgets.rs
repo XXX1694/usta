@@ -48,6 +48,22 @@ pub fn list_mark(
     drawn_mark(agent, status, lit, id.into(), cx)
 }
 
+pub fn still_mark(
+    agent: AgentKind,
+    status: AgentStatus,
+    id: impl Into<ElementId>,
+    cx: &App,
+) -> AnyElement {
+    if agent == AgentKind::Shell {
+        return glyph(SHELL_ICON, size::ICON, true, cx).into_any_element();
+    }
+    let color = match status {
+        AgentStatus::Working => cx.theme().ring,
+        _ => cx.theme().muted_foreground,
+    };
+    embers(size::ICON, color, None, embers::seed(&id.into())).into_any_element()
+}
+
 fn drawn_mark(
     agent: AgentKind,
     status: AgentStatus,
@@ -246,7 +262,7 @@ impl Idle for Button {
     fn idle(self, cx: &App, disabled: bool) -> Self {
         let border = cx.theme().border;
         self.disabled(disabled).when(disabled, |button| {
-            button.text_color(fill::idle(cx)).border_color(border)
+            button.text_color(fill::off()).border_color(border)
         })
     }
 }

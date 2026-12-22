@@ -2,10 +2,9 @@ use ade_core::{SessionTask, TaskState};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, div};
 
-use crate::steps::rail;
+use crate::steps::list;
 use crate::tokens::width;
 
-const DOING: &str = "Reading lib/auth/sign_in_screen.dart";
 const STEPS: [(&str, TaskState); 4] = [
     ("Add a Biometrics port over local_auth", TaskState::Done),
     (
@@ -30,6 +29,6 @@ pub fn steps(cx: &App) -> AnyElement {
         .collect();
     div()
         .w(width::SAMPLE)
-        .child(rail(&tasks, Some(DOING), cx))
+        .child(list(&tasks, cx))
         .into_any_element()
 }

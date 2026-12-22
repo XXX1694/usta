@@ -171,6 +171,11 @@ pub mod ansi {
     pub const BRIGHT: [u32; 6] = [0xf08a90, 0x7ad4ab, 0xedc27a, 0x8bbaf8, 0xcdaef0, 0x84d0dc];
 }
 
+pub mod ink {
+    pub const CONTROL: u32 = 0xc8c8c8;
+    pub const OFF: u32 = 0x5a5a5a;
+}
+
 pub mod diff {
     pub const ADDED: u32 = 0x00c853;
     pub const REMOVED: u32 = 0xff2d3d;
