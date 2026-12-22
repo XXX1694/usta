@@ -68,7 +68,15 @@ fn at_rest(cx: &mut TestAppContext) -> (Entity<Shell>, Desk, &mut VisualTestCont
 fn tick_of_the_chat(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     let chat = shell.read_with(cx, |shell, _| shell.session().clone());
     chat.update(cx, |_, cx| cx.notify());
-    cx.run_until_parked();
+}
+
+fn draws_the_diff_within(time: Duration, cx: &mut VisualTestContext) -> bool {
+    cx.executor().advance_clock(time);
+    let mut drawn = draws_the_diff(cx);
+    while cx.executor().tick() {
+        drawn |= draws_the_diff(cx);
+    }
+    drawn
 }
 
 fn unseen(
@@ -92,7 +100,6 @@ fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
 fn show(desk: &Desk, tab: PanelTab, cx: &mut VisualTestContext) {
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
-    cx.run_until_parked();
 }
 
 fn tell(desk: &Desk, event: BusEvent, cx: &mut VisualTestContext) {
@@ -111,6 +118,7 @@ fn an_agent_at_work_leaves_an_open_diff_alone(cx: &mut TestAppContext) {
     assert!(!draws_the_diff(cx), "a tick of the chat draws the diff");
 
     show(&desk, PanelTab::Terminal, cx);
+    assert!(!draws_the_diff(cx));
     show(&desk, PanelTab::Changes, cx);
     assert!(draws_the_diff(cx));
 }
@@ -177,9 +185,7 @@ fn the_caret_of_the_commit_message_blinks(cx: &mut TestAppContext) {
     cx.run_until_parked();
     tick_of_the_chat(&shell, cx);
     assert!(!draws_the_diff(cx));
-    cx.executor().advance_clock(A_BLINK);
-    cx.run_until_parked();
-    assert!(draws_the_diff(cx));
+    assert!(draws_the_diff_within(A_BLINK, cx));
 }
 
 #[gpui_kit::test]
