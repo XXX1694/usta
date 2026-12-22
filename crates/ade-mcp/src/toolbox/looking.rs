@@ -115,10 +115,14 @@ pub(super) fn answered(
     said: String,
     calm: Calm,
 ) -> Reply {
-    if used.has_crashed() || !looks_afterwards(asked) {
+    let screen = &used.screen;
+    if !looks_afterwards(asked) {
+        screen.acted_unseen(calm);
         return used.reply(said);
     }
-    let screen = &used.screen;
+    if used.has_crashed() {
+        return used.reply(said);
+    }
     let before = screen.tree();
     match screen.settled(calm) {
         Ok(now) => {

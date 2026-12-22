@@ -10,7 +10,7 @@ use ade_devices::live::{
     Act, Area, Button, Key, Live, Modifiers, Pace, Phase, Picture, Pixels, Place, Press, Side,
     State, Touch, Turn,
 };
-use ade_devices::{Device, Target};
+use ade_devices::{Device, Node, Target};
 use support::emulator::{Emulator, Shown, TOKEN, until};
 use support::{Fake, Stage, says};
 
@@ -25,6 +25,7 @@ struct Rig {
 }
 
 const PASTE: &str = "-s emulator-5554 shell input keyevent 279";
+const TAP: &str = "-s emulator-5554 shell input tap 540 706";
 
 fn attached(emulator: &Emulator) -> Rig {
     let page = include_str!("fixtures/login_dump.xml");
@@ -39,6 +40,7 @@ fn attached_showing(emulator: &Emulator, page: &str) -> Rig {
         .on(DISCOVERY, says(&path))
         .on(DUMP, says(page))
         .on(PASTE, says(""))
+        .on(TAP, says(""))
         .build();
     let device = Sdk::with(adb.program(), None)
         .attach("emulator-5554")
@@ -410,4 +412,32 @@ fn an_element_is_found_on_a_picture_that_turned_without_its_page() {
     turned.live.pace(Pace::Full);
     until("a picture", || newest(&turned.live).is_some());
     assert_eq!(turned.device.place_of(&whole), Some(upright));
+}
+
+fn field_in(page: &Node) -> Option<String> {
+    let own = page.is_field().then(|| page.reference.clone());
+    own.or_else(|| page.children.iter().find_map(field_in))
+}
+
+#[test]
+fn a_press_is_a_pure_finger_because_the_panel_of_an_emulator_counts_as_a_pen() {
+    let emulator = Emulator::start();
+    let mut rig = attached(&emulator);
+    let _watched = rig.live.attend();
+    until("a picture", || newest(&rig.live).is_some());
+    let page = rig.device.tree().unwrap();
+    let field = field_in(&page).unwrap();
+    rig.device.tap(&Target::Element(field.clone())).unwrap();
+    rig.device.type_text("Привет", Some(&field)).unwrap();
+    let calls = rig.adb.calls();
+    let tapped = calls
+        .iter()
+        .position(|call| call.contains("shell input tap"));
+    let pasted = calls.iter().position(|call| call == PASTE);
+    assert!(tapped.is_some() && tapped < pasted, "{calls:?}");
+    let events = emulator.events_once(1);
+    assert!(
+        !events.iter().any(|event| event.contains("down at")),
+        "{events:?}"
+    );
 }

@@ -31,6 +31,10 @@ impl ByHand<'_> {
         self.is_done(|live| live.tap_a_field_for_usta(area, self.pressed))
     }
 
+    pub(crate) fn can_type(&self) -> bool {
+        self.live.is_some_and(Live::types_for_usta_now)
+    }
+
     pub(crate) fn types(&self, text: &str) -> Result<bool, DeviceError> {
         self.is_done(|live| live.type_for_usta(text))
     }

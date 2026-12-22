@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_bridge::Asked;
 use ade_devices::live::Calm;
-use ade_devices::{Device, DeviceError, Target};
+use ade_devices::{Device, DeviceError, Node, Target};
 use serde_json::Value;
 
 use super::acts::{Deed, Draft};
@@ -31,15 +31,6 @@ pub(super) struct Used<T> {
 }
 
 impl<T> Used<T> {
-    pub(super) fn into<U>(self, change: impl FnOnce(T) -> U) -> Used<U> {
-        Used {
-            value: change(self.value),
-            platform: self.platform,
-            screen: self.screen,
-            crashed: self.crashed,
-        }
-    }
-
     pub(super) fn has_crashed(&self) -> bool {
         self.crashed
     }
@@ -130,12 +121,19 @@ pub(super) fn looks_afterwards(asked: &Asked) -> bool {
 }
 
 fn look_where_it_is_now(screen: &Screen) -> Result<(), String> {
-    if screen.platform == WEB || !screen.has_an_old_look() {
-        return Ok(());
+    if screen.platform != WEB && screen.owed_calm().is_some() {
+        let_through(screen, Manners::GoesOnFromTheTree)?;
+        seen_after_all(screen)?;
     }
-    let_through(screen, Manners::GoesOnFromTheTree)?;
-    let looked = screen.settled(Calm::when_nothing_was_done());
-    looked.map(drop).map_err(|error| error.to_string())
+    Ok(())
+}
+
+pub(super) fn seen_after_all(screen: &Screen) -> Result<Option<Arc<Node>>, String> {
+    let Some(calm) = screen.owed_calm().filter(|_| screen.platform != WEB) else {
+        return Ok(None);
+    };
+    let settled = screen.settled(calm).map_err(|error| error.to_string())?;
+    Ok(Some(settled.tree))
 }
 
 pub(super) fn act<T>(
@@ -184,7 +182,7 @@ pub(super) fn act<T>(
             screen.move_focus(Focus::Unknown);
             screen.eyes.open(&screen.live);
             if !looks_afterwards(asked) {
-                screen.acted_unseen();
+                screen.acted_unseen(Calm::default());
             }
         }
         let done = run(device.as_mut()).map_err(|error| told(error.to_string(), hides.as_deref()));

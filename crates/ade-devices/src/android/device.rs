@@ -66,6 +66,10 @@ impl AndroidDevice {
         hierarchy_in(&printed).map(str::to_owned)
     }
 
+    fn taps_with_a_finger(&self, (x, y): (i32, i32)) -> Result<(), DeviceError> {
+        self.link.input(&["tap", &x.to_string(), &y.to_string()])
+    }
+
     fn is_in_a_hand(&self) -> bool {
         self.live.get().is_some_and(|live| live.hold().is_held())
     }
@@ -161,20 +165,21 @@ impl Device for AndroidDevice {
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
-        let (x, y) = self.point_of(target)?;
-        if self.hand().taps(self.place_of(target))? {
-            return Ok(());
-        }
-        self.link.input(&["tap", &x.to_string(), &y.to_string()])
+        let point = self.point_of(target)?;
+        self.taps_with_a_finger(point)
     }
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
         if let Some(reference) = into {
             let field = Target::Element(reference.to_owned());
-            self.point_of(&field)?;
-            if !self.hand().taps_a_field(self.place_of(&field))? {
+            let point = self.point_of(&field)?;
+            if !self.hand().can_type() {
                 input::typed(text)?;
-                self.tap(&field)?;
+            }
+            let tap = || self.taps_with_a_finger(point);
+            match self.live.get() {
+                Some(live) => live.until_a_field_takes(tap)?,
+                None => tap()?,
             }
         }
         if !text.is_ascii() && self.hand().types(text)? {
@@ -188,10 +193,6 @@ impl Device for AndroidDevice {
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
-        let place = |(x, y): (i32, i32)| self.place_of(&Target::Point { x, y });
-        if self.hand().swipes(place(from), place(to))? {
-            return Ok(());
-        }
         let ends = [from.0, from.1, to.0, to.1].map(|number| number.to_string());
         let [x1, y1, x2, y2] = &ends;
         self.link

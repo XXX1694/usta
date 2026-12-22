@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
-use ade_devices::live::{Live, polled};
+use ade_devices::live::{Calm, Live, polled};
 use ade_devices::{Device, DeviceError, Node};
 
 use super::eyes::Eyes;
@@ -22,7 +23,7 @@ pub(crate) enum Focus {
 struct Look {
     tree: Option<Arc<Node>>,
     touches: u64,
-    is_old: bool,
+    owes: Option<(Calm, Instant)>,
     focus: Focus,
     secrets: Vec<String>,
 }
@@ -64,7 +65,7 @@ impl Screen {
         let mut look = self.look();
         look.tree = Some(tree);
         look.touches = touches;
-        look.is_old = false;
+        look.owes = None;
         look.focus = Focus::AsSeen;
     }
 
@@ -103,12 +104,13 @@ impl Screen {
         *self.lent.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn acted_unseen(&self) {
-        self.look().is_old = true;
+    pub(crate) fn acted_unseen(&self, calm: Calm) {
+        self.look().owes = Some((calm, Instant::now()));
     }
 
-    pub(crate) fn has_an_old_look(&self) -> bool {
-        self.look().is_old
+    pub(crate) fn owed_calm(&self) -> Option<Calm> {
+        let (calm, since) = self.look().owes?;
+        Some(calm.what_is_left_after(since.elapsed()))
     }
 
     pub(crate) fn was_touched_since_the_look(&self) -> bool {

@@ -6,7 +6,7 @@ use ade_devices::web::web_address;
 use ade_devices::{Key, Node, Target};
 use serde_json::Value;
 
-use super::acting::{Aim, Manners, Plan, act, pick};
+use super::acting::{Aim, Manners, Plan, act, pick, seen_after_all};
 use super::acts::Deed;
 use super::bench::{Bench, Choice};
 use super::board::a_step_types_a_password;
@@ -134,15 +134,15 @@ fn looking(words: &'static str) -> impl FnOnce(&Screen) -> Plan {
 fn tree(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let as_json = word(&asked.arguments, "format") == Some("json");
     let screen = pick(bench, &asked.arguments)?;
+    let seen = seen_after_all(&screen)?;
     let touches = screen.live.hold().touches();
     let used = act(
         bench,
         asked,
         Manners::OnlyLooks,
         looking("Read the screen"),
-        |device| device.tree(),
-    )?
-    .into(Arc::new);
+        |device| seen.map_or_else(|| device.tree().map(Arc::new), Ok),
+    )?;
     screen.looked(Arc::clone(&used.value), touches);
     let elements = used.value.count();
     bench.step(

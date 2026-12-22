@@ -28,6 +28,15 @@ pub struct Calm {
 }
 
 impl Calm {
+    #[must_use]
+    pub fn what_is_left_after(self, passed: Duration) -> Self {
+        Self {
+            react: self.react.saturating_sub(passed),
+            doubt: self.doubt.saturating_sub(passed),
+            ..self
+        }
+    }
+
     pub fn when_nothing_was_done() -> Self {
         Self {
             react: Duration::from_millis(150),

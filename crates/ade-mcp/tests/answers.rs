@@ -157,3 +157,16 @@ fn after_an_unseen_act_a_reference_is_looked_up_where_it_is_now() {
     let log = stage.log.lock().unwrap().clone();
     assert_eq!(log, ["tap e2", "read", "tap e3", "key enter"]);
 }
+
+#[test]
+fn a_reading_after_an_unseen_act_waits_for_the_screen_to_rest() {
+    let late = page(vec![node("text", "Late", "e9")]);
+    let (stage, desk) = staged(vec![page(vec![]), late]);
+    stage.comes_late.store(true, Ordering::SeqCst);
+    desk.call("device_tap", json!({ "ref": "e20", "look": false }));
+    let tree = desk.call("get_accessibility_tree", json!({}));
+    assert!(tree.text.contains("Late"), "{}", tree.text);
+    let begun = Instant::now();
+    desk.call("get_accessibility_tree", json!({}));
+    assert!(begun.elapsed() < Duration::from_millis(100));
+}

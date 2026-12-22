@@ -77,6 +77,19 @@ impl Live {
         Ok(handed)
     }
 
+    pub fn until_a_field_takes<T>(
+        &self,
+        tap: impl FnOnce() -> Result<T, DeviceError>,
+    ) -> Result<T, DeviceError> {
+        let mut attention = self.attend();
+        attention.before_the_act();
+        let tapped = tap()?;
+        if attention.sees() {
+            attention.until_it_reacts(FIELD_TAKES, FIELD_TAKES_AT_MOST);
+        }
+        Ok(tapped)
+    }
+
     pub fn key_for_usta(&self, key: device::Key) -> Result<Handed, DeviceError> {
         let act = asked_by(key);
         let grip = self.view.reins.feed.source().grip;
@@ -104,8 +117,12 @@ impl Live {
         self.lift(moved, to)
     }
 
+    pub fn types_for_usta_now(&self) -> bool {
+        self.has_a_hand() && self.view.reins.feed.source().grip.types
+    }
+
     pub fn type_for_usta(&self, text: &str) -> Result<Handed, DeviceError> {
-        if !self.has_a_hand() || !self.view.reins.feed.source().grip.types {
+        if !self.types_for_usta_now() {
             return Ok(Handed::NotNow);
         }
         self.carried(Act::Text(text.to_owned()))
