@@ -2,6 +2,7 @@
 
 mod support;
 
+use ade_core::{AgentStatus, BusEvent, DiffStat, TaskSession};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -9,7 +10,7 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use support::repo::lines;
 use support::review::{Desk, FILE, desk};
 use support::settings::{click, typed};
-use support::{frame, open};
+use support::{feed, frame, open};
 
 fn can_commit(cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.find(ids::CHANGES_COMMIT).disabled() != Some(true))
@@ -207,4 +208,37 @@ fn a_comment_waits_for_the_session_it_was_written_in(cx: &mut TestAppContext) {
     desk.open(desk.session, cx);
     click(ids::COMMENT_SEND, cx);
     assert_eq!(composed(&shell, cx), format!("@{FILE}:{line} say why"));
+}
+
+#[gpui_kit::test]
+fn looking_at_an_ended_session_does_not_rewrite_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.write(cx, FILE, &lines(31), 1);
+    let mut ended = TaskSession::new("Old work", "Do it", desk.repo.root.clone())
+        .with_project(desk.project)
+        .with_agent_status(AgentStatus::Done);
+    ended.branch = Some("usta/old".to_owned());
+    ended.diff = DiffStat {
+        added: 40,
+        removed: 2,
+        files: 7,
+    };
+    ended.updated_at -= chrono::Duration::days(3);
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Session(std::sync::Arc::new(ended.clone()))],
+    );
+
+    desk.open(ended.id, cx);
+    desk.write(cx, "src/other.txt", "other\n", 1);
+    frame(cx);
+
+    let (kept, active) = desk.cockpit.read_with(cx, |cockpit, _| {
+        let of = |id| TaskSession::clone(cockpit.state().session(id).unwrap());
+        (of(ended.id), of(desk.session))
+    });
+    assert_eq!(kept, ended);
+    assert_eq!(active.diff.files, 2, "the running session is still counted");
 }

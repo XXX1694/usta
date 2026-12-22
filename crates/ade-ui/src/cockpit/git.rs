@@ -302,7 +302,8 @@ impl Cockpit {
             .state
             .sessions()
             .iter()
-            .filter(|session| session.project_root == root && self.shows_git_of(session))
+            .filter(|session| session.project_root == root && session.is_active())
+            .filter(|session| !self.left_its_worktree(session))
             .filter(|session| {
                 session.branch.as_deref() != Some(branch.as_str()) || session.diff != stat
             })
