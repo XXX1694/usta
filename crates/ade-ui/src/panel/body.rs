@@ -99,7 +99,7 @@ pub(super) fn drawn(picture: Arc<RenderImage>, platform: &str, arrived: f32, cx:
     let extent = picture.size(0);
     let image = (extent.width.0 as f32, extent.height.0 as f32);
     let line = cx.theme().muted_foreground.opacity(phone::INK);
-    let glass = cx.theme().overlay.opacity(1.0);
+    let glass = cx.theme().overlay.alpha(1.0);
     let handheld = platform != "web" && image.1 > image.0 * phone::TALL;
     let island = platform == "ios";
     let first = (arrived / phone::LINE_FIRST).min(1.0);
