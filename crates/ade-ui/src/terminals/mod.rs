@@ -1,17 +1,21 @@
+mod agents;
+mod claude;
 mod preset;
 mod run;
+mod version;
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use ade_core::{SessionId, TaskSession};
+use ade_core::SessionId;
 use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
+use self::agents::Origin;
 pub use self::preset::{Offer, Preset, ToolServer, agent_command, agent_program, resume_command};
 pub use self::run::{RUN_TAB, SETUP_TAB};
-use crate::prefs;
+pub use self::version::{CliVersion, pinned_models};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 
@@ -29,21 +33,19 @@ pub struct TerminalTab {
     pub name: String,
     pub agent: bool,
     pub view: Entity<TerminalView>,
-    command: Command,
-    directory: PathBuf,
+    launch: Launch,
     _events: Subscription,
 }
 
 impl TerminalTab {
     pub fn command(&self) -> &Command {
-        &self.command
+        &self.launch.command
     }
 }
 
-struct Start {
-    name: &'static str,
-    agent: bool,
-    front: bool,
+#[derive(Clone)]
+struct Launch {
+    origin: Origin,
     command: Command,
     directory: PathBuf,
 }
@@ -71,6 +73,7 @@ pub struct Terminals {
     next: u64,
     shell: String,
     tools: Option<ToolServer>,
+    claude: Option<CliVersion>,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -89,18 +92,8 @@ impl Terminals {
             next: 1,
             shell: shell.into(),
             tools: None,
+            claude: None,
         }
-    }
-
-    pub fn offer_tools(&mut self, tools: ToolServer) {
-        self.tools = Some(tools);
-    }
-
-    fn offer(&self, cx: &App) -> Option<Offer<'_>> {
-        self.tools.as_ref().map(|server| Offer {
-            server,
-            unasked: prefs::current(cx).allow_device_tools,
-        })
     }
 
     pub fn shell(&self) -> &str {
@@ -156,79 +149,6 @@ impl Terminals {
             .collect()
     }
 
-    pub fn open_agent(
-        &mut self,
-        session: &TaskSession,
-        front: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> TabId {
-        let start = Start {
-            name: Preset::ALL
-                .into_iter()
-                .find(|preset| preset.agent() == session.agent)
-                .map_or("Agent", Preset::tab_name),
-            agent: true,
-            front,
-            command: agent_command(&self.shell, session, self.offer(cx)),
-            directory: session.project_root.clone(),
-        };
-        self.open(session.id, start, window, cx)
-    }
-
-    pub fn resume_agent(
-        &mut self,
-        session: &TaskSession,
-        conversation: &str,
-        front: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<TabId> {
-        let command = resume_command(&self.shell, session, conversation, self.offer(cx))?;
-        let known = self.agent(session.id).map(|tab| tab.id);
-        let Some(tab) = known else {
-            let start = Start {
-                name: Preset::Claude.tab_name(),
-                agent: true,
-                front,
-                command,
-                directory: session.project_root.clone(),
-            };
-            return Some(self.open(session.id, start, window, cx));
-        };
-        if let Some(dock) = self.docks.get_mut(&session.id) {
-            dock.active = Some(tab);
-            if let Some(known) = dock.tabs.iter_mut().find(|known| known.id == tab) {
-                known.command = command;
-            }
-        }
-        self.restart(session.id, tab, window, cx);
-        Some(tab)
-    }
-
-    pub fn running_agent(&self, session: SessionId, cx: &App) -> Option<Entity<TerminalView>> {
-        let tab = self.agent(session)?;
-        tab.view.read(cx).is_running().then(|| tab.view.clone())
-    }
-
-    pub fn open_preset(
-        &mut self,
-        session: SessionId,
-        directory: &Path,
-        preset: Preset,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> TabId {
-        let start = Start {
-            name: preset.tab_name(),
-            agent: false,
-            front: true,
-            command: preset.command(&self.shell),
-            directory: directory.to_path_buf(),
-        };
-        self.open(session, start, window, cx)
-    }
-
     pub fn restart(
         &mut self,
         session: SessionId,
@@ -239,8 +159,8 @@ impl Terminals {
         let Some(known) = self.tab(session, tab) else {
             return;
         };
-        let (command, directory) = (known.command.clone(), known.directory.clone());
-        let (view, events) = self.start(session, tab, &command, &directory, window, cx);
+        let launch = known.launch.clone();
+        let (view, events) = self.start(session, tab, &launch, window, cx);
         if let Some(known) = self
             .docks
             .get_mut(&session)
@@ -297,20 +217,15 @@ impl Terminals {
     fn open(
         &mut self,
         session: SessionId,
-        start: Start,
+        launch: Launch,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> TabId {
-        let Start {
-            name: base,
-            agent,
-            front,
-            command,
-            directory,
-        } = start;
+        let base = launch.origin.tab_name();
         let id = TabId(self.next);
         self.next += 1;
-        let (view, events) = self.start(session, id, &command, &directory, window, cx);
+        let (view, events) = self.start(session, id, &launch, window, cx);
         if front {
             view.focus_handle(cx).focus(window, cx);
         }
@@ -319,10 +234,9 @@ impl Terminals {
         dock.tabs.push(TerminalTab {
             id,
             name,
-            agent,
+            agent: launch.origin.is_agent(),
             view,
-            command,
-            directory,
+            launch,
             _events: events,
         });
         if front || dock.active.is_none() {
@@ -336,19 +250,21 @@ impl Terminals {
         &self,
         session: SessionId,
         tab: TabId,
-        command: &Command,
-        directory: &Path,
+        launch: &Launch,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<TerminalView>, Subscription) {
-        let mut options = SpawnOptions::new(command.clone())
-            .in_directory(directory)
+        let mut options = SpawnOptions::new(launch.command.clone())
+            .in_directory(&launch.directory)
             .with_env(ade_bridge::SESSION_VARIABLE, session.to_string())
             .with_palette(palette(cx));
         if let Some(home) = std::env::home_dir().filter(|_| self.shared_caches.contains(&session)) {
             for (name, value) in ade_git::cache_env(&home) {
                 options = options.with_env(name, value);
             }
+        }
+        for (name, model) in self.pins(&launch.origin) {
+            options = options.with_env(*name, *model);
         }
         let view = cx.new(|cx| TerminalView::new(tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {

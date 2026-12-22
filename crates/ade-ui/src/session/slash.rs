@@ -1,99 +1,5 @@
+use ade_core::{Effort, ModelChoice};
 use gpui_kit::assets::IconName;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Model {
-    pub label: &'static str,
-    pub alias: &'static str,
-}
-
-pub const MODELS: [Model; 4] = [
-    Model {
-        label: "Fable",
-        alias: "fable",
-    },
-    Model {
-        label: "Opus",
-        alias: "opus",
-    },
-    Model {
-        label: "Sonnet",
-        alias: "sonnet",
-    },
-    Model {
-        label: "Haiku",
-        alias: "haiku",
-    },
-];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Effort {
-    Low,
-    Medium,
-    High,
-    Xhigh,
-    Max,
-}
-
-impl Effort {
-    pub const ALL: [Effort; 5] = [
-        Effort::Low,
-        Effort::Medium,
-        Effort::High,
-        Effort::Xhigh,
-        Effort::Max,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Effort::Low => "Low",
-            Effort::Medium => "Medium",
-            Effort::High => "High",
-            Effort::Xhigh => "Extra high",
-            Effort::Max => "Max",
-        }
-    }
-
-    pub fn level(self) -> &'static str {
-        match self {
-            Effort::Low => "low",
-            Effort::Medium => "medium",
-            Effort::High => "high",
-            Effort::Xhigh => "xhigh",
-            Effort::Max => "max",
-        }
-    }
-
-    pub fn command(self) -> String {
-        format!("/effort {}", self.level())
-    }
-
-    pub fn hint(self) -> &'static str {
-        match self {
-            Effort::Low => "Quick and light",
-            Effort::Medium => "Everyday work",
-            Effort::High => "Careful and thorough",
-            Effort::Xhigh => "Deep, for hard problems",
-            Effort::Max => "Everything it has",
-        }
-    }
-
-    pub fn index(self) -> usize {
-        Effort::ALL
-            .iter()
-            .position(|effort| *effort == self)
-            .unwrap_or_default()
-    }
-
-    pub fn at(position: f32) -> Effort {
-        let last = Effort::ALL.len() - 1;
-        let index = if position.is_finite() {
-            position.round().clamp(0.0, last as f32) as usize
-        } else {
-            0
-        };
-        Effort::ALL[index]
-    }
-}
 
 const WITHOUT_XHIGH: [Effort; 4] = [Effort::Low, Effort::Medium, Effort::High, Effort::Max];
 const XHIGH_MISSING_FAMILIES: [&str; 2] = ["opus", "sonnet"];
@@ -134,7 +40,7 @@ impl Scale {
     pub fn position(self, effort: Effort) -> f32 {
         self.0
             .iter()
-            .rposition(|level| level.index() <= effort.index())
+            .rposition(|level| *level <= effort)
             .unwrap_or_default() as f32
     }
 
@@ -247,15 +153,22 @@ pub fn slash_query(written: &str) -> Option<&str> {
     (!query.contains(char::is_whitespace)).then_some(written)
 }
 
-pub fn model_command(model: Model) -> String {
-    format!("/model {}", model.alias)
+pub fn model_command(model: ModelChoice) -> String {
+    format!("/model {}", model.alias())
 }
 
-pub fn current_model(reported: Option<&str>) -> Option<Model> {
-    let reported = reported?.to_lowercase();
-    MODELS
-        .into_iter()
-        .find(|model| reported.contains(model.alias))
+pub fn effort_command(effort: Effort) -> String {
+    format!("/effort {}", effort.level())
+}
+
+pub fn effort_hint(effort: Effort) -> &'static str {
+    match effort {
+        Effort::Low => "Quick and light",
+        Effort::Medium => "Everyday work",
+        Effort::High => "Careful and thorough",
+        Effort::Xhigh => "Deep, for hard problems",
+        Effort::Max => "Everything it has",
+    }
 }
 
 #[cfg(test)]
@@ -263,30 +176,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_reported_model_is_matched_by_its_alias() {
-        assert_eq!(current_model(Some("Opus 5.5")), Some(MODELS[1]));
-        assert_eq!(current_model(Some("claude-haiku-5-5")), Some(MODELS[3]));
-        assert_eq!(current_model(Some("gpt")), None);
-        assert_eq!(current_model(None), None);
-    }
-
-    #[test]
     fn model_and_effort_become_claude_code_commands() {
-        assert_eq!(model_command(MODELS[0]), "/model fable");
-        assert_eq!(Effort::Xhigh.command(), "/effort xhigh");
+        assert_eq!(model_command(ModelChoice::Fable), "/model fable");
+        assert_eq!(effort_command(Effort::Xhigh), "/effort xhigh");
     }
 
     #[test]
     fn a_slider_position_lands_on_the_nearest_level() {
-        assert_eq!(Effort::at(0.0), Effort::Low);
-        assert_eq!(Effort::at(2.4), Effort::High);
-        assert_eq!(Effort::at(2.6), Effort::Xhigh);
-        assert_eq!(Effort::at(9.0), Effort::Max);
-        assert_eq!(Effort::at(-3.0), Effort::Low);
-        assert_eq!(Effort::at(f32::NAN), Effort::Low);
-        for effort in Effort::ALL {
-            assert_eq!(Effort::at(effort.index() as f32), effort);
-        }
+        let scale = Scale::FULL;
+        assert_eq!(scale.at(0.0), Effort::Low);
+        assert_eq!(scale.at(2.4), Effort::High);
+        assert_eq!(scale.at(2.6), Effort::Xhigh);
+        assert_eq!(scale.at(9.0), Effort::Max);
+        assert_eq!(scale.at(-3.0), Effort::Low);
+        assert_eq!(scale.at(f32::NAN), Effort::Low);
     }
 
     #[test]

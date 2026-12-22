@@ -1,5 +1,5 @@
 use crate::widgets::Idle as _;
-use ade_core::SessionId;
+use ade_core::{Effort, ModelChoice, SessionId};
 use gpui_kit::base::{Transition, transition};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::popover::Popover;
@@ -13,16 +13,16 @@ use gpui_kit::{
 use super::SessionView;
 use super::controls::{Controls, Room};
 use super::effort_face::{LABEL, face, notches};
-use super::slash::{self, Effort, Scale};
+use super::slash::Scale;
 use crate::ids;
 use crate::tokens::{motion, space};
 
 const HINT: &str = "Change how hard Claude thinks: /effort";
 
-fn level(view: &SessionView, session: SessionId, scale: Scale) -> Option<f32> {
+fn level(view: &SessionView, session: SessionId, scale: Scale, cx: &App) -> Option<f32> {
     view.effort
         .preview
-        .or_else(|| view.effort_of(session))
+        .or_else(|| view.effort_of(session, cx))
         .map(|effort| scale.position(effort))
 }
 
@@ -54,7 +54,7 @@ pub(super) fn chip(
     let view = controls.view.clone();
     let open = state.effort.open;
     let scale = Scale::of(model_of(state, session, cx).as_deref());
-    let target = level(state, session, scale);
+    let target = level(state, session, scale, cx);
     let position = target.map(|target| animated(session, target, window, cx));
     let label = target.map_or(LABEL, |at| scale.at(at).label());
     let trigger = Button::new(ids::COMPOSER_EFFORT)
@@ -89,11 +89,15 @@ fn panel(
     let state = view.read(cx);
     let slider = state.effort.slider.clone();
     let focus = state.effort.focus.clone();
-    let unsent = state.effort.preview.is_some() && state.effort.preview != state.effort_of(session);
+    let unsent =
+        state.effort.preview.is_some() && state.effort.preview != state.effort_of(session, cx);
     let reported = model_of(state, session, cx);
     let scale = Scale::of(reported.as_deref());
-    let model = slash::current_model(reported.as_deref()).map(|model| model.label);
-    let at = level(state, session, scale).map(|target| animated(session, target, window, cx));
+    let model = reported
+        .as_deref()
+        .and_then(ModelChoice::named)
+        .map(ModelChoice::label);
+    let at = level(state, session, scale, cx).map(|target| animated(session, target, window, cx));
     let keys = view.clone();
     let pressed = view.clone();
     let overlay = Slider::new(&slider)
@@ -133,7 +137,7 @@ impl SessionView {
         self.effort.open = open;
         self.effort.pointer = false;
         if open {
-            let start = self.shown.and_then(|session| self.effort_of(session));
+            let start = self.shown.and_then(|session| self.effort_of(session, cx));
             let scale = self.effort_scale(cx);
             self.effort.preview = start;
             self.effort.slider.update(cx, |slider, cx| {
@@ -171,7 +175,7 @@ impl SessionView {
         let current = self
             .effort
             .preview
-            .or_else(|| self.effort_of(session))
+            .or_else(|| self.effort_of(session, cx))
             .map(|effort| scale.position(effort));
         let step = |by: f32| current.unwrap_or(scale.position(Effort::Medium)) + by;
         let next = match event.keystroke.key.as_str() {
@@ -206,7 +210,7 @@ impl SessionView {
         let (Some(session), Some(effort)) = (self.shown, self.effort.preview) else {
             return;
         };
-        if self.effort_of(session) != Some(effort) {
+        if self.effort_of(session, cx) != Some(effort) {
             self.pick_effort(session, effort, cx);
         }
     }

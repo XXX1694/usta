@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{ProjectId, SessionId};
+use crate::model::Effort;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
 
@@ -176,6 +177,10 @@ pub struct TaskSession {
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
+    pub effort: Option<Effort>,
+    #[serde(default)]
+    pub orchestrates: bool,
+    #[serde(default)]
     pub activity: Option<String>,
     #[serde(default)]
     pub attention: Option<String>,
@@ -221,6 +226,8 @@ impl TaskSession {
             permission_mode: PermissionMode::Auto,
             diff: DiffStat::default(),
             model: None,
+            effort: None,
+            orchestrates: false,
             activity: None,
             attention: None,
             tasks: Vec::new(),
@@ -253,6 +260,16 @@ impl TaskSession {
 
     pub fn with_model(mut self, model: impl Into<String>) -> Self {
         self.model = Some(model.into());
+        self
+    }
+
+    pub fn with_effort(mut self, effort: Effort) -> Self {
+        self.effort = Some(effort);
+        self
+    }
+
+    pub fn orchestrating(mut self, orchestrates: bool) -> Self {
+        self.orchestrates = orchestrates;
         self
     }
 

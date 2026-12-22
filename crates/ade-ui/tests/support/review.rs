@@ -2,9 +2,9 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
-use ade_core::{AgentKind, PermissionMode, Project, ProjectId, SessionId};
+use ade_core::{AgentKind, Project, ProjectId, SessionId};
 use ade_ui::Shell;
-use ade_ui::cockpit::{Cockpit, GitView, PanelTab};
+use ade_ui::cockpit::{Choices, Cockpit, GitView, PanelTab};
 use gpui_kit::{Entity, VisualTestContext};
 
 use super::repo::{Repo, lines};
@@ -92,13 +92,7 @@ fn start(cockpit: &Entity<Cockpit>, project: ProjectId, cx: &mut VisualTestConte
     let session = cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| {
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             cockpit.show_panel(PanelTab::Changes, cx);
             session

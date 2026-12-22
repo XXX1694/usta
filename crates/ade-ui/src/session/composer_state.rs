@@ -1,14 +1,12 @@
 use std::collections::HashMap;
 
-use ade_core::SessionId;
+use ade_core::{Effort, SessionId};
 use gpui_kit::component::slider::SliderState;
 use gpui_kit::{Entity, FocusHandle, Task};
 
 use super::goal::Goal;
-use super::slash::Effort;
 
 pub struct EffortState {
-    pub applied: HashMap<SessionId, Effort>,
     pub slider: Entity<SliderState>,
     pub focus: FocusHandle,
     pub open: bool,
@@ -19,7 +17,6 @@ pub struct EffortState {
 impl EffortState {
     pub fn new(slider: Entity<SliderState>, focus: FocusHandle) -> Self {
         Self {
-            applied: HashMap::new(),
             slider,
             focus,
             open: false,

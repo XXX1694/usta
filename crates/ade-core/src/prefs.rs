@@ -4,9 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde::{Deserialize, Serialize};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 use thiserror::Error;
 
+use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
 
 pub const PREFS_FILE: &str = "settings.json";
@@ -37,6 +40,12 @@ pub struct Prefs {
     pub system_notifications: bool,
     pub allow_device_tools: bool,
     pub default_mode: PermissionMode,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub default_model: ModelChoice,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub default_effort: Effort,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub orchestrator: bool,
     pub reduce_motion: Option<bool>,
 }
 
@@ -48,6 +57,9 @@ impl Default for Prefs {
             system_notifications: true,
             allow_device_tools: false,
             default_mode: PermissionMode::Auto,
+            default_model: ModelChoice::Opus,
+            default_effort: Effort::High,
+            orchestrator: true,
             reduce_motion: None,
         }
     }
@@ -103,6 +115,19 @@ impl Prefs {
         };
         self
     }
+}
+
+fn known_or_usual<'de, D, T>(source: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    let written = Value::deserialize(source)?;
+    Ok(serde_json::from_value(written).unwrap_or_default())
+}
+
+fn on_unless_told<'de, D: Deserializer<'de>>(source: D) -> Result<bool, D::Error> {
+    Ok(Value::deserialize(source)?.as_bool().unwrap_or(true))
 }
 
 fn staging(path: &Path) -> PathBuf {

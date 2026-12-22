@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ade_core::Effort;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -25,6 +26,8 @@ pub struct Common {
     pub prompt_id: Option<String>,
     #[serde(default)]
     pub context_window: Option<ContextWindow>,
+    #[serde(default, deserialize_with = "crate::effort::reported")]
+    pub effort: Option<Effort>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]

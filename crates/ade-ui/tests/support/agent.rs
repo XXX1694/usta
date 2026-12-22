@@ -2,11 +2,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, PermissionMode, Project, SessionId, TaskSession, TraceKind,
-    TracePayload,
+    AgentStatus, BusEvent, PermissionMode, Project, SessionId, TaskSession, TraceKind, TracePayload,
 };
 use ade_ui::Shell;
-use ade_ui::cockpit::Cockpit;
+use ade_ui::cockpit::{Choices, Cockpit};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, VisualTestContext};
 
@@ -18,8 +17,7 @@ pub fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContex
             let project = cockpit.register_project(Project::new("harbor_app", folder), cx);
             cockpit.start_session(
                 project,
-                AgentKind::Claude,
-                PermissionMode::Default,
+                Choices::default().with_mode(PermissionMode::Default),
                 window,
                 cx,
             )

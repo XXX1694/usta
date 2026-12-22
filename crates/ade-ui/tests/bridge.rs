@@ -10,7 +10,7 @@ use ade_core::{
     AgentKind, AgentStatus, BusEvent, EventBus, PermissionMode, Project, SessionId, TaskSession,
     UserReply,
 };
-use ade_ui::cockpit::{Cockpit, PanelTab};
+use ade_ui::cockpit::{Choices, Cockpit, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -33,7 +33,14 @@ fn start(
     let session = cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor_app", folder), cx);
-            cockpit.start_session(project, agent, PermissionMode::Default, window, cx)
+            cockpit.start_session(
+                project,
+                Choices::default()
+                    .of(agent)
+                    .with_mode(PermissionMode::Default),
+                window,
+                cx,
+            )
         })
     });
     session.expect("the project exists, so the session starts")
@@ -112,7 +119,7 @@ fn the_composer_types_into_the_agent_and_the_terminal_knows_its_session(cx: &mut
     assert!(
         agent
             .arguments()
-            .ends_with("exec claude --permission-mode default"),
+            .contains("exec claude --permission-mode default --model opus --effort high"),
         "{}",
         agent.arguments()
     );
@@ -261,8 +268,7 @@ fn a_session_without_hooks_says_so_and_offers_to_install_them(cx: &mut TestAppCo
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.start_session(
                     known.id,
-                    AgentKind::Claude,
-                    PermissionMode::Default,
+                    Choices::default().with_mode(PermissionMode::Default),
                     window,
                     cx,
                 )

@@ -1,4 +1,5 @@
 mod agent;
+mod choices;
 mod commands;
 mod devices;
 mod frame;
@@ -27,6 +28,7 @@ use ade_core::{
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
+pub use choices::Choices;
 pub use commands::Availability;
 pub use devices::surface_of;
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -103,7 +105,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     devices: devices::Devices,
     _pump: Option<Task<()>>,
-    _probe: Option<Task<()>>,
+    _probe: Option<[Task<()>; 2]>,
     _terminal_events: Subscription,
 }
 

@@ -2,6 +2,7 @@ mod app;
 mod assets;
 mod brands;
 mod bridge;
+mod choice;
 pub mod cockpit;
 mod code;
 mod column_head;

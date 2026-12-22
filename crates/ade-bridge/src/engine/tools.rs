@@ -12,6 +12,25 @@ use crate::event::ToolCall;
 use crate::patch::file_change;
 
 const OUTPUT_LIMIT: usize = 24 * 1024;
+const NOT_ALLOWED: &str = "Not allowed";
+
+fn not_allowed(running: TraceEvent) -> TraceEvent {
+    let payload = match running.payload.clone() {
+        TracePayload::Command { command, .. } => TracePayload::Command {
+            command,
+            exit_code: Some(1),
+            output: NOT_ALLOWED.to_owned(),
+        },
+        TracePayload::Tool { tool, input, .. } => TracePayload::Tool {
+            tool,
+            input,
+            output: Some(NOT_ALLOWED.to_owned()),
+            status: ToolStatus::Failed,
+        },
+        other => other,
+    };
+    running.with_payload(payload).finished()
+}
 
 impl Live {
     pub(super) fn tool_started(&mut self, call: &ToolCall, bus: &EventBus) {
@@ -27,9 +46,30 @@ impl Live {
         }
         self.close_message(bus);
         let event = self.started(tool, &call.tool_input);
+        let Some(id) = &call.tool_use_id else {
+            bus.publish_trace(event);
+            return;
+        };
+        if self.refused.remove(id) {
+            bus.publish_trace(not_allowed(event));
+            return;
+        }
         bus.publish_trace(event.clone());
-        if let Some(id) = &call.tool_use_id {
-            self.tools.insert(id.clone(), event);
+        self.tools.insert(id.clone(), event);
+    }
+
+    pub(super) fn refused(&mut self, call: &ToolCall, bus: &EventBus) {
+        let Some(id) = call
+            .tool_use_id
+            .as_ref()
+            .filter(|_| !is_edit(&call.tool_name))
+        else {
+            return;
+        };
+        if let Some(running) = self.tools.remove(id) {
+            bus.publish_trace(not_allowed(running));
+        } else {
+            self.refused.insert(id.clone());
         }
     }
 
@@ -202,21 +242,7 @@ impl Live {
             .as_ref()
             .and_then(|id| self.tools.remove(id));
         if let Some(running) = running {
-            let payload = match running.payload.clone() {
-                TracePayload::Command { command, .. } => TracePayload::Command {
-                    command,
-                    exit_code: Some(1),
-                    output: "Not allowed".to_owned(),
-                },
-                TracePayload::Tool { tool, input, .. } => TracePayload::Tool {
-                    tool,
-                    input,
-                    output: Some("Not allowed".to_owned()),
-                    status: ToolStatus::Failed,
-                },
-                other => other,
-            };
-            bus.publish_trace(running.with_payload(payload).finished());
+            bus.publish_trace(not_allowed(running));
         }
     }
 }

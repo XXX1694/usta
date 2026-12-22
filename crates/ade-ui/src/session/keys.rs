@@ -1,8 +1,8 @@
-use ade_core::{AgentKind, TaskSession};
+use ade_core::{AgentKind, ModelChoice, TaskSession};
 use gpui_kit::{Context, Window};
 
 use super::SessionView;
-use super::slash::{self, MODELS};
+use super::slash;
 
 pub fn next_after<T: PartialEq + Copy>(items: &[T], current: Option<T>) -> Option<T> {
     let at = current.and_then(|current| items.iter().position(|item| *item == current));
@@ -45,8 +45,8 @@ impl SessionView {
         let Some(session) = self.shown_and_ready(cx) else {
             return;
         };
-        let current = slash::current_model(session.model.as_deref());
-        if let Some(next) = next_after(&MODELS, current) {
+        let current = session.model.as_deref().and_then(ModelChoice::named);
+        if let Some(next) = next_after(&ModelChoice::ALL, current) {
             self.run_command(&slash::model_command(next), cx);
         }
     }

@@ -9,10 +9,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, PermissionMode, Project, TaskSession, ToolStatus, TraceEvent,
-    TraceKind, TracePayload,
+    AgentKind, AgentStatus, BusEvent, Project, TaskSession, ToolStatus, TraceEvent, TraceKind,
+    TracePayload,
 };
-use ade_ui::cockpit::PanelTab;
+use ade_ui::cockpit::{Choices, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
@@ -316,13 +316,7 @@ fn a_large_review_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor", &repo.root), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             cockpit.show_panel(PanelTab::Changes, cx);
             session

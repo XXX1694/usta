@@ -4,7 +4,8 @@ use ade_core::SessionId;
 use ade_terminal::Command;
 use gpui_kit::{App, Context, Window};
 
-use super::{Start, TabId, TerminalTab, Terminals};
+use super::agents::Origin;
+use super::{Launch, TabId, TerminalTab, Terminals};
 
 pub const RUN_TAB: &str = "Run";
 pub const SETUP_TAB: &str = "Setup";
@@ -30,25 +31,15 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> TabId {
-        let command = Command::in_login_shell(self.shell.clone(), line);
-        let Some(tab) = self.named(session, name).map(|tab| tab.id) else {
-            let start = Start {
-                name,
-                agent: false,
-                front: false,
-                command,
-                directory: directory.to_path_buf(),
-            };
-            return self.open(session, start, window, cx);
+        let launch = Launch {
+            origin: Origin::Line(name),
+            command: Command::in_login_shell(self.shell.clone(), line),
+            directory: directory.to_path_buf(),
         };
-        if let Some(known) = self
-            .docks
-            .get_mut(&session)
-            .and_then(|dock| dock.tabs.iter_mut().find(|known| known.id == tab))
-        {
-            known.command = command;
-            known.directory = directory.to_path_buf();
-        }
+        let Some(tab) = self.named(session, name).map(|tab| tab.id) else {
+            return self.open(session, launch, false, window, cx);
+        };
+        self.relaunch(session, tab, launch);
         self.restart(session, tab, window, cx);
         tab
     }

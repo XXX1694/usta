@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use ade_core::{PermissionMode, Prefs, PrefsError};
+use ade_core::{Effort, ModelChoice, PermissionMode, Prefs, PrefsError};
 
 #[test]
 fn a_missing_file_means_the_defaults() {
@@ -27,6 +27,9 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         system_notifications: false,
         allow_device_tools: true,
         default_mode: PermissionMode::Plan,
+        default_model: ModelChoice::Haiku,
+        default_effort: Effort::Xhigh,
+        orchestrator: false,
         reduce_motion: Some(true),
     };
 

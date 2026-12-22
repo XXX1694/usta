@@ -90,6 +90,7 @@ fn past_session(project: &Project, past: &PastSession) -> TaskSession {
     TaskSession::new(past.title, past.prompt, project.root.clone())
         .with_project(project.id)
         .with_model(past.model)
+        .with_effort(past.effort)
         .with_branch(past.branch)
         .with_agent_status(past.ended)
         .with_diff(DiffStat {

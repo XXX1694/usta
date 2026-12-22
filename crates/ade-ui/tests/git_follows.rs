@@ -4,8 +4,8 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentKind, BusEvent, PermissionMode, Project, SessionId, TaskSession};
-use ade_ui::cockpit::{Cockpit, PanelTab};
+use ade_core::{AgentKind, BusEvent, Project, SessionId, TaskSession};
+use ade_ui::cockpit::{Choices, Cockpit, PanelTab};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -50,13 +50,7 @@ fn a_repository_made_during_the_session_is_noticed_and_followed(cx: &mut TestApp
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("fresh", &root), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .unwrap();
             cockpit.show_panel(PanelTab::Changes, cx);
             session

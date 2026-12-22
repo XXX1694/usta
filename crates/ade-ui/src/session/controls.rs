@@ -1,5 +1,5 @@
 use crate::widgets::Idle as _;
-use ade_core::{PermissionMode, SessionId, TaskSession};
+use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Window, div};
 
 use super::SessionView;
-use super::slash::{self, CLEAR, COMMANDS, Command, Effort, MODELS};
+use super::slash::{self, CLEAR, COMMANDS, Command};
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::tokens::{Type, space};
@@ -136,8 +136,8 @@ impl Controls<'_> {
 
     pub fn model(&self, cx: &App) -> AnyElement {
         let view = self.view.clone();
-        let current = slash::current_model(self.session.model.as_deref());
-        let label = current.map_or(MODEL_LABEL, |model| model.label);
+        let current = self.session.model.as_deref().and_then(ModelChoice::named);
+        let label = current.map_or(MODEL_LABEL, ModelChoice::label);
         let button = Button::new(ids::COMPOSER_MODEL)
             .ghost()
             .icon(IconName::Cpu)
@@ -151,10 +151,10 @@ impl Controls<'_> {
         };
         button
             .dropdown_menu(move |menu, _, _| {
-                MODELS.into_iter().fold(menu, |menu, model| {
+                ModelChoice::ALL.into_iter().fold(menu, |menu, model| {
                     let view = view.clone();
                     menu.item(
-                        PopupMenuItem::new(model.label)
+                        PopupMenuItem::new(model.label())
                             .checked(current == Some(model))
                             .on_click(move |_, _, cx| {
                                 view.update(cx, |view, cx| {
@@ -219,14 +219,15 @@ impl SessionView {
     }
 
     pub fn pick_effort(&mut self, session: SessionId, effort: Effort, cx: &mut Context<Self>) {
-        if self.run_command(&effort.command(), cx) {
-            self.effort.applied.insert(session, effort);
-            cx.notify();
+        if self.run_command(&slash::effort_command(effort), cx) {
+            self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.keep_effort(session, effort, cx);
+            });
         }
     }
 
-    pub fn effort_of(&self, session: SessionId) -> Option<Effort> {
-        self.effort.applied.get(&session).copied()
+    pub fn effort_of(&self, session: SessionId, cx: &App) -> Option<Effort> {
+        self.cockpit.read(cx).state().session(session)?.effort
     }
 
     pub fn confirm_clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {

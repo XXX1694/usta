@@ -5,8 +5,8 @@ mod support;
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_core::{AgentKind, AgentStatus, BusEvent, PermissionMode, Project, SessionId, TaskSession};
-use ade_ui::cockpit::Cockpit;
+use ade_core::{AgentStatus, BusEvent, PermissionMode, Project, SessionId, TaskSession};
+use ade_ui::cockpit::{Choices, Cockpit};
 use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -21,8 +21,7 @@ fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -
             let project = cockpit.register_project(Project::new("harbor_app", folder), cx);
             cockpit.start_session(
                 project,
-                AgentKind::Claude,
-                PermissionMode::Default,
+                Choices::default().with_mode(PermissionMode::Default),
                 window,
                 cx,
             )
@@ -62,7 +61,7 @@ fn keys_open_the_effort_switch_the_model_and_the_mode(cx: &mut TestAppContext) {
 
     press(cx, "cmd-shift-i");
     wait_until(cx, "the model to reach the agent", |cx| {
-        agent_screen(&shell, id, cx).contains("/model fable")
+        agent_screen(&shell, id, cx).contains("/model sonnet")
     });
 
     press(cx, "cmd-shift-m");

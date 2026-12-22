@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use ade_bridge::{Bridge, Forwarder, Health, Installer};
 use ade_core::{
-    AgentKind, AgentStatus, EventBus, EventId, PermissionDecision, PermissionMode, Project,
-    ProjectId, SessionId, TimelineItem, TracePayload,
+    AgentStatus, EventBus, EventId, PermissionDecision, PermissionMode, Project, ProjectId,
+    SessionId, TimelineItem, TracePayload,
 };
-use ade_ui::cockpit::{Cockpit, PanelTab};
+use ade_ui::cockpit::{Choices, Cockpit, PanelTab};
 use ade_ui::storage::Stored;
 use ade_ui::{Shell, ids, storage};
 use gpui_kit::test::TestWindowExt;
@@ -195,8 +195,7 @@ fn asked_before_the_edit(
             let session = cockpit
                 .start_session(
                     project,
-                    AgentKind::Claude,
-                    PermissionMode::Default,
+                    Choices::default().with_mode(PermissionMode::Default),
                     window,
                     cx,
                 )

@@ -7,7 +7,8 @@ use tokio::sync::oneshot;
 use super::Live;
 use crate::asked::{PLAN_TOOL, asked};
 use crate::describe::{PLAN_READY, detail, shorten, tool_label};
-use crate::event::{HookEvent, HookKind};
+use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::{orchestrator_guard, window_guard};
 
 const DENIED: &str = "Denied in Usta";
 
@@ -167,15 +168,25 @@ impl Live {
                 self.questions(ask, call.tool_input, answer, bus);
             }
             HookKind::PreToolUse(call) => {
-                let _ = answer.send(crate::window_guard::verdict(
-                    &call.tool_name,
-                    &call.tool_input,
-                ));
+                let of_main_agent = event.common.agent_id.is_none();
+                let refusal = self.refusal(&call, of_main_agent);
+                if refusal.is_some() {
+                    self.refused(&call, bus);
+                }
+                let _ = answer.send(refusal);
             }
             _ => {
                 let _ = answer.send(None);
             }
         }
+    }
+
+    fn refusal(&self, call: &ToolCall, of_main_agent: bool) -> Option<Value> {
+        window_guard::verdict(&call.tool_name, &call.tool_input).or_else(|| {
+            (self.session.orchestrates && of_main_agent)
+                .then(|| orchestrator_guard::verdict(&call.tool_name, &call.tool_input))
+                .flatten()
+        })
     }
 
     pub(super) fn reply(&mut self, reply: &UserReply, bus: &EventBus) {

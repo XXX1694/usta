@@ -1,7 +1,11 @@
 use std::path::PathBuf;
 
-use ade_core::{AgentKind, PermissionMode, SessionId, TaskSession};
+use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_terminal::Command;
+
+use super::claude::{Conversation, launch_line, tab_line};
+
+const CODEX: &str = "exec codex";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Preset {
@@ -44,13 +48,14 @@ impl Preset {
         }
     }
 
-    pub fn command(self, shell: &str) -> Command {
-        match self {
-            Preset::Shell => Command::login_shell(shell),
-            Preset::Claude => Command::in_login_shell(shell, "exec claude"),
-            Preset::ClaudeContinue => Command::in_login_shell(shell, "exec claude --continue"),
-            Preset::Codex => Command::in_login_shell(shell, "exec codex"),
-        }
+    pub fn command(self, shell: &str, session: &TaskSession) -> Command {
+        let line = match self {
+            Preset::Shell => return Command::login_shell(shell),
+            Preset::Claude => tab_line(session, Conversation::New),
+            Preset::ClaudeContinue => tab_line(session, Conversation::Last),
+            Preset::Codex => CODEX.to_owned(),
+        };
+        Command::in_login_shell(shell, line)
     }
 }
 
@@ -88,7 +93,7 @@ pub struct Offer<'a> {
 }
 
 impl Offer<'_> {
-    fn flags(self, session: SessionId) -> String {
+    pub(super) fn flags(self, session: SessionId) -> String {
         self.server.flags(session, self.unasked)
     }
 }
@@ -96,23 +101,11 @@ impl Offer<'_> {
 pub fn agent_command(shell: &str, session: &TaskSession, tools: Option<Offer<'_>>) -> Command {
     match session.agent {
         AgentKind::Shell => Command::login_shell(shell),
-        AgentKind::Codex => Command::in_login_shell(shell, "exec codex"),
+        AgentKind::Codex => Command::in_login_shell(shell, CODEX),
         AgentKind::Claude => {
-            let mut line = claude_line(session.permission_mode);
-            line.extend(tools.map(|tools| tools.flags(session.id)));
-            Command::in_login_shell(shell, line)
+            Command::in_login_shell(shell, launch_line(session, Conversation::New, tools))
         }
     }
-}
-
-fn claude_line(mode: PermissionMode) -> String {
-    let flag = match mode {
-        PermissionMode::Default => "default",
-        PermissionMode::AcceptEdits => "acceptEdits",
-        PermissionMode::Plan => "plan",
-        PermissionMode::Auto => "auto",
-    };
-    format!("exec claude --permission-mode {flag}")
 }
 
 pub fn resume_command(
@@ -122,10 +115,7 @@ pub fn resume_command(
     tools: Option<Offer<'_>>,
 ) -> Option<Command> {
     is_conversation_id(conversation).then(|| {
-        let mut line = claude_line(session.permission_mode);
-        line.push_str(" --resume ");
-        line.push_str(conversation);
-        line.extend(tools.map(|tools| tools.flags(session.id)));
+        let line = launch_line(session, Conversation::Known(conversation), tools);
         Command::in_login_shell(shell, line)
     })
 }
@@ -139,6 +129,8 @@ fn is_conversation_id(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use ade_core::PermissionMode;
+
     use super::*;
 
     fn session(agent: AgentKind, mode: PermissionMode) -> TaskSession {
@@ -272,10 +264,21 @@ mod tests {
 
     #[test]
     fn presets_cover_a_plain_shell_and_both_agents() {
-        assert_eq!(Preset::Shell.command("/bin/zsh").display(), "/bin/zsh -l");
+        let shell = session(AgentKind::Shell, PermissionMode::Default);
+        let opened =
+            |preset: Preset, session: &TaskSession| preset.command("/bin/zsh", session).display();
+        assert_eq!(opened(Preset::Shell, &shell), "/bin/zsh -l");
         assert_eq!(
-            Preset::ClaudeContinue.command("/bin/zsh").display(),
+            opened(Preset::ClaudeContinue, &shell),
             "/bin/zsh -l -i -c 'exec claude --continue'"
+        );
+        assert_eq!(
+            opened(Preset::Claude, &claude(PermissionMode::Plan)),
+            "/bin/zsh -l -i -c 'exec claude --permission-mode plan'"
+        );
+        assert_eq!(
+            opened(Preset::Codex, &shell),
+            "/bin/zsh -l -i -c 'exec codex'"
         );
         assert_eq!(Preset::Codex.agent(), AgentKind::Codex);
         assert_eq!(agent_program(AgentKind::Claude), Some("claude"));

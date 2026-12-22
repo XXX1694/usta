@@ -32,6 +32,9 @@ const SETTINGS: &str = ".claude/settings.local.json";
 const WAITING: &str = "Waiting for your answer in Usta";
 const CHECKING: &str = "Running the project's checks in Usta";
 const GUARDING: &str = "Checking the command in Usta";
+const GUARDING_EDITS: &str = "Checking the edit in Usta";
+const EDITING_TOOLS: &str = "Edit|Write|MultiEdit|NotebookEdit";
+const GUARD_SECONDS: u32 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Health {
@@ -145,13 +148,21 @@ impl Installer {
                 ((*event).to_owned(), json!({ "hooks": [handler] }))
             })
             .collect();
-        let ask = |event: &str, message: &str| {
+        let within = |seconds: u32, event: &str, message: &str| {
             json!({
                 "type": "command",
                 "command": self.forwarder.command("ask", event),
-                "timeout": ask_timeout_seconds(),
+                "timeout": seconds,
                 "statusMessage": message,
             })
+        };
+        let ask = |event: &str, message: &str| within(ask_timeout_seconds(), event, message);
+        let guard = |tools: &str, message: &str| {
+            let handler = within(GUARD_SECONDS, "PreToolUse", message);
+            (
+                "PreToolUse".to_owned(),
+                json!({ "matcher": tools, "hooks": [handler] }),
+            )
         };
         groups.push((
             "PermissionRequest".to_owned(),
@@ -161,10 +172,8 @@ impl Installer {
             "PreToolUse".to_owned(),
             json!({ "matcher": "AskUserQuestion", "hooks": [ask("PreToolUse", WAITING)] }),
         ));
-        groups.push((
-            "PreToolUse".to_owned(),
-            json!({ "matcher": "Bash", "hooks": [ask("PreToolUse", GUARDING)] }),
-        ));
+        groups.push(guard("Bash", GUARDING));
+        groups.push(guard(EDITING_TOOLS, GUARDING_EDITS));
         groups.push((
             "Stop".to_owned(),
             json!({ "hooks": [ask("Stop", CHECKING)] }),

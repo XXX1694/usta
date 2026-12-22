@@ -31,12 +31,12 @@ fn migrations_apply_once_and_survive_reopen() {
     let session = TaskSession::new("Persisted", "prompt", "/tmp/project");
     {
         let store = Store::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 5);
+        assert_eq!(store.schema_version().unwrap(), 6);
         store.upsert_session(&session).unwrap();
     }
 
     let reopened = Store::open(&path).unwrap();
-    assert_eq!(reopened.schema_version().unwrap(), 5);
+    assert_eq!(reopened.schema_version().unwrap(), 6);
     assert_eq!(reopened.session(session.id).unwrap(), Some(session));
 }
 
@@ -54,7 +54,7 @@ fn newer_schema_is_rejected() {
         error,
         StoreError::SchemaTooNew {
             found: 99,
-            supported: 5
+            supported: 6
         }
     ));
 }

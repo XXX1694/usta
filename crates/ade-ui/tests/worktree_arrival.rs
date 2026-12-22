@@ -4,8 +4,8 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentKind, BusEvent, PermissionMode, SessionId, TaskSession};
-use ade_ui::cockpit::{CenterView, PanelTab};
+use ade_core::{AgentKind, BusEvent, SessionId, TaskSession};
+use ade_ui::cockpit::{CenterView, Choices, PanelTab};
 use ade_ui::new_session::{NewSessionForm, Place};
 use ade_ui::{ids, toasts};
 use gpui_kit::component::WindowExt as _;
@@ -23,8 +23,7 @@ fn in_the_folder(desk: &Desk, cx: &mut VisualTestContext) -> SessionId {
             cockpit
                 .start_session(
                     desk.project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
+                    Choices::default().of(AgentKind::Shell),
                     window,
                     cx,
                 )
@@ -154,7 +153,7 @@ fn the_terminal_has_the_keyboard_after_the_dialog_that_started_it_closes(cx: &mu
     });
     cx.update(|window, cx| {
         form.update(cx, |form, cx| {
-            form.set_agent(AgentKind::Shell, cx);
+            form.choose(|choices| choices.agent = AgentKind::Shell, cx);
             form.set_place(Place::Worktree, cx);
             form.set_branch("usta/dialog", window, cx);
         });

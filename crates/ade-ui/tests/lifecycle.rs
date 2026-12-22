@@ -11,7 +11,7 @@ use ade_core::{
     AgentKind, AgentStatus, BusEvent, BusRecv, EventBus, PermissionDecision, PermissionMode,
     Project, QuestionAnswer, Store, TraceKind, TracePayload, UserReply,
 };
-use ade_ui::cockpit::{CenterView, PanelTab};
+use ade_ui::cockpit::{CenterView, Choices, PanelTab};
 use ade_ui::{ids, quit, shortcuts};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
@@ -139,13 +139,7 @@ fn quitting_asks_first_while_a_terminal_is_running(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor_app", folder.path()), cx);
-            cockpit.start_session(
-                project,
-                AgentKind::Shell,
-                PermissionMode::Default,
-                window,
-                cx,
-            )
+            cockpit.start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
         })
     })
     .unwrap();
@@ -283,8 +277,7 @@ fn a_question_can_be_left_to_the_terminal_while_the_agent_runs(cx: &mut TestAppC
                     cockpit.register_project(Project::new("harbor_app", folder.path()), cx);
                 cockpit.start_session(
                     project,
-                    AgentKind::Claude,
-                    PermissionMode::Default,
+                    Choices::default().with_mode(PermissionMode::Default),
                     window,
                     cx,
                 )

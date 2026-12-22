@@ -4,8 +4,8 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentKind, PermissionMode, Project, SessionId};
-use ade_ui::cockpit::{Cockpit, GitAction, GitView, PanelTab};
+use ade_core::{AgentKind, Project, SessionId};
+use ade_ui::cockpit::{Choices, Cockpit, GitAction, GitView, PanelTab};
 use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -33,13 +33,7 @@ fn reverted(
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor", &repo.root), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             cockpit.show_panel(PanelTab::Changes, cx);
             session

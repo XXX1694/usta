@@ -6,14 +6,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{AgentKind, BusEvent, PermissionMode, ProjectId, SessionId, TaskSession};
+use ade_core::{BusEvent, ProjectId, SessionId, TaskSession};
 use ade_git::{GitError, Holders, Slot};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use self::arrival::Vantage;
 use self::work::Yard;
-use super::Cockpit;
+use super::{Choices, Cockpit};
 use crate::toasts::{self, Toast};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,8 +51,7 @@ pub enum Standing {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotStart {
     pub project: ProjectId,
-    pub agent: AgentKind,
-    pub mode: PermissionMode,
+    pub choices: Choices,
     pub branch: String,
     pub setup: bool,
 }
@@ -224,12 +223,10 @@ impl Cockpit {
         let mut session = TaskSession::new(super::commands::NEW_SESSION_TITLE, "", slot.path)
             .with_id(id)
             .with_project(wanted.project)
-            .with_agent(wanted.agent)
-            .with_permission_mode(wanted.mode)
             .with_slot(slot.index);
         session.branch = slot.branch;
         let front = self.has_not_moved(vantage, window, cx);
-        self.launch(session, front, window, cx);
+        self.launch(wanted.choices.apply(session), front, window, cx);
         self.slots.arriving.remove(&id);
         if wanted.setup {
             self.start_setup(id, window, cx);
