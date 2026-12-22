@@ -272,6 +272,10 @@ impl Viewport {
         self.bench.screens().first().map(|screen| screen.platform)
     }
 
+    pub fn news(&self) -> broadcast::Receiver<News> {
+        self.bench.acts.news()
+    }
+
     pub fn lineup(&self) -> Lineup {
         Lineup {
             screens: self.bench.lineup(),

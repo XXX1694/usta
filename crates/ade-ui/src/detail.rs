@@ -1,5 +1,5 @@
 use ade_core::timeline::target_of;
-use ade_core::{TraceEvent, TracePayload};
+use ade_core::{TraceEvent, TracePayload, deeds};
 
 const TAB: &str = "    ";
 
@@ -129,8 +129,8 @@ pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
             detail,
             ..
         } => {
-            lines.push(quiet(&format!("{platform} · {action}")));
-            lines.extend(plain(detail));
+            lines.push(quiet(&deeds::device(platform)));
+            lines.extend(plain(&deeds::told_step(action, detail)));
         }
         TracePayload::Text { text } if *text != event.summary => lines.extend(plain(text)),
         TracePayload::Json { value } => lines.extend(plain(&value.to_string())),

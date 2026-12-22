@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{SessionId, Surface, TaskSession, TraceEvent};
+use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -9,6 +9,8 @@ use gpui_kit::{AnyElement, App, Context, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
+use crate::agent_look::sign_of;
+use crate::cockpit::surface_of;
 use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
@@ -96,6 +98,7 @@ pub(super) fn preview(
             None => live::waiting(device, &run, cx, panel),
         },
     };
+    let steps = steps_on(active, &view.surfaces_of(session), steps);
     let surfaces = surfaces(panel, session, active, cx);
     let control = strip_control(&run, stage.runs_here, cx);
     let board = (active != Surface::Runtime).then(|| several_devices(panel, cx));
@@ -122,9 +125,21 @@ pub(super) fn preview(
         .children(strip)
         .child(div().flex_1().min_h_0().child(stage.body))
         .when(!steps.is_empty(), |body| {
-            body.child(verification::verification(steps, cx))
+            body.child(verification::verification(&steps, cx))
         })
         .into_any_element()
+}
+
+fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec<Arc<TraceEvent>> {
+    let place = |step: &TraceEvent| match &step.payload {
+        TracePayload::Device { platform, .. } => surface_of(platform),
+        _ => None,
+    };
+    let is_here = |step: &&Arc<TraceEvent>| {
+        active == Surface::Runtime
+            || place(step).is_none_or(|surface| surface == active || !tabs.contains(&surface))
+    };
+    steps.iter().filter(is_here).cloned().collect()
 }
 
 fn several_devices(panel: &Panel, cx: &App) -> Button {
@@ -159,7 +174,11 @@ fn surfaces(
     let choices = surfaces.clone();
     Some(segmented(
         ids::PREVIEW_SURFACES,
-        surfaces.iter().map(|surface| Segment::new(surface.label())),
+        surfaces.iter().map(|surface| {
+            let agents = panel.cockpit.read(cx).agents_on(session, *surface);
+            let signs = agents.iter().map(|agent| sign_of(agent.as_deref()));
+            Segment::new(surface.label()).worked_on_by(signs.collect())
+        }),
         selected,
         move |index: &usize, _, cx| {
             if let Some(surface) = choices.get(*index).copied() {

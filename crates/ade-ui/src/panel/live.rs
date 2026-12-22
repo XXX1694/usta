@@ -134,7 +134,7 @@ impl Panel {
                 LiveScreen {
                     id,
                     platform,
-                    label: view.label().to_owned(),
+                    label: view.name(),
                     view: screen,
                 }
             })
