@@ -11,7 +11,7 @@ use anyhow::Result;
 use tokio::sync::watch;
 
 use super::body::Family;
-use super::painter::Painter;
+use super::painter::{Painter, Stroke};
 use super::plain::decoded;
 use super::{Painted, Shown};
 
@@ -36,6 +36,14 @@ struct Seat {
     latest: Option<Arc<Picture>>,
     drawn: Option<(u64, Aim)>,
     shown: watch::Sender<Option<Arc<Shown>>>,
+    trouble: watch::Sender<Trouble>,
+}
+
+pub(super) type Trouble = Option<Arc<str>>;
+
+pub(super) struct Face {
+    pub shown: watch::Receiver<Option<Arc<Shown>>>,
+    pub trouble: watch::Receiver<Trouble>,
 }
 
 struct Opening {
@@ -43,6 +51,7 @@ struct Opening {
     pictures: Pictures,
     aim: Aim,
     shown: watch::Sender<Option<Arc<Shown>>>,
+    trouble: watch::Sender<Trouble>,
 }
 
 #[derive(Default)]
@@ -91,13 +100,9 @@ impl Desk {
         desk
     }
 
-    pub(super) fn open(
-        &self,
-        id: u64,
-        pictures: Pictures,
-        family: Family,
-    ) -> watch::Receiver<Option<Arc<Shown>>> {
+    pub(super) fn open(&self, id: u64, pictures: Pictures, family: Family) -> Face {
         let (shown, seen) = watch::channel(None);
+        let (trouble, heard) = watch::channel(None);
         let aim = Aim {
             room: (0, 0),
             family,
@@ -107,9 +112,13 @@ impl Desk {
             pictures,
             aim,
             shown,
+            trouble,
         };
         self.order(|orders| orders.opened.push(opening));
-        seen
+        Face {
+            shown: seen,
+            trouble: heard,
+        }
     }
 
     pub(super) fn aim(&self, id: u64, aim: Aim) {
@@ -158,6 +167,7 @@ impl Desk {
                 latest: None,
                 drawn: None,
                 shown: opening.shown,
+                trouble: opening.trouble,
             };
             seats.insert(opening.id, seat);
         }
@@ -206,15 +216,25 @@ impl Desk {
         if wanted.is_empty() {
             return false;
         }
-        let painted = painter.paint(&wanted);
-        let complete = painted.len() == wanted.len();
-        for (id, picture, painted) in painted {
-            if let Some(seat) = seats.get_mut(&id) {
-                seat.drawn = Some((picture.number, seat.aim));
-                seat.hand_out(&picture, painted);
+        let mut starved = false;
+        for (id, picture, stroke) in painter.paint(&wanted) {
+            let Some(seat) = seats.get_mut(&id) else {
+                continue;
+            };
+            match stroke {
+                Stroke::Starved => {
+                    starved = true;
+                    continue;
+                }
+                Stroke::Painted(painted) => {
+                    seat.hand_out(&picture, painted);
+                    seat.is_well();
+                }
+                Stroke::Failed(why) => seat.is_in_trouble(why),
             }
+            seat.drawn = Some((picture.number, seat.aim));
         }
-        !complete
+        starved
     }
 
     fn read(&self) {
@@ -252,6 +272,18 @@ impl Seat {
                 }
             }
         }
+    }
+
+    fn is_in_trouble(&self, why: String) {
+        if self.trouble.borrow().as_deref() != Some(why.as_str()) {
+            tracing::warn!(why, "a live picture could not be drawn");
+        }
+        self.trouble.send_replace(Some(why.into()));
+    }
+
+    fn is_well(&self) {
+        self.trouble
+            .send_if_modified(|trouble| trouble.take().is_some());
     }
 
     fn hand_out(&self, picture: &Picture, painted: Painted) {

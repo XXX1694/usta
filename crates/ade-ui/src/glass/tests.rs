@@ -199,3 +199,41 @@ fn the_newest_of_many_pictures_is_shown_and_none_waits_in_a_line() {
     std::thread::sleep(Duration::from_millis(20));
     assert_eq!(pane.latest().map(|shown| shown.number()), Some(300));
 }
+
+fn broken(size: (u32, u32)) -> Picture {
+    Picture {
+        size: (size.0, size.1 * 2),
+        ..picture(size)
+    }
+}
+
+#[test]
+fn a_picture_that_cannot_be_drawn_stops_nobody_else_and_is_tried_once() {
+    for way in [Way::Best, Way::Plain] {
+        let glass = Glass::through(way);
+        let ((bad, bad_feed), (good, good_feed)) = (opened(), opened());
+        let mut bad_pane = glass.face(&bad, Family::Other);
+        let mut good_pane = glass.face(&good, Family::Other);
+        bad_pane.aim((200, 200));
+        good_pane.aim((200, 200));
+        bad_feed.show(broken((40, 60)));
+        good_feed.show(picture((40, 60)));
+        wait_for(&good_pane, |shown| shown.number() == 1);
+
+        let mut trouble = bad_pane.trouble();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while trouble.borrow_and_update().is_none() {
+            assert!(Instant::now() < deadline, "{way:?}: nobody said a word");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(trouble.has_changed().ok(), Some(false), "tried again");
+        assert!(bad_pane.latest().is_none());
+
+        good_feed.show(picture((40, 60)));
+        wait_for(&good_pane, |shown| shown.number() == 2);
+        bad_feed.show(picture((40, 60)));
+        wait_for(&bad_pane, |shown| shown.number() == 2);
+        assert!(trouble.borrow().is_none(), "{way:?}: the trouble is over");
+    }
+}

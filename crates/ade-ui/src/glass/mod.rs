@@ -37,7 +37,7 @@ use glance::Glance;
 use painter::Painter;
 pub use screen::Screen;
 pub use touches::Touches;
-use worker::{Aim, Desk};
+use worker::{Aim, Desk, Face, Trouble};
 
 const KEY_CONTEXT: &str = "LiveScreen";
 
@@ -69,7 +69,7 @@ pub struct Pane {
     desk: Arc<Desk>,
     family: Family,
     aimed: Option<(u32, u32)>,
-    shown: watch::Receiver<Option<Arc<Shown>>>,
+    face: Face,
 }
 
 #[derive(Clone)]
@@ -102,7 +102,7 @@ impl Glass {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         Pane {
             id,
-            shown: self.desk.open(id, live.pictures(), family),
+            face: self.desk.open(id, live.pictures(), family),
             desk: Arc::clone(&self.desk),
             family,
             aimed: None,
@@ -121,11 +121,15 @@ impl Pane {
     }
 
     pub fn shown(&self) -> watch::Receiver<Option<Arc<Shown>>> {
-        self.shown.clone()
+        self.face.shown.clone()
+    }
+
+    fn trouble(&self) -> watch::Receiver<Trouble> {
+        self.face.trouble.clone()
     }
 
     pub fn latest(&self) -> Option<Arc<Shown>> {
-        self.shown.borrow().clone()
+        self.face.shown.borrow().clone()
     }
 }
 
