@@ -5,36 +5,37 @@
 ### Added
 
 - The app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a link preview image for the repository (`assets/social`).
+- `scripts/bundle-macos.sh` builds `Usta.app` and a disk image. macOS notifications work from there.
 - The license: MIT or Apache-2.0, at your option.
-- The design system: `docs/DESIGN.md` (colour roles, type, spacing, radius, depth, motion, icons, components and words) and `ade-ui --gallery`, a window that shows every token and component and touches no data.
+- The design system: `docs/DESIGN.md` and `ade-ui --gallery`, a window that shows every token and component and touches no data.
 - A project shows the colour logo of its stack (Flutter, Swift, Next.js, Go and 26 more) in the sidebar, on Home and in the project header, and its silhouette in the command palette.
 - A new Claude Code session starts on the latest Opus with High effort and works as an orchestrator: it plans, delegates and checks, and its subagents write the code. Model, Effort and Orchestrator are in the New session dialog, their defaults in Settings → New sessions. Usta refuses code edits that come from the orchestrator itself; Markdown files stay open to it. Sessions from before keep working as they did.
-- Every subagent has a block of its own in the feed: its task, its state, how many steps and how long, what it does now, and its report. Several at once read as one stack.
+- Every subagent has an entry of its own in the chat: the icon of its role, its task, how many steps and how long, what it does now, and its report. A click opens its steps.
 - A permission card shows the whole request: a command with a line count and a scroll, a change as a diff, a plan as text. Hidden characters are spelled out. A denial can say what to do instead, and a card says which subagent asks.
 - Stop (`Esc` in the composer, `⌘⇧.` anywhere), earlier prompts with `↑`, a button to the latest message, a draft per session, Undo after a discard.
 - Earlier sessions under every project, in the command palette and on Home; rename, end, archive and delete a session from its menu.
 - The window remembers its place, columns, pins and folded groups. The macOS menu bar has Edit, View, Session, Window and Help.
 - One Usta per data folder: a second one says so and closes.
-- Preview is a live screen you can use: touches, drags, two fingers with Option, the wheel, typing in any script and the buttons of the device, on a flat drawing of the device itself. A web page takes the mouse and the keyboard too.
-- The agent's cursor on that screen: it goes to the element, frames it, presses, swipes and types, says in a few words what it does and shows the result of a check. Every subagent has a colour and a shape of its own. Passwords are never shown.
+- Preview is a live screen you can use, for the iOS Simulator, the Android emulator and web pages: touches, drags, two fingers with Option, the wheel, typing in any script and the buttons of the device. No window of a simulator has to be open and no permission to record the screen is needed.
+- The agent's cursor on that screen: it goes to the element, frames it, presses, swipes and types, says in a few words what it does and shows the result of a check. Several agents at once have a colour and a shape each. Passwords are never shown.
 - Take over: touch the screen, type into it or press Take over, and the agent waits. Give back, or a quiet moment, lets it go on. The line under the screen always says who has it.
-- The device board: one saved scenario runs on several simulators, emulators and web pages at once, without a model. Every lane shows its live screen and its step; the row where devices part is the only bright one. A run can be started from Preview, from the new Scenarios tab of a project, from the palette (`⌘⇧D`) or by the agent, with variants of theme, text size, language and orientation. How many devices this Mac runs at once is said in words. The report shows the failed step with its picture and the seconds before it, and goes to the agent as a draft.
+- Scenarios: a way through the app that the agent checked once is kept as a readable file in the project and repeated without a model. Passwords are never written into it.
+- The device board (`⌘⇧D`): one scenario on several simulators, emulators and web pages at once, in light and dark, with large text, in another language or turned. Every lane shows its live screen and its step, and the row where devices part stands out. The report shows the failed step, its picture and the seconds before it, and can go to the agent as a draft. The agent can start a run too.
 - The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
 
 ### Changed
 
-- A new look: surfaces that step from dark to light, one line for the three column heads instead of an empty title bar, two-line rows for active sessions, Home as grouped rows under a headline that says whether anything needs you, amber for what waits for you and turquoise for the agent, larger text for what is said and quieter rows for what is done.
-- Changes puts the file name first, shows one line number, wraps between words and drops the raw `@@` lines.
+- A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.
+- Home starts with a sentence that says how many sessions need you, then lists every session in the order of attention. The line under a row fills as its tasks get done.
+- Roles of subagents, actions and states are icons; the word is in the tooltip.
+- Far fewer words: settings are names, commands are nouns, an empty place is one short line. What is lost, allowed or secret is still said in full.
+- The interface uses the system font; the terminal keeps JetBrains Mono.
+- Tables in an agent's text are set tighter, and the cells of a row begin on one line.
+- The text you read stays where it is when a card comes or goes or a turn ends.
+- Changes puts the file name first, shows one line number, wraps between words, drops the raw `@@` lines and goes side by side only where two columns fit.
 - The New session dialog, Settings, the command palette, the project page and every question share one layout.
-- One hover fill and one selected fill everywhere, selected always the stronger; one ring for what waits for you and for the focused composer.
-- Buttons and fields use the kit's medium size: 26 px controls with 13 px icons instead of 19.5 px with 11 px.
-- Pages share one column and one title; dialogs and the command palette have the 12 px radius; the kit's own large radius is 8.
-- Every git footer reads Merge, Open PR, Commit, in that order; empty states offer one outline button.
-- The command palette shows the embers mark for sessions instead of a sparkle; the Working group shows embers too.
-- The command palette lists projects by name alone, under Projects.
-- The Changes panel no longer repeats the session's status; the session header already shows it.
+- `Use Usta's device tools without asking` in Settings is now `Allow device tools`.
 - On a session, notifications appear under the header instead of over its buttons.
-- The user's message and code blocks have a hairline border; the sidebar search lines up with the nav; dots in the sidebar say what they mean in a tooltip.
 
 ### Fixed
 
@@ -53,7 +54,10 @@
 - A request nobody answered for an hour, or while the Mac slept, stays open and points to the terminal, so the next message cannot approve it by accident.
 - After a stop, later messages leave the queue again; a new message does not overtake it.
 - The feed shows the newest rows after a moment of heavy load; quitting waits for the history to be stored.
-- A web dialog no longer blocks the page for the agent, a rotated Android screen takes touches where you see them, and an emulator that Usta started is ended with it.
+- A web dialog no longer blocks the page for the agent, and a rotated Android screen takes touches where you see them.
+- Devices that Usta started are ended with it. When Usta was killed, an emulator ends within about two minutes and a simulator at the next start. An emulator you started yourself is left alone.
+- Two sessions on one device share it: taking over holds back both agents, and only the last session switches it off.
+- What an agent types on a device is no longer stored. Sessions from before may still hold such text, passwords too, until you delete them.
 
 ## 0.1.0-beta, 2026-12-20
 
@@ -73,4 +77,7 @@ The first version: phases 0 to 7 of [`docs/ROADMAP.md`](docs/ROADMAP.md) (3 and 
 
 ### Known limits
 
-See [Known limits](README.md#known-limits-in-010-beta) in the README.
+- Codex runs in the terminal tab; its chat is not built.
+- The iOS tools need AXe and had not met a real simulator.
+- Previews refreshed about every 0.7 s.
+- macOS notifications appear only when Usta runs from an app bundle, and this version cannot build one.
