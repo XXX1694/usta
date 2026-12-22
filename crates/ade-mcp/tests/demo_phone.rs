@@ -13,7 +13,7 @@ fn the_demo_phone_reaches_the_preview_like_any_device_and_says_nothing_in_the_ch
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(64);
     let mut heard = bus.subscribe();
-    let toolbox = Toolbox::on(bus.clone(), home.path(), Arc::new(DemoMachine));
+    let toolbox = Toolbox::on(bus.clone(), home.path(), Arc::new(DemoMachine::default()));
     let session = SessionId::new();
     toolbox.hand_over(session, DEMO_PHONE).unwrap();
     toolbox.hand_over(session, DEMO_PHONE).unwrap();

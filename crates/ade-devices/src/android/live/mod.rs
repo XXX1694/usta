@@ -27,14 +27,7 @@ const PATIENCE: Duration = Duration::from_secs(6);
 const NOT_LET_IN: u32 = 16;
 const UNKNOWN_CALL: u32 = 12;
 const INSTEAD: &str = "so Usta takes one screenshot after another.";
-const BUTTONS: [Button; 6] = [
-    Button::Home,
-    Button::Lock,
-    Button::Back,
-    Button::Recents,
-    Button::Louder,
-    Button::Quieter,
-];
+const BUTTONS: [Button; 4] = [Button::Back, Button::Home, Button::Recents, Button::Lock];
 
 pub(super) fn over(link: &Link) -> Live {
     let door = Door::of(link);

@@ -35,21 +35,13 @@ impl Feed {
         }
     }
 
-    pub fn show(&self, picture: Picture) {
-        self.show_as(picture, State::Live);
-    }
-
-    pub fn show_during(&self, picture: Picture, step: &str) {
-        self.show_as(picture, State::Starting(step.to_owned()));
-    }
-
-    fn show_as(&self, mut picture: Picture, state: State) {
+    pub fn show(&self, mut picture: Picture) {
         if self.is_over() {
             return;
         }
         picture.number = self.shown.fetch_add(1, Ordering::Relaxed) + 1;
         self.pictures.send_replace(Some(Arc::new(picture)));
-        self.say(state);
+        self.say(State::Live);
     }
 
     pub fn say(&self, state: State) {
@@ -93,16 +85,19 @@ impl Feed {
     }
 
     pub fn rest(&self, known: Wish, most: Duration) -> Wish {
+        self.rest_beside(&Arc::default(), known, most)
+    }
+
+    pub fn rest_beside(&self, bell: &Arc<Bell>, known: Wish, most: Duration) -> Wish {
         let mut wishes = self.wishes.subscribe();
         let news = *wishes.borrow_and_update();
         if news != known {
             return news;
         }
-        let bell = Arc::new(Bell::default());
         {
-            let waker = Waker::from(Arc::clone(&bell));
-            let mut changed = pin!(wishes.changed());
+            let waker = Waker::from(Arc::clone(bell));
             let mut listening = Context::from_waker(&waker);
+            let mut changed = pin!(wishes.changed());
             if changed.as_mut().poll(&mut listening).is_pending() {
                 bell.wait_at_most(most);
             }

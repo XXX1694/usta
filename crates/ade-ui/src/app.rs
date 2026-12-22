@@ -14,6 +14,7 @@ use tokio::task::JoinHandle;
 
 use crate::cockpit::Cockpit;
 use crate::column_head;
+use crate::glass;
 use crate::instance;
 use crate::launch::Launch;
 use crate::offscreen;
@@ -153,6 +154,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     };
     theme::apply(cx, bundled_fonts);
     terminal::bind_keys(cx);
+    glass::bind_keys(cx);
     shortcuts::bind_keys(cx);
     shortcuts::bind_application(cx);
     cx.set_menus(shortcuts::menus());
@@ -266,6 +268,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window_min_size: Some(size(layout::WINDOW_MIN_WIDTH, layout::WINDOW_MIN_HEIGHT)),
         focus: !launch.smoke,
         show: true,
+        inactive_frame_interval: None,
         ..column_head::window_options()
     };
     let folders = launch.projects.clone();

@@ -3,7 +3,9 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Pixels, Subscription, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Entity, Pixels, StyleRefinement, Subscription, Window, div,
+};
 
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
@@ -265,6 +267,11 @@ impl Shell {
     }
 }
 
+fn kept<V: Render>(view: &Entity<V>) -> AnyElement {
+    let whole = StyleRefinement::default().size_full();
+    view.clone().cached(whole).into_any_element()
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = self.cockpit.read(cx);
@@ -289,7 +296,7 @@ impl Render for Shell {
         let center = if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
-            self.session.clone().into_any_element()
+            kept(&self.session)
         } else if matches!(shown, CenterView::Project(_)) {
             self.project.clone().into_any_element()
         } else if shown == CenterView::Settings {
@@ -339,7 +346,7 @@ impl Render for Shell {
                             .size_range(layout::SIDEBAR_RANGE)
                             .fixed()
                             .visible(fit.sidebar)
-                            .child(self.sidebar.clone()),
+                            .child(kept(&self.sidebar)),
                     )
                     .child(resizable_panel().child(center))
                     .child(

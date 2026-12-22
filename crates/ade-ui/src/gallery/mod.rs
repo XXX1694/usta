@@ -1,6 +1,7 @@
 mod asking;
 mod components;
 mod composer;
+mod devices;
 mod foundations;
 mod look;
 mod sessions;
@@ -24,7 +25,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 29] = [
+const SECTIONS: [(&str, &str, Sample); 30] = [
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -166,6 +167,11 @@ const SECTIONS: [(&str, &str, Sample); 29] = [
         components::diffs,
     ),
     (
+        "Live screens",
+        "The screen of a device or a page, drawn flat: one solid bezel in the real proportions, one outline, the island or the hole. The outline turns turquoise while the keyboard goes to the screen. The line under it says the state, and the source when it is not the best one.",
+        devices::devices,
+    ),
+    (
         "Text helpers",
         "Section labels and inline code.",
         components::text,
@@ -279,6 +285,7 @@ pub fn open(smoking: bool, cx: &mut App) {
             smoke::arm(window, cx);
         }
         offscreen::put_the_pointer_aside(window, cx);
+        devices::set_up(window, cx);
         cx.new(|_| Gallery {
             scroll: ScrollHandle::new(),
         })

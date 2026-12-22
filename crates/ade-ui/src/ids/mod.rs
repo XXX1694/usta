@@ -9,6 +9,7 @@ mod forms;
 mod look;
 mod manage;
 mod permission;
+mod preview;
 mod subagent;
 
 pub use changes::*;
@@ -17,6 +18,7 @@ pub use forms::*;
 pub use look::*;
 pub use manage::*;
 pub use permission::*;
+pub use preview::*;
 pub use subagent::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
@@ -210,24 +212,6 @@ pub fn qa_capture(id: EventId) -> ElementId {
 }
 pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
-pub const PREVIEW_RUN: &str = "preview-run";
-pub const PREVIEW_SETTINGS: &str = "preview-settings";
-pub const PREVIEW_OPEN: &str = "preview-open";
-pub const PREVIEW_SETUP: &str = "preview-setup";
-pub const PREVIEW_FRAME: &str = "preview-frame";
-pub const PREVIEW_PICTURE: &str = "preview-picture";
-pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
-pub fn preview_screen(index: usize) -> ElementId {
-    if index == 0 {
-        ElementId::from(PREVIEW_PICTURE)
-    } else {
-        scoped("preview-picture", index.to_string())
-    }
-}
-pub fn preview_touch(index: usize) -> ElementId {
-    scoped("preview-touch", index.to_string())
-}
-pub const PREVIEW_MISSING: &str = "preview-missing";
 pub const QA_RESULT: &str = "qa-result";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";

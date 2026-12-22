@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::watch;
-use tokio::time::{sleep, sleep_until, timeout};
+use tokio::time::{sleep, timeout};
 
 use super::asks::Ask;
 use super::glass::Glass;
@@ -15,10 +15,10 @@ use crate::error::DeviceError;
 use crate::live::{Feed, Pace, Picture, State, Turn, Wish};
 
 const OPENING: &str = "Opening the emulator's screen";
-const SETTLING: &str = "Android has just started and is slow for some seconds";
+const JUST_BOOTED: &str = "Android has just started, its first seconds are slow";
 const SILENT: &str = "The emulator stopped answering.";
 const GONE: &str = "The emulator has closed.";
-const SETTLED_AFTER: Duration = Duration::from_secs(25);
+const SLOW_FOR: Duration = Duration::from_secs(25);
 const QUIET: Duration = Duration::from_secs(5);
 const LAST_LIFTS: Duration = Duration::from_secs(2);
 const FIRST_WAIT: Duration = Duration::from_millis(300);
@@ -63,7 +63,7 @@ impl Source {
                 why: SILENT.to_owned(),
                 retrying: true,
             });
-            self.refuse_for(wait).await;
+            self.refuse_for(wait, &mut wishes).await;
             wait = (wait * 2).min(LONGEST_WAIT);
         }
     }
@@ -89,16 +89,20 @@ impl Source {
         }
     }
 
-    async fn refuse_for(&mut self, wait: Duration) {
-        let _ = timeout(wait, async {
+    async fn refuse_for(&mut self, wait: Duration, wishes: &mut watch::Receiver<Wish>) {
+        let refusing = async {
             while let Some(ask) = self.asks.recv().await {
                 let _ = ask
                     .answer
                     .send(Err(DeviceError::Refused(SILENT.to_owned())));
             }
             pending::<()>().await;
-        })
-        .await;
+        };
+        tokio::select! {
+            () = refusing => {}
+            _ = wishes.changed() => {}
+            () = sleep(wait) => {}
+        }
     }
 
     async fn session(
@@ -106,12 +110,16 @@ impl Source {
         first: Option<Ask>,
         wishes: &mut watch::Receiver<Wish>,
     ) -> Result<(), Fault> {
-        if matches!(self.feed.state(), State::Starting(_)) {
-            self.feed.say(State::Starting(OPENING.to_owned()));
-        }
         let controller = Controller(Channel::open(&self.door).await?);
         let up_for = Duration::from_millis(controller.health().await?.up_for_ms);
-        let settled = Instant::now() + SETTLED_AFTER.saturating_sub(up_for);
+        if matches!(self.feed.state(), State::Starting(_)) {
+            let step = if up_for < SLOW_FOR {
+                JUST_BOOTED
+            } else {
+                OPENING
+            };
+            self.feed.say(State::Starting(step.to_owned()));
+        }
         let mut hand = Hand::over(&controller).await?;
         if let Some(ask) = first {
             self.serve(&mut hand, ask).await;
@@ -135,10 +143,7 @@ impl Source {
                 changed = wishes.changed() => if changed.is_err() {
                     break;
                 },
-                picture = next_of(&mut glass) => self.show(picture?, shown, settled),
-                () = sleep_until(settled.into()), if self.is_settling() => {
-                    self.feed.say(State::Live);
-                }
+                picture = next_of(&mut glass) => self.show(picture?, shown),
                 ask = self.asks.recv() => match ask {
                     Some(ask) => self.serve(&mut hand, ask).await,
                     None => break,
@@ -168,7 +173,7 @@ impl Source {
         let _ = ask.answer.send(served);
     }
 
-    fn show(&mut self, (picture, held): (Picture, Turn), pace: Pace, settled: Instant) {
+    fn show(&mut self, (picture, held): (Picture, Turn), pace: Pace) {
         self.held = held;
         if pace == Pace::Full {
             let side = |pixels: u32| i32::try_from(pixels).unwrap_or(i32::MAX);
@@ -179,15 +184,7 @@ impl Source {
                 (across, down)
             });
         }
-        if Instant::now() < settled {
-            self.feed.show_during(picture, SETTLING);
-        } else {
-            self.feed.show(picture);
-        }
-    }
-
-    fn is_settling(&self) -> bool {
-        matches!(self.feed.state(), State::Starting(step) if step == SETTLING)
+        self.feed.show(picture);
     }
 }
 

@@ -141,15 +141,57 @@ fn a_resting_view_closes_the_stream_and_a_small_one_asks_for_less() {
 }
 
 #[test]
-fn an_emulator_that_just_booted_shows_pictures_and_says_that_it_is_slow() {
+fn an_emulator_that_just_booted_is_said_to_be_slow_until_its_first_picture() {
     let emulator = Emulator::just_booted();
+    let Rig { live, .. } = attached(&emulator);
+    live.hand().send(Act::Button(Button::Home));
+    until(
+        "the words",
+        || matches!(state(&live), State::Starting(step) if step.contains("slow")),
+    );
+    live.pace(Pace::Full);
+    until("a picture", || newest(&live).is_some());
+    assert_eq!(state(&live), State::Live);
+}
+
+#[test]
+fn every_row_of_a_picture_starts_where_metal_can_read_it() {
+    let emulator = Emulator::start();
+    let odd = Shown {
+        size: (131, 262),
+        rotation: 0,
+        shade: 4,
+    };
+    emulator.show(odd);
+    let Rig { live, .. } = attached(&emulator);
+    live.pace(Pace::Full);
+    until("a picture", || shade(&live) == Some(4));
+    assert_eq!(newest(&live).unwrap().size, (128, 256));
+
+    let turned = Shown {
+        size: (262, 131),
+        rotation: 3,
+        shade: 6,
+    };
+    emulator.show(turned);
+    until("the turned picture", || shade(&live) == Some(6));
+    let picture = newest(&live).unwrap();
+    assert_eq!((picture.size, picture.held), ((260, 130), Turn::Quarter));
+}
+
+#[test]
+fn a_restart_opens_everything_anew() {
+    let emulator = Emulator::start();
     let Rig { live, .. } = attached(&emulator);
     live.pace(Pace::Full);
     until("a picture", || newest(&live).is_some());
-    let State::Starting(step) = state(&live) else {
-        panic!("{:?}", state(&live));
-    };
-    assert!(step.contains("slow"), "{step}");
+    let opened = || emulator.notes(|notes| notes.files.len());
+    let before = opened();
+    let number = newest(&live).unwrap().number;
+    live.restart();
+    until("another stream", || opened() > before);
+    until("another picture", || newest(&live).unwrap().number > number);
+    assert_eq!(state(&live), State::Live);
 }
 
 #[test]
@@ -235,7 +277,10 @@ fn keys_buttons_and_turns_reach_the_emulator() {
     };
     live.hand().send(Act::Press(copy));
     let buttons = live.status().borrow().source.grip.buttons.clone();
-    assert_eq!(buttons.len(), 6);
+    assert_eq!(
+        buttons,
+        [Button::Back, Button::Home, Button::Recents, Button::Lock]
+    );
     live.hand().send(Act::Button(Button::Recents));
     live.hand().send(Act::Button(Button::Louder));
     let events = emulator.events_once(6);

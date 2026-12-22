@@ -280,7 +280,7 @@ async fn pictures(wanted: &[u8], body: &mut h2::SendStream<Bytes>, shared: &Shar
     }
     let mut shown = shared.shown.subscribe();
     loop {
-        let now = *shown.borrow_and_update();
+        let now = scaled(*shown.borrow_and_update(), most);
         if body.send_data(framed(&painted(&file, now)), false).is_err() {
             return;
         }
@@ -288,6 +288,22 @@ async fn pictures(wanted: &[u8], body: &mut h2::SendStream<Bytes>, shared: &Shar
             changed = shown.changed() => if changed.is_err() { return },
             _ = std::future::poll_fn(|context| body.poll_reset(context)) => return,
         }
+    }
+}
+
+fn scaled(shown: Shown, most: (u64, u64)) -> Shown {
+    let (width, height) = (u64::from(shown.size.0), u64::from(shown.size.1));
+    if most.0 == 0 || (width <= most.0 && height <= most.1) {
+        return shown;
+    }
+    let (width, height) = if width * most.1 > height * most.0 {
+        (most.0, height * most.0 / width)
+    } else {
+        (width * most.1 / height, most.1)
+    };
+    Shown {
+        size: (width as u32, height as u32),
+        ..shown
     }
 }
 

@@ -55,6 +55,25 @@ pub mod size {
     pub const NOTCH_RISE: Pixels = px(2.);
 }
 
+pub mod device {
+    use std::time::Duration;
+
+    use gpui_kit::{Pixels, px};
+
+    pub const OUTLINE: Pixels = px(1.);
+    pub const KEYBOARD: Pixels = px(2.);
+    pub const MARK: Pixels = px(2.);
+    pub const MARGIN: Pixels = px(4.);
+    pub const FINGER: Pixels = px(22.);
+    pub const FINGER_EDGE: Pixels = px(1.);
+    pub const STILL_AFTER: Duration = Duration::from_millis(1_000);
+    pub const COVER: f32 = 0.3;
+    pub const ISLAND: (f32, f32, f32) = (0.311, 0.092, 0.035);
+    pub const NOTCH: (f32, f32, f32) = (0.42, 0.082, 0.051);
+    pub const HOLE: (f32, f32) = (0.073, 0.079);
+    pub const HOME: f32 = 0.176;
+}
+
 pub mod radius {
     use gpui_kit::{Pixels, px};
 
@@ -108,6 +127,8 @@ pub mod motion {
     pub const SLIDE: f32 = 6.;
     pub const FRESH: Duration = Duration::from_millis(600);
     pub const CALM: Duration = Duration::from_millis(120);
+    pub const SECOND: Duration = Duration::from_secs(1);
+    pub const AGES: Duration = Duration::from_secs(20);
 }
 
 pub fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
@@ -133,6 +154,8 @@ pub const DIM_ALPHA: f32 = 0.4;
 pub const IDLE_MIX: f32 = 0.8;
 pub const TRACK_MIX: f32 = 0.3;
 pub const BUBBLE_MIX: f32 = 0.5;
+pub const FINGER_ALPHA: f32 = 0.6;
+pub const FINGER_EDGE_ALPHA: f32 = 0.3;
 const GLOW_BLUR: Pixels = px(14.);
 const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);

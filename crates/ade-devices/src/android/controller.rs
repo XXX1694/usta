@@ -60,12 +60,12 @@ impl Controller {
         Ok(health)
     }
 
-    pub(super) async fn pictures(&self, most: u32, handle: &str) -> Result<Incoming, Fault> {
+    pub(super) async fn pictures(&self, most: (u32, u32), handle: &str) -> Result<Incoming, Fault> {
         let shared = Message::default().number(1, MAPPED).text(2, handle);
         let wanted = Message::default()
             .number(1, RGBA)
-            .number(3, most.into())
-            .number(4, most.into())
+            .number(3, most.0.into())
+            .number(4, most.1.into())
             .nested(6, shared);
         self.0
             .listen(&method("streamScreenshot"), wanted.done())
