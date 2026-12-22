@@ -110,7 +110,7 @@ fn a_file_is_discarded_from_its_menu_after_a_question(cx: &mut TestAppContext) {
     desk.wait_for(cx, "the file to be discarded", |view| view.files.is_empty());
 
     assert_eq!(desk.repo.read(FILE), lines(30));
-    assert!(desk.said(cx).starts_with("Undone"), "{}", desk.said(cx));
+    assert_eq!(desk.said(cx), "Changes discarded");
 }
 
 #[gpui_kit::test]
@@ -178,5 +178,5 @@ fn undoing_the_only_hunk_of_a_new_file_asks_before_the_file_goes(cx: &mut TestAp
         frame(cx);
         !desk.repo.root.join(FRESH).exists()
     });
-    assert!(desk.said(cx).starts_with("Undone"), "{}", desk.said(cx));
+    assert_eq!(desk.said(cx), "Changes discarded");
 }

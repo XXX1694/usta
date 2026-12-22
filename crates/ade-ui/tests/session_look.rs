@@ -166,7 +166,7 @@ fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
             shell.session().read(cx).placeholder().to_owned()
         })
     };
-    assert_eq!(said(&mut desk), "Reply to Claude Code…");
+    assert_eq!(said(&mut desk), "Message Claude Code");
     let asked = |answer| TracePayload::Question {
         request_id: "q1".to_owned(),
         question: "Which store?".to_owned(),
@@ -175,10 +175,10 @@ fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
     };
     let card = trace(&desk.session, TraceKind::Question, "Which store?");
     desk.tell([card.clone().with_payload(asked(None))]);
-    assert_eq!(said(&mut desk), "Answer the card above first");
+    assert_eq!(said(&mut desk), "Answer above first");
     let skipped = Some(ade_core::QuestionAnswer::Skipped);
     desk.tell([card.with_payload(asked(skipped)).finished()]);
-    assert_eq!(said(&mut desk), "Reply to Claude Code…");
+    assert_eq!(said(&mut desk), "Message Claude Code");
 }
 
 #[gpui_kit::test]
