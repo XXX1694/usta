@@ -10,6 +10,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
     tracks: &[Track {
         agent: AgentKind::Codex,
         model: "codex",
+        effort: None,
         slot: None,
         start_after_millis: 2_900,
         pace_percent: 150,

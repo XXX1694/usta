@@ -13,7 +13,7 @@ use ade_ui::{ids, projects};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
-use support::{cockpit, feed, frame, open, open_on, session, use_plain_shell};
+use support::{cockpit, feed, frame, open, open_on, session, use_fake_agent, use_plain_shell};
 
 fn names(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<String> {
     cockpit.read_with(cx, |cockpit, _| {
@@ -176,13 +176,18 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     });
     form.read_with(cx, |form, _| {
         assert_eq!(form.project(), Some(project));
-        assert_eq!(form.agent(), AgentKind::Claude);
-        assert_eq!(form.mode(), PermissionMode::Auto);
+        assert_eq!(form.choices().agent, AgentKind::Claude);
+        assert_eq!(form.choices().mode, PermissionMode::Auto);
     });
     cx.update(|window, cx| {
         form.update(cx, |form, cx| {
-            form.set_agent(AgentKind::Shell, cx);
-            form.set_mode(PermissionMode::Plan, cx);
+            form.choose(
+                |choices| {
+                    choices.agent = AgentKind::Shell;
+                    choices.mode = PermissionMode::Plan;
+                },
+                cx,
+            );
             form.start(window, cx);
         });
     });
@@ -201,4 +206,111 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     cx.update(|window, cx| window.click(ids::SESSION_OPEN_TERMINAL, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, _| assert!(cockpit.terminal_maximized()));
+}
+
+fn open_dialog(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| ade_ui::new_session::open(cockpit, None, window, cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.find(ids::NEW_SESSION_FORM).visible()));
+}
+
+fn press(keys: &str, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.press(keys, cx));
+    frame(cx);
+}
+
+fn dialog_shown(cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, _| window.try_find(ids::NEW_SESSION_FORM).is_some())
+}
+
+fn sessions(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> usize {
+    cockpit.read_with(cx, |cockpit, _| cockpit.state().sessions().len())
+}
+
+fn harbor(folder: &std::path::Path, cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) {
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.register_project(Project::new("harbor_app", folder), cx)
+    });
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn enter_in_the_new_session_dialog_starts_the_session(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    harbor(folder.path(), &cockpit, cx);
+
+    open_dialog(&cockpit, cx);
+    press("enter", cx);
+
+    assert_eq!(sessions(&cockpit, cx), 1);
+    assert!(!dialog_shown(cx));
+}
+
+#[gpui_kit::test]
+fn enter_on_a_focused_cancel_starts_nothing(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    harbor(folder.path(), &cockpit, cx);
+
+    open_dialog(&cockpit, cx);
+    press("shift-tab", cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::NEW_SESSION_CANCEL).focused(), Some(true));
+    });
+    press("enter", cx);
+
+    assert!(!dialog_shown(cx));
+    assert_eq!(sessions(&cockpit, cx), 0);
+}
+
+#[gpui_kit::test]
+fn enter_without_a_project_keeps_the_dialog_and_escape_closes_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+
+    open_dialog(&cockpit, cx);
+    while cx.update(|window, _| window.find(ids::NEW_SESSION_CANCEL).focused() == Some(false)) {
+        press("tab", cx);
+    }
+    press("shift-tab", cx);
+    press("enter", cx);
+    assert!(dialog_shown(cx), "nothing can start without a project");
+    press("escape", cx);
+
+    assert!(!dialog_shown(cx));
+    assert_eq!(sessions(&cockpit, cx), 0);
+}
+
+#[gpui_kit::test]
+fn a_model_is_picked_with_the_keys_without_leaving_the_dialog(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    harbor(folder.path(), &cockpit, cx);
+
+    open_dialog(&cockpit, cx);
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_MODEL, cx));
+    frame(cx);
+    press("down", cx);
+    press("enter", cx);
+    assert!(dialog_shown(cx), "Enter in a list only picks");
+    assert_eq!(sessions(&cockpit, cx), 0);
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_ORCHESTRATOR, cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_START, cx));
+    frame(cx);
+
+    cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.selected_session().expect("the new session is open");
+        assert_eq!(session.agent, AgentKind::Claude);
+        assert_ne!(session.model.as_deref(), Some("Opus"));
+        assert!(session.model.is_some());
+        assert!(!session.orchestrates);
+    });
 }

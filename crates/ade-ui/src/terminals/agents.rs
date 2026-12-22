@@ -1,0 +1,183 @@
+use ade_core::{AgentKind, SessionId, TaskSession};
+use ade_terminal::Command;
+use gpui_kit::{App, Context, Entity, Window};
+
+use super::preset::{Offer, Preset, ToolServer, agent_command, resume_command};
+use super::version::{CliVersion, pinned_models};
+use super::{Launch, TabId, Terminals};
+use crate::prefs;
+use crate::terminal::TerminalView;
+
+type Variable = (&'static str, &'static str);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Origin {
+    Agent {
+        kind: AgentKind,
+        resumed: Option<String>,
+    },
+    Preset(Preset),
+    Line(&'static str),
+}
+
+impl Origin {
+    pub(super) fn tab_name(&self) -> &'static str {
+        match self {
+            Origin::Agent { kind, .. } => Preset::ALL
+                .into_iter()
+                .find(|preset| preset.agent() == *kind)
+                .map_or("Agent", Preset::tab_name),
+            Origin::Preset(preset) => preset.tab_name(),
+            Origin::Line(name) => name,
+        }
+    }
+
+    pub(super) fn is_agent(&self) -> bool {
+        matches!(self, Origin::Agent { .. })
+    }
+
+    pub(super) fn comes_forward(&self) -> bool {
+        !matches!(self, Origin::Line(_))
+    }
+
+    fn runs_claude(&self) -> bool {
+        match self {
+            Origin::Agent { kind, .. } => *kind == AgentKind::Claude,
+            Origin::Preset(preset) => preset.agent() == AgentKind::Claude,
+            Origin::Line(_) => false,
+        }
+    }
+}
+
+impl Terminals {
+    pub fn offer_tools(&mut self, tools: ToolServer) {
+        self.tools = Some(tools);
+    }
+
+    pub fn use_claude_version(&mut self, version: Option<CliVersion>) {
+        self.claude = version;
+    }
+
+    pub fn claude_version(&self) -> Option<CliVersion> {
+        self.claude
+    }
+
+    fn offer(&self, cx: &App) -> Option<Offer<'_>> {
+        self.tools.as_ref().map(|server| Offer {
+            server,
+            unasked: prefs::current(cx).allow_device_tools,
+        })
+    }
+
+    pub(super) fn pins(&self, origin: &Origin) -> impl Iterator<Item = &'static Variable> {
+        let pinned = if origin.runs_claude() {
+            pinned_models(self.claude)
+        } else {
+            &[]
+        };
+        pinned
+            .iter()
+            .filter(|(name, _)| std::env::var_os(name).is_none())
+    }
+
+    pub fn open_agent(
+        &mut self,
+        session: &TaskSession,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> TabId {
+        let launch = Launch {
+            origin: Origin::Agent {
+                kind: session.agent,
+                resumed: None,
+            },
+            command: agent_command(&self.shell, session, self.offer(cx)),
+            directory: session.project_root.clone(),
+        };
+        self.open(session.id, launch, window, cx)
+    }
+
+    pub fn resume_agent(
+        &mut self,
+        session: &TaskSession,
+        conversation: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<TabId> {
+        let launch = Launch {
+            origin: Origin::Agent {
+                kind: AgentKind::Claude,
+                resumed: Some(conversation.to_owned()),
+            },
+            command: resume_command(&self.shell, session, conversation, self.offer(cx))?,
+            directory: session.project_root.clone(),
+        };
+        let Some(tab) = self.agent(session.id).map(|tab| tab.id) else {
+            return Some(self.open(session.id, launch, window, cx));
+        };
+        self.relaunch(session.id, tab, launch);
+        self.select(session.id, tab, cx);
+        self.restart(session.id, tab, window, cx);
+        Some(tab)
+    }
+
+    pub fn running_agent(&self, session: SessionId, cx: &App) -> Option<Entity<TerminalView>> {
+        let tab = self.agent(session)?;
+        tab.view.read(cx).is_running().then(|| tab.view.clone())
+    }
+
+    pub fn open_preset(
+        &mut self,
+        session: &TaskSession,
+        preset: Preset,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> TabId {
+        let launch = Launch {
+            origin: Origin::Preset(preset),
+            command: preset.command(&self.shell, session),
+            directory: session.project_root.clone(),
+        };
+        self.open(session.id, launch, window, cx)
+    }
+
+    pub fn start_again(
+        &mut self,
+        session: &TaskSession,
+        tab: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(known) = self.tab(session.id, tab).map(|tab| tab.launch.clone()) else {
+            return;
+        };
+        if let Some(command) = self.command_now(&known.origin, session, cx) {
+            self.relaunch(session.id, tab, Launch { command, ..known });
+        }
+        self.restart(session.id, tab, window, cx);
+    }
+
+    fn command_now(&self, origin: &Origin, session: &TaskSession, cx: &App) -> Option<Command> {
+        match origin {
+            Origin::Agent { resumed: None, .. } => {
+                Some(agent_command(&self.shell, session, self.offer(cx)))
+            }
+            Origin::Agent {
+                resumed: Some(conversation),
+                ..
+            } => resume_command(&self.shell, session, conversation, self.offer(cx)),
+            Origin::Preset(preset) => Some(preset.command(&self.shell, session)),
+            Origin::Line(_) => None,
+        }
+    }
+
+    pub(super) fn relaunch(&mut self, session: SessionId, tab: TabId, launch: Launch) {
+        if let Some(known) = self
+            .docks
+            .get_mut(&session)
+            .and_then(|dock| dock.tabs.iter_mut().find(|known| known.id == tab))
+        {
+            known.launch = launch;
+        }
+    }
+}

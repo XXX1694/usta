@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentKind, BusEvent, PermissionMode, SessionId, TaskSession, UserReply, time};
+use ade_core::{
+    AgentKind, BusEvent, Effort, PermissionMode, SessionId, TaskSession, UserReply, time,
+};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
 
@@ -201,6 +203,20 @@ impl Cockpit {
         if self.terminals.read(cx).tabs(id).is_empty() {
             return;
         }
+        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+    }
+
+    pub fn keep_effort(&mut self, id: SessionId, effort: Effort, cx: &mut Context<Self>) {
+        let Some(current) = self
+            .state
+            .session(id)
+            .filter(|session| session.effort != Some(effort))
+        else {
+            return;
+        };
+        let mut session = TaskSession::clone(current);
+        session.effort = Some(effort);
+        session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }
 

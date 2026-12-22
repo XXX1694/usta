@@ -250,3 +250,28 @@ fn a_shell_whose_startup_leaves_a_helper_running_still_answers() {
     assert_eq!(found, [true, false]);
     assert!(started.elapsed() < Duration::from_secs(5));
 }
+
+#[test]
+fn a_program_is_asked_for_its_version_through_the_login_shell() {
+    let folder = tempfile::tempdir().unwrap();
+    let program = stand_in_shell(
+        folder.path(),
+        "[ \"$1\" = --version ] && echo '2.1.353 (Claude Code)'",
+    );
+
+    let told = ade_terminal::version("/bin/sh", &program).unwrap();
+    assert_eq!(told.as_deref(), Some("2.1.353 (Claude Code)"));
+
+    let missing = folder.path().join("nowhere").to_string_lossy().into_owned();
+    assert_eq!(ade_terminal::version("/bin/sh", &missing).unwrap(), None);
+}
+
+#[test]
+fn a_program_that_never_tells_its_version_is_given_up_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let shell = stand_in_shell(folder.path(), "sleep 30");
+    let started = Instant::now();
+    let answer = ade_terminal::version_within(&shell, "claude", Duration::from_millis(300));
+    assert_eq!(answer.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < Duration::from_secs(5));
+}

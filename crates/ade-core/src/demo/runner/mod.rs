@@ -81,6 +81,7 @@ impl Runner {
             .with_agent_status(AgentStatus::Working)
             .with_tasks(job.tasks.iter().copied().map(SessionTask::new).collect());
         session.slot = self.track.slot;
+        session.effort = self.track.effort;
         session.context = Some(ContextUsage {
             used_tokens: BASE_CONTEXT,
             window_tokens: CONTEXT_WINDOW,

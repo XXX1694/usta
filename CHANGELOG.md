@@ -8,6 +8,7 @@
 - The license: MIT or Apache-2.0, at your option.
 - The design system: `docs/DESIGN.md` (colour roles, type, spacing, radius, depth, motion, icons, components and words) and `ade-ui --gallery`, a window that shows every token and component and touches no data.
 - A project shows the colour logo of its stack (Flutter, Swift, Next.js, Go and 26 more) in the sidebar, on Home and in the project header, and its silhouette in the command palette.
+- A new Claude Code session starts on the latest Opus with High effort and works as an orchestrator: it plans, delegates and checks, and its subagents write the code. Model, Effort and Orchestrator are in the New session dialog, their defaults in Settings → Claude Code. Usta refuses code edits that come from the orchestrator itself; Markdown files stay open to it. Sessions from before keep working as they did.
 
 ### Changed
 
@@ -20,6 +21,12 @@
 - The Changes panel no longer repeats the session's status; the session header already shows it.
 - On a session, notifications appear under the header instead of over its buttons.
 - The user's message and code blocks have a hairline border; the sidebar search lines up with the nav; dots in the sidebar say what they mean in a tooltip.
+
+### Fixed
+
+- Enter in the New session dialog starts the session; it used to close the dialog and start nothing.
+- The New session dialog stays open while a worktree is being prepared.
+- The effort chip keeps its level after a restart.
 
 ## 0.1.0-beta, 2026-12-20
 

@@ -6,9 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, BusEvent, PermissionMode, Project, SessionId, TaskSession, TraceKind, TracePayload,
+    BusEvent, Effort, PermissionMode, Project, SessionId, TaskSession, TraceKind, TracePayload,
 };
-use ade_ui::cockpit::Cockpit;
+use ade_ui::cockpit::{Choices, Cockpit};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -30,8 +30,7 @@ fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -
             let project = cockpit.register_project(Project::new("harbor_app", folder), cx);
             cockpit.start_session(
                 project,
-                AgentKind::Claude,
-                PermissionMode::Default,
+                Choices::default().with_mode(PermissionMode::Default),
                 window,
                 cx,
             )
@@ -211,9 +210,10 @@ fn the_effort_slider_moves_with_the_arrows_and_enter_applies_it(cx: &mut TestApp
     later(cx);
     frame(cx);
     wait_until(cx, "the effort to reach the agent", |cx| {
-        agent_screen(&shell, id, cx).contains("/effort high")
+        agent_screen(&shell, id, cx).contains("/effort xhigh")
     });
     cx.update(|window, _| assert!(window.try_find(ids::EFFORT_PANEL).is_none()));
+    assert_eq!(known(&cockpit, id, cx).effort, Some(Effort::Xhigh));
 }
 
 #[gpui_kit::test]
@@ -227,6 +227,11 @@ fn an_unknown_effort_opens_without_a_level_and_enter_sends_nothing(cx: &mut Test
         agent_screen(&shell, id, cx).contains("ready")
     });
     agent_says(&shell, cx, id, PermissionMode::Default);
+    let mut unknown = known(&cockpit, id, cx);
+    unknown.effort = None;
+    unknown.touch();
+    unknown.updated_at += chrono::Duration::milliseconds(5);
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(unknown))]);
     cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
     frame(cx);
     cx.update(|window, cx| {

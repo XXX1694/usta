@@ -1,12 +1,16 @@
+mod denial;
 mod describe;
+mod effort;
 mod engine;
 mod error;
 mod event;
 mod forwarder;
 mod install;
+mod orchestrator_guard;
 mod paste;
 mod patch;
 mod server;
+mod shell_steps;
 mod status;
 mod tools;
 mod transcript;

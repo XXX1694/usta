@@ -4,8 +4,10 @@ use gpui_kit::{ElementId, SharedString};
 use crate::cockpit::{GroupKey, HomeKey};
 
 mod changes;
+mod forms;
 
 pub use changes::*;
+pub use forms::*;
 
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
@@ -60,19 +62,7 @@ pub const TERMINAL_ENDED: &str = "terminal-ended";
 pub const SIDEBAR_ADD_PROJECT: &str = "sidebar-add-project";
 pub const SIDEBAR_SETTINGS: &str = "sidebar-settings";
 pub const PALETTE: &str = "palette";
-pub const SETTINGS: &str = "settings";
-pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const GALLERY_SCROLL: &str = "gallery-scroll";
-pub const SETTINGS_PROBLEM: &str = "settings-problem";
-pub const SETTINGS_MODE: &str = "settings-mode";
-pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
-pub const SETTINGS_OPTION_META: &str = "settings-option-meta";
-pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
-pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";
-pub const SETTINGS_SYSTEM_NOTES: &str = "settings-system-notes";
-pub const SETTINGS_FONT_SIZE: &str = "settings-font-size";
-pub const SETTINGS_FONT_SMALLER: &str = "settings-font-smaller";
-pub const SETTINGS_FONT_LARGER: &str = "settings-font-larger";
 pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
@@ -85,17 +75,6 @@ pub const SESSION_RESUME: &str = "session-resume";
 pub const SESSION_SILENT: &str = "session-silent";
 pub const SESSION_SILENT_TERMINAL: &str = "session-silent-terminal";
 pub const SESSION_INSTALL_HOOKS: &str = "session-install-hooks";
-pub const NEW_SESSION_FORM: &str = "new-session-form";
-pub const NEW_SESSION_PROJECT: &str = "new-session-project";
-pub const NEW_SESSION_AGENT: &str = "new-session-agent";
-pub const NEW_SESSION_MODE: &str = "new-session-mode";
-pub const NEW_SESSION_START: &str = "new-session-start";
-pub const NEW_SESSION_PLACE: &str = "new-session-place";
-pub const NEW_SESSION_PLACE_TABS: &str = "new-session-place-tabs";
-pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
-pub const NEW_SESSION_SETUP: &str = "new-session-setup";
-pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
-pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
 
 pub fn queued(session: SessionId, at: usize) -> ElementId {
     ElementId::Name(SharedString::from(format!("queued-{session}-{at}")))

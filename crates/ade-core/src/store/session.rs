@@ -8,13 +8,14 @@ use super::codec::{
 };
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
+use crate::model::Effort;
 use crate::session::{DiffStat, TaskSession};
 use crate::telemetry::{ContextUsage, PlanUsage};
 
 const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, agent_status, \
      gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at, \
      project_id, agent, model, activity, attention, tasks, context_used, context_window, \
-     plan_five_hour, plan_weekly, agent_session, transcript";
+     plan_five_hour, plan_weekly, agent_session, transcript, effort, orchestrates";
 
 struct SessionRow {
     id: String,
@@ -40,6 +41,8 @@ struct SessionRow {
     plan: Option<(u8, u8)>,
     agent_session: Option<String>,
     transcript: Option<String>,
+    effort: Option<String>,
+    orchestrates: bool,
 }
 
 impl SessionRow {
@@ -76,6 +79,8 @@ impl SessionRow {
             plan: plan_five_hour.zip(plan_weekly),
             agent_session: row.get(25)?,
             transcript: row.get(26)?,
+            effort: row.get(27)?,
+            orchestrates: row.get(28)?,
         })
     }
 
@@ -98,6 +103,8 @@ impl SessionRow {
         session.branch = self.branch;
         session.slot = self.slot;
         session.model = self.model;
+        session.effort = self.effort.as_deref().and_then(Effort::from_level);
+        session.orchestrates = self.orchestrates;
         session.activity = self.activity;
         session.attention = self.attention;
         session.context = self.context.map(|(used, window)| ContextUsage {
@@ -119,7 +126,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
         &format!(
             "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
              ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, \
-             ?26, ?27) \
+             ?26, ?27, ?28, ?29) \
              ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
              project_root = excluded.project_root, branch = excluded.branch, \
              slot = excluded.slot, stage = excluded.stage, \
@@ -131,7 +138,8 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
              attention = excluded.attention, tasks = excluded.tasks, \
              context_used = excluded.context_used, context_window = excluded.context_window, \
              plan_five_hour = excluded.plan_five_hour, plan_weekly = excluded.plan_weekly, \
-             agent_session = excluded.agent_session, transcript = excluded.transcript"
+             agent_session = excluded.agent_session, transcript = excluded.transcript, \
+             effort = excluded.effort, orchestrates = excluded.orchestrates"
         ),
         params![
             session.id.to_string(),
@@ -164,6 +172,8 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
                 .transcript
                 .as_ref()
                 .map(|path| path.to_string_lossy().into_owned()),
+            session.effort.map(Effort::level),
+            session.orchestrates,
         ],
     )?;
     Ok(())

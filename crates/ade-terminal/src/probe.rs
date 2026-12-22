@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 
 use crate::command::quote;
 
-const MARKER: &str = "usta-has:";
+const FOUND: &str = "usta-has:";
+const VERSION: &str = "usta-version:";
 const FINISHED: &str = "usta-probe-finished";
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -19,18 +20,50 @@ pub fn installed_within(
     programs: &[&str],
     patience: Duration,
 ) -> io::Result<Vec<bool>> {
-    let mut checks = programs
+    let checks = programs
         .iter()
         .map(|program| {
             format!(
-                "command -v {} >/dev/null 2>&1 && echo {MARKER}{program}",
+                "command -v {} >/dev/null 2>&1 && echo {FOUND}{program}",
                 quote(program)
             )
         })
         .collect::<Vec<_>>();
-    checks.push(format!("echo {FINISHED}"));
+    let said = ask(shell, &checks.join("; "), patience)?;
+    Ok(programs
+        .iter()
+        .map(|program| {
+            said.iter()
+                .any(|line| line.strip_prefix(FOUND) == Some(*program))
+        })
+        .collect())
+}
+
+pub fn version(shell: &str, program: &str) -> io::Result<Option<String>> {
+    version_within(shell, program, PATIENCE)
+}
+
+pub fn version_within(
+    shell: &str,
+    program: &str,
+    patience: Duration,
+) -> io::Result<Option<String>> {
+    let question = format!(
+        "command {} --version 2>/dev/null | sed 's/^/{VERSION}/'",
+        quote(program)
+    );
+    let said = ask(shell, &question, patience)?;
+    Ok(said
+        .iter()
+        .find_map(|line| line.strip_prefix(VERSION))
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+        .map(str::to_owned))
+}
+
+fn ask(shell: &str, question: &str, patience: Duration) -> io::Result<Vec<String>> {
     let mut child = Command::new(shell)
-        .args(["-l", "-i", "-c", &checks.join("; ")])
+        .args(["-l", "-i", "-c", &format!("{question}; echo {FINISHED}")])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -48,7 +81,7 @@ pub fn installed_within(
     });
 
     let deadline = Instant::now() + patience;
-    let mut found = vec![false; programs.len()];
+    let mut said = Vec::new();
     let mut finished = false;
     while !finished {
         let left = deadline.saturating_duration_since(Instant::now());
@@ -57,16 +90,12 @@ pub fn installed_within(
         };
         let line = line.trim();
         finished = line == FINISHED;
-        if let Some(name) = line.strip_prefix(MARKER) {
-            for (known, program) in found.iter_mut().zip(programs) {
-                *known |= name == *program;
-            }
-        }
+        said.push(line.to_owned());
     }
     let _ = child.kill();
     let _ = child.wait();
     if finished {
-        Ok(found)
+        Ok(said)
     } else {
         Err(io::Error::new(
             io::ErrorKind::TimedOut,

@@ -6,11 +6,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, BusEvent, GateStatus, PermissionMode, Project, ProjectId, SessionId, Surface,
-    TaskSession, TraceKind, TracePayload,
+    AgentKind, BusEvent, GateStatus, Project, ProjectId, SessionId, Surface, TaskSession,
+    TraceKind, TracePayload,
 };
 use ade_project::{Config, Run};
-use ade_ui::cockpit::{CenterView, Cockpit, PanelTab, RunState};
+use ade_ui::cockpit::{CenterView, Choices, Cockpit, PanelTab, RunState};
 use ade_ui::terminals::{RUN_TAB, SETUP_TAB};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
@@ -53,13 +53,7 @@ fn shipped(shell: &Entity<Shell>, surface: Surface, run: Run, cx: &mut VisualTes
             let project =
                 cockpit.register_project(Project::new("harbor", root).with_surfaces([surface]), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             (project, session)
         })

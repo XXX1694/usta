@@ -1,3 +1,4 @@
+use crate::model::Effort;
 use crate::project::Surface;
 use crate::session::{AgentKind, AgentStatus};
 
@@ -17,6 +18,7 @@ pub(super) struct PastSession {
     pub prompt: &'static str,
     pub branch: &'static str,
     pub model: &'static str,
+    pub effort: Effort,
     pub ended: AgentStatus,
     pub minutes_ago: i64,
     pub diff: (u32, u32, u32),
@@ -25,6 +27,7 @@ pub(super) struct PastSession {
 pub(super) struct Track {
     pub agent: AgentKind,
     pub model: &'static str,
+    pub effort: Option<Effort>,
     pub slot: Option<u8>,
     pub start_after_millis: u64,
     pub pace_percent: u32,

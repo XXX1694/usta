@@ -148,7 +148,7 @@ fn projects_and_their_order_survive_a_restart() {
         let store = Store::open(&path).unwrap();
         store.upsert_project(&harbor).unwrap();
         store.upsert_project(&atlas).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 5);
+        assert_eq!(store.schema_version().unwrap(), 6);
     }
 
     let reopened = Store::open(&path).unwrap();

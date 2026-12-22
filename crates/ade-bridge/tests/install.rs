@@ -68,6 +68,15 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
         guard["hooks"][0]["command"],
         forwarder.command("ask", "PreToolUse")
     );
+    assert_eq!(guard["hooks"][0]["timeout"], 10);
+    let edits = &written["hooks"]["PreToolUse"][3];
+    assert_eq!(edits["matcher"], "Edit|Write|MultiEdit|NotebookEdit");
+    assert_eq!(edits["hooks"][0]["timeout"], 10);
+    assert_eq!(edits["hooks"][0]["async"], Value::Null);
+    assert_eq!(
+        edits["hooks"][0]["command"],
+        forwarder.command("ask", "PreToolUse")
+    );
     assert_eq!(
         written["hooks"]["SessionStart"][0]["hooks"][0]["async"],
         true
@@ -115,7 +124,7 @@ fn settings_the_user_already_has_are_kept_in_place_and_come_back_on_removal() {
     assert_eq!(commands(&merged, "Stop")[0], "say done");
     assert_eq!(commands(&merged, "Stop").len(), 2);
     assert_eq!(commands(&merged, "PreToolUse")[0], "./guard.sh");
-    assert_eq!(commands(&merged, "PreToolUse").len(), 4);
+    assert_eq!(commands(&merged, "PreToolUse").len(), 5);
     assert_eq!(installer.health(project.path()), Health::Installed);
 
     installer.remove(project.path()).unwrap();
@@ -198,6 +207,27 @@ fn hooks_written_by_an_older_usta_are_reported_and_replaced() {
     assert_eq!(stops.len(), 1);
     assert!(!stops[0].contains("/old/place"));
     assert_eq!(installer.health(project.path()), Health::Installed);
+}
+
+#[test]
+fn hooks_from_before_the_edit_guard_are_outdated_and_gain_it() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let path = Installer::settings_path(project.path());
+    let installer = installer(home.path());
+    installer.install(project.path()).unwrap();
+    let current = settings(project.path());
+    let mut before = current.clone();
+    let groups = before["hooks"]["PreToolUse"].as_array_mut().unwrap();
+    groups.retain(|group| group["matcher"] != "Edit|Write|MultiEdit|NotebookEdit");
+    assert_eq!(groups.len(), 3);
+    fs::write(&path, before.to_string()).unwrap();
+
+    assert_eq!(installer.health(project.path()), Health::Outdated);
+    installer.install(project.path()).unwrap();
+
+    assert_eq!(installer.health(project.path()), Health::Installed);
+    assert_eq!(settings(project.path()), current);
 }
 
 #[test]

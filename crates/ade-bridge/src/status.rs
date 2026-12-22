@@ -1,4 +1,4 @@
-use ade_core::{ContextUsage, PlanUsage};
+use ade_core::{ContextUsage, Effort, PlanUsage};
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -13,6 +13,8 @@ pub struct StatusLine {
     pub context_window: Option<Window>,
     #[serde(default)]
     pub rate_limits: Option<RateLimits>,
+    #[serde(default, deserialize_with = "crate::effort::reported")]
+    pub effort: Option<Effort>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]

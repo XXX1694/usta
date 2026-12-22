@@ -4,10 +4,8 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, PermissionMode, Project, SessionId, TaskSession,
-};
-use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
+use ade_core::{AgentKind, AgentStatus, BusEvent, BusRecv, Project, SessionId, TaskSession};
+use ade_ui::cockpit::{CenterView, Choices, Cockpit, PanelTab};
 use ade_ui::ids;
 use ade_ui::terminals::Preset;
 use gpui_kit::test::TestWindowExt;
@@ -23,13 +21,7 @@ fn start_shell(
     let session = cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor_app", folder), cx);
-            cockpit.start_session(
-                project,
-                AgentKind::Shell,
-                PermissionMode::Default,
-                window,
-                cx,
-            )
+            cockpit.start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
         })
     });
     session.expect("the project exists, so the session starts")
@@ -43,6 +35,16 @@ fn screen(cockpit: &Entity<Cockpit>, session: SessionId, cx: &mut VisualTestCont
             .active(session)
             .and_then(|tab| tab.view.read(cx).screen_text())
             .unwrap_or_default()
+    })
+}
+
+fn known(
+    cockpit: &Entity<Cockpit>,
+    session: SessionId,
+    cx: &mut VisualTestContext,
+) -> Arc<TaskSession> {
+    cockpit.read_with(cx, |cockpit, _| {
+        Arc::clone(cockpit.state().session(session).unwrap())
     })
 }
 
@@ -138,10 +140,11 @@ fn a_session_keeps_extra_tabs_and_drops_them_with_its_project(cx: &mut TestAppCo
     let session = start_shell(&cockpit, folder.path(), cx);
     let terminals = cockpit.read_with(cx, |cockpit, _| cockpit.terminals().clone());
 
+    let known = known(&cockpit, session, cx);
     let (second, third) = cx.update(|window, cx| {
         terminals.update(cx, |terminals, cx| {
-            let second = terminals.open_preset(session, folder.path(), Preset::Shell, window, cx);
-            let third = terminals.open_preset(session, folder.path(), Preset::Shell, window, cx);
+            let second = terminals.open_preset(&known, Preset::Shell, window, cx);
+            let third = terminals.open_preset(&known, Preset::Shell, window, cx);
             (second, third)
         })
     });
@@ -251,9 +254,10 @@ fn an_ended_session_stays_while_one_of_its_terminals_is_running(cx: &mut TestApp
     wait_until(cx, "the session to end", |cx| {
         status(&cockpit, first, cx).0 == AgentStatus::Done
     });
+    let ended = known(&cockpit, first, cx);
     let extra = cx.update(|window, cx| {
         terminals.update(cx, |terminals, cx| {
-            terminals.open_preset(first, folder.path(), Preset::Shell, window, cx)
+            terminals.open_preset(&ended, Preset::Shell, window, cx)
         })
     });
     wait_until(cx, "the extra shell to start", |cx| {

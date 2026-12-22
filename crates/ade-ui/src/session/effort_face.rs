@@ -1,8 +1,9 @@
+use ade_core::Effort;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
 
-use super::slash::{Effort, Scale};
+use super::slash::{Scale, effort_hint};
 use crate::tokens::{DIM_ALPHA, TRACK_MIX, Type, mix, size, space, width};
 use crate::widgets::dot;
 
@@ -42,7 +43,7 @@ pub fn face(
     let title = shown.map_or(UNKNOWN, Effort::label);
     let hint = match shown {
         _ if unsent => UNSENT,
-        Some(shown) => shown.hint(),
+        Some(shown) => effort_hint(shown),
         None => UNKNOWN_HINT,
     };
     v_flex()

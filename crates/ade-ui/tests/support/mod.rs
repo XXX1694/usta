@@ -172,6 +172,10 @@ impl FakeAgent {
     pub fn session(&self) -> String {
         self.note(".session").trim().to_owned()
     }
+
+    pub fn models(&self) -> String {
+        self.note(".models").trim().to_owned()
+    }
 }
 
 pub fn use_fake_agent(
@@ -187,6 +191,7 @@ pub fn use_fake_agent(
         "#!/bin/sh\n",
         "printf '%s\\n' \"$*\" > \"$0.args\"\n",
         "printf '%s\\n' \"$USTA_SESSION\" > \"$0.session\"\n",
+        "printf '%s %s\\n' \"$ANTHROPIC_DEFAULT_OPUS_MODEL\" \"$ANTHROPIC_DEFAULT_SONNET_MODEL\" > \"$0.models\"\n",
         "stty raw -echo\n",
         "printf 'ready\\n'\n",
         "exec cat -v\n",

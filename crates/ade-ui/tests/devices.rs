@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentKind, BusEvent, EventBus, PermissionMode, Project, Stage, Surface, TraceEvent, TraceKind,
+    BusEvent, EventBus, PermissionMode, Project, Stage, Surface, TraceEvent, TraceKind,
     TracePayload,
 };
 use ade_mcp::{Listed, Toolbox};
-use ade_ui::cockpit::PanelTab;
+use ade_ui::cockpit::{Choices, PanelTab};
 use ade_ui::ids;
 use ade_ui::terminals::ToolServer;
 use gpui_kit::test::TestWindowExt;
@@ -261,8 +261,7 @@ fn the_agent_is_given_the_tools_and_its_device_stops_when_it_leaves(cx: &mut Tes
             let project = cockpit.register_project(Project::new("harbor_app", folder.path()), cx);
             cockpit.start_session(
                 project,
-                AgentKind::Claude,
-                PermissionMode::Default,
+                Choices::default().with_mode(PermissionMode::Default),
                 window,
                 cx,
             )

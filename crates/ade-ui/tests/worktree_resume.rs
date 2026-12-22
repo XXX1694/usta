@@ -4,9 +4,9 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use ade_core::{AgentKind, AgentStatus, PermissionMode, SessionId};
+use ade_core::{AgentStatus, PermissionMode, SessionId};
 use ade_ui::Shell;
-use ade_ui::cockpit::{SlotStart, Standing};
+use ade_ui::cockpit::{Choices, SlotStart, Standing};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -58,8 +58,7 @@ fn an_ended_session_resumes_in_its_worktree_until_another_session_takes_it(
             desk.cockpit.update(cx, |cockpit, cx| {
                 let wanted = SlotStart {
                     project: desk.project,
-                    agent: AgentKind::Claude,
-                    mode: PermissionMode::Default,
+                    choices: Choices::default().with_mode(PermissionMode::Default),
                     branch: branch.to_owned(),
                     setup: false,
                 };
@@ -203,8 +202,7 @@ fn removing_unused_worktrees_while_a_session_resumes_leaves_its_worktree_alone(
         desk.cockpit.update(cx, |cockpit, cx| {
             let wanted = SlotStart {
                 project: desk.project,
-                agent: AgentKind::Claude,
-                mode: PermissionMode::Default,
+                choices: Choices::default().with_mode(PermissionMode::Default),
                 branch: "usta/again".to_owned(),
                 setup: false,
             };

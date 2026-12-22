@@ -1,5 +1,6 @@
 use super::harbor_fixes::{CURRENCY_PICKER, TRIP_TOTALS};
 use super::script::{Job, ProjectSpec, Step, Track};
+use crate::model::Effort;
 use crate::project::Surface;
 use crate::session::AgentKind;
 
@@ -12,6 +13,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
         Track {
             agent: AgentKind::Claude,
             model: "Opus 5.5",
+            effort: Some(Effort::High),
             slot: Some(1),
             start_after_millis: 0,
             pace_percent: 100,
@@ -21,6 +23,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
         Track {
             agent: AgentKind::Claude,
             model: "Sonnet 5.5",
+            effort: Some(Effort::High),
             slot: Some(2),
             start_after_millis: 4_200,
             pace_percent: 135,

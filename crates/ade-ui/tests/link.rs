@@ -7,10 +7,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentKind, BusEvent, PermissionDecision, PermissionMode, Project, SessionId, TaskSession,
-    TraceKind, TracePayload,
+    BusEvent, PermissionDecision, PermissionMode, Project, SessionId, TaskSession, TraceKind,
+    TracePayload,
 };
-use ade_ui::cockpit::{Cockpit, Link, SendBlock};
+use ade_ui::cockpit::{Choices, Cockpit, Link, SendBlock};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -27,8 +27,7 @@ fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -
             let project = cockpit.register_project(Project::new("harbor_app", folder), cx);
             cockpit.start_session(
                 project,
-                AgentKind::Claude,
-                PermissionMode::Default,
+                Choices::default().with_mode(PermissionMode::Default),
                 window,
                 cx,
             )

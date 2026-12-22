@@ -6,12 +6,12 @@ mod questions;
 mod tools;
 mod transcript;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, PermissionMode, SessionId, Stage,
-    TaskSession, TraceEvent, TraceKind,
+    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, ModelChoice, PermissionMode,
+    SessionId, Stage, TaskSession, TraceEvent, TraceKind,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -32,6 +32,7 @@ const HEARD_EVERY_MS: i64 = 30_000;
 pub(crate) struct Live {
     session: TaskSession,
     tools: HashMap<String, TraceEvent>,
+    refused: HashSet<String>,
     message: Option<Streaming>,
     asks: Vec<Ask>,
     touched: Vec<String>,
@@ -52,6 +53,7 @@ impl Live {
         Self {
             session,
             tools: HashMap::new(),
+            refused: HashSet::new(),
             message: None,
             asks: Vec::new(),
             touched: Vec::new(),
@@ -113,9 +115,10 @@ impl Live {
         if let Some(transcript) = &common.transcript_path {
             self.session.transcript = Some(transcript.clone());
         }
-        if self.session.model.is_none() {
-            self.session.model.clone_from(&common.model);
+        if let Some(model) = common.model.as_deref().filter(|model| self.is_news(model)) {
+            self.session.model = Some(model.to_owned());
         }
+        self.session.effort = common.effort.or(self.session.effort);
         if let Some(size) = common
             .context_window
             .and_then(|window| window.context_window_size)
@@ -146,6 +149,13 @@ impl Live {
             mode.label(),
             asked.label()
         ))
+    }
+
+    fn is_news(&self, model: &str) -> bool {
+        self.session.model.as_deref().is_none_or(|known| {
+            ModelChoice::named(model)
+                .is_some_and(|choice| ModelChoice::named(known) != Some(choice))
+        })
     }
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {
@@ -183,6 +193,7 @@ impl Live {
         merged.context = ours.context.or(heard.context);
         merged.plan = ours.plan.or(heard.plan);
         merged.model = ours.model.clone().or_else(|| heard.model.clone());
+        merged.effort = heard.effort.or(ours.effort);
         merged.agent_session = ours
             .agent_session
             .clone()

@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use ade_core::{AgentKind, AgentStatus, PermissionMode, Project, ProjectId, SessionId};
+use ade_core::{AgentKind, AgentStatus, Project, ProjectId, SessionId};
 use ade_ui::Shell;
-use ade_ui::cockpit::{Cockpit, SlotStart};
+use ade_ui::cockpit::{Choices, Cockpit, SlotStart};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, VisualTestContext};
 use tempfile::TempDir;
@@ -27,8 +27,7 @@ impl Desk {
             self.cockpit.update(cx, |cockpit, cx| {
                 let wanted = SlotStart {
                     project: self.project,
-                    agent: AgentKind::Shell,
-                    mode: PermissionMode::Default,
+                    choices: Choices::default().of(AgentKind::Shell),
                     branch: branch.to_owned(),
                     setup: false,
                 };

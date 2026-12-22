@@ -2,19 +2,19 @@
 
 mod support;
 
-use ade_core::AgentKind;
+use ade_core::{AgentKind, Effort};
 use ade_project::{Config, Run};
 use ade_ui::cockpit::{PanelTab, Review};
-use ade_ui::ids;
 use ade_ui::new_session::{NewSessionForm, Place};
+use ade_ui::{ids, prefs};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ParentElement as _, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ParentElement as _, TestAppContext, VisualTestContext, point};
 
 use support::repo::{commit_all, write};
 use support::settings::click;
 use support::yard::{branch_of, desk};
-use support::{frame, open, wait_until};
+use support::{frame, open, use_fake_agent, wait_until};
 
 #[gpui_kit::test]
 fn a_session_works_in_its_own_worktree_and_the_merged_one_is_used_again(cx: &mut TestAppContext) {
@@ -135,7 +135,7 @@ fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
 
     cx.update(|window, cx| {
         form.update(cx, |form, cx| {
-            form.set_agent(AgentKind::Shell, cx);
+            form.choose(|choices| choices.agent = AgentKind::Shell, cx);
             form.set_place(Place::Worktree, cx);
             form.set_branch("not a branch", window, cx);
         });
@@ -208,5 +208,59 @@ fn removing_unused_worktrees_while_a_session_starts_leaves_its_worktree_alone(
             known.slots[0].slot.holder.as_deref(),
             Some(session.to_string().as_str())
         );
+    });
+}
+
+#[gpui_kit::test]
+fn enter_with_a_branch_starts_the_worktree_and_the_dialog_stays_until_it_is_ready(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    use_fake_agent(&shell, desk.home.path(), cx);
+    cx.update(|window, cx| {
+        prefs::change(cx, |prefs| prefs.orchestrator = false);
+        ade_ui::new_session::open(&desk.cockpit, Some(desk.project), window, cx);
+    });
+    wait_until(cx, "the choice of a worktree", |cx| {
+        cx.update(|window, _| window.try_find(ids::NEW_SESSION_PLACE).is_some())
+    });
+    cx.update(|window, cx| {
+        let tabs = window.find(ids::NEW_SESSION_PLACE).bounds();
+        let worktree = point(tabs.size.width * 0.75, tabs.size.height / 2.);
+        window.click_at(ids::NEW_SESSION_PLACE, worktree, cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        window.click(ids::NEW_SESSION_BRANCH, cx);
+        window.input("usta/typed", cx);
+        window.press("enter", cx);
+    });
+    let shown = |cx: &mut VisualTestContext| cx.update(|window, cx| window.has_active_dialog(cx));
+    let preparing = |cx: &mut VisualTestContext| {
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.preparing_slot())
+    };
+    assert!(preparing(cx), "Enter starts the worktree");
+    for key in ["escape", "enter"] {
+        cx.update(|window, cx| {
+            window.press(key, cx);
+            window.render_frame(cx);
+        });
+        assert!(preparing(cx));
+        assert!(shown(cx), "{key} leaves the dialog open");
+    }
+
+    let (session, slot) = desk.started(None, cx);
+    assert_eq!(branch_of(&slot), "usta/typed");
+    frame(cx);
+    assert!(!shown(cx));
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.state().sessions().len(), 1);
+        let session = cockpit.state().session(session).unwrap();
+        assert_eq!(session.agent, AgentKind::Claude);
+        assert_eq!(session.model.as_deref(), Some("Opus"));
+        assert_eq!(session.effort, Some(Effort::High));
+        assert!(!session.orchestrates);
     });
 }

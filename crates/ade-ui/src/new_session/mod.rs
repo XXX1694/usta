@@ -1,24 +1,16 @@
 mod fields;
-use crate::widgets::Idle as _;
+mod view;
 
-use ade_core::{AgentKind, PermissionMode, Project, ProjectId};
+use ade_core::{AgentKind, ProjectId};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, SharedString, Subscription, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
-use self::fields::field;
-use crate::cockpit::{Availability, Cockpit, SlotStart};
-use crate::ids;
+use crate::cockpit::{Availability, Choices, Cockpit, SlotStart};
 use crate::prefs;
-use crate::terminals::agent_program;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, space};
-use crate::widgets::mono;
+use crate::tokens::radius;
 
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
 
@@ -32,12 +24,13 @@ pub enum Place {
 pub struct NewSessionForm {
     cockpit: Entity<Cockpit>,
     project: Option<ProjectId>,
-    agent: AgentKind,
-    mode: PermissionMode,
+    choices: Choices,
     place: Place,
     branch: Entity<InputState>,
     setup: bool,
     waiting: bool,
+    start_focus: FocusHandle,
+    cancel_focus: FocusHandle,
     _subscriptions: [Subscription; 2],
 }
 
@@ -48,13 +41,24 @@ pub fn open(
     cx: &mut App,
 ) {
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
-    window.open_dialog(cx, move |dialog, _, _| {
+    let opened = form.clone();
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let (confirmed, dismissed) = (form.clone(), form.clone());
         dialog
             .title("New session")
             .w(layout::DIALOG_WIDTH)
             .rounded(radius::XL)
+            .close_button(!form.read(cx).waiting)
+            .on_ok(move |_, window, cx| {
+                confirmed.update(cx, |form, cx| form.confirm(window, cx));
+                false
+            })
+            .on_cancel(move |_, _, cx| !dismissed.read(cx).waiting)
             .child(form.clone())
     });
+    if opened.read(cx).can_start(cx) {
+        opened.read(cx).start_focus.clone().focus(window, cx);
+    }
 }
 
 impl NewSessionForm {
@@ -82,12 +86,13 @@ impl NewSessionForm {
         let form = Self {
             cockpit,
             project,
-            agent: AgentKind::Claude,
-            mode: prefs::current(cx).default_mode,
+            choices: prefs::current(cx).into(),
             place: Place::default(),
             branch,
             setup: false,
             waiting: false,
+            start_focus: cx.focus_handle(),
+            cancel_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
         form.learn_worktrees(cx);
@@ -98,12 +103,8 @@ impl NewSessionForm {
         self.project
     }
 
-    pub fn agent(&self) -> AgentKind {
-        self.agent
-    }
-
-    pub fn mode(&self) -> PermissionMode {
-        self.mode
+    pub fn choices(&self) -> Choices {
+        self.choices
     }
 
     pub fn place(&self, cx: &App) -> Place {
@@ -120,13 +121,8 @@ impl NewSessionForm {
         cx.notify();
     }
 
-    pub fn set_agent(&mut self, agent: AgentKind, cx: &mut Context<Self>) {
-        self.agent = agent;
-        cx.notify();
-    }
-
-    pub fn set_mode(&mut self, mode: PermissionMode, cx: &mut Context<Self>) {
-        self.mode = mode;
+    pub fn choose(&mut self, change: impl FnOnce(&mut Choices), cx: &mut Context<Self>) {
+        change(&mut self.choices);
         cx.notify();
     }
 
@@ -147,38 +143,59 @@ impl NewSessionForm {
         cx.notify();
     }
 
+    fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cancel_focus.is_focused(window) {
+            self.cancel(window, cx);
+        } else {
+            self.start(window, cx);
+        }
+    }
+
+    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.waiting {
+            window.close_dialog(cx);
+        }
+    }
+
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(project) = self.project else {
+        let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
             return;
         };
-        let agent = self.agent;
-        let mode = match agent {
-            AgentKind::Claude => self.mode,
-            AgentKind::Codex | AgentKind::Shell => PermissionMode::Default,
-        };
+        let choices = self.choices;
         if self.place(cx) == Place::Folder {
             window.close_dialog(cx);
             self.cockpit.update(cx, |cockpit, cx| {
-                cockpit.start_session(project, agent, mode, window, cx);
+                cockpit.start_session(project, choices, window, cx);
             });
             return;
         }
-        let branch = self.branch.read(cx).value().trim().to_owned();
-        if branch.is_empty() || self.waiting {
-            return;
-        }
-        let setup = self.setup && self.setup_command(cx).is_some();
         let wanted = SlotStart {
             project,
-            agent,
-            mode,
-            branch,
-            setup,
+            choices,
+            branch: self.branch_name(cx),
+            setup: self.setup && self.setup_command(cx).is_some(),
         };
         self.waiting = self
             .cockpit
             .update(cx, |cockpit, cx| cockpit.start_in_slot(wanted, window, cx));
         cx.notify();
+    }
+
+    fn can_start(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let known = self
+            .project
+            .is_some_and(|project| view.state().project(project).is_some());
+        let unnamed = self.place(cx) == Place::Worktree && self.branch_name(cx).is_empty();
+        known && !self.agent_missing(cx) && !unnamed && !self.waiting
+    }
+
+    fn agent_missing(&self, cx: &App) -> bool {
+        self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
+    }
+
+    fn branch_name(&self, cx: &App) -> String {
+        self.branch.read(cx).value().trim().to_owned()
     }
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -217,169 +234,5 @@ impl NewSessionForm {
             .read(cx)
             .project_setup_command(self.project?)
             .map(str::to_owned)
-    }
-
-    fn chosen(&self, cx: &App) -> Option<Project> {
-        let view = self.cockpit.read(cx);
-        self.project
-            .and_then(|id| view.state().project(id))
-            .map(|project| Project::clone(project))
-    }
-
-    fn place_field(&self, place: Place, cx: &Context<Self>) -> impl IntoElement {
-        div()
-            .id(ids::NEW_SESSION_PLACE)
-            .child(
-                TabBar::new(ids::NEW_SESSION_PLACE_TABS)
-                    .segmented()
-                    .selected_index(usize::from(place == Place::Worktree))
-                    .on_click(cx.listener(|form, index: &usize, _, cx| {
-                        let place = if *index == 1 {
-                            Place::Worktree
-                        } else {
-                            Place::Folder
-                        };
-                        form.set_place(place, cx);
-                    }))
-                    .child(Tab::new().label("Project folder"))
-                    .child(Tab::new().label("New worktree")),
-            )
-            .test_support()
-    }
-
-    fn note(&self, chosen: Option<&Project>, place: Place, cx: &App) -> Option<String> {
-        let view = self.cockpit.read(cx);
-        let missing = view.availability(self.agent) == Availability::Missing;
-        if let (true, Some(program)) = (missing, agent_program(self.agent)) {
-            return Some(format!("{program} was not found in your login shell."));
-        }
-        let project = chosen?;
-        Some(match place {
-            Place::Folder => format!("Runs in {}", project.root.display()),
-            Place::Worktree => {
-                let base = view
-                    .worktrees(project.id)
-                    .and_then(|known| known.base.clone())
-                    .unwrap_or_else(|| "the current branch".to_owned());
-                format!("Runs in its own copy of the repository, branched from {base}")
-            }
-        })
-    }
-}
-
-impl Render for NewSessionForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let chosen = self.chosen(cx);
-        let view = self.cockpit.read(cx);
-        let missing = view.availability(self.agent) == Availability::Missing;
-        let place = self.place(cx);
-        let in_worktree = place == Place::Worktree;
-        let problem = self
-            .project
-            .and_then(|project| view.slot_problem(project))
-            .filter(|_| in_worktree)
-            .map(str::to_owned);
-        let setup = self.setup_command(cx).filter(|_| in_worktree);
-        let unnamed = in_worktree && self.branch.read(cx).value().trim().is_empty();
-        let note = self.note(chosen.as_ref(), place, cx);
-        let ticked = self.setup;
-        v_flex()
-            .id(ids::NEW_SESSION_FORM)
-            .w_full()
-            .gap(space::S1)
-            .child(field(
-                "Project",
-                self.project_field(chosen.as_ref(), cx),
-                cx,
-            ))
-            .child(field("Agent", self.agent_field(cx), cx))
-            .when(self.agent == AgentKind::Claude, |form| {
-                form.child(field("Permissions", self.mode_field(cx), cx))
-            })
-            .when(self.offers_worktree(cx), |form| {
-                form.child(field("Runs in", self.place_field(place, cx), cx))
-            })
-            .when(in_worktree, |form| {
-                form.child(field(
-                    "Branch",
-                    div()
-                        .id(ids::NEW_SESSION_BRANCH)
-                        .flex_1()
-                        .font_family(theme.mono_font_family.clone())
-                        .child(Input::new(&self.branch))
-                        .test_support(),
-                    cx,
-                ))
-            })
-            .children(setup.map(|command| {
-                field(
-                    "Setup",
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(space::S2)
-                        .child(
-                            Checkbox::new(ids::NEW_SESSION_SETUP)
-                                .small()
-                                .label("Run first")
-                                .checked(ticked)
-                                .on_click(cx.listener(|form, checked: &bool, _, cx| {
-                                    form.set_setup(*checked, cx);
-                                })),
-                        )
-                        .child(
-                            mono(SharedString::from(command), cx)
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_color(theme.muted_foreground),
-                        ),
-                    cx,
-                )
-            }))
-            .children(note.map(|note| {
-                div()
-                    .pt(space::S2)
-                    .w_full()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(note))
-            }))
-            .children(problem.map(|problem| {
-                div()
-                    .id(ids::NEW_SESSION_PROBLEM)
-                    .pt(space::S1)
-                    .w_full()
-                    .type_meta()
-                    .text_color(theme.danger)
-                    .child(SharedString::from(problem))
-                    .test_support()
-            }))
-            .child(
-                h_flex()
-                    .pt(space::S4)
-                    .justify_end()
-                    .gap(space::S2)
-                    .child(
-                        Button::new(ids::NEW_SESSION_CANCEL)
-                            .ghost()
-                            .label("Cancel")
-                            .idle(cx, self.waiting)
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new(ids::NEW_SESSION_START)
-                            .primary()
-                            .label(if self.waiting {
-                                "Preparing…"
-                            } else {
-                                "Start"
-                            })
-                            .idle_solid(cx, chosen.is_none() || missing || unnamed || self.waiting)
-                            .on_click(cx.listener(|form, _, window, cx| form.start(window, cx))),
-                    ),
-            )
-            .test_support()
     }
 }

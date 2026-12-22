@@ -1,4 +1,4 @@
-use ade_core::ContextUsage;
+use ade_core::{ContextUsage, Effort};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -10,7 +10,7 @@ use crate::session::controls::command_row;
 use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
 use crate::session::queue::{queue_list, queue_row};
-use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
+use crate::session::slash::{COMMANDS, Pick, Scale, effort_command, picks};
 use crate::session::slash_list;
 use crate::session::usage::context_bar;
 use crate::surface::Card as _;
@@ -53,7 +53,7 @@ fn chips(cx: &App) -> Div {
                         cx,
                     ))
                     .child(effort.label());
-                labelled(effort.command(), chip, cx)
+                labelled(effort_command(*effort), chip, cx)
             })
             .chain([
                 labelled("not chosen yet", notches(None, Scale::FULL, cx), cx),

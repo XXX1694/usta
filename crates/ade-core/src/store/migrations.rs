@@ -99,6 +99,8 @@ const MIGRATIONS: &[&str] = &[
         ) FROM projects AS listed
     );
     CREATE UNIQUE INDEX projects_by_root ON projects (root);",
+    "ALTER TABLE sessions ADD COLUMN effort TEXT;
+    ALTER TABLE sessions ADD COLUMN orchestrates INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub(super) fn supported_version() -> u32 {

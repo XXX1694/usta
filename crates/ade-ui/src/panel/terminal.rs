@@ -38,7 +38,7 @@ pub(super) fn terminal(
                 .into_any_element(),
             None => empty(&terminals, session, cx),
         })
-        .children(active.and_then(|tab| ended(&terminals, session.id, tab, cx)))
+        .children(active.and_then(|tab| ended(&terminals, session, tab, cx)))
         .into_any_element()
 }
 
@@ -177,13 +177,7 @@ fn new_tab(terminals: &Entity<Terminals>, session: &Arc<TaskSession>) -> impl In
                 menu.item(
                     PopupMenuItem::new(preset.label()).on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {
-                            terminals.open_preset(
-                                session.id,
-                                &session.project_root,
-                                preset,
-                                window,
-                                cx,
-                            );
+                            terminals.open_preset(&session, preset, window, cx);
                         });
                     }),
                 )
@@ -208,13 +202,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
                 .label("Open a shell")
                 .on_click(move |_, window, cx| {
                     terminals.update(cx, |terminals, cx| {
-                        terminals.open_preset(
-                            session.id,
-                            &session.project_root,
-                            Preset::Shell,
-                            window,
-                            cx,
-                        );
+                        terminals.open_preset(&session, Preset::Shell, window, cx);
                     });
                 }),
         )
@@ -223,7 +211,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
 
 fn ended(
     terminals: &Entity<Terminals>,
-    session: SessionId,
+    session: &Arc<TaskSession>,
     tab: &TerminalTab,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -238,6 +226,7 @@ fn ended(
         None => format!("{} did not start.", tab.name),
     };
     let terminals = terminals.clone();
+    let session = Arc::clone(session);
     let id = tab.id;
     Some(
         h_flex()
@@ -263,8 +252,8 @@ fn ended(
                     .label("Start again")
                     .on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {
-                            terminals.restart(session, id, window, cx);
-                            terminals.focus_active(session, window, cx);
+                            terminals.start_again(&session, id, window, cx);
+                            terminals.focus_active(session.id, window, cx);
                         });
                     }),
             )

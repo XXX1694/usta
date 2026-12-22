@@ -1,4 +1,6 @@
-use serde_json::{Value, json};
+use serde_json::Value;
+
+use crate::denial::denied;
 
 pub const REASON: &str = "In Usta a phone runs inside Usta's Preview panel, never in a window of \
 its own. Do not start an emulator or the Simulator app from the shell. Call the usta tool \
@@ -10,15 +12,7 @@ pub fn verdict(tool_name: &str, input: &Value) -> Option<Value> {
         return None;
     }
     let command = input.get("command").and_then(Value::as_str)?;
-    opens_device_window(command).then(|| {
-        json!({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": REASON,
-            }
-        })
-    })
+    opens_device_window(command).then(|| denied(REASON))
 }
 
 pub fn opens_device_window(command: &str) -> bool {
@@ -58,6 +52,8 @@ fn launches(words: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]

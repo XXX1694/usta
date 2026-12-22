@@ -4,8 +4,8 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentKind, PermissionMode, Project, SessionId};
-use ade_ui::cockpit::{Cockpit, GitView, PanelTab};
+use ade_core::{AgentKind, Project, SessionId};
+use ade_ui::cockpit::{Choices, Cockpit, GitView, PanelTab};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
@@ -79,13 +79,7 @@ fn desk(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Desk {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor", &repo.root), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             cockpit.show_panel(PanelTab::Changes, cx);
             session

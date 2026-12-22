@@ -4,8 +4,8 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentKind, PermissionMode, Project, SessionId};
-use ade_ui::cockpit::{Cockpit, GitView, PanelTab, Review};
+use ade_core::{AgentKind, Project, SessionId};
+use ade_ui::cockpit::{Choices, Cockpit, GitView, PanelTab, Review};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -61,13 +61,7 @@ fn desk(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Desk {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("harbor", &repo.root), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             cockpit.show_panel(PanelTab::Changes, cx);
             session
@@ -236,13 +230,7 @@ fn a_commit_message_stays_with_the_session_it_was_written_for(cx: &mut TestAppCo
                 .and_then(|session| session.project_id)
                 .unwrap();
             let other = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .expect("the project exists, so the session starts");
             cockpit.show_panel(PanelTab::Changes, cx);
             other
@@ -306,13 +294,7 @@ fn a_folder_without_git_keeps_the_plain_list_of_edits(cx: &mut TestAppContext) {
         cockpit.update(cx, |cockpit, cx| {
             let project = cockpit.register_project(Project::new("loose", folder.path()), cx);
             let session = cockpit
-                .start_session(
-                    project,
-                    AgentKind::Shell,
-                    PermissionMode::Default,
-                    window,
-                    cx,
-                )
+                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
                 .unwrap();
             cockpit.show_panel(PanelTab::Changes, cx);
             session

@@ -4,8 +4,10 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, PermissionMode, Prefs, SessionId};
-use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
+use ade_core::{
+    AgentKind, AgentStatus, BusEvent, Effort, ModelChoice, PermissionMode, Prefs, SessionId,
+};
+use ade_ui::cockpit::{CenterView, Choices, Cockpit, PanelTab};
 use ade_ui::prefs::{self, Loaded};
 use ade_ui::{Shell, command_palette, ids, shortcuts};
 use gpui_kit::component::WindowExt as _;
@@ -316,12 +318,22 @@ fn a_setting_changed_just_before_quitting_is_kept(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_new_session_starts_with_the_permissions_chosen_in_settings(cx: &mut TestAppContext) {
+fn a_new_session_starts_with_what_was_chosen_in_settings(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (harbor, _, _, events) = world();
     feed(&shell, cx, events);
-    let cockpit = cockpit(&shell, cx);
-    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.default_mode = PermissionMode::Plan));
+    let cockpit = with_keys(&shell, cx);
+    press(cx, "cmd-,");
+    cx.update(|window, cx| {
+        assert!(window.find(ids::SETTINGS_MODEL).visible());
+        assert!(window.find(ids::SETTINGS_EFFORT).visible());
+        window.click(ids::SETTINGS_ORCHESTRATOR, cx);
+        prefs::change(cx, |prefs| {
+            prefs.default_mode = PermissionMode::Plan;
+            prefs.default_model = ModelChoice::Sonnet;
+            prefs.default_effort = Effort::Max;
+        });
+    });
 
     let form = cx.update(|window, cx| {
         cx.new(|cx| {
@@ -329,7 +341,13 @@ fn a_new_session_starts_with_the_permissions_chosen_in_settings(cx: &mut TestApp
         })
     });
     assert_eq!(
-        form.read_with(cx, |form, _| form.mode()),
-        PermissionMode::Plan
+        form.read_with(cx, |form, _| form.choices()),
+        Choices {
+            agent: AgentKind::Claude,
+            mode: PermissionMode::Plan,
+            model: ModelChoice::Sonnet,
+            effort: Effort::Max,
+            orchestrates: false,
+        }
     );
 }

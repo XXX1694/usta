@@ -1,15 +1,15 @@
 use crate::widgets::Idle as _;
-use ade_core::PermissionMode;
+use ade_core::{Effort, ModelChoice, PermissionMode};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, Window, div};
 
+use crate::choice::choice;
 use crate::ids;
 use crate::page;
 use crate::prefs;
@@ -96,24 +96,6 @@ fn motion_hint(chosen: Option<bool>) -> &'static str {
         }
         Some(_) => "Stops breathing marks, slides and unfolding. Chosen here, not by macOS.",
     }
-}
-
-fn mode_choice(current: PermissionMode) -> impl IntoElement {
-    Button::new(ids::SETTINGS_MODE)
-        .outline()
-        .label(current.label())
-        .dropdown_caret(true)
-        .dropdown_menu(move |menu, _, _| {
-            PermissionMode::ALL.into_iter().fold(menu, |menu, mode| {
-                menu.item(
-                    PopupMenuItem::new(mode.label())
-                        .checked(mode == current)
-                        .on_click(move |_, _, cx| {
-                            prefs::change(cx, |prefs| prefs.default_mode = mode);
-                        }),
-                )
-            })
-        })
 }
 
 fn font_size(current: f32, cx: &App) -> impl IntoElement {
@@ -210,7 +192,45 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
                 row(
                     "Permissions of a new session",
                     "What Claude Code may do without asking. Each session can still choose its own.",
-                    mode_choice(chosen.default_mode),
+                    choice(
+                        ids::SETTINGS_MODE,
+                        chosen.default_mode,
+                        &PermissionMode::ALL,
+                        PermissionMode::label,
+                        |mode, cx| prefs::change(cx, |prefs| prefs.default_mode = mode),
+                    ),
+                    cx,
+                ),
+                row(
+                    "Model of a new session",
+                    "The latest version of the model. Each session can still choose its own.",
+                    choice(
+                        ids::SETTINGS_MODEL,
+                        chosen.default_model,
+                        &ModelChoice::ALL,
+                        ModelChoice::label,
+                        |model, cx| prefs::change(cx, |prefs| prefs.default_model = model),
+                    ),
+                    cx,
+                ),
+                row(
+                    "Effort of a new session",
+                    "How hard Claude thinks before it acts.",
+                    choice(
+                        ids::SETTINGS_EFFORT,
+                        chosen.default_effort,
+                        &Effort::ALL,
+                        Effort::label,
+                        |effort, cx| prefs::change(cx, |prefs| prefs.default_effort = effort),
+                    ),
+                    cx,
+                ),
+                row(
+                    "New sessions orchestrate",
+                    "The agent plans, delegates and checks; its subagents write the code.",
+                    switch(ids::SETTINGS_ORCHESTRATOR, chosen.orchestrator, |prefs, on| {
+                        prefs.orchestrator = on;
+                    }),
                     cx,
                 ),
                 row(

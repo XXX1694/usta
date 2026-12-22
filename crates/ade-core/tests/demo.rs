@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    ActivityItem, ActivityState, AgentKind, AgentStatus, BusEvent, DetailLevel, EventId,
+    ActivityItem, ActivityState, AgentKind, AgentStatus, BusEvent, DetailLevel, Effort, EventId,
     GateStatus, PermissionDecision, ProjectId, SessionId, Surface, TaskSession, TaskState,
     ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
@@ -50,8 +50,12 @@ async fn several_sessions_run_at_once_across_projects() {
     assert_eq!(quiet[0].project_id, Some(project_ids[3]));
     assert_eq!(quiet[0].agent_status, AgentStatus::Done);
     assert_eq!(quiet[0].diff.files, 3);
+    assert_eq!(quiet[0].effort, Some(Effort::High));
     latest.retain(|_, session| session.is_active());
     assert_eq!(latest.len(), 4);
+    for session in latest.values() {
+        assert_eq!(session.effort.is_some(), session.agent == AgentKind::Claude);
+    }
 
     let used: HashSet<ProjectId> = latest
         .values()

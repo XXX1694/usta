@@ -150,6 +150,7 @@ pub mod width {
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
     pub const LABEL: Pixels = px(80.);
+    pub const FORM_LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
     pub const ROW_META: Pixels = px(64.);

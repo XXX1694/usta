@@ -139,7 +139,7 @@ pub mod layout {
     pub const WHEEL_BURST: u32 = 12;
     pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
     pub const HAIRLINE: Pixels = px(1.);
-    pub const DIALOG_WIDTH: Pixels = px(440.);
+    pub const DIALOG_WIDTH: Pixels = px(480.);
     pub const PALETTE_WIDTH: Pixels = px(560.);
     pub const PALETTE_HEIGHT: Pixels = px(360.);
 }

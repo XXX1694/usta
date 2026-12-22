@@ -1,4 +1,5 @@
 use super::script::{Job, ProjectSpec, Step, Track};
+use crate::model::Effort;
 use crate::project::Surface;
 use crate::session::AgentKind;
 
@@ -10,6 +11,7 @@ pub(super) const PROJECT: ProjectSpec = ProjectSpec {
     tracks: &[Track {
         agent: AgentKind::Claude,
         model: "Opus 5.5",
+        effort: Some(Effort::High),
         slot: None,
         start_after_millis: 1_700,
         pace_percent: 115,

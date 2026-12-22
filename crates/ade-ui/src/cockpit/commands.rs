@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, PermissionMode, Project, ProjectId, SessionId,
-    TaskSession, reordered,
+    AgentStatus, BusEvent, BusRecv, Project, ProjectId, SessionId, TaskSession, reordered,
 };
-use gpui_kit::{AppContext as _, Context, Entity, Window};
+use gpui_kit::{AppContext as _, Context, Entity, Task, Window};
 
-use super::{CenterView, Cockpit, PanelTab};
-use crate::terminals::{Preset, Terminals, TerminalsEvent};
+use super::{CenterView, Choices, Cockpit, PanelTab};
+use crate::terminals::{CliVersion, Preset, Terminals, TerminalsEvent};
 
 pub(super) const NEW_SESSION_TITLE: &str = "New session";
 const IN_TERMINAL: &str = "Running in the Terminal tab";
@@ -42,10 +41,14 @@ impl Cockpit {
     }
 
     pub fn probe_agents(&mut self, cx: &mut Context<Self>) {
+        self._probe = Some([self.look_for_agents(cx), self.ask_claude_version(cx)]);
+    }
+
+    fn look_for_agents(&self, cx: &mut Context<Self>) -> Task<()> {
         let shell = self.terminals.read(cx).shell().to_owned();
         let probe = cx
             .background_spawn(async move { ade_terminal::installed(&shell, &["claude", "codex"]) });
-        self._probe = Some(cx.spawn(async move |this, cx| {
+        cx.spawn(async move |this, cx| {
             let found = match probe.await {
                 Ok(found) => found,
                 Err(error) => {
@@ -59,7 +62,25 @@ impl Cockpit {
                 cx.notify();
             })
             .ok();
-        }));
+        })
+    }
+
+    fn ask_claude_version(&self, cx: &mut Context<Self>) -> Task<()> {
+        let shell = self.terminals.read(cx).shell().to_owned();
+        let terminals = self.terminals.downgrade();
+        let probe = cx.background_spawn(async move { ade_terminal::version(&shell, "claude") });
+        cx.spawn(async move |_, cx| {
+            let version = match probe.await {
+                Ok(told) => told.as_deref().and_then(CliVersion::parse),
+                Err(error) => {
+                    tracing::warn!(%error, "could not ask Claude Code for its version");
+                    return;
+                }
+            };
+            terminals
+                .update(cx, |terminals, _| terminals.use_claude_version(version))
+                .ok();
+        })
     }
 
     pub fn register_project(&mut self, project: Project, cx: &mut Context<Self>) -> ProjectId {
@@ -104,17 +125,14 @@ impl Cockpit {
     pub fn start_session(
         &mut self,
         project: ProjectId,
-        agent: AgentKind,
-        mode: PermissionMode,
+        choices: Choices,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<SessionId> {
         let project = Arc::clone(self.state.project(project)?);
-        let session = TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone())
-            .with_project(project.id)
-            .with_agent(agent)
-            .with_permission_mode(mode);
-        Some(self.launch(session, window, cx))
+        let session =
+            TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone()).with_project(project.id);
+        Some(self.launch(choices.apply(session), window, cx))
     }
 
     pub(super) fn launch(
@@ -166,9 +184,8 @@ impl Cockpit {
         else {
             return;
         };
-        let (id, root) = (session.id, session.project_root.clone());
         self.terminals.update(cx, |terminals, cx| {
-            terminals.open_preset(id, &root, Preset::Shell, window, cx);
+            terminals.open_preset(session, Preset::Shell, window, cx);
         });
         self.panel_tab = PanelTab::Terminal;
         self.reveal_panel();
