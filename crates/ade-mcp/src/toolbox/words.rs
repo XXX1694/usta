@@ -3,6 +3,7 @@ use ade_devices::{Key, Node};
 const MOST_WORDS: usize = 5;
 const MOST_LETTERS: usize = 32;
 const HIDDEN: &str = "password ••••";
+const UNSAID: &str = "text";
 const SECRETS: [&str; 12] = [
     "password",
     "passcode",
@@ -19,13 +20,14 @@ const SECRETS: [&str; 12] = [
 ];
 const PIN: &str = "pin";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Field {
     Open,
     Secret,
     Unknown,
 }
 
-pub(super) fn field(node: Option<&Node>) -> Field {
+pub(super) fn field(node: Option<&Node>, leaves_it: bool) -> Field {
     let Some(node) = node else {
         return Field::Unknown;
     };
@@ -35,7 +37,7 @@ pub(super) fn field(node: Option<&Node>) -> Field {
         .any(|word| word == PIN);
     if node.secret || is_pin || SECRETS.iter().any(|secret| name.contains(secret)) {
         Field::Secret
-    } else if name.is_empty() {
+    } else if name.is_empty() || leaves_it || !node.is_field() {
         Field::Unknown
     } else {
         Field::Open
@@ -46,14 +48,15 @@ pub(super) fn typed(text: &str, field: &Field) -> String {
     match field {
         Field::Open => short("Type", text),
         Field::Secret => format!("Type {HIDDEN}"),
-        Field::Unknown => "Type text".to_owned(),
+        Field::Unknown => format!("Type {UNSAID}"),
     }
 }
 
 pub(super) fn told_of_typing(text: String, field: &Field) -> String {
     match field {
+        Field::Open => text,
         Field::Secret => HIDDEN.to_owned(),
-        Field::Open | Field::Unknown => text,
+        Field::Unknown => UNSAID.to_owned(),
     }
 }
 
@@ -146,15 +149,26 @@ mod tests {
             .into_iter()
             .chain([marked]);
         for node in fields {
-            let kind = field(Some(&node));
+            let kind = field(Some(&node), false);
             assert_eq!(typed("hunter2", &kind), "Type password ••••", "{node:?}");
             assert_eq!(told_of_typing("hunter2".to_owned(), &kind), HIDDEN);
         }
-        for unsure in [None, Some(named("textbox", ""))] {
-            assert_eq!(typed("hunter2", &field(unsure.as_ref())), "Type text");
+        for unsure in [
+            None,
+            Some(named("textbox", "")),
+            Some(named("button", "Continue")),
+        ] {
+            assert_eq!(
+                typed("hunter2", &field(unsure.as_ref(), false)),
+                "Type text"
+            );
         }
         let shipping = named("textbox", "Shipping address");
-        assert_eq!(typed("Abai 10", &field(Some(&shipping))), "Type Abai 10");
+        assert_eq!(
+            typed("Abai 10", &field(Some(&shipping), false)),
+            "Type Abai 10"
+        );
+        assert_eq!(field(Some(&shipping), true), Field::Unknown);
     }
 
     #[test]

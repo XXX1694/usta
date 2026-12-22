@@ -8,6 +8,7 @@ mod picture;
 mod screen;
 mod starting;
 mod sweep;
+mod verify;
 mod words;
 
 use std::collections::HashMap;

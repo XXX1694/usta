@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod desk;
 pub mod phones;
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};

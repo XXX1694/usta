@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
 use ade_bridge::Asked;
@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::acts::{Deed, Draft};
 use super::bench::Bench;
 use super::handle::{advice, word};
-use super::screen::Screen;
+use super::screen::{Focus, Screen};
 use crate::gatekeeper::Signal;
 use crate::reply::Reply;
 
@@ -17,6 +17,7 @@ const HELD: &str = "The person is using this device now. Wait a little, then rea
                     again with get_accessibility_tree before you go on.";
 const CHANGED: &str = "The person used this device after you last read the screen. Read it again \
                        with get_accessibility_tree before you go on.";
+const NOT_TYPED: &str = "It could not be typed.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
 
 pub(super) struct Used<T> {
@@ -59,6 +60,19 @@ pub(super) enum Aim {
 pub(super) struct Plan {
     pub aim: Aim,
     pub words: String,
+    pub focus: Focus,
+    pub hides: Option<String>,
+}
+
+impl Plan {
+    pub(super) fn new(aim: Aim, words: impl Into<String>) -> Self {
+        Self {
+            aim,
+            words: words.into(),
+            focus: Focus::Unknown,
+            hides: None,
+        }
+    }
 }
 
 pub(super) fn pick(bench: &Bench, arguments: &Value) -> Result<Arc<Screen>, String> {
@@ -81,6 +95,24 @@ pub(super) fn let_through(screen: &Screen, manners: Manners) -> Result<(), Strin
     Ok(())
 }
 
+fn admitted(screen: &Screen, manners: Manners) -> Result<MutexGuard<'_, Box<dyn Device>>, String> {
+    loop {
+        let_through(screen, manners)?;
+        let device = screen.device();
+        if manners == Manners::OnlyLooks || !screen.live.hold().is_held() {
+            let_through(screen, manners)?;
+            return Ok(device);
+        }
+    }
+}
+
+fn told(why: String, hides: Option<&str>) -> String {
+    match hides {
+        Some(hidden) if why.contains(hidden) => NOT_TYPED.to_owned(),
+        _ => why,
+    }
+}
+
 pub(super) fn act<T>(
     bench: &Bench,
     asked: &Asked,
@@ -89,10 +121,14 @@ pub(super) fn act<T>(
     run: impl FnOnce(&mut dyn Device) -> Result<T, DeviceError>,
 ) -> Result<Used<T>, String> {
     let screen = pick(bench, &asked.arguments)?;
-    let_through(&screen, manners)?;
-    let Plan { aim, words } = plan(&screen);
     let (done, crashed) = {
-        let mut device = screen.device();
+        let mut device = admitted(&screen, manners)?;
+        let Plan {
+            aim,
+            words,
+            focus,
+            hides,
+        } = plan(&screen);
         let place = |device: &dyn Device, (x, y): (i32, i32)| {
             let area = device.place_of(&Target::Point { x, y });
             area.map(|area| area.center())
@@ -115,13 +151,20 @@ pub(super) fn act<T>(
                 words,
             },
         );
+        let moves = manners != Manners::OnlyLooks;
+        if moves {
+            screen.move_focus(Focus::Unknown);
+        }
         let done = run(device.as_mut()).map_err(|error| error.to_string());
         match &done {
             Ok(_) => {
+                if moves {
+                    screen.move_focus(focus);
+                }
                 let found = target.filter(|_| area.is_none());
                 begun.landed(found.and_then(|at| device.place_of(&at)));
             }
-            Err(why) => begun.failed(why.clone()),
+            Err(why) => begun.failed(told(why.clone(), hides.as_deref())),
         }
         (done, device.crashed())
     };

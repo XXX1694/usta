@@ -7,11 +7,19 @@ use ade_devices::{Device, DeviceError, Node};
 const NO_STREAM: &str =
     "This device has no live stream yet, so Usta takes one screenshot after another.";
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Focus {
+    #[default]
+    Unknown,
+    AsSeen,
+    On(String),
+}
+
 #[derive(Default)]
 struct Look {
     tree: Option<Arc<Node>>,
     touches: u64,
-    pressed: Option<String>,
+    focus: Focus,
 }
 
 pub(crate) struct Screen {
@@ -47,7 +55,7 @@ impl Screen {
         *self.look() = Look {
             tree: Some(tree),
             touches,
-            pressed: None,
+            focus: Focus::AsSeen,
         };
     }
 
@@ -64,19 +72,23 @@ impl Screen {
         })
     }
 
-    pub(crate) fn pressed(&self, reference: Option<&str>) {
-        self.look().pressed = reference.map(str::to_owned);
+    pub(crate) fn focus(&self) -> Focus {
+        self.look().focus.clone()
     }
 
-    pub(crate) fn field(&self) -> Option<Node> {
-        let (pressed, tree) = {
-            let look = self.look();
-            (look.pressed.clone(), look.tree.clone())
-        };
-        if let Some(pressed) = pressed {
-            return self.element(&pressed);
+    pub(crate) fn move_focus(&self, focus: Focus) {
+        self.look().focus = focus;
+    }
+
+    pub(crate) fn field(&self, focus: &Focus) -> Option<Node> {
+        match focus {
+            Focus::Unknown => None,
+            Focus::On(reference) => self.element(reference),
+            Focus::AsSeen => {
+                let tree = self.look().tree.clone()?;
+                tree.focused_field().cloned()
+            }
         }
-        tree?.focused_field().cloned()
     }
 
     fn look(&self) -> MutexGuard<'_, Look> {

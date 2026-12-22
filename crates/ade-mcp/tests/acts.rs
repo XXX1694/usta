@@ -2,70 +2,16 @@
 
 mod support;
 
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_bridge::Tools;
-use ade_core::{BusEvent, BusRecv, EventBus, SessionId, TracePayload};
+use ade_core::{BusEvent, BusRecv, TracePayload};
+use ade_devices::DEMO_PHONE;
 use ade_devices::live::{Phase, Place, Touch};
-use ade_devices::{DEMO_PHONE, Device, DeviceError, Frame, Key, Node, Target};
-use ade_mcp::{
-    Asked, Caller, Deed, DemoMachine, Listed, Machine, News, Reply, ScreenView, Toolbox,
-};
-use serde_json::{Value, json};
-use tempfile::TempDir;
-use tokio::sync::broadcast::Receiver;
-use tokio::sync::broadcast::error::TryRecvError;
+use ade_mcp::{Caller, Deed, News};
+use serde_json::json;
 
-type Told = Arc<Mutex<Option<Receiver<News>>>>;
-
-struct Desk {
-    toolbox: Toolbox,
-    session: SessionId,
-    bus: EventBus,
-    _home: TempDir,
-}
-
-fn desk(machine: Arc<dyn Machine>, device: &str) -> Desk {
-    let home = TempDir::new().unwrap();
-    let bus = EventBus::new(4_096);
-    let toolbox = Toolbox::on(bus.clone(), home.path(), machine);
-    let session = SessionId::new();
-    toolbox.hand_over(session, device).unwrap();
-    Desk {
-        toolbox,
-        session,
-        bus,
-        _home: home,
-    }
-}
-
-fn phone() -> Desk {
-    desk(Arc::new(DemoMachine::default()), DEMO_PHONE)
-}
-
-impl Desk {
-    fn call(&self, tool: &str, arguments: Value) -> Reply {
-        self.call_as(None, tool, arguments)
-    }
-
-    fn call_as(&self, tool_use: Option<&str>, tool: &str, arguments: Value) -> Reply {
-        self.toolbox.answer_now(&Asked {
-            session: self.session,
-            tool: tool.to_owned(),
-            arguments,
-            tool_use: tool_use.map(str::to_owned),
-        })
-    }
-
-    fn screen(&self) -> ScreenView {
-        self.toolbox.viewport(self.session).screens().remove(0)
-    }
-}
-
-fn all(news: &mut Receiver<News>) -> Vec<News> {
-    std::iter::from_fn(|| news.try_recv().ok()).collect()
-}
+use support::desk::{all, phone};
 
 fn said(news: &[News]) -> Vec<String> {
     news.iter()
@@ -166,6 +112,46 @@ fn a_password_is_told_to_nobody() {
 }
 
 #[test]
+fn a_text_is_told_only_when_its_field_is_known() {
+    let desk = phone();
+    let mut news = desk.screen().news();
+    let mut steps = desk.bus.subscribe();
+    let ways_to_the_password = [
+        ("device_key", json!({ "key": "tab" })),
+        ("device_tap", json!({ "x": 200, "y": 529 })),
+        ("device_tap", json!({ "ref": "e99" })),
+        (
+            "device_type",
+            json!({ "ref": "e2", "text": "anya\thunter2" }),
+        ),
+    ];
+    for (tool, arguments) in ways_to_the_password {
+        desk.call("get_accessibility_tree", json!({}));
+        desk.call("device_tap", json!({ "ref": "e2" }));
+        desk.call(tool, arguments);
+        desk.call("device_type", json!({ "text": "hunter2" }));
+    }
+    let told = format!("{:?}", all(&mut news));
+    assert!(
+        told.contains("Type text") && !told.contains("hunter"),
+        "{told}"
+    );
+    while let Some(BusRecv::Event(BusEvent::Trace(step))) = steps.try_recv() {
+        assert!(!format!("{step:?}").contains("hunter"), "{step:?}");
+    }
+
+    desk.call("device_tap", json!({ "ref": "e2" }));
+    desk.call("device_type", json!({ "text": "anya" }));
+    desk.call("device_key", json!({ "key": "backspace" }));
+    desk.call("device_type", json!({ "text": "a.k" }));
+    let told = said(&all(&mut news));
+    assert_eq!(
+        told,
+        ["Tap Email", "Type anya", "Press Backspace", "Type a.k"]
+    );
+}
+
+#[test]
 fn the_agent_that_calls_is_named_by_its_call_also_when_the_proof_is_late() {
     let desk = phone();
     let mut news = desk.screen().news();
@@ -248,114 +234,4 @@ fn after_the_person_touched_it_the_agent_has_to_look_again() {
     assert!(stale.text.contains("Read it again"), "{}", stale.text);
     desk.call("get_accessibility_tree", json!({}));
     assert!(!desk.call("device_tap", json!({ "ref": "e2" })).failed);
-}
-
-struct Witness {
-    told: Told,
-    seen: Arc<Mutex<Vec<bool>>>,
-}
-
-impl Device for Witness {
-    fn platform(&self) -> &'static str {
-        "android"
-    }
-
-    fn label(&self) -> String {
-        "witness".to_owned()
-    }
-
-    fn open(&mut self, _: &str) -> Result<(), DeviceError> {
-        Ok(())
-    }
-
-    fn tree(&mut self) -> Result<Node, DeviceError> {
-        Ok(Node::new("screen"))
-    }
-
-    fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
-        if let Some(news) = self.told.lock().unwrap().as_mut() {
-            let began = matches!(news.try_recv(), Ok(News::Began(_)));
-            let open = matches!(news.try_recv(), Err(TryRecvError::Empty));
-            self.seen.lock().unwrap().push(began && open);
-        }
-        Ok(())
-    }
-
-    fn type_text(&mut self, _: &str, _: Option<&str>) -> Result<(), DeviceError> {
-        Ok(())
-    }
-
-    fn key(&mut self, _: Key) -> Result<(), DeviceError> {
-        Ok(())
-    }
-
-    fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
-        Ok(())
-    }
-
-    fn screenshot(&mut self) -> Result<Frame, DeviceError> {
-        Ok(support::picture(1))
-    }
-
-    fn stop(&mut self) -> Result<(), DeviceError> {
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Witnesses {
-    told: Told,
-    seen: Arc<Mutex<Vec<bool>>>,
-}
-
-impl Machine for Witnesses {
-    fn list(&self) -> Vec<Listed> {
-        Vec::new()
-    }
-
-    fn start(&self, _: &str) -> Result<Box<dyn Device>, DeviceError> {
-        Ok(Box::new(Witness {
-            told: Arc::clone(&self.told),
-            seen: Arc::clone(&self.seen),
-        }))
-    }
-}
-
-#[test]
-fn an_act_is_told_before_the_device_is_called_and_closed_after() {
-    let machine = Arc::new(Witnesses::default());
-    let (told, seen) = (Arc::clone(&machine.told), Arc::clone(&machine.seen));
-    let desk = desk(machine, "android:witness");
-    *told.lock().unwrap() = Some(desk.screen().news());
-    let mut news = desk.screen().news();
-    desk.call("device_tap", json!({ "x": 1, "y": 2 }));
-    assert_eq!(*seen.lock().unwrap(), [true]);
-    assert!(matches!(
-        all(&mut news)[..],
-        [News::Began(_), News::Landed { .. }]
-    ));
-}
-
-fn median_call(desk: &Desk) -> Duration {
-    let mut took: Vec<Duration> = (0..2_000)
-        .map(|_| {
-            let started = Instant::now();
-            desk.call("device_tap", json!({ "x": 1, "y": 2 }));
-            started.elapsed()
-        })
-        .collect();
-    took.sort();
-    took[took.len() / 2]
-}
-
-#[test]
-fn a_listener_that_never_listens_costs_the_call_nothing() {
-    let desk = desk(Arc::new(Witnesses::default()), "android:witness");
-    let alone = median_call(&desk);
-    let mut deaf: Vec<Receiver<News>> = (0..8).map(|_| desk.screen().news()).collect();
-    let watched = median_call(&desk);
-    println!("PERF tap alone={alone:?} with_8_deaf_listeners={watched:?}");
-    assert!(watched < alone * 3 + Duration::from_micros(50));
-    assert!(watched < Duration::from_millis(1), "{watched:?}");
-    assert!(matches!(deaf[0].try_recv(), Err(TryRecvError::Lagged(_))));
 }

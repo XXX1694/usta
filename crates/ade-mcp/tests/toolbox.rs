@@ -81,7 +81,7 @@ async fn a_session_drives_its_own_device_and_every_step_is_told() {
             told("read_screen", "2 elements"),
             told("tap", "e7"),
             told("tap", "10, 20"),
-            told("type", "4242 4242"),
+            told("type", "text"),
             told("key", "enter"),
             told("swipe", "1, 2 to 3, 4"),
         ]
