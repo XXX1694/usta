@@ -21,11 +21,19 @@ pub fn simctl(words: &[&str]) -> String {
     said("xcrun", &words)
 }
 
+pub fn booted_simulators() -> String {
+    simctl(&["list", "devices", "booted"])
+}
+
+pub fn emulators_on() -> bool {
+    said(&sdk("platform-tools/adb"), &["devices"]).contains("emulator-")
+}
+
 pub struct Simulator(pub String);
 
 impl Simulator {
     pub fn booted(udid: &str) -> Self {
-        let on = simctl(&["list", "devices", "booted"]);
+        let on = booted_simulators();
         assert!(!on.contains("(Booted)"), "somebody uses a simulator: {on}");
         simctl(&["bootstatus", udid, "-b"]);
         Self(udid.to_owned())
@@ -46,6 +54,13 @@ impl Drop for Simulator {
     fn drop(&mut self) {
         simctl(&["shutdown", &self.0]);
     }
+}
+
+pub fn looks_of_the_emulator() -> Vec<String> {
+    let adb = sdk("platform-tools/adb");
+    ["cmd uimode night", "settings get system font_scale"]
+        .map(|words| said(&adb, &["-s", SERIAL, "shell", words]))
+        .into()
 }
 
 pub struct Emulator {
@@ -101,9 +116,7 @@ impl Emulator {
     }
 
     pub fn looks(&self) -> Vec<String> {
-        ["cmd uimode night", "settings get system font_scale"]
-            .map(|words| self.shell(words))
-            .into()
+        looks_of_the_emulator()
     }
 }
 
