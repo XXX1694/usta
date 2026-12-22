@@ -61,8 +61,7 @@ pub fn run(launch: Launch) -> Result<()> {
             Some(claimed) => Some(claimed),
             None => {
                 eprintln!("usta: {}", instance::taken_message(&home));
-                instance::refuse(&home);
-                return Ok(());
+                return instance::refuse(&home);
             }
         },
         None => None,
@@ -276,7 +275,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         if launch.smoke {
             smoke::arm(window, cx);
         }
-        offscreen::keep_the_pointer_out(window, cx);
+        offscreen::put_the_pointer_aside(window, cx);
         let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
         if !launch.smoke && launch.scene.is_none() {

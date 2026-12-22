@@ -14,7 +14,7 @@ use crate::format::home_path;
 use crate::theme::layout;
 use crate::tokens::{self, Type, space};
 use crate::widgets::agent_mark;
-use crate::{assets, ids, shortcuts, theme};
+use crate::{assets, ids, offscreen, shortcuts, theme};
 
 const LOCK_FILE: &str = "usta.lock";
 const TITLE: &str = "Usta is already running";
@@ -114,11 +114,18 @@ impl Render for Refusal {
     }
 }
 
-pub fn refuse(folder: &Path) {
+pub fn refuse(folder: &Path) -> anyhow::Result<()> {
     let folder = folder.to_path_buf();
-    gpui_kit::application()
+    let (application, script) = offscreen::application()?;
+    application
         .with_assets(crate::assets::FineIcons)
-        .run(move |cx| open_refusal(&folder, cx));
+        .run(move |cx| {
+            open_refusal(&folder, cx);
+            if let Some(script) = script {
+                script.play(cx);
+            }
+        });
+    Ok(())
 }
 
 fn open_refusal(folder: &Path, cx: &mut App) {
