@@ -324,3 +324,25 @@ fn a_git_exclude_file_that_links_out_of_the_project_is_left_alone() {
 
     assert_eq!(fs::read_to_string(&victim).unwrap(), "kept\n");
 }
+
+#[cfg(unix)]
+#[test]
+fn installing_and_removing_keeps_the_permissions_of_the_settings_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    for mode in [0o600, 0o664] {
+        let home = tempfile::tempdir().unwrap();
+        let project = tempfile::tempdir().unwrap();
+        let installer = installer(home.path());
+        let path = Installer::settings_path(project.path());
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, r#"{"env":{"TOKEN":"secret"}}"#).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+        let kept = || fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+
+        installer.install(project.path()).unwrap();
+        assert_eq!(kept(), mode);
+        installer.remove(project.path()).unwrap();
+        assert_eq!(kept(), mode);
+    }
+}

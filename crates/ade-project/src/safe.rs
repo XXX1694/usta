@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const PRIVATE: u32 = 0o600;
+
 static STAGED: AtomicU64 = AtomicU64::new(0);
 
 pub fn leads_outside(root: &Path, path: &Path) -> bool {
@@ -31,12 +33,22 @@ pub fn replace(path: &Path, text: &str) -> io::Result<()> {
 
 pub fn replace_as(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<()> {
     let staged = staged_beside(path);
+    let kept = mode
+        .is_none()
+        .then(|| fs::metadata(path).ok())
+        .flatten()
+        .map(|found| found.permissions());
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
-    restrict(&mut options, mode);
+    restrict(&mut options, mode.or(kept.as_ref().map(|_| PRIVATE)));
     let written = options
         .open(&staged)
-        .and_then(|mut file| file.write_all(bytes))
+        .and_then(|mut file| {
+            if let Some(kept) = kept {
+                file.set_permissions(kept)?;
+            }
+            file.write_all(bytes)
+        })
         .and_then(|()| fs::rename(&staged, path));
     if written.is_err() {
         let _ = fs::remove_file(&staged);
