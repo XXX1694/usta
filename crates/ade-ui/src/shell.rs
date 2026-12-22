@@ -3,7 +3,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, Pixels, Subscription, Task, Window, div};
+use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div};
 
 use crate::ages;
 use crate::board::{self, BoardPage};
