@@ -9,22 +9,18 @@ use gpui_kit::{
 use crate::code::text_color;
 use crate::fill;
 use crate::offscreen::stretched;
-use crate::tokens::{motion, radius, sheet, space};
-
-const CODE_SHARE: f32 = 0.9;
-const BODY: f32 = 16.;
+use crate::tokens::{face, markdown, motion, radius, sheet, size, space};
 
 fn heading(level: u8) -> StyleRefinement {
-    let (size, line, weight) = match level {
-        1 => (24., 32., FontWeight::SEMIBOLD),
-        2 => (20., 28., FontWeight::SEMIBOLD),
-        3 => (17., 27., FontWeight::SEMIBOLD),
-        _ => (BODY, 27., FontWeight::SEMIBOLD),
-    };
+    let at = usize::from(level.max(1)) - 1;
+    let (size, line) = markdown::HEADINGS
+        .get(at)
+        .copied()
+        .unwrap_or((face::PROSE, size::PROSE_LINE));
     StyleRefinement::default()
-        .text_size(px(size))
-        .line_height(px(line))
-        .font_weight(weight)
+        .text_size(size)
+        .line_height(line)
+        .font_weight(FontWeight::SEMIBOLD)
 }
 
 pub(crate) fn setting(cx: &App) -> TextViewStyle {
@@ -50,7 +46,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
         .with_inline_code_style(
             StyleRefinement::default()
                 .font_family(mono.clone())
-                .text_size(px(BODY * CODE_SHARE))
+                .text_size(markdown::INLINE_CODE)
                 .text_color(text_color())
                 .px(px(0.))
                 .bg(clear),
@@ -59,8 +55,8 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
         .with_code_block(
             StyleRefinement::default()
                 .font_family(mono)
-                .text_size(px(13.))
-                .line_height(px(20.))
+                .text_size(face::META)
+                .line_height(size::CODE_LINE)
                 .text_color(text_color())
                 .bg(fill::inset(cx))
                 .border_0()
@@ -80,7 +76,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
                 .border_color(clear)
                 .pl(px(0.))
                 .pr(space::S5)
-                .py(px(5.)),
+                .py(markdown::CELL),
         )
         .with_blockquote_style(
             StyleRefinement::default()

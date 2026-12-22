@@ -246,6 +246,15 @@ pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
     )]
 }
 
+pub mod markdown {
+    use gpui_kit::{Pixels, px};
+
+    pub const HEADINGS: [(Pixels, Pixels); 3] =
+        [(px(24.), px(32.)), (px(20.), px(28.)), (px(17.), px(27.))];
+    pub const INLINE_CODE: Pixels = px(14.4);
+    pub const CELL: Pixels = px(5.);
+}
+
 pub mod toc {
     pub const LOGO: f32 = 0.85;
     pub const HOVERED: f32 = 0.5;
@@ -254,7 +263,7 @@ pub mod toc {
 pub mod sheet {
     use gpui_kit::{Pixels, px};
 
-    pub const MEASURE: Pixels = px(576.);
+    pub const MEASURE: Pixels = px(544.);
     pub const EDGE: Pixels = px(24.);
     pub const GAP: Pixels = px(20.);
     pub const MARGIN: Pixels = px(92.);
