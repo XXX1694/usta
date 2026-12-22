@@ -74,8 +74,7 @@ pub(super) fn comment_box(
     let theme = cx.theme();
     let empty = panel.review.comment.read(cx).value().trim().is_empty();
     let send = Button::new(ids::COMMENT_SEND)
-        .label("Send to agent")
-        .tooltip("Puts the comment into the message box; you send it")
+        .label("Add to message")
         .commit(empty, cx)
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
     let cancel = Button::new(ids::COMMENT_CANCEL)

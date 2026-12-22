@@ -10,21 +10,16 @@ use crate::ids;
 use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
 
-const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
-const NOTHING_LEFT: &str = "This session left no messages.";
-const WORKTREE_TAKEN: &str =
-    "Another session works in this worktree now. This one can be resumed when that one is done.";
-const WORKTREE_GONE: &str =
-    "This session's worktree was removed. Its branch is still in the repository.";
-const NO_HOOKS: &str =
-    "Claude Code hooks are not installed in this project, so nothing shows here.";
-const BROKEN_SETTINGS: &str =
-    "Usta cannot read .claude/settings.local.json in this project, so nothing shows here.";
-const STARTING: &str = "Waiting for Claude Code to start.";
-const CONNECTED: &str = "Claude Code is connected. Write a message below.";
-const SILENT: &str =
-    "No events from Claude Code yet. If it is asking something, answer in the terminal.";
-const RESUMABLE: &str = "This conversation can be picked up where it stopped.";
+const IN_TERMINAL: &str = "Runs in the terminal";
+const NOTHING_LEFT: &str = "No messages";
+const WORKTREE_TAKEN: &str = "Another session holds the worktree. Resume when it is done.";
+const WORKTREE_GONE: &str = "The worktree was removed, its branch is still there";
+const NO_HOOKS: &str = "Claude Code hooks are not installed";
+const BROKEN_SETTINGS: &str = "Nothing shows until .claude/settings.local.json is fixed";
+const STARTING: &str = "Claude Code is starting";
+const CONNECTED: &str = "Claude Code is ready";
+const SILENT: &str = "Claude Code is silent, it may be asking in the terminal";
+const RESUMABLE: &str = "Session ended";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -55,7 +50,7 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (&'static str, O
         Some(Health::Missing | Health::Outdated) => (NO_HOOKS, Some(Action::Hooks)),
         Some(Health::Unreadable) => (BROKEN_SETTINGS, Some(Action::Terminal)),
         _ => match cockpit.agent_link(session) {
-            Link::Heard => (CONNECTED, Some(Action::Terminal)),
+            Link::Heard => (CONNECTED, None),
             Link::Starting => (STARTING, Some(Action::Terminal)),
             Link::Silent => (SILENT, Some(Action::Terminal)),
         },
@@ -86,7 +81,7 @@ pub(super) fn silent_bar(
             .child(div().flex_1().child(SILENT))
             .child(
                 Button::new(ids::SESSION_SILENT_TERMINAL)
-                    .label("Open the terminal")
+                    .label("Open terminal")
                     .word(cx.theme().foreground, cx)
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
@@ -145,7 +140,7 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .child(div().max_w(width::SAMPLE).text_center().child(sentence))
         .children(action.map(|action| {
             let (button, label) = match action {
-                Action::Terminal => (ids::SESSION_OPEN_TERMINAL, "Open the terminal"),
+                Action::Terminal => (ids::SESSION_OPEN_TERMINAL, "Open terminal"),
                 Action::Hooks => (ids::SESSION_INSTALL_HOOKS, "Install hooks"),
                 Action::Resume => (ids::SESSION_RESUME, "Resume"),
             };

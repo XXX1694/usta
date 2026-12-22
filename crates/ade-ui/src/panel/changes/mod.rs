@@ -26,17 +26,13 @@ pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
 use crate::cockpit::GitAction;
-use crate::dialogs::{Question, Weight, ask};
+use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 
-const DISCARD_NOTE: &str =
-    "The file goes back to the last commit. Usta keeps the discarded text as a patch.";
-const DISCARD_NEW_NOTE: &str = "The new file is deleted. Usta keeps its text as a patch.";
-const MERGE_NOTE: &str =
-    "The merge is made in the project folder. If files conflict, nothing is changed.";
-const PUSH_NOTE: &str =
-    "The branch is pushed to origin, then the page for a new pull request opens in the browser.";
+const DISCARD_NOTE: &str = "It goes back to the last commit. A patch is kept.";
+const DISCARD_NEW_NOTE: &str = "The new file is deleted. A patch is kept.";
+const PUSH_NOTE: &str = "The browser then opens a new pull request.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -62,7 +58,7 @@ pub(super) struct ReviewState {
 
 impl ReviewState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Panel>) -> Self {
-        let comment = cx.new(|cx| InputState::new(window, cx).placeholder("Comment for the agent"));
+        let comment = cx.new(|cx| InputState::new(window, cx).placeholder("Comment"));
         let message = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
         cx.subscribe_in(
             &comment,
@@ -205,7 +201,7 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let question = Question {
-            title: format!("Push {branch} and open a pull request?").into(),
+            title: format!("Push {branch} to origin?").into(),
             note: PUSH_NOTE.into(),
             answer: "Push and open",
             weight: Weight::Usual,

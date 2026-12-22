@@ -13,13 +13,13 @@ pub(crate) fn run_button(cockpit: &Entity<Cockpit>, session: SessionId, cx: &App
     match state {
         RunState::NoCommand => button
             .icon(IconName::Play)
-            .tooltip("Set a dev command to run this project")
+            .tooltip("Set a dev command")
             .on_click(move |_, _, cx| {
                 target.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
             }),
         RunState::Unreviewed => button
             .icon(IconName::Play)
-            .tooltip("Review the dev command that came with the project")
+            .tooltip("Review the dev command")
             .on_click(move |_, _, cx| {
                 target.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
             }),

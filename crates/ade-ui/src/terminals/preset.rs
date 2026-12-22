@@ -27,7 +27,7 @@ impl Preset {
         match self {
             Preset::Shell => "Shell",
             Preset::Claude => "Claude Code",
-            Preset::ClaudeContinue => "Claude Code, continue the last conversation",
+            Preset::ClaudeContinue => "Claude Code, last conversation",
             Preset::Codex => "Codex",
         }
     }
