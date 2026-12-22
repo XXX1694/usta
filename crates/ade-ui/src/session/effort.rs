@@ -1,5 +1,5 @@
 use crate::widgets::Idle as _;
-use ade_core::{Effort, ModelChoice, SessionId};
+use ade_core::{Effort, SessionId};
 use gpui_kit::base::{Transition, transition};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
@@ -18,7 +18,7 @@ use crate::ids;
 use crate::tokens::{motion, space};
 use crate::words::Words as _;
 
-const HINT: &str = "Change how hard Claude thinks: /effort";
+const HINT: &str = "Effort: /effort";
 
 fn level(view: &SessionView, session: SessionId, scale: Scale, cx: &App) -> Option<f32> {
     view.effort
@@ -90,10 +90,6 @@ fn panel(
         state.effort.preview.is_some() && state.effort.preview != state.effort_of(session, cx);
     let reported = model_of(state, session, cx);
     let scale = Scale::of(reported.as_deref());
-    let model = reported
-        .as_deref()
-        .and_then(ModelChoice::named)
-        .map(ModelChoice::label);
     let at = level(state, session, scale, cx).map(|target| animated(session, target, window, cx));
     let keys = view.clone();
     let pressed = view.clone();
@@ -103,7 +99,7 @@ fn panel(
         .bg(transparent_black())
         .text_color(transparent_black())
         .into_any_element();
-    face(at, unsent, model, Some(overlay), scale, cx)
+    face(at, unsent, Some(overlay), scale, cx)
         .id(ids::EFFORT_PANEL)
         .track_focus(&focus)
         .on_key_down(move |event: &KeyDownEvent, window, cx| {

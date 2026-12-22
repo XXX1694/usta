@@ -16,7 +16,7 @@ use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
 const TITLE: &str = "Tasks";
-const ALL_DONE: &str = "All of them are done";
+const ALL_DONE: &str = "All done";
 
 pub(super) fn checklist(
     session: &TaskSession,
@@ -109,7 +109,7 @@ fn now_and_next(session: &TaskSession, short: bool, cx: &App) -> Vec<Div> {
     let more = left.len().saturating_sub(shown);
     let next = left.iter().enumerate().find(|(index, _)| *index != at);
     let next = next.filter(|_| !short).map(|(_, task)| {
-        let more = (more > 0).then(|| format!("and {more} more"));
+        let more = (more > 0).then(|| format!("{more} more"));
         line(task, more, cx)
     });
     std::iter::once(line(now, None, cx)).chain(next).collect()

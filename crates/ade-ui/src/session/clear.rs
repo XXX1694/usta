@@ -6,13 +6,11 @@ use crate::dialogs::{Question, Weight, ask};
 use crate::toasts::{self, Toast};
 
 const TITLE: &str = "Clear the conversation?";
-const NOTE: &str =
-    "Claude Code forgets everything said in this session. Files and git stay as they are.";
-const WITH_GOAL: &str = " The active goal stops too.";
-const NOT_SENT: &str = "The conversation is not cleared";
-const NOT_SENT_NOTE: &str =
-    "Claude Code was not ready to take the command. Answer what it asks, then clear it again.";
-const CONFIRM: &str = "Clear conversation";
+const NOTE: &str = "Claude Code forgets all of it. Files and git stay.";
+const WITH_GOAL: &str = " The goal stops too.";
+const NOT_SENT: &str = "The conversation was not cleared";
+const NOT_SENT_NOTE: &str = "Claude Code was not ready. Answer what it asks, then clear it again.";
+const CONFIRM: &str = "Clear";
 
 pub fn confirm(view: Entity<SessionView>, goal: bool, window: &mut Window, cx: &mut App) {
     let note = if goal {

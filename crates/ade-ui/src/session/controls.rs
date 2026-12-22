@@ -16,12 +16,12 @@ use crate::widgets::row_icon;
 use crate::words::Words as _;
 
 const MODEL_LABEL: &str = "Model";
-const MODEL_HINT: &str = "Switch the model: /model";
-const PLUS_HINT: &str = "Mention files and run Claude Code commands";
+const MODEL_HINT: &str = "Model: /model";
+const PLUS_HINT: &str = "Files and commands";
 const MENTION_LABEL: &str = "Mention files…";
 const GOAL_LABEL: &str = "Goal";
 const GOAL_HINT: &str = "Work until it is done: /goal";
-const MODE_HINT: &str = "Permission mode";
+const MODE_HINT: &str = "Permissions";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Room {

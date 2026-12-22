@@ -6,8 +6,8 @@ use gpui_kit::{Context, ExternalPaths, PathPromptOptions, Window};
 use super::SessionView;
 use crate::status::agent_name;
 
-const GOAL_PLACEHOLDER: &str = "Describe what done means…";
-pub(super) const CARD_OPEN: &str = "Answer the card above first";
+const GOAL_PLACEHOLDER: &str = "What done means";
+pub(super) const CARD_OPEN: &str = "Answer above first";
 
 pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
     if card {
@@ -15,7 +15,7 @@ pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
     } else if goal {
         GOAL_PLACEHOLDER.to_owned()
     } else {
-        format!("Reply to {}…", agent_name(agent))
+        format!("Message {}", agent_name(agent))
     }
 }
 

@@ -14,7 +14,6 @@ use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, 
 use super::super::SessionView;
 use super::body::markdown;
 use crate::session::reader::Reading;
-use crate::status::agent_name;
 use crate::tokens::{size, space};
 
 const ROOM_SHARE: f32 = 0.36;
@@ -38,9 +37,9 @@ pub(crate) struct Measured {
 }
 
 impl Held {
-    pub(crate) fn new(agent: &str, plan: bool, window: &mut Window, cx: &mut App) -> Self {
+    pub(crate) fn new(plan: bool, window: &mut Window, cx: &mut App) -> Self {
         let refusal = if plan { "Keep planning" } else { "Deny" };
-        let placeholder = format!("{refusal}, and tell {agent} what to do instead");
+        let placeholder = format!("{refusal}, and say what to do instead");
         Self {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
@@ -218,13 +217,7 @@ impl SessionView {
             return;
         }
         let session_id = event.session_id;
-        let agent = self
-            .cockpit
-            .read(cx)
-            .state()
-            .session(session_id)
-            .map_or("the agent", |session| agent_name(session.agent));
-        let mut held = Held::new(agent, plan.is_some(), window, cx);
+        let mut held = Held::new(plan.is_some(), window, cx);
         held.fit_beside(feed);
         if let Some(plan) = plan {
             held.read_as_a_plan(plan, cx);

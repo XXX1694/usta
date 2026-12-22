@@ -17,7 +17,7 @@ use crate::words::Words as _;
 
 const COMPACT_AT: u8 = 70;
 const COMPACT: &str = "Compact";
-const COMPACT_HINT: &str = "The context is filling up: /compact";
+const COMPACT_HINT: &str = "Context is filling up: /compact";
 
 pub(super) fn context(
     session: &TaskSession,

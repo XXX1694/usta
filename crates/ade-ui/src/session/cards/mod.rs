@@ -24,7 +24,7 @@ use crate::surface::Card as _;
 use crate::tokens::{Type, face as letter, sheet, size, space};
 
 const WAITS: &str = "Needs you";
-const IN_TERMINAL: &str = "The answer is now given in the terminal";
+const IN_TERMINAL: &str = "Moved to the terminal";
 
 fn moved(id: ElementId, cx: &App) -> AnyElement {
     quiet(id, IN_TERMINAL, cx)

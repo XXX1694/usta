@@ -26,7 +26,7 @@ use crate::tokens::{Type, entry, radius, sheet, size, space, width};
 use crate::widgets::{ROW_GROUP, inline_icon, mono, still_mark};
 
 pub(super) const STARTING: &str = "Starting";
-const WAITS: &str = "Waits for your answer";
+const WAITS: &str = "Needs you";
 const DONE: &str = "Done";
 const NO_REPORT: &str = "Ended without a report";
 const NO_REASON: &str = "Stopped without saying why";

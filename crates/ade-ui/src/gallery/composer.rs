@@ -21,7 +21,7 @@ use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
-const PLACEHOLDER: &str = "Describe what done means…";
+const PLACEHOLDER: &str = "What done means";
 
 fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("gallery-{part}-{name}")))
@@ -65,38 +65,22 @@ pub fn effort(cx: &App) -> AnyElement {
                 .gap(space::S6)
                 .child(labelled(
                     "applied",
-                    popover(
-                        face(Some(2.0), false, Some("Opus"), None, Scale::FULL, cx),
-                        cx,
-                    ),
+                    popover(face(Some(2.0), false, None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "arrows · not applied yet",
-                    popover(
-                        face(Some(3.0), true, Some("Opus"), None, Scale::FULL, cx),
-                        cx,
-                    ),
+                    popover(face(Some(3.0), true, None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "Opus 4.6 · no xhigh",
-                    popover(
-                        face(
-                            Some(3.0),
-                            false,
-                            Some("Opus"),
-                            None,
-                            Scale::WITHOUT_XHIGH,
-                            cx,
-                        ),
-                        cx,
-                    ),
+                    popover(face(Some(3.0), false, None, Scale::WITHOUT_XHIGH, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "level not known",
-                    popover(face(None, false, Some("Opus"), None, Scale::FULL, cx), cx),
+                    popover(face(None, false, None, Scale::FULL, cx), cx),
                     cx,
                 )),
         )

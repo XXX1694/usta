@@ -29,7 +29,7 @@ impl Reading {
 }
 
 pub(crate) fn to_the_end(lines: usize) -> String {
-    format!("{lines} lines · scroll to read to the end")
+    format!("{lines} lines, scroll for the rest")
 }
 
 fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {
