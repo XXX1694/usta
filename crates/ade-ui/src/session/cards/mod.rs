@@ -7,7 +7,7 @@ mod question;
 
 pub(crate) use face::{Face, actions, face};
 pub(crate) use held::Held;
-pub(super) use held::HeldCards;
+pub(super) use held::{HeldCards, room};
 pub(super) use permission::permission;
 pub(super) use question::question;
 

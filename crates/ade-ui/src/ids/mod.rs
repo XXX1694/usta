@@ -8,12 +8,14 @@ mod composer;
 mod forms;
 mod look;
 mod permission;
+mod subagent;
 
 pub use changes::*;
 pub use composer::*;
 pub use forms::*;
 pub use look::*;
 pub use permission::*;
+pub use subagent::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const SIDEBAR_HOME: &str = "sidebar-home";

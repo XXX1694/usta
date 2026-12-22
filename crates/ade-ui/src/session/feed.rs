@@ -21,6 +21,7 @@ impl SessionView {
             self.expanded.clear();
             self.choices.clear();
             self.replied.clear();
+            self.readings.clear();
             self.effort.close();
             self.slash.closed = None;
             self.restart_list(cx);
@@ -42,15 +43,14 @@ impl SessionView {
         let pinned = self
             .shown
             .and_then(|session| self.cockpit.read(cx).state().timeline(session))
-            .map_or(0, Timeline::waiting_at_front);
+            .map_or(0, Timeline::pinned_at_front);
         let dropped = usize::try_from(trimmed.saturating_sub(self.trimmed))
             .unwrap_or(usize::MAX)
             .min(self.list.item_count());
         self.trimmed = trimmed;
         if dropped > 0 {
             self.list.splice(0..dropped, 0);
-            self.list
-                .remeasure_items(0..pinned.min(self.list.item_count()));
+            self.remeasure(0, pinned + 1);
         }
         let current = self.list.item_count();
         if target > current {
@@ -74,13 +74,11 @@ impl SessionView {
                 trimmed_before,
             } if Some(session) == self.shown => {
                 self.sync_list(cx);
-                match change {
-                    TimelineChange::Changed { at } => {
-                        if let Some(row) = self.row_now(at, trimmed_before) {
-                            self.list.remeasure_items(row..row + 1);
-                        }
-                    }
-                    TimelineChange::Added { at } => self.arrived(at, trimmed_before, cx),
+                if let Some(row) = self.row_now(change.at(), trimmed_before) {
+                    self.remeasure(row.saturating_sub(1), row + 2);
+                }
+                if let TimelineChange::Added { at } = change {
+                    self.arrived(at, trimmed_before, cx);
                 }
             }
             Change::Session(session) => self.clock_work(session, cx),
@@ -92,8 +90,16 @@ impl SessionView {
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {
                 self.sync_list(cx);
             }
+            Change::SubagentsLeft(session) if Some(session) == self.shown => {
+                self.remeasure(0, usize::MAX);
+            }
             _ => {}
         }
+    }
+
+    fn remeasure(&self, from: usize, to: usize) {
+        self.list
+            .remeasure_items(from..to.min(self.list.item_count()));
     }
 
     fn clock_work(&mut self, id: SessionId, cx: &App) {

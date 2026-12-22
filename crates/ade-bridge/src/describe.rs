@@ -257,6 +257,9 @@ pub fn output(response: &Value, limit: usize) -> String {
     let text = match response {
         Value::Null => String::new(),
         Value::String(text) => text.clone(),
+        Value::Object(fields) if fields.get("content").is_some_and(Value::is_array) => {
+            written(&fields["content"]).unwrap_or_else(|| response.to_string())
+        }
         Value::Object(fields) => {
             let streams: Vec<&str> = ["stdout", "stderr", "content", "result", "text"]
                 .into_iter()
@@ -269,9 +272,18 @@ pub fn output(response: &Value, limit: usize) -> String {
                 streams.join("\n")
             }
         }
-        other => other.to_string(),
+        blocks => written(blocks).unwrap_or_else(|| blocks.to_string()),
     };
     clip(&text, limit)
+}
+
+fn written(blocks: &Value) -> Option<String> {
+    let texts: Vec<&str> = blocks
+        .as_array()?
+        .iter()
+        .filter_map(|block| text(block, "text"))
+        .collect();
+    (!texts.is_empty()).then(|| texts.join("\n\n"))
 }
 
 pub fn clip(text: &str, limit: usize) -> String {
@@ -287,7 +299,19 @@ pub fn clip(text: &str, limit: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{first_line, said_line};
+    use serde_json::json;
+
+    use super::{first_line, output, said_line};
+
+    #[test]
+    fn what_a_tool_wrote_in_blocks_is_read_as_text() {
+        let blocks = json!([{ "type": "text", "text": "## Done" }, { "type": "text", "text": "Two files." }]);
+        let report = json!({ "status": "completed", "agentId": "a1", "content": blocks });
+        assert_eq!(output(&report, 80), "## Done\n\nTwo files.");
+        assert_eq!(output(&blocks, 80), "## Done\n\nTwo files.");
+        let picture = json!([{ "type": "image" }]);
+        assert_eq!(output(&picture, 80), picture.to_string());
+    }
 
     #[test]
     fn what_the_agent_said_is_summed_up_without_markdown_marks() {

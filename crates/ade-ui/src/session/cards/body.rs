@@ -1,19 +1,18 @@
 use ade_core::asked::revealed;
 use ade_core::{Asked, AskedKind, EventId};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, Div, KeyDownEvent, Pixels, ScrollHandle, SharedString, TestSupportExt, div, point, px,
-};
+use gpui_kit::{App, Div, Pixels, SharedString, div, px};
 
 use super::Held;
 use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
+use crate::fill;
 use crate::ids;
+use crate::session::reader::reader;
 use crate::session::said::said;
 use crate::syntax::Lang;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, size, space};
 
 const SHELL_TOOL: &str = "Bash";
 const ROW_CHARS: usize = 60;
@@ -88,23 +87,6 @@ fn extent(lines: &[DetailLine], room: Pixels) -> Option<String> {
     })
 }
 
-fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {
-    let room = scroll.bounds().size.height;
-    let lowest = -scroll.max_offset().y;
-    let at = scroll.offset();
-    let to = match key {
-        "up" => at.y + offset,
-        "down" => at.y - offset,
-        "pageup" => at.y + room,
-        "pagedown" => at.y - room,
-        "home" => px(0.),
-        "end" => lowest,
-        _ => return false,
-    };
-    scroll.set_offset(point(at.x, to.clamp(lowest, px(0.))));
-    true
-}
-
 pub(super) fn body(
     id: EventId,
     tool: &str,
@@ -131,9 +113,9 @@ pub(super) fn body(
     let content = if plan {
         div()
             .flex_none()
-            .px(space::S3)
-            .py(space::S2)
-            .type_body()
+            .px(space::S4)
+            .py(space::S3)
+            .type_prose()
             .child(said(id, &markdown(asked)))
     } else {
         let lang = match asked.kind {
@@ -145,46 +127,22 @@ pub(super) fn body(
             .border_0()
             .rounded(px(0.))
     };
-    let (scroll, ring) = (held.scroll.clone(), theme.ring);
-    let (wheeled, seen) = (held.scroll.clone(), held.wheeled.clone());
-    let area = div()
-        .id(ids::permission_body(id))
-        .w_full()
-        .max_h(held.room)
-        .overflow_y_scroll()
-        .track_scroll(&held.scroll)
-        .child(content)
-        .test_support();
+    let surface = if plan {
+        theme.background
+    } else {
+        fill::inset(cx)
+    };
     v_flex()
         .w_full()
-        .gap(space::S1)
-        .child(
-            div()
-                .relative()
-                .w_full()
-                .rounded(radius::LG)
-                .overflow_hidden()
-                .border_1()
-                .border_color(theme.border)
-                .when(plan, |frame| frame.bg(theme.background))
-                .when(!plan, |frame| frame.bg(theme.muted))
-                .track_focus(&held.reading)
-                .focus(move |style| style.border_color(ring))
-                .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if scrolled(&event.keystroke.key, &scroll, size::CODE_LINE * 3.) {
-                        cx.stop_propagation();
-                        window.refresh();
-                    }
-                })
-                .on_scroll(move |_, _, cx| {
-                    let at = wheeled.offset().y;
-                    if seen.replace(at) != at {
-                        cx.stop_propagation();
-                    }
-                })
-                .child(area)
-                .vertical_scrollbar(&held.scroll),
-        )
+        .gap(space::S2)
+        .child(reader(
+            ids::permission_body(id),
+            &held.reading,
+            held.room,
+            surface,
+            content,
+            cx,
+        ))
         .children(more.map(|more| {
             div()
                 .type_caption()

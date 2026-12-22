@@ -23,6 +23,7 @@ pub enum Change {
         trimmed_before: u64,
     },
     TimelineTrimmed(SessionId),
+    SubagentsLeft(SessionId),
     Draft(SessionId),
     Committed(SessionId),
 }
@@ -198,15 +199,27 @@ impl CockpitState {
     }
 
     fn upsert_session(&mut self, session: &Arc<TaskSession>, changes: &mut Vec<Change>) {
+        let mut rested = rests(session.agent_status);
         match self
             .sessions
             .iter_mut()
             .find(|known| known.id == session.id)
         {
-            Some(known) => *known = Arc::clone(session),
+            Some(known) => {
+                rested |= rests(known.agent_status);
+                *known = Arc::clone(session);
+            }
             None => self.sessions.push(Arc::clone(session)),
         }
         changes.push(Change::Session(session.id));
+        if rested
+            && self
+                .timelines
+                .get_mut(&session.id)
+                .is_some_and(Timeline::subagents_left)
+        {
+            changes.push(Change::SubagentsLeft(session.id));
+        }
         while self.ended_count() > ENDED_LIMIT {
             let Some(oldest) = self.oldest_replaceable() else {
                 break;
@@ -234,6 +247,13 @@ impl CockpitState {
                     .is_none_or(|latest| latest.id != session.id)
         })
     }
+}
+
+pub fn rests(status: AgentStatus) -> bool {
+    !matches!(
+        status,
+        AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::GateFailed
+    )
 }
 
 pub fn is_pending(status: AgentStatus) -> bool {

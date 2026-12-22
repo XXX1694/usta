@@ -7,6 +7,13 @@ use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
 use crate::session::{GateStatus, Stage};
 use crate::time;
 
+pub const SUBAGENT_WROTE: &str = "Message from a subagent";
+const REFUSED_BY_CLAUDE: &str = "denied-";
+
+pub fn refused_by_claude(call: &str) -> String {
+    format!("{REFUSED_BY_CLAUDE}{call}")
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TraceKind {
@@ -270,6 +277,16 @@ impl TraceEvent {
             TracePayload::Permission { decision: None, .. }
                 | TracePayload::Question { answer: None, .. }
         )
+    }
+
+    pub fn was_asked(&self) -> bool {
+        match &self.payload {
+            TracePayload::Permission { request_id, .. } => {
+                !request_id.starts_with(REFUSED_BY_CLAUDE)
+            }
+            TracePayload::Question { .. } => true,
+            _ => false,
+        }
     }
 
     pub fn is_settled(&self) -> bool {

@@ -7,12 +7,12 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, DemoFeed, EventBus, PermissionDecision, PermissionMode, QuestionAnswer,
-    TraceEvent, TraceKind, TracePayload, UserReply,
+    SubagentState, Timeline, TimelineItem, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use common::{collect, feed, session_titled, sessions, texts, traces, wait_for};
 
 #[tokio::test(start_paused = true)]
-async fn the_agent_opens_and_closes_a_job_in_plain_words_and_names_its_subagents() {
+async fn the_agent_opens_and_closes_a_job_in_plain_words_and_its_subagents_report() {
     let events = feed(Duration::from_secs(120)).await;
     let session = session_titled(&events, "Biometric unlock on the sign-in screen");
 
@@ -31,21 +31,74 @@ async fn the_agent_opens_and_closes_a_job_in_plain_words_and_names_its_subagents
     assert_eq!(ordered[0].kind, TraceKind::Prompt);
     assert_eq!(ordered[1].kind, TraceKind::Message);
 
-    let mut subagents: Vec<&str> = ordered
+    let launches: Vec<&Arc<TraceEvent>> = ordered
         .iter()
-        .filter(|trace| trace.kind == TraceKind::Subagent)
-        .map(|trace| trace.summary.as_str())
+        .filter(|trace| trace.kind == TraceKind::Subagent && trace.parent_id.is_none())
         .collect();
-    subagents.dedup();
+    let tasks: Vec<&str> = launches
+        .iter()
+        .map(|launch| launch.summary.as_str())
+        .collect();
     assert_eq!(
-        subagents,
+        tasks,
         [
-            "Planner started",
-            "Implementer started",
-            "Reviewer started",
-            "QA started"
+            "Reading the sign-in flow",
+            "Working on the Biometrics port",
+            "Working on AuthBloc",
+            "Working on SignInScreen",
+            "Writing AuthBloc tests",
+            "Fixing the failing bloc test",
+            "Reviewing the diff",
+            "Walking through Sign in on iOS",
         ]
     );
+    for launch in launches {
+        let reports = ordered
+            .iter()
+            .filter(|trace| trace.kind == TraceKind::Subagent)
+            .filter(|trace| trace.parent_id == Some(launch.id));
+        assert_eq!(reports.count(), 1, "{} reports once", launch.summary);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_subagents_of_one_turn_work_side_by_side() {
+    let events = feed(Duration::from_secs(120)).await;
+    let session = session_titled(&events, "Currency picker remembers the last choice");
+    let timeline = Timeline::from_events(
+        traces(&events)
+            .into_iter()
+            .filter(|trace| trace.session_id == session),
+    );
+    let crew: Vec<(&str, SubagentState, usize)> = timeline
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            TimelineItem::Subagent(subagent) => Some((
+                subagent.task().unwrap_or_default(),
+                subagent.state(),
+                subagent.steps(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        crew[..2],
+        [
+            ("Store the last currency per trip", SubagentState::Done, 2),
+            (
+                "Preselect the last currency in the picker",
+                SubagentState::Done,
+                5
+            ),
+        ]
+    );
+    let waited = sessions(&events)
+        .into_iter()
+        .filter(|state| state.id == session && state.waits_for_subagents)
+        .map(|state| state.activity.clone().unwrap_or_default())
+        .any(|line| line == "2 subagents are working");
+    assert!(waited);
 }
 
 #[tokio::test(start_paused = true)]

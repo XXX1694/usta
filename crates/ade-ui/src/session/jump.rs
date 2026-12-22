@@ -46,11 +46,12 @@ fn floating() -> Div {
 
 pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> [AnyElement; 2] {
     let following = view.list.is_following_tail();
+    let settled = !view.folds.moving(cx);
     let list = view.list.clone();
     let entity = cx.entity();
     let watch = canvas(
         move |_, window, cx| {
-            if list.is_following_tail() != following {
+            if settled && list.is_following_tail() != following {
                 window.defer(cx, move |_, cx| entity.update(cx, |_, cx| cx.notify()));
             }
         },

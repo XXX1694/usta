@@ -25,6 +25,10 @@ pub(super) fn checklist(
     let progress = session.task_progress();
     let shown = glide(ids::task_meter(session.id), progress, window, cx);
     let theme = cx.theme();
+    let doing = session
+        .activity
+        .as_deref()
+        .filter(|_| !session.waits_for_subagents);
     let list = v_flex()
         .w_full()
         .mt(space::S3)
@@ -60,7 +64,7 @@ pub(super) fn checklist(
                     .id(ids::TASKS_LIST)
                     .px(space::S3)
                     .pb(space::S2)
-                    .child(rail(&session.tasks, session.activity.as_deref(), cx))
+                    .child(rail(&session.tasks, doing, cx))
                     .test_support(),
             )
         });

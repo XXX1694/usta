@@ -41,7 +41,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{SlotRow, SlotStart, Standing, Worktrees};
-pub use state::{Change, CockpitState, is_pending};
+pub use state::{Change, CockpitState, is_pending, rests};
 pub use trouble::Trouble;
 
 use crate::bridge;

@@ -6,14 +6,15 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div, relative};
 
 use super::super::SessionView;
-use super::super::items::head;
+use super::super::rows::{Line, line};
 use super::title_row;
 use crate::fill;
 use crate::ids;
 use crate::surface::Card as _;
+use crate::theme::layout;
 use crate::tokens::{radius, size, space};
 use crate::widgets::{Idle as _, lit_primary, mono, row_icon};
 
@@ -40,19 +41,26 @@ pub(in super::super) fn question(
                 .get(*index)
                 .cloned()
                 .unwrap_or_else(|| format!("option {}", index + 1)),
-            QuestionAnswer::Skipped => "skipped".to_owned(),
+            QuestionAnswer::Skipped => "Skipped".to_owned(),
         };
-        return head(
-            ids::question_card(id),
-            IconName::MessageCircleQuestionMark,
-            None,
-            RowLabel {
-                text: question.clone(),
-                code: None,
-                note: Some(chosen),
+        let said = div()
+            .flex_none()
+            .max_w(relative(layout::NOTE_SHARE))
+            .truncate()
+            .text_color(cx.theme().foreground)
+            .child(SharedString::from(chosen));
+        return line(
+            Line {
+                id: ids::question_card(id),
+                icon: IconName::MessageCircleQuestionMark,
+                tint: None,
+                label: RowLabel {
+                    text: question.clone(),
+                    ..RowLabel::default()
+                },
+                extra: Some(said.into_any_element()),
+                toggle: None,
             },
-            None,
-            None,
             cx,
         );
     }

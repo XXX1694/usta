@@ -1,13 +1,12 @@
-use std::cell::Cell;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use ade_core::{EventId, PermissionDecision, TimelineItem, TracePayload, UserReply};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, ScrollHandle, Subscription, Window};
+use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window};
 
 use super::super::SessionView;
+use crate::session::reader::Reading;
 use crate::status::agent_name;
 use crate::tokens::size;
 
@@ -15,11 +14,9 @@ const ROOM_SHARE: f32 = 0.36;
 
 pub(crate) struct Held {
     pub reason: Entity<InputState>,
-    pub scroll: ScrollHandle,
-    pub reading: FocusHandle,
+    pub reading: Reading,
     pub card: FocusHandle,
     pub room: Pixels,
-    pub wheeled: Rc<Cell<Pixels>>,
 }
 
 impl Held {
@@ -27,23 +24,25 @@ impl Held {
         let placeholder = format!("Tell {agent} what to do instead (optional)");
         Self {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
-            scroll: ScrollHandle::new(),
-            reading: cx.focus_handle().tab_stop(true),
+            reading: Reading::new(cx),
             card: cx.focus_handle(),
             room: size::ASKED,
-            wheeled: Rc::default(),
         }
     }
 
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
-        let cap = if plan { size::PLAN } else { size::ASKED };
-        self.room = cap.min(window.viewport_size().height * ROOM_SHARE);
+        self.room = room(plan, window);
     }
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (!words.is_empty()).then_some(words)
     }
+}
+
+pub(crate) fn room(prose: bool, window: &Window) -> Pixels {
+    let cap = if prose { size::PLAN } else { size::ASKED };
+    cap.min(window.viewport_size().height * ROOM_SHARE)
 }
 
 pub(crate) struct Waiting {
@@ -91,7 +90,7 @@ impl SessionView {
         };
         self.hold(&item, window, cx);
         if let Some(held) = self.cards.get(id) {
-            window.focus(&held.reading, cx);
+            window.focus(&held.reading.focus, cx);
         }
     }
 

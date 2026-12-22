@@ -150,6 +150,15 @@ impl<K: Hash + Eq + Copy> Toggles<K> {
         self.at.insert(key, at);
     }
 
+    pub fn moving(&self, cx: &App) -> bool {
+        let now = now(cx);
+        !cx.reduce_motion()
+            && self
+                .at
+                .values()
+                .any(|since| now.saturating_duration_since(*since) < motion::BASE)
+    }
+
     pub fn since(&self, key: K) -> Option<Instant> {
         self.at.get(&key).copied()
     }
