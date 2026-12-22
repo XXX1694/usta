@@ -35,7 +35,7 @@ const REACH: f32 = 350.0;
 const BEAM: f32 = 0.75;
 const PHASE_BITS: u64 = 0xffff;
 const PHASE_SCALE: f32 = 65_536.0;
-const DIMMED: f32 = 0.42;
+const DIMMED: f32 = 0.52;
 const HALOS: [(f32, f32); 3] = [(150.0, 0.14), (104.0, 0.2), (66.0, 0.3)];
 const FLASH: f32 = 0.9;
 
