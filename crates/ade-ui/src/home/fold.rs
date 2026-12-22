@@ -7,10 +7,11 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
 
+use crate::fill;
 use crate::ids;
 use crate::motion::{self, Reveal};
-use crate::steps::{glide, meter, rail};
-use crate::tokens::{radius, space};
+use crate::steps::{figures, glide, meter, rail};
+use crate::tokens::{Type, radius, space};
 use crate::widgets::inline_icon;
 
 const SHOW: &str = "Show the steps";
@@ -37,6 +38,7 @@ impl Steps {
     pub(super) fn toggle(
         &self,
         session: &TaskSession,
+        drawn: bool,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -51,7 +53,9 @@ impl Steps {
             .px(space::S1)
             .rounded(radius::MD)
             .cursor_pointer()
-            .hover(|toggle| toggle.bg(cx.theme().secondary))
+            .type_meta()
+            .text_color(cx.theme().muted_foreground)
+            .hover(|toggle| toggle.bg(fill::selected(cx)))
             .tooltip(move |window, cx| {
                 Tooltip::new(if open { HIDE } else { SHOW }).build(window, cx)
             })
@@ -66,7 +70,13 @@ impl Steps {
                     cx.notify();
                 });
             })
-            .child(meter(shown, progress, cx))
+            .map(|toggle| {
+                if drawn {
+                    toggle.child(meter(shown, progress, cx))
+                } else {
+                    toggle.child(figures(progress))
+                }
+            })
             .child(inline_icon(if open {
                 IconName::ChevronDown
             } else {
@@ -94,7 +104,8 @@ impl Steps {
                 div()
                     .id(ids::home_steps_list(session.id))
                     .w_full()
-                    .pt(space::S1)
+                    .px(space::CARD)
+                    .pb(space::S3)
                     .child(rail(&session.tasks, session.activity.as_deref(), cx))
                     .test_support(),
             )
