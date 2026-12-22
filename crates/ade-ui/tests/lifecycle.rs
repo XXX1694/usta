@@ -255,6 +255,8 @@ fn a_session_that_needs_the_user_is_announced_and_a_click_opens_it(cx: &mut Test
         cx,
         vec![BusEvent::Session(Arc::new(running.clone()))],
     );
+    cockpit.update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
+    frame(cx);
     let mut again = running.clone();
     again.agent_status = AgentStatus::NeedsYou;
     again.attention = Some("Allow Bash: flutter analyze".to_owned());

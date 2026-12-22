@@ -177,7 +177,7 @@ impl Shell {
         };
         let open = view.shown_session() == Some(id);
         let watching = open && window.is_window_active();
-        let listed = view.view() == CenterView::Home;
+        let listed = view.view() == CenterView::Home || view.sidebar_shown();
         if !waits(session.agent_status) {
             toasts::dismiss_question(id, cx);
         }
