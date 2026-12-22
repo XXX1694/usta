@@ -3,7 +3,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, Pixels, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, Pixels, Subscription, Window, div};
 
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
@@ -29,7 +29,7 @@ pub struct Shell {
     panel: Entity<Panel>,
     project: Entity<ProjectView>,
     columns: Entity<ResizableState>,
-    panel_sized: bool,
+    panel_sized_for: Option<Pixels>,
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _subscriptions: [Subscription; 6],
@@ -111,7 +111,7 @@ impl Shell {
             panel,
             project,
             columns,
-            panel_sized: false,
+            panel_sized_for: None,
             kept_widths,
             notifier: Notifier::default(),
             _subscriptions: subscriptions,
@@ -125,7 +125,10 @@ impl Shell {
         let widths = self.cockpit.read(cx).fit_widths();
         let sidebar =
             measured(SIDEBAR_COLUMN, layout::SIDEBAR_RANGE.start).unwrap_or(widths.sidebar);
-        let panel = measured(PANEL_COLUMN, layout::PANEL_RANGE.start).unwrap_or(widths.panel);
+        let widest = self.widest_panel(cx);
+        let panel = measured(PANEL_COLUMN, layout::PANEL_RANGE.start)
+            .filter(|panel| *panel < widest || widths.panel < widest)
+            .unwrap_or(widths.panel);
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.set_column_widths(sidebar, panel, cx)
         });
@@ -148,13 +151,26 @@ impl Shell {
         });
     }
 
-    fn size_revealed_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.panel_sized {
+    fn widest_panel(&self, cx: &App) -> Pixels {
+        let view = self.cockpit.read(cx);
+        let most = layout::PANEL_RANGE.end;
+        if view.sidebar_shown() {
+            return most;
+        }
+        (view.fit_widths().window - layout::CENTER_MIN).clamp(layout::PANEL_RANGE.start, most)
+    }
+
+    fn size_revealed_panel(&mut self, widest: Pixels, window: &mut Window, cx: &mut Context<Self>) {
+        let wanted = match self.panel_sized_for {
+            None => self.kept_widths.1,
+            Some(_) => self.cockpit.read(cx).fit_widths().panel,
+        };
+        let width = wanted.min(widest);
+        if self.panel_sized_for == Some(width) || self.columns.read(cx).is_resizing() {
             return;
         }
-        self.panel_sized = true;
+        self.panel_sized_for = Some(width);
         let columns = self.columns.clone();
-        let width = self.kept_widths.1;
         window.defer(cx, move |window, cx| {
             columns.update(cx, |columns, cx| {
                 columns.resize_panel(PANEL_COLUMN, width, window, cx);
@@ -256,8 +272,9 @@ impl Render for Shell {
         let in_session = shown == CenterView::Session && view.selected_session().is_some();
         let maximized = in_session && view.terminal_maximized();
         let fit = view.fit();
+        let widest = self.widest_panel(cx);
         if fit.panel {
-            self.size_revealed_panel(window, cx);
+            self.size_revealed_panel(widest, window, cx);
         }
         let view = self.cockpit.read(cx);
         let live = view.state().anyone_working();
@@ -328,7 +345,7 @@ impl Render for Shell {
                     .child(
                         resizable_panel()
                             .size(self.kept_widths.1)
-                            .size_range(layout::PANEL_RANGE)
+                            .size_range(layout::PANEL_RANGE.start..widest)
                             .fixed()
                             .visible(fit.panel)
                             .child(self.panel.clone()),
