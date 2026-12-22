@@ -5,6 +5,14 @@ use serde::{Deserialize, Serialize};
 use crate::device::Target;
 use crate::live::Area;
 
+const FOCUSED: &str = "focused";
+const FIELDS: [&str; 5] = [
+    "textbox",
+    "searchbox",
+    "searchfield",
+    "combobox",
+    "spinbutton",
+];
 const CONTAINERS: [&str; 6] = ["generic", "none", "group", "layout", "view", "other"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +48,8 @@ pub struct Node {
     pub bounds: Option<Bounds>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Node>,
+    #[serde(skip)]
+    pub secret: bool,
 }
 
 impl Node {
@@ -55,6 +65,14 @@ impl Node {
             return Some(self);
         }
         self.children.iter().find_map(|child| child.find(reference))
+    }
+
+    pub fn focused_field(&self) -> Option<&Node> {
+        let focused = self.states.iter().any(|state| state == FOCUSED);
+        if focused && FIELDS.contains(&self.role.as_str()) {
+            return Some(self);
+        }
+        self.children.iter().find_map(Node::focused_field)
     }
 
     pub fn extent(&self) -> Option<(i32, i32)> {
@@ -180,6 +198,22 @@ mod tests {
             }),
             ..Node::new("button")
         }
+    }
+
+    #[test]
+    fn the_field_with_the_focus_is_a_field_and_not_the_page_around_it() {
+        let focused = |role: &str, children| Node {
+            states: vec![FOCUSED.to_owned()],
+            children,
+            ..Node::new(role)
+        };
+        let page = focused("page", vec![Node::new("textbox")]);
+        assert_eq!(page.focused_field(), None);
+        let page = focused(
+            "page",
+            vec![Node::new("button"), focused("textbox", vec![])],
+        );
+        assert_eq!(page.focused_field(), page.children.last());
     }
 
     #[test]

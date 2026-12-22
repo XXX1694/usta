@@ -88,6 +88,7 @@ fn node_of(element: &Map<String, Value>, seen: &mut usize) -> Node {
         .unwrap_or_default();
     let knob = (role == SWITCH).then(|| knob_among(&children)).flatten();
     Node {
+        secret: is_secret(element),
         reference,
         name: name_of(element, &role, &children),
         role,
@@ -99,6 +100,13 @@ fn node_of(element: &Map<String, Value>, seen: &mut usize) -> Node {
         bounds: knob.or_else(|| element.get("frame").and_then(bounds_of)),
         children,
     }
+}
+
+fn is_secret(element: &Map<String, Value>) -> bool {
+    ["type", "role", "subrole"]
+        .into_iter()
+        .filter_map(|key| said(element, key))
+        .any(|kind| kind.to_ascii_lowercase().contains("securetextfield"))
 }
 
 fn name_of(element: &Map<String, Value>, role: &str, children: &[Node]) -> String {

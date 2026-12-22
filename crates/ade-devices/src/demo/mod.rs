@@ -16,6 +16,7 @@ use world::Scene;
 
 pub const DEMO_PHONE: &str = "ios:harbor-phone";
 const LABEL: &str = "Harbor phone";
+const PASSWORD: &str = "Password";
 const POINTS: (i32, i32) = (402, 874);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -57,37 +58,73 @@ impl Screen {
         }
     }
 
-    fn elements(self) -> &'static [(&'static str, &'static str)] {
+    fn elements(self) -> &'static [Element] {
         match self {
             Screen::SignIn => &[
-                ("heading", "Harbor"),
-                ("textfield", "Email"),
-                ("textfield", "Password"),
-                ("button", "Sign in"),
-                ("button", "Use Face ID"),
-                ("button", "Create an account"),
+                Element("heading", "Harbor", [24, 354, 110, 30]),
+                Element("textbox", "Email", [24, 439, 354, 52]),
+                Element("textbox", PASSWORD, [24, 503, 354, 52]),
+                Element("button", "Forgot password?", [258, 568, 119, 18]),
+                Element("button", "Sign in", [24, 603, 354, 52]),
+                Element("button", "Use Face ID", [24, 667, 354, 52]),
+                Element("button", "Create an account", [176, 808, 123, 20]),
             ],
             Screen::FaceId => &[
-                ("heading", "Unlock Harbor"),
-                ("text", "Look at your phone to sign in"),
-                ("button", "Use password instead"),
+                Element("heading", "Unlock Harbor", [129, 671, 144, 20]),
+                Element("text", "Look at your phone to sign in", [106, 702, 190, 38]),
+                Element("button", "Use password instead", [24, 764, 354, 52]),
             ],
             Screen::Trips => &[
-                ("heading", "Trips"),
-                ("button", "Search"),
-                ("button", "Settle up"),
-                ("cell", "Lisbon in October"),
-                ("cell", "Almaty mountains"),
-                ("button", "New expense"),
+                Element("heading", "Trips", [20, 70, 80, 32]),
+                Element("button", "Search", [342, 62, 40, 40]),
+                Element("button", "Settle up", [269, 146, 95, 38]),
+                Element("cell", "Lisbon in October", [20, 284, 362, 191]),
+                Element("cell", "Almaty mountains", [20, 489, 362, 191]),
+                Element("button", "New expense", [176, 791, 50, 50]),
             ],
             Screen::Currency => &[
-                ("heading", "Currency"),
-                ("searchfield", "Name or code"),
-                ("cell", "Kazakhstani tenge"),
-                ("cell", "Euro"),
-                ("cell", "British pound"),
+                Element("heading", "Currency", [21, 140, 93, 20]),
+                Element("button", "Close", [352, 133, 30, 30]),
+                Element("textbox", "Name or code", [20, 180, 362, 40]),
+                Element("cell", "Kazakhstani tenge", [20, 265, 362, 64]),
+                Element("cell", "Euro", [20, 374, 362, 64]),
+                Element("cell", "British pound", [20, 438, 362, 64]),
             ],
         }
+    }
+
+    fn after(self, pressed: &str) -> Self {
+        match (self, pressed) {
+            (_, "Email" | PASSWORD | "Name or code") => self,
+            (Screen::SignIn, "Sign in") => Screen::Trips,
+            (Screen::FaceId, "Use password instead") => Screen::SignIn,
+            (Screen::Currency, _) => Screen::Trips,
+            _ => self.next(),
+        }
+    }
+}
+
+struct Element(&'static str, &'static str, [i32; 4]);
+
+impl Element {
+    fn bounds(&self) -> Bounds {
+        let [x, y, width, height] = self.2;
+        Bounds {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    fn contains(&self, x: i32, y: i32) -> bool {
+        let Bounds {
+            x: left,
+            y: top,
+            width,
+            height,
+        } = self.bounds();
+        (left..left + width).contains(&x) && (top..top + height).contains(&y)
     }
 }
 
@@ -114,20 +151,23 @@ impl DemoPhone {
         self.phone.go(self.screen().previous());
     }
 
+    fn named(&self, reference: &str) -> Result<String, DeviceError> {
+        self.page()
+            .find(reference)
+            .filter(|_| !reference.is_empty())
+            .map(|element| element.name.clone())
+            .ok_or_else(|| DeviceError::NoSuchElement(reference.to_owned()))
+    }
+
     fn page(&self) -> Node {
-        let height = POINTS.1 / 8;
-        let children = (0..)
+        let children = (1..)
             .zip(self.screen().elements())
-            .map(|(row, (role, name))| Node {
-                reference: format!("e{}", row + 1),
-                name: (*name).to_owned(),
-                bounds: Some(Bounds {
-                    x: 0,
-                    y: row * height,
-                    width: POINTS.0,
-                    height,
-                }),
-                ..Node::new(*role)
+            .map(|(number, element)| Node {
+                reference: format!("e{number}"),
+                name: element.1.to_owned(),
+                bounds: Some(element.bounds()),
+                secret: element.1 == PASSWORD,
+                ..Node::new(element.0)
             })
             .collect();
         Node {
@@ -167,13 +207,23 @@ impl Device for DemoPhone {
         Ok(self.page())
     }
 
-    fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
-        self.step(1);
+    fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
+        let screen = self.screen();
+        let pressed = match target {
+            Target::Element(reference) => Some(self.named(reference)?),
+            Target::Point { x, y } => screen
+                .elements()
+                .iter()
+                .find(|element| element.contains(*x, *y))
+                .map(|element| element.1.to_owned()),
+        };
+        self.phone
+            .go(pressed.map_or(screen.next(), |name| screen.after(&name)));
         Ok(())
     }
 
-    fn type_text(&mut self, _: &str, _: Option<&str>) -> Result<(), DeviceError> {
-        Ok(())
+    fn type_text(&mut self, _: &str, into: Option<&str>) -> Result<(), DeviceError> {
+        into.map_or(Ok(()), |reference| self.named(reference).map(drop))
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
@@ -260,6 +310,10 @@ mod tests {
         assert!(phone.tree()?.count() > 3);
         let second = phone.place_of(&Target::Element("e2".to_owned()));
         assert!(second.is_some_and(|area| area.top > 0.1 && area.top < 0.2));
+        phone.tap(&Target::Element("e2".to_owned()))?;
+        phone.tap(&Target::Element("e2".to_owned()))?;
+        assert_eq!(phone.screen(), Screen::Currency, "closed, then searched");
+        assert!(phone.tap(&Target::Element("e90".to_owned())).is_err());
         Ok(())
     }
 }

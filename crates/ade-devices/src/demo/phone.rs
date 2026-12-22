@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use super::Screen;
 use super::canvas::{Canvas, HEIGHT};
 use super::world::{Scene, World};
-use crate::live::{Act, Bell, Button, Feed, Grip, Key, Live, Pace, Source};
+use crate::live::{Act, Bell, Button, Clock, Feed, Grip, Key, Live, Pace, Source};
 
 const MODEL: &str = "iPhone 17 Pro";
 const NAME: &str = "The demo phone";
@@ -21,12 +21,14 @@ struct ByHand {
 
 #[derive(Clone, Default)]
 pub struct Beats {
+    clock: Clock,
     by_hand: Option<Arc<Mutex<ByHand>>>,
 }
 
 impl Beats {
     pub fn by_hand() -> Self {
         Self {
+            clock: Clock::by_hand(),
             by_hand: Some(Arc::default()),
         }
     }
@@ -35,6 +37,7 @@ impl Beats {
         let Some(hand) = &self.by_hand else {
             return;
         };
+        self.clock.advance(by);
         let mut hand = locked(hand);
         hand.left += by;
         hand.phones.retain(|phone| phone.strong_count() > 0);
@@ -91,7 +94,8 @@ pub(super) fn switched_on(beats: &Beats) -> (Arc<Phone>, Live) {
         ..Grip::default()
     };
     let touched = Arc::clone(&phone);
-    let (live, feed) = Live::open(MODEL, Source::best(NAME, grip), move |act, _| {
+    let source = Source::best(NAME, grip);
+    let (live, feed) = Live::open_by(beats.clock.clone(), MODEL, source, move |act, _| {
         touched.take(act);
         Ok(())
     });

@@ -101,7 +101,12 @@ fn a_tap_on_an_element_clicks_the_middle_of_its_box() {
         _ => Reply::ok(json!({})),
     });
 
-    peer.device.tap(&Target::Element("e25".to_owned())).unwrap();
+    let button = Target::Element("e25".to_owned());
+    assert_eq!(peer.device.place_of(&button), None, "a page is not asked");
+    peer.device.tap(&button).unwrap();
+    let area = peer.device.place_of(&button).unwrap();
+    assert!((area.center().x - 86.0 / 1280.0).abs() < 1e-4);
+    assert!((area.height - 30.0 / 800.0).abs() < 1e-4);
 
     let asked = peer.asked_since_setup();
     assert_eq!(asked[0].0, "DOM.scrollIntoViewIfNeeded");

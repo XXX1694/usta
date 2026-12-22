@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use super::feed::Feed;
+use super::hold::Hold;
 use super::keys::Press;
 use super::place::Place;
 use super::wheel::Fingers;
@@ -94,6 +95,15 @@ impl Act {
             Act::Wheel(wheel) => matches!(wheel.roll, Roll::Held | Roll::Notch | Roll::Coasting),
             Act::Hover(_) => true,
             _ => false,
+        }
+    }
+
+    fn takes_the_screen(&self) -> bool {
+        match self {
+            Act::Touch(touch) => touch.phase != Phase::Cancel,
+            Act::Wheel(wheel) => wheel.roll != Roll::Coasting,
+            Act::Hover(_) => false,
+            _ => true,
         }
     }
 
@@ -216,16 +226,19 @@ impl Queue {
 #[derive(Clone)]
 pub struct Hand {
     queue: Arc<Queue>,
+    hold: Hold,
     trouble: watch::Sender<Option<String>>,
 }
 
 impl Hand {
     pub(super) fn over(
         feed: Feed,
+        hold: Hold,
         carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
     ) -> Self {
         let hand = Self {
             queue: Arc::default(),
+            hold,
             trouble: watch::channel(None).0,
         };
         let (queue, trouble) = (Arc::clone(&hand.queue), hand.trouble.clone());
@@ -240,7 +253,14 @@ impl Hand {
     }
 
     pub fn send(&self, act: Act) {
+        if act.takes_the_screen() {
+            self.hold.touched();
+        }
         self.queue.put(act);
+    }
+
+    pub(super) fn hold(&self) -> &Hold {
+        &self.hold
     }
 
     pub fn let_go(&self) {

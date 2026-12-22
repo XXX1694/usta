@@ -1,6 +1,8 @@
 mod bell;
+mod clock;
 mod feed;
 mod hand;
+mod hold;
 mod keys;
 mod memory;
 mod picture;
@@ -13,8 +15,10 @@ use std::sync::Arc;
 use tokio::sync::watch;
 
 pub use bell::Bell;
+pub use clock::Clock;
 pub use feed::Feed;
 pub use hand::{Act, Button, Hand, Phase, Roll, Side, Touch, Wheel};
+pub use hold::{AFTER_A_TOUCH, AFTER_TAKING_OVER, Hold, Holding};
 pub use keys::{Key, Modifiers, Press};
 pub use memory::Memory;
 #[cfg(target_os = "macos")]
@@ -121,8 +125,17 @@ impl Live {
         source: Source,
         carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
     ) -> (Self, Feed) {
+        Self::open_by(Clock::default(), model, source, carry)
+    }
+
+    pub fn open_by(
+        clock: Clock,
+        model: &str,
+        source: Source,
+        carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
+    ) -> (Self, Feed) {
         let feed = Feed::new(source);
-        let hand = Hand::over(feed.clone(), carry);
+        let hand = Hand::over(feed.clone(), Hold::by(clock), carry);
         let live = Self {
             model: model.into(),
             reins: Arc::new(Reins {
@@ -147,6 +160,10 @@ impl Live {
 
     pub fn hand(&self) -> &Hand {
         &self.reins.hand
+    }
+
+    pub fn hold(&self) -> &Hold {
+        self.reins.hand.hold()
     }
 
     pub fn pace(&self, pace: Pace) {

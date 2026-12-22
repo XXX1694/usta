@@ -39,6 +39,7 @@ pub struct WebDevice {
     chrome: Option<Chrome>,
     live: Live,
     address: String,
+    boxed: Option<(String, Area)>,
 }
 
 impl WebDevice {
@@ -87,6 +88,7 @@ impl WebDevice {
             page,
             chrome: None,
             address: String::new(),
+            boxed: None,
         };
         for domain in DOMAINS {
             device.ask(&format!("{domain}.enable"), json!({}))?;
@@ -153,6 +155,7 @@ impl WebDevice {
         if corners.len() != 8 {
             return Err(DeviceError::NotOnScreen(reference.to_owned()));
         }
+        self.boxed = Some((reference.to_owned(), area_of(&corners)));
         let across = (corners[0] + corners[2] + corners[4] + corners[6]) / 4.0;
         let down = (corners[1] + corners[3] + corners[5] + corners[7]) / 4.0;
         Ok((across, down))
@@ -184,6 +187,23 @@ impl WebDevice {
         self.ask("Page.navigateToHistoryEntry", json!({ "entryId": earlier }))?;
         self.wait_for_load(loads);
         Ok(())
+    }
+}
+
+fn area_of(corners: &[f64]) -> Area {
+    let side = |from: usize, whole: u32| {
+        let along = corners.iter().skip(from).step_by(2);
+        let least = along.clone().copied().fold(f64::INFINITY, f64::min);
+        let most = along.copied().fold(f64::NEG_INFINITY, f64::max);
+        let whole = f64::from(whole);
+        ((least / whole) as f32, ((most - least) / whole) as f32)
+    };
+    let ((left, width), (top, height)) = (side(0, VIEWPORT.0), side(1, VIEWPORT.1));
+    Area {
+        left,
+        top,
+        width,
+        height,
     }
 }
 
@@ -312,7 +332,11 @@ impl Device for WebDevice {
                 *x as f32 / VIEWPORT.0 as f32,
                 *y as f32 / VIEWPORT.1 as f32,
             ))),
-            Target::Element(_) => None,
+            Target::Element(reference) => self
+                .boxed
+                .as_ref()
+                .filter(|(boxed, _)| boxed == reference)
+                .map(|(_, area)| *area),
         }
     }
 
