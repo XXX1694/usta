@@ -25,11 +25,13 @@ use std::env;
 #[cfg(target_os = "macos")]
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::error::DeviceError;
 use crate::leash::Leash;
-use crate::loans::Loans;
+use crate::loans::{Loan, Loans};
 use crate::program::{Program, find_program};
 
 pub use boots::Boots;
@@ -131,21 +133,39 @@ impl Simctl {
         parse_devices(&self.simctl.text(&["list", "devices", "--json"], QUICK)?)
     }
 
-    pub fn boot(&self, udid: &str, patience: Duration) -> Result<(), DeviceError> {
+    pub fn boot(&self, udid: &str, patience: Duration) -> Result<Option<Loan>, DeviceError> {
+        let is_theirs = Arc::new(AtomicBool::new(false));
+        let loan = self.loans.lend({
+            let (simctl, udid) = (self.clone(), udid.to_owned());
+            let is_theirs = Arc::clone(&is_theirs);
+            move || {
+                if is_theirs.load(Ordering::SeqCst) {
+                    simctl.under_way.cut();
+                } else {
+                    let _ = simctl.shut_down_unwaited(&udid);
+                }
+            }
+        });
         let patience = patience.min(LONGEST_BOOT);
         let begun = Instant::now();
         let booted = self.wait_for(&["boot", udid], patience);
-        let is_ours = booted.is_ok();
-        settled(booted, "booted")?;
+        let is_ours = !matches!(booted, Err(DeviceError::Failed { .. }));
+        is_theirs.store(!is_ours, Ordering::SeqCst);
+        let ready = settled(booted, &["booted", "booting"]).and_then(|()| {
+            if is_ours {
+                self.note(udid);
+            }
+            let left = patience.saturating_sub(begun.elapsed());
+            self.wait_for(&["bootstatus", udid], left)
+        });
+        if is_ours && ready.is_err() {
+            let _ = self.shut_down(udid);
+        }
+        ready?;
         if is_ours {
             self.note(udid);
         }
-        let left = patience.saturating_sub(begun.elapsed());
-        self.wait_for(&["bootstatus", udid], left)?;
-        if is_ours {
-            self.note(udid);
-        }
-        Ok(())
+        Ok(is_ours.then_some(loan))
     }
 
     fn wait_for(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
@@ -186,7 +206,7 @@ impl Simctl {
     }
 
     pub fn shut_down(&self, udid: &str) -> Result<(), DeviceError> {
-        settled(self.simctl.text(&["shutdown", udid], SLOW), "shutdown")?;
+        settled(self.simctl.text(&["shutdown", udid], SLOW), &["shutdown"])?;
         self.boots.ended(udid);
         Ok(())
     }
@@ -230,9 +250,13 @@ impl Simctl {
     }
 }
 
-fn settled(answer: Result<String, DeviceError>, state: &str) -> Result<(), DeviceError> {
+fn settled(answer: Result<String, DeviceError>, states: &[&str]) -> Result<(), DeviceError> {
     match answer {
-        Err(DeviceError::Failed { detail, .. }) if is_already(&detail, state) => Ok(()),
+        Err(DeviceError::Failed { detail, .. })
+            if states.iter().any(|state| is_already(&detail, state)) =>
+        {
+            Ok(())
+        }
         other => other.map(drop),
     }
 }

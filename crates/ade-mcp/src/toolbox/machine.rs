@@ -222,14 +222,10 @@ impl ThisMac {
             return Ok(Box::new(simctl.attach(udid)?));
         }
         let udid = wanted.udid.clone();
-        let (soon, leaving) = (simctl.clone(), udid.clone());
-        let loan = self.loans.lend(move || {
-            let _ = soon.shut_down_unwaited(&leaving);
-        });
-        let ready = simctl
-            .boot(&udid, BOOT_PATIENCE)
-            .and_then(|()| simctl.attach(&udid));
-        let device = match ready {
+        let Some(loan) = simctl.boot(&udid, BOOT_PATIENCE)? else {
+            return Ok(Box::new(simctl.attach(&udid)?));
+        };
+        let device = match simctl.attach(&udid) {
             Ok(device) => Box::new(device),
             Err(error) => {
                 let _ = simctl.shut_down(&udid);
