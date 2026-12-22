@@ -3,8 +3,9 @@ use std::time::Instant;
 use ade_core::{AgentStatus, TaskSession};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnimationExt, AnyElement, App, SharedString, TestSupportExt, div};
+use gpui_kit::{AnimationExt, AnyElement, App, Context, SharedString, TestSupportExt, div};
 
+use super::SessionView;
 use crate::craft::{clock, shimmer, verb};
 use crate::ids;
 use crate::motion::{now, ticker};
@@ -12,6 +13,22 @@ use crate::tokens::{Type, mix, motion, space};
 use crate::widgets::agent_mark;
 
 const BRIGHT_TINT: f32 = 0.3;
+
+impl SessionView {
+    pub(super) fn keep_the_clock(&mut self, working: bool, cx: &mut Context<Self>) {
+        if !working || !cx.reduce_motion() || self.clock.is_some() {
+            return;
+        }
+        self.clock = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(motion::SECOND).await;
+            this.update(cx, |this, cx| {
+                this.clock = None;
+                cx.notify();
+            })
+            .ok();
+        }));
+    }
+}
 
 pub(super) fn thinking_bar(
     session: &TaskSession,

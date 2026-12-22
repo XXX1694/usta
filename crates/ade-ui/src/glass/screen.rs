@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ade_devices::live::{Live, Pace, Place, State, Status, Touch, Turn};
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -200,7 +200,7 @@ impl Screen {
         cx.notify();
     }
 
-    fn settled(&mut self, cx: &mut Context<Self>) -> Option<std::time::Duration> {
+    fn settled(&mut self, cx: &mut Context<Self>) -> Option<Duration> {
         let since = self.arrived?;
         let quiet = motion::now(cx).saturating_duration_since(since);
         let left = device::STILL_AFTER.saturating_sub(quiet);
@@ -229,6 +229,14 @@ impl Screen {
         let taken = self.live.pictures().borrow().as_ref().map(|it| it.number);
         let drawn = self.pane.latest().map(|shown| shown.number());
         self.live.hand().is_idle() && (!self.watched || taken == drawn)
+    }
+
+    pub fn has_news(&self) -> bool {
+        self.pane.latest().map(|latest| latest.number()) != self.number()
+    }
+
+    pub fn age_of_the_newest(&self) -> Option<Duration> {
+        self.pane.latest().map(|latest| latest.taken().elapsed())
     }
 
     pub fn shown(&self) -> Option<&Arc<Shown>> {
@@ -297,7 +305,7 @@ impl Render for Screen {
         if let Some(latest) = self.pane.latest() {
             self.shown = Some(latest);
         }
-        let focused = self.focus.is_focused(window);
+        let focused = self.focus.is_focused(window) && self.can_be_touched();
         let paints = self.paints(focused, cx);
         let (size, held) = self.face();
         let body = self.family.body(size);

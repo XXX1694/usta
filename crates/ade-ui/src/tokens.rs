@@ -127,6 +127,8 @@ pub mod motion {
     pub const SLIDE: f32 = 6.;
     pub const FRESH: Duration = Duration::from_millis(600);
     pub const CALM: Duration = Duration::from_millis(120);
+    pub const SECOND: Duration = Duration::from_secs(1);
+    pub const AGES: Duration = Duration::from_secs(20);
 }
 
 pub fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {

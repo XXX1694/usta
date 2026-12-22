@@ -64,7 +64,7 @@ impl Options {
 enum Hands {
     Permission {
         held: Held,
-        _subscription: Subscription,
+        _subscriptions: [Subscription; 2],
     },
     Question(Options),
 }
@@ -190,13 +190,14 @@ impl SessionView {
                 this.reply(id, denied, window, cx);
             },
         );
+        let watched = cx.observe(&held.reason, |_, _, cx| cx.notify());
         self.cards.0.insert(
             id,
             Waiting {
                 session: session_id,
                 hands: Hands::Permission {
                     held,
-                    _subscription: subscription,
+                    _subscriptions: [subscription, watched],
                 },
             },
         );
