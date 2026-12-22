@@ -4,12 +4,14 @@ mod dump;
 mod input;
 mod link;
 
+use std::collections::HashMap;
 use std::env;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::error::DeviceError;
-use crate::loans::Loans;
+use crate::loans::{Loans, kill_group};
 use crate::program::{Program, find_program};
 
 pub use device::AndroidDevice;
@@ -37,6 +39,7 @@ pub struct Sdk {
     adb: Program,
     emulator: Option<Program>,
     loans: Loans,
+    started: Arc<Mutex<HashMap<String, u32>>>,
 }
 
 impl Sdk {
@@ -58,6 +61,7 @@ impl Sdk {
             adb,
             emulator,
             loans: Loans::default(),
+            started: Arc::default(),
         }
     }
 
@@ -83,7 +87,16 @@ impl Sdk {
     }
 
     pub fn shut_down(&self, serial: &str) -> Result<(), DeviceError> {
-        self.link(serial)?.text(&["emu", "kill"], QUICK).map(drop)
+        let polite = self.link(serial)?.text(&["emu", "kill"], QUICK).map(drop);
+        let leader = self.started().remove(serial);
+        match (polite, leader) {
+            (Err(refused), Some(leader)) => {
+                tracing::warn!(%refused, serial, "the emulator would not shut down, ending it");
+                kill_group(leader);
+                Ok(())
+            }
+            (outcome, _) => outcome,
+        }
     }
 
     pub fn shut_down_unwaited(&self, serial: &str) -> Result<(), DeviceError> {
@@ -92,6 +105,10 @@ impl Sdk {
 
     pub fn attach(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
         self.link(serial).map(AndroidDevice::over)
+    }
+
+    fn started(&self) -> MutexGuard<'_, HashMap<String, u32>> {
+        self.started.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn link(&self, serial: &str) -> Result<Link, DeviceError> {

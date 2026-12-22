@@ -39,8 +39,11 @@ impl Sdk {
         let serial = self.awaited(&mut emulator, &before, avd, || {
             patience.saturating_sub(begun.elapsed())
         });
-        if serial.is_err() {
-            kill_group(leader);
+        match &serial {
+            Ok(serial) => {
+                self.started().insert(serial.clone(), leader);
+            }
+            Err(_) => kill_group(leader),
         }
         drop(booting);
         reaped_later(emulator);

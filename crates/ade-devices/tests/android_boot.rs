@@ -275,3 +275,36 @@ fn boot_names_the_missing_emulator() {
     assert!(error.to_string().starts_with("emulator is not installed."));
     assert!(adb.calls().is_empty());
 }
+
+#[test]
+fn an_emulator_that_refuses_to_shut_down_is_ended_by_force() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .in_turns(
+            "devices",
+            &[says("List of devices attached\n\n"), says(NEWCOMER_ONLINE)],
+        )
+        .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
+        .on(NEWCOMER_NAME, says("Pixel_Test_API35\nOK\n"))
+        .on(BOOT_COMPLETED, says("1\n"))
+        .on(
+            "-s emulator-5556 emu kill",
+            fails("error: could not connect"),
+        )
+        .build();
+    let emulator = emulator_listing_avds(&stage).on(START, stalls(30)).build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+    let serial = sdk.boot(AVD, GENEROUS).unwrap();
+    assert_eq!(emulator.calls_once_there_are(2).len(), 2);
+    assert!(still_runs(&emulator));
+
+    sdk.clone().shut_down(&serial).unwrap();
+
+    let gone_by = Instant::now() + Duration::from_secs(2);
+    while still_runs(&emulator) {
+        assert!(Instant::now() < gone_by, "the emulator was left running");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(sdk.shut_down(&serial).is_err());
+}
