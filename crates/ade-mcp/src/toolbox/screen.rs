@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ade_devices::live::{Live, polled};
 use ade_devices::{Device, DeviceError, Node};
 
-const NO_STREAM: &str =
+pub(super) const NO_STREAM: &str =
     "This device has no live stream yet, so Usta takes one screenshot after another.";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

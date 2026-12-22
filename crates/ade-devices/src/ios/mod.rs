@@ -1,3 +1,4 @@
+mod boots;
 #[cfg(target_os = "macos")]
 mod clipboard;
 mod device;
@@ -17,16 +18,22 @@ mod ui;
 mod web_page;
 
 use std::env;
+#[cfg(target_os = "macos")]
+use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use crate::error::DeviceError;
+use crate::leash::Leash;
+use crate::loans::Loans;
 use crate::program::{Program, find_program};
 
+pub use boots::Boots;
 pub use device::IosDevice;
 pub use devices::{Simulator, parse_devices};
 pub use ui::parse_ui;
 
+use devices::boot_of;
 #[cfg(target_os = "macos")]
 use devices::power_of;
 
@@ -34,6 +41,11 @@ const PICTURE: Duration = Duration::from_secs(8);
 const QUICK: Duration = Duration::from_secs(15);
 const SLOW: Duration = Duration::from_secs(30);
 const LONGEST_BOOT: Duration = Duration::from_secs(3600);
+#[cfg(target_os = "macos")]
+const SHELL: &str = "/bin/sh";
+#[cfg(target_os = "macos")]
+const CLIPBOARD_THEN_SHUT_DOWN: &str =
+    r#"udid="$1"; shift; "$@" pbcopy "$udid"; exec "$@" shutdown "$udid""#;
 const XCRUN_HINT: &str = "xcode-select --install";
 pub const AXE_HINT: &str = "brew install cameroncooke/axe/axe";
 pub const SCREEN_FLAG: &str = "--simulator-screen";
@@ -52,6 +64,11 @@ pub struct Simctl {
     simctl: Program,
     axe: Option<Program>,
     screen: Option<Program>,
+    boots: Boots,
+    under_way: Leash,
+    loans: Loans,
+    #[cfg(target_os = "macos")]
+    drawers: clipboard::Drawers,
 }
 
 impl Simctl {
@@ -69,11 +86,28 @@ impl Simctl {
             simctl,
             axe,
             screen: None,
+            boots: Boots::default(),
+            under_way: Leash::default(),
+            loans: Loans::default(),
+            #[cfg(target_os = "macos")]
+            drawers: clipboard::Drawers::default(),
         }
     }
 
     pub fn screened_by(mut self, helper: Program) -> Simctl {
         self.screen = Some(helper);
+        self
+    }
+
+    #[must_use]
+    pub fn noting(mut self, boots: Boots) -> Simctl {
+        self.boots = boots;
+        self
+    }
+
+    #[must_use]
+    pub fn lending(mut self, loans: Loans) -> Simctl {
+        self.loans = loans;
         self
     }
 
@@ -88,18 +122,73 @@ impl Simctl {
     pub fn boot(&self, udid: &str, patience: Duration) -> Result<(), DeviceError> {
         let patience = patience.min(LONGEST_BOOT);
         let begun = Instant::now();
-        settled(self.simctl.text(&["boot", udid], patience), "booted")?;
+        let booted = self.wait_for(&["boot", udid], patience);
+        let is_ours = booted.is_ok();
+        settled(booted, "booted")?;
+        if is_ours {
+            self.note(udid);
+        }
         let left = patience.saturating_sub(begun.elapsed());
-        self.simctl
-            .text(&["bootstatus", udid, "-b"], left)
-            .map(drop)
+        self.wait_for(&["bootstatus", udid], left)?;
+        if is_ours {
+            self.note(udid);
+        }
+        Ok(())
+    }
+
+    fn wait_for(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
+        self.simctl.text_on(&self.under_way, words, patience)
+    }
+
+    fn note(&self, udid: &str) {
+        if !self.boots.are_noted() {
+            return;
+        }
+        match self.booted_at(udid) {
+            Ok(Some(booted_at)) => self.boots.began(udid, booted_at),
+            Ok(None) => {}
+            Err(error) => tracing::warn!(%error, "the time of a boot is unknown"),
+        }
+    }
+
+    fn booted_at(&self, udid: &str) -> Result<Option<String>, DeviceError> {
+        let listed = self.simctl.text(&["list", "devices", "--json"], QUICK)?;
+        boot_of(&listed, udid)
+    }
+
+    pub fn end_what_was_left_on(&self) {
+        self.boots.look_back_once(|noted| {
+            for (udid, noted_at) in noted {
+                match self.booted_at(&udid) {
+                    Ok(Some(booted_at)) if booted_at == noted_at => {
+                        tracing::info!(udid, "Usta left this simulator on, shutting it down");
+                        if let Err(error) = self.shut_down(&udid) {
+                            tracing::warn!(%error, "a simulator from the last time stays on");
+                        }
+                    }
+                    Ok(_) => self.boots.ended(&udid),
+                    Err(error) => tracing::warn!(%error, "simulators could not be looked at"),
+                }
+            }
+        });
     }
 
     pub fn shut_down(&self, udid: &str) -> Result<(), DeviceError> {
-        settled(self.simctl.text(&["shutdown", udid], SLOW), "shutdown")
+        settled(self.simctl.text(&["shutdown", udid], SLOW), "shutdown")?;
+        self.boots.ended(udid);
+        Ok(())
     }
 
     pub fn shut_down_unwaited(&self, udid: &str) -> Result<(), DeviceError> {
+        self.under_way.cut();
+        #[cfg(target_os = "macos")]
+        if let Some(text) = self.drawers.take(udid) {
+            let shell = Path::new(SHELL);
+            let both = self
+                .simctl
+                .through(shell, CLIPBOARD_THEN_SHUT_DOWN, &[udid]);
+            return both.fed_unwaited(&[], &text);
+        }
         self.simctl
             .command(&["shutdown", udid])
             .stdin(Stdio::null())
@@ -107,6 +196,11 @@ impl Simctl {
             .stderr(Stdio::null())
             .spawn()?;
         Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn clipboard_of(&self, udid: &str) -> clipboard::Clipboard {
+        clipboard::Clipboard::of(self.simctl.clone(), udid).kept_in(&self.drawers, &self.loans)
     }
 
     #[cfg(target_os = "macos")]

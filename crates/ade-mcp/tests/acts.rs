@@ -84,7 +84,7 @@ fn a_run_on_the_phone_is_told_with_places_and_a_few_words() {
 }
 
 #[test]
-fn a_password_is_told_to_nobody() {
+fn a_password_is_not_in_the_news_nor_in_the_steps() {
     let desk = phone();
     let mut news = desk.screen().news();
     let mut steps = desk.bus.subscribe();

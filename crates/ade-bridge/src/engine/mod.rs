@@ -273,10 +273,10 @@ impl Engine {
             Incoming::Ask {
                 ask,
                 event,
-                replaces,
+                looked,
                 answer,
                 ..
-            } => live.ask(ask, event, replaces, answer, &self.bus),
+            } => live.ask(ask, event, looked, answer, &self.bus),
             Incoming::Abandoned { ask, expired, .. } => {
                 live.abandon(ask, expired, &self.bus);
                 live.checks_abandoned(ask, &self.bus);

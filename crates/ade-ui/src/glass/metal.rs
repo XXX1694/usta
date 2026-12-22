@@ -21,6 +21,7 @@ type Texture = Retained<ProtocolObject<dyn MTLTexture>>;
 type Pipeline = Retained<ProtocolObject<dyn MTLComputePipelineState>>;
 type Shared = Retained<ProtocolObject<dyn MTLBuffer>>;
 type Encoder = ProtocolObject<dyn MTLComputeCommandEncoder>;
+type Commands = ProtocolObject<dyn MTLCommandBuffer>;
 
 pub(super) const ROW_ALIGNMENT: usize = 16;
 const LARGEST_SIDE: u32 = 16_384;
@@ -142,54 +143,66 @@ impl Engine {
         })
     }
 
-    pub(super) fn draw(&self, jobs: &[Job<'_>]) -> Result<()> {
+    pub(super) fn draw(&self, jobs: &[Job<'_>]) -> Vec<Result<(), String>> {
+        if jobs.is_empty() {
+            return Vec::new();
+        }
         autoreleasepool(|_| {
-            let commands = self.queue.commandBuffer().context("no command buffer")?;
-            for job in jobs {
-                let from = self.source(job.picture)?;
-                let surface = CVPixelBufferGetIOSurface(Some(job.into.raw()))
-                    .context("the buffer has no surface")?;
-                let shown = job.picture_size();
-                let bright = (shown.0 * 2, shown.1 * 2);
-                let bright = self.target(&surface, 0, MTLPixelFormat::R8Unorm, bright)?;
-                let tint = self.target(&surface, 1, MTLPixelFormat::RG8Unorm, shown)?;
-                let encoder = commands
-                    .computeCommandEncoder()
-                    .context("no compute encoder")?;
-                let to = sides(job.plan.shape.to);
-                let uniforms = Uniforms {
-                    count: job.plan.across.count,
-                    turn: 0,
-                    shown: [0, 0],
-                };
-                encoder.setComputePipelineState(&self.across);
-                bind(
-                    &encoder,
-                    &[&from, &job.plan.middle],
-                    &job.plan.across,
-                    &uniforms,
-                );
-                dispatch(&encoder, (to.0, job.plan.shape.from.1 as usize));
-                let uniforms = Uniforms {
-                    count: job.plan.down.count,
-                    turn: turns(job.picture.turn),
-                    shown: [shown.0 as u32, shown.1 as u32],
-                };
-                encoder.setComputePipelineState(&self.down);
-                let textures = [&job.plan.middle, &bright, &tint];
-                bind(&encoder, &textures, &job.plan.down, &uniforms);
-                dispatch(&encoder, to);
-                encoder.endEncoding();
-            }
+            let Some(commands) = self.queue.commandBuffer() else {
+                return vec![Err("no command buffer".to_owned()); jobs.len()];
+            };
+            let mut drawn: Vec<Result<(), String>> = jobs
+                .iter()
+                .map(|job| self.encode(&commands, job).map_err(|why| why.to_string()))
+                .collect();
             commands.commit();
             commands.waitUntilCompleted();
-            ensure!(
-                commands.status() == MTLCommandBufferStatus::Completed,
-                "the GPU did not finish a picture: {:?}",
-                commands.error()
-            );
-            Ok(())
+            if commands.status() != MTLCommandBufferStatus::Completed {
+                let why = format!("the GPU did not finish a picture: {:?}", commands.error());
+                for one in drawn.iter_mut().filter(|one| one.is_ok()) {
+                    *one = Err(why.clone());
+                }
+            }
+            drawn
         })
+    }
+
+    fn encode(&self, commands: &Commands, job: &Job<'_>) -> Result<()> {
+        let from = self.source(job.picture)?;
+        let surface =
+            CVPixelBufferGetIOSurface(Some(job.into.raw())).context("the buffer has no surface")?;
+        let shown = job.picture_size();
+        let bright = (shown.0 * 2, shown.1 * 2);
+        let bright = self.target(&surface, 0, MTLPixelFormat::R8Unorm, bright)?;
+        let tint = self.target(&surface, 1, MTLPixelFormat::RG8Unorm, shown)?;
+        let encoder = commands
+            .computeCommandEncoder()
+            .context("no compute encoder")?;
+        let to = sides(job.plan.shape.to);
+        let uniforms = Uniforms {
+            count: job.plan.across.count,
+            turn: 0,
+            shown: [0, 0],
+        };
+        encoder.setComputePipelineState(&self.across);
+        bind(
+            &encoder,
+            &[&from, &job.plan.middle],
+            &job.plan.across,
+            &uniforms,
+        );
+        dispatch(&encoder, (to.0, job.plan.shape.from.1 as usize));
+        let uniforms = Uniforms {
+            count: job.plan.down.count,
+            turn: turns(job.picture.turn),
+            shown: [shown.0 as u32, shown.1 as u32],
+        };
+        encoder.setComputePipelineState(&self.down);
+        let textures = [&job.plan.middle, &bright, &tint];
+        bind(&encoder, &textures, &job.plan.down, &uniforms);
+        dispatch(&encoder, to);
+        encoder.endEncoding();
+        Ok(())
     }
 
     fn pass(&self, taps: &Taps) -> Result<Pass> {

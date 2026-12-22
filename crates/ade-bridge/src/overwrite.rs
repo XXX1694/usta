@@ -6,7 +6,7 @@ use tokio::sync::oneshot;
 
 use crate::event::{HookEvent, HookKind};
 
-const LONGEST_LOOK: Duration = Duration::from_millis(200);
+pub(crate) const LONGEST_LOOK: Duration = Duration::from_millis(200);
 
 pub(crate) async fn replaces_a_file(event: &HookEvent) -> bool {
     match written(event) {
@@ -33,7 +33,7 @@ fn is_a_file(path: &Path) -> bool {
     path.metadata().is_ok_and(|found| found.is_file())
 }
 
-async fn within(limit: Duration, look: impl FnOnce() -> bool + Send + 'static) -> bool {
+pub(crate) async fn within(limit: Duration, look: impl FnOnce() -> bool + Send + 'static) -> bool {
     let (tell, told) = oneshot::channel();
     std::thread::spawn(move || {
         let _ = tell.send(look());

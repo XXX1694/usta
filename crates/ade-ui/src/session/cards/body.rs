@@ -53,10 +53,10 @@ fn part(kind: AskedKind, text: &str) -> impl Iterator<Item = DetailLine> {
 }
 
 fn lines(asked: &Asked) -> Vec<DetailLine> {
-    if asked.text.is_empty() && asked.tail.is_empty() {
+    if asked.shown().is_empty() && asked.tail.is_empty() {
         return Vec::new();
     }
-    let mut lines: Vec<DetailLine> = part(asked.kind, &asked.text).collect();
+    let mut lines: Vec<DetailLine> = part(asked.kind, asked.shown()).collect();
     if asked.hidden > 0 {
         lines.push(DetailLine::new(&gap_note(asked.hidden), LineTone::Quiet));
         lines.extend(part(asked.kind, &asked.tail));
@@ -66,11 +66,11 @@ fn lines(asked: &Asked) -> Vec<DetailLine> {
 
 pub(super) fn markdown(asked: &Asked) -> String {
     if asked.hidden == 0 {
-        return revealed(&asked.text).into_owned();
+        return revealed(asked.shown()).into_owned();
     }
     format!(
         "{}\n\n**{}**\n\n{}",
-        revealed(&asked.text),
+        revealed(asked.shown()),
         gap_note(asked.hidden),
         revealed(&asked.tail)
     )
@@ -247,6 +247,16 @@ mod tests {
                 ("rm b".to_owned(), LineTone::Plain),
             ]
         );
+    }
+
+    #[test]
+    fn a_text_that_is_never_saved_is_still_read_on_the_card() {
+        let asked = Asked::new(AskedKind::Input, "text: ••••").never_saving("text: hunter2");
+        assert_eq!(
+            texts(&asked),
+            [("text: hunter2".to_owned(), LineTone::Plain)]
+        );
+        assert_eq!(markdown(&asked), "text: hunter2");
     }
 
     #[test]

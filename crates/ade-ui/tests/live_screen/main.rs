@@ -6,7 +6,7 @@ mod desk;
 use std::time::Duration;
 
 use ade_devices::live::{
-    Act, Button, Key, Modifiers as Held, Pace, Phase, Place, Press, Source, State, Turn,
+    Act, Button, Key, Modifiers as Held, Pace, Phase, Picture, Place, Press, Source, State, Turn,
 };
 use ade_ui::glass::Way;
 use ade_ui::ids;
@@ -235,6 +235,20 @@ fn the_state_is_said_plainly_and_restart_reaches_the_source(cx: &mut TestAppCont
 
     set.live.close();
     assert!(!set.sees(ids::live_restart(KEY)));
+}
+
+#[gpui_kit::test]
+fn a_picture_that_cannot_be_drawn_is_said_in_the_strip_until_one_can(cx: &mut TestAppContext) {
+    let mut set = phone(cx);
+    assert!(!set.sees(ids::live_unpainted(KEY)));
+    set.feed.show(Picture {
+        size: (PHONE.0, PHONE.1 * 2),
+        ..picture(PHONE)
+    });
+    set.wait_for("the trouble", |set| set.sees(ids::live_unpainted(KEY)));
+    set.show(picture(PHONE));
+    set.wait_for("the end of it", |set| !set.sees(ids::live_unpainted(KEY)));
+    assert!(set.sees(ids::live_state(KEY)));
 }
 
 #[gpui_kit::test]

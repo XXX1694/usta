@@ -11,7 +11,13 @@ use super::{
 };
 
 pub(super) type Wanted = (u64, Arc<Picture>, (u32, u32));
-pub(super) type Drawn = (u64, Arc<Picture>, Painted);
+pub(super) type Drawn = (u64, Arc<Picture>, Stroke);
+
+pub(super) enum Stroke {
+    Painted(Painted),
+    Starved,
+    Failed(String),
+}
 
 pub(super) enum Painter {
     #[cfg(target_os = "macos")]
@@ -58,17 +64,19 @@ impl Painter {
         match self {
             #[cfg(target_os = "macos")]
             Painter::Metal { engine, plans } => {
-                let planned = planned(engine, plans, wanted);
-                on_the_gpu(engine, plans, planned)
+                let mut strokes = Vec::new();
+                let ready = planned(engine, plans, wanted, &mut strokes);
+                strokes.extend(on_the_gpu(engine, plans, ready));
+                strokes
             }
             Painter::Plain => wanted
                 .iter()
-                .filter_map(|(id, picture, size)| match plain::drawn(picture, *size) {
-                    Ok(image) => Some((*id, Arc::clone(picture), Painted::Image(image))),
-                    Err(error) => {
-                        tracing::debug!(%error, "a picture was not drawn");
-                        None
-                    }
+                .map(|(id, picture, size)| {
+                    let stroke = match plain::drawn(picture, *size) {
+                        Ok(image) => Stroke::Painted(Painted::Image(image)),
+                        Err(error) => Stroke::Failed(error.to_string()),
+                    };
+                    (*id, Arc::clone(picture), stroke)
                 })
                 .collect(),
         }
@@ -76,21 +84,29 @@ impl Painter {
 }
 
 #[cfg(target_os = "macos")]
+type Ready = (u64, Arc<Picture>, Buffer);
+
+#[cfg(target_os = "macos")]
 fn planned(
     engine: &Engine,
     plans: &mut std::collections::HashMap<u64, Plan>,
     wanted: &[Wanted],
-) -> Vec<(u64, Arc<Picture>, Buffer)> {
+    strokes: &mut Vec<Drawn>,
+) -> Vec<Ready> {
     let mut ready = Vec::new();
     for (id, picture, size) in wanted {
         match engine.plan(plans.remove(id), picture, *size) {
             Ok(plan) => {
-                if let Some(buffer) = plan.buffer() {
-                    ready.push((*id, Arc::clone(picture), buffer));
+                match plan.buffer() {
+                    Some(buffer) => ready.push((*id, Arc::clone(picture), buffer)),
+                    None => strokes.push((*id, Arc::clone(picture), Stroke::Starved)),
                 }
                 plans.insert(*id, plan);
             }
-            Err(error) => tracing::warn!(%error, "a live screen cannot be scaled"),
+            Err(error) => {
+                let stroke = Stroke::Failed(error.to_string());
+                strokes.push((*id, Arc::clone(picture), stroke));
+            }
         }
     }
     ready
@@ -100,7 +116,7 @@ fn planned(
 fn on_the_gpu(
     engine: &Engine,
     plans: &std::collections::HashMap<u64, Plan>,
-    ready: Vec<(u64, Arc<Picture>, Buffer)>,
+    ready: Vec<Ready>,
 ) -> Vec<Drawn> {
     let jobs: Vec<Job<'_>> = ready
         .iter()
@@ -112,16 +128,17 @@ fn on_the_gpu(
             })
         })
         .collect();
-    if jobs.is_empty() {
-        return Vec::new();
-    }
-    if let Err(error) = engine.draw(&jobs) {
-        tracing::warn!(%error, "the live screens were not drawn");
-        return Vec::new();
-    }
+    let drawn = engine.draw(&jobs);
     drop(jobs);
     ready
         .into_iter()
-        .map(|(id, picture, buffer)| (id, picture, Painted::Buffer(buffer)))
+        .zip(drawn)
+        .map(|((id, picture, buffer), drawn)| {
+            let stroke = match drawn {
+                Ok(()) => Stroke::Painted(Painted::Buffer(buffer)),
+                Err(why) => Stroke::Failed(why),
+            };
+            (id, picture, stroke)
+        })
         .collect()
 }

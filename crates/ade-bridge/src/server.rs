@@ -18,15 +18,21 @@ use tokio::task::JoinHandle;
 use crate::engine::Step;
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
-use crate::overwrite::replaces_a_file;
+use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
 use crate::patience::Patience;
+use crate::private::{OUR_TOOLS, types_into_a_field};
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 
-const OUR_TOOLS: &str = "mcp__usta__";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Looked {
+    pub(crate) replaces: bool,
+    pub(crate) is_password: bool,
+}
 
 #[derive(Debug)]
 pub(crate) enum Incoming {
@@ -38,7 +44,7 @@ pub(crate) enum Incoming {
         session: SessionId,
         ask: u64,
         event: HookEvent,
-        replaces: bool,
+        looked: Looked,
         answer: oneshot::Sender<Option<Value>>,
     },
     Abandoned {
@@ -169,6 +175,27 @@ fn tell_who_calls(shared: &Shared, session: SessionId, event: &HookEvent) {
     tools.heard(session, id, Caller { agent, kind });
 }
 
+async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookEvent) -> bool {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return false;
+    };
+    let Some(tools) = shared
+        .tools
+        .clone()
+        .filter(|_| types_into_a_field(tool_name))
+    else {
+        return false;
+    };
+    let arguments = tool_input.clone();
+    let look = move || tools.types_a_password(session, &arguments);
+    within(LONGEST_LOOK, look).await
+}
+
 struct Waiting {
     shared: Shared,
     session: SessionId,
@@ -223,14 +250,17 @@ async fn ask(
         Ok(event) => event,
         Err(status) => return status.into_response(),
     };
-    let replaces = replaces_a_file(&event).await;
+    let looked = Looked {
+        replaces: replaces_a_file(&event).await,
+        is_password: goes_into_a_password(&shared, session, &event).await,
+    };
     let ask = shared.asks.fetch_add(1, Ordering::Relaxed);
     let (answer, decided) = oneshot::channel();
     let sent = shared.incoming.send(Incoming::Ask {
         session,
         ask,
         event,
-        replaces,
+        looked,
         answer,
     });
     if sent.is_err() {

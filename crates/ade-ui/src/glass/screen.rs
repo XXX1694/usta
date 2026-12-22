@@ -6,7 +6,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, HitboxBehavior, MouseButton, Pixels,
-    Subscription, Task, TestSupportExt, Window, canvas, div,
+    SharedString, Subscription, Task, TestSupportExt, Window, canvas, div,
 };
 
 use super::body::Family;
@@ -43,7 +43,8 @@ pub struct Screen {
     opened: Option<Instant>,
     still: bool,
     settling: Option<Task<()>>,
-    _heard: [Task<()>; 4],
+    pub(super) unpainted: Option<SharedString>,
+    _heard: [Task<()>; 5],
     _agents: Option<(Task<()>, Subscription)>,
     _window: [Subscription; 4],
 }
@@ -64,6 +65,7 @@ impl Screen {
         let status = live.status().borrow().clone();
         let heard = [
             Self::hear_pictures(&pane, cx),
+            Self::hear_the_painter(&pane, cx),
             Self::hear_status(&live, cx),
             Self::hear_trouble(&live, window, cx),
             Self::hear_who_holds(&live, cx),
@@ -106,6 +108,7 @@ impl Screen {
             opened: None,
             still: false,
             settling: None,
+            unpainted: None,
             _heard: heard,
             _agents: None,
             _window: subscriptions,

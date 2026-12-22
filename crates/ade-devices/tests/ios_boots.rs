@@ -1,0 +1,155 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ade_devices::ios::{Boots, Simctl};
+use support::{Fake, Stage, Turn, fails, says, stalls};
+
+const UDID: &str = "0A1B2C3D-2222-4AAA-8BBB-000000000002";
+const LIST: &str = "simctl list devices --json";
+const OURS: &str = "2026-12-22T12:21:40Z";
+const LATER: &str = "2026-12-22T15:02:11Z";
+const ALREADY_BOOTED: &str = "Unable to boot device in current state: Booted\n";
+const GENEROUS: Duration = Duration::from_secs(20);
+
+fn listing(state: &str, booted_at: &str) -> Turn {
+    says(&format!(
+        r#"{{ "devices": {{ "com.apple.CoreSimulator.SimRuntime.iOS-26-4": [
+            {{ "udid": "{UDID}", "name": "Shop SE", "state": "{state}", "isAvailable": true,
+               "lastBootedAt": "{booted_at}" }} ] }} }}"#
+    ))
+}
+
+struct Mac {
+    xcrun: Fake,
+    notes: PathBuf,
+    _stage: Stage,
+}
+
+fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
+    let stage = Stage::open();
+    let xcrun = stage
+        .fake("xcrun")
+        .in_turns(LIST, listed)
+        .on(&format!("simctl boot {UDID}"), boot)
+        .on(&format!("simctl bootstatus {UDID}"), bootstatus)
+        .on(&format!("simctl shutdown {UDID}"), says(""))
+        .build();
+    Mac {
+        xcrun,
+        notes: stage.path().join("simulators.json"),
+        _stage: stage,
+    }
+}
+
+impl Mac {
+    fn usta(&self) -> Simctl {
+        let xcrun = self.xcrun.program().with(&["simctl"]);
+        Simctl::with(xcrun, None).noting(Boots::noted_in(&self.notes))
+    }
+
+    fn shutdowns(&self) -> usize {
+        let shutdown = format!("simctl shutdown {UDID}");
+        self.xcrun
+            .calls()
+            .iter()
+            .filter(|call| **call == shutdown)
+            .count()
+    }
+}
+
+fn mentions(file: &Path) -> bool {
+    std::fs::read_to_string(file).is_ok_and(|text| text.contains(UDID))
+}
+
+#[test]
+fn what_a_killed_usta_left_on_is_shut_down_at_the_next_start() {
+    let mac = mac(says(""), says(""), &[listing("Booted", OURS)]);
+    mac.usta().boot(UDID, GENEROUS).unwrap();
+    assert!(mentions(&mac.notes));
+
+    mac.usta().end_what_was_left_on();
+    assert_eq!(mac.shutdowns(), 1);
+
+    let calls = mac.xcrun.calls().len();
+    mac.usta().end_what_was_left_on();
+    assert_eq!(mac.xcrun.calls().len(), calls, "the note was not removed");
+}
+
+#[test]
+fn what_the_person_booted_since_is_left_on() {
+    let turns = [
+        listing("Booted", OURS),
+        listing("Booted", OURS),
+        listing("Booted", LATER),
+    ];
+    let mac = mac(says(""), says(""), &turns);
+    mac.usta().boot(UDID, GENEROUS).unwrap();
+
+    mac.usta().end_what_was_left_on();
+
+    assert_eq!(mac.shutdowns(), 0);
+    assert!(!mentions(&mac.notes));
+}
+
+#[test]
+fn a_simulator_somebody_else_booted_is_not_noted() {
+    let mac = mac(fails(ALREADY_BOOTED), says(""), &[listing("Booted", LATER)]);
+    mac.usta().boot(UDID, GENEROUS).unwrap();
+    assert!(!mentions(&mac.notes));
+}
+
+#[test]
+fn a_simulator_that_was_given_back_is_forgotten() {
+    let mac = mac(says(""), says(""), &[listing("Booted", OURS)]);
+    let usta = mac.usta();
+    usta.boot(UDID, GENEROUS).unwrap();
+    usta.shut_down(UDID).unwrap();
+    assert!(!mentions(&mac.notes));
+}
+
+#[test]
+fn quitting_during_a_boot_ends_the_boot_for_good() {
+    let mac = mac(says(""), stalls(30), &[listing("Booted", OURS)]);
+    let usta = mac.usta();
+    let booting = {
+        let usta = usta.clone();
+        thread::spawn(move || usta.boot(UDID, GENEROUS))
+    };
+    let waits = format!("simctl bootstatus {UDID}");
+    let started = Instant::now();
+    while !mac.xcrun.calls().contains(&waits) {
+        assert!(started.elapsed() < GENEROUS, "{:?}", mac.xcrun.calls());
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let asked = Instant::now();
+    usta.shut_down_unwaited(UDID).unwrap();
+
+    assert!(booting.join().unwrap().is_err());
+    assert!(asked.elapsed() < Duration::from_secs(2));
+    let line = format!("{} {waits}", mac.xcrun.program().path().display());
+    let is_waited_for = || {
+        let found = Command::new("pgrep").args(["-f", &line]).output();
+        found.unwrap().status.success()
+    };
+    while is_waited_for() {
+        let left = asked.elapsed() < Duration::from_secs(5);
+        assert!(left, "a boot is still waited for");
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert!(usta.boot(UDID, GENEROUS).is_err(), "it was booted again");
+    assert_eq!(
+        mac.xcrun
+            .calls()
+            .iter()
+            .filter(|call| call.starts_with("simctl boot "))
+            .count(),
+        1
+    );
+}

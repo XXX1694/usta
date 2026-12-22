@@ -1,5 +1,5 @@
 use ade_devices::live::Live;
-use gpui_kit::{Context, Task, Window};
+use gpui_kit::{Context, SharedString, Task, Window};
 
 use super::Pane;
 use super::screen::Screen;
@@ -14,6 +14,25 @@ impl Screen {
         cx.spawn(async move |this, cx| {
             while shown.changed().await.is_ok() {
                 if this.update(cx, |this, cx| this.arrived(cx)).is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    pub(super) fn hear_the_painter(pane: &Pane, cx: &mut Context<Self>) -> Task<()> {
+        let mut trouble = pane.trouble();
+        cx.spawn(async move |this, cx| {
+            while trouble.changed().await.is_ok() {
+                let why = trouble.borrow_and_update().clone();
+                let told = this.update(cx, |this, cx| {
+                    let why = why.map(SharedString::from);
+                    if this.unpainted != why {
+                        this.unpainted = why;
+                        cx.notify();
+                    }
+                });
+                if told.is_err() {
                     return;
                 }
             }

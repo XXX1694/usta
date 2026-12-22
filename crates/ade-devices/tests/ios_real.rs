@@ -168,7 +168,7 @@ fn text_the_keyboard_has_no_key_for_is_pasted() {
     let axe = stage
         .fake("axe")
         .on(
-            &format!("type <Привет, мир> --udid {UDID}"),
+            &format!("type --stdin --udid {UDID}"),
             fails("Error: The US keyboard layout has no key for the character 'П'."),
         )
         .build();
@@ -199,7 +199,7 @@ fn any_other_failure_to_type_is_not_pasted_over() {
     let axe = stage
         .fake("axe")
         .on(
-            &format!("type мир --udid {UDID}"),
+            &format!("type --stdin --udid {UDID}"),
             fails("Error: Shop iPhone 17 Pro is not booted."),
         )
         .build();
@@ -209,6 +209,32 @@ fn any_other_failure_to_type_is_not_pasted_over() {
 
     assert!(error.to_string().contains("is not booted"), "{error}");
     assert_eq!(xcrun.calls(), lines(&["simctl list devices --json"]));
+}
+
+#[test]
+fn a_failed_typing_does_not_say_what_was_typed() {
+    let stage = Stage::open();
+    let xcrun = xcrun(&stage).build();
+    let axe = stage
+        .fake("axe")
+        .in_turns(
+            &format!("type --stdin --udid {UDID}"),
+            &[
+                fails("Error: Shop iPhone 17 Pro is not booted."),
+                fails("Error: could not send hunter2 to the simulator."),
+            ],
+        )
+        .build();
+    let mut device = attached(&xcrun, &axe);
+
+    let plain = device.type_text("hunter2", None).unwrap_err().to_string();
+    let quoted = device.type_text("hunter2", None).unwrap_err().to_string();
+
+    assert!(plain.ends_with("is not booted."), "{plain}");
+    assert_eq!(
+        quoted,
+        format!("axe type --stdin --udid {UDID} failed: the text could not be typed")
+    );
 }
 
 #[test]

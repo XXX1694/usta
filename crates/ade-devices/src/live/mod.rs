@@ -10,9 +10,10 @@ mod place;
 mod polled;
 mod shape;
 mod small;
+mod view;
 mod wheel;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
@@ -32,6 +33,8 @@ pub use polled::polled;
 pub use shape::{Bezel, Edge, Front, Shape, SideButton};
 
 use crate::error::DeviceError;
+pub use view::Awake;
+use view::View;
 
 pub const ENDED: &str = "The device was stopped.";
 
@@ -115,60 +118,11 @@ pub struct Wish {
     pub closed: bool,
 }
 
-#[derive(Default)]
-struct Watched {
-    by_the_viewer: Pace,
-    by_usta: u32,
-}
-
-struct Reins {
-    feed: Feed,
-    hand: Hand,
-    watched: Mutex<Watched>,
-}
-
-pub struct Awake {
-    reins: Arc<Reins>,
-}
-
-impl Drop for Awake {
-    fn drop(&mut self) {
-        self.reins
-            .watch(|watched| watched.by_usta = watched.by_usta.saturating_sub(1));
-    }
-}
-
-impl Reins {
-    fn watch(&self, change: impl FnOnce(&mut Watched)) {
-        let mut watched = self.watched.lock().unwrap_or_else(PoisonError::into_inner);
-        change(&mut watched);
-        let least = if watched.by_usta > 0 {
-            Pace::Low
-        } else {
-            Pace::Paused
-        };
-        let pace = watched.by_the_viewer.max(least);
-        self.feed.wish_for(|wish| wish.pace = pace);
-    }
-
-    fn let_go(&self) {
-        self.hand.close();
-        self.feed.wish_for(|wish| wish.closed = true);
-        self.feed.say(State::Closed(ENDED.to_owned()));
-    }
-}
-
-impl Drop for Reins {
-    fn drop(&mut self) {
-        self.let_go();
-    }
-}
-
 #[derive(Clone)]
 pub struct Live {
     model: Arc<str>,
     shape: Option<Arc<Shape>>,
-    reins: Arc<Reins>,
+    view: Arc<View>,
 }
 
 impl Live {
@@ -191,13 +145,17 @@ impl Live {
         let live = Self {
             model: model.into(),
             shape: None,
-            reins: Arc::new(Reins {
-                feed: feed.clone(),
-                hand,
-                watched: Mutex::default(),
-            }),
+            view: Arc::new(View::of(feed.clone(), hand)),
         };
         (live, feed)
+    }
+
+    #[must_use]
+    pub fn guest(&self) -> Self {
+        Self {
+            view: Arc::new(self.view.guest()),
+            ..self.clone()
+        }
     }
 
     pub fn model(&self) -> &str {
@@ -214,38 +172,35 @@ impl Live {
     }
 
     pub fn pictures(&self) -> watch::Receiver<Option<Arc<Picture>>> {
-        self.reins.feed.pictures()
+        self.view.reins.feed.pictures()
     }
 
     pub fn status(&self) -> watch::Receiver<Status> {
-        self.reins.feed.status()
+        self.view.reins.feed.status()
     }
 
     pub fn hand(&self) -> &Hand {
-        &self.reins.hand
+        &self.view.reins.hand
     }
 
     pub fn hold(&self) -> &Hold {
-        self.reins.hand.hold()
+        self.view.reins.hand.hold()
     }
 
     pub fn pace(&self, pace: Pace) {
-        self.reins.watch(|watched| watched.by_the_viewer = pace);
+        self.view.pace(pace);
     }
 
     #[must_use]
     pub fn keep_awake(&self) -> Awake {
-        self.reins.watch(|watched| watched.by_usta += 1);
-        Awake {
-            reins: Arc::clone(&self.reins),
-        }
+        self.view.keep_awake()
     }
 
     pub fn restart(&self) {
-        self.reins.feed.wish_for(|wish| wish.restarts += 1);
+        self.view.reins.feed.wish_for(|wish| wish.restarts += 1);
     }
 
     pub fn close(&self) {
-        self.reins.let_go();
+        self.view.close();
     }
 }

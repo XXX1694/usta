@@ -174,9 +174,11 @@ fn every_row_of_a_picture_starts_where_metal_can_read_it() {
         shade: 6,
     };
     emulator.show(turned);
-    until("the turned picture", || shade(&live) == Some(6));
-    let picture = newest(&live).unwrap();
-    assert_eq!((picture.size, picture.held), ((260, 130), Turn::Quarter));
+    until("the turned picture", || {
+        newest(&live).is_some_and(|picture| picture.size == (260, 130))
+    });
+    assert_eq!(newest(&live).unwrap().held, Turn::Quarter);
+    assert_eq!(shade(&live), Some(6));
 }
 
 #[test]

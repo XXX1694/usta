@@ -16,6 +16,8 @@ use crate::gatekeeper::Gatekeeper;
 
 const AGENT: &str = "usta";
 const MOST_DEVICES: usize = 4;
+pub(crate) const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with \
+                                   device_stop in the session that started it.";
 
 pub(crate) struct Work {
     pub gate: Gatekeeper,
@@ -196,29 +198,54 @@ impl Bench {
     }
 
     pub(crate) fn detach(&self, work: &mut Work, id: &str) -> Result<bool, DeviceError> {
-        let Some(at) = work.screens.iter().position(|screen| screen.id == id) else {
+        let Some(screen) = self.taken_out(work, id) else {
             return Ok(false);
         };
+        screen.stop()?;
+        Ok(true)
+    }
+
+    pub(crate) fn taken_out(&self, work: &mut Work, id: &str) -> Option<Arc<Screen>> {
+        let at = work.screens.iter().position(|screen| screen.id == id)?;
         let screen = work.screens.remove(at);
         if work.active.as_deref() == Some(id) {
             work.active = work.screens.last().map(|screen| screen.id.clone());
         }
         self.release();
         self.moved(work);
-        screen.stop()?;
-        Ok(true)
+        Some(screen)
+    }
+
+    pub(crate) fn bring(&self, id: &str) -> Result<Box<dyn Device>, String> {
+        if !self.reserve() {
+            return Err(TOO_MANY.to_owned());
+        }
+        self.machine.start(id).map_err(|error| {
+            self.release();
+            error.to_string()
+        })
+    }
+
+    pub(crate) fn send_away(&self, mut device: Box<dyn Device>) {
+        self.release();
+        if let Err(error) = device.stop() {
+            tracing::warn!(%error, "a device nobody needed was not stopped");
+        }
     }
 
     pub(crate) fn close(&self) {
         self.open.store(false, Ordering::SeqCst);
-        let mut work = self.work();
-        let ids: Vec<String> = work
-            .screens
-            .iter()
-            .map(|screen| screen.id.clone())
-            .collect();
-        for id in ids {
-            let _ = self.detach(&mut work, &id);
+        let screens = {
+            let mut work = self.work();
+            let ids: Vec<String> = work.screens.iter().map(|it| it.id.clone()).collect();
+            ids.into_iter()
+                .filter_map(|id| self.taken_out(&mut work, &id))
+                .collect::<Vec<_>>()
+        };
+        for screen in screens {
+            if let Err(error) = screen.stop() {
+                tracing::warn!(%error, "a device was not stopped");
+            }
         }
     }
 }

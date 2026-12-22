@@ -24,6 +24,7 @@ const SLOW_NOTE: &str = "The first seconds after a start are slow. You can use i
 const AGAIN: &str = "Try the live stream again";
 const KEYS: &str = "Keys";
 const TYPING: &str = "Keys go to the screen, Esc leaves it";
+const UNPAINTED: &str = "Not drawn";
 const LOST: &str = "The live picture is lost";
 const RETRYING: &str = "The live picture is lost, trying again";
 const TURN: &str = "Turn";
@@ -61,6 +62,11 @@ impl Screen {
             State::Lost { .. } => Said {
                 color: theme.danger,
                 ..quiet("Lost".into())
+            },
+            State::Live if self.unpainted.is_some() => Said {
+                note: self.unpainted.clone(),
+                color: theme.danger,
+                ..quiet(UNPAINTED.into())
             },
             State::Live if focused => Said {
                 word: if self.is_narrow() || self.live().hold().is_held() {
@@ -103,7 +109,11 @@ impl Screen {
                 .test_support()
         });
         let state = h_flex()
-            .id(ids::live_state(&self.key))
+            .id(if self.unpainted.is_some() {
+                ids::live_unpainted(&self.key)
+            } else {
+                ids::live_state(&self.key)
+            })
             .map(|state| {
                 if focused {
                     state.min_w_0()

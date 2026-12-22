@@ -5,6 +5,7 @@ use crate::error::DeviceError;
 
 const RUNTIME_PREFIX: &str = "com.apple.CoreSimulator.SimRuntime.";
 const BOOTED: &str = "Booted";
+const BOOTING: &str = "Booting";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Simulator {
@@ -38,6 +39,8 @@ struct Listed {
     state: String,
     #[serde(default, rename = "isAvailable")]
     available: Value,
+    #[serde(default, rename = "lastBootedAt")]
+    booted_at: Option<String>,
     #[serde(default, rename = "deviceTypeIdentifier")]
     kind: String,
 }
@@ -49,9 +52,17 @@ pub(super) fn power_of(json: &str, udid: &str) -> Result<Power, DeviceError> {
     Ok(match device.map(|device| device.state.as_str()) {
         None => Power::Gone,
         Some(BOOTED) => Power::On,
-        Some("Booting") => Power::Starting,
+        Some(BOOTING) => Power::Starting,
         Some(_) => Power::Off,
     })
+}
+
+pub(super) fn boot_of(json: &str, udid: &str) -> Result<Option<String>, DeviceError> {
+    let known = listed(json)?;
+    let on = known
+        .into_iter()
+        .find(|device| device.udid == udid && [BOOTED, BOOTING].contains(&device.state.as_str()));
+    Ok(on.and_then(|device| device.booted_at))
 }
 
 pub(super) fn kind_of(json: &str, udid: &str) -> Result<String, DeviceError> {

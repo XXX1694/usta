@@ -107,12 +107,16 @@ fn an_act_is_told_before_the_device_is_called_and_closed_after() {
     ));
 }
 
+const NOT_TYPED: &str = "It could not be typed. Read the screen again with \
+                         get_accessibility_tree, then try once more.";
+
 #[test]
 fn an_error_does_not_give_away_what_was_typed() {
     let desk = desk(Arc::new(Witnesses::default()), "android:witness");
     let mut news = desk.screen().news();
     let failed = desk.call("device_type", json!({ "text": "hunter2" }));
     assert!(failed.failed);
+    assert_eq!(failed.text, NOT_TYPED);
     let told = all(&mut news);
     assert!(matches!(&told[1], News::Failed { why, .. } if !why.contains("hunter2")));
 }

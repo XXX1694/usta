@@ -13,10 +13,22 @@ const FINGERS: i64 = 2;
 const KEPT_FOR: Duration = Duration::from_secs(1);
 const NO_SIZE: &str = "the size of the screen is not known yet";
 
-struct Borrowed {
+pub(super) struct Borrowed {
     before: String,
     now: String,
     due: Instant,
+}
+
+#[derive(Default)]
+pub(super) struct Left {
+    borrowed: Option<Borrowed>,
+    down: bool,
+}
+
+impl Left {
+    pub(super) fn is_nothing(&self) -> bool {
+        self.borrowed.is_none() && !self.down
+    }
 }
 
 pub(super) enum Heard {
@@ -32,16 +44,23 @@ pub(super) struct Hand {
 }
 
 impl Hand {
-    pub(super) async fn over(controller: &Controller) -> Result<Self, Fault> {
+    pub(super) async fn over(controller: &Controller, left: &mut Left) -> Result<Self, Fault> {
         let mut stream = controller.hand().await?;
         let left_down: Vec<Finger> = (0..FINGERS).map(|id| Finger { id, at: (0, 0) }).collect();
         stream.send(&controller::fingers_up(&left_down))?;
         Ok(Self {
             controller: controller.clone(),
             stream,
-            borrowed: None,
+            borrowed: std::mem::take(left).borrowed,
             down: false,
         })
+    }
+
+    pub(super) fn leaves(self) -> Left {
+        Left {
+            borrowed: self.borrowed,
+            down: self.down,
+        }
     }
 
     pub(super) async fn heard(&mut self) -> Heard {
@@ -114,13 +133,12 @@ impl Hand {
             Some(borrowed) => borrowed.before,
             None => self.controller.clipboard().await?,
         };
-        self.controller.set_clipboard(&text).await?;
         self.borrowed = Some(Borrowed {
             before,
-            now: text,
+            now: text.clone(),
             due: Instant::now() + KEPT_FOR,
         });
-        Ok(())
+        self.controller.set_clipboard(&text).await
     }
 
     pub(super) async fn give_back(&mut self) {

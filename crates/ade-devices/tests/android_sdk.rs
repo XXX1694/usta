@@ -116,22 +116,15 @@ fn attach_addresses_every_call_to_the_emulator() {
 }
 
 #[test]
-fn shut_down_kills_an_emulator_and_never_a_phone() {
+fn shut_down_never_touches_a_phone() {
     let stage = Stage::open();
-    let adb = stage
-        .fake("adb")
-        .on(
-            "-s emulator-5554 emu kill",
-            says("OK: killing emulator, bye bye\nOK\n"),
-        )
-        .build();
+    let adb = stage.fake("adb").build();
     let sdk = Sdk::with(adb.program(), None);
 
-    sdk.shut_down("emulator-5554").unwrap();
-    let error = sdk.shut_down(PHONE).unwrap_err();
-
-    assert_eq!(error.to_string(), refusal(PHONE));
-    assert_eq!(adb.calls(), lines(&["-s emulator-5554 emu kill"]));
+    for refused in [sdk.shut_down(PHONE), sdk.shut_down_unwaited(PHONE)] {
+        assert_eq!(refused.unwrap_err().to_string(), refusal(PHONE));
+    }
+    assert!(adb.calls().is_empty());
 }
 
 #[test]

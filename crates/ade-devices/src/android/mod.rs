@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::env;
 use std::fmt;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -29,7 +30,6 @@ pub use device::AndroidDevice;
 pub use dump::parse_dump;
 
 use ending::{end, is_gone_within};
-use heart::Heart;
 use link::Link;
 
 const QUICK: Duration = Duration::from_secs(15);
@@ -60,7 +60,13 @@ pub struct Sdk {
 
 struct Started {
     leader: u32,
-    _heart: Heart,
+    gone: Arc<AtomicBool>,
+}
+
+impl Started {
+    fn is_gone(&self) -> bool {
+        self.gone.load(Ordering::SeqCst)
+    }
 }
 
 impl fmt::Debug for Started {
@@ -121,10 +127,16 @@ impl Sdk {
     }
 
     pub fn shut_down(&self, serial: &str) -> Result<(), DeviceError> {
-        let polite = self.link(serial)?.text(&["emu", "kill"], QUICK).map(drop);
-        let Some(ours) = self.started().remove(serial) else {
-            return polite;
-        };
+        let link = self.link(serial)?;
+        let ours = self
+            .started()
+            .remove(serial)
+            .ok_or_else(|| not_ours(serial))?;
+        if ours.is_gone() {
+            tracing::info!(serial, "the emulator had ended by itself");
+            return Ok(());
+        }
+        let polite = link.text(&["emu", "kill"], QUICK);
         let leaving = polite.is_ok() && is_gone_within(ours.leader, FAREWELL);
         if !leaving {
             tracing::warn!(serial, "the emulator would not shut down, ending it");
@@ -134,7 +146,16 @@ impl Sdk {
     }
 
     pub fn shut_down_unwaited(&self, serial: &str) -> Result<(), DeviceError> {
-        self.link(serial)?.unwaited(&["emu", "kill"])
+        let link = self.link(serial)?;
+        let is_gone = self.started().get(serial).map(Started::is_gone);
+        if is_gone.ok_or_else(|| not_ours(serial))? {
+            return Ok(());
+        }
+        link.unwaited(&["emu", "kill"])
+    }
+
+    pub fn has_started(&self, serial: &str) -> bool {
+        self.started().contains_key(serial)
     }
 
     pub fn attach(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
@@ -154,6 +175,10 @@ impl Sdk {
             .as_ref()
             .ok_or_else(|| DeviceError::missing("emulator", EMULATOR_HINT))
     }
+}
+
+fn not_ours(serial: &str) -> DeviceError {
+    DeviceError::Refused(format!("Usta did not start {serial} and leaves it running"))
 }
 
 pub fn is_emulator(serial: &str) -> bool {

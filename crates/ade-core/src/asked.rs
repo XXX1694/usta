@@ -32,6 +32,8 @@ pub struct Asked {
     pub always: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_terminal: bool,
+    #[serde(skip)]
+    unsaved: Option<String>,
 }
 
 impl Asked {
@@ -51,7 +53,24 @@ impl Asked {
             notes: Vec::new(),
             always: Vec::new(),
             in_terminal: false,
+            unsaved: None,
         }
+    }
+
+    pub fn never_saving(mut self, whole: &str) -> Self {
+        let Self {
+            text, tail, hidden, ..
+        } = Self::new(self.kind, whole);
+        self.unsaved = Some(if hidden == 0 {
+            text
+        } else {
+            format!("{text}\n… {hidden} characters are not shown …\n{tail}")
+        });
+        self
+    }
+
+    pub fn shown(&self) -> &str {
+        self.unsaved.as_deref().unwrap_or(&self.text)
     }
 
     pub fn at(mut self, path: impl Into<String>) -> Self {

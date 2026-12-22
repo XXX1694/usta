@@ -1,13 +1,16 @@
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
 use std::time::Duration;
 
 use ade_board::{Limit, Patience};
 use ade_devices::android::{Sdk, is_emulator};
-use ade_devices::ios::Simctl;
-use ade_devices::live::{Area, Clock, Live};
+use ade_devices::ios::{Boots, Simctl};
+use ade_devices::live::Clock;
 use ade_devices::web::{self, WebDevice};
-use ade_devices::{Before, Device, DeviceError, Frame, Key, Loan, Loans, Node, Setting, Target};
+use ade_devices::{Device, DeviceError, Loans};
 
+use super::lent::Lent;
 pub use super::listed::Listed;
 use super::listed::spoken;
 
@@ -15,6 +18,7 @@ pub const WEB: &str = "web";
 const ANDROID: &str = "android";
 const IOS: &str = "ios";
 const BOOT_PATIENCE: Duration = Duration::from_secs(240);
+const BOOTED_BY_USTA: &str = "simulators.json";
 const SHOWN_SIMULATORS: usize = 6;
 const NO_AVD: &str = "No Android virtual device exists. Create one in Android Studio's Device \
                       Manager.";
@@ -43,6 +47,7 @@ pub struct Rules {
 pub struct ThisMac {
     loans: Loans,
     one_boot: Arc<Mutex<()>>,
+    boots: Boots,
 }
 
 impl Machine for ThisMac {
@@ -77,6 +82,20 @@ impl Machine for ThisMac {
 }
 
 impl ThisMac {
+    pub fn noting_in(home: &Path) -> Self {
+        let mac = Self {
+            boots: Boots::noted_in(home.join(BOOTED_BY_USTA)),
+            ..Self::default()
+        };
+        let boots = mac.boots.clone();
+        thread::spawn(move || {
+            if let Ok(simctl) = Simctl::locate() {
+                simctl.noting(boots).end_what_was_left_on();
+            }
+        });
+        mac
+    }
+
     pub fn lacking() -> Vec<Listed> {
         let mut lacking = Vec::new();
         if let Err(error) = web::locate() {
@@ -166,9 +185,8 @@ impl ThisMac {
             return Ok(Box::new(sdk.attach(name)?));
         }
         let one_boot = self.one_boot.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = sdk.running()?;
         let serial = sdk.boot(name, BOOT_PATIENCE)?;
-        if before.iter().any(|running| running.serial == serial) {
+        if !sdk.has_started(&serial) {
             return Ok(Box::new(sdk.attach(&serial)?));
         }
         let (soon, leaving) = (sdk.clone(), serial.clone());
@@ -183,18 +201,18 @@ impl ThisMac {
                 return Err(error);
             }
         };
-        Ok(Box::new(Lent {
-            device,
-            give_back: Box::new(move || sdk.shut_down(&serial)),
-            _loan: loan,
-        }))
+        let give_back = move || sdk.shut_down(&serial);
+        Ok(Box::new(Lent::of(device, loan, give_back)))
     }
 
     fn simulator(&self, udid: &str) -> Result<Box<dyn Device>, DeviceError> {
-        let simctl = Simctl::locate()?;
+        let simctl = Simctl::locate()?
+            .noting(self.boots.clone())
+            .lending(self.loans.clone());
         if !simctl.has_axe() {
             return Err(no_axe());
         }
+        simctl.end_what_was_left_on();
         let known = simctl.simulators()?;
         let wanted = known
             .iter()
@@ -218,169 +236,7 @@ impl ThisMac {
                 return Err(error);
             }
         };
-        Ok(Box::new(Lent {
-            device,
-            give_back: Box::new(move || simctl.shut_down(&udid)),
-            _loan: loan,
-        }))
-    }
-}
-
-struct Lent {
-    device: Box<dyn Device>,
-    give_back: Box<dyn Fn() -> Result<(), DeviceError> + Send>,
-    _loan: Loan,
-}
-
-impl Device for Lent {
-    fn platform(&self) -> &'static str {
-        self.device.platform()
-    }
-
-    fn label(&self) -> String {
-        self.device.label()
-    }
-
-    fn open(&mut self, target: &str) -> Result<(), DeviceError> {
-        self.device.open(target)
-    }
-
-    fn tree(&mut self) -> Result<Node, DeviceError> {
-        self.device.tree()
-    }
-
-    fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
-        self.device.tap(target)
-    }
-
-    fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        self.device.type_text(text, into)
-    }
-
-    fn key(&mut self, key: Key) -> Result<(), DeviceError> {
-        self.device.key(key)
-    }
-
-    fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
-        self.device.swipe(from, to)
-    }
-
-    fn screenshot(&mut self) -> Result<Frame, DeviceError> {
-        self.device.screenshot()
-    }
-
-    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
-        self.device.frame()
-    }
-
-    fn rest(&mut self) {
-        self.device.rest();
-    }
-
-    fn live(&self) -> Option<Live> {
-        self.device.live()
-    }
-
-    fn place_of(&self, target: &Target) -> Option<Area> {
-        self.device.place_of(target)
-    }
-
-    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-        self.device.touch_size()
-    }
-
-    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
-        self.device.set(setting, app)
-    }
-
-    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
-        self.device.put_back(before)
-    }
-
-    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
-        self.device.quit_app(app)
-    }
-
-    fn problems(&mut self) -> Vec<String> {
-        self.device.problems()
-    }
-
-    fn crashed(&mut self) -> bool {
-        self.device.crashed()
-    }
-
-    fn lent(&self) -> bool {
-        true
-    }
-
-    fn stop(&mut self) -> Result<(), DeviceError> {
-        self.device.stop()?;
-        (self.give_back)()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use ade_devices::{Device, DeviceError, Frame, Key, Loans, Node, Target};
-
-    use super::Lent;
-
-    struct Phone;
-
-    impl Device for Phone {
-        fn platform(&self) -> &'static str {
-            "ios"
-        }
-
-        fn label(&self) -> String {
-            "phone".to_owned()
-        }
-
-        fn open(&mut self, _: &str) -> Result<(), DeviceError> {
-            Ok(())
-        }
-
-        fn tree(&mut self) -> Result<Node, DeviceError> {
-            Ok(Node::new("screen"))
-        }
-
-        fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
-            Ok(())
-        }
-
-        fn type_text(&mut self, _: &str, _: Option<&str>) -> Result<(), DeviceError> {
-            Ok(())
-        }
-
-        fn key(&mut self, _: Key) -> Result<(), DeviceError> {
-            Ok(())
-        }
-
-        fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
-            Ok(())
-        }
-
-        fn screenshot(&mut self) -> Result<Frame, DeviceError> {
-            Ok(Frame::png(Vec::new()))
-        }
-
-        fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-            Ok((402, 874))
-        }
-
-        fn stop(&mut self) -> Result<(), DeviceError> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn a_device_booted_by_usta_takes_touches_like_any_other() {
-        let mut lent = Lent {
-            device: Box::new(Phone),
-            give_back: Box::new(|| Ok(())),
-            _loan: Loans::default().lend(|| {}),
-        };
-
-        assert!(matches!(lent.touch_size(), Ok((402, 874))));
+        let give_back = move || simctl.shut_down(&udid);
+        Ok(Box::new(Lent::of(device, loan, give_back)))
     }
 }

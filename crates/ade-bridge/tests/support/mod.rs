@@ -1,9 +1,10 @@
 #![allow(dead_code)]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::Bridge;
+use ade_bridge::{Bridge, Tools};
 use ade_core::{
     BusEvent, BusRecv, BusSubscription, EventBus, EventId, TaskSession, TraceEvent, TracePayload,
 };
@@ -122,6 +123,15 @@ pub async fn rig() -> Rig {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(4096);
     let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh")
+        .await
+        .unwrap();
+    rig_on(home, bus, bridge)
+}
+
+pub async fn rig_serving(tools: Arc<dyn Tools>) -> Rig {
+    let home = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(4096);
+    let bridge = Bridge::start_serving(home.path(), bus.clone(), tools)
         .await
         .unwrap();
     rig_on(home, bus, bridge)

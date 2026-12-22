@@ -1,6 +1,8 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Stdio};
-use std::time::Instant;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -18,11 +20,12 @@ const STILL: f32 = 0.015;
 const QUICKEST: f32 = 0.05;
 const SLOWEST: f32 = 3.0;
 const FIRST_MODIFIER: u32 = 224;
+const PATIENCE: Duration = Duration::from_secs(10);
 
 struct Serving {
     child: Child,
     asks: ChildStdin,
-    answers: BufReader<ChildStdout>,
+    answers: Receiver<String>,
 }
 
 pub(super) struct AxeHand {
@@ -32,6 +35,7 @@ pub(super) struct AxeHand {
     turns: Turns,
     serving: Option<Serving>,
     pressed: Option<(Place, Instant)>,
+    patience: Duration,
 }
 
 impl AxeHand {
@@ -43,6 +47,7 @@ impl AxeHand {
             turns,
             serving: None,
             pressed: None,
+            patience: PATIENCE,
         }
     }
 
@@ -111,7 +116,7 @@ impl AxeHand {
             None => self.serve()?,
         };
         writeln!(serving.asks, "{line}")?;
-        let said = serving.answer();
+        let said = serving.answer(self.patience);
         self.serving = Some(serving);
         let answer: Value = serde_json::from_str(&said?)
             .map_err(|error| DeviceError::Parse(format!("axe answered {error}")))?;
@@ -141,9 +146,9 @@ impl AxeHand {
         let mut serving = Serving {
             child,
             asks,
-            answers: BufReader::new(answers),
+            answers: lines_of(answers),
         };
-        serving.answer()?;
+        serving.answer(self.patience)?;
         Ok(serving)
     }
 
@@ -162,15 +167,28 @@ impl Drop for AxeHand {
 }
 
 impl Serving {
-    fn answer(&mut self) -> Result<String, DeviceError> {
-        let mut line = String::new();
-        if self.answers.read_line(&mut line)? == 0 {
-            let _ = self.child.kill();
-            let _ = self.child.wait();
-            return Err(DeviceError::Io(std::io::ErrorKind::BrokenPipe.into()));
-        }
-        Ok(line)
+    fn answer(&mut self, patience: Duration) -> Result<String, DeviceError> {
+        let silence = match self.answers.recv_timeout(patience) {
+            Ok(line) => return Ok(line),
+            Err(RecvTimeoutError::Timeout) => ErrorKind::TimedOut,
+            Err(RecvTimeoutError::Disconnected) => ErrorKind::BrokenPipe,
+        };
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        Err(DeviceError::Io(silence.into()))
     }
+}
+
+fn lines_of(answers: ChildStdout) -> Receiver<String> {
+    let (said, heard) = channel();
+    thread::spawn(move || {
+        for line in BufReader::new(answers).lines().map_while(Result::ok) {
+            if said.send(line).is_err() {
+                return;
+            }
+        }
+    });
+    heard
 }
 
 pub(super) fn turn_at(rotation: u32) -> Turn {
@@ -216,6 +234,7 @@ fn combined(asked: &[Asked]) -> String {
 mod tests {
     use super::super::typing::PASTE;
     use super::*;
+    use crate::ios::Simctl;
     use crate::live::{Key, Press};
 
     #[test]
@@ -231,6 +250,25 @@ mod tests {
             stroke(from, Place::new(0.5, 0.25), 0.3, size),
             "swipe --start-x 201 --start-y 656 --end-x 201 --end-y 219 --duration 0.30"
         );
+    }
+
+    #[test]
+    fn an_axe_that_never_answers_lets_go_of_the_hand() {
+        const SILENT: &str = "echo ready; read line; exec sleep 30";
+        let nothing = Program::at("/usr/bin/false");
+        let device = IosDevice::over(Simctl::with(nothing, None), "udid".to_owned());
+        let axe = Program::at("/bin/sh").with(&["-c", SILENT]);
+        let mut hand = AxeHand::over(axe, "udid", device, Turns::default());
+        hand.patience = Duration::from_millis(200);
+        let begun = Instant::now();
+
+        let answer = hand.carry(Act::Button(Button::Home));
+
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        assert!(
+            matches!(&answer, Err(DeviceError::Io(error)) if error.kind() == ErrorKind::TimedOut)
+        );
+        assert!(hand.serving.is_none(), "the silent axe is kept");
     }
 
     #[test]

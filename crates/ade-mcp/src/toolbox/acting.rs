@@ -13,13 +13,14 @@ use crate::gatekeeper::Signal;
 use crate::reply::Reply;
 
 const PATIENCE: Duration = Duration::from_secs(4);
-const HELD: &str = "The person is using this device now. Wait a little, then read the screen \
+pub(super) const HELD: &str = "The person is using this device now. Wait a little, then read the screen \
                     again with get_accessibility_tree before you go on.";
 const CHANGED: &str = "The person used this device after you last read the screen. Read it again \
                        with get_accessibility_tree before you go on.";
 const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
                     with scenario_stop.";
-const NOT_TYPED: &str = "It could not be typed.";
+const NOT_TYPED: &str = "It could not be typed. Read the screen again with \
+                         get_accessibility_tree, then try once more.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
 
 pub(super) struct Used<T> {
@@ -162,7 +163,7 @@ pub(super) fn act<T>(
         if moves {
             screen.move_focus(Focus::Unknown);
         }
-        let done = run(device.as_mut()).map_err(|error| error.to_string());
+        let done = run(device.as_mut()).map_err(|error| told(error.to_string(), hides.as_deref()));
         match &done {
             Ok(_) => {
                 if moves {
@@ -171,7 +172,7 @@ pub(super) fn act<T>(
                 let found = target.filter(|_| area.is_none());
                 begun.landed(found.and_then(|at| device.place_of(&at)));
             }
-            Err(why) => begun.failed(told(why.clone(), hides.as_deref())),
+            Err(why) => begun.failed(why.clone()),
         }
         (done, device.crashed())
     };

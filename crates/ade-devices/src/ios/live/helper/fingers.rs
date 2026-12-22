@@ -1,4 +1,5 @@
 use std::io::Read;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::super::fault::Fault;
 use super::super::wire::Asked;
@@ -47,18 +48,34 @@ impl Fingers {
     }
 }
 
-pub(super) fn listen(mut from: impl Read, body: &mut impl Body) {
-    let mut fingers = Fingers::default();
-    while let Ok(asked) = Asked::read(&mut from) {
-        let Some(asked) = asked else {
-            continue;
-        };
-        if fingers.follow(asked) {
-            carried(body, asked);
+#[derive(Clone, Default)]
+pub(super) struct Grasp {
+    fingers: Arc<Mutex<Fingers>>,
+}
+
+impl Grasp {
+    pub(super) fn listen(&self, mut from: impl Read, body: &mut impl Body) {
+        while let Ok(asked) = Asked::read(&mut from) {
+            let Some(asked) = asked else {
+                continue;
+            };
+            let mut fingers = self.fingers();
+            if fingers.follow(asked) {
+                carried(body, asked);
+            }
+        }
+        self.lift(body);
+    }
+
+    pub(super) fn lift(&self, body: &mut impl Body) {
+        let mut fingers = self.fingers();
+        for lift in fingers.lifted() {
+            carried(body, lift);
         }
     }
-    for lift in fingers.lifted() {
-        carried(body, lift);
+
+    fn fingers(&self) -> MutexGuard<'_, Fingers> {
+        self.fingers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -70,6 +87,11 @@ fn carried(body: &mut impl Body, asked: Asked) {
 
 #[cfg(test)]
 mod tests {
+    use std::io;
+    use std::sync::mpsc::{Receiver, channel};
+    use std::thread;
+    use std::time::Duration;
+
     use super::*;
     use crate::live::{Button, Place};
 
@@ -86,8 +108,48 @@ mod tests {
     fn heard(asked: &[Asked]) -> Vec<Asked> {
         let bytes: Vec<u8> = asked.iter().flat_map(|one| one.bytes()).collect();
         let mut notes = Notes::default();
-        listen(bytes.as_slice(), &mut notes);
+        Grasp::default().listen(bytes.as_slice(), &mut notes);
         notes.0
+    }
+
+    struct Quiet(Receiver<Vec<u8>>);
+
+    impl Read for Quiet {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            let Ok(bytes) = self.0.recv() else {
+                return Ok(0);
+            };
+            into[..bytes.len()].copy_from_slice(&bytes);
+            Ok(bytes.len())
+        }
+    }
+
+    #[test]
+    fn a_helper_that_ends_by_itself_lifts_what_is_down_and_only_once() {
+        let (pipe, from) = channel();
+        let grasp = Grasp::default();
+        let listening = {
+            let grasp = grasp.clone();
+            thread::spawn(move || {
+                let mut notes = Notes::default();
+                grasp.listen(Quiet(from), &mut notes);
+                notes.0
+            })
+        };
+        let down = one(Phase::Down, 0.1);
+        for part in down.bytes().chunks(4) {
+            assert!(pipe.send(part.to_vec()).is_ok());
+        }
+        while grasp.fingers().down.is_none() {
+            thread::sleep(Duration::from_millis(1));
+        }
+
+        let mut last = Notes::default();
+        grasp.lift(&mut last);
+
+        assert_eq!(last.0, [one(Phase::Cancel, 0.1)]);
+        drop(pipe);
+        assert_eq!(listening.join().ok(), Some(vec![down]));
     }
 
     fn one(phase: Phase, y: f32) -> Asked {
@@ -132,7 +194,7 @@ mod tests {
         let mut bytes = one(Phase::Down, 0.1).bytes().to_vec();
         bytes.extend(&Asked::Button(Button::Home).bytes()[..5]);
         let mut notes = Notes::default();
-        listen(bytes.as_slice(), &mut notes);
+        Grasp::default().listen(bytes.as_slice(), &mut notes);
         assert_eq!(notes.0, [one(Phase::Down, 0.1), one(Phase::Cancel, 0.1)]);
     }
 }

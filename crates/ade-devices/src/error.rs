@@ -27,10 +27,24 @@ pub enum DeviceError {
 }
 
 pub(crate) const SILENT: &str = "no output";
+const NOT_TYPED: &str = "the text could not be typed";
 
 impl DeviceError {
     pub(crate) fn failed_silently(&self) -> bool {
         matches!(self, Self::Failed { detail, .. } if detail == SILENT)
+    }
+
+    pub(crate) fn without(self, typed: &str) -> Self {
+        let typed = typed.trim();
+        match self {
+            Self::Failed { program, detail } if !typed.is_empty() && detail.contains(typed) => {
+                Self::Failed {
+                    program,
+                    detail: NOT_TYPED.to_owned(),
+                }
+            }
+            other => other,
+        }
     }
 
     pub fn missing(tool: &str, hint: &str) -> Self {

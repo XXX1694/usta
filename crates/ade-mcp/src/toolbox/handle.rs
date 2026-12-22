@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_bridge::Asked;
 use ade_devices::web::web_address;
-use ade_devices::{Key, Target};
+use ade_devices::{Key, Node, Target};
 use serde_json::Value;
 
 use super::acting::{Aim, Manners, Plan, act, pick};
@@ -183,6 +183,32 @@ fn tap(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     Ok(used.reply(format!("Tapped {said}.")))
 }
 
+struct Typing {
+    on: Focus,
+    element: Option<Node>,
+    leaves: bool,
+    field: Field,
+}
+
+fn typing(screen: &Screen, into: Option<&str>, text: &str) -> Typing {
+    let on = into.map_or_else(|| screen.focus(), |into| Focus::On(into.to_owned()));
+    let element = screen.field(&on);
+    let leaves = text.contains(LEAVE_A_FIELD);
+    let field = words::field(element.as_ref(), leaves);
+    Typing {
+        on,
+        element,
+        leaves,
+        field,
+    }
+}
+
+pub(super) fn types_a_password(bench: &Bench, arguments: &Value) -> bool {
+    let text = arguments["text"].as_str().unwrap_or_default();
+    pick(bench, arguments)
+        .is_ok_and(|screen| typing(&screen, word(arguments, "ref"), text).field == Field::Secret)
+}
+
 fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let text = asked.arguments["text"]
         .as_str()
@@ -192,10 +218,12 @@ fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let mut told = String::new();
     let (mut kind, mut place) = (Field::Unknown, None);
     let plan = |screen: &Screen| {
-        let on = into.map_or_else(|| screen.focus(), |into| Focus::On(into.to_owned()));
-        let element = screen.field(&on);
-        let leaves = text.contains(LEAVE_A_FIELD);
-        let field = words::field(element.as_ref(), leaves);
+        let Typing {
+            on,
+            element,
+            leaves,
+            field,
+        } = typing(screen, into, text);
         told = words::told_of_typing(shortened(text), &field);
         let at = into.map(str::to_owned).or_else(|| {
             let reference = element.map(|element| element.reference)?;

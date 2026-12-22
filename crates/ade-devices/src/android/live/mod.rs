@@ -107,6 +107,7 @@ fn stream(link: &Link, door: Door, held: Turn, avd: &Avd) -> Live {
         asks: heard,
         panel: avd.panel,
         held,
+        left: hand::Left::default(),
     };
     let working = thread::Builder::new()
         .name(THREAD.to_owned())

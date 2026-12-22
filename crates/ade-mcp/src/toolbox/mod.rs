@@ -2,11 +2,14 @@ mod acting;
 mod acts;
 mod bench;
 mod board;
+mod common;
 mod demo;
 mod handle;
+mod lent;
 mod listed;
 mod machine;
 mod picture;
+mod registry;
 mod screen;
 mod starting;
 mod sweep;
@@ -33,7 +36,7 @@ pub use machine::{Listed, Machine, Rules, ThisMac};
 use crate::reply::Reply;
 use bench::Bench;
 use board::Boards;
-use starting::TOO_MANY;
+use registry::Registry;
 
 const CAPTURES: &str = "captures";
 const STOPPED: &str = "The tool stopped before it could answer.";
@@ -72,7 +75,7 @@ pub struct Toolbox {
 
 impl Toolbox {
     pub fn new(bus: EventBus, home: &Path) -> Self {
-        Self::on(bus, home, Arc::new(ThisMac::default()))
+        Self::on(bus, home, Arc::new(ThisMac::noting_in(home)))
     }
 
     pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {
@@ -82,7 +85,7 @@ impl Toolbox {
             shared: Arc::new(Shared {
                 bus,
                 captures: home.join(CAPTURES),
-                machine,
+                machine: Registry::over(machine),
                 started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
                 swept: AtomicBool::new(false),
@@ -141,18 +144,17 @@ impl Toolbox {
 
     pub fn hand_over(&self, session: SessionId, device: &str) -> Result<(), String> {
         let bench = self.bench(session);
-        let mut work = bench.work();
-        if work.find(device).is_some() {
+        if bench.work().find(device).is_some() {
             return Ok(());
         }
-        let started = bench
-            .machine
-            .start(device)
-            .map_err(|error| error.to_string())?;
-        if !bench.reserve() {
-            return Err(TOO_MANY.to_owned());
+        let started = bench.bring(device)?;
+        let mut work = bench.work();
+        if work.find(device).is_none() && bench.is_open() {
+            bench.attach(&mut work, device, started);
+        } else {
+            drop(work);
+            bench.send_away(started);
         }
-        bench.attach(&mut work, device, started);
         Ok(())
     }
 
@@ -190,6 +192,11 @@ impl Tools for Toolbox {
 
     fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
         self.bench(session).acts.heard(tool_use, by);
+    }
+
+    fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {
+        let known = self.shared.benches().get(&session).cloned();
+        known.is_some_and(|bench| handle::types_a_password(&bench, arguments))
     }
 }
 

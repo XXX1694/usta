@@ -10,6 +10,7 @@ use crate::agent::{Agent, Whose};
 use crate::asked::{PLAN_TOOL, asked};
 use crate::describe::{PLAN_READY, detail, shorten, tool_label};
 use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::server::Looked;
 use crate::{always, orchestrator_guard, window_guard};
 
 const DENIED: &str = "Denied in Usta";
@@ -158,7 +159,7 @@ impl Live {
         &mut self,
         ask: u64,
         event: HookEvent,
-        replaces: bool,
+        looked: Looked,
         answer: Answer,
         bus: &EventBus,
     ) {
@@ -172,8 +173,8 @@ impl Live {
             } => {
                 let tool = tool_label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
-                let mut asked = asked(&tool_name, &tool_input);
-                if replaces {
+                let mut asked = asked(&tool_name, &tool_input, looked.is_password);
+                if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }
                 if tool_name != PLAN_TOOL {

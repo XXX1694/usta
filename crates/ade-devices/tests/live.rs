@@ -227,3 +227,30 @@ fn what_the_device_refused_is_told_once_and_forgotten_when_it_works_again() {
     live.hand().send(touch(Phase::Up, 0.5));
     wait_for("the end of the trouble", || trouble.borrow().is_none());
 }
+
+#[test]
+fn a_guest_that_rests_or_leaves_takes_the_pictures_from_nobody() {
+    let (live, feed, _) = open(Duration::ZERO);
+    let (first, second) = (live.guest(), live.guest());
+    first.pace(Pace::Full);
+    second.pace(Pace::Paused);
+    assert_eq!(feed.wish().pace, Pace::Full);
+    second.pace(Pace::Low);
+    first.pace(Pace::Paused);
+    assert_eq!(feed.wish().pace, Pace::Low);
+
+    first.pace(Pace::Full);
+    first.close();
+    first.pace(Pace::Full);
+    assert_eq!(feed.wish().pace, Pace::Low);
+    assert!(!feed.is_over());
+    drop(second);
+    assert_eq!(feed.wish().pace, Pace::Paused);
+
+    let third = live.guest();
+    third.hold().take_over();
+    assert!(live.hold().is_held());
+    live.close();
+    let state = third.status().borrow().state.clone();
+    assert!(matches!(state, State::Closed(_)), "{state:?}");
+}

@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use objc2::rc::autoreleasepool;
 
-use self::fingers::{Body, listen};
+use self::fingers::{Body, Grasp};
 use self::frameworks::Frameworks;
 use self::hid::Hands;
 use self::pacer::Pacer;
@@ -53,12 +53,19 @@ struct Helper {
     pacer: Pacer,
     eager: Arc<AtomicBool>,
     pace: Pace,
+    grasp: Grasp,
 }
 
 static FRAMES: AtomicU32 = AtomicU32::new(0);
 
 pub(super) fn serve(udid: &str, port: &str) -> Result<(), String> {
-    let served = Helper::open(udid, port).and_then(Helper::run);
+    let served = Helper::open(udid, port).and_then(|helper| {
+        let (grasp, mut body) = (helper.grasp.clone(), helper.body());
+        let served = helper.run();
+        grasp.lift(&mut body);
+        thread::sleep(ASK_AGAIN);
+        served
+    });
     served.map_err(|fault| {
         let reason = fault.to_string();
         let last = if fault.is_for_good() {
@@ -100,17 +107,9 @@ impl Helper {
             let _ = states.send(change);
         });
         let _ = changed.send(Change::State(simulator.state()));
-        let body = Remote {
-            held: Arc::clone(&held),
-            simulator: Arc::clone(&simulator),
-            changed: changed.clone(),
-        };
-        thread::Builder::new()
-            .name("usta-asked".to_owned())
-            .spawn(move || obey(body))?;
         let mut pacer = Pacer::default();
         pacer.pace(Pace::Full);
-        Ok(Self {
+        let helper = Self {
             frameworks,
             simulator,
             outbox,
@@ -120,7 +119,21 @@ impl Helper {
             pacer,
             eager: Arc::new(AtomicBool::new(true)),
             pace: Pace::Full,
-        })
+            grasp: Grasp::default(),
+        };
+        let (grasp, body) = (helper.grasp.clone(), helper.body());
+        thread::Builder::new()
+            .name("usta-asked".to_owned())
+            .spawn(move || obey(&grasp, body))?;
+        Ok(helper)
+    }
+
+    fn body(&self) -> Remote {
+        Remote {
+            held: Arc::clone(&self.held),
+            simulator: Arc::clone(&self.simulator),
+            changed: self.changed.clone(),
+        }
     }
 
     fn run(mut self) -> Result<(), Fault> {
@@ -214,9 +227,7 @@ impl Helper {
         let (changed, eager) = (self.changed.clone(), Arc::clone(&self.eager));
         self.simulator.watch(screen, move |change| {
             if change == Change::Frame && eager.load(Ordering::Relaxed) {
-                if tell_a_frame().is_err() {
-                    process::exit(FAILED);
-                }
+                let _ = tell_a_frame();
             } else {
                 let _ = changed.send(change);
             }
@@ -286,12 +297,12 @@ impl Body for Remote {
     }
 }
 
-fn obey(mut body: Remote) {
+fn obey(grasp: &Grasp, mut body: Remote) {
     let asked = Ending {
         from: stdin().lock(),
         bell: Some(last_moment()),
     };
-    listen(asked, &mut body);
+    grasp.listen(asked, &mut body);
     thread::sleep(ASK_AGAIN);
     process::exit(0);
 }

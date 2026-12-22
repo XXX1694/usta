@@ -12,8 +12,8 @@ use crate::reply::Reply;
 const RUN_DROPPED: &str = " The verification run was dropped because the tools now act on \
                            another device: begin again with verify_begin.";
 
-pub(super) const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with device_stop \
-                        in the session that started it.";
+const CLOSED: &str = "This session was closed while the device started.";
+
 pub(super) fn list(bench: &Bench) -> Reply {
     let mut lines: Vec<String> = bench
         .machine
@@ -44,36 +44,25 @@ pub(super) fn list(bench: &Bench) -> Reply {
 }
 
 pub(super) fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
+    if let Some(reply) = already_running(bench, id)? {
+        return Ok(reply);
+    }
+    let device = bench.bring(id)?;
     let mut work = bench.work();
-    let running = work.find(id).map(Arc::clone);
-    if let Some(screen) = running {
-        if !screen.device().crashed() {
-            let run_dropped = switch(bench, &mut work, id);
-            return Ok(Reply::ok(said(already(id), run_dropped)));
-        }
-        bench
-            .detach(&mut work, id)
-            .map_err(|error| error.to_string())?;
+    if !bench.is_open() {
+        drop(work);
+        bench.send_away(device);
+        return Err(CLOSED.to_owned());
     }
-    if !bench.reserve() {
-        return Err(TOO_MANY.to_owned());
-    }
-    let device = match bench.machine.start(id) {
-        Ok(device) => device,
-        Err(error) => {
-            bench.release();
-            return Err(error.to_string());
-        }
-    };
     let same = work
         .screens
         .iter()
-        .find(|screen| is_the_same(screen.device().as_ref(), device.as_ref()))
+        .find(|screen| screen.id == id || is_the_same(screen.device().as_ref(), device.as_ref()))
         .map(|screen| screen.id.clone());
     if let Some(same) = same {
-        bench.release();
-        drop(device);
         let run_dropped = switch(bench, &mut work, &same);
+        drop(work);
+        bench.send_away(device);
         return Ok(Reply::ok(said(already(id), run_dropped)));
     }
     let platform = device.platform();
@@ -85,6 +74,21 @@ pub(super) fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
         "Started {id}. Open something with open_app, then read it with get_accessibility_tree."
     );
     Ok(Reply::ok(said(text, run_dropped)))
+}
+
+fn already_running(bench: &Bench, id: &str) -> Result<Option<Reply>, String> {
+    let mut work = bench.work();
+    let Some(screen) = work.find(id).map(Arc::clone) else {
+        return Ok(None);
+    };
+    if !screen.device().crashed() {
+        let run_dropped = switch(bench, &mut work, id);
+        return Ok(Some(Reply::ok(said(already(id), run_dropped))));
+    }
+    bench
+        .detach(&mut work, id)
+        .map(|_| None)
+        .map_err(|error| error.to_string())
 }
 
 fn switch(bench: &Bench, work: &mut Work, id: &str) -> bool {
@@ -134,11 +138,12 @@ pub(super) fn stop(bench: &Bench, wanted: Option<&str>) -> Result<Reply, String>
     let mut work = bench.work();
     let was_active = work.active.as_deref() == Some(screen.id.as_str());
     let run_dropped = was_active && drop_run(&mut work);
-    bench
-        .detach(&mut work, &screen.id)
-        .map_err(|error| error.to_string())?;
+    let gone = bench.taken_out(&mut work, &screen.id);
     let left = work.active().map(|screen| screen.id.clone());
     drop(work);
+    if let Some(gone) = gone {
+        gone.stop().map_err(|error| error.to_string())?;
+    }
     bench.step(screen.platform, "device_stop", &screen.id, None);
     let text = match left {
         Some(left) if was_active => format!("Stopped. The tools act on {left} now."),
