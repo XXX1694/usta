@@ -22,6 +22,7 @@ impl SessionView {
             self.choices.clear();
             self.replied.clear();
             self.readings.clear();
+            self.pastes.clear();
             self.effort.close();
             self.slash.closed = None;
             self.restart_list(cx);

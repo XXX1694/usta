@@ -222,14 +222,6 @@ pub fn diff_stat(added: u32, removed: u32, colored: bool, cx: &App) -> Div {
         })
 }
 
-pub fn paragraphs(text: &str) -> Div {
-    v_flex().w_full().gap(space::S1).children(
-        text.lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| div().w_full().child(SharedString::from(line.to_owned()))),
-    )
-}
-
 pub const ROW_GROUP: &str = "row";
 
 pub fn glyph(icon: IconName, size: Pixels, lit: bool, cx: &App) -> Svg {

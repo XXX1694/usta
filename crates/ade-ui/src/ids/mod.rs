@@ -283,6 +283,18 @@ pub fn timeline_event(id: EventId) -> ElementId {
     scoped("timeline-event", id.to_string())
 }
 
+pub fn prompt(id: EventId) -> ElementId {
+    scoped("prompt", id.to_string())
+}
+
+pub fn prompt_more(id: EventId) -> ElementId {
+    scoped("prompt-more", id.to_string())
+}
+
+pub fn prompt_page(id: EventId) -> ElementId {
+    scoped("prompt-page", id.to_string())
+}
+
 pub fn agent_text(id: EventId) -> ElementId {
     scoped("agent-text", id.to_string())
 }

@@ -1,0 +1,290 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
+use ade_core::{EventId, TraceEvent};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, Context, Div, ListAlignment, ListState, Pixels, Role, SharedString, TestSupportExt,
+    Window, div, list, relative,
+};
+
+use super::SessionView;
+use super::items::body_of;
+use super::reader::to_the_end;
+use crate::fill;
+use crate::format::counted;
+use crate::ids;
+use crate::theme::layout;
+use crate::tokens::{Type, radius, size, space};
+use crate::widgets::{inline_icon, row_icon};
+
+const YOU: &str = "You";
+const LESS: &str = "Show less";
+const ROW_CHARS: usize = 72;
+const FOLDS_OVER: usize = 14;
+const FOLDED_ROWS: usize = 11;
+const PAGED_OVER: usize = 60;
+const PAGE_SHARE: f32 = 0.5;
+
+pub(super) struct Paste {
+    lines: Rc<[SharedString]>,
+    list: ListState,
+    seen: Rc<Cell<(usize, Pixels)>>,
+}
+
+impl Paste {
+    fn new(text: &str) -> Self {
+        let lines: Rc<[SharedString]> = written(text)
+            .map(|line| SharedString::from(line.to_owned()))
+            .collect();
+        Self {
+            list: ListState::new(lines.len(), ListAlignment::Top, layout::LIST_OVERDRAW),
+            lines,
+            seen: Rc::default(),
+        }
+    }
+}
+
+fn written(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter(|line| !line.trim().is_empty())
+}
+
+fn rows_of(line: &str) -> usize {
+    line.chars().count().div_ceil(ROW_CHARS).max(1)
+}
+
+fn takes_over(text: &str, limit: usize) -> bool {
+    let mut rows = 0;
+    written(text).any(|line| {
+        rows += rows_of(line);
+        rows > limit
+    })
+}
+
+pub(super) fn folds(text: &str) -> bool {
+    takes_over(text, FOLDS_OVER)
+}
+
+fn cut(line: &str, rows: usize) -> String {
+    let end = line
+        .char_indices()
+        .nth(rows * ROW_CHARS)
+        .map_or(line.len(), |(at, _)| at);
+    let kept = &line[..end];
+    let whole = kept.rfind(char::is_whitespace).unwrap_or(end);
+    format!("{}…", kept[..whole].trim_end())
+}
+
+fn beginning(text: &str) -> Vec<String> {
+    let mut left = FOLDED_ROWS;
+    let mut shown = Vec::new();
+    for line in written(text) {
+        let rows = rows_of(line);
+        if rows > left {
+            shown.push(cut(line, left));
+            break;
+        }
+        shown.push(line.to_owned());
+        left -= rows;
+        if left == 0 {
+            break;
+        }
+    }
+    shown
+}
+
+fn all_of(text: &str) -> String {
+    match written(text).count() {
+        0 | 1 => format!("Show all {}", counted(text.chars().count(), "character")),
+        lines => format!("Show all {}", counted(lines, "line")),
+    }
+}
+
+fn paragraphs(lines: impl IntoIterator<Item = SharedString>) -> Div {
+    v_flex()
+        .w_full()
+        .gap(space::S1)
+        .children(lines.into_iter().map(|line| div().w_full().child(line)))
+}
+
+impl SessionView {
+    pub(super) fn keep_paste(&mut self, event: &TraceEvent) {
+        let text = body_of(event);
+        if self.is_expanded(event.id) && takes_over(text, PAGED_OVER) {
+            self.pastes
+                .entry(event.id)
+                .or_insert_with(|| Paste::new(text));
+        }
+    }
+}
+
+fn page(key: EventId, paste: &Paste, window: &Window) -> AnyElement {
+    let (lines, list_state, seen) = (paste.lines.clone(), paste.list.clone(), paste.seen.clone());
+    let wheeled = paste.list.clone();
+    div()
+        .id(ids::prompt_page(key))
+        .relative()
+        .w_full()
+        .h(window.viewport_size().height * PAGE_SHARE)
+        .on_scroll(move |_, _, cx| {
+            let top = wheeled.logical_scroll_top();
+            let at = (top.item_ix, top.offset_in_item);
+            if seen.replace(at) != at {
+                cx.stop_propagation();
+            }
+        })
+        .child(
+            list(list_state.clone(), move |at, _, _| {
+                div()
+                    .w_full()
+                    .pb(space::S1)
+                    .children(lines.get(at).cloned())
+                    .into_any_element()
+            })
+            .size_full(),
+        )
+        .test_support()
+        .vertical_scrollbar(&list_state)
+        .into_any_element()
+}
+
+fn more(
+    key: EventId,
+    ix: usize,
+    open: bool,
+    text: &str,
+    paged: Option<&Paste>,
+    cx: &Context<SessionView>,
+) -> Div {
+    let theme = cx.theme();
+    let hover = fill::hover(cx);
+    let (label, icon) = if open {
+        (LESS.to_owned(), IconName::ChevronDown)
+    } else {
+        (all_of(text), IconName::ChevronRight)
+    };
+    let scrolls = paged.map(|paste| {
+        div()
+            .min_w_0()
+            .truncate()
+            .type_caption()
+            .text_color(theme.muted_foreground)
+            .child(SharedString::from(to_the_end(paste.lines.len())))
+    });
+    let fold = h_flex()
+        .id(ids::prompt_more(key))
+        .h(size::ROW_SM)
+        .mx(-space::S2)
+        .px(space::S2)
+        .gap(space::S1)
+        .rounded(radius::MD)
+        .type_meta()
+        .text_color(theme.muted_foreground)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .aria_expanded(open)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .on_click(cx.listener(move |view, _, _, cx| view.toggle(key, ix, cx)))
+        .child(SharedString::from(label))
+        .child(inline_icon(icon))
+        .test_support();
+    h_flex()
+        .w_full()
+        .pt(space::S1)
+        .justify_between()
+        .gap(space::S3)
+        .child(fold)
+        .children(scrolls)
+}
+
+pub(super) fn prompt(
+    view: &SessionView,
+    ix: usize,
+    event: &TraceEvent,
+    window: &Window,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let key = event.id;
+    let text = body_of(event);
+    let long = folds(text);
+    let open = long && view.is_expanded(key);
+    let paste = view.pastes.get(&key).filter(|_| open);
+    let said = match paste {
+        Some(paste) => page(key, paste, window),
+        None if long && !open => {
+            paragraphs(beginning(text).into_iter().map(SharedString::from)).into_any_element()
+        }
+        None => paragraphs(written(text).map(|line| SharedString::from(line.to_owned())))
+            .into_any_element(),
+    };
+    let you = h_flex()
+        .id(ids::speaker(key))
+        .flex_none()
+        .h(size::PROSE_LINE + space::S2 * 2.)
+        .child(row_icon(IconName::CircleUserRound).text_color(cx.theme().muted_foreground))
+        .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx));
+    h_flex()
+        .w_full()
+        .items_start()
+        .justify_end()
+        .gap(space::S2)
+        .child(you)
+        .child(
+            v_flex()
+                .id(ids::prompt(key))
+                .min_w_0()
+                .map(|bubble| match paste {
+                    Some(_) => bubble.w(relative(layout::BUBBLE_SHARE)),
+                    None => bubble.max_w(relative(layout::BUBBLE_SHARE)),
+                })
+                .px(space::S4)
+                .py(space::S2)
+                .rounded(radius::XL)
+                .bg(fill::bubble(cx))
+                .type_prose()
+                .child(said)
+                .when(long, |bubble| {
+                    bubble.child(more(key, ix, open, text, paste, cx))
+                })
+                .test_support(),
+        )
+        .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_prompt_folds_by_what_it_takes_on_the_screen() {
+        assert!(!folds(&"a line\n".repeat(FOLDS_OVER)));
+        assert!(folds(&"a line\n".repeat(FOLDS_OVER + 1)));
+        assert!(!folds(&"\n\n".repeat(100)), "empty lines are not drawn");
+        assert!(folds(&"word ".repeat(400)), "one line can be long");
+    }
+
+    #[test]
+    fn a_folded_prompt_begins_as_it_was_written() {
+        let text = "one\n\ntwo\n".to_owned() + &"more\n".repeat(40);
+        let shown = beginning(&text);
+        assert_eq!(shown.len(), FOLDED_ROWS);
+        assert_eq!(shown[..3], ["one", "two", "more"]);
+        let endless = beginning(&"word ".repeat(400));
+        assert_eq!(endless.len(), 1);
+        assert!(endless[0].ends_with("word…"));
+        assert!(endless[0].chars().count() <= FOLDED_ROWS * ROW_CHARS + 1);
+        assert_eq!(beginning(&"ж".repeat(2_000)).len(), 1);
+    }
+
+    #[test]
+    fn what_is_hidden_is_counted_in_lines_or_letters() {
+        assert_eq!(all_of("a\n\nb\nc"), "Show all 3 lines");
+        assert_eq!(all_of("abcd"), "Show all 4 characters");
+    }
+}

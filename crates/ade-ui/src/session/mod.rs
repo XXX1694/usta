@@ -17,6 +17,7 @@ mod input;
 mod items;
 mod jump;
 mod keys;
+mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
 mod recall;
@@ -70,6 +71,7 @@ pub struct SessionView {
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
     readings: HashMap<EventId, Reading>,
+    pastes: HashMap<EventId, prompt::Paste>,
     page_room: Pixels,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
@@ -143,6 +145,7 @@ impl SessionView {
             choices: HashMap::new(),
             replied: HashSet::new(),
             readings: HashMap::new(),
+            pastes: HashMap::new(),
             page_room: size::PLAN,
             trimmed: 0,
             fresh: HashMap::new(),
@@ -287,6 +290,9 @@ impl SessionView {
         };
         let key = item.key();
         self.hold(&item, window, cx);
+        if let TimelineItem::Prompt(event) = &item {
+            self.keep_paste(event);
+        }
         if item.is_subagent() && self.is_expanded(key) {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);

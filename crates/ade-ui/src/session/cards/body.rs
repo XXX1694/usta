@@ -9,7 +9,7 @@ use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
 use crate::ids;
-use crate::session::reader::reader;
+use crate::session::reader::{reader, to_the_end};
 use crate::session::said::said;
 use crate::syntax::Lang;
 use crate::tokens::{Type, size, space};
@@ -83,7 +83,7 @@ fn extent(lines: &[DetailLine], room: Pixels) -> Option<String> {
             "1 line, {} characters · scroll to read to the end",
             only.text.chars().count()
         ),
-        many => format!("{} lines · scroll to read to the end", many.len()),
+        many => to_the_end(many.len()),
     })
 }
 
