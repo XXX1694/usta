@@ -29,6 +29,11 @@ pub struct Limit {
     pub cores: f32,
 }
 
+fn counted(count: usize, one: &str) -> String {
+    let ending = if count == 1 { "" } else { "s" };
+    format!("{count} {one}{ending}")
+}
+
 impl Limit {
     pub fn of_this_mac() -> Self {
         let bytes = sysctl::<u64>(MEMORY).unwrap_or(16 << 30);
@@ -66,10 +71,17 @@ impl Limit {
         let most = Platform::ALL.map(|platform| self.most_of(platform));
         let takes = Platform::ALL.map(|platform| cost_of(platform).gigabytes);
         format!(
-            "This Mac ({:.0} GB, {:.0} cores) runs about {} simulators, {} emulators or {} web \
-             pages at once, or a mix: a simulator takes {} GB, an emulator {} GB, a page {} GB, \
-             and together they get half of the memory and three quarters of the cores.",
-            self.gigabytes, self.cores, most[0], most[1], most[2], takes[0], takes[1], takes[2]
+            "This Mac ({:.0} GB, {:.0} cores) runs about {}, {} or {} at once, or a mix: a \
+             simulator takes {} GB, an emulator {} GB, a page {} GB, and together they get half of \
+             the memory and three quarters of the cores.",
+            self.gigabytes,
+            self.cores,
+            counted(most[0], "simulator"),
+            counted(most[1], "emulator"),
+            counted(most[2], "web page"),
+            takes[0],
+            takes[1],
+            takes[2]
         )
     }
 }

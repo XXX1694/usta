@@ -13,6 +13,7 @@ use super::desk::{Desk, Place};
 use super::film::{Evidence, Film, Played};
 use super::form::StartForm;
 use super::measure::Grid;
+use super::words::{Cell, cell};
 use super::{evidence, lanes, opening, past, table};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Walk;
@@ -104,7 +105,32 @@ impl BoardPage {
     pub fn choose(&mut self, step: usize, cx: &mut Context<Self>) {
         self.chosen = (self.chosen != Some(step)).then_some(step);
         self.walk.stand(step);
+        if self.chosen.is_some() {
+            self.show_where_lanes_part(step, cx);
+        }
         cx.notify();
+    }
+
+    fn grid(&self, run: &RunState, cx: &App) -> Grid {
+        let has_a_phone = run.lanes.iter().any(|lane| lane.platform != PAGE);
+        let center = center_width(&self.cockpit, cx);
+        Grid::of(center, run.lanes.len(), has_a_phone)
+    }
+
+    fn show_where_lanes_part(&self, step: usize, cx: &App) {
+        let Some(run) = self.desk.read(cx).shown() else {
+            return;
+        };
+        let parts = |lane: &usize| matches!(cell(&run, *lane, step), Cell::Failed | Cell::Differs);
+        let Some(lane) = (0..run.lanes.len()).find(parts) else {
+            return;
+        };
+        let (width, at) = (self.grid(&run, cx).lane, self.aside.offset());
+        let from = (width + board::GAP) * lane as f32;
+        let room = self.aside.bounds().size.width;
+        let least = (room - from - width).min(Pixels::ZERO);
+        let to = at.x.clamp(least.min(-from), (-from).max(least));
+        self.aside.set_offset(point(to, at.y));
     }
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -242,8 +268,7 @@ impl Render for BoardPage {
                 .into_any_element();
         };
         let center = center_width(&self.cockpit, cx);
-        let has_a_phone = run.lanes.iter().any(|lane| lane.platform != PAGE);
-        let grid = Grid::of(center, run.lanes.len(), has_a_phone);
+        let grid = self.grid(&run, cx);
         let held = self.walk.is_focused(window);
         self.walk
             .lay((0..run.steps.len()).collect(), self.chosen, held);

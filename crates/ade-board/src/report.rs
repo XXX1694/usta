@@ -5,8 +5,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use ade_devices::Frame;
+use chrono::Local;
 use image::imageops::FilterType;
 
+use crate::shelf::file_name;
 use crate::state::{LaneIs, LaneState, RunIs, RunState, StepIs};
 
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
@@ -152,6 +154,13 @@ pub(crate) fn sweep(reports: &Path, now: SystemTime) {
             tracing::warn!(path = %path.display(), %error, "an old report was not removed");
         }
     }
+}
+
+pub(crate) fn new_id(name: &str) -> String {
+    let unique = uuid::Uuid::now_v7().simple().to_string();
+    let tail = &unique[unique.len() - 6..];
+    let short: String = file_name(name).chars().take(32).collect();
+    format!("{}-{short}-{tail}", Local::now().format("%Y%m%d-%H%M"))
 }
 
 pub(crate) fn is_a_report(path: &Path) -> bool {

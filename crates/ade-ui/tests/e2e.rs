@@ -324,6 +324,7 @@ fn a_task_goes_from_a_prompt_to_a_commit_and_is_there_after_a_restart(
         status(&cockpit, session, cx).is_some()
     });
     open_session(&shell, again, session);
+    later(again);
     frame(again);
     cockpit.read_with(again, |cockpit, _| {
         let known = cockpit.state().session(session).unwrap();

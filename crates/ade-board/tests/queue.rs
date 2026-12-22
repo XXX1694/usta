@@ -4,9 +4,9 @@ mod support;
 
 use std::time::Duration;
 
-use ade_board::{LaneIs, Limit, RunIs, Variant};
+use ade_board::{LaneIs, Limit, Platform, RunIs, Variant};
 use ade_devices::Theme;
-use support::{NINE, TWO, Traits, WEB, desk, desk_with};
+use support::{NINE, TWO, Traits, WEB, desk, desk_with, sign_in};
 
 fn slow() -> Traits {
     Traits {
@@ -98,4 +98,19 @@ fn web_pages_run_side_by_side_and_a_phone_one_by_one() {
     assert_eq!(run.is, RunIs::Passed);
     assert!(run.lanes.iter().all(|lane| lane.screen.is_none()));
     assert!(run.took.is_some());
+}
+
+#[test]
+fn an_order_that_cannot_run_is_refused_in_words() {
+    let desk = desk(&[(TWO, Traits::default()), (WEB, Traits::default())]);
+    let refused = |order| desk.board.start(order).unwrap_err();
+    assert!(refused(desk.order(&[], vec![])).contains("at least one device"));
+    assert!(refused(desk.order(&["ios:None"], vec![])).contains("no device ios:None"));
+    let mut order = desk.order(&[TWO], vec![]);
+    order.scenario.apps.remove(&Platform::Ios);
+    assert!(refused(order).contains("no app for ios"));
+    let many = (0..30).map(|_| Variant::default()).collect();
+    assert!(refused(desk.order(&[TWO], many)).contains("24 at most"));
+    assert!(desk.board.result(None, "a session").is_err());
+    assert_eq!(sign_in().placeholders(), ["password"]);
 }

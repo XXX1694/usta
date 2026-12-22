@@ -2,7 +2,6 @@ use std::time::Duration;
 
 use ade_board::{DifferenceIs, LaneIs, RunState};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Hsla, Role, SharedString, TestSupportExt, Window, div};
@@ -10,6 +9,7 @@ use gpui_kit::{AnyElement, Context, Hsla, Role, SharedString, TestSupportExt, Wi
 use super::lanes::{sideways, sign};
 use super::measure::Grid;
 use super::page::BoardPage;
+use super::tip::tip;
 use super::variants::capital;
 use super::words::{Cell, Sign, Tone, cell, cell_says, seconds, told_apart, tone};
 use crate::focus::Keyboard as _;
@@ -80,9 +80,7 @@ fn marked(run: &RunState, step: usize, lane: usize, cx: &Context<BoardPage>) -> 
         .role(Role::Cell)
         .aria_label(says)
         .children(mark)
-        .when(known != Cell::Ahead, |cell| {
-            cell.tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
-        })
+        .when(known != Cell::Ahead, |cell| cell.tooltip(tip(said)))
         .test_support()
         .into_any_element()
 }
