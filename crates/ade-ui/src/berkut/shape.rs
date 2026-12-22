@@ -1,18 +1,125 @@
+use std::sync::LazyLock;
+
 use gpui_kit::{Path, PathBuilder, Pixels, Point, point, px};
 
-type Spot = (f32, f32);
+pub type Spot = (f32, f32);
 
-const VIEW: f32 = 428.0;
+enum Step {
+    Line(Spot),
+    Tip(usize, Spot),
+    Curve(Spot, Spot, Spot),
+}
+
+pub const FEATHERS: usize = 5;
+pub const PUPIL: Spot = (301.5, 178.1);
+pub const HIGH: f32 = 428.0;
 const CORNER: Spot = (56.0, 48.0);
 const NECK: Spot = (200.0, 430.0);
-pub const PUPIL: Spot = (299.0, 180.0);
+const LIFT: [f32; FEATHERS] = [0.2, 0.2, -0.2, -0.5, -0.5];
 const LARGE_EYE: f32 = 1.22;
 const SMALL: f32 = 28.0;
+const BENDS: usize = 10;
+
+const HEAD_FROM: Spot = (120.4, 216.4);
+const HEAD: [Step; 18] = [
+    Step::Curve((129.9, 127.1), (198.3, 70.1), (285.7, 68.2)),
+    Step::Curve((337.0, 67.2), (380.7, 81.5), (411.1, 111.9)),
+    Step::Curve((456.7, 123.3), (489.0, 161.3), (490.9, 214.5)),
+    Step::Curve((491.8, 260.1), (479.5, 300.0), (452.9, 339.9)),
+    Step::Curve((454.8, 301.9), (439.6, 279.1), (407.3, 270.6)),
+    Step::Line((344.6, 258.2)),
+    Step::Curve((321.8, 254.4), (306.6, 265.8), (309.4, 285.8)),
+    Step::Curve((315.1, 323.8), (333.2, 353.2), (361.7, 377.9)),
+    Step::Tip(0, (281.9, 455.8)),
+    Step::Curve((283.8, 431.1), (280.0, 410.2), (272.4, 393.1)),
+    Step::Tip(1, (190.7, 455.8)),
+    Step::Curve((196.4, 433.0), (194.5, 412.1), (188.8, 393.1)),
+    Step::Tip(2, (101.4, 438.7)),
+    Step::Curve((112.8, 415.9), (118.5, 393.1), (118.5, 372.2)),
+    Step::Tip(3, (48.2, 387.4)),
+    Step::Curve((76.7, 357.0), (95.7, 324.7), (103.3, 288.6)),
+    Step::Tip(4, (59.6, 286.7)),
+    Step::Curve((91.9, 267.7), (112.8, 244.9), (120.4, 216.4)),
+];
+
+const EYE_FROM: Spot = (245.8, 146.1);
+const EYE: [Step; 3] = [
+    Step::Line((361.7, 184.1)),
+    Step::Curve((344.6, 201.2), (319.9, 205.0), (297.1, 196.4)),
+    Step::Curve((272.4, 186.9), (253.4, 168.9), (245.8, 146.1)),
+];
+
+static OUTLINE: LazyLock<Vec<Spot>> = LazyLock::new(|| flat(HEAD_FROM, &HEAD));
+static SLIT: LazyLock<Vec<Spot>> = LazyLock::new(|| flat(EYE_FROM, &EYE));
+
+fn along(from: Spot, first: Spot, second: Spot, to: Spot, share: f32) -> Spot {
+    let rest = 1.0 - share;
+    let bend = |a: f32, b: f32, c: f32, d: f32| {
+        rest.powi(3) * a
+            + 3.0 * rest.powi(2) * share * b
+            + 3.0 * rest * share.powi(2) * c
+            + share.powi(3) * d
+    };
+    (
+        bend(from.0, first.0, second.0, to.0),
+        bend(from.1, first.1, second.1, to.1),
+    )
+}
+
+fn flat(start: Spot, steps: &[Step]) -> Vec<Spot> {
+    let mut spots = vec![start];
+    let mut from = start;
+    for step in steps {
+        match *step {
+            Step::Line(to) | Step::Tip(_, to) => {
+                spots.push(to);
+                from = to;
+            }
+            Step::Curve(first, second, to) => {
+                spots.extend(
+                    (1..=BENDS)
+                        .map(|bend| along(from, first, second, to, bend as f32 / BENDS as f32)),
+                );
+                from = to;
+            }
+        }
+    }
+    spots
+}
+
+fn crossings(outline: &[Spot], y: f32) -> impl Iterator<Item = f32> + '_ {
+    let next = outline.iter().cycle().skip(1);
+    outline
+        .iter()
+        .zip(next)
+        .filter(move |(from, to)| (from.1 > y) != (to.1 > y))
+        .map(move |(from, to)| from.0 + (y - from.1) / (to.1 - from.1) * (to.0 - from.0))
+}
+
+fn holds(outline: &[Spot], (x, y): Spot) -> bool {
+    crossings(outline, y).filter(|edge| *edge > x).count() % 2 == 1
+}
+
+pub fn inside(spot: Spot) -> bool {
+    holds(&OUTLINE, spot) && !holds(&SLIT, spot)
+}
+
+pub fn span(from: f32, to: f32) -> (f32, f32) {
+    let heights = [from, (from + to) / 2.0, to];
+    let edges = || heights.iter().flat_map(|y| crossings(&OUTLINE, *y));
+    let left = edges().fold(f32::INFINITY, f32::min);
+    let right = edges().fold(f32::NEG_INFINITY, f32::max);
+    if left < right {
+        (left, right)
+    } else {
+        (PUPIL.0, PUPIL.0)
+    }
+}
 
 #[derive(Clone, Copy, Default)]
 pub struct Stance {
     pub tilt: f32,
-    pub sway: [f32; 3],
+    pub sway: [f32; FEATHERS],
 }
 
 #[derive(Clone, Copy)]
@@ -26,7 +133,7 @@ impl Frame {
     pub fn new(origin: Point<Pixels>, side: Pixels, stance: Stance) -> Self {
         Self {
             origin,
-            scale: f32::from(side) / VIEW,
+            scale: f32::from(side) / HIGH,
             stance,
         }
     }
@@ -49,30 +156,12 @@ impl Frame {
     }
 
     pub fn is_small(&self) -> bool {
-        self.scale * VIEW < SMALL
+        self.scale * HIGH < SMALL
     }
 
     pub fn head(&self) -> Option<Path> {
-        let [front, middle, back] = self.stance.sway;
         let mut path = PathBuilder::fill();
-        let curve = |path: &mut PathBuilder, first: Spot, second: Spot, to: Spot| {
-            path.cubic_bezier_to(self.at(to), self.at(first), self.at(second));
-        };
-        path.move_to(self.at((92.0, 232.0)));
-        curve(&mut path, (92.0, 130.0), (174.0, 54.0), (278.0, 54.0));
-        curve(&mut path, (388.0, 54.0), (466.0, 132.0), (466.0, 238.0));
-        curve(&mut path, (466.0, 270.0), (460.0, 296.0), (447.0, 322.0));
-        curve(&mut path, (440.0, 288.0), (416.0, 266.0), (380.0, 266.0));
-        path.line_to(self.at((318.0, 266.0)));
-        curve(&mut path, (303.0, 266.0), (295.0, 274.0), (297.0, 288.0));
-        curve(&mut path, (301.0, 334.0), (320.0, 370.0), (350.0, 400.0));
-        path.line_to(self.at((262.0 + front, 470.0)));
-        path.line_to(self.at((262.0, 404.0)));
-        path.line_to(self.at((170.0 + middle, 470.0)));
-        path.line_to(self.at((170.0, 398.0)));
-        path.line_to(self.at((74.0 + back, 458.0)));
-        curve(&mut path, (88.0, 400.0), (92.0, 330.0), (92.0, 232.0));
-        path.close();
+        self.trace(&mut path, HEAD_FROM, &HEAD, |spot| spot);
         self.trace_eye(&mut path);
         path.build().ok()
     }
@@ -98,24 +187,35 @@ impl Frame {
 
     fn trace_eye(&self, path: &mut PathBuilder) {
         let large = if self.is_small() { LARGE_EYE } else { 1.0 };
-        let spot = |(x, y): Spot| {
-            self.at((
+        self.trace(path, EYE_FROM, &EYE, |(x, y)| {
+            (
                 PUPIL.0 + (x - PUPIL.0) * large,
                 PUPIL.1 + (y - PUPIL.1) * large,
-            ))
-        };
-        path.move_to(spot((250.0, 152.0)));
-        path.line_to(spot((350.0, 176.0)));
-        path.cubic_bezier_to(
-            spot((288.0, 214.0)),
-            spot((343.4, 203.6)),
-            spot((315.6, 220.6)),
-        );
-        path.cubic_bezier_to(
-            spot((250.0, 152.0)),
-            spot((260.4, 207.4)),
-            spot((243.4, 179.6)),
-        );
+            )
+        });
+    }
+
+    fn trace(
+        &self,
+        path: &mut PathBuilder,
+        from: Spot,
+        steps: &[Step],
+        sized: impl Fn(Spot) -> Spot,
+    ) {
+        let spot = |spot: Spot| self.at(sized(spot));
+        path.move_to(spot(from));
+        for step in steps {
+            match *step {
+                Step::Line(to) => path.line_to(spot(to)),
+                Step::Tip(feather, (x, y)) => {
+                    let sway = self.stance.sway[feather];
+                    path.line_to(spot((x + sway, y + sway * LIFT[feather])));
+                }
+                Step::Curve(first, second, to) => {
+                    path.cubic_bezier_to(spot(to), spot(first), spot(second));
+                }
+            }
+        }
         path.close();
     }
 }
