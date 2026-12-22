@@ -12,8 +12,10 @@ use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Bounds, ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
+use support::wakeups::pass;
 use support::{cockpit, command, feed, frame, open, open_session, project, session, trace};
 
+const ARRIVED: usize = 40;
 const LONG: &str = "Rewrite the onboarding flow so that a person who never saw the product understands the pricing page";
 
 fn resize(cx: &mut VisualTestContext, width: f32, height: f32) {
@@ -116,11 +118,15 @@ fn a_long_title_takes_the_room_the_facts_leave(cx: &mut TestAppContext) {
         resize(desk.cx, width, 700.);
         let name = bounds(desk.cx, ids::SESSION_NAME);
         assert!(name.size.width >= px(least), "{name:?} at {width}");
-        assert!(name.right() <= bounds(desk.cx, ids::SESSION_PIN).left());
+        assert!(name.right() <= bounds(desk.cx, ids::SESSION_PANEL_TOGGLE).left());
     }
     assert!(
         shows(desk.cx, ids::SESSION_STATUS),
         "a dot when it is tight"
+    );
+    assert!(
+        !shows(desk.cx, ids::SESSION_PIN),
+        "the pin gives its room to the title"
     );
 }
 
@@ -181,6 +187,7 @@ fn opening_a_step_near_the_end_does_not_lose_the_end_for_good(cx: &mut TestAppCo
     let ran = command(&desk.session, "make");
     let row = ran.id;
     desk.tell([ran]);
+    pass(ARRIVED, desk.cx);
     desk.cx
         .update(|window, cx| window.click(ids::timeline_row(row), cx));
     for _ in 0..8 {

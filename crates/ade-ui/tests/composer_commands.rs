@@ -160,7 +160,7 @@ fn enter_sends_a_command_that_only_shares_a_word_with_the_list_as_written(cx: &m
 }
 
 #[gpui_kit::test]
-fn the_command_buttons_wait_while_a_card_is_open(cx: &mut TestAppContext) {
+fn the_command_buttons_give_their_room_to_a_card_that_waits(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     let (shell, cx) = open(cx, None);
     use_fake_agent(&shell, folder.path(), cx);
@@ -183,8 +183,9 @@ fn the_command_buttons_wait_while_a_card_is_open(cx: &mut TestAppContext) {
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
     cx.update(|window, _| {
         for control in CONTROLS {
-            assert_eq!(window.find(control).disabled(), Some(true), "{control}");
+            assert!(window.try_find(control).is_none(), "{control}");
         }
+        assert!(window.find(ids::COMPOSER).visible());
     });
 }
 

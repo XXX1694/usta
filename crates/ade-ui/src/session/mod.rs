@@ -384,7 +384,10 @@ impl Render for SessionView {
                         queue::queued_rows(self, session.id, cx)
                             .map(|queue| sheet.row(None, queue)),
                     )
-                    .children((!folded).then(|| self.status(&session, since, cx)))
+                    .children(
+                        (!folded || !self.list.is_following_tail())
+                            .then(|| self.status(&session, since, cx)),
+                    )
                     .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )
             .into_any_element()
