@@ -1,5 +1,6 @@
 use std::fmt;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
@@ -16,6 +17,7 @@ use super::link::Link;
 use super::reader::Reader;
 use super::{QUICK, SLOW, input, live, settings};
 
+const PRESSED: Duration = Duration::from_millis(12);
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_WIDTH_AT: usize = 16;
 const PNG_HEIGHT_AT: usize = 20;
@@ -90,7 +92,10 @@ impl AndroidDevice {
     }
 
     fn hand(&self) -> ByHand<'_> {
-        ByHand(self.live.get())
+        ByHand {
+            live: self.live.get(),
+            pressed: PRESSED,
+        }
     }
 
     fn point_of(&self, target: &Target) -> Result<(i32, i32), DeviceError> {
@@ -172,17 +177,13 @@ impl Device for AndroidDevice {
                 self.tap(&field)?;
             }
         }
-        if self.hand().types(text)? {
+        if !text.is_ascii() && self.hand().types(text)? {
             return Ok(());
         }
-        input::typed(text)?;
         self.link.type_in(text)
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
-        if self.hand().presses(key)? {
-            return Ok(());
-        }
         self.link.input(&["keyevent", input::keycode(key)])
     }
 

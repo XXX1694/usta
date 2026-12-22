@@ -24,6 +24,8 @@ struct Rig {
     _stage: Stage,
 }
 
+const PASTE: &str = "-s emulator-5554 shell input keyevent 279";
+
 fn attached(emulator: &Emulator) -> Rig {
     let page = include_str!("fixtures/login_dump.xml");
     attached_showing(emulator, page)
@@ -36,6 +38,7 @@ fn attached_showing(emulator: &Emulator, page: &str) -> Rig {
         .fake("adb")
         .on(DISCOVERY, says(&path))
         .on(DUMP, says(page))
+        .on(PASTE, says(""))
         .build();
     let device = Sdk::with(adb.program(), None)
         .attach("emulator-5554")
@@ -253,28 +256,31 @@ fn a_finger_is_taken_away_when_the_view_lets_go_or_closes() {
 fn text_goes_in_short_pieces_and_foreign_letters_through_the_clipboard() {
     let emulator = Emulator::start();
     emulator.notes(|notes| notes.clipboard = "the owner's own".to_owned());
-    let Rig { live, .. } = attached(&emulator);
+    let Rig {
+        live, adb, _stage, ..
+    } = attached(&emulator);
     live.hand().send(Act::Text("wifi 100% ok".to_owned()));
     let events = emulator.events_once(3);
     assert_eq!(events[1..], ["types \"wifi 10\"", "types \"0% ok\""]);
 
     live.hand().send(Act::Text("Привет".to_owned()));
-    let events = emulator.events_once(6);
-    assert_eq!(events[3..], ["key 29 down", "key 47 press", "key 29 up"]);
+    until("the paste", || pastes(&adb) == 1);
     let clipboard = || emulator.notes(|notes| notes.clipboard.clone());
     assert_eq!(clipboard(), "Привет");
     until("the old clipboard", || clipboard() == "the owner's own");
 }
 
-fn pasted_and_typed(events: &[String]) -> Vec<&str> {
-    let is_text = |event: &&String| event.starts_with("types ") || *event == "key 47 press";
-    events.iter().filter(is_text).map(String::as_str).collect()
+fn pastes(adb: &Fake) -> usize {
+    let is_paste = |call: &&String| *call == PASTE;
+    adb.calls().iter().filter(is_paste).count()
 }
 
 #[test]
 fn a_text_of_mixed_letters_takes_one_way_so_that_none_overtakes_another() {
     let emulator = Emulator::start();
-    let Rig { live, .. } = attached(&emulator);
+    let Rig {
+        live, adb, _stage, ..
+    } = attached(&emulator);
     let types = |letters: &str| {
         for letter in letters.chars() {
             live.hand().send(Act::Text(letter.to_string()));
@@ -282,16 +288,18 @@ fn a_text_of_mixed_letters_takes_one_way_so_that_none_overtakes_another() {
         }
     };
     types("ab");
-    let first = emulator.events_once(3);
-    assert_eq!(pasted_and_typed(&first), ["types \"a\"", "types \"b\""]);
+    assert_eq!(emulator.events_once(3)[1..], ["types \"a\"", "types \"b\""]);
     let begun = Instant::now();
     types("в, У");
     assert!(begun.elapsed() >= Duration::from_millis(4 * 120));
-    let events = emulator.events_once(3 + 4 * 3);
-    assert_eq!(pasted_and_typed(&events[3..]), ["key 47 press"; 4]);
+    assert_eq!(pastes(&adb), 4);
     types("\n");
-    let last = emulator.events_once(3 + 4 * 3 + 1);
-    assert_eq!(last.last().map(String::as_str), Some("types \"\\n\""));
+    let events = emulator.events_once(4);
+    assert_eq!(
+        events[3..],
+        ["types \"\\n\""],
+        "nothing was typed in between"
+    );
 }
 
 #[test]

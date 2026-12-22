@@ -7,6 +7,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::android::controller;
 use crate::android::keys::Keys;
+use crate::android::link::Link;
 use crate::error::DeviceError;
 use crate::live::{Act, Side, Touch};
 
@@ -41,6 +42,7 @@ pub(super) struct Lately {
 
 pub(super) struct Carrier {
     pub(super) asks: UnboundedSender<Ask>,
+    pub(super) link: Link,
     pub(super) keys: Keys,
     pub(super) lately: Lately,
 }
@@ -67,10 +69,7 @@ impl Carrier {
         if !can_be_typed(text) || (self.is_still_pasting() && can_be_pasted(text)) {
             self.wait_for_the_keys_before();
             self.ask(Want::Borrow(text.to_owned()))?;
-            match &self.keys {
-                Keys::Wired => self.ask(Want::Events(controller::paste()))?,
-                Keys::Missing(link) => link.paste()?,
-            }
+            self.link.paste()?;
             thread::sleep(READ_BY_THE_APP);
             self.lately.pasted.set(Some(Instant::now()));
             return Ok(());

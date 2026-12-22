@@ -92,6 +92,7 @@ fn stream(link: &Link, door: Door, held: Turn, avd: &Avd) -> Live {
     let (asks, heard) = unbounded_channel();
     let carrier = Carrier {
         asks,
+        link: link.clone(),
         keys: if avd.has_keyboard {
             Keys::Wired
         } else {

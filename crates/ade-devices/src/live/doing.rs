@@ -10,7 +10,6 @@ use crate::error::DeviceError;
 
 const FIELD_TAKES: Duration = Duration::from_millis(60);
 const FIELD_TAKES_AT_MOST: Duration = Duration::from_millis(300);
-const PRESSED: Duration = Duration::from_millis(40);
 const STROKE_STEPS: u16 = 30;
 const STROKE_STEP: Duration = Duration::from_millis(10);
 
@@ -60,18 +59,18 @@ impl Live {
         lifted.map(|()| Handed::Done)
     }
 
-    pub fn tap_for_usta(&self, at: Place) -> Result<Handed, DeviceError> {
+    pub fn tap_for_usta(&self, at: Place, held: Duration) -> Result<Handed, DeviceError> {
         if !self.put_down(at) {
             return Ok(Handed::NotNow);
         }
-        thread::sleep(PRESSED);
+        thread::sleep(held);
         self.lift(Ok(()), at)
     }
 
-    pub fn tap_a_field_for_usta(&self, area: Area) -> Result<Handed, DeviceError> {
+    pub fn tap_a_field_for_usta(&self, area: Area, held: Duration) -> Result<Handed, DeviceError> {
         let mut attention = self.attend();
         attention.before_the_act();
-        let handed = self.tap_for_usta(area.center())?;
+        let handed = self.tap_for_usta(area.center(), held)?;
         if handed == Handed::Done {
             attention.until_it_reacts(FIELD_TAKES, FIELD_TAKES_AT_MOST);
         }

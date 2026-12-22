@@ -10,6 +10,7 @@ use ade_devices::live::{
 };
 
 const SIDE: usize = 192;
+const HELD: Duration = Duration::from_millis(5);
 
 struct Glass {
     live: Live,
@@ -134,14 +135,14 @@ fn a_video_does_not_make_it_wait_for_ever_and_no_picture_is_said() {
 fn ustas_touch_is_answered_when_it_is_done_and_is_not_the_persons() {
     let Glass { live, feed, heard } = glass(None);
     let at = Place::new(0.25, 0.75);
-    assert!(matches!(live.tap_for_usta(at), Ok(Handed::NotNow)));
+    assert!(matches!(live.tap_for_usta(at, HELD), Ok(Handed::NotNow)));
     show(&feed, |_, _| 200);
     assert!(
-        matches!(live.tap_for_usta(at), Ok(Handed::NotNow)),
+        matches!(live.tap_for_usta(at, HELD), Ok(Handed::NotNow)),
         "nobody keeps it awake"
     );
     let _attention = live.attend();
-    assert!(matches!(live.tap_for_usta(at), Ok(Handed::Done)));
+    assert!(matches!(live.tap_for_usta(at, HELD), Ok(Handed::Done)));
     let touch = |phase| Act::Touch(Touch::one(phase, at));
     assert_eq!(
         *heard.lock().unwrap(),
@@ -167,13 +168,13 @@ fn a_hand_that_cannot_press_leaves_it_to_the_old_way_but_a_lost_lift_is_an_error
     let refusing = glass(Some(Phase::Down));
     show(&refusing.feed, |_, _| 200);
     let _attention = refusing.live.attend();
-    let tapped = refusing.live.tap_for_usta(Place::MIDDLE);
+    let tapped = refusing.live.tap_for_usta(Place::MIDDLE, HELD);
     assert!(matches!(tapped, Ok(Handed::NotNow)));
 
     let losing = glass(Some(Phase::Up));
     show(&losing.feed, |_, _| 200);
     let _attention = losing.live.attend();
-    assert!(losing.live.tap_for_usta(Place::MIDDLE).is_err());
+    assert!(losing.live.tap_for_usta(Place::MIDDLE, HELD).is_err());
     let last = losing.heard.lock().unwrap().last().cloned();
     assert_eq!(
         last,

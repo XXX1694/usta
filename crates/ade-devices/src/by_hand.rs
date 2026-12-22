@@ -1,26 +1,31 @@
+use std::time::Duration;
+
 use crate::device::Key;
 use crate::error::DeviceError;
 use crate::live::{Area, Handed, Live};
 
-pub(crate) struct ByHand<'a>(pub(crate) Option<&'a Live>);
+pub(crate) struct ByHand<'a> {
+    pub(crate) live: Option<&'a Live>,
+    pub(crate) pressed: Duration,
+}
 
 impl ByHand<'_> {
     fn is_done(
         &self,
         act: impl FnOnce(&Live) -> Result<Handed, DeviceError>,
     ) -> Result<bool, DeviceError> {
-        let handed = self.0.map_or(Ok(Handed::NotNow), act)?;
+        let handed = self.live.map_or(Ok(Handed::NotNow), act)?;
         Ok(handed == Handed::Done)
     }
 
     pub(crate) fn taps(&self, area: Option<Area>) -> Result<bool, DeviceError> {
         let Some(area) = area else { return Ok(false) };
-        self.is_done(|live| live.tap_for_usta(area.center()))
+        self.is_done(|live| live.tap_for_usta(area.center(), self.pressed))
     }
 
     pub(crate) fn taps_a_field(&self, area: Option<Area>) -> Result<bool, DeviceError> {
         let Some(area) = area else { return Ok(false) };
-        self.is_done(|live| live.tap_a_field_for_usta(area))
+        self.is_done(|live| live.tap_a_field_for_usta(area, self.pressed))
     }
 
     pub(crate) fn types(&self, text: &str) -> Result<bool, DeviceError> {

@@ -28,6 +28,7 @@ use super::{AXE_HINT, QUICK, SLOW, Simctl, input, settings};
 #[cfg(target_os = "macos")]
 use crate::live::Live;
 
+const PRESSED: Duration = Duration::from_millis(40);
 const OFF: &str = "is not booted";
 const SAFARI_SPEAKS: &str =
     "a page in Safari takes the simulator's own language, only an app can be started in another";
@@ -100,7 +101,10 @@ impl IosDevice {
     }
 
     fn hand(&self) -> ByHand<'_> {
-        ByHand(self.live.get())
+        ByHand {
+            live: self.live.get(),
+            pressed: PRESSED,
+        }
     }
 
     fn point_of(&self, target: &Target) -> Result<(i32, i32), DeviceError> {
