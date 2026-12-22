@@ -1,10 +1,10 @@
 use ade_core::{DiffStat, SessionId, TaskSession};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, div};
+use gpui_kit::{AnyElement, Context, Pixels, div};
 
 use super::footer::without_git;
-use super::head::{Listed, section, sunk};
+use super::head::{Listed, pinned_head, section, sunk};
 use crate::code::code_rows;
 use crate::panel::Panel;
 use crate::panel::outputs::FileView;
@@ -38,6 +38,35 @@ pub(super) fn changes(
         .into_any_element()
 }
 
+fn listed(session: SessionId, at: usize, file: &FileView, content: u64) -> Listed<'_> {
+    Listed {
+        session,
+        path: &file.path,
+        first: at == 0,
+        pinned: false,
+        staged: false,
+        added: file.added,
+        removed: file.removed,
+        content,
+    }
+}
+
+pub(super) fn pinned(
+    panel: &Panel,
+    session: SessionId,
+    at: usize,
+    file: &FileView,
+    content: u64,
+    shift: Pixels,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let listed = Listed {
+        pinned: true,
+        ..listed(session, at, file, content)
+    };
+    pinned_head(&listed, None, shift, panel, cx)
+}
+
 pub(super) fn file_section(
     panel: &Panel,
     session: SessionId,
@@ -46,15 +75,7 @@ pub(super) fn file_section(
     content: u64,
     cx: &Context<Panel>,
 ) -> AnyElement {
-    let listed = Listed {
-        session,
-        path: &file.path,
-        first: at == 0,
-        staged: false,
-        added: file.added,
-        removed: file.removed,
-        content,
-    };
+    let listed = listed(session, at, file, content);
     let body = (!listed.viewed(panel))
         .then(|| sunk(cx).children(code_rows(&file.lines, Lang::of_path(&file.path), cx)));
     section(&listed, None, body, panel, cx)

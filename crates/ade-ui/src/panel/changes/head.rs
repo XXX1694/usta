@@ -3,7 +3,9 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div, relative};
+use gpui_kit::{
+    AnyElement, App, Context, Div, ElementId, Pixels, SharedString, TestSupportExt, div, relative,
+};
 
 use crate::code::text_color;
 use crate::fill;
@@ -17,6 +19,7 @@ pub(super) struct Listed<'a> {
     pub(super) session: SessionId,
     pub(super) path: &'a str,
     pub(super) first: bool,
+    pub(super) pinned: bool,
     pub(super) staged: bool,
     pub(super) added: u32,
     pub(super) removed: u32,
@@ -26,6 +29,10 @@ pub(super) struct Listed<'a> {
 impl Listed<'_> {
     pub(super) fn viewed(&self, panel: &Panel) -> bool {
         panel.is_viewed(self.session, self.path, self.content)
+    }
+
+    pub(super) fn id(&self, id: ElementId) -> ElementId {
+        if self.pinned { ids::pinned(id) } else { id }
     }
 }
 
@@ -45,6 +52,29 @@ pub(super) fn section(
         })
         .child(head(file, menu, panel, cx))
         .children(body)
+        .test_support()
+        .into_any_element()
+}
+
+pub(super) fn pinned_head(
+    file: &Listed<'_>,
+    menu: Option<AnyElement>,
+    shift: Pixels,
+    panel: &Panel,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let theme = cx.theme();
+    div()
+        .id(ids::CHANGES_PINNED)
+        .absolute()
+        .top(shift)
+        .left_0()
+        .w_full()
+        .block_mouse_except_scroll()
+        .bg(theme.background)
+        .border_b_1()
+        .border_color(theme.border)
+        .child(head(file, menu, panel, cx))
         .test_support()
         .into_any_element()
 }
@@ -83,12 +113,15 @@ fn head(
         .child(place(file, viewed, cx))
         .child(diff_stat(file.added, file.removed, true, cx))
         .child(
-            Checkbox::new(ids::viewed(file.path))
+            Checkbox::new(file.id(ids::viewed(file.path)))
                 .small()
                 .flex_none()
                 .accessibility_label("Viewed")
                 .checked(viewed)
                 .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                    if *checked {
+                        this.review.shelf.fold_at_the_top(&path);
+                    }
                     this.set_viewed(session, path.clone(), checked.then_some(content), cx);
                 }))
                 .child(
@@ -107,7 +140,7 @@ fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
     let folder = folder.trim_end_matches('/');
     let path = SharedString::from(file.path.to_owned());
     h_flex()
-        .id(ids::changed_file_name(file.path))
+        .id(file.id(ids::changed_file_name(file.path)))
         .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
         .flex_1()
         .min_w_0()

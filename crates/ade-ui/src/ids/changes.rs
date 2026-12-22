@@ -2,6 +2,7 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const CHANGES_PINNED: &str = "changes-pinned";
 pub const CHANGES_VIEW: &str = "changes-view";
 pub const CHANGES_REVIEW: &str = "changes-review";
 pub const CHANGES_BRANCH: &str = "changes-branch";
@@ -13,6 +14,10 @@ pub const COMMENT_BOX: &str = "comment-box";
 pub const COMMENT_INPUT: &str = "comment-input";
 pub const COMMENT_SEND: &str = "comment-send";
 pub const COMMENT_CANCEL: &str = "comment-cancel";
+
+pub fn pinned(id: ElementId) -> ElementId {
+    ElementId::from((id, "pinned"))
+}
 
 pub fn changed_file_name(path: &str) -> ElementId {
     scoped("changed-file-name", path.to_owned())

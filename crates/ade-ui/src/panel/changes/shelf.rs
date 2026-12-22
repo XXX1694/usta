@@ -4,13 +4,14 @@ use std::sync::Arc;
 use ade_core::SessionId;
 use ade_git::FileDiff;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, ListAlignment, ListState, div};
+use gpui_kit::{AnyElement, Context, ListAlignment, ListOffset, ListState, div, px};
 
 use super::Target;
 use crate::cockpit::GitView;
 use crate::panel::outputs::FileView;
 use crate::panel::{Panel, content_mark};
 use crate::theme::layout;
+use crate::tokens::size;
 
 #[derive(Clone)]
 pub(in crate::panel) enum Shown {
@@ -103,6 +104,17 @@ impl Shelf {
         }
     }
 
+    pub(super) fn fold_at_the_top(&self, path: &str) {
+        let at = self.rows.logical_scroll_top().item_ix;
+        let shown = self.shown.as_ref().and_then(|(_, shown)| shown.path(at));
+        if shown == Some(path) {
+            self.rows.scroll_to(ListOffset {
+                item_ix: at,
+                offset_in_item: px(0.),
+            });
+        }
+    }
+
     fn follow(&mut self, session: SessionId, shown: Shown, shape: impl Fn(&str, u64) -> u64) {
         let known = self.shown.as_ref().filter(|(known, _)| *known == session);
         let unchanged = known.is_some_and(|(_, known)| known.is(&shown));
@@ -166,6 +178,36 @@ impl Panel {
                     .is_some_and(|path| self.is_viewed(*session, path, **content))
             })
             .count()
+    }
+
+    pub(super) fn pinned_file(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let shelf = &self.review.shelf;
+        let (session, shown) = shelf.shown.as_ref()?;
+        let top = shelf.rows.logical_scroll_top();
+        if top.offset_in_item <= layout::HAIRLINE {
+            return None;
+        }
+        let at = top.item_ix;
+        let content = *shelf.contents.get(at)?;
+        let room = shelf.rows.viewport_bounds().top() + size::ROW_XL;
+        let shift = shelf
+            .rows
+            .bounds_for_item(at + 1)
+            .map_or(px(0.), |next| (next.top() - room).min(px(0.)));
+        Some(match shown {
+            Shown::Review(view) => {
+                let drawn = Drawn {
+                    view: Arc::clone(view),
+                    at,
+                };
+                let file = view.files.get(at)?;
+                super::file::pinned(self, *session, &drawn, file, content, shift, cx)
+            }
+            Shown::Edits(files) => {
+                let file = files.get(at)?;
+                super::timeline::pinned(self, *session, at, file, content, shift, cx)
+            }
+        })
     }
 
     pub(super) fn file_row(&mut self, at: usize, cx: &mut Context<Self>) -> AnyElement {

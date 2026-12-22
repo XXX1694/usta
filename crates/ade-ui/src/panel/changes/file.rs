@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, Context, Div, Pixels};
 
 use super::comment::{left_behind, targeted};
-use super::head::{Listed, section, sunk};
+use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
 use crate::cockpit::GitAction;
@@ -50,6 +50,19 @@ fn story(file: &FileDiff) -> Option<String> {
     }
 }
 
+fn listed<'a>(session: SessionId, drawn: &Drawn, file: &'a FileDiff, content: u64) -> Listed<'a> {
+    Listed {
+        session,
+        path: &file.path,
+        first: drawn.is_first(),
+        pinned: false,
+        staged: file.staged,
+        added: file.added,
+        removed: file.removed,
+        content,
+    }
+}
+
 pub(super) fn file_section(
     panel: &Panel,
     session: SessionId,
@@ -59,30 +72,40 @@ pub(super) fn file_section(
     busy: bool,
     cx: &Context<Panel>,
 ) -> AnyElement {
-    let listed = Listed {
-        session,
-        path: &file.path,
-        first: drawn.is_first(),
-        staged: file.staged,
-        added: file.added,
-        removed: file.removed,
-        content,
-    };
+    let listed = listed(session, drawn, file, content);
     let body = (!listed.viewed(panel)).then(|| hunks(panel, session, drawn, file, busy, cx));
-    let menu = file_menu(session, drawn, file, busy, cx).into_any_element();
+    let menu = file_menu(&listed, drawn, busy, cx).into_any_element();
     section(&listed, Some(menu), body, panel, cx)
 }
 
-fn file_menu(
+pub(super) fn pinned(
+    panel: &Panel,
     session: SessionId,
     drawn: &Drawn,
     file: &FileDiff,
+    content: u64,
+    shift: Pixels,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let listed = Listed {
+        pinned: true,
+        ..listed(session, drawn, file, content)
+    };
+    let busy = panel.cockpit.read(cx).git_busy(session);
+    let menu = file_menu(&listed, drawn, busy, cx).into_any_element();
+    pinned_head(&listed, Some(menu), shift, panel, cx)
+}
+
+fn file_menu(
+    file: &Listed<'_>,
+    drawn: &Drawn,
     busy: bool,
     cx: &Context<Panel>,
-) -> impl IntoElement {
+) -> impl IntoElement + use<> {
     let panel = cx.weak_entity();
-    let (path, staged, drawn) = (file.path.clone(), file.staged, drawn.clone());
-    Button::new(ids::changed_file_menu(&file.path))
+    let (session, staged) = (file.session, file.staged);
+    let (path, drawn) = (file.path.to_owned(), drawn.clone());
+    Button::new(file.id(ids::changed_file_menu(file.path)))
         .ghost()
         .flex_none()
         .icon(Icon::new(IconName::Ellipsis).text_color(cx.theme().muted_foreground))

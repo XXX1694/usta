@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession};
-use ade_git::FileDiff;
+use ade_git::{ChangeKind, FileDiff};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
@@ -27,6 +27,7 @@ use crate::ids;
 
 const DISCARD_NOTE: &str =
     "The file goes back to the last commit. Usta keeps the discarded text as a patch.";
+const DISCARD_NEW_NOTE: &str = "The new file is deleted. Usta keeps its text as a patch.";
 const MERGE_NOTE: &str =
     "The merge is made in the project folder. If files conflict, nothing is changed.";
 const PUSH_NOTE: &str =
@@ -118,6 +119,7 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
         .id(ids::CHANGES_SCROLL)
         .relative()
         .size_full()
+        .overflow_hidden()
         .child(
             list(
                 rows.clone(),
@@ -125,6 +127,7 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
             )
             .size_full(),
         )
+        .children(panel.pinned_file(cx))
         .test_support()
         .vertical_scrollbar(rows)
         .into_any_element()
@@ -157,7 +160,11 @@ impl Panel {
     ) {
         let question = Question {
             title: format!("Discard the changes in {}?", file.path).into(),
-            note: DISCARD_NOTE.into(),
+            note: match file.kind {
+                ChangeKind::Added | ChangeKind::Untracked => DISCARD_NEW_NOTE,
+                _ => DISCARD_NOTE,
+            }
+            .into(),
             answer: "Discard changes",
             weight: Weight::Destructive,
         };
