@@ -12,9 +12,9 @@ pub(super) struct Glance {
 
 fn cells(from: f32, length: f32, count: usize) -> std::ops::Range<usize> {
     let whole = count as f32;
-    let first = (from.clamp(0., 1.) * whole).floor() as usize;
+    let first = ((from.clamp(0., 1.) * whole).floor() as usize).min(count - 1);
     let last = ((from + length).clamp(0., 1.) * whole).ceil() as usize;
-    first.min(count - 1)..last.clamp(first + 1, count)
+    first..last.clamp(first + 1, count)
 }
 
 impl Glance {
