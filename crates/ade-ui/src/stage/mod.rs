@@ -58,6 +58,12 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             _ => None,
         })
         .collect();
+    let lent = toolbox.clone();
+    cx.on_app_quit(move |_| {
+        lent.close_all();
+        async {}
+    })
+    .detach();
     if let Some(Err(error)) = phone.map(|phone| toolbox.hand_over(phone, phones::PHONE)) {
         tracing::warn!(%error, "the demo phone was not handed over");
     }
