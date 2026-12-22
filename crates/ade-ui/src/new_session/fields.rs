@@ -98,7 +98,6 @@ impl NewSessionForm {
         let button = Button::new(ids::NEW_SESSION_PROJECT)
             .word(cx.theme().foreground, cx)
             .ml(-press::PAD)
-            .max_w_full()
             .accessibility_label(name.to_owned());
         let button = match chosen {
             Some(project) => button

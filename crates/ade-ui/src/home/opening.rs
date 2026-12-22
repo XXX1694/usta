@@ -1,20 +1,18 @@
-use ade_core::time;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, div};
 
-use super::leaf::{Leaf, note};
+use super::leaf::Leaf;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::segmented::{Segment, segmented};
-use crate::tokens::{Type, face, size, space};
+use crate::tokens::{Type, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
 
 const ALL: &str = "All";
 const WAITING: &str = "Waiting";
 const WAITING_AT: usize = 1;
-const TODAY: &str = "%A, %-d %B";
 const NUMBERS: [&str; 11] = [
     "No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
 ];
@@ -72,16 +70,6 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
     };
     let end = whole.len();
     let sentence = StyledText::new(whole).with_highlights([(from..end, quiet)]);
-    let today = time::now()
-        .with_timezone(&chrono::Local)
-        .format(TODAY)
-        .to_string();
-    let date = note(
-        today.clone(),
-        face::DISPLAY,
-        size::DISPLAY_LINE,
-        theme.muted_foreground,
-    );
     let filter = cockpit.clone();
     let launcher = cockpit.clone();
     let choose = segmented(
@@ -103,14 +91,6 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
     let body = v_flex()
         .w_full()
         .gap(space::S5)
-        .when(!leaf.annotated(), |body| {
-            body.gap(space::S4).child(
-                div()
-                    .type_note()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(today)),
-            )
-        })
         .child(div().w_full().type_display().child(sentence))
         .child(
             h_flex()
@@ -119,7 +99,7 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
                 .child(begin)
                 .child(choose),
         );
-    leaf.row(Some(date), body)
+    leaf.row(None, body)
 }
 
 #[cfg(test)]

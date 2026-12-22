@@ -105,7 +105,6 @@ pub mod face {
     pub const PROSE: Pixels = px(16.);
     pub const TITLE: Pixels = px(17.);
     pub const CHAPTER: Pixels = px(20.);
-    pub const DISPLAY: Pixels = px(34.);
 }
 
 pub trait Type: Styled + Sized {
