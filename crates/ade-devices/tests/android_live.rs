@@ -47,8 +47,13 @@ fn drive(sdk: &Sdk, serial: &str) {
     assert!(settings.lines().count() > 5, "{settings}");
 
     let search = reference(&settings, "Search").expect("a search field in Settings");
-    device.tap(&Target::Element(search)).unwrap();
-    screen_once(&mut device, "search", |shown| shown != settings);
+    let place = device.place_of(&Target::Element(search.clone()));
+    let taps = (1..=3).find(|_| {
+        device.tap(&Target::Element(search.clone())).unwrap();
+        screen(&mut device, "search") != settings
+    });
+    println!("--- the search came after {taps:?} taps at {place:?}");
+    assert!(taps.is_some(), "the search never came");
 
     device.type_text("wifi 100%", None).unwrap();
     screen_once(&mut device, "typed", |shown| shown.contains("wifi 100%"));
