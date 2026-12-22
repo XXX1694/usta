@@ -96,7 +96,7 @@ impl SessionView {
         session: SessionId,
         command: &str,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         let sent = self.cockpit.update(cx, |cockpit, cx| {
             cockpit.send_prompt_to(session, command, cx)
         });
@@ -104,6 +104,7 @@ impl SessionView {
             self.note_sent(session, command, cx);
             cx.notify();
         }
+        sent
     }
 
     fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
