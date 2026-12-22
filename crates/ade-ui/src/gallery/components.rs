@@ -12,7 +12,7 @@ use crate::fill;
 use crate::marks::tool_icon;
 use crate::surface::{Card as _, row_frame};
 use crate::syntax::Lang;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, inner_ring, radius, size, space, width};
 use crate::widgets::{
     Idle as _, agent_mark, diff_stat, empty_state, gate_chip, mono, row_icon, section_label,
     status_chip,
@@ -313,6 +313,7 @@ fn list_row(label: &'static str, icon: IconName, fill: Option<Hsla>, cx: &App) -
 
 pub fn rows(cx: &App) -> AnyElement {
     let theme = cx.theme();
+    let ring = inner_ring(theme.ring);
     h_flex()
         .gap(space::S8)
         .items_start()
@@ -334,7 +335,8 @@ pub fn rows(cx: &App) -> AnyElement {
                     IconName::Settings,
                     Some(fill::selected(cx)),
                     cx,
-                )),
+                ))
+                .child(list_row("Keyboard", IconName::Bell, None, cx).shadow(ring)),
         )
         .child(
             div()
