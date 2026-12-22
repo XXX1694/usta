@@ -160,6 +160,7 @@ impl Sidebar {
             )
             .test_support()
             .context_menu(menu)
+            .occlude(true)
             .into_any_element()
     }
 }

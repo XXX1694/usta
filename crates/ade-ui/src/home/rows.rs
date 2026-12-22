@@ -231,7 +231,8 @@ pub(super) fn session_row(
                 }))
                 .child(lane(width::LANE_ACTION).child(action(cockpit, session, now, cx)))
                 .child(more_lane(cockpit, Some(id), "home"))
-                .context_menu(session_menu::menu(cockpit, id)),
+                .context_menu(session_menu::menu(cockpit, id))
+                .occlude(true),
         )
         .children(rail)
 }

@@ -92,6 +92,7 @@ pub(super) fn list(view: &SessionView, cx: &Context<SessionView>) -> Option<AnyE
     Some(
         panel(rows, cx)
             .id(ids::SLASH_LIST)
+            .occlude()
             .absolute()
             .left_0()
             .right_0()

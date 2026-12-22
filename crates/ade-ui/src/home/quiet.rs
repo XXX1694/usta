@@ -123,7 +123,11 @@ fn project_row(
         .group(ROW_GROUP)
         .h(size::ROW_INBOX)
         .map(|row| match last {
-            Some(last) => row.child(inner.context_menu(session_menu::menu(cockpit, last.id))),
+            Some(last) => row.child(
+                inner
+                    .context_menu(session_menu::menu(cockpit, last.id))
+                    .occlude(true),
+            ),
             None => row.child(inner),
         })
 }
