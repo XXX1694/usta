@@ -27,6 +27,7 @@ pub(super) struct Earlier {
     unfolded: HashMap<Shelf, Unfolded>,
     held: HashSet<SessionId>,
     asked: u64,
+    pub(super) wanted: Option<SessionId>,
 }
 
 struct Read {
@@ -144,6 +145,7 @@ impl Cockpit {
     }
 
     pub(super) fn hold(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.earlier.wanted = Some(id);
         if self.state.session(id).is_some() {
             return;
         }

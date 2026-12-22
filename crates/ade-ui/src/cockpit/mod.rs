@@ -236,6 +236,7 @@ impl Cockpit {
         self.state.protect(
             self.selected
                 .iter()
+                .chain(&self.earlier.wanted)
                 .chain(&self.pinned)
                 .copied()
                 .chain(busy),
