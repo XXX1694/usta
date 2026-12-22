@@ -366,3 +366,38 @@ fn under_reduced_motion_the_cursor_is_simply_there() {
     }
     assert!(play.after(Duration::ZERO).is_empty());
 }
+
+#[test]
+fn at_five_acts_a_second_it_is_there_when_it_presses_and_says_whole_words() {
+    let mut play = Play::new(false);
+    let place = |step: usize| area([0.3, 0.7, 0.5][step % 3], 0.2 + 0.08 * step as f32);
+    for step in 0..8 {
+        let act = play.act(None, Deed::Type, Some(place(step)), "Type Almaty");
+        let shown = play.after(MS * 5).remove(0);
+        if step > 1 {
+            let (tip, wanted) = (shown.tip, place(step).center());
+            assert!(
+                near(tip, wanted),
+                "step {step}: {tip:?} is not at {wanted:?}"
+            );
+            assert_eq!(shown.said, Some(("Type Almaty".to_owned(), Tone::Plain)));
+        }
+        play.after(MS * 35);
+        play.hear(News::Landed { act });
+        let (screen, by) = ("phone".to_owned(), agent(None));
+        let area = place(step + 1);
+        play.hear(News::Heads { screen, by, area });
+        let shown = play.after(MS * 20);
+        assert_eq!(shown.len(), 1);
+        for _ in 0..14 {
+            play.after(MS * 10);
+        }
+    }
+    play.until_rest();
+    let still = play.after(Duration::from_secs(2)).remove(0);
+    assert!(
+        still.marks.is_empty(),
+        "the trail is gone: {:?}",
+        still.marks
+    );
+}

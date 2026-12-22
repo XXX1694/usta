@@ -9,6 +9,7 @@ use ade_devices::{DeviceError, Node};
 use super::acting::{Used, looks_afterwards};
 use super::bench::Bench;
 use super::changes::{Changes, changes, hidden};
+use super::machine::WEB;
 use super::screen::Screen;
 use crate::gatekeeper::Signal;
 use crate::reply::Reply;
@@ -19,11 +20,16 @@ const LOADING: Duration = Duration::from_millis(30);
 const MOST_READINGS: usize = 3;
 const MOVING: &str = " It is still moving: read it again if something is missing.";
 
-pub(crate) const AFTER_OPENING: Calm = Calm {
-    react: Duration::from_millis(1200),
-    quiet: Duration::from_millis(300),
-    most: Duration::from_secs(6),
-};
+pub(crate) fn after_opening(platform: &str) -> Calm {
+    if platform == WEB {
+        return Calm::default();
+    }
+    Calm {
+        react: Duration::from_millis(700),
+        quiet: Duration::from_millis(300),
+        most: Duration::from_secs(6),
+    }
+}
 
 pub(crate) struct Settled {
     pub tree: Arc<Node>,

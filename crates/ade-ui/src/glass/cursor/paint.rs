@@ -190,7 +190,27 @@ impl Easel<'_> {
                 window.paint_quad(outline(ring, half, size::FRAME, ink));
             }
             Mark::Trail { from, to } => self.trail(from, to, ink.opacity(share), window),
+            Mark::Step { at, to } => self.step(at, to, ink.opacity(share), window),
         }
+    }
+
+    fn step(&self, at: Place, to: Place, ink: Hsla, window: &mut Window) {
+        let (at, to) = (self.laid.point_of(at), self.laid.point_of(to));
+        let mut line = PathBuilder::stroke(size::HAIR);
+        line.move_to(at);
+        line.line_to(to);
+        if let Ok(line) = line.build() {
+            window.paint_path(line, ink);
+        }
+        let dot = quad(
+            square(at, size::STEP),
+            Corners::all(size::STEP),
+            ink,
+            Edges::all(px(0.)),
+            transparent_black(),
+            BorderStyle::Solid,
+        );
+        window.paint_quad(dot);
     }
 
     fn trail(&self, from: Place, to: Place, ink: Hsla, window: &mut Window) {

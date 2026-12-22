@@ -87,6 +87,7 @@ pub struct Player<'a> {
     seat: &'a mut dyn Seat,
     stop: &'a Stop,
     page: Option<Node>,
+    next: Option<(Aim, Purpose)>,
     changed: Vec<Before>,
 }
 
@@ -97,6 +98,7 @@ impl<'a> Player<'a> {
             seat,
             stop,
             page: None,
+            next: None,
             changed: Vec::new(),
         }
     }
@@ -139,6 +141,7 @@ impl<'a> Player<'a> {
 
     pub fn plays(&mut self, steps: &[Step], mut tell: impl FnMut(&Step, &Done)) -> Played {
         for (at, step) in steps.iter().enumerate() {
+            self.comes_next(steps.get(at + 1));
             let done = self.play(step);
             tell(step, &done);
             if matches!(done.outcome, Outcome::Failed(_) | Outcome::Stopped) {
@@ -165,6 +168,26 @@ impl<'a> Player<'a> {
                 seen: None,
                 on_screen: Vec::new(),
             },
+        }
+    }
+
+    pub fn comes_next(&mut self, step: Option<&Step>) {
+        let platform = self.script.platform;
+        let target = |step: &Step, aim: &Aim| step.aim_on(platform, aim).clone();
+        self.next = step.and_then(|step| match &step.act {
+            Act::Tap(aim) => Some((target(step, aim), Purpose::Press)),
+            Act::Type {
+                into: Some(aim), ..
+            } => Some((target(step, aim), Purpose::Type)),
+            _ => None,
+        });
+    }
+
+    fn says_where_it_goes(&mut self, before: &Node) {
+        let next = self.next.as_ref();
+        let found = next.and_then(|(aim, purpose)| aim.find_to(*purpose, before));
+        if let Some(Found::Element(node)) = found {
+            self.seat.heads_for(&node);
         }
     }
 
@@ -275,8 +298,11 @@ impl<'a> Player<'a> {
 
     fn act(&mut self, doing: &Doing<'_>) -> Result<(), String> {
         self.stopped()?;
-        self.page = None;
+        let before = self.page.take();
         self.seat.act(doing)?;
+        if let Some(before) = before.filter(|_| !matches!(doing, Doing::Open(_))) {
+            self.says_where_it_goes(&before);
+        }
         self.settle()
     }
 

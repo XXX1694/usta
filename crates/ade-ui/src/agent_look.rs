@@ -25,6 +25,8 @@ pub mod size {
     pub const PRESS: (Pixels, Pixels) = (px(7.), px(17.));
     pub const TRAIL: Pixels = px(3.);
     pub const HEAD: Pixels = px(7.);
+    pub const STEP: Pixels = px(2.5);
+    pub const STEPS: [f32; 3] = [0.6, 0.4, 0.2];
     pub const TEXT: Pixels = px(12.);
     pub const LINE: Pixels = px(16.);
     pub const PAD: (Pixels, Pixels) = (px(6.), px(3.));
@@ -39,6 +41,10 @@ pub mod time {
     pub const NEAR: Duration = Duration::from_millis(120);
     pub const FAR: Duration = Duration::from_millis(260);
     pub const HURRY: Duration = Duration::from_millis(50);
+    pub const DWELL: Duration = Duration::from_millis(30);
+    pub const AHEAD: Duration = Duration::from_millis(100);
+    pub const QUICK: Duration = Duration::from_millis(900);
+    pub const STEPS: Duration = Duration::from_millis(1_200);
     pub const SLIDE: Duration = Duration::from_millis(320);
     pub const PRESS: Duration = Duration::from_millis(340);
     pub const DIP: Duration = Duration::from_millis(150);

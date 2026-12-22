@@ -35,6 +35,8 @@ pub trait Seat: Send {
 
     fn act(&mut self, doing: &Doing<'_>) -> Result<(), String>;
 
+    fn heads_for(&mut self, _next: &Node) {}
+
     fn settled(&mut self) -> Option<Result<Node, String>> {
         None
     }

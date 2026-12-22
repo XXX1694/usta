@@ -9,7 +9,7 @@ use ade_devices::{Before, Device, DeviceError, Frame, Node, Setting, Target};
 use super::ledger::Ledger;
 use crate::toolbox::acts::{Deed, Draft};
 use crate::toolbox::bench::Bench;
-use crate::toolbox::looking::AFTER_OPENING;
+use crate::toolbox::looking::after_opening;
 use crate::toolbox::screen::{Focus, Screen};
 use crate::toolbox::words::{self, Field};
 
@@ -251,6 +251,19 @@ impl Seat for LaneSeat {
         Ok(tree.as_ref().clone())
     }
 
+    fn heads_for(&mut self, next: &Node) {
+        let there = Target::Element(next.reference.clone());
+        let Some(area) = self.device().place_of(&there) else {
+            return;
+        };
+        let acts = &self.bench.acts;
+        let by = match &self.who {
+            Who::Scenario => Some(runner()),
+            Who::Agent { tool_use, .. } => acts.who_called(tool_use.as_deref()),
+        };
+        acts.heads(by, &self.screen.id, area);
+    }
+
     fn settled(&mut self) -> Option<Result<Node, String>> {
         let settled = self.screen.settled(self.calm);
         let now = settled.ok().filter(|now| !now.was_blind)?;
@@ -259,7 +272,7 @@ impl Seat for LaneSeat {
 
     fn act(&mut self, doing: &Doing<'_>) -> Result<(), String> {
         self.calm = match doing {
-            Doing::Open(_) => AFTER_OPENING,
+            Doing::Open(_) => after_opening(self.screen.platform),
             Doing::Type { .. } => Calm::after_typing(),
             _ => Calm::default(),
         };

@@ -10,7 +10,7 @@ use super::acting::{Aim, Manners, Plan, act, pick};
 use super::acts::Deed;
 use super::bench::{Bench, Choice};
 use super::board::a_step_types_a_password;
-use super::looking::{AFTER_OPENING, answered};
+use super::looking::{after_opening, answered};
 use super::machine::WEB;
 use super::screen::{Focus, Screen};
 use super::starting::{list, start, stop};
@@ -118,7 +118,13 @@ fn open(bench: &Arc<Bench>, asked: &Asked, target: &str) -> Result<Reply, String
     bench.step(used.platform, "open_app", target, None);
     bench.tape.opened(&used.screen, target);
     let said = format!("Opened {target}.");
-    Ok(answered(bench, asked, &used, said, AFTER_OPENING))
+    Ok(answered(
+        bench,
+        asked,
+        &used,
+        said,
+        after_opening(used.platform),
+    ))
 }
 
 fn looking(words: &'static str) -> impl FnOnce(&Screen) -> Plan {

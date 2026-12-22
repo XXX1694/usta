@@ -170,6 +170,7 @@ fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> L
             lane.state = LaneIs::Playing { step: number };
             lane.steps[number].is = StepIs::Now;
         });
+        player.comes_next(going.scenario.steps.get(number + 1));
         let done = player.play(step);
         let (is, why) = match &done.outcome {
             Outcome::Passed => (StepIs::Passed, None),

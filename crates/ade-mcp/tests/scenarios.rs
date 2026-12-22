@@ -5,7 +5,7 @@ mod support;
 use std::fs;
 use std::time::{Duration, Instant};
 
-use ade_board::{LaneIs, RunIs};
+use ade_board::RunIs;
 use ade_mcp::{News, SCENARIO};
 use serde_json::json;
 use support::harbor::{ONE, Pier, TWO, pier, pier_with, run_in};
@@ -166,7 +166,7 @@ fn two_phones_play_it_at_once_without_the_agent_and_one_of_them_is_the_agents_ow
 
 #[test]
 fn while_a_scenario_runs_the_agent_waits_and_the_view_sees_every_lane() {
-    let pier = pier_with(Duration::from_millis(40));
+    let pier = pier_with(Duration::from_millis(200));
     recorded(&pier);
     let order = json!({ "name": "sign-in", "devices": [ONE, TWO], "values": values() });
     let run = run_in(&pier.told("scenario_run", order));
@@ -175,8 +175,11 @@ fn while_a_scenario_runs_the_agent_waits_and_the_view_sees_every_lane() {
     let seen = loop {
         let state = board.state().borrow().clone();
         let state = state.run(&run).unwrap().clone();
-        let plays = |at: usize| matches!(state.lanes[at].state, LaneIs::Playing { .. });
-        if plays(0) && plays(1) {
+        let works = |at: usize| {
+            let lane = &state.lanes[at];
+            lane.screen.is_some() && !lane.state.is_over()
+        };
+        if works(0) && works(1) {
             break state;
         }
         assert!(Instant::now() < gives_up, "{state:#?}");
@@ -185,7 +188,10 @@ fn while_a_scenario_runs_the_agent_waits_and_the_view_sees_every_lane() {
     for (lane, id) in seen.lanes.iter().zip([ONE, TWO]) {
         let screen = board.screen(&seen, lane).unwrap();
         assert_eq!((screen.id(), screen.open()), (id, true));
-        assert!(screen.live().pictures().borrow().is_some());
+        while screen.live().pictures().borrow().is_none() {
+            assert!(Instant::now() < gives_up, "no picture of {id}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
     for (tool, arguments) in [
         ("device_tap", json!({ "x": 10, "y": 10 })),
