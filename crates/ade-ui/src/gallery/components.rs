@@ -308,11 +308,10 @@ pub fn rows(cx: &App) -> AnyElement {
                 .border_1()
                 .border_color(theme.border)
                 .child(empty_state(
-                    "No terminal is open",
-                    Some("A shell opens in the folder of this session.".into()),
+                    "No terminal open",
                     Some(
                         Button::new(gallery_id("empty", "start"))
-                            .label("Open a shell")
+                            .label("Open shell")
                             .offered(theme.foreground, cx)
                             .into_any_element(),
                     ),

@@ -9,7 +9,7 @@ use crate::toasts::{self, Toast};
 
 const REMOVE: &str = "Remove project";
 const REMOVE_NOTE: &str =
-    "Its sessions and their history leave Usta. The files on disk stay as they are.";
+    "Its sessions and their history are deleted from Usta. The files on disk stay.";
 
 fn removal_note(running: usize) -> String {
     match running {

@@ -12,8 +12,6 @@ use crate::syntax::Lang;
 use crate::widgets::empty_state;
 
 const EMPTY: &str = "No changes yet";
-const EMPTY_NOTE: &str = "Files the agent edits show here with their diff.";
-const LOOSE_NOTE: &str = "Files the agent edits show here. This folder is not a git repository, so nothing can be committed.";
 
 pub(super) fn changes(
     panel: &Panel,
@@ -23,8 +21,7 @@ pub(super) fn changes(
 ) -> AnyElement {
     let loose = panel.cockpit.read(cx).has_no_repository(session);
     if files.is_empty() {
-        let note = if loose { LOOSE_NOTE } else { EMPTY_NOTE };
-        return empty_state(EMPTY, Some(note.into()), None, cx).into_any_element();
+        return empty_state(EMPTY, None, cx).into_any_element();
     }
     let stat = DiffStat {
         added: files.iter().map(|file| file.added).sum(),

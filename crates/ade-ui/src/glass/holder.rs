@@ -23,7 +23,7 @@ const AGENT_WAITS: &str = "You, the agent waits";
 const TAKE_OVER: &str = "Take over";
 const TAKE_OVER_NOTE: &str = "The agent waits while you use the screen";
 const GIVE_BACK: &str = "Give back";
-const GIVE_BACK_NOTE: &str = "The agent goes on with the screen";
+const GIVE_BACK_NOTE: &str = "The agent goes on";
 
 impl Screen {
     pub(super) fn hear_who_holds(live: &Live, cx: &mut Context<Self>) -> Task<()> {

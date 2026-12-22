@@ -1,6 +1,7 @@
 use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
@@ -8,7 +9,7 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div}
 use super::comment::without_its_file;
 use super::footer::footer;
 use crate::cockpit::{GitNote, GitView};
-use crate::format::counted;
+use crate::format::{counted, home_path};
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, space};
@@ -16,7 +17,6 @@ use crate::widgets::empty_state;
 use crate::words::Words as _;
 
 const CLEAN: &str = "No uncommitted changes";
-const CLEAN_NOTE: &str = "What the agent edits shows here, ready to read, stage and commit.";
 
 pub(super) fn review(
     panel: &Panel,
@@ -42,15 +42,16 @@ pub(super) fn review(
 }
 
 fn clean(view: &GitView, cx: &App) -> Div {
-    let note = match (&view.base, view.unmerged) {
-        (Some(base), commits @ 1..) => format!(
-            "{} on {} can go into {base}.",
-            counted(commits as usize, "commit"),
-            view.branch_label()
-        ),
-        _ => CLEAN_NOTE.to_owned(),
+    let said = match (&view.base, view.unmerged) {
+        (Some(base), commits @ 1..) => {
+            format!(
+                "{} to merge into {base}",
+                counted(commits as usize, "commit")
+            )
+        }
+        _ => CLEAN.to_owned(),
     };
-    empty_state(CLEAN, Some(note.into()), None, cx)
+    empty_state(said, None, cx)
 }
 
 fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl IntoElement {
@@ -60,6 +61,10 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
     } else {
         theme.muted_foreground
     };
+    let kept = note
+        .undo
+        .as_ref()
+        .map(|reverted| SharedString::from(format!("Kept in {}", home_path(&reverted.backup))));
     h_flex()
         .id(ids::CHANGES_NOTE)
         .flex_none()
@@ -73,18 +78,21 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
         .type_meta()
         .child(
             div()
+                .id(ids::CHANGES_NOTE_TEXT)
                 .flex_1()
                 .min_w_0()
                 .py(space::S1)
                 .text_color(tone)
-                .child(SharedString::from(note.text)),
+                .child(SharedString::from(note.text))
+                .when_some(kept, |text, kept| {
+                    text.tooltip(move |window, cx| Tooltip::new(kept.clone()).build(window, cx))
+                }),
         )
         .when(note.undo.is_some(), |row| {
             row.child(
                 Button::new(ids::CHANGES_UNDO)
                     .label("Undo")
                     .word(theme.foreground, cx)
-                    .tooltip("Put the text back as it was")
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.cockpit
                             .update(cx, |cockpit, cx| cockpit.undo_revert(session, cx));

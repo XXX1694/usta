@@ -21,13 +21,9 @@ use crate::words::Words as _;
 const SEVERAL: &str = "Several devices";
 const ON_SEVERAL: &str = "Run on several devices";
 const NO_ADDRESS: &str = "No preview address";
-const NO_ADDRESS_NOTE: &str = "Say in the project settings where the running app answers.";
-const BAD_ADDRESS: &str = "This preview address cannot be opened";
-const BAD_ADDRESS_NOTE: &str = "It has to start with http:// or https://.";
-const NOT_OPENED: &str = "The page shows here when the agent opens it with Usta's device tools.";
-const NO_PROJECT: &str = "This session has no project to preview";
-const NO_SURFACE: &str = "Nothing to preview";
-const NO_SURFACE_NOTE: &str = "Usta found no app, page or server in this project.";
+const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://";
+const NO_PROJECT: &str = "This session has no project";
+const NO_SURFACE: &str = "No app, page or server in this project";
 
 pub(super) struct Stage {
     pub(super) body: AnyElement,
@@ -46,7 +42,7 @@ impl Stage {
 fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
     let cockpit = panel.cockpit.clone();
     Button::new(ids::PREVIEW_SETTINGS)
-        .label("Open project settings")
+        .label("Project settings")
         .offered(cx.theme().foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
@@ -60,27 +56,21 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
         .read(cx)
         .preview_address(session)
         .map(str::to_owned);
-    let (title, note, action) = match address {
-        None => (
-            NO_ADDRESS.to_owned(),
-            NO_ADDRESS_NOTE,
-            open_settings(panel, session, cx),
-        ),
-        Some(address) if !is_web_address(&address) => (
-            BAD_ADDRESS.to_owned(),
-            BAD_ADDRESS_NOTE,
-            open_settings(panel, session, cx),
-        ),
+    let (title, action) = match address {
+        None => (NO_ADDRESS.to_owned(), open_settings(panel, session, cx)),
+        Some(address) if !is_web_address(&address) => {
+            (BAD_ADDRESS.to_owned(), open_settings(panel, session, cx))
+        }
         Some(address) => {
             let opened = address.clone();
             let open = Button::new(ids::PREVIEW_OPEN)
-                .label("Open in the browser")
+                .label("Open in browser")
                 .offered(cx.theme().foreground, cx)
                 .on_click(move |_, _, cx| cx.open_url(&opened));
-            (address, NOT_OPENED, open.into_any_element())
+            (address, open.into_any_element())
         }
     };
-    Stage::filled(empty_state(title, Some(note.into()), Some(action), cx).into_any_element())
+    Stage::filled(empty_state(title, Some(action), cx).into_any_element())
 }
 
 pub(super) fn preview(
@@ -92,12 +82,11 @@ pub(super) fn preview(
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
     if view.state().project_of(session).is_none() {
-        return empty_state(NO_PROJECT, None, None, cx).into_any_element();
+        return empty_state(NO_PROJECT, None, cx).into_any_element();
     }
     let Some(active) = view.active_surface() else {
         let action = open_settings(panel, session.id, cx);
-        let note = Some(NO_SURFACE_NOTE.into());
-        return empty_state(NO_SURFACE, note, Some(action), cx).into_any_element();
+        return empty_state(NO_SURFACE, Some(action), cx).into_any_element();
     };
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {

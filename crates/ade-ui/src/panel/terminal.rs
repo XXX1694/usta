@@ -17,8 +17,7 @@ use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::empty_state;
 use crate::words::Words as _;
 
-const NO_TERMINAL: &str = "No terminal is open";
-const NO_TERMINAL_NOTE: &str = "A shell opens in the folder of this session.";
+const NO_TERMINAL: &str = "No terminal open";
 
 pub(super) fn terminal(
     panel: &Panel,
@@ -90,11 +89,7 @@ fn strip(
                         } else {
                             IconName::Maximize2
                         })
-                        .tooltip(if maximized {
-                            "Restore the chat"
-                        } else {
-                            "Maximize the terminal"
-                        })
+                        .tooltip(if maximized { "Restore" } else { "Maximize" })
                         .on_click(move |_, _, cx| {
                             toggle.update(cx, |cockpit, cx| {
                                 cockpit.toggle_terminal_maximized(cx);
@@ -181,7 +176,7 @@ fn close_button(terminals: &Entity<Terminals>, session: SessionId, tab: TabId, c
         .flex_none()
         .icon(IconName::X)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("Close the tab")
+        .tooltip("Close")
         .on_click(move |_, _, cx| {
             close.update(cx, |terminals, cx| terminals.close(session, tab, cx));
         })
@@ -198,7 +193,7 @@ fn new_tab(
         .ghost()
         .icon(IconName::Plus)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("New terminal tab")
+        .tooltip("New terminal")
         .dropdown_menu(move |menu, _, _| {
             Preset::ALL.into_iter().fold(menu, |menu, preset| {
                 let terminals = terminals.clone();
@@ -218,7 +213,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     let open = Button::new(ids::TERMINAL_OPEN_SHELL)
-        .label("Open a shell")
+        .label("Open shell")
         .word(cx.theme().foreground, cx)
         .on_click(move |_, window, cx| {
             terminals.update(cx, |terminals, cx| {
@@ -228,12 +223,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     div()
         .flex_1()
         .min_h_0()
-        .child(empty_state(
-            NO_TERMINAL,
-            Some(NO_TERMINAL_NOTE.into()),
-            Some(open.into_any_element()),
-            cx,
-        ))
+        .child(empty_state(NO_TERMINAL, Some(open.into_any_element()), cx))
         .into_any_element()
 }
 
@@ -277,7 +267,7 @@ fn ended(
             )
             .child(
                 Button::new(ids::TERMINAL_RESTART)
-                    .label("Start again")
+                    .label("Restart")
                     .word(theme.foreground, cx)
                     .on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {

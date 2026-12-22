@@ -9,22 +9,17 @@ use super::ProjectView;
 use super::limits::picked;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{ProjectSetup, SlotRow};
-use crate::dialogs::{Question, Weight, ask};
+use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::folio::measure;
 use crate::format::{counted, disk};
 use crate::ids;
-use crate::page::{self, Leaf};
+use crate::page::{self, Aside, Leaf};
 use crate::tokens::{Type, leaf as paper, space, width};
 use crate::words::Words as _;
 
-const INTRO: &str =
-    "Copies of the repository, one branch each, so sessions do not get in each other's way.";
-const NOT_A_REPOSITORY: &str =
-    "This folder is not a git repository, so sessions run in the project folder.";
-const NONE: &str = "None yet. Choose New worktree when you start a session.";
+const NOT_A_REPOSITORY: &str = "Not a git repository";
+const NONE: &str = "No worktrees yet";
 const LIMITS: [u8; 4] = [1, 2, 3, 4];
-const MERGE_NOTE: &str =
-    "The merge is made in the project folder. If files conflict, nothing is changed.";
 
 fn state_of(row: &SlotRow) -> String {
     match (row.slot.dirty, row.slot.ahead) {
@@ -57,7 +52,7 @@ fn slot_row(
         None => "Free".to_owned(),
         Some(holder) => cockpit
             .holder_title(holder)
-            .map_or_else(|| "A session that left Usta".to_owned(), str::to_owned),
+            .map_or_else(|| "Deleted session".to_owned(), str::to_owned),
     };
     let branch = row
         .slot
@@ -105,13 +100,10 @@ fn limit_row(
     base: Option<&str>,
     cx: &Context<ProjectView>,
 ) -> Stateful<Div> {
-    let hint = match base {
-        Some(base) => format!("How many copies to keep. New branches start from {base}"),
-        None => "How many copies to keep".to_owned(),
-    };
+    let base = base.map(|base| Aside::told(format!("New branches start from {base}")));
     page::setting(
-        "Keep up to",
-        hint,
+        "Worktrees",
+        base.unwrap_or_default(),
         choice(
             ids::WORKTREES_LIMIT,
             Hang::End,
@@ -142,7 +134,7 @@ fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
                 .ghost()
                 .icon(IconName::RotateCcw)
                 .text_color(cx.theme().muted_foreground)
-                .tooltip("Read the worktrees again")
+                .tooltip("Refresh")
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.cockpit.update(cx, |cockpit, cx| {
                         cockpit.review_worktrees(project, true, cx);
@@ -184,12 +176,7 @@ pub(super) fn worktrees_tab(
         .chain(none);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
     frame
-        .child(page::preface(
-            leaf,
-            INTRO,
-            tidying(project, cx).into_any_element(),
-            cx,
-        ))
+        .child(page::tools(leaf, tidying(project, cx)))
         .children(problem)
         .child(page::section(leaf, "Worktrees", rows, cx))
         .child(page::section(leaf, "Limit", [limit], cx))

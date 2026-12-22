@@ -18,9 +18,9 @@ use crate::words::Words as _;
 
 const TITLE: &str = "Goal, active";
 const STATUS: &str = "Status";
-const STATUS_HINT: &str = "Ask Claude Code how the goal stands: /goal";
+const STATUS_HINT: &str = "How the goal stands: /goal";
 const STOP: &str = "Stop goal";
-const STOP_HINT: &str = "Stop working toward the goal: /goal clear";
+const STOP_HINT: &str = "Stop the goal: /goal clear";
 const STOP_COMMAND: &str = "/goal clear";
 const STATUS_COMMAND: &str = "/goal";
 

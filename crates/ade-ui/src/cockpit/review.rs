@@ -7,6 +7,8 @@ use gpui_kit::{AppContext as _, Context};
 use super::{Change, Cockpit};
 
 const FALLBACK_BASE: &str = "main";
+const HUNK_DISCARDED: &str = "Change discarded";
+const FILE_DISCARDED: &str = "Changes discarded";
 
 #[derive(Clone, Debug)]
 pub enum GitAction {
@@ -68,19 +70,20 @@ pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
 
 fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, GitError> {
     let quiet = |()| Done::default();
-    let kept = |reverted: Reverted| Done {
-        note: Some(format!(
-            "Undone. The old text is kept in {}",
-            shown_in(root, &reverted.backup)
-        )),
+    let kept = |said: &str, reverted: Reverted| Done {
+        note: Some(said.to_owned()),
         undo: Some(reverted),
         ..Done::default()
     };
     match action {
         GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet),
         GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet),
-        GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk).map(kept),
-        GitAction::Discard(file) => ade_git::discard_file(root, &file).map(kept),
+        GitAction::RevertHunk { file, hunk } => {
+            ade_git::revert_hunk(root, &file, hunk).map(|reverted| kept(HUNK_DISCARDED, reverted))
+        }
+        GitAction::Discard(file) => {
+            ade_git::discard_file(root, &file).map(|reverted| kept(FILE_DISCARDED, reverted))
+        }
         GitAction::Commit(message) => ade_git::commit(root, &message).map(|commit| Done {
             note: Some(format!("Committed as {commit}")),
             committed: true,
@@ -90,7 +93,7 @@ fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, G
             ade_git::push(root)?;
             let url = ade_git::compare_url(root, base.unwrap_or(FALLBACK_BASE))?;
             let note = match url {
-                Some(_) => "Pushed. The pull request page is open in the browser.",
+                Some(_) => "Pushed",
                 None => "Pushed. Open the pull request on your git host.",
             };
             Ok(Done {

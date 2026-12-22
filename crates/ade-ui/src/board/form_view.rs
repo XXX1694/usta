@@ -276,7 +276,7 @@ pub(super) fn no_scenarios(
         .id(ids::BOARD_EMPTY)
         .role(Role::Group)
         .aria_label(format!("{NONE}. {NONE_NOTE}"))
-        .child(empty_state(NONE, Some(NONE_NOTE.into()), Some(ask), cx))
+        .child(empty_state(NONE, Some(ask), cx))
         .test_support()
         .into_any_element()
 }

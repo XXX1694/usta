@@ -97,9 +97,9 @@ pub fn menus() -> Vec<Menu> {
             vec![
                 MenuItem::action("Home", GoHome),
                 MenuItem::separator(),
-                MenuItem::action("Show or Hide Sidebar", ToggleSidebar),
-                MenuItem::action("Show or Hide Side Panel", TogglePanel),
-                MenuItem::action("Show or Hide Terminal", ToggleTerminal),
+                MenuItem::action("Sidebar", ToggleSidebar),
+                MenuItem::action("Side Panel", TogglePanel),
+                MenuItem::action("Terminal", ToggleTerminal),
                 MenuItem::separator(),
                 MenuItem::action("Changes", ShowChanges),
                 MenuItem::action("Preview", ShowPreview),
@@ -110,9 +110,9 @@ pub fn menus() -> Vec<Menu> {
             "Session",
             vec![
                 MenuItem::action("New Session…", NewSession),
-                MenuItem::action("Next Session That Needs You", NextNeedsYou),
+                MenuItem::action("Next That Needs You", NextNeedsYou),
                 MenuItem::separator(),
-                MenuItem::action("Stop the Agent", StopAgent),
+                MenuItem::action("Stop Agent", StopAgent),
             ],
         ),
         menu(

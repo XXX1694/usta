@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use ade_core::{AgentStatus, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -19,10 +20,11 @@ use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
 const SETTLE: Duration = Duration::from_secs(3);
-const QUEUED: &str = "Queued, sent when Claude Code finishes";
-const WAITING: &str = "Queued, waiting for you";
+const QUEUED: &str = "Queued";
+const GOES: &str = "Sent when the agent finishes";
+const WAITS: &str = "Waits for Send now";
 const SEND_NOW: &str = "Send now";
-const REMOVE: &str = "Remove from the queue";
+const REMOVE: &str = "Remove";
 
 fn takes_messages(session: &TaskSession) -> bool {
     match session.agent_status {
@@ -251,7 +253,7 @@ pub fn queue_list(
     send_now: Option<Button>,
     cx: &App,
 ) -> Div {
-    let said = if send_now.is_some() { WAITING } else { QUEUED };
+    let when = if send_now.is_some() { WAITS } else { GOES };
     let send_now = send_now.map(|button| button.label(SEND_NOW).word(cx.theme().foreground, cx));
     v_flex()
         .w_full()
@@ -263,7 +265,14 @@ pub fn queue_list(
                 .gap(space::S2)
                 .type_note()
                 .text_color(fill::idle(cx))
-                .child(div().flex_1().min_w_0().truncate().child(said))
+                .child(
+                    div()
+                        .id(ids::QUEUE_CAPTION)
+                        .flex_none()
+                        .child(QUEUED)
+                        .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
+                )
+                .child(div().flex_1())
                 .children(send_now),
         )
         .children(rows)

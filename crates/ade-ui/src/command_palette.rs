@@ -18,7 +18,6 @@ use crate::ids;
 use crate::key_caps::key_caps;
 use crate::shortcuts;
 use crate::signal::{self, Flag};
-use crate::status::status_label;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{agent_mark, row_icon};
@@ -157,7 +156,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
         let cockpit = cockpit.clone();
         let (past, typed) = (earlier.clone(), searching.clone());
         let list = Command::new(&state)
-            .placeholder("Go to a session, a project or a command")
+            .placeholder("Go to")
             .bordered(false)
             .large()
             .rounded(radius::LG - layout::HAIRLINE)
@@ -255,15 +254,11 @@ fn item(row: &Row) -> CommandItem {
 }
 
 fn state_of(session: &TaskSession, cx: &App) -> Div {
-    let flag = Flag::of(session);
-    let word = flag.map_or_else(|| status_label(session.agent_status), Flag::word);
-    let tone = flag.map_or(cx.theme().muted_foreground, |flag| flag.color(cx));
-    div()
-        .flex_none()
-        .w(width::LANE_STATE)
-        .text_right()
-        .text_color(tone)
-        .child(word)
+    let lane = div().flex_none().w(width::LANE_STATE).text_right();
+    match Flag::of(session) {
+        Some(flag) => lane.text_color(flag.color(cx)).child(flag.word()),
+        None => lane,
+    }
 }
 
 impl Face {

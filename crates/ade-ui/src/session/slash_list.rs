@@ -12,8 +12,6 @@ use crate::ids;
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::row_icon;
 
-const KEYS: &str = "↑ ↓ to choose · Enter to run · Esc to close";
-
 impl SessionView {
     pub(super) fn slash_picks(&self, cx: &Context<Self>) -> Vec<Pick> {
         let written = self.composer.read(cx).value();
@@ -120,14 +118,6 @@ pub fn panel(rows: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> Div 
         .border_color(theme.border)
         .bg(theme.popover)
         .children(rows)
-        .child(
-            div()
-                .px(space::S3)
-                .py(space::S1)
-                .type_caption()
-                .text_color(theme.muted_foreground)
-                .child(KEYS),
-        )
 }
 
 pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {

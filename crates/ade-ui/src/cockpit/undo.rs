@@ -7,7 +7,7 @@ use gpui_kit::{AppContext as _, Context};
 use super::review::{GitNote, sentence, shown_in};
 use super::{Cockpit, Trouble};
 
-const BROUGHT_BACK: &str = "Brought back.";
+const BROUGHT_BACK: &str = "Restored";
 const NOT_BROUGHT_BACK: &str = "Could not undo";
 
 fn explain(error: &GitError, root: &Path, reverted: &Reverted) -> String {

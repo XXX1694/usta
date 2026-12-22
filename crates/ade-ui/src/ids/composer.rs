@@ -8,10 +8,12 @@ pub const COMPOSER_STOP: &str = "composer-stop";
 pub const COMPOSER_MODEL: &str = "composer-model";
 pub const COMPOSER_EFFORT: &str = "composer-effort";
 pub const COMPOSER_PLUS: &str = "composer-plus";
+pub const COMPOSER_GOAL_SIGN: &str = "composer-goal-sign";
 pub const COMPOSER_GOAL_CANCEL: &str = "composer-goal-cancel";
 pub const COMPOSER_GOAL: &str = "composer-goal";
 pub const JUMP_TO_LATEST: &str = "jump-to-latest";
 pub const QUEUE: &str = "composer-queue";
+pub const QUEUE_CAPTION: &str = "composer-queue-caption";
 pub const QUEUE_SEND: &str = "composer-queue-send";
 
 pub fn queued(session: SessionId, id: u64) -> ElementId {

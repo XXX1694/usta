@@ -8,8 +8,8 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, ExternalPaths, Focusable, FontWeight, MouseButton,
-    Pixels, SharedString, TestSupportExt, Window, canvas, div,
+    AnyElement, App, Context, Div, Entity, ExternalPaths, Focusable, MouseButton, Pixels,
+    SharedString, TestSupportExt, Window, canvas, div,
 };
 
 use super::SessionView;
@@ -17,6 +17,7 @@ use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
 use super::{composer_keys, effort, goal, slash_list, usage};
 use crate::cockpit::SendBlock;
+use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
 use crate::status::agent_with_model;
@@ -24,13 +25,12 @@ use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
 const SEND: &str = "Send";
-const SEND_HINT: &str = "Send to the agent";
+const SEND_HINT: &str = "⌘Enter sends at once";
 const START_GOAL: &str = "Start goal";
-const START_HINT: &str = "Claude Code keeps working until this is done: /goal";
-const TOO_LONG: &str = "A goal can be up to 4,000 characters";
+const START_HINT: &str = "Work until this is done: /goal";
+const TOO_LONG: &str = "Over 4,000 characters";
 const GOAL_MODE: &str = "Goal";
-const GOAL_MODE_HINT: &str = "Claude Code works until what you describe is done";
-const STOP_HINT: &str = "Stop the agent (Esc)";
+const STOP_HINT: &str = "Stop agent (Esc)";
 const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
 const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
@@ -230,23 +230,14 @@ pub fn goal_strip(cancel: Button, cx: &App) -> Div {
         .w_full()
         .gap(space::S2)
         .h(size::ROW_SM)
-        .text_color(theme.primary)
-        .child(crate::widgets::row_icon(IconName::Target).text_color(theme.primary))
-        .child(
-            div()
-                .type_meta()
-                .font_weight(FontWeight::MEDIUM)
-                .child(GOAL_MODE),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(GOAL_MODE_HINT),
-        )
+        .child(emblem(
+            ids::COMPOSER_GOAL_SIGN.into(),
+            IconName::Target,
+            GOAL_MODE,
+            size::ROW_SM,
+            theme.primary,
+        ))
+        .child(div().flex_1())
         .child(cancel)
 }
 

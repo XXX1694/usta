@@ -3,20 +3,16 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
 
-use super::slash::{Scale, effort_hint};
+use super::slash::Scale;
 use crate::tokens::{TRACK_MIX, Type, mix, size, space, width};
-use crate::widgets::dot;
 
 pub const LABEL: &str = "Effort";
-const KEYS: &str = "← → to choose · Enter to apply";
-const UNSENT: &str = "Not applied yet";
+const UNSENT: &str = "Enter applies";
 const UNKNOWN: &str = "Not known";
-const UNKNOWN_HINT: &str = "Choose a level to apply it";
 
 pub fn face(
     at: Option<f32>,
     unsent: bool,
-    model: Option<&'static str>,
     overlay: Option<AnyElement>,
     scale: Scale,
     cx: &App,
@@ -25,25 +21,12 @@ pub fn face(
     let shown = at.map(|at| scale.at(at));
     let fade = at.map_or(1.0, |at| 1.0 - ((at - at.round()).abs() * 2.0).min(1.0));
     let title = shown.map_or(UNKNOWN, Effort::label);
-    let hint = match shown {
-        _ if unsent => UNSENT,
-        Some(shown) => effort_hint(shown),
-        None => UNKNOWN_HINT,
-    };
     v_flex()
         .w(width::POPOVER)
         .gap(space::S3)
         .child(
             h_flex()
                 .justify_between()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(LABEL)
-                .children(model),
-        )
-        .child(
-            v_flex()
-                .gap(space::S0_5)
                 .child(
                     div()
                         .type_title()
@@ -51,15 +34,12 @@ pub fn face(
                         .opacity(fade)
                         .child(title),
                 )
-                .child(
-                    h_flex()
-                        .gap(space::S1)
+                .children(unsent.then(|| {
+                    div()
                         .type_meta()
-                        .opacity(fade)
                         .text_color(theme.muted_foreground)
-                        .when(unsent, |line| line.child(dot(theme.foreground)))
-                        .child(hint),
-                ),
+                        .child(UNSENT)
+                })),
         )
         .child(track(at, overlay, scale, cx))
         .child(
@@ -69,12 +49,6 @@ pub fn face(
                 .text_color(theme.muted_foreground)
                 .child(Effort::Low.label())
                 .child(Effort::Max.label()),
-        )
-        .child(
-            div()
-                .type_caption()
-                .text_color(theme.muted_foreground)
-                .child(KEYS),
         )
 }
 
