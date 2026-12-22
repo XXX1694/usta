@@ -1,6 +1,8 @@
 use roxmltree::{Document, Node as Element};
 
+use super::controller::turn_of;
 use crate::error::DeviceError;
+use crate::live::Turn;
 use crate::tree::{Bounds, Node};
 
 const CLOSING: &str = "</hierarchy>";
@@ -39,6 +41,19 @@ pub(super) fn hierarchy_in(printed: &str) -> Result<&str, DeviceError> {
             program: "uiautomator dump".to_owned(),
             detail: last_words(printed),
         })
+}
+
+pub(super) fn laid_in(hierarchy: &str) -> Turn {
+    Document::parse(hierarchy)
+        .ok()
+        .and_then(|document| {
+            document
+                .root_element()
+                .attribute("rotation")
+                .and_then(|quarters| quarters.parse().ok())
+        })
+        .map(turn_of)
+        .unwrap_or_default()
 }
 
 fn last_words(printed: &str) -> String {

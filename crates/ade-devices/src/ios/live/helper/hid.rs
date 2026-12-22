@@ -97,7 +97,7 @@ impl Hands {
         let code = match button {
             Button::Home => HOME,
             Button::Lock => LOCK,
-            Button::Back | Button::Recents => return,
+            Button::Back | Button::Recents | Button::Louder | Button::Quieter => return,
         };
         for way in [DOWN, UP] {
             self.send(unsafe { (self.button)(code, way, HARDWARE) });

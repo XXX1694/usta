@@ -37,6 +37,8 @@ fn hardware(button: Hardware) -> (&'static str, &'static str, IconName) {
         Hardware::Lock => ("lock", "Lock", IconName::Lock),
         Hardware::Back => ("back", "Back", IconName::ArrowLeft),
         Hardware::Recents => ("recents", "Recent apps", IconName::GalleryHorizontalEnd),
+        Hardware::Louder => ("louder", "Volume up", IconName::Volume2),
+        Hardware::Quieter => ("quieter", "Volume down", IconName::Volume1),
     }
 }
 

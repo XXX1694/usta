@@ -1,6 +1,9 @@
 #![allow(dead_code)]
 
+pub mod emulator;
 pub mod peer;
+pub mod proto;
+pub mod watching;
 
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -150,6 +153,17 @@ impl Script {
             saves: false,
             listens: false,
             turns: turns.to_vec(),
+        });
+        self
+    }
+
+    pub fn starting(mut self, line_start: &str, turn: Turn) -> Script {
+        self.rules.push(Rule {
+            pattern: line_start.to_owned(),
+            open_ended: true,
+            saves: false,
+            listens: false,
+            turns: vec![turn],
         });
         self
     }

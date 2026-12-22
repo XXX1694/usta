@@ -68,6 +68,10 @@ impl Feed {
         self.status.borrow().source.clone()
     }
 
+    pub fn state(&self) -> State {
+        self.status.borrow().state.clone()
+    }
+
     pub fn is_over(&self) -> bool {
         matches!(self.status.borrow().state, State::Closed(_))
     }
