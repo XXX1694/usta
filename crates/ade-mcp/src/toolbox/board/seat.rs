@@ -354,9 +354,7 @@ impl Seat for LaneSeat {
         if self.lease.is_some() {
             return Ok(());
         }
-        let mut work = self.bench.work();
-        let left = self.bench.detach(&mut work, &self.screen.id);
-        left.map(drop).map_err(said)
+        self.bench.let_go(&self.screen.id).map_err(said)
     }
 }
 
@@ -365,8 +363,7 @@ impl Drop for LaneSeat {
         if self.lease.is_some() {
             return;
         }
-        let mut work = self.bench.work();
-        if let Err(error) = self.bench.detach(&mut work, &self.screen.id) {
+        if let Err(error) = self.bench.let_go(&self.screen.id) {
             tracing::warn!(%error, "a device of a lane was not stopped");
         }
     }

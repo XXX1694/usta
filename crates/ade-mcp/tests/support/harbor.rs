@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,7 @@ pub type Log = Arc<Mutex<Vec<String>>>;
 #[derive(Default)]
 pub struct Weather {
     pub echoes: AtomicBool,
+    pub stopping: Mutex<Option<Receiver<()>>>,
 }
 
 struct Named {
@@ -118,6 +120,10 @@ impl Device for Named {
 
     fn stop(&mut self) -> Result<(), DeviceError> {
         self.note("stop");
+        let slowly = self.weather.stopping.lock().unwrap().take();
+        if let Some(slowly) = slowly {
+            let _ = slowly.recv();
+        }
         Ok(())
     }
 }

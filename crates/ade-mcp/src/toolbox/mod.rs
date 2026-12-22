@@ -170,10 +170,10 @@ impl Toolbox {
         let started = bench.bring(device)?;
         let mut work = bench.work();
         if work.find(device).is_none() && bench.is_open() {
-            bench.attach(&mut work, device, started);
+            bench.attach(&mut work, started);
         } else {
             drop(work);
-            bench.send_away(started);
+            bench.send_away(&started);
         }
         Ok(())
     }

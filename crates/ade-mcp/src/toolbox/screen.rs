@@ -6,6 +6,7 @@ use ade_devices::live::{Calm, Live, polled};
 use ade_devices::{Device, DeviceError, Node};
 
 use super::eyes::Eyes;
+use super::machine::WEB;
 
 pub(super) const NO_STREAM: &str = "No live stream from this device, screenshots instead";
 
@@ -65,6 +66,17 @@ impl Screen {
             lent: Mutex::default(),
             open: AtomicBool::new(true),
         })
+    }
+
+    pub(crate) fn is_named_like(&self, other: &Screen) -> bool {
+        self.platform == other.platform && self.label == other.label
+    }
+
+    pub(crate) fn is_the_same(&self, wanted: &dyn Device) -> bool {
+        self.platform != WEB
+            && self.platform == wanted.platform()
+            && self.label == wanted.label()
+            && (self.device().lent() || !wanted.lent())
     }
 
     pub(crate) fn device(&self) -> MutexGuard<'_, Box<dyn Device>> {

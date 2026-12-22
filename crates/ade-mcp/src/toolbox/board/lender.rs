@@ -10,7 +10,6 @@ use crate::toolbox::Shared;
 use crate::toolbox::bench::Bench;
 use crate::toolbox::machine::{Listed, WEB};
 use crate::toolbox::screen::Screen;
-use crate::toolbox::starting::is_the_same;
 
 const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
                     with scenario_stop.";
@@ -136,7 +135,7 @@ impl Seats for Lender {
                 bench
                     .screens()
                     .into_iter()
-                    .find(|screen| is_the_same(screen.device().as_ref(), device.as_ref()))
+                    .find(|screen| screen.is_the_same(device.as_ref()))
             };
             if let Some((screen, bench)) = own.and_then(|bench| Some((same(&bench)?, bench))) {
                 return self.borrowed(screen, bench);
@@ -149,11 +148,8 @@ impl Seats for Lender {
         if !bench.reserve() {
             return Err(format!("{MOST_LANES} devices already run"));
         }
-        let mut work = bench.work();
-        bench.attach(&mut work, &place.device, device);
-        let screen = work.find(&place.device).map(Arc::clone);
-        drop(work);
-        let screen = screen.ok_or_else(|| CLOSED.to_owned())?;
+        let screen = Screen::start(&place.device, device);
+        bench.attach(&mut bench.work(), Arc::clone(&screen));
         Ok(Box::new(LaneSeat::owning(
             screen,
             Arc::clone(bench),
