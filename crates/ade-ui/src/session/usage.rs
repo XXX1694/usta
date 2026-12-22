@@ -41,7 +41,7 @@ pub(super) fn context(
             .gap(space::S1)
             .children(compact)
             .when(room > Room::Tight || !fills_up(context), |line| {
-                line.child(context_figure(context, room, cx).test_support())
+                line.child(context_figure(context, cx).test_support())
             })
             .test_support()
             .into_any_element(),
@@ -58,7 +58,7 @@ pub(super) fn is_full(session: &TaskSession) -> bool {
 
 pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
     let label = match room {
-        Room::Tight => format!("{}%", context.percent()),
+        Room::Tight => named(context),
         _ => COMPACT.to_owned(),
     };
     Button::new(ids::USAGE_COMPACT)
@@ -66,18 +66,17 @@ pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
         .word(cx.theme().foreground, cx)
 }
 
-pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<Div> {
+fn named(context: ContextUsage) -> String {
+    format!("Context {}%", context.percent())
+}
+
+pub fn context_figure(context: ContextUsage, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    let percent = context.percent();
-    let figure = if room == Room::Roomy {
-        format!(
-            "{} of {}",
-            format::tokens(context.used_tokens),
-            format::tokens(context.window_tokens)
-        )
-    } else {
-        format!("{percent}%")
-    };
+    let whole = SharedString::from(format!(
+        "{} of {} tokens",
+        format::tokens(context.used_tokens),
+        format::tokens(context.window_tokens)
+    ));
     div()
         .id(ids::USAGE_CONTEXT)
         .flex_none()
@@ -89,8 +88,6 @@ pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<D
         } else {
             fill::idle(cx)
         })
-        .child(SharedString::from(figure))
-        .tooltip(move |window, cx| {
-            Tooltip::new(format!("Context {percent}% full")).build(window, cx)
-        })
+        .child(SharedString::from(named(context)))
+        .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
 }

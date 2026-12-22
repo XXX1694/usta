@@ -114,6 +114,7 @@ pub(super) fn clean_start(sheet: Sheet, cx: &Context<SessionView>) -> impl IntoE
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
+            entity.read(cx).remember_the_top(cx);
             let Some(end) = entity.read(cx).end_of_the_cut_line(cx) else {
                 return;
             };

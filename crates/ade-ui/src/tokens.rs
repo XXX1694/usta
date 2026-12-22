@@ -26,7 +26,6 @@ pub mod size {
     pub const ICON: Pixels = px(16.);
     pub const ICON_SM: Pixels = px(14.);
     pub const DOT: Pixels = px(8.);
-    pub const NODE: Pixels = px(10.);
     pub const ROW_SM: Pixels = px(28.);
     pub const NOW_LINE: Pixels = px(18.);
     pub const ROW: Pixels = px(32.);
@@ -187,7 +186,6 @@ pub mod motion {
     pub const SHIMMER: Duration = Duration::from_millis(2_400);
     pub const VERB: Duration = Duration::from_millis(3_200);
     pub const FRESH: Duration = Duration::from_millis(600);
-    pub const CALM: Duration = Duration::from_millis(120);
     pub const AGES: Duration = Duration::from_secs(20);
 }
 
@@ -265,6 +263,9 @@ pub mod sheet {
     pub const ENTRY: Pixels = px(26.);
     pub const CHAPTER: Pixels = px(48.);
     pub const ANNOTATED: Pixels = px(620.);
+    pub const LANE: Pixels = px(34.);
+    pub const LANE_GAP: Pixels = px(18.);
+    pub const LANE_EDGE: Pixels = px(4.);
 }
 
 pub mod leaf {
@@ -296,6 +297,8 @@ pub mod press {
     pub const PAD: Pixels = px(9.4);
     pub const NEARER: Pixels = px(3.);
     pub const TIGHT: Pixels = px(6.);
+    pub const STOP: Pixels = px(52.);
+    pub const ANSWER: Pixels = px(76.);
     pub const SIGNS: Pixels = px(42.);
 }
 
@@ -306,16 +309,6 @@ pub mod entry {
     pub const UNDER: Pixels = px(2.);
     pub const APART: Pixels = px(6.);
     pub const SIGN: Pixels = px(7.);
-}
-
-pub mod tally {
-    use gpui_kit::{Pixels, px};
-
-    pub const STROKE: Pixels = px(1.5);
-    pub const TALL: Pixels = px(9.);
-    pub const GAP: Pixels = px(2.5);
-    pub const FIVE: usize = 5;
-    pub const MOST: usize = 20;
 }
 
 pub mod width {
@@ -351,7 +344,6 @@ pub mod field {
     pub const LINE: Pixels = px(20.);
     pub const MARGIN: Pixels = px(10.);
     pub const LEAST: Pixels = px(90.);
-    pub const DAWN: Pixels = px(70.);
     pub const FADE: Pixels = px(200.);
     pub const PANEL_SHARE: f32 = 0.27;
     pub const NOTES_SHARE: f32 = 0.5;

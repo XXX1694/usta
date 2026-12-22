@@ -36,7 +36,6 @@ pub(super) struct Controls<'a> {
     pub enabled: bool,
     pub blocked: &'static str,
     pub room: Room,
-    pub near: f32,
 }
 
 impl Controls<'_> {
@@ -46,7 +45,7 @@ impl Controls<'_> {
 
     pub fn set(&self, button: Button, cx: &App) -> Button {
         button
-            .receding(self.near, cx)
+            .control(cx)
             .when(self.room == Room::Tight, |button| button.px(press::TIGHT))
     }
 

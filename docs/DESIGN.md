@@ -35,7 +35,7 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | `home/leaf.rs` | Home's page: its margin, its rows and the rule that shows progress |
 | `role.rs`, `emblem.rs`, `marks.rs` | Which icon a role, an action, a device act and a tool gets |
 | `lazy.rs` | A row that is built only when it is near the view |
-| `field/` | The living code: beside the page, and as the line that opens a chapter |
+| `field/` | The living code beside the page |
 | `column_head.rs` | The 52 px head of a column: dragging, the traffic lights' room, the sidebar toggle, the counter |
 | `segmented.rs`, `choice.rs` | The segmented control and the button that opens a list |
 | `key_caps.rs` | A shortcut as key caps, one for every held key |

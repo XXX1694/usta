@@ -77,10 +77,9 @@ fn solid(state: State, at: usize, cx: &App) -> AnyElement {
 }
 
 fn receding(state: State, at: usize, cx: &App) -> Button {
-    let near = matches!(state, State::Pointer | State::Pressed | State::Keyboard);
     let button = Button::new(gallery_id("receding", at))
         .label("Opus")
-        .receding(if near { 1.0 } else { 0.0 }, cx)
+        .control(cx)
         .idle(cx, state == State::Off);
     posed(button, state, fill::hover(cx), fill::pressed(cx), cx)
 }

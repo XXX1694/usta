@@ -1,4 +1,5 @@
 use ade_core::{AgentKind, AgentStatus, GateStatus};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla};
 
@@ -69,6 +70,15 @@ pub fn agent_with_model(agent: AgentKind, model: Option<&str>) -> String {
             format!("{name} · {model}")
         }
         _ => name.to_owned(),
+    }
+}
+
+pub fn gate_sign(status: GateStatus, cx: &App) -> (IconName, Option<Hsla>) {
+    let theme = cx.theme();
+    match status {
+        GateStatus::NotRun | GateStatus::Running => (IconName::CircleDashed, None),
+        GateStatus::Passed => (IconName::CircleCheck, Some(theme.success)),
+        GateStatus::Failed => (IconName::CircleX, Some(theme.danger)),
     }
 }
 

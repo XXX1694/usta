@@ -9,8 +9,6 @@ pub struct Zone {
     pub side: Side,
     pub from: f32,
     pub to: f32,
-    pub above: f32,
-    pub dawn: f32,
     pub fade: f32,
 }
 
@@ -21,8 +19,6 @@ impl Zone {
             side,
             from,
             to,
-            above: 0.,
-            dawn: 0.,
             fade: f32::from(field::FADE),
         })
     }
@@ -34,13 +30,6 @@ impl Zone {
         };
         let fade = (self.to - self.from).min(self.fade).max(1.0);
         (depth / fade).clamp(0.0, 1.0)
-    }
-
-    pub(super) fn rise(&self, top: f32) -> f32 {
-        if self.dawn <= 0. {
-            return 1.;
-        }
-        ((top - self.above) / self.dawn).clamp(0.0, 1.0)
     }
 
     pub(super) fn holds(&self, at: f32) -> bool {
@@ -65,7 +54,10 @@ pub fn beside_text(columns: Columns, blank: bool) -> Vec<Zone> {
     let page = Sheet::of(center);
     let text = left + page.text_left(center);
     let notes = left + (text - sheet::GAP - left) * field::NOTES_SHARE;
-    let before = Zone::between(Side::Left, left + field::MARGIN, notes);
+    let before = panel
+        .is_none()
+        .then(|| Zone::between(Side::Left, left + field::MARGIN, notes))
+        .flatten();
     let after = match panel {
         Some(_) if !blank => None,
         Some(panel) => {
@@ -119,6 +111,12 @@ mod tests {
             assert!(zone.to < text || zone.from > text + f32::from(sheet::MEASURE));
         }
         assert_eq!(beside_text(open, false).len(), 2);
+        let beside_the_panel = Columns {
+            center: px(696.),
+            panel: Some(px(480.)),
+            ..open
+        };
+        assert!(beside_text(beside_the_panel, false).is_empty());
     }
 
     #[test]
@@ -127,11 +125,8 @@ mod tests {
             side: Side::Left,
             from: 0.,
             to: 100.,
-            above: 0.,
-            dawn: 50.,
             fade: 100.,
         };
-        assert!(zone.rise(10.) < zone.rise(40.));
         assert!(zone.ink(10.) > zone.ink(80.));
         assert_eq!(zone.ink(100.), 0.);
     }

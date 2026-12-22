@@ -51,7 +51,6 @@ impl Shape {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Place {
     pub before: Option<Shape>,
-    pub after: Option<Shape>,
     pub lead: Option<AgentKind>,
 }
 
@@ -76,12 +75,7 @@ pub(super) fn item(
         }
         other => step(view, ix, other, view.sheet(), window, cx),
     };
-    div()
-        .w_full()
-        .pt(gap)
-        .when(place.after.is_none(), |last| last.pb(space::S6))
-        .child(body)
-        .into_any_element()
+    div().w_full().pt(gap).child(body).into_any_element()
 }
 
 pub(super) fn step(
