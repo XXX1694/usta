@@ -88,6 +88,7 @@ impl SessionView {
             .entry(session)
             .or_default()
             .push_back(queued);
+        self.count_queued(session, cx);
         cx.notify();
         true
     }
@@ -105,6 +106,7 @@ impl SessionView {
             pending.retain(|queued| queued.id != id);
         }
         self.drop_emptied();
+        self.count_queued(session, cx);
         cx.notify();
     }
 
@@ -123,6 +125,18 @@ impl SessionView {
         for session in ready {
             self.send_next(session, cx);
         }
+    }
+
+    pub(super) fn forget_queue(&mut self, session: SessionId) {
+        self.queue.pending.remove(&session);
+        self.queue.awaiting.remove(&session);
+        self.queue.held.remove(&session);
+    }
+
+    fn count_queued(&self, session: SessionId, cx: &mut Context<Self>) {
+        let count = self.queue.pending.get(&session).map_or(0, VecDeque::len);
+        self.cockpit
+            .update(cx, |cockpit, _| cockpit.note_queued(session, count));
     }
 
     pub(super) fn hold_queue(&mut self, session: SessionId) {
@@ -156,6 +170,7 @@ impl SessionView {
         } else if let Some(pending) = self.queue.pending.get_mut(&session) {
             pending.push_front(queued);
         }
+        self.count_queued(session, cx);
         sent
     }
 

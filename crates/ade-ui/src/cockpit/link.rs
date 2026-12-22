@@ -61,6 +61,7 @@ pub(super) struct AgentLinks {
     asks: HashMap<SessionId, ModeAsk>,
     started: HashMap<SessionId, Started>,
     stopped: HashMap<SessionId, Instant>,
+    queued: HashMap<SessionId, usize>,
     auto: Option<bool>,
 }
 
@@ -69,6 +70,7 @@ impl AgentLinks {
         self.asks.remove(&id);
         self.started.remove(&id);
         self.stopped.remove(&id);
+        self.queued.remove(&id);
     }
 }
 
@@ -179,6 +181,17 @@ impl Cockpit {
             self.links.stopped.insert(id, now);
         }
         true
+    }
+
+    pub fn note_queued(&mut self, id: SessionId, count: usize) {
+        match count {
+            0 => self.links.queued.remove(&id),
+            count => self.links.queued.insert(id, count),
+        };
+    }
+
+    pub fn queued_messages(&self) -> usize {
+        self.links.queued.values().sum()
     }
 
     pub fn switch_mode(&mut self, id: SessionId, mode: PermissionMode, cx: &mut Context<Self>) {

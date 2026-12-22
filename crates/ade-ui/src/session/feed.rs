@@ -81,6 +81,7 @@ impl SessionView {
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
                 self.working.remove(&session);
+                self.forget_queue(session);
             }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {
                 self.sync_list(cx);
