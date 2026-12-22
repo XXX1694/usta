@@ -66,7 +66,7 @@ impl SessionView {
             .update(cx, |composer, cx| composer.set_value("", window, cx));
         match pick {
             Pick::Goal => self.enter_goal_mode(window, cx),
-            Pick::Effort => self.effort_opened(true, window, cx),
+            Pick::Effort => self.open_effort(window, cx),
             Pick::Run(command) => {
                 self.run_command(command.text, cx);
             }

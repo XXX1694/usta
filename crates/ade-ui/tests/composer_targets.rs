@@ -7,7 +7,7 @@ use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 
-use support::agent::{permission, ready, settle, write};
+use support::agent::{permission, ready, settle, write, written};
 use support::{agent_screen, frame, open, open_session, use_fake_agent, wait_until};
 
 #[gpui_kit::test]
@@ -58,4 +58,40 @@ fn enter_is_not_typed_into_a_card_that_opened_after_the_paste(cx: &mut TestAppCo
     assert!(screen.contains("run the build"), "{screen}");
     assert!(!screen.contains("^M"), "{screen}");
     cx.update(|_, cx| assert_eq!(toasts::shown(cx).len(), 1));
+}
+
+#[gpui_kit::test]
+fn typing_goes_back_to_the_composer_after_the_effort_slider(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    open_session(&shell, cx, id);
+    for close in ["enter", "escape"] {
+        write(cx, "/effort", "enter");
+        cx.update(|window, _| assert!(window.try_find(ids::EFFORT_PANEL).is_some()));
+        cx.update(|window, cx| window.press(close, cx));
+        settle(cx);
+        cx.update(|window, cx| window.input("x", cx));
+        frame(cx);
+        assert_eq!(written(&shell, cx), "x", "after {close}");
+        cx.update(|window, cx| window.press("backspace", cx));
+        frame(cx);
+    }
+}
+
+#[gpui_kit::test]
+fn the_effort_command_does_not_take_the_keyboard_while_a_card_is_open(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    permission(&shell, id, cx);
+    write(cx, "/effort", "enter");
+    cx.update(|window, cx| {
+        assert!(window.try_find(ids::EFFORT_PANEL).is_none());
+        window.input("x", cx);
+    });
+    frame(cx);
+    assert_eq!(written(&shell, cx), "x");
 }
