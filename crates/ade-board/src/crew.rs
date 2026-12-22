@@ -69,8 +69,12 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
     let mut left = group.jobs.iter().filter(|job| !is_stopped(job));
     let first = left.next().map(|job| job.lane).unwrap_or_default();
     shared.lane(&going.id, first, |lane| lane.state = LaneIs::Preparing);
-    let mut seat = match shared.seats.take(&going.owner, &group.place) {
+    let mut seat = match shared.seats.take(&going.owner, &group.place, &all_stopped) {
         Ok(seat) => seat,
+        Err(_) if all_stopped() => {
+            each(LaneIs::Stopped);
+            return;
+        }
         Err(why) => {
             each(LaneIs::Failed {
                 step: None,

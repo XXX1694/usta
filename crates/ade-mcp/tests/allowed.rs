@@ -4,10 +4,12 @@ mod support;
 
 use std::fs;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use ade_bridge::Tools;
+use ade_core::SessionId;
 use ade_mcp::Asked;
 use serde_json::{Value, json};
 use support::harbor::{ONE, Pier, TWO, pier, run_in};
@@ -143,4 +145,50 @@ fn a_password_that_the_screen_repeats_stays_out_of_every_answer() {
 
     let console = pier.told("web_console", json!({}));
     assert_eq!(console, "the form got ••••");
+}
+
+#[test]
+fn a_session_neither_stops_nor_reads_the_run_of_another() {
+    let mut pier = pier();
+    put(&pier, &format!("{FILE}\n[[steps]]\nwait = 60\n"));
+    let run = run_in(&pier.told(RUN, call(&[TWO])));
+    let owner = std::mem::replace(&mut pier.session, SessionId::new());
+    let known = json!({ "run": run });
+    let refused = pier.refused("scenario_result", known.clone());
+    assert!(refused.contains("in this session"), "{refused}");
+    pier.refused("scenario_stop", known.clone());
+
+    pier.session = owner;
+    assert!(
+        pier.told("scenario_result", known.clone())
+            .contains(" is running, ")
+    );
+    pier.told("scenario_stop", known);
+    assert!(pier.until_over(&run).contains("was stopped"));
+}
+
+#[test]
+fn a_run_stops_while_its_phone_still_boots_and_the_phone_is_given_back() {
+    let pier = pier();
+    put(&pier, FILE);
+    let (booted, boots) = channel();
+    *pier.weather.starting.lock().unwrap() = Some(boots);
+    let run = run_in(&pier.told(RUN, call(&[TWO])));
+    let begun = Instant::now();
+    let soon = Duration::from_secs(5);
+    while pier.weather.starting.lock().unwrap().is_some() {
+        assert!(begun.elapsed() < soon, "no lane asked for its phone");
+        thread::sleep(Duration::from_millis(2));
+    }
+
+    pier.told("scenario_stop", json!({ "run": run }));
+    let text = pier.until_over(&run);
+    assert!(text.contains("was stopped"), "{text}");
+    assert!(begun.elapsed() < soon, "the run waited for the boot");
+
+    booted.send(()).unwrap();
+    while !pier.notes(TWO).contains(&"stop".to_owned()) {
+        assert!(begun.elapsed() < soon * 2, "the phone stays on");
+        thread::sleep(Duration::from_millis(2));
+    }
 }

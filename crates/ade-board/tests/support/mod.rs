@@ -237,7 +237,7 @@ impl Seats for Phones {
         })
     }
 
-    fn take(&self, _: &str, place: &Place) -> Result<Box<dyn Seat>, String> {
+    fn take(&self, _: &str, place: &Place, _: &dyn Fn() -> bool) -> Result<Box<dyn Seat>, String> {
         let kind = place.device.split('#').next().unwrap();
         let traits = self.traits[kind].clone();
         if traits.will_not_start {

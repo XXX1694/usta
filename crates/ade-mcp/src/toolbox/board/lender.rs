@@ -1,20 +1,26 @@
 use std::sync::atomic::AtomicUsize;
+use std::sync::mpsc::{RecvTimeoutError, SendError, sync_channel};
 use std::sync::{Arc, Weak};
+use std::thread;
+use std::time::Duration;
 
 use ade_board::{Place, Platform, Seat, Seats};
 use ade_core::SessionId;
+use ade_devices::Device;
 
 use super::ledger::Ledger;
 use super::seat::LaneSeat;
 use crate::toolbox::Shared;
 use crate::toolbox::bench::Bench;
-use crate::toolbox::machine::{Listed, WEB};
+use crate::toolbox::machine::{Listed, Machine, WEB};
 use crate::toolbox::screen::Screen;
 
 const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
                     with scenario_stop.";
 const PAGE: &str = "Web page";
 const CLOSED: &str = "Usta is closing";
+const STOPPED: &str = "the run was stopped";
+const GLANCE: Duration = Duration::from_millis(20);
 const MOST_LANES: usize = 64;
 const BUSY: &str = "another session of Usta uses it";
 
@@ -74,6 +80,30 @@ impl Lender {
     }
 }
 
+fn started_unless(
+    machine: Arc<dyn Machine>,
+    id: &str,
+    is_stopped: &dyn Fn() -> bool,
+) -> Result<Box<dyn Device>, String> {
+    let (tell, told) = sync_channel(0);
+    let id = id.to_owned();
+    thread::spawn(move || {
+        if let Err(SendError(Ok(mut late))) = tell.send(machine.start(&id))
+            && let Err(error) = late.stop()
+        {
+            tracing::warn!(%error, "a device of a stopped run was not given back");
+        }
+    });
+    loop {
+        match told.recv_timeout(GLANCE) {
+            Ok(started) => return started.map_err(|error| error.to_string()),
+            Err(RecvTimeoutError::Disconnected) => return Err(CLOSED.to_owned()),
+            Err(RecvTimeoutError::Timeout) if is_stopped() => return Err(STOPPED.to_owned()),
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+    }
+}
+
 pub(super) fn platform_of(id: &str) -> Result<Platform, String> {
     Platform::of_device(id).ok_or_else(|| format!("There is no device {id}. See list_devices."))
 }
@@ -115,7 +145,12 @@ impl Seats for Lender {
         })
     }
 
-    fn take(&self, owner: &str, place: &Place) -> Result<Box<dyn Seat>, String> {
+    fn take(
+        &self,
+        owner: &str,
+        place: &Place,
+        is_stopped: &dyn Fn() -> bool,
+    ) -> Result<Box<dyn Seat>, String> {
         let id = place.device.split('#').next().unwrap_or(&place.device);
         let Neighbours { own, others } = self.benches(owner)?;
         let is_page = place.platform == Platform::Web;
@@ -125,11 +160,8 @@ impl Seats for Lender {
                 return self.borrowed(screen, Arc::clone(bench));
             }
         }
-        let device = self
-            .shared()?
-            .machine
-            .start(id)
-            .map_err(|error| error.to_string())?;
+        let machine = Arc::clone(&self.shared()?.machine);
+        let device = started_unless(machine, id, is_stopped)?;
         if !is_page {
             let same = |bench: &Arc<Bench>| {
                 bench

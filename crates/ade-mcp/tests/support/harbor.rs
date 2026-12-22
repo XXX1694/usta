@@ -20,6 +20,7 @@ pub type Log = Arc<Mutex<Vec<String>>>;
 #[derive(Default)]
 pub struct Weather {
     pub echoes: AtomicBool,
+    pub starting: Mutex<Option<Receiver<()>>>,
     pub stopping: Mutex<Option<Receiver<()>>>,
 }
 
@@ -146,6 +147,10 @@ impl Machine for Harbor {
     }
 
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+        let slowly = self.weather.starting.lock().unwrap().take();
+        if let Some(slowly) = slowly {
+            let _ = slowly.recv();
+        }
         Ok(Box::new(Named {
             name: device.to_owned(),
             phone: DemoPhone::default(),
