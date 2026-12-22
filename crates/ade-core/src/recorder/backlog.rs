@@ -1,0 +1,150 @@
+use std::collections::VecDeque;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::time::Instant;
+
+use crate::bus::BusEvent;
+use crate::error::StoreError;
+use crate::store::Store;
+
+const MAX_BATCH: usize = 256;
+const MAX_BACKLOG: usize = 16_384;
+const MAX_REFUSALS: u32 = 5;
+const FIRST_PAUSE: Duration = Duration::from_millis(100);
+const LONGEST_PAUSE: Duration = Duration::from_secs(5);
+
+#[derive(Default)]
+pub(super) struct Backlog {
+    events: VecDeque<BusEvent>,
+    one_by_one: usize,
+    refusals: u32,
+    outage: Option<Outage>,
+    overflowed: u64,
+}
+
+#[derive(Clone, Copy)]
+struct Outage {
+    retry_at: Instant,
+    pause: Duration,
+}
+
+impl Backlog {
+    pub(super) fn push(&mut self, event: BusEvent) {
+        if self.events.len() >= MAX_BACKLOG {
+            if self.overflowed == 0 {
+                tracing::error!("too many events are waiting to be stored: dropping the oldest");
+            }
+            self.overflowed += 1;
+            self.forget_front();
+        }
+        self.events.push_back(event);
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.events.len()
+    }
+
+    pub(super) fn retry_at(&self) -> Option<Instant> {
+        self.outage.map(|outage| outage.retry_at)
+    }
+
+    pub(super) fn has_a_full_batch(&self) -> bool {
+        self.outage.is_none() && self.events.len() >= MAX_BATCH
+    }
+
+    pub(super) async fn write(&mut self, store: &Arc<Store>) {
+        while !self.events.is_empty() {
+            let count = if self.one_by_one > 0 {
+                1
+            } else {
+                self.events.len().min(MAX_BATCH)
+            };
+            let batch: Vec<BusEvent> = self.events.iter().take(count).cloned().collect();
+            let store = Arc::clone(store);
+            let outcome = tokio::task::spawn_blocking(move || store.record(&batch)).await;
+            match outcome {
+                Ok(Ok(())) => self.stored(count),
+                Ok(Err(error)) if error.is_about_the_data() && count > 1 => {
+                    self.one_by_one = count;
+                }
+                Ok(Err(error)) => {
+                    if !self.refused(&error) {
+                        return;
+                    }
+                }
+                Err(error) => {
+                    tracing::error!(%error, "recorder write task failed");
+                    self.pause();
+                    return;
+                }
+            }
+        }
+    }
+
+    fn stored(&mut self, count: usize) {
+        self.events.drain(..count);
+        self.one_by_one = self.one_by_one.saturating_sub(count);
+        self.refusals = 0;
+        if self.outage.take().is_some() {
+            tracing::info!("events are being stored again");
+        }
+    }
+
+    fn refused(&mut self, error: &StoreError) -> bool {
+        if error.is_about_the_data() {
+            self.refusals += 1;
+            if self.refusals >= MAX_REFUSALS {
+                tracing::error!(%error, "dropping an event the store keeps refusing");
+                self.forget_front();
+                return true;
+            }
+        }
+        if self.outage.is_none() {
+            tracing::error!(%error, "events are not being stored, retrying");
+        }
+        self.pause();
+        false
+    }
+
+    fn pause(&mut self) {
+        let pause = self
+            .outage
+            .map_or(FIRST_PAUSE, |outage| (outage.pause * 2).min(LONGEST_PAUSE));
+        self.outage = Some(Outage {
+            retry_at: Instant::now() + pause,
+            pause,
+        });
+    }
+
+    fn forget_front(&mut self) {
+        self.events.pop_front();
+        self.one_by_one = self.one_by_one.saturating_sub(1);
+        self.refusals = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ids::ProjectId;
+
+    #[test]
+    fn a_backlog_that_cannot_be_written_stays_bounded_and_keeps_the_newest() {
+        let mut backlog = Backlog::default();
+        let ids: Vec<ProjectId> = (0..MAX_BACKLOG + 3).map(|_| ProjectId::new()).collect();
+        for id in &ids {
+            backlog.push(BusEvent::ProjectRemoved(*id));
+        }
+
+        assert_eq!(backlog.len(), MAX_BACKLOG);
+        assert!(matches!(
+            backlog.events.front(),
+            Some(BusEvent::ProjectRemoved(id)) if *id == ids[3]
+        ));
+    }
+}

@@ -137,3 +137,64 @@ async fn a_flush_returns_once_everything_published_before_it_is_stored() {
         .unwrap()
         .unwrap();
 }
+
+fn refuse(path: &std::path::Path, condition: &str) -> rusqlite::Connection {
+    let other = rusqlite::Connection::open(path).unwrap();
+    other
+        .execute_batch(&format!(
+            "CREATE TRIGGER refuse BEFORE INSERT ON trace_events WHEN {condition}
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;"
+        ))
+        .unwrap();
+    other
+}
+
+fn summaries(store: &Store, session: SessionId) -> Vec<String> {
+    store
+        .trace_events(session)
+        .unwrap()
+        .into_iter()
+        .map(|event| event.summary.clone())
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn events_that_could_not_be_written_are_kept_and_written_later_in_order() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("usta.db");
+    let store = Arc::new(Store::open(&path).unwrap());
+    let other = refuse(&path, "1");
+    let bus = EventBus::new(1024);
+    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let session = SessionId::new();
+
+    bus.publish_trace(trace(session, "first".to_owned()));
+    assert!(!recorder.flush().await);
+    other.execute_batch("DROP TRIGGER refuse;").unwrap();
+    bus.publish_trace(trace(session, "second".to_owned()));
+    assert!(recorder.flush().await);
+
+    assert_eq!(summaries(&store, session), ["first", "second"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_event_the_store_refuses_does_not_hold_back_or_take_down_the_others() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("usta.db");
+    let store = Arc::new(Store::open(&path).unwrap());
+    let _other = refuse(&path, "NEW.summary = 'poison'");
+    let bus = EventBus::new(1024);
+    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let session = SessionId::new();
+
+    for summary in ["before", "poison", "after"] {
+        bus.publish_trace(trace(session, summary.to_owned()));
+    }
+    drop(bus);
+    tokio::time::timeout(Duration::from_secs(20), recorder.finished())
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(summaries(&store, session), ["before", "after"]);
+}

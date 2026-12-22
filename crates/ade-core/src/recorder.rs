@@ -1,15 +1,19 @@
+mod backlog;
+
 use std::future::Future;
 use std::sync::Arc;
 
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 
-use crate::bus::{BusEvent, BusRecv, BusSubscription};
+use crate::bus::{BusRecv, BusSubscription};
 use crate::store::Store;
+use backlog::Backlog;
 
-const MAX_BATCH: usize = 256;
+const ATTEMPTS_AT_CLOSE: u32 = 6;
 
-type Flushed = oneshot::Sender<()>;
+type Flushed = oneshot::Sender<bool>;
 
 pub struct Recorder {
     task: JoinHandle<()>,
@@ -20,7 +24,7 @@ impl Recorder {
     pub fn flush(&self) -> impl Future<Output = bool> + Send + use<> {
         let (done, flushed) = oneshot::channel();
         let asked = self.asks.send(done).is_ok();
-        async move { asked && flushed.await.is_ok() }
+        async move { asked && flushed.await.unwrap_or(false) }
     }
 
     pub fn finished(self) -> JoinHandle<()> {
@@ -31,68 +35,70 @@ impl Recorder {
 pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> Recorder {
     let (asks, mut asked) = mpsc::unbounded_channel::<Flushed>();
     let task = tokio::spawn(async move {
+        let mut backlog = Backlog::default();
         let mut listening = true;
-        loop {
-            let mut batch = Vec::new();
-            let mut closed = false;
+        let mut closed = false;
+        while !closed {
             let mut waiting = Vec::new();
+            let retry_at = backlog.retry_at();
             tokio::select! {
                 biased;
-                heard = subscription.recv() => closed = take(heard, &mut batch),
+                heard = subscription.recv() => closed = take(heard, &mut backlog),
                 ask = asked.recv(), if listening => match ask {
                     Some(ask) => waiting.push(ask),
                     None => listening = false,
                 },
+                () = tokio::time::sleep_until(retry_at.unwrap_or_else(Instant::now)),
+                    if retry_at.is_some() => {}
             }
-            loop {
-                while !closed {
-                    match subscription.try_recv() {
-                        Some(heard) => closed = take(heard, &mut batch),
-                        None => break,
-                    }
-                    if batch.len() >= MAX_BATCH {
-                        persist(&store, std::mem::take(&mut batch)).await;
-                    }
+            while let Ok(ask) = asked.try_recv() {
+                waiting.push(ask);
+            }
+            while !closed {
+                match subscription.try_recv() {
+                    Some(heard) => closed = take(heard, &mut backlog),
+                    None => break,
                 }
-                if !batch.is_empty() {
-                    persist(&store, std::mem::take(&mut batch)).await;
+                if backlog.has_a_full_batch() {
+                    backlog.write(&store).await;
                 }
-                let known = waiting.len();
-                while let Ok(ask) = asked.try_recv() {
-                    waiting.push(ask);
-                }
-                if closed || waiting.len() == known {
-                    break;
-                }
+            }
+            let due = backlog.retry_at().is_none_or(|at| Instant::now() >= at);
+            if due || closed || !waiting.is_empty() {
+                backlog.write(&store).await;
             }
             for ask in waiting {
-                let _ = ask.send(());
-            }
-            if closed {
-                break;
+                let _ = ask.send(backlog.is_empty());
             }
         }
+        finish(&store, backlog).await;
     });
     Recorder { task, asks }
 }
 
-fn take(heard: BusRecv, batch: &mut Vec<BusEvent>) -> bool {
+async fn finish(store: &Arc<Store>, mut backlog: Backlog) {
+    for _ in 0..ATTEMPTS_AT_CLOSE {
+        let Some(retry_at) = backlog.retry_at() else {
+            break;
+        };
+        if backlog.is_empty() {
+            break;
+        }
+        tokio::time::sleep_until(retry_at).await;
+        backlog.write(store).await;
+    }
+    if !backlog.is_empty() {
+        tracing::error!(lost = backlog.len(), "events could not be stored");
+    }
+}
+
+fn take(heard: BusRecv, backlog: &mut Backlog) -> bool {
     match heard {
-        BusRecv::Event(event) => batch.push(event),
+        BusRecv::Event(event) => backlog.push(event),
         BusRecv::Lagged(skipped) => {
             tracing::warn!(skipped, "recorder lagged behind the event bus");
         }
         BusRecv::Closed => return true,
     }
     false
-}
-
-async fn persist(store: &Arc<Store>, batch: Vec<BusEvent>) {
-    let store = Arc::clone(store);
-    let outcome = tokio::task::spawn_blocking(move || store.record(&batch)).await;
-    match outcome {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => tracing::warn!(%error, "failed to persist bus events"),
-        Err(error) => tracing::warn!(%error, "recorder write task failed"),
-    }
 }
