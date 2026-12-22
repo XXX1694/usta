@@ -5,14 +5,12 @@ use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, Sizable, Size, StyledExt, h_flex, v_flex,
 };
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnimationExt, AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg,
-};
+use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg};
 
 use crate::embers::{self, embers};
 use crate::fill;
 use crate::marks::SHELL_ICON;
-use crate::motion::ticker;
+use crate::pulse::in_time;
 use crate::status::{Tone, gate_word, status_label};
 use crate::tokens::{Type, motion, size, space, width};
 
@@ -92,8 +90,9 @@ fn drawn_mark(
             .child(embers(size::ICON, accent, None, seed))
             .into_any_element();
     }
-    mark.with_animation(id, ticker(motion::EMBERS), move |mark, at| {
-        mark.child(embers(size::ICON, accent, Some(at), seed))
+    in_time(motion::EMBERS, move |at| {
+        let mark = mark.child(embers(size::ICON, accent, Some(at), seed));
+        mark.into_any_element()
     })
     .into_any_element()
 }

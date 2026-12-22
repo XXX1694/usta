@@ -8,13 +8,14 @@ use std::time::Instant;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnimationExt, AnyElement, App, Bounds, DispatchPhase, Entity, Font, FontFeatures, Hsla,
-    MouseMoveEvent, Pixels, Point, SharedString, TestSupportExt, TextAlign, TextRun, Window,
-    canvas, div, font, point, px, transparent_black,
+    AnyElement, App, Bounds, DispatchPhase, Entity, Font, FontFeatures, Hsla, MouseMoveEvent,
+    Pixels, Point, SharedString, TestSupportExt, TextAlign, TextRun, Window, canvas, div, font,
+    point, px, transparent_black,
 };
 
 use crate::ids;
-use crate::motion::{now, ticker};
+use crate::motion::now;
+use crate::pulse;
 use crate::tokens::{field, mix};
 pub use rows::{Glyph, Side, row, scrambled};
 pub use zones::{Columns, Zone, beside_nothing, beside_page, beside_text};
@@ -138,12 +139,9 @@ pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) ->
         )
         .test_support();
     if ticking {
-        layer
-            .with_animation(ids::FIELD_TICK, ticker(field::PERIOD), |layer, _| layer)
-            .into_any_element()
-    } else {
-        layer.into_any_element()
+        pulse::go_along(window, cx);
     }
+    layer.into_any_element()
 }
 
 fn listen(bounds: Bounds<Pixels>, zones: Vec<Zone>, trail: Entity<Trail>, window: &mut Window) {

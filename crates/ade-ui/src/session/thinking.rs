@@ -3,13 +3,14 @@ use std::time::{Duration, Instant};
 use ade_core::{AgentStatus, SessionId, TaskSession};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnimationExt, AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
 use super::sheet::Sheet;
 use crate::craft::{clock, shimmer, verb};
 use crate::ids;
-use crate::motion::{now, ticker};
+use crate::motion::now;
+use crate::pulse::in_time;
 use crate::tokens::{Type, mix, motion, size, space};
 use crate::widgets::agent_mark;
 
@@ -65,11 +66,10 @@ pub(super) fn thinking_bar(
     let said = if calm {
         said.child(word).into_any_element()
     } else {
-        said.with_animation(
-            ids::verb(session.id),
-            ticker(motion::SHIMMER),
-            move |said, at| said.child(shimmer(word.clone(), base, bright, at)),
-        )
+        in_time(motion::SHIMMER, move |at| {
+            let said = said.child(shimmer(word, base, bright, at));
+            said.into_any_element()
+        })
         .into_any_element()
     };
     let clock = SharedString::from(clock(elapsed));

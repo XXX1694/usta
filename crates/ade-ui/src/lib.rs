@@ -43,6 +43,7 @@ mod panel;
 pub mod prefs;
 pub mod project;
 pub mod projects;
+mod pulse;
 pub mod quit;
 mod role;
 mod segmented;
