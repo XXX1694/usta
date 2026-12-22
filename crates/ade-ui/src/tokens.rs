@@ -295,7 +295,8 @@ pub mod board {
     pub const STEPS_SHARE: f32 = 0.2;
     pub const PHONE: f32 = 0.47;
     pub const PAGE: f32 = 1.5;
-    pub const PICTURE: Pixels = px(360.);
+    pub const PICTURE: Range<Pixels> = px(240.)..px(360.);
+    pub const PICTURE_SHARE: f32 = 0.42;
     pub const SAYS: Pixels = px(36.);
     pub const NUMBER: Pixels = px(18.);
     pub const EARLIER: usize = 6;

@@ -4,10 +4,13 @@ use std::sync::Arc;
 use ade_board::{LaneIs, RunIs, RunState};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, KeyDownEvent, Pixels, ScrollHandle, Subscription, Window, point};
+use gpui_kit::{
+    App, Context, Entity, KeyDownEvent, Pixels, Role, ScrollHandle, Subscription, TestSupportExt,
+    Window, div, point,
+};
 
 use super::desk::{Desk, Place};
-use super::film::{Evidence, Film};
+use super::film::{Evidence, Film, Played};
 use super::form::StartForm;
 use super::measure::Grid;
 use super::{evidence, lanes, opening, past, table};
@@ -89,6 +92,15 @@ impl BoardPage {
         self.films.values()
     }
 
+    pub(super) fn size_like(&self, run: &RunState, platform: &str, cx: &App) -> Option<(u32, u32)> {
+        let lanes = run.lanes.iter().zip(&self.lanes);
+        let mut alike = lanes.filter(|(lane, _)| lane.platform == platform);
+        alike.find_map(|(_, view)| {
+            let shown = view.screen.as_ref().and_then(|it| it.read(cx).shown());
+            shown.or(view.last.as_ref()).map(|shown| shown.size())
+        })
+    }
+
     pub fn choose(&mut self, step: usize, cx: &mut Context<Self>) {
         self.chosen = (self.chosen != Some(step)).then_some(step);
         self.walk.stand(step);
@@ -141,8 +153,8 @@ impl BoardPage {
                 let (platform, live, news) = (view.platform(), view.live().clone(), view.news());
                 let id = view.id().to_owned();
                 known.screen = Some(cx.new(|cx| {
-                    let screen = Screen::new(key, platform, live, &Glass::best(), window, cx);
-                    let mut screen = screen.without_its_line();
+                    let mut screen = Screen::new(key, platform, live, &Glass::best(), window, cx);
+                    screen.stand_alone(cx);
                     screen.stand_at(at, true, cx);
                     screen.hear_agents(&id, news, cx);
                     screen
@@ -175,7 +187,14 @@ impl BoardPage {
                 still: lane.still.clone(),
                 film: lane.film.clone(),
             };
-            let film = cx.new(|cx| Film::of(evidence, board::PICTURE, cx));
+            let film = cx.new(|cx| Film::of(evidence, cx));
+            cx.subscribe(&film, move |this, _, _: &Played, cx| {
+                let others = this.films.iter().filter(|(lane, _)| **lane != at);
+                for (_, film) in others {
+                    film.update(cx, |film, cx| film.put_away(cx));
+                }
+            })
+            .detach();
             self.films.insert(at, film);
         }
     }
@@ -213,7 +232,14 @@ impl Render for BoardPage {
             Place::Run(id) => desk.run(id),
         };
         let Some(run) = run else {
-            return quiet(GONE, cx).into_any_element();
+            return div()
+                .size_full()
+                .id(ids::BOARD_GONE)
+                .role(Role::Label)
+                .aria_label(GONE)
+                .child(quiet(GONE, cx))
+                .test_support()
+                .into_any_element();
         };
         let center = center_width(&self.cockpit, cx);
         let has_a_phone = run.lanes.iter().any(|lane| lane.platform != PAGE);
@@ -227,7 +253,7 @@ impl Render for BoardPage {
             .px(grid.edge)
             .pt(leaf::TOP)
             .pb(space::S12)
-            .child(opening::opening(self, &run, cx))
+            .child(opening::opening(self, &run, center >= leaf::ANNOTATED, cx))
             .when(!going, |column| {
                 column.children(evidence::evidence(self, &run, grid, cx))
             })

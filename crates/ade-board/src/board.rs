@@ -351,32 +351,9 @@ impl Shared {
 
     pub(crate) fn compare(&self, going: &Going, step: usize) {
         let done = locked(&going.done);
+        let own_targets = !going.scenario.steps[step].own.is_empty();
         self.change(&going.id, |run| {
-            let waits_for = run
-                .lanes
-                .iter()
-                .zip(done.iter())
-                .any(|(lane, done)| !lane.state.is_over() && done[step].is_none());
-            if waits_for {
-                return;
-            }
-            let lanes: Vec<differences::Lane> = run
-                .lanes
-                .iter()
-                .zip(done.iter())
-                .enumerate()
-                .map(|(at, (lane, done))| differences::Lane {
-                    at,
-                    name: &lane.name,
-                    platform: &lane.platform,
-                    done: done[step].as_ref(),
-                })
-                .collect();
-            let found = differences::between(step, &lanes);
-            run.differences.retain(|known| known.step != step);
-            run.differences.extend(found);
-            run.differences
-                .sort_by_key(|known| (known.step, known.lane));
+            differences::compare(run, &done, step, own_targets);
         });
     }
 

@@ -88,18 +88,24 @@ pub(super) fn sign(sign: Sign, id: gpui_kit::ElementId, cx: &App) -> AnyElement 
         ),
         Sign::Passed => icon(IconName::Check, theme.success),
         Sign::Failed => icon(IconName::X, theme.danger),
-        Sign::Stopped => icon(IconName::Square, theme.muted_foreground),
+        Sign::Stopped => icon(IconName::CircleStop, theme.muted_foreground),
         Sign::Yours => icon(IconName::Hand, theme.foreground),
     }
 }
 
-fn picture(lane: &LaneState, view: Option<&LaneView>, tall: Pixels, cx: &App) -> Div {
+fn picture(
+    lane: &LaneState,
+    view: Option<&LaneView>,
+    size: Option<(u32, u32)>,
+    tall: Pixels,
+    cx: &App,
+) -> Div {
     let room = div().w_full().h(tall).flex_none();
     match view.and_then(|view| view.screen.clone()) {
         Some(screen) => room.child(screen),
         None => {
             let last = view.and_then(|view| view.last.clone()).map(Print::Shown);
-            room.child(flat(&lane.platform, None, last, cx))
+            room.child(flat(&lane.platform, size, last, cx))
         }
     }
 }
@@ -109,7 +115,7 @@ fn tool(lane: usize, name: &str, icon: IconName, cx: &App) -> Button {
         .ghost()
         .xsmall()
         .icon(inline_icon(icon))
-        .text_color(cx.theme().muted_foreground)
+        .text_color(fill::idle(cx))
 }
 
 fn hold(at: usize, screen: &Entity<Screen>, cx: &App) -> Button {
@@ -153,7 +159,7 @@ fn head(
     let full: SharedString = lane.name.clone().into();
     let stop = (going && !lane.state.is_over()).then(|| {
         let id = run.id.clone();
-        tool(at, "stop", IconName::Square, cx)
+        tool(at, "stop", IconName::CircleStop, cx)
             .accessibility_label(STOP)
             .tooltip(STOP)
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -208,6 +214,7 @@ fn head(
                 .flex_1()
                 .min_w_0()
                 .line_clamp(2)
+                .text_ellipsis()
                 .child(SharedString::from(says)),
         );
     v_flex()
@@ -218,7 +225,8 @@ fn head(
         .child(name)
         .children(variant)
         .when(going, |head| {
-            head.child(picture(lane, view, grid.screen, cx).mt(space::S1))
+            let alike = page.size_like(run, &lane.platform, cx);
+            head.child(picture(lane, view, alike, grid.screen, cx).mt(space::S1))
         })
         .child(said.pt(space::S2))
         .test_support()

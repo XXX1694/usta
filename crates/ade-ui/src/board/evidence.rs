@@ -1,4 +1,4 @@
-use ade_board::{DifferenceIs, LaneIs, RunState};
+use ade_board::{DifferenceIs, LaneIs, LaneState, RunState};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
@@ -46,6 +46,13 @@ fn failures(
         }
     };
     let together = failed.iter().all(|(_, _, step, _)| *step == first);
+    let name = |lane: &LaneState| {
+        div()
+            .type_meta()
+            .text_color(danger)
+            .child(SharedString::from(lane.name.clone()))
+    };
+    let alone = failed.len() == 1;
     let columns: Vec<AnyElement> = failed
         .iter()
         .map(|(at, lane, step, why)| {
@@ -54,21 +61,18 @@ fn failures(
                 .w(board::LANE.end)
                 .gap(space::S1)
                 .children(page.films.get(at).cloned())
-                .child(
-                    div()
-                        .type_meta()
-                        .text_color(danger)
-                        .child(SharedString::from(lane.name.clone())),
-                )
+                .when(!alone, |column| column.child(name(lane)))
                 .when(!together, |column| {
                     column.child(div().type_note().child(SharedString::from(place(*step))))
                 })
-                .child(
-                    div()
-                        .type_note()
-                        .text_color(quiet)
-                        .child(SharedString::from((*why).clone())),
-                )
+                .when(!run.conclusion.contains(why.as_str()), |column| {
+                    column.child(
+                        div()
+                            .type_note()
+                            .text_color(quiet)
+                            .child(SharedString::from((*why).clone())),
+                    )
+                })
                 .into_any_element()
         })
         .collect();
@@ -79,6 +83,9 @@ fn failures(
                 .font_medium()
                 .child(SharedString::from(place(first))),
         )
+    });
+    let words = words.when(alone, |words| {
+        words.children(failed.iter().map(|it| name(it.1)))
     });
     Some(
         h_flex()

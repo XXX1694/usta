@@ -142,6 +142,10 @@ impl Shown {
         self.number
     }
 
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
     pub fn taken(&self) -> Instant {
         self.taken
     }

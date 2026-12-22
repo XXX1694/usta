@@ -329,6 +329,8 @@ fn a_platform_may_look_for_another_name_and_other_acts_reach_the_device() {
     let run = desk.finished(&id);
     assert_eq!(run.is, RunIs::Passed, "{run:#?}");
     assert_eq!(run.lanes[0].steps[8].is, StepIs::NotChecked);
+    let by_design = |it: &ade_board::Difference| it.step == 1 && it.is == DifferenceIs::Text;
+    assert!(!run.differences.iter().any(by_design), "{run:#?}");
     assert!(
         run.conclusion.contains("1 check was not compared"),
         "{}",
@@ -376,6 +378,10 @@ fn what_differs_between_lanes_that_passed_is_said_too() {
         said.contains(&"Web page does not show \"Help\", the others do."),
         "{said:?}"
     );
+    let mut once = said.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(once.len(), said.len(), "the same words are said once");
     assert!(
         run.conclusion.contains("differences, the first at step"),
         "{}",

@@ -6,8 +6,7 @@ use ade_core::BusEvent;
 use ade_ui::board::Place;
 use ade_ui::cockpit::CenterView;
 use ade_ui::{Shell, ids};
-use gpui_kit::base::test_support::snapshots;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::base::test_support::{registered_paths, snapshots};
 use gpui_kit::{Entity, Role, TestAppContext, VisualTestContext, px, size};
 use std::sync::Arc;
 use support::agent::written;
@@ -27,6 +26,16 @@ fn nameless(cx: &mut VisualTestContext) -> Vec<String> {
             .filter_map(|found| found.path().last().map(|id| format!("{id:?}")))
             .collect()
     })
+}
+
+fn walk_to(cx: &mut VisualTestContext, id: gpui_kit::ElementId) {
+    for _ in 0..60 {
+        if has_focus(cx, id.clone()) {
+            return;
+        }
+        press(cx, "tab");
+    }
+    panic!("the keyboard does not reach {id:?}");
 }
 
 #[gpui_kit::test]
@@ -62,7 +71,10 @@ fn every_mark_has_words_and_the_row_where_lanes_part_says_why(cx: &mut TestAppCo
     assert_eq!(cell(cx, 3, 1), "Pixel 9 Pro, dark: not reached");
     assert_eq!(cell(cx, 3, 3), "iPhone 17 Pro, dark: still ahead");
     let loud = label(cx, ids::board_step(2)).unwrap();
-    assert_eq!(loud, format!("Step 3, Check: One can pay. {WHY}"));
+    assert_eq!(
+        loud,
+        format!("Step 3, Check: One can pay. The{}", &WHY[3..])
+    );
     let quiet = label(cx, ids::board_step(0)).unwrap();
     assert_eq!(quiet, "Step 1, Tap the button \"Add a ticket\"");
 }
@@ -77,13 +89,7 @@ fn the_steps_are_walked_and_opened_with_the_keyboard(cx: &mut TestAppContext) {
     assert!(sees(cx, ids::board_step_detail(0)));
     click(cx, ids::board_step(0));
     assert!(!sees(cx, ids::board_step_detail(0)), "a second click folds");
-    for _ in 0..40 {
-        if has_focus(cx, ids::board_step(0)) {
-            break;
-        }
-        press(cx, "tab");
-    }
-    assert!(has_focus(cx, ids::board_step(0)));
+    walk_to(cx, ids::board_step(0));
     press(cx, "down");
     press(cx, "down");
     assert!(has_focus(cx, ids::board_step(2)));
@@ -109,7 +115,7 @@ fn more_lanes_than_fit_go_sideways_and_the_steps_stay(cx: &mut TestAppContext) {
     let (before, stays) = (left(cx, last.clone()), left(cx, row.clone()));
     let head = left(cx, ids::board_lane(7));
     assert_eq!(before, head, "a mark stands under its lane");
-    click(cx, row.clone());
+    walk_to(cx, row.clone());
     for _ in 0..12 {
         press(cx, "right");
     }
@@ -151,6 +157,8 @@ fn a_run_that_is_over_begins_with_the_conclusion(cx: &mut TestAppContext) {
     ];
     assert!(order.is_sorted(), "{order:?}");
     assert_eq!(nameless(cx), Vec::<String>::new());
+    cx.simulate_resize(size(px(1440.), px(1800.)));
+    frame(cx);
     click(cx, ids::board_earlier("20261221-0900-sign-in-000000"));
     assert!(says(cx, "Sign in, 3 of 4 lanes passed"));
 }
@@ -244,9 +252,13 @@ fn a_board_that_changes_is_never_stale(cx: &mut TestAppContext) {
         desk.receive(Arc::new(state), cx);
     });
     cx.run_until_parked();
+    let kept = cx.update(|window, _| registered_paths(window));
     assert!(says(cx, "2 of 4 lanes passed"), "without a full redraw");
+    frame(cx);
+    let drawn = cx.update(|window, _| registered_paths(window));
+    assert_eq!(kept, drawn, "a full redraw shows the same");
     let lane = label(cx, ids::board_lane(3)).unwrap();
-    assert!(lane.ends_with("For a place: 3 devices run") || lane.contains("place"));
+    assert!(lane.ends_with("Waits for a place: 3 devices run"), "{lane}");
 }
 
 #[gpui_kit::test]

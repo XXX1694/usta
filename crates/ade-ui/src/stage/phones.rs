@@ -90,6 +90,10 @@ pub fn toolbox_for(scene: Scene) -> Toolbox {
     Toolbox::on(EventBus::new(UNHEARD), &home, Arc::new(company))
 }
 
+pub(super) fn end() {
+    beats().end();
+}
+
 pub(super) fn waited_for() -> usize {
     beats().waiting()
 }

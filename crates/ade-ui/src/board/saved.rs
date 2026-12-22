@@ -13,7 +13,7 @@ use super::past::{self, EARLIER};
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::page::{self, Leaf};
-use crate::tokens::{Type, board, leaf as paper, press};
+use crate::tokens::{Type, board, leaf as paper, press, size};
 use crate::words::Words as _;
 
 const RUN: &str = "Run";
@@ -101,9 +101,10 @@ pub(crate) fn saved(
         };
         return frame
             .child(
-                no_scenarios(cockpit, &home, cx)
-                    .h_auto()
-                    .pt(paper::SECTION * 2.),
+                div()
+                    .w_full()
+                    .h(paper::HEIGHT * 4.)
+                    .child(no_scenarios(cockpit, &home, cx)),
             )
             .test_support()
             .into_any_element();
@@ -117,7 +118,7 @@ pub(crate) fn saved(
         .earlier()
         .iter()
         .take(board::EARLIER)
-        .map(|past| past::row(cockpit, past, today, cx))
+        .map(|past| past::row(cockpit, past, today, cx).min_h(size::ROW_TWO))
         .collect();
     frame
         .child(

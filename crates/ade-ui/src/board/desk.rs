@@ -21,6 +21,21 @@ pub enum Place {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Moved;
 
+#[derive(Clone, Debug)]
+pub struct Past {
+    pub id: String,
+    pub run: Result<Arc<RunState>, String>,
+}
+
+impl From<Archived> for Past {
+    fn from(kept: Archived) -> Self {
+        Self {
+            id: kept.id,
+            run: kept.run.map(Arc::new),
+        }
+    }
+}
+
 type Saved = Result<Vec<Kept>, String>;
 
 #[derive(Default)]
@@ -29,7 +44,7 @@ pub struct Desk {
     state: Arc<BoardState>,
     place: Place,
     wish: Wish,
-    earlier: Vec<Arc<Archived>>,
+    earlier: Vec<Past>,
     devices: Option<Vec<Listed>>,
     shelves: HashMap<PathBuf, Saved>,
     stand_ins: HashSet<PathBuf>,
@@ -133,7 +148,7 @@ impl Desk {
         let known = self.state.run(id).cloned();
         known.or_else(|| {
             let kept = self.earlier.iter().find(|kept| kept.id == id)?;
-            Some(Arc::new(kept.run.as_ref().ok()?.clone()))
+            kept.run.as_ref().ok().cloned()
         })
     }
 
@@ -146,27 +161,24 @@ impl Desk {
         }
     }
 
-    pub fn earlier(&self) -> Vec<Arc<Archived>> {
-        let live = self.state.runs.iter().rev();
-        let live = live.filter(|run| run.is != RunIs::Going).map(|run| {
-            Arc::new(Archived {
-                id: run.id.clone(),
-                page: run.report.clone(),
-                run: Ok(run.as_ref().clone()),
-            })
+    pub fn earlier(&self) -> Vec<Past> {
+        let over = self.state.runs.iter().filter(|run| run.is != RunIs::Going);
+        let over = over.map(|run| Past {
+            id: run.id.clone(),
+            run: Ok(Arc::clone(run)),
         });
-        let mut all: Vec<Arc<Archived>> = live.collect();
-        for kept in &self.earlier {
-            if self.state.run(&kept.id).is_none() {
-                all.push(Arc::clone(kept));
-            }
-        }
+        let mut all: Vec<Past> = over.collect();
+        let kept = self.earlier.iter();
+        all.extend(
+            kept.filter(|kept| self.state.run(&kept.id).is_none())
+                .cloned(),
+        );
         all.sort_by(|one, other| other.id.cmp(&one.id));
         all
     }
 
     pub fn use_earlier(&mut self, earlier: Vec<Archived>, cx: &mut Context<Self>) {
-        self.earlier = earlier.into_iter().map(Arc::new).collect();
+        self.earlier = earlier.into_iter().map(Past::from).collect();
         cx.notify();
     }
 

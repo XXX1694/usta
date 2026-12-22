@@ -2,6 +2,9 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const PAGE_TITLE: &str = "page-title";
+pub const BOARD_GONE: &str = "board-gone";
+pub const BOARD_EMPTY: &str = "board-empty";
 pub const BOARD_SCROLL: &str = "board-scroll";
 pub const BOARD_BACK: &str = "board-back";
 pub const BOARD_QUEUE: &str = "board-queue";

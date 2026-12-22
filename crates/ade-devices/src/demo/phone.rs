@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -26,6 +27,7 @@ pub struct Beats {
     an_act: Duration,
     a_look: Duration,
     busy: Arc<Mutex<Vec<Instant>>>,
+    is_over: Arc<AtomicBool>,
 }
 
 impl Beats {
@@ -43,6 +45,10 @@ impl Beats {
 
     pub fn with_looks_of(self, a_look: Duration) -> Self {
         Self { a_look, ..self }
+    }
+
+    pub fn end(&self) {
+        self.is_over.store(true, Ordering::SeqCst);
     }
 
     pub fn is_waited_for(&self) -> bool {
@@ -73,7 +79,7 @@ impl Beats {
         }
         let until = self.clock.now() + time;
         locked(&self.busy).push(until);
-        while self.clock.now() < until {
+        while self.clock.now() < until && !self.is_over.load(Ordering::SeqCst) {
             thread::sleep(LOOK_AGAIN);
         }
         let mut busy = locked(&self.busy);

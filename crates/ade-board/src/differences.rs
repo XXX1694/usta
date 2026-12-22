@@ -3,20 +3,58 @@ use std::time::Duration;
 use crate::aim::is_an_input;
 use crate::compare::Seen;
 use crate::lane::{Done, Outcome};
-use crate::state::{Difference, DifferenceIs};
+use crate::state::{Difference, DifferenceIs, RunState};
 
 const MOST_MISSING: usize = 3;
 const TIMES_SLOWER: f64 = 3.0;
 const WORTH_SAYING: Duration = Duration::from_secs(2);
 
-pub(crate) struct Lane<'a> {
-    pub at: usize,
-    pub name: &'a str,
-    pub platform: &'a str,
-    pub done: Option<&'a Done>,
+struct Lane<'a> {
+    at: usize,
+    name: &'a str,
+    platform: &'a str,
+    done: Option<&'a Done>,
 }
 
-pub(crate) fn between(step: usize, lanes: &[Lane<'_>]) -> Vec<Difference> {
+pub(crate) fn compare(
+    run: &mut RunState,
+    done: &[Vec<Option<Done>>],
+    step: usize,
+    own_targets: bool,
+) {
+    let mut each = run.lanes.iter().zip(done);
+    if each.any(|(lane, done)| !lane.state.is_over() && done[step].is_none()) {
+        return;
+    }
+    let lanes: Vec<Lane> = run
+        .lanes
+        .iter()
+        .zip(done)
+        .enumerate()
+        .map(|(at, (lane, done))| Lane {
+            at,
+            name: &lane.name,
+            platform: &lane.platform,
+            done: done[step].as_ref(),
+        })
+        .collect();
+    let found = between(step, &lanes);
+    run.differences.retain(|known| known.step != step);
+    for it in found {
+        let by_design = own_targets && it.is == DifferenceIs::Text;
+        let is_told = run
+            .differences
+            .iter()
+            .any(|known| known.step < step && known.lane == it.lane && known.words == it.words);
+        if !by_design && !is_told {
+            run.differences.push(it);
+        }
+    }
+    run.differences
+        .sort_by_key(|known| (known.step, known.lane));
+}
+
+fn between(step: usize, lanes: &[Lane<'_>]) -> Vec<Difference> {
     let reached: Vec<(&Lane, &Done)> = lanes
         .iter()
         .filter_map(|lane| Some((lane, lane.done?)))

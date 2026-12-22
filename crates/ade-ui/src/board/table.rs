@@ -1,19 +1,20 @@
-use ade_board::{LaneIs, RunState};
+use std::time::Duration;
+
+use ade_board::{DifferenceIs, LaneIs, RunState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Div, Hsla, Role, SharedString, Stateful, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, Context, Hsla, Role, SharedString, TestSupportExt, Window, div};
 
 use super::lanes::{sideways, sign};
 use super::measure::Grid;
 use super::page::BoardPage;
+use super::variants::capital;
 use super::words::{Cell, Sign, Tone, cell, cell_says, seconds, told_apart, tone};
 use crate::focus::Keyboard as _;
 use crate::glass::flat;
-use crate::tokens::{Type, board, size, space};
+use crate::tokens::{Type, board, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -21,12 +22,14 @@ const FAILED: &str = "Failed";
 const DIFFERS: &str = "Differs";
 const NOT_REACHED: &str = "–";
 
+const AT_ONCE: Duration = Duration::from_millis(50);
+
 fn note_of(run: &RunState, step: usize) -> Option<String> {
     let failed = run.lanes.iter().find_map(|lane| match &lane.state {
         LaneIs::Failed {
             step: Some(at),
             why,
-        } if *at == step => Some(why.clone()),
+        } if *at == step => Some(capital(why)),
         _ => None,
     });
     failed.or_else(|| told_apart(run, step).next().map(|it| it.words.clone()))
@@ -90,9 +93,12 @@ fn detail(
     step: usize,
     grid: Grid,
     cx: &Context<BoardPage>,
-) -> Stateful<Div> {
+) -> AnyElement {
     let quiet = cx.theme().muted_foreground;
-    let told: Vec<String> = told_apart(run, step).map(|it| it.words.clone()).collect();
+    let said = note_of(run, step);
+    let told = told_apart(run, step).filter(|it| it.is != DifferenceIs::Result);
+    let told = told.map(|it| it.words.clone());
+    let told: Vec<String> = told.filter(|it| Some(it) != said.as_ref()).collect();
     let cells: Vec<AnyElement> = run
         .lanes
         .iter()
@@ -124,10 +130,16 @@ fn detail(
                 .children(seen.filter(|seen| !seen.is_empty()).map(|seen| {
                     div()
                         .line_clamp(3)
+                        .text_ellipsis()
                         .text_color(fill::soft(cx))
                         .child(SharedString::from(seen))
                 }))
-                .children(known.took.map(|took| SharedString::from(seconds(took))))
+                .children(
+                    known
+                        .took
+                        .filter(|took| *took >= AT_ONCE)
+                        .map(|took| SharedString::from(seconds(took))),
+                )
                 .into_any_element()
         })
         .collect();
@@ -150,6 +162,7 @@ fn detail(
         )
         .child(sideways(page, &format!("detail-{step}"), grid, cells, cx))
         .test_support()
+        .into_any_element()
 }
 
 pub(super) fn rows(
@@ -192,7 +205,7 @@ pub(super) fn rows(
                     div()
                         .type_note()
                         .text_color(quiet)
-                        .when(!open, |note| note.line_clamp(2))
+                        .when(!open, |note| note.line_clamp(2).text_ellipsis())
                         .child(SharedString::from(note))
                 }));
             let cells: Vec<AnyElement> = (0..run.lanes.len())
@@ -201,7 +214,9 @@ pub(super) fn rows(
             let row = h_flex()
                 .id(ids::board_step(step))
                 .relative()
-                .w_full()
+                .mx(-space::S3)
+                .px(space::S3)
+                .rounded(radius::MD)
                 .min_h(size::ROW_LG)
                 .py(space::S2)
                 .items_start()
@@ -236,16 +251,13 @@ pub(super) fn rows(
                         .child(said),
                 )
                 .child(sideways(page, &step.to_string(), grid, cells, cx));
-            let row = page.walk.stop(step, row);
             let near = page.walk.is_here(step) && page.walk.is_focused(window);
+            let row = row.when(near, |row| row.child(page.walk.sight_in(&page.scroll)));
             v_flex()
                 .w_full()
                 .border_b_1()
                 .border_color(line)
-                .child(
-                    row.when(near, |row| row.child(page.walk.sight_in(&page.scroll)))
-                        .test_support(),
-                )
+                .child(page.walk.stop(step, row.test_support()))
                 .when(open, |row| row.child(detail(page, run, step, grid, cx)))
                 .into_any_element()
         })

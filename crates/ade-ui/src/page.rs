@@ -3,8 +3,8 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Hsla, Pixels, ScrollHandle, SharedString, Stateful,
-    TestSupportExt, div,
+    AnyElement, App, Div, ElementId, Entity, Hsla, Pixels, Role, ScrollHandle, SharedString,
+    Stateful, TestSupportExt, div,
 };
 
 use crate::cockpit::Cockpit;
@@ -60,7 +60,17 @@ pub fn opening(leaf: Leaf, page: Opening) -> Div {
     let words = v_flex()
         .flex_1()
         .min_w_0()
-        .child(div().w_full().truncate().type_display().child(title))
+        .child(
+            div()
+                .id(ids::PAGE_TITLE)
+                .w_full()
+                .truncate()
+                .type_display()
+                .role(Role::Heading)
+                .aria_label(title.clone())
+                .child(title)
+                .test_support(),
+        )
         .children(under);
     let body = h_flex()
         .w_full()

@@ -11,9 +11,10 @@ mod past;
 mod pictures;
 mod saved;
 mod table;
+mod variants;
 mod words;
 
-pub use desk::{Desk, Moved, Place};
+pub use desk::{Desk, Moved, Past, Place};
 pub use film::Film;
 pub use form::{StartForm, Wish};
 pub use opening::way_back;

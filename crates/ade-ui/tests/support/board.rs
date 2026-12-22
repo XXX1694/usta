@@ -10,7 +10,7 @@ use ade_devices::Beats;
 use ade_mcp::{DemoMachine, Toolbox};
 use ade_ui::Shell;
 use ade_ui::board::{Desk, Place};
-use gpui_kit::base::test_support::texts;
+use gpui_kit::base::test_support::{snapshots, texts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, VisualTestContext, px, size};
 
@@ -153,7 +153,12 @@ pub fn show(shell: &Entity<Shell>, run: RunState, cx: &mut VisualTestContext) {
 }
 
 pub fn says(cx: &mut VisualTestContext, words: &str) -> bool {
-    cx.update(|window, _| texts(window).iter().any(|text| text.text().contains(words)))
+    cx.update(|window, _| {
+        let named = snapshots(window)
+            .iter()
+            .any(|found| found.label().is_some_and(|label| label.contains(words)));
+        named || texts(window).iter().any(|text| text.text().contains(words))
+    })
 }
 
 pub fn label(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<String> {

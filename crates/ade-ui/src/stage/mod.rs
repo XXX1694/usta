@@ -62,6 +62,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         .collect();
     let lent = toolbox.clone();
     cx.on_app_quit(move |_| {
+        phones::end();
         lent.close_all();
         async {}
     })

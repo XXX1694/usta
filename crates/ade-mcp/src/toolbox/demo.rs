@@ -20,8 +20,8 @@ const SAVED: [(&str, &str); 2] = [
 ];
 const RULES: Rules = Rules {
     limit: Limit {
-        gigabytes: 24.0,
-        cores: 6.0,
+        gigabytes: 28.2,
+        cores: 14.0,
     },
     patience: Patience {
         find: Duration::from_millis(900),

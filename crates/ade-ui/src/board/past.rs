@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use ade_board::{Archived, RunIs, RunState};
+use ade_board::{RunIs, RunState};
 use ade_core::time;
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use gpui_kit::assets::IconName;
@@ -11,6 +9,7 @@ use gpui_kit::{
     AnyElement, App, Context, Div, Entity, Role, SharedString, Stateful, TestSupportExt, div,
 };
 
+use super::desk::Past;
 use super::evidence::beside;
 use super::measure::Grid;
 use super::opening::open_run;
@@ -41,14 +40,14 @@ fn sign_of(run: &RunState, cx: &App) -> AnyElement {
     let (icon, ink) = match run.is {
         RunIs::Passed => (IconName::Check, theme.success),
         RunIs::Failed => (IconName::X, theme.danger),
-        RunIs::Stopped | RunIs::Going => (IconName::Square, theme.muted_foreground),
+        RunIs::Stopped | RunIs::Going => (IconName::CircleStop, theme.muted_foreground),
     };
     inline_icon(icon).text_color(ink).into_any_element()
 }
 
 pub(super) fn row(
     cockpit: &Entity<Cockpit>,
-    past: &Archived,
+    past: &Past,
     today: NaiveDate,
     cx: &App,
 ) -> Stateful<Div> {
@@ -109,10 +108,8 @@ pub(super) fn row(
     }
 }
 
-pub(super) fn others(all: Vec<Arc<Archived>>, shown: Option<&str>) -> Vec<Arc<Archived>> {
-    all.into_iter()
-        .filter(|past| Some(past.id.as_str()) != shown)
-        .collect()
+fn others(all: Vec<Past>, shown: &str) -> Vec<Past> {
+    all.into_iter().filter(|past| past.id != shown).collect()
 }
 
 pub(super) fn chapter(
@@ -122,7 +119,7 @@ pub(super) fn chapter(
     cx: &Context<BoardPage>,
 ) -> Option<AnyElement> {
     let line = cx.theme().border;
-    let all = others(page.desk.read(cx).earlier(), Some(&run.id));
+    let all = others(page.desk.read(cx).earlier(), &run.id);
     if all.is_empty() {
         return None;
     }

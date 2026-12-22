@@ -131,9 +131,9 @@ impl Screen {
         }
     }
 
-    pub fn without_its_line(mut self) -> Self {
+    pub fn stand_alone(&mut self, cx: &mut Context<Self>) {
         self.bare = true;
-        self
+        self.cursors.update(cx, |cursors, _| cursors.say_nothing());
     }
 
     pub(super) fn is_narrow(&self) -> bool {

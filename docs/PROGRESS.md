@@ -425,6 +425,21 @@ The person has the screen (`Live::hold`) after any touch, key, wheel or button f
 
 Seen on film with the cursor over it: the demo phone (`cursor-*.mp4`) and the real simulator in Settings, driven through Usta's own tools (`ios-cursor*.mp4`, all in `.ade/runtime/top-tier/live`). Not seen: a real Claude Code session doing it, and the cursor over the emulator or a web page. On a phone drawn narrower than about 100 points the label is cut to a word.
 
+## The device board, the view (2026-12-22)
+
+`crates/ade-ui/src/board` shows what `ade-board` does. `Desk` (an entity of the cockpit) hears the engine's watch channel and holds the devices, the saved scenarios and the earlier reports; everything that reads a disk or asks for devices runs in the background. `BoardPage` draws one run, going or over; `StartForm` a new one.
+
+What the engine got for it: `Board::stop_lane` (a run with a stopped lane is judged by the others), `archive` (reports are read again after a restart; one of another format is listed with a sentence), `playback` (a film's pictures through `AVAssetReader`, because GPUI plays no films), `BoardView::{start, devices, limit, stop_lane, earlier}`, `Machine::rules` (the demo has a limit and a patience of its own), `Listed::is_on`. A difference is told once, at the first step where it shows, and a target that a scenario sets for one platform is no text difference.
+
+Decisions:
+- **The picture of a finished lane** is the last one that was painted; the screen itself goes with the device. While a lane waits it shows the empty body.
+- **A film is decoded when Play is pressed**, not before: 15 s are up to 120 pictures and about 90 MB. One film at a time is kept; leaving the page puts it away.
+- **All rows scroll sideways through one handle**, so a mark always stands under its lane and the steps stay in sight.
+- **A run in the chat** is a trace of the kind `RowKind::Board`: a device act whose platform is `board:<run>`. It never merges with its neighbours, and its state is read from the desk, so it keeps up after the call has returned.
+- **Secrets** are typed into hidden fields of the form, go into the order, and are cleared when the run begins or the page is left. A test looks for the text in everything Usta wrote.
+
+Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pixel with large text loses a button) and `--scene board-report`. Both run the real engine on demo devices.
+
 ## Known issues
 
 - **Home with many sessions is drawn slower since design pass 5.** `--test perf`, `overview_48_sessions_1_update_a_frame`: median 23–29 ms against 4.05 ms after the first design pass. Measured on 2026-12-22 at a load average above 100, where the unchanged scenarios came out 1.5–2 times slower, so the real figure is lower but still a clear step back. The profile has no single hot spot: Home and the sidebar build every row whole on every update, each with its own ⋯ menu (`session_menu::more`), hidden or not. Ways to try: build the menu only for the row under the pointer or with the focus, and draw both lists as virtual ones. The other scenarios stayed inside the frame budget under the same load.

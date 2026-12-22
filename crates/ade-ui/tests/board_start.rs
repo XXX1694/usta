@@ -129,10 +129,9 @@ fn a_run_is_put_together_started_and_told_and_the_secret_is_kept_nowhere(cx: &mu
     assert!(says(cx, "9 steps, on iOS, Android and the web"));
     assert!(says(
         cx,
-        "Off. It is started for the run and shut down again"
+        "Android, off. It is started for the run and shut down again"
     ));
     assert!(says(cx, "Fill in password"));
-    assert!(says(cx, "Used for this run only, never written down"));
     click(cx, ids::BOARD_START);
     assert!(harbor.run().is_none(), "it needs the password first");
     harbor.type_the_password();

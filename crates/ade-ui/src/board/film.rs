@@ -6,12 +6,12 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Pixels, RenderImage, Role, Task, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, EventEmitter, RenderImage, Role, Task, TestSupportExt, Window, div};
 
 use super::pictures::{Reel, Still, reel, still};
 use crate::glass::{Print, flat};
 use crate::home::leaf::progress_rule;
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, board, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, motion};
@@ -33,7 +33,6 @@ pub struct Film {
     lane: usize,
     platform: String,
     name: String,
-    tall: Pixels,
     still: Option<Still>,
     file: Option<PathBuf>,
     reel: Option<Reel>,
@@ -51,8 +50,12 @@ pub struct Evidence {
     pub film: Option<PathBuf>,
 }
 
+pub struct Played;
+
+impl EventEmitter<Played> for Film {}
+
 impl Film {
-    pub fn of(evidence: Evidence, tall: Pixels, cx: &mut Context<Self>) -> Self {
+    pub fn of(evidence: Evidence, cx: &mut Context<Self>) -> Self {
         let Evidence {
             lane,
             platform,
@@ -80,7 +83,6 @@ impl Film {
             lane,
             platform,
             name,
-            tall,
             still: None,
             file: film,
             reel: None,
@@ -115,6 +117,7 @@ impl Film {
     }
 
     pub fn press(&mut self, cx: &mut Context<Self>) {
+        cx.emit(Played);
         self.reeling = match self.reeling {
             Reeling::Rests if self.reel.is_none() => {
                 self.load(cx);
@@ -206,10 +209,11 @@ impl Render for Film {
         };
         let done = (!matches!(self.reeling, Reeling::Rests | Reeling::Loads))
             .then(|| self.at(cx).as_secs_f32() / self.length().as_secs_f32().max(f32::EPSILON));
+        let tall = window.viewport_size().height * board::PICTURE_SHARE;
         let picture = div()
             .id(ids::board_evidence(self.lane))
             .w_full()
-            .h(self.tall)
+            .h(tall.clamp(board::PICTURE.start, board::PICTURE.end))
             .role(Role::Image)
             .aria_label(format!("{} at the moment it failed", self.name))
             .child(flat(&self.platform, size_of_the_still, print, cx))

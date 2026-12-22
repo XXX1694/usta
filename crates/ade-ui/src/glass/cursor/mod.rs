@@ -41,6 +41,7 @@ struct Framed {
 pub struct Cursors {
     screen: String,
     laid: Shared,
+    is_silent: bool,
     crew: Crew,
     pictures: Pictures,
     framed: Vec<Framed>,
@@ -55,10 +56,15 @@ impl Cursors {
             framed: Vec::new(),
             screen: String::new(),
             laid,
+            is_silent: false,
             crew: Crew::default(),
             known: None,
             wakes: None,
         }
+    }
+
+    pub(super) fn say_nothing(&mut self) {
+        self.is_silent = true;
     }
 
     pub(super) fn belong_to(&mut self, screen: String) {
@@ -163,6 +169,7 @@ impl Cursors {
 impl Render for Cursors {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (shown, next) = self.crew.look(motion::now(cx), cx.reduce_motion());
+        let is_silent = self.is_silent;
         self.wake_for(next, window, cx);
         self.tell_who(cx);
         let (laid, inks) = (self.laid.clone(), Inks::of(cx));
@@ -170,7 +177,11 @@ impl Render for Cursors {
             |_, _, _| {},
             move |_, (), window, cx| {
                 if let Some(laid) = laid.get().filter(|_| !shown.is_empty()) {
-                    let easel = Easel { laid, inks: &inks };
+                    let easel = Easel {
+                        laid,
+                        inks: &inks,
+                        is_silent,
+                    };
                     easel.paint(&shown, window, cx);
                 }
             },

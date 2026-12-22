@@ -5,7 +5,7 @@ use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 
 use crate::format::counted;
 
-const WAITS: [&str; 2] = ["Waits: ", "Waits "];
+const WAITS: &str = "Waits: ";
 const BEGUN: &str = "%Y-%m-%d %H:%M";
 const FIX_IT: &str = "Please find the cause and fix it.";
 
@@ -84,11 +84,14 @@ pub fn queue(run: &RunState) -> Option<String> {
 }
 
 fn why_it_waits(why: &str) -> String {
-    let bare = WAITS.iter().find_map(|said| why.strip_prefix(said));
-    let bare = bare.unwrap_or(why).trim_end_matches('.');
+    let bare = why.strip_prefix(WAITS).unwrap_or(why).trim_end_matches('.');
     let mut letters = bare.chars();
-    let first = letters.next().map(char::to_uppercase);
-    first.into_iter().flatten().chain(letters).collect()
+    let first = letters.next();
+    let is_a_name = letters.clone().next().is_some_and(char::is_uppercase);
+    match first {
+        Some(first) if !is_a_name => first.to_uppercase().chain(letters).collect(),
+        _ => bare.to_owned(),
+    }
 }
 
 pub fn queue_note(run: &RunState, limit: Limit) -> String {
@@ -165,6 +168,7 @@ pub fn cell_says(run: &RunState, lane: usize, step: usize) -> String {
     let words = match cell(run, lane, step) {
         Cell::Ahead => "still ahead".to_owned(),
         Cell::Now => "at it now".to_owned(),
+        Cell::Passed if time.is_empty() => "passed".to_owned(),
         Cell::Passed => format!("passed in {time}"),
         Cell::NotCompared => "done, there was nothing to compare with".to_owned(),
         Cell::NotReached => "not reached".to_owned(),
@@ -197,6 +201,16 @@ pub fn tone(run: &RunState, step: usize) -> Tone {
         (true, _) => Tone::Loud,
         (false, true) => Tone::Ahead,
         (false, false) => Tone::Quiet,
+    }
+}
+
+pub fn the_rest_of(run: &RunState) -> &str {
+    let told = [" passed on ", " was stopped, "];
+    let said = run.conclusion.strip_prefix(run.scenario.as_str());
+    let repeats = said.filter(|said| told.iter().any(|told| said.starts_with(told)));
+    match repeats {
+        Some(said) => said.split_once(". ").map_or("", |(_, rest)| rest),
+        None => &run.conclusion,
     }
 }
 
@@ -244,5 +258,100 @@ pub fn listed(names: &[&str]) -> String {
         [] => String::new(),
         [one] => (*one).to_owned(),
         [first @ .., last] => format!("{} and {last}", first.join(", ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(is: RunIs, states: &[LaneIs]) -> RunState {
+        RunState {
+            scenario: "Buy a ticket".to_owned(),
+            is,
+            lanes: states
+                .iter()
+                .map(|state| LaneState {
+                    name: "iPhone 17 Pro".to_owned(),
+                    state: state.clone(),
+                    ..LaneState::default()
+                })
+                .collect(),
+            ..RunState::default()
+        }
+    }
+
+    #[test]
+    fn the_name_of_a_run_says_how_it_went() {
+        use LaneIs::{Passed, Playing, Stopped};
+        let plays = Playing { step: 0 };
+        let told = |is, states: &[LaneIs]| headline(&run(is, states));
+        let two = [plays.clone(), plays.clone()];
+        assert_eq!(told(RunIs::Going, &two), "Buy a ticket on 2 lanes");
+        assert_eq!(told(RunIs::Going, &two[..1]), "Buy a ticket on 1 lane");
+        assert_eq!(
+            told(RunIs::Going, &[Passed, plays]),
+            "Buy a ticket, 1 of 2 lanes passed"
+        );
+        assert_eq!(
+            told(RunIs::Passed, &[Passed, Passed]),
+            "Buy a ticket, all 2 lanes passed"
+        );
+        assert_eq!(told(RunIs::Passed, &[Passed]), "Buy a ticket, passed");
+        assert_eq!(
+            told(RunIs::Passed, &[Passed, Stopped]),
+            "Buy a ticket, 1 of 2 lanes passed"
+        );
+        assert_eq!(told(RunIs::Stopped, &[Stopped]), "Buy a ticket, stopped");
+    }
+
+    #[test]
+    fn the_queue_is_told_in_words_with_its_reason() {
+        let waits = |why: &str| LaneIs::Waiting {
+            why: why.to_owned(),
+        };
+        let run = run(
+            RunIs::Going,
+            &[
+                LaneIs::Preparing,
+                waits("Waits: iPhone 17 Pro runs another lane."),
+                waits("Waits for a place: 3 devices run."),
+            ],
+        );
+        assert_eq!(
+            queue(&run).as_deref(),
+            Some("1 at once on this Mac, 2 wait")
+        );
+        let note = queue_note(&run, Limit::of_this_mac());
+        assert!(note.starts_with("This Mac ("), "{note}");
+        assert!(note.contains("iPhone 17 Pro: iPhone 17 Pro runs another lane."));
+        assert!(note.contains("Waits for a place: 3 devices run."));
+    }
+
+    #[test]
+    fn the_conclusion_does_not_repeat_the_headline() {
+        let mut run = run(RunIs::Failed, &[LaneIs::Passed]);
+        run.conclusion = "Buy a ticket passed on 4 of 6 lanes. Pixel failed at step 4.".to_owned();
+        assert_eq!(the_rest_of(&run), "Pixel failed at step 4.");
+        run.conclusion = "Buy a ticket passed on all 6 lanes in 8 s.".to_owned();
+        assert_eq!(the_rest_of(&run), "");
+        run.conclusion = "Web page failed before the first step: no app.".to_owned();
+        assert_eq!(the_rest_of(&run), run.conclusion);
+    }
+
+    #[test]
+    fn a_time_says_its_day() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap_or_default();
+        let told = |begun: &str| when(begun_at(begun), today);
+        assert_eq!(told("2026-12-22 16:47"), "Today 16:47");
+        assert_eq!(told("2026-12-21 09:05"), "Yesterday 09:05");
+        assert_eq!(told("2026-12-03 09:05"), "3 Dec 09:05");
+        assert_eq!(told("long ago"), "");
+        assert_eq!(seconds(Duration::from_millis(400)), "0.4 s");
+        assert_eq!(seconds(Duration::from_secs(66)), "1 min 6 s");
+        assert_eq!(
+            listed(&["iOS", "Android", "the web"]),
+            "iOS, Android and the web"
+        );
     }
 }
