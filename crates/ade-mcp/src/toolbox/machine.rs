@@ -280,6 +280,10 @@ impl Device for Lent {
         self.device.rest();
     }
 
+    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+        self.device.touch_size()
+    }
+
     fn problems(&mut self) -> Vec<String> {
         self.device.problems()
     }
@@ -295,5 +299,71 @@ impl Device for Lent {
     fn stop(&mut self) -> Result<(), DeviceError> {
         self.device.stop()?;
         (self.give_back)()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_devices::{Device, DeviceError, Frame, Key, Loans, Node, Target};
+
+    use super::Lent;
+
+    struct Phone;
+
+    impl Device for Phone {
+        fn platform(&self) -> &'static str {
+            "ios"
+        }
+
+        fn label(&self) -> String {
+            "phone".to_owned()
+        }
+
+        fn open(&mut self, _: &str) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn tree(&mut self) -> Result<Node, DeviceError> {
+            Ok(Node::new("screen"))
+        }
+
+        fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn type_text(&mut self, _: &str, _: Option<&str>) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn key(&mut self, _: Key) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn screenshot(&mut self) -> Result<Frame, DeviceError> {
+            Ok(Frame::png(Vec::new()))
+        }
+
+        fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
+            Ok((402, 874))
+        }
+
+        fn stop(&mut self) -> Result<(), DeviceError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_device_booted_by_usta_takes_touches_like_any_other() {
+        let mut lent = Lent {
+            device: Box::new(Phone),
+            give_back: Box::new(|| Ok(())),
+            _loan: Loans::default().lend(|| {}),
+        };
+
+        assert!(matches!(lent.touch_size(), Ok((402, 874))));
     }
 }
