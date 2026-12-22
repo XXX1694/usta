@@ -119,6 +119,10 @@ pub(super) fn answered(event: &TraceEvent, answer: QuestionAnswer) -> TraceEvent
     event.clone().with_payload(payload).finished()
 }
 
+fn accepting_edits() -> Value {
+    json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" })
+}
+
 fn permission_answer(
     decision: PermissionDecision,
     reason: Option<&str>,
@@ -133,9 +137,7 @@ fn permission_answer(
         }
         PermissionDecision::AllowAcceptingEdits => json!({
             "behavior": "allow",
-            "updatedPermissions": [
-                { "type": "setMode", "mode": "acceptEdits", "destination": "session" }
-            ],
+            "updatedPermissions": [accepting_edits()],
         }),
         PermissionDecision::Deny => {
             let message = reason
@@ -177,9 +179,11 @@ impl Live {
                 if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }
-                if tool_name != PLAN_TOOL {
-                    asked.always = always::meaning(&permission_suggestions);
-                }
+                asked.always = if tool_name == PLAN_TOOL {
+                    always::meaning(&[accepting_edits()])
+                } else {
+                    always::meaning(&permission_suggestions)
+                };
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
                     (PLAN_READY.to_owned(), PLAN_READY.to_owned())
