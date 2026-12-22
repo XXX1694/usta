@@ -1,62 +1,30 @@
-use crate::widgets::Idle as _;
-use ade_core::{Effort, ModelChoice, PermissionMode};
+use ade_core::{Effort, ModelChoice, PermissionMode, Prefs};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, SharedString, Stateful, TestSupportExt, Window, div,
+};
 
 use crate::choice::{Fit, choice};
 use crate::ids;
+use crate::key_caps::key_caps;
 use crate::page;
 use crate::prefs;
-use crate::shortcuts;
+use crate::shortcuts::{self, Command};
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{inline_icon, mono, section_label};
+use crate::widgets::{Idle as _, inline_icon, mono};
 
 const FONT_STEP: f32 = 1.;
 const FOLLOW_SYSTEM: &str = "Use macOS setting";
 
-fn row(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
-    let theme = cx.theme();
-    h_flex()
-        .w_full()
-        .py(space::S2)
-        .gap(space::S6)
-        .justify_between()
-        .border_b_1()
-        .border_color(theme.border)
-        .child(
-            v_flex()
-                .min_w_0()
-                .gap(space::S0_5)
-                .child(label)
-                .when(!hint.is_empty(), |text| {
-                    text.child(
-                        div()
-                            .type_meta()
-                            .text_color(theme.muted_foreground)
-                            .child(hint),
-                    )
-                }),
-        )
-        .child(div().flex_none().child(control))
-}
-
-fn section(title: &'static str, rows: impl IntoIterator<Item = Div>, cx: &App) -> Div {
-    v_flex()
-        .w_full()
-        .child(section_label(title, cx).pb(space::S1))
-        .children(rows)
-}
-
 fn switch(
     id: &'static str,
     on: bool,
-    set: impl Fn(&mut ade_core::Prefs, bool) + 'static,
+    set: impl Fn(&mut Prefs, bool) + 'static,
 ) -> impl IntoElement {
     div()
         .id(id)
@@ -91,19 +59,17 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
 
 fn motion_hint(chosen: Option<bool>) -> &'static str {
     match chosen {
-        None => {
-            "Stops breathing marks, slides and unfolding. Follows the macOS setting until you change it here."
-        }
-        Some(_) => "Stops breathing marks, slides and unfolding. Chosen here, not by macOS.",
+        None => "Stops the animations. Follows macOS until you change it here",
+        Some(_) => "Stops the animations. Chosen here, not by macOS",
     }
 }
 
 fn font_size(current: f32, cx: &App) -> impl IntoElement {
     let step = |id: &'static str, icon: IconName, by: f32| {
         let wanted = current + by;
-        let allowed = ade_core::Prefs {
+        let allowed = Prefs {
             terminal_font_size: wanted,
-            ..ade_core::Prefs::default()
+            ..Prefs::default()
         }
         .within_limits()
         .terminal_font_size
@@ -133,31 +99,180 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         .child(step(ids::SETTINGS_FONT_LARGER, IconName::Plus, FONT_STEP))
 }
 
-fn shortcut_rows(window: &Window, cx: &App) -> Vec<Div> {
-    let theme = cx.theme();
-    shortcuts::commands()
-        .into_iter()
-        .chain([shortcuts::Command {
-            label: "Command palette",
-            icon: IconName::Search,
-            keywords: &[],
-            action: || Box::new(shortcuts::OpenPalette),
-        }])
-        .filter_map(|command| {
-            let action = (command.action)();
-            let keys = Kbd::binding_for_action(action.as_ref(), None, window)?;
-            Some(
-                h_flex()
-                    .w_full()
-                    .h(size::ROW_LG)
-                    .justify_between()
-                    .border_b_1()
-                    .border_color(theme.border)
-                    .child(command.label)
-                    .child(keys),
-            )
+fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {
+    let caps = key_caps((command.action)().as_ref(), window, cx)?;
+    Some(
+        h_flex()
+            .flex_1()
+            .min_w_0()
+            .h(size::ROW_LG)
+            .px(space::CARD)
+            .gap(space::S3)
+            .child(div().flex_1().min_w_0().truncate().child(command.label))
+            .child(caps),
+    )
+}
+
+fn shortcut_rows(window: &Window, cx: &App) -> Vec<Stateful<Div>> {
+    let palette = Command {
+        label: "Command palette",
+        icon: IconName::Search,
+        keywords: &[],
+        action: || Box::new(shortcuts::OpenPalette),
+    };
+    let line = cx.theme().border;
+    let mut left: Vec<Div> = [palette]
+        .iter()
+        .chain(&shortcuts::commands())
+        .filter_map(|command| shortcut(command, window, cx))
+        .collect();
+    let mut right = left.split_off(left.len().div_ceil(2)).into_iter();
+    left.into_iter()
+        .enumerate()
+        .map(|(at, half)| {
+            let other = right
+                .next()
+                .unwrap_or_else(|| div().flex_1().h(size::ROW_LG));
+            h_flex()
+                .id(ids::shortcut_row(at))
+                .w_full()
+                .child(half)
+                .child(other.border_l_1().border_color(line))
         })
         .collect()
+}
+
+fn new_sessions(chosen: &Prefs, cx: &App) -> Div {
+    page::block(
+        "New sessions",
+        [
+            page::setting(
+                "Model",
+                "Always the latest version of it",
+                choice(
+                    ids::SETTINGS_MODEL,
+                    Fit::Column,
+                    chosen.default_model,
+                    &ModelChoice::ALL,
+                    ModelChoice::label,
+                    |model, cx| prefs::change(cx, |prefs| prefs.default_model = model),
+                ),
+                cx,
+            ),
+            page::setting(
+                "Effort",
+                "How long Claude thinks before it acts",
+                choice(
+                    ids::SETTINGS_EFFORT,
+                    Fit::Column,
+                    chosen.default_effort,
+                    &Effort::ALL,
+                    Effort::label,
+                    |effort, cx| prefs::change(cx, |prefs| prefs.default_effort = effort),
+                ),
+                cx,
+            ),
+            page::setting(
+                "Permissions",
+                "What Claude Code may do without asking you",
+                choice(
+                    ids::SETTINGS_MODE,
+                    Fit::Column,
+                    chosen.default_mode,
+                    &PermissionMode::ALL,
+                    PermissionMode::label,
+                    |mode, cx| prefs::change(cx, |prefs| prefs.default_mode = mode),
+                ),
+                cx,
+            ),
+            page::setting(
+                "Orchestrator",
+                "Plans and delegates; subagents write the code",
+                switch(
+                    ids::SETTINGS_ORCHESTRATOR,
+                    chosen.orchestrator,
+                    |prefs, on| {
+                        prefs.orchestrator = on;
+                    },
+                ),
+                cx,
+            ),
+        ],
+        cx,
+    )
+}
+
+fn claude_code(chosen: &Prefs, cx: &App) -> Div {
+    page::block(
+        "Claude Code",
+        [page::setting(
+            "Device tools without asking",
+            "Opens devices, reads screens and reports checks. For agents started from now on",
+            switch(
+                ids::SETTINGS_DEVICE_TOOLS,
+                chosen.allow_device_tools,
+                |prefs, on| {
+                    prefs.allow_device_tools = on;
+                },
+            ),
+            cx,
+        )],
+        cx,
+    )
+}
+
+fn terminal(chosen: &Prefs, cx: &App) -> Div {
+    page::block(
+        "Terminal",
+        [
+            page::setting(
+                "Font size",
+                "",
+                font_size(chosen.terminal_font_size, cx),
+                cx,
+            ),
+            page::setting(
+                "Option as Meta",
+                "Sends Esc sequences, as shells expect. Off: Option types characters",
+                switch(
+                    ids::SETTINGS_OPTION_META,
+                    chosen.option_as_meta,
+                    |prefs, on| {
+                        prefs.option_as_meta = on;
+                    },
+                ),
+                cx,
+            ),
+        ],
+        cx,
+    )
+}
+
+fn attention(chosen: &Prefs, cx: &App) -> Div {
+    page::block(
+        "Notifications and motion",
+        [
+            page::setting(
+                "System notifications",
+                "Tell macOS when a session needs you and you are looking elsewhere",
+                switch(
+                    ids::SETTINGS_SYSTEM_NOTES,
+                    chosen.system_notifications,
+                    |prefs, on| {
+                        prefs.system_notifications = on;
+                    },
+                ),
+                cx,
+            ),
+            page::setting(
+                "Reduce motion",
+                motion_hint(chosen.reduce_motion),
+                motion_choice(chosen.reduce_motion, cx),
+                cx,
+            ),
+        ],
+        cx,
+    )
 }
 
 pub fn settings(window: &Window, cx: &App) -> AnyElement {
@@ -176,105 +291,11 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
                     .test_support(),
             )
         })
-        .child(section(
-            "Appearance",
-            [row(
-                "Reduce motion",
-                motion_hint(chosen.reduce_motion),
-                motion_choice(chosen.reduce_motion, cx),
-                cx,
-            )],
-            cx,
-        ))
-        .child(section(
-            "Claude Code",
-            [
-                row(
-                    "Permissions of a new session",
-                    "What Claude Code may do without asking. Each session can still choose its own.",
-                    choice(
-                        ids::SETTINGS_MODE,
-                        Fit::Content,
-                        chosen.default_mode,
-                        &PermissionMode::ALL,
-                        PermissionMode::label,
-                        |mode, cx| prefs::change(cx, |prefs| prefs.default_mode = mode),
-                    ),
-                    cx,
-                ),
-                row(
-                    "Model of a new session",
-                    "The latest version of the model. Each session can still choose its own.",
-                    choice(
-                        ids::SETTINGS_MODEL,
-                        Fit::Content,
-                        chosen.default_model,
-                        &ModelChoice::ALL,
-                        ModelChoice::label,
-                        |model, cx| prefs::change(cx, |prefs| prefs.default_model = model),
-                    ),
-                    cx,
-                ),
-                row(
-                    "Effort of a new session",
-                    "How hard Claude thinks before it acts.",
-                    choice(
-                        ids::SETTINGS_EFFORT,
-                        Fit::Content,
-                        chosen.default_effort,
-                        &Effort::ALL,
-                        Effort::label,
-                        |effort, cx| prefs::change(cx, |prefs| prefs.default_effort = effort),
-                    ),
-                    cx,
-                ),
-                row(
-                    "New sessions orchestrate",
-                    "The agent plans, delegates and checks; its subagents write the code.",
-                    switch(ids::SETTINGS_ORCHESTRATOR, chosen.orchestrator, |prefs, on| {
-                        prefs.orchestrator = on;
-                    }),
-                    cx,
-                ),
-                row(
-                    "Use Usta's device tools without asking",
-                    "Claude Code opens devices, reads screens and reports checks without a permission card. Applies to agents started from now on.",
-                    switch(ids::SETTINGS_DEVICE_TOOLS, chosen.allow_device_tools, |prefs, on| {
-                        prefs.allow_device_tools = on;
-                    }),
-                    cx,
-                ),
-            ],
-            cx,
-        ))
-        .child(section(
-            "Terminal",
-            [
-                row(
-                    "Option is Meta",
-                    "Option sends Esc sequences, as shells and Claude Code expect. Off: Option types characters.",
-                    switch(ids::SETTINGS_OPTION_META, chosen.option_as_meta, |prefs, on| {
-                        prefs.option_as_meta = on;
-                    }),
-                    cx,
-                ),
-                row("Font size", "", font_size(chosen.terminal_font_size, cx), cx),
-            ],
-            cx,
-        ))
-        .child(section(
-            "Notifications",
-            [row(
-                "System notifications",
-                "Also tell macOS when a session needs you and you are looking elsewhere.",
-                switch(ids::SETTINGS_SYSTEM_NOTES, chosen.system_notifications, |prefs, on| {
-                    prefs.system_notifications = on;
-                }),
-                cx,
-            )],
-            cx,
-        ))
-        .child(section("Shortcuts", shortcut_rows(window, cx), cx))
+        .child(new_sessions(&chosen, cx))
+        .child(claude_code(&chosen, cx))
+        .child(terminal(&chosen, cx))
+        .child(attention(&chosen, cx))
+        .child(page::block("Shortcuts", shortcut_rows(window, cx), cx))
         .test_support();
     div()
         .id(ids::SETTINGS_SCROLL)

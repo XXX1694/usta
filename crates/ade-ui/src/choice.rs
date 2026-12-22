@@ -5,11 +5,11 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, IntoElement, div};
 
-use crate::tokens::Type;
+use crate::tokens::{Type, width};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
-    Content,
+    Column,
     Lane,
 }
 
@@ -27,7 +27,10 @@ pub fn choice<T: Copy + PartialEq + 'static>(
         .accessibility_label(label(current))
         .child(div().type_meta().child(label(current)))
         .dropdown_caret(true)
-        .when(fit == Fit::Lane, |button| button.w_full())
+        .map(|button| match fit {
+            Fit::Column => button.w(width::CHOICE),
+            Fit::Lane => button.w_full(),
+        })
         .dropdown_menu(move |menu, _, _| {
             options.iter().fold(menu, |menu, option| {
                 let option = *option;
