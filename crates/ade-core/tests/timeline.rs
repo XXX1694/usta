@@ -457,3 +457,40 @@ fn old_items_can_be_dropped_without_losing_later_updates() {
         Some(TimelineChange::Added { at: 4 })
     );
 }
+
+#[test]
+fn a_card_that_still_waits_for_the_user_is_never_dropped() {
+    let session = SessionId::new();
+    let mut timeline = Timeline::default();
+    let card = event(session, TraceKind::Permission, "Run the deploy").with_payload(
+        TracePayload::Permission {
+            request_id: "toolu_1".to_owned(),
+            tool: "Bash".to_owned(),
+            detail: "./deploy.sh".to_owned(),
+            decision: None,
+        },
+    );
+    push(&mut timeline, event(session, TraceKind::Message, "Step 0"));
+    push(&mut timeline, card.clone());
+    for index in 1..10 {
+        push(
+            &mut timeline,
+            event(session, TraceKind::Message, &format!("Step {index}")),
+        );
+    }
+
+    assert!(timeline.keep_last(4));
+
+    assert_eq!(timeline.len(), 5);
+    assert_eq!(timeline.trimmed(), 6);
+    assert_eq!(timeline.items()[0].key(), card.id);
+    assert_eq!(
+        timeline.awaiting_user().map(TimelineItem::key),
+        Some(card.id)
+    );
+    assert!(!timeline.keep_last(4));
+    assert_eq!(
+        push(&mut timeline, card),
+        Some(TimelineChange::Changed { at: 0 })
+    );
+}

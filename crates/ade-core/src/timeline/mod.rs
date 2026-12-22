@@ -175,11 +175,18 @@ impl Timeline {
 
     pub fn keep_last(&mut self, limit: usize) -> bool {
         let surplus = self.items.len().saturating_sub(limit);
-        if surplus == 0 {
+        let before = self.items.len();
+        let mut at = 0;
+        self.items.retain(|item| {
+            let kept = at >= surplus || item.awaits_user();
+            at += 1;
+            kept
+        });
+        let gone = before - self.items.len();
+        if gone == 0 {
             return false;
         }
-        self.items.drain(..surplus);
-        self.trimmed += u64::try_from(surplus).unwrap_or(u64::MAX);
+        self.trimmed += u64::try_from(gone).unwrap_or(u64::MAX);
         self.outputs_revision += 1;
         self.positions.clear();
         for (at, item) in self.items.iter().enumerate() {
@@ -199,6 +206,13 @@ impl Timeline {
 
     pub fn awaiting_user(&self) -> Option<&TimelineItem> {
         self.items.iter().rev().find(|item| item.awaits_user())
+    }
+
+    pub fn waiting_at_front(&self) -> usize {
+        self.items
+            .iter()
+            .take_while(|item| item.awaits_user())
+            .count()
     }
 
     pub fn rows(&self, kind: RowKind) -> impl Iterator<Item = &ToolRow> {

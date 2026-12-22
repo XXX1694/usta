@@ -30,7 +30,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::{
-    AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineChange, TimelineItem,
+    AgentKind, AgentStatus, EventId, SessionId, TaskSession, Timeline, TimelineChange, TimelineItem,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -193,12 +193,18 @@ impl SessionView {
 
     fn sync_list(&mut self, cx: &App) {
         let (target, trimmed) = self.timeline_extent(cx);
+        let pinned = self
+            .shown
+            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
+            .map_or(0, Timeline::waiting_at_front);
         let dropped = usize::try_from(trimmed.saturating_sub(self.trimmed))
             .unwrap_or(usize::MAX)
             .min(self.list.item_count());
         self.trimmed = trimmed;
         if dropped > 0 {
             self.list.splice(0..dropped, 0);
+            self.list
+                .remeasure_items(0..pinned.min(self.list.item_count()));
         }
         let current = self.list.item_count();
         if target > current {
