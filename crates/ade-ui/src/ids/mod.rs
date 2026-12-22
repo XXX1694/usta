@@ -7,12 +7,14 @@ mod changes;
 mod composer;
 mod forms;
 mod look;
+mod manage;
 mod permission;
 
 pub use changes::*;
 pub use composer::*;
 pub use forms::*;
 pub use look::*;
+pub use manage::*;
 pub use permission::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";

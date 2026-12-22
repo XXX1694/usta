@@ -5,6 +5,7 @@ pub mod demo;
 pub mod error;
 pub mod handoff;
 pub mod ids;
+pub mod layout;
 pub mod model;
 pub mod prefs;
 pub mod project;
@@ -24,6 +25,7 @@ pub use demo::{DemoConfig, DemoFeed};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
+pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use model::{Effort, ModelChoice};
 pub use prefs::{PREFS_FILE, Prefs, PrefsError};
 pub use project::{Project, Surface, reordered};
@@ -32,7 +34,7 @@ pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
-pub use store::Store;
+pub use store::{EarlierCount, EarlierTitle, Store};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{
     FileChange, RowKind, RowLabel, Timeline, TimelineChange, TimelineItem, ToolRow,

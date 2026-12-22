@@ -83,6 +83,11 @@ impl Launch {
             .map(|store| storage::home_of(&store).join(ade_core::PREFS_FILE))
     }
 
+    pub fn layout_file(&self) -> Option<PathBuf> {
+        self.prefs_file()
+            .map(|file| file.with_file_name(ade_core::LAYOUT_FILE))
+    }
+
     pub fn store_path(&self) -> Option<PathBuf> {
         if self.demo || self.gallery {
             return None;

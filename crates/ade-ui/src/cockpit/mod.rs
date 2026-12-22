@@ -2,12 +2,14 @@ mod agent;
 mod choices;
 mod commands;
 mod devices;
+mod earlier;
 mod frame;
 mod git;
 mod groups;
 mod history;
 mod kit;
 mod link;
+mod manage;
 mod navigation;
 mod review;
 mod run;
@@ -37,6 +39,7 @@ pub use groups::{
     GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
 };
 pub use link::{Link, SendBlock};
+pub use manage::{Ending, given_name};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
@@ -97,6 +100,7 @@ pub struct Cockpit {
     reviewed: HashSet<ProjectId>,
     store: Option<Arc<Store>>,
     loaded: HashSet<SessionId>,
+    earlier: earlier::Earlier,
     resyncing: bool,
     links: link::AgentLinks,
     setups: setup::Setups,
@@ -140,6 +144,7 @@ impl Cockpit {
             reviewed: HashSet::new(),
             store: None,
             loaded: HashSet::new(),
+            earlier: earlier::Earlier::default(),
             resyncing: false,
             links: link::AgentLinks::default(),
             setups: setup::Setups::default(),
@@ -277,6 +282,7 @@ impl Cockpit {
             self.resync(cx);
         }
         if !batch.is_empty() {
+            self.follow_earlier(cx);
             cx.notify();
         }
     }
@@ -308,12 +314,14 @@ impl Cockpit {
     }
 
     pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.hold(id, cx);
         match self.pinned.iter().position(|pinned| *pinned == id) {
             Some(at) => {
                 self.pinned.remove(at);
             }
             None => self.pinned.push(id),
         }
+        self.follow_earlier(cx);
         cx.notify();
     }
 

@@ -88,6 +88,8 @@ The sidebar reads from top to bottom: the head, Home / Search / New session in o
 
 - Active holds every session that works, asks something or has failed checks, in the order of the projects. A session keeps its place when it asks, so ⌘1–9 keep their targets. Its row is `ROW_TWO` tall: the title takes the whole width in body 500, the caption under it says "project · 3/4 · +52 −4", or the question in amber, or "Checks failed" in red.
 - A resting session is one 32 px line under its project: the mark, the title in quiet text and the age. One that is ready for review has a green dot and bright text.
+- Ended sessions fold under their project into one quiet line `ROW_SM` tall, "Earlier ›" with the count at the right, on the line of the titles. Unfolded it lists them newest first, eight at a time with "Show more", read from the store only then; "Archived" is the last line of it. A click opens the history.
+- A session row in the sidebar and on Home has one menu, on right-click and on the ⋯ that replaces the age under the pointer: Rename…, Pin / Unpin, then End session for a running one, or Resume and Archive for an ended one, and Delete… last in red.
 - A project without sessions is one row and opens its page; groups with sessions keep `S2` around them. The + beside Projects adds one.
 - Only one thing is selected at a time: a page, a session or a project.
 
@@ -111,7 +113,7 @@ The window keeps the middle column at least `layout::CENTER_MIN` 440 wide. Which
 
 A maximized terminal belongs to its session and its tab: ⌘L, another session, another panel tab and a new session bring the chat back, and ⌘J and ⌃\` hide it like the panel it is. When one of these two keys hides the terminal that had the keyboard, the message box gets it.
 
-The sidebar is hidden and shown with the ghost button after the traffic lights (`PanelLeftClose` / `PanelLeftOpen`) or ⌘B; the panel with the button at the right of the session header or ⌘J. The tooltips say Hide or Show for what the button does now, whether the column was hidden by the person or folded by the window. A panel revealed for the first time opens at `PANEL_WIDTH`, not at its minimum.
+The sidebar is hidden and shown with the ghost button after the traffic lights (`PanelLeftClose` / `PanelLeftOpen`) or ⌘B; the panel with the button at the right of the session header or ⌘J. The tooltips say Hide or Show for what the button does now, whether the column was hidden by the person or folded by the window. A panel revealed for the first time opens at `PANEL_WIDTH`, not at its minimum. The window's place, the two widths, what was hidden, the pins and the folded groups come back after a restart (`layout.json` beside `settings.json`, written after `SAVE_DELAY`); a missing or unreadable value, or a window no screen would show, takes the default.
 
 Inside the session column the composer's measured width (`composer::room`) also drives the header and the status line, so one width decides all three:
 
@@ -207,6 +209,9 @@ One command, one key, the same in the palette, the app menu and Settings (`short
 | ⌘L | Write to the agent | Cursor, VS Code chat |
 | ⌘⇧M, ⌘⇧I, ⌘⇧E | Permission mode, model, effort | Claude Code desktop |
 | ⌘N, ⌘O, ⌘,, ⌘⇧H, ⌘Q | New session, add project, Settings, Home, quit | macOS |
+| ⌘H, ⌥⌘H, ⌘M, ⌘W | Hide, hide the others, minimise, close the window (it asks what quitting asks). These are in the menu bar only | macOS |
+
+The menu bar is `shortcuts::menus`: Usta, Edit (the fields' own actions, which the terminal takes too for Copy and Paste), View, Session, Window and Help.
 
 Keys that a terminal program needs (Ctrl+R, F-keys) are left to the terminal.
 

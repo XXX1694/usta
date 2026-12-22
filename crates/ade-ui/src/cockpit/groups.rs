@@ -12,6 +12,30 @@ pub enum GroupKey {
     Other,
 }
 
+impl GroupKey {
+    pub fn name(self) -> String {
+        match self {
+            Self::Pinned => PINNED.to_owned(),
+            Self::Active => ACTIVE.to_owned(),
+            Self::Other => OTHER.to_owned(),
+            Self::Project(id) => id.to_string(),
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            PINNED => Some(Self::Pinned),
+            ACTIVE => Some(Self::Active),
+            OTHER => Some(Self::Other),
+            id => id.parse().ok().map(Self::Project),
+        }
+    }
+}
+
+const PINNED: &str = "pinned";
+const ACTIVE: &str = "active";
+const OTHER: &str = "other";
+
 #[derive(Debug)]
 pub struct SidebarGroup<'a> {
     pub key: GroupKey,

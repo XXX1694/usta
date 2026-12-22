@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, EventBus, GateStatus, Recorder, Store, spawn_recorder};
+use ade_core::{AgentStatus, EventBus, GateStatus, Recorder, Store, TaskSession, spawn_recorder};
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
@@ -63,19 +63,20 @@ pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
     for project in store.projects()? {
         bus.publish_project(project);
     }
-    let mut sessions = store.sessions()?;
-    sessions.sort_by_key(|session| session.updated_at);
-    let skipped = sessions.len().saturating_sub(RESTORED_SESSIONS);
-    for mut session in sessions.into_iter().skip(skipped) {
-        if session.is_active() {
-            session.agent_status = AgentStatus::Done;
-            session.activity = Some(ENDED_WITH_USTA.to_owned());
-            session.attention = None;
-        }
-        if session.gate_status == GateStatus::Running {
-            session.gate_status = GateStatus::NotRun;
-        }
-        bus.publish_session(session);
+    for session in store.recent_sessions(RESTORED_SESSIONS)?.into_iter().rev() {
+        bus.publish_session(rested(session));
     }
     Ok(())
+}
+
+pub fn rested(mut session: TaskSession) -> TaskSession {
+    if session.is_active() {
+        session.agent_status = AgentStatus::Done;
+        session.activity = Some(ENDED_WITH_USTA.to_owned());
+        session.attention = None;
+    }
+    if session.gate_status == GateStatus::Running {
+        session.gate_status = GateStatus::NotRun;
+    }
+    session
 }

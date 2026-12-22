@@ -9,11 +9,12 @@ use std::rc::Rc;
 use ade_terminal::input::{Key, MouseButton as Reported};
 use ade_terminal::{GridSize, Scroll, Snapshot, SpawnOptions, Terminal, TerminalEvent};
 use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::input::{Copy, Paste};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, ClipboardItem, Context, ElementId, EventEmitter, FocusHandle, Focusable,
     KeyBinding, KeyDownEvent, MouseButton, NoAction, Pixels, Point, Size, Subscription, Task,
-    TestSupportExt, Window, actions, canvas, div, point, size,
+    TestSupportExt, Window, canvas, div, point, size,
 };
 
 use self::ime::TerminalInput;
@@ -22,8 +23,6 @@ use crate::fill;
 use crate::prefs;
 use crate::theme::layout;
 use crate::widgets::quiet;
-
-actions!(terminal, [Copy, Paste]);
 
 pub const KEY_CONTEXT: &str = "Terminal";
 

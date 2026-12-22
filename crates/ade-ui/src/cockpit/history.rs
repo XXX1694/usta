@@ -12,6 +12,8 @@ const RESYNC_DELAY: Duration = Duration::from_millis(400);
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
         self.store = Some(store);
+        self.hydrate_pins(cx);
+        self.refresh_earlier(cx);
         if let Some(shown) = self.selected {
             self.load_history(shown, cx);
         }

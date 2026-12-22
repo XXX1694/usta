@@ -204,6 +204,10 @@ pub struct TaskSession {
     pub turn_started_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub waits_for_subagents: bool,
+    #[serde(default)]
+    pub given_title: Option<String>,
+    #[serde(default)]
+    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -244,6 +248,8 @@ impl TaskSession {
             cleared_at: None,
             turn_started_at: None,
             waits_for_subagents: false,
+            given_title: None,
+            archived: false,
             created_at,
             updated_at: created_at,
         }
@@ -342,6 +348,19 @@ impl TaskSession {
 
     pub fn is_active(&self) -> bool {
         !self.agent_status.is_ended()
+    }
+
+    pub fn rename(&mut self, title: impl Into<String>) {
+        let title = title.into();
+        self.title.clone_from(&title);
+        self.given_title = Some(title);
+    }
+
+    pub fn keep_marks(&mut self, known: &TaskSession) {
+        if let Some(given) = &known.given_title {
+            self.rename(given.clone());
+        }
+        self.archived = known.archived && !self.is_active();
     }
 
     pub fn touch(&mut self) {

@@ -10,6 +10,7 @@ use crate::column_head::{self, Rule};
 use crate::field;
 use crate::home;
 use crate::ids;
+use crate::layout_memory;
 use crate::notify::{Note, Notifier};
 use crate::panel::Panel;
 use crate::prefs;
@@ -29,8 +30,9 @@ pub struct Shell {
     project: Entity<ProjectView>,
     columns: Entity<ResizableState>,
     panel_sized: bool,
+    kept_widths: (Pixels, Pixels),
     notifier: Notifier,
-    _subscriptions: [Subscription; 5],
+    _subscriptions: [Subscription; 6],
 }
 
 const SIDEBAR_COLUMN: usize = 0;
@@ -60,11 +62,29 @@ impl Shell {
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
+        let kept = layout_memory::current(cx);
+        let kept_widths = (
+            layout_memory::sidebar_width(&kept),
+            layout_memory::panel_width(&kept),
+        );
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.restore_frame(
+                kept_widths.0,
+                kept_widths.1,
+                kept.sidebar_hidden,
+                kept.panel_hidden,
+                cx,
+            );
+            cockpit.restore_pins(kept.pinned.clone(), cx);
+        });
+        sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&kept.folded, cx));
         let subscriptions = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.drop_toasts_of_the_open_session(cx);
+                this.remember(cx);
                 cx.notify();
             }),
+            cx.observe(&sidebar, |this, _, cx| this.remember(cx)),
             cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                 this.announce(*change, window, cx);
             }),
@@ -78,6 +98,9 @@ impl Shell {
                 let width = window.viewport_size().width;
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
+                if let Some(place) = layout_memory::place_of(window, cx) {
+                    layout_memory::change(cx, |kept| kept.window = Some(place));
+                }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
         ];
@@ -89,6 +112,7 @@ impl Shell {
             project,
             columns,
             panel_sized: false,
+            kept_widths,
             notifier: Notifier::default(),
             _subscriptions: subscriptions,
         }
@@ -105,6 +129,23 @@ impl Shell {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.set_column_widths(sidebar, panel, cx)
         });
+        self.remember(cx);
+    }
+
+    fn remember(&self, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let widths = view.fit_widths();
+        let (sidebar_hidden, panel_hidden) = (view.sidebar_hidden(), view.panel_collapsed());
+        let pinned = view.pinned().to_vec();
+        let folded = self.sidebar.read(cx).folded();
+        layout_memory::change(cx, |kept| {
+            kept.sidebar_width = Some(widths.sidebar.into());
+            kept.panel_width = Some(widths.panel.into());
+            kept.sidebar_hidden = sidebar_hidden;
+            kept.panel_hidden = panel_hidden;
+            kept.pinned = pinned;
+            kept.folded = folded;
+        });
     }
 
     fn size_revealed_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -113,9 +154,10 @@ impl Shell {
         }
         self.panel_sized = true;
         let columns = self.columns.clone();
+        let width = self.kept_widths.1;
         window.defer(cx, move |window, cx| {
             columns.update(cx, |columns, cx| {
-                columns.resize_panel(PANEL_COLUMN, layout::PANEL_WIDTH, window, cx);
+                columns.resize_panel(PANEL_COLUMN, width, window, cx);
             });
         });
     }
@@ -271,7 +313,7 @@ impl Render for Shell {
                     .with_state(&self.columns)
                     .child(
                         resizable_panel()
-                            .size(layout::SIDEBAR_WIDTH)
+                            .size(self.kept_widths.0)
                             .size_range(layout::SIDEBAR_RANGE)
                             .fixed()
                             .visible(fit.sidebar)
@@ -280,7 +322,7 @@ impl Render for Shell {
                     .child(resizable_panel().child(center))
                     .child(
                         resizable_panel()
-                            .size(layout::PANEL_WIDTH)
+                            .size(self.kept_widths.1)
                             .size_range(layout::PANEL_RANGE)
                             .fixed()
                             .visible(fit.panel)

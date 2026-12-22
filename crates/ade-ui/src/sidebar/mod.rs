@@ -1,3 +1,4 @@
+mod earlier;
 mod foot;
 mod group;
 mod menu;
@@ -79,6 +80,20 @@ impl Sidebar {
         self.collapsed.contains(&key)
     }
 
+    pub fn folded(&self) -> Vec<String> {
+        let mut folded: Vec<String> = self.collapsed.iter().map(|key| key.name()).collect();
+        folded.sort_unstable();
+        folded
+    }
+
+    pub fn restore_folded(&mut self, names: &[String], cx: &mut Context<Self>) {
+        self.collapsed = names
+            .iter()
+            .filter_map(|name| GroupKey::named(name))
+            .collect();
+        cx.notify();
+    }
+
     fn toggle(&mut self, key: GroupKey, cx: &mut Context<Self>) {
         if !self.collapsed.remove(&key) {
             self.collapsed.insert(key);
@@ -119,11 +134,21 @@ impl Sidebar {
         let mut roomy_before = false;
         for group in &groups {
             let rows = self.rows(group, shown_session, window, cx);
+            let earlier = match &group.project {
+                Some(project)
+                    if query.is_empty()
+                        && (group.sessions.is_empty() || !self.is_collapsed(group.key)) =>
+                {
+                    self.earlier(project.id, shown_session, window, cx)
+                }
+                _ => Vec::new(),
+            };
             match (&group.project, group.key) {
                 (Some(project), _) => {
-                    let roomy = !group.sessions.is_empty();
+                    let empty = group.sessions.is_empty();
+                    let roomy = !empty || self.cockpit.read(cx).earlier_unfolded(project.id, false);
                     let selected = shown_project == Some(project.id);
-                    let header = self.project_header(project, !roomy, selected, window, cx);
+                    let header = self.project_header(project, empty, selected, window, cx);
                     projects.push(
                         v_flex()
                             .when(!projects.is_empty() && (roomy || roomy_before), |block| {
@@ -131,6 +156,7 @@ impl Sidebar {
                             })
                             .child(header)
                             .children(rows)
+                            .children(earlier)
                             .into_any_element(),
                     );
                     roomy_before = roomy;

@@ -101,6 +101,21 @@ const MIGRATIONS: &[&str] = &[
     CREATE UNIQUE INDEX projects_by_root ON projects (root);",
     "ALTER TABLE sessions ADD COLUMN effort TEXT;
     ALTER TABLE sessions ADD COLUMN orchestrates INTEGER NOT NULL DEFAULT 0;",
+    "ALTER TABLE sessions ADD COLUMN given_title TEXT;
+    ALTER TABLE sessions ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE deleted_sessions (id TEXT PRIMARY KEY NOT NULL);
+    CREATE TRIGGER deleted_session BEFORE INSERT ON sessions
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE TRIGGER deleted_session_event BEFORE INSERT ON trace_events
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE TRIGGER deleted_session_activity BEFORE INSERT ON activity_items
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE TRIGGER deleted_session_handoff BEFORE INSERT ON handoff_packets
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;",
 ];
 
 pub(super) fn supported_version() -> u32 {
@@ -126,4 +141,38 @@ pub(super) fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
         transaction.commit()?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_database_keeps_its_sessions_and_gains_the_marks() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..6] {
+            connection.execute_batch(sql).unwrap();
+        }
+        connection.pragma_update(None, "user_version", 6).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO sessions (id, title, prompt, project_root, stage, agent_status,
+                 gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at,
+                 updated_at) VALUES ('a', 'Old', '', '/work', 'direct', 'done', 'not_run',
+                 'default', 0, 0, 0, 1, 1);",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        assert_eq!(current_version(&connection).unwrap(), supported_version());
+        let kept: (String, Option<String>, bool) = connection
+            .query_row(
+                "SELECT title, given_title, archived FROM sessions WHERE id = 'a'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(kept, ("Old".to_owned(), None, false));
+    }
 }

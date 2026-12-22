@@ -4,21 +4,23 @@ use ade_core::{Project, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::h_flex;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, SharedString, Stateful, div};
 
-use super::rows::{lane, quiet_text, two_lines};
+use super::rows::{lane, more_lane, quiet_text, two_lines};
 use crate::brands::stack_mark;
 use crate::cockpit::Cockpit;
 use crate::format::age;
 use crate::status::status_label;
 use crate::tokens::{size, space, width};
 use crate::widgets::{ROW_GROUP, diff_stat};
-use crate::{ids, new_session};
+use crate::{ids, new_session, session_menu};
 
 const NOTHING_YET: &str = "No sessions yet";
 const BEGIN: &str = "New session";
 const RESUME: &str = "Resume";
+const PLACE: &str = "home-project";
 
 pub(super) fn rows(cockpit: &Entity<Cockpit>, now: DateTime<Utc>, cx: &App) -> Vec<Stateful<Div>> {
     cockpit
@@ -59,16 +61,14 @@ fn project_row(
     .truncate();
     let (resume, begin) = (cockpit.clone(), cockpit.clone());
     let read = last.map(|last| (cockpit.clone(), last.id));
-    h_flex()
-        .id(ids::home_project(id))
-        .when_some(read, |row, (cockpit, last)| {
-            row.cursor_pointer().on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
-            })
-        })
-        .group(ROW_GROUP)
-        .h(size::ROW_INBOX)
-        .px(space::CARD)
+    let inner = h_flex()
+        .id(last.map_or_else(
+            || ids::home_project_row(id),
+            |last| ids::session_menu(PLACE, last.id),
+        ))
+        .size_full()
+        .pl(space::CARD)
+        .pr(space::S3)
         .gap(space::S4)
         .child(
             h_flex()
@@ -111,5 +111,19 @@ fn project_row(
                         }),
                 ),
             )
+        })
+        .child(more_lane(cockpit, last.map(|last| last.id), PLACE));
+    h_flex()
+        .id(ids::home_project(id))
+        .when_some(read, |row, (cockpit, last)| {
+            row.cursor_pointer().on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
+            })
+        })
+        .group(ROW_GROUP)
+        .h(size::ROW_INBOX)
+        .map(|row| match last {
+            Some(last) => row.child(inner.context_menu(session_menu::menu(cockpit, last.id))),
+            None => row.child(inner),
         })
 }

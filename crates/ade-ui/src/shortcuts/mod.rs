@@ -8,8 +8,10 @@ use crate::shell::Shell;
 use crate::{command_palette, new_session, projects, quit};
 
 mod ide;
+mod menu;
 
 pub use ide::*;
+pub use menu::*;
 
 actions!(
     usta,
@@ -183,6 +185,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-.", StopAgent, None),
     ]);
     cx.bind_keys(ide::bindings());
+    cx.bind_keys(menu::bindings());
 }
 
 fn on<A: Action>(
@@ -233,6 +236,7 @@ fn toggle_beside_the_chat(
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
     ide::bind(shell, handle, cx);
+    menu::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));

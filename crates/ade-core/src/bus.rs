@@ -5,7 +5,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
 use crate::activity::ActivityItem;
 use crate::handoff::HandoffPacket;
-use crate::ids::ProjectId;
+use crate::ids::{ProjectId, SessionId};
 use crate::project::Project;
 use crate::reply::UserReply;
 use crate::session::TaskSession;
@@ -19,6 +19,7 @@ pub enum BusEvent {
     Handoff(Arc<HandoffPacket>),
     Project(Arc<Project>),
     ProjectRemoved(ProjectId),
+    SessionDeleted(SessionId),
     Activity(Arc<ActivityItem>),
     Reply(Arc<UserReply>),
 }

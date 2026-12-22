@@ -87,21 +87,7 @@ impl Prefs {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), PrefsError> {
-        let failed = |source| PrefsError::Write {
-            path: path.to_owned(),
-            source,
-        };
-        let text = serde_json::to_string_pretty(&self.within_limits())
-            .map_err(|problem| failed(io::Error::other(problem)))?;
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder).map_err(failed)?;
-        }
-        let staged = staging(path);
-        let written = write_new(&staged, &text).and_then(|()| fs::rename(&staged, path));
-        if written.is_err() {
-            let _ = fs::remove_file(&staged);
-        }
-        written.map_err(failed)
+        replace_file(path, &self.within_limits())
     }
 
     #[must_use]
@@ -115,6 +101,24 @@ impl Prefs {
         };
         self
     }
+}
+
+pub(crate) fn replace_file(path: &Path, value: &impl Serialize) -> Result<(), PrefsError> {
+    let failed = |source| PrefsError::Write {
+        path: path.to_owned(),
+        source,
+    };
+    let text =
+        serde_json::to_string_pretty(value).map_err(|problem| failed(io::Error::other(problem)))?;
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder).map_err(failed)?;
+    }
+    let staged = staging(path);
+    let written = write_new(&staged, &text).and_then(|()| fs::rename(&staged, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&staged);
+    }
+    written.map_err(failed)
 }
 
 fn known_or_usual<'de, D, T>(source: D) -> Result<T, D::Error>
