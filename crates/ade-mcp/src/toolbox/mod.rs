@@ -33,7 +33,6 @@ pub use machine::{Listed, Machine, ThisMac};
 use crate::reply::Reply;
 use bench::Bench;
 use registry::Registry;
-use starting::TOO_MANY;
 
 const CAPTURES: &str = "captures";
 const STOPPED: &str = "The tool stopped before it could answer.";
@@ -131,18 +130,17 @@ impl Toolbox {
 
     pub fn hand_over(&self, session: SessionId, device: &str) -> Result<(), String> {
         let bench = self.bench(session);
-        let mut work = bench.work();
-        if work.find(device).is_some() {
+        if bench.work().find(device).is_some() {
             return Ok(());
         }
-        let started = bench
-            .machine
-            .start(device)
-            .map_err(|error| error.to_string())?;
-        if !bench.reserve() {
-            return Err(TOO_MANY.to_owned());
+        let started = bench.bring(device)?;
+        let mut work = bench.work();
+        if work.find(device).is_none() && bench.is_open() {
+            bench.attach(&mut work, device, started);
+        } else {
+            drop(work);
+            bench.send_away(started);
         }
-        bench.attach(&mut work, device, started);
         Ok(())
     }
 
