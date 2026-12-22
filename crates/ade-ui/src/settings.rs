@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, Window, div};
 
-use crate::choice::choice;
+use crate::choice::{Fit, choice};
 use crate::ids;
 use crate::page;
 use crate::prefs;
@@ -194,6 +194,7 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
                     "What Claude Code may do without asking. Each session can still choose its own.",
                     choice(
                         ids::SETTINGS_MODE,
+                        Fit::Content,
                         chosen.default_mode,
                         &PermissionMode::ALL,
                         PermissionMode::label,
@@ -206,6 +207,7 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
                     "The latest version of the model. Each session can still choose its own.",
                     choice(
                         ids::SETTINGS_MODEL,
+                        Fit::Content,
                         chosen.default_model,
                         &ModelChoice::ALL,
                         ModelChoice::label,
@@ -218,6 +220,7 @@ pub fn settings(window: &Window, cx: &App) -> AnyElement {
                     "How hard Claude thinks before it acts.",
                     choice(
                         ids::SETTINGS_EFFORT,
+                        Fit::Content,
                         chosen.default_effort,
                         &Effort::ALL,
                         Effort::label,

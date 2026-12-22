@@ -10,6 +10,7 @@ use crate::tokens::{Type, inner_ring, radius, size, space};
 pub struct Segment {
     label: SharedString,
     count: Option<(usize, Hsla)>,
+    missing: Option<&'static str>,
 }
 
 impl Segment {
@@ -17,6 +18,7 @@ impl Segment {
         Self {
             label: label.into(),
             count: None,
+            missing: None,
         }
     }
 
@@ -24,6 +26,24 @@ impl Segment {
         self.count = (count > 0).then_some((count, color));
         self
     }
+
+    pub fn missing(mut self, why: Option<&'static str>) -> Self {
+        self.missing = why;
+        self
+    }
+
+    fn spoken(&self) -> SharedString {
+        match self.missing {
+            Some(why) => format!("{}, {why}", self.label).into(),
+            None => self.label.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spread {
+    Content,
+    Lane,
 }
 
 pub fn segmented(
@@ -33,17 +53,38 @@ pub fn segmented(
     pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Tabs {
+    track(id, segments, selected, Spread::Content, pick, cx).flex_none()
+}
+
+pub fn segmented_lane(
+    id: &'static str,
+    segments: impl IntoIterator<Item = Segment>,
+    selected: usize,
+    pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
+    cx: &App,
+) -> Tabs {
+    track(id, segments, selected, Spread::Lane, pick, cx).w_full()
+}
+
+fn track(
+    id: &'static str,
+    segments: impl IntoIterator<Item = Segment>,
+    selected: usize,
+    spread: Spread,
+    pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
+    cx: &App,
+) -> Tabs {
     let theme = cx.theme();
     let segments: Vec<Segment> = segments.into_iter().collect();
     let count = segments.len();
     let bright = theme.foreground;
     let quiet = theme.muted_foreground;
+    let idle = fill::idle(cx);
     let lifted = fill::selected(cx);
     let focus = inner_ring(theme.ring);
     let corner = radius::MD - space::S0_5 - layout::HAIRLINE;
     Tabs::new(id)
         .flex()
-        .flex_none()
         .items_center()
         .h(size::ROW_SM)
         .p(space::S0_5)
@@ -55,16 +96,19 @@ pub fn segmented(
         .children(segments.into_iter().enumerate().map(|(at, segment)| {
             let pick = pick.clone();
             let focus = focus.clone();
+            let missing = segment.missing.is_some();
             Tab::new(at)
                 .selected(at == selected)
+                .disabled(missing)
                 .set_position(at + 1, count)
-                .accessibility_label(segment.label.clone())
+                .accessibility_label(segment.spoken())
                 .on_click(move |_, window, cx| pick(&at, window, cx))
+                .when(spread == Spread::Lane, |tab| tab.flex_auto())
                 .h_full()
                 .px(space::S2 + space::S0_5)
                 .rounded(corner)
-                .text_color(quiet)
-                .hover(move |tab| tab.text_color(bright))
+                .text_color(if missing { idle } else { quiet })
+                .when(!missing, |tab| tab.hover(move |tab| tab.text_color(bright)))
                 .focus_visible(move |tab| tab.shadow(focus.clone()))
                 .styles(move |styles| styles.selected(move |tab| tab.bg(lifted).text_color(bright)))
                 .child(
@@ -78,7 +122,12 @@ pub fn segmented(
                             div()
                                 .text_color(color)
                                 .child(SharedString::from(count.to_string()))
-                        })),
+                        }))
+                        .children(
+                            segment
+                                .missing
+                                .map(|why| div().type_caption().font_normal().child(why)),
+                        ),
                 )
         }))
 }

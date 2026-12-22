@@ -2,17 +2,21 @@ use ade_core::{AgentKind, Project};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
 
 use super::fields::field;
 use super::{NewSessionForm, Place};
+use crate::format::home_path;
 use crate::ids;
 use crate::terminals::agent_program;
 use crate::tokens::{Type, space};
 use crate::widgets::{Idle as _, mono};
+
+fn group(rows: impl IntoIterator<Item = Div>) -> Div {
+    v_flex().w_full().gap(space::S2).children(rows)
+}
 
 impl NewSessionForm {
     fn chosen(&self, cx: &App) -> Option<Project> {
@@ -24,11 +28,11 @@ impl NewSessionForm {
 
     fn note(&self, chosen: Option<&Project>, place: Place, cx: &App) -> Option<String> {
         if let (true, Some(program)) = (self.agent_missing(cx), agent_program(self.choices.agent)) {
-            return Some(format!("{program} was not found in your login shell."));
+            return Some(format!("{program} was not found in your login shell"));
         }
         let project = chosen?;
         Some(match place {
-            Place::Folder => format!("Runs in {}", project.root.display()),
+            Place::Folder => format!("Runs in {}", home_path(&project.root)),
             Place::Worktree => {
                 let base = self
                     .cockpit
@@ -36,7 +40,7 @@ impl NewSessionForm {
                     .worktrees(project.id)
                     .and_then(|known| known.base.clone())
                     .unwrap_or_else(|| "the current branch".to_owned());
-                format!("Runs in its own copy of the repository, branched from {base}")
+                format!("Runs in its own copy, branched from {base}")
             }
         })
     }
@@ -48,46 +52,13 @@ impl NewSessionForm {
             .map(str::to_owned)
     }
 
-    fn place_field(&self, place: Place, cx: &Context<Self>) -> impl IntoElement {
-        div()
-            .id(ids::NEW_SESSION_PLACE)
-            .child(
-                TabBar::new(ids::NEW_SESSION_PLACE_TABS)
-                    .segmented()
-                    .selected_index(usize::from(place == Place::Worktree))
-                    .on_click(cx.listener(|form, index: &usize, _, cx| {
-                        let place = if *index == 1 {
-                            Place::Worktree
-                        } else {
-                            Place::Folder
-                        };
-                        form.set_place(place, cx);
-                    }))
-                    .child(Tab::new().label("Project folder"))
-                    .child(Tab::new().label("New worktree")),
-            )
-            .test_support()
-    }
-
-    fn claude_fields(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        if self.choices.agent != AgentKind::Claude {
-            return Vec::new();
-        }
-        vec![
-            field("Permissions", self.mode_field(cx), cx).into_any_element(),
-            field("Model", self.model_field(cx), cx).into_any_element(),
-            field("Effort", self.effort_field(cx), cx).into_any_element(),
-            field("Orchestrator", self.orchestrator_field(cx), cx).into_any_element(),
-        ]
-    }
-
-    fn worktree_fields(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+    fn worktree_fields(&self, cx: &Context<Self>) -> Vec<Div> {
         let theme = cx.theme();
         let branch = field(
             "Branch",
             div()
                 .id(ids::NEW_SESSION_BRANCH)
-                .flex_1()
+                .w_full()
                 .font_family(theme.mono_font_family.clone())
                 .child(Input::new(&self.branch))
                 .test_support(),
@@ -96,6 +67,7 @@ impl NewSessionForm {
         let setup = self.setup_command(cx).map(|command| {
             let tick = Checkbox::new(ids::NEW_SESSION_SETUP)
                 .small()
+                .flex_none()
                 .label("Run first")
                 .checked(self.setup)
                 .on_click(cx.listener(|form, checked: &bool, _, cx| {
@@ -106,30 +78,60 @@ impl NewSessionForm {
                 .min_w_0()
                 .truncate()
                 .text_color(theme.muted_foreground);
-            let control = h_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(space::S2)
-                .child(tick)
-                .child(command);
-            field("Setup", control, cx).into_any_element()
+            field(
+                "Setup",
+                h_flex().w_full().gap(space::S3).child(tick).child(command),
+                cx,
+            )
         });
-        [branch.into_any_element()]
-            .into_iter()
-            .chain(setup)
-            .collect()
+        [branch].into_iter().chain(setup).collect()
     }
 
-    fn buttons(&self, cx: &Context<Self>) -> impl IntoElement {
+    fn place_rows(&self, place: Place, cx: &Context<Self>) -> Option<Div> {
+        self.offers_worktree(cx).then(|| {
+            let below = (place == Place::Worktree).then(|| self.worktree_fields(cx));
+            group([field("Runs in", self.place_field(place, cx), cx)])
+                .children(below.into_iter().flatten())
+        })
+    }
+
+    fn claude_rows(&self, cx: &Context<Self>) -> Option<Div> {
+        (self.choices.agent == AgentKind::Claude).then(|| {
+            group([
+                field("Model", self.thinking_field(cx), cx),
+                field("Permissions", self.mode_field(cx), cx),
+            ])
+        })
+    }
+
+    fn orchestrator_row(&self, cx: &Context<Self>) -> Option<Div> {
+        (self.choices.agent == AgentKind::Claude).then(|| {
+            field("Orchestrator", self.orchestrator_field(cx), cx)
+                .pt(space::S4)
+                .border_t_1()
+                .border_color(cx.theme().border)
+        })
+    }
+
+    fn footer(&self, note: Option<String>, cx: &Context<Self>) -> impl IntoElement {
         let start = if self.waiting {
             "Preparing…"
         } else {
             "Start"
         };
         h_flex()
-            .pt(space::S4)
-            .justify_end()
+            .w_full()
+            .pt(space::S2)
             .gap(space::S2)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .type_meta()
+                    .text_color(cx.theme().muted_foreground)
+                    .children(note.map(SharedString::from)),
+            )
             .child(
                 Button::new(ids::NEW_SESSION_CANCEL)
                     .ghost()
@@ -147,50 +149,39 @@ impl NewSessionForm {
                     .on_click(cx.listener(|form, _, window, cx| form.start(window, cx))),
             )
     }
+
+    fn problem_line(&self, problem: String, cx: &App) -> AnyElement {
+        div()
+            .id(ids::NEW_SESSION_PROBLEM)
+            .w_full()
+            .type_meta()
+            .text_color(cx.theme().danger)
+            .child(SharedString::from(problem))
+            .test_support()
+            .into_any_element()
+    }
 }
 
 impl Render for NewSessionForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
         let chosen = self.chosen(cx);
         let place = self.place(cx);
-        let in_worktree = place == Place::Worktree;
         let note = self.note(chosen.as_ref(), place, cx);
-        let problem = self.problem(cx).filter(|_| in_worktree);
+        let problem = self.problem(cx).filter(|_| place == Place::Worktree);
         v_flex()
             .id(ids::NEW_SESSION_FORM)
             .w_full()
-            .gap(space::S1)
-            .child(field(
-                "Project",
-                self.project_field(chosen.as_ref(), cx),
-                cx,
-            ))
-            .child(field("Agent", self.agent_field(cx), cx))
-            .children(self.claude_fields(cx))
-            .when(self.offers_worktree(cx), |form| {
-                form.child(field("Runs in", self.place_field(place, cx), cx))
-            })
-            .when(in_worktree, |form| form.children(self.worktree_fields(cx)))
-            .children(note.map(|note| {
-                div()
-                    .pt(space::S2)
-                    .w_full()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(note))
-            }))
-            .children(problem.map(|problem| {
-                div()
-                    .id(ids::NEW_SESSION_PROBLEM)
-                    .pt(space::S1)
-                    .w_full()
-                    .type_meta()
-                    .text_color(theme.danger)
-                    .child(SharedString::from(problem))
-                    .test_support()
-            }))
-            .child(self.buttons(cx))
+            .pt(space::S2)
+            .gap(space::S4)
+            .child(group([
+                field("Project", self.project_field(chosen.as_ref(), cx), cx),
+                field("Agent", self.agent_field(cx), cx),
+            ]))
+            .children(self.claude_rows(cx))
+            .children(self.place_rows(place, cx))
+            .children(self.orchestrator_row(cx))
+            .children(problem.map(|problem| self.problem_line(problem, cx)))
+            .child(self.footer(note, cx))
             .test_support()
     }
 }
