@@ -1,3 +1,4 @@
+mod columns;
 mod comment;
 mod drafts;
 mod file;
@@ -19,6 +20,7 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, FocusHandle, TestSupportExt, Window, div, list};
 
+use self::columns::Columns;
 use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
@@ -45,7 +47,7 @@ pub(super) struct Target {
 }
 
 pub(super) struct ReviewState {
-    pub(super) split: bool,
+    columns: Columns,
     pub(super) target: Option<Target>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
@@ -79,7 +81,7 @@ impl ReviewState {
         })
         .detach();
         Self {
-            split: false,
+            columns: Columns::default(),
             target: None,
             comment,
             message,
@@ -144,17 +146,6 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
 }
 
 impl Panel {
-    pub fn shows_split(&self) -> bool {
-        self.review.split
-    }
-
-    pub fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
-        if self.review.split != split {
-            self.review.split = split;
-            cx.notify();
-        }
-    }
-
     pub fn act(&mut self, session: SessionId, action: GitAction, cx: &mut Context<Self>) {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.git_act(session, action, cx);

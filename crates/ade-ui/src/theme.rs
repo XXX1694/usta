@@ -144,7 +144,6 @@ pub mod layout {
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     pub const CENTER_MIN: Pixels = px(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
-    pub const INBOX_WIDTH: Rems = rems(64.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
     pub const TITLE_SHARE: f32 = 0.62;

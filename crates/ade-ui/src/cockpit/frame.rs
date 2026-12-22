@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use gpui_kit::{Context, Pixels};
 
 use super::{CenterView, Cockpit};
@@ -92,6 +94,20 @@ impl Cockpit {
 
     pub fn fit_widths(&self) -> Widths {
         self.frame.widths
+    }
+
+    pub fn widest_panel(&self) -> Pixels {
+        let Range { start, end } = layout::PANEL_RANGE;
+        (self.frame.widths.window - layout::CENTER_MIN).clamp(start, end)
+    }
+
+    pub fn panel_width(&self) -> Pixels {
+        self.frame.widths.panel.min(self.widest_panel())
+    }
+
+    pub fn size_panel(&mut self, panel: Pixels, cx: &mut Context<Self>) {
+        self.set_column_widths(self.frame.widths.sidebar, panel, cx);
+        cx.notify();
     }
 
     pub fn sidebar_hidden(&self) -> bool {

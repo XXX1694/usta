@@ -1,0 +1,139 @@
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, Entity, Focusable as _, Hsla, IntoElement, Pixels,
+    SharedString, TestSupportExt, Window, div,
+};
+
+use crate::fill;
+use crate::surface::Card as _;
+use crate::tokens::{Type, drop_to_baseline, face, sheet, size, space};
+
+pub mod measure {
+    use gpui_kit::{Pixels, px};
+
+    pub const FIELD: Pixels = px(30.);
+    pub const ROW: Pixels = px(12.);
+    pub const INDEX: Pixels = px(5.);
+    pub const LABEL: Pixels = px(84.);
+    pub const LABEL_GAP: Pixels = px(20.);
+    pub const NAME: Pixels = px(200.);
+    pub const SPLIT: Pixels = px(720.);
+}
+
+pub fn aside(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
+    div()
+        .w_full()
+        .text_right()
+        .type_note()
+        .top((line - size::META_LINE) / 2. + drop_to_baseline(face::NOTE, beside))
+        .text_color(ink)
+        .child(text.into())
+}
+
+pub fn above(text: impl Into<SharedString>, ink: Hsla) -> Div {
+    div().type_note().text_color(ink).child(text.into())
+}
+
+#[derive(IntoElement)]
+pub struct Blank {
+    id: ElementId,
+    state: Entity<InputState>,
+    name: Option<SharedString>,
+    code: bool,
+}
+
+pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
+    Blank {
+        id: id.into(),
+        state: state.clone(),
+        name: None,
+        code: false,
+    }
+}
+
+impl Blank {
+    pub fn named(mut self, name: impl Into<SharedString>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    pub fn code(mut self) -> Self {
+        self.code = true;
+        self
+    }
+}
+
+impl RenderOnce for Blank {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = cx.theme();
+        let written = self.state.focus_handle(cx).is_focused(window);
+        let line = if written { theme.ring } else { theme.input };
+        let input = Input::new(&self.state)
+            .appearance(false)
+            .px_0()
+            .when_some(self.name, Input::aria_label);
+        div()
+            .id(self.id)
+            .w_full()
+            .border_b_1()
+            .border_color(line)
+            .map(|field| {
+                if self.code {
+                    field
+                        .font_family(theme.mono_font_family.clone())
+                        .child(input.type_code())
+                } else {
+                    field.child(input.type_body())
+                }
+            })
+            .test_support()
+    }
+}
+
+pub fn slip(cx: &App) -> Div {
+    v_flex()
+        .relative()
+        .ml(-sheet::SLIP)
+        .pl(sheet::SLIP)
+        .mr(-sheet::SLIP_END)
+        .pr(sheet::SLIP_END)
+        .pt(space::S4)
+        .pb(space::S5)
+        .gap(space::S3)
+        .slip(cx)
+        .child(
+            div()
+                .absolute()
+                .top(space::S5)
+                .bottom(space::S5)
+                .left(sheet::SLIP - sheet::RULE_HANG)
+                .w(sheet::RULE)
+                .rounded_full()
+                .bg(fill::waiting(cx)),
+        )
+}
+
+pub fn parted(yes: impl IntoElement, no: Option<AnyElement>) -> Div {
+    h_flex()
+        .w_full()
+        .gap(space::S3)
+        .child(yes)
+        .child(div().flex_1())
+        .children(no)
+}
+
+pub fn labelled(label: &'static str, control: impl IntoElement, cx: &App) -> Div {
+    h_flex()
+        .w_full()
+        .items_start()
+        .gap(measure::LABEL_GAP)
+        .child(div().flex_none().w(measure::LABEL).child(aside(
+            label,
+            face::META,
+            size::ROW_SM,
+            cx.theme().muted_foreground,
+        )))
+        .child(div().flex_1().min_w_0().child(control))
+}

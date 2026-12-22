@@ -10,6 +10,7 @@ use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart};
 use crate::{dialogs, prefs};
 
+const TITLE: &str = "New session";
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,7 +43,7 @@ pub fn open(
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
-        dialogs::form(dialog, "New session", cx)
+        dialogs::form(dialog, TITLE, cx)
             .on_ok(move |_, window, cx| {
                 confirmed.update(cx, |form, cx| form.confirm(window, cx));
                 false

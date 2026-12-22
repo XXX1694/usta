@@ -1,14 +1,12 @@
 use ade_core::{AgentKind, AgentStatus};
 use gpui_kit::component::button::Button;
-use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, div};
 
 use super::components::{gallery_id, labelled};
 use crate::column_head::{Rule, column_head};
 use crate::fill;
-use crate::key_caps::caps;
 use crate::page;
 use crate::segmented::{Segment, segmented, segmented_lane};
 use crate::surface::grouped;
@@ -45,32 +43,6 @@ pub fn segments(cx: &App) -> AnyElement {
             cx,
         )))
         .into_any_element()
-}
-
-pub fn settings(cx: &App) -> AnyElement {
-    let switch =
-        |name: &'static str, on: bool| Switch::new(gallery_id("switch", name)).checked(on).small();
-    page::block(
-        "New sessions",
-        [
-            page::setting(
-                "Orchestrator",
-                "Plans and delegates; subagents write the code",
-                switch("on", true),
-                cx,
-            ),
-            page::setting(
-                "Reduce motion",
-                "Stops the animations",
-                switch("off", false),
-                cx,
-            ),
-            page::setting("Search the sessions", "", caps("⇧⌘F", cx), cx),
-        ],
-        cx,
-    )
-    .max_w(width::CARD_SAMPLE)
-    .into_any_element()
 }
 
 pub fn heads(cx: &App) -> AnyElement {
@@ -157,7 +129,7 @@ pub fn inbox(cx: &App) -> AnyElement {
         .child(
             v_flex()
                 .gap(space::S2)
-                .child(page::section("Needs you", Some(1), cx))
+                .child(page::tally("Needs you", 1, cx))
                 .child(grouped(
                     [inbox_row(
                         "Biometric unlock on the sign-in screen",
@@ -173,7 +145,7 @@ pub fn inbox(cx: &App) -> AnyElement {
         .child(
             v_flex()
                 .gap(space::S2)
-                .child(page::section("Working", Some(1), cx))
+                .child(page::tally("Working", 1, cx))
                 .child(grouped(
                     [inbox_row(
                         "Invoice table: sticky header and column resize",

@@ -2,20 +2,21 @@ use std::sync::Arc;
 
 use ade_core::{Project, ProjectId, TaskSession};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement};
 
 use super::ProjectView;
-use crate::brands::stack_tile;
+use crate::brands::stack_mark;
 use crate::cockpit::{Cockpit, RunState};
 use crate::format::home_path;
 use crate::ids;
 use crate::new_session;
-use crate::page;
+use crate::page::{self, Leaf, Opening};
 use crate::tokens::{size, space};
-use crate::widgets::{Idle as _, mono};
+use crate::widgets::{Idle as _, inline_icon, mono};
+use crate::words::Words as _;
 
 const NO_SESSION: &str = "Start a session first: the app runs in its terminal";
 const NO_COMMAND: &str = "Set a dev command first";
@@ -52,9 +53,9 @@ fn run_button(view: &ProjectView, project: ProjectId, cx: &Context<ProjectView>)
     };
     let target = view.cockpit.clone();
     Button::new(ids::PROJECT_RUN)
-        .outline()
-        .icon(icon)
+        .icon(inline_icon(icon))
         .label(label)
+        .word(cx.theme().foreground, cx)
         .tooltip(hint)
         .idle(cx, !ready)
         .on_click(move |_, window, cx| {
@@ -75,35 +76,47 @@ fn run_button(view: &ProjectView, project: ProjectId, cx: &Context<ProjectView>)
 pub(super) fn header(
     view: &ProjectView,
     project: &Project,
+    leaf: Leaf,
+    asked: bool,
     cx: &Context<ProjectView>,
 ) -> impl IntoElement {
-    let path = mono(home_path(&project.root), cx)
-        .truncate()
-        .text_color(cx.theme().muted_foreground)
+    let logo = |size| stack_mark(project.stack.as_deref(), size, cx);
+    let path = h_flex()
+        .w_full()
+        .gap(space::S2)
+        .when(!leaf.annotated(), |line| line.child(logo(size::ICON_SM)))
+        .child(
+            mono(home_path(&project.root), cx)
+                .min_w_0()
+                .truncate()
+                .text_ellipsis_middle()
+                .text_color(cx.theme().muted_foreground),
+        )
         .into_any_element();
     let (cockpit, id) = (view.cockpit.clone(), project.id);
-    h_flex()
-        .w_full()
-        .gap(space::S4)
-        .child(stack_tile(
-            project.stack.as_deref(),
-            size::TILE,
-            size::LOGO,
-            cx,
-        ))
-        .child(page::title(project.name.clone(), Some(path)))
-        .child(
-            h_flex()
-                .flex_none()
-                .gap(space::S2)
-                .child(run_button(view, id, cx))
-                .child(
-                    Button::new(ids::PROJECT_NEW_SESSION)
-                        .primary()
-                        .label("New session")
-                        .on_click(move |_, window, cx| {
-                            new_session::open(&cockpit, Some(id), window, cx);
-                        }),
-                ),
-        )
+    let begin = Button::new(ids::PROJECT_NEW_SESSION)
+        .label("New session")
+        .map(|begin| {
+            if asked {
+                begin.word(cx.theme().foreground, cx)
+            } else {
+                begin.commit(false, cx)
+            }
+        })
+        .on_click(move |_, window, cx| {
+            new_session::open(&cockpit, Some(id), window, cx);
+        });
+    let actions = h_flex()
+        .gap(space::S2)
+        .child(run_button(view, id, cx))
+        .child(begin);
+    page::opening(
+        leaf,
+        Opening {
+            title: project.name.clone().into(),
+            sign: Some(logo(size::LOGO)),
+            under: Some(path),
+            actions: Some(actions.into_any_element()),
+        },
+    )
 }

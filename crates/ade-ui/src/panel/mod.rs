@@ -14,7 +14,7 @@ use std::rc::Rc;
 use ade_core::{SessionId, Surface};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab};
@@ -106,6 +106,26 @@ impl Panel {
 }
 
 impl Panel {
+    pub fn is_blank(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.selected_session() else {
+            return true;
+        };
+        match view.panel_tab() {
+            PanelTab::Changes => {
+                session.diff.files == 0
+                    && view.git_of(session).is_none_or(|git| git.files.is_empty())
+            }
+            PanelTab::Preview => {
+                self.outputs.steps.is_empty()
+                    && self.outputs.checks.is_empty()
+                    && self.screens(session.id).is_empty()
+                    && runtime::run_view(self, session, cx).is_none()
+            }
+            PanelTab::Terminal => false,
+        }
+    }
+
     fn edited_files(&self) -> Rc<Vec<outputs::FileView>> {
         Rc::clone(&self.outputs.files)
     }
@@ -120,6 +140,7 @@ fn content_mark(content: impl Hash) -> u64 {
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
+        self.measure_columns(cx);
         self.step_into_diff(window);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
@@ -164,7 +185,7 @@ impl Render for Panel {
             cx,
         );
         let row = if self.cockpit.read(cx).terminal_maximized() {
-            column_head::row(&self.cockpit, space::S3, true, window, cx).gap(space::S3)
+            column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
         } else {
             h_flex().px(space::S5)
         };

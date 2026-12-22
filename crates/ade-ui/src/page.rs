@@ -3,25 +3,20 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Pixels, ScrollHandle, SharedString, Stateful, TestSupportExt,
-    div,
+    AnyElement, App, Div, ElementId, Entity, Hsla, Pixels, ScrollHandle, SharedString, Stateful,
+    TestSupportExt, div,
 };
 
+use crate::cockpit::Cockpit;
 use crate::column_head::edge;
+use crate::folio::{above, aside, measure};
+use crate::home::center_width;
+pub(crate) use crate::home::leaf::Leaf;
 use crate::ids;
-use crate::surface::grouped;
-use crate::theme::layout;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, face, leaf as paper, press, size, space};
 
-pub fn column() -> Div {
-    v_flex()
-        .w_full()
-        .max_w(layout::INBOX_WIDTH)
-        .mx_auto()
-        .px(space::S8)
-        .pt(space::S4)
-        .pb(space::S12)
-        .gap(space::S8)
+pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
+    Leaf::of(center_width(cockpit, cx))
 }
 
 pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
@@ -47,60 +42,71 @@ pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement,
         .vertical_scrollbar(scroll)
 }
 
-pub fn title(text: impl Into<SharedString>, subtitle: Option<AnyElement>) -> Div {
-    v_flex()
+pub struct Opening {
+    pub title: SharedString,
+    pub sign: Option<AnyElement>,
+    pub under: Option<AnyElement>,
+    pub actions: Option<AnyElement>,
+}
+
+pub fn opening(leaf: Leaf, page: Opening) -> Div {
+    let Opening {
+        title,
+        sign,
+        under,
+        actions,
+    } = page;
+    let sign = sign.map(|sign| h_flex().h(size::DISPLAY_LINE).flex_none().child(sign));
+    let words = v_flex()
         .flex_1()
         .min_w_0()
-        .gap(space::S1)
-        .child(div().type_heading().font_semibold().child(text.into()))
-        .children(subtitle)
-}
-
-pub fn section(title: impl Into<SharedString>, count: Option<usize>, cx: &App) -> Div {
-    h_flex()
-        .gap(space::S2)
-        .type_body()
-        .child(div().font_semibold().child(title.into()))
-        .children(count.map(|count| {
-            div()
-                .text_color(cx.theme().muted_foreground)
-                .child(SharedString::from(count.to_string()))
-        }))
-}
-
-pub fn block(
-    title: impl Into<SharedString>,
-    rows: impl IntoIterator<Item = Stateful<Div>>,
-    cx: &App,
-) -> Div {
-    noted_block(title, None, None, rows, cx)
-}
-
-pub fn noted_block(
-    title: impl Into<SharedString>,
-    note: Option<SharedString>,
-    actions: Option<AnyElement>,
-    rows: impl IntoIterator<Item = Stateful<Div>>,
-    cx: &App,
-) -> Div {
-    let quiet = cx.theme().muted_foreground;
-    v_flex()
+        .child(div().w_full().truncate().type_display().child(title))
+        .children(under);
+    let body = h_flex()
         .w_full()
-        .gap(space::S2)
-        .child(
-            h_flex()
-                .w_full()
-                .gap(space::S6)
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .child(section(title, None, cx))
-                        .children(note.map(|note| div().type_meta().text_color(quiet).child(note))),
-                )
-                .children(actions.map(|actions| div().flex_none().child(actions))),
-        )
-        .child(grouped(rows, false, cx))
+        .items_start()
+        .gap(space::S4)
+        .child(words)
+        .children(actions.map(|actions| h_flex().flex_none().h(size::DISPLAY_LINE).child(actions)));
+    leaf.row(sign, body)
+}
+
+pub fn chapter(
+    leaf: Leaf,
+    title: impl Into<SharedString>,
+    body: impl IntoElement,
+    cx: &App,
+) -> Div {
+    let (title, quiet) = (title.into(), cx.theme().muted_foreground);
+    let (beside, over) = if leaf.annotated() {
+        let label = aside(title, face::BODY, size::TITLE_LINE, quiet);
+        (Some(div().w_full().pt(measure::ROW).child(label)), None)
+    } else {
+        (None, Some(above(title, quiet)))
+    };
+    leaf.row(beside, v_flex().w_full().children(over).child(body))
+        .pt(paper::SECTION)
+}
+
+pub fn section(
+    leaf: Leaf,
+    title: impl Into<SharedString>,
+    rows: impl IntoIterator<Item = Stateful<Div>>,
+    cx: &App,
+) -> Div {
+    chapter(leaf, title, ruled(rows, cx), cx)
+}
+
+pub fn ruled(rows: impl IntoIterator<Item = Stateful<Div>>, cx: &App) -> Div {
+    let line = cx.theme().border;
+    v_flex().w_full().children(
+        rows.into_iter()
+            .map(|row| row.w_full().border_b_1().border_color(line).test_support()),
+    )
+}
+
+pub fn entry(id: impl Into<ElementId>) -> Stateful<Div> {
+    h_flex().id(id).py(measure::ROW).gap(space::S6)
 }
 
 pub fn quiet_row(
@@ -108,44 +114,98 @@ pub fn quiet_row(
     text: impl Into<SharedString>,
     cx: &App,
 ) -> Stateful<Div> {
-    h_flex()
-        .id(id)
-        .w_full()
-        .min_h(size::ROW_TWO)
-        .px(space::CARD)
-        .py(space::S2)
-        .type_meta()
+    entry(id)
+        .type_body()
         .text_color(cx.theme().muted_foreground)
         .child(div().min_w_0().child(text.into()))
 }
 
+pub fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.into())
+}
+
 pub fn setting(
     title: &'static str,
-    hint: impl Into<SharedString>,
+    note: impl Into<SharedString>,
     control: impl IntoElement,
     cx: &App,
 ) -> Stateful<Div> {
-    let hint = hint.into();
-    h_flex()
-        .id(ids::setting(title))
-        .w_full()
-        .min_h(size::ROW_TWO)
-        .px(space::CARD)
-        .py(space::S1)
-        .gap(space::S6)
+    let note = note.into();
+    entry(ids::setting(title))
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
                 .child(div().type_body().child(title))
-                .when(!hint.is_empty(), |text| {
-                    text.child(
-                        div()
-                            .type_caption()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(hint),
-                    )
-                }),
+                .when(!note.is_empty(), |text| text.child(hint(note, cx))),
         )
         .child(div().flex_none().child(control))
+}
+
+pub fn field(
+    leaf: Leaf,
+    label: &'static str,
+    control: impl IntoElement,
+    below: Option<AnyElement>,
+    cx: &App,
+) -> Stateful<Div> {
+    let quiet = cx.theme().muted_foreground;
+    let (beside, over) = if leaf.annotated() {
+        let label = aside(label, face::BODY, measure::FIELD, quiet);
+        (Some(div().w_full().child(label)), None)
+    } else {
+        (None, Some(above(label, quiet)))
+    };
+    let body = v_flex()
+        .w_full()
+        .children(over)
+        .child(control)
+        .children(below.map(|below| div().w_full().pt(space::S1).child(below)));
+    leaf.row(beside, body).id(ids::setting(label)).pt(space::S5)
+}
+
+pub fn preface(leaf: Leaf, text: impl Into<SharedString>, actions: AnyElement, cx: &App) -> Div {
+    let body = v_flex()
+        .w_full()
+        .items_start()
+        .gap(space::S2)
+        .child(
+            div()
+                .type_body()
+                .text_color(cx.theme().muted_foreground)
+                .child(text.into()),
+        )
+        .child(h_flex().flex_wrap().ml(-press::PAD).child(actions));
+    leaf.row(None, body).pt(paper::SECTION)
+}
+
+pub fn remark(
+    leaf: Leaf,
+    id: &'static str,
+    text: impl Into<SharedString>,
+    ink: Hsla,
+) -> impl IntoElement {
+    let line = div()
+        .id(id)
+        .w_full()
+        .type_body()
+        .text_color(ink)
+        .child(text.into())
+        .test_support();
+    leaf.row(None, line).pt(space::S5)
+}
+
+pub fn tally(title: &'static str, count: usize, cx: &App) -> Div {
+    h_flex()
+        .gap(space::S2)
+        .type_body()
+        .child(div().font_semibold().child(title))
+        .child(
+            div()
+                .text_color(cx.theme().muted_foreground)
+                .child(SharedString::from(count.to_string())),
+        )
 }

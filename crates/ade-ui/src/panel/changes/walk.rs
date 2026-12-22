@@ -63,7 +63,7 @@ impl Panel {
             if let Some(file) = view.files.get(at)
                 && !self.is_viewed(*session, &file.path, *content)
             {
-                stops.extend(lines_of(at, file, self.review.split));
+                stops.extend(lines_of(at, file, self.shows_split()));
             }
         }
         stops
@@ -205,7 +205,7 @@ impl Panel {
         };
         let hunks = &view.files.get(file)?.hunks;
         let lines = &hunks.iter().find(|known| known.old_start == hunk)?.lines;
-        if self.review.split {
+        if self.shows_split() {
             let (old, new) = *split_rows(lines).get(at)?;
             return new.and_then(place_of).or_else(|| old.and_then(place_of));
         }

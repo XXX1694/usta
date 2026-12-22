@@ -12,7 +12,7 @@ use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
 use crate::cockpit::GitAction;
-use crate::code::{HunkPlace, code_column, gutter, quiet_line};
+use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
@@ -161,8 +161,9 @@ fn hunks(
     let mut commented = false;
     let mut shown_to = None;
     let lang = Lang::of_path(&file.path);
-    let numbers = file.hunks.iter().flat_map(|hunk| &hunk.lines);
-    let gutter = gutter(numbers.flat_map(|line| [line.old_line, line.new_line]));
+    let numbers = || file.hunks.iter().flat_map(|hunk| &hunk.lines);
+    let gutter = gutter(numbers().flat_map(|line| [line.old_line, line.new_line]));
+    let numbering = Numbering::of(numbers().map(|line| line.new_line));
     let mut body = sunk(cx).children(story(file).map(|story| quiet_line(story, space::S3, cx)));
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
@@ -202,6 +203,7 @@ fn hunks(
             place: drawn.place(),
             lang,
             gutter,
+            numbering,
         };
         body = add_rows(body, panel.shows_split(), &rows, shown, cx);
     }

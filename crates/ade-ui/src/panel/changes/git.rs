@@ -13,6 +13,7 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, space};
 use crate::widgets::empty_state;
+use crate::words::Words as _;
 
 const CLEAN: &str = "No uncommitted changes";
 const CLEAN_NOTE: &str = "What the agent edits shows here, ready to read, stage and commit.";
@@ -63,8 +64,8 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
         .id(ids::CHANGES_NOTE)
         .flex_none()
         .items_start()
-        .pl(space::S3)
-        .pr(space::ICON_EDGE)
+        .pl(space::S5)
+        .pr(space::S3)
         .py(space::S2)
         .gap(space::S2)
         .border_t_1()
@@ -81,8 +82,8 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
         .when(note.undo.is_some(), |row| {
             row.child(
                 Button::new(ids::CHANGES_UNDO)
-                    .outline()
                     .label("Undo")
+                    .word(theme.foreground, cx)
                     .tooltip("Put the text back as it was")
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.cockpit

@@ -6,13 +6,13 @@ use crate::theme::layout;
 use crate::tokens::{DIM_ALPHA, Type, drop_to_baseline, face, leaf, sheet, size, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Leaf {
+pub(crate) enum Leaf {
     Annotated,
     Plain,
 }
 
 impl Leaf {
-    pub(super) fn of(center: Pixels) -> Self {
+    pub(crate) fn of(center: Pixels) -> Self {
         if center >= leaf::ANNOTATED {
             Leaf::Annotated
         } else {
@@ -20,11 +20,11 @@ impl Leaf {
         }
     }
 
-    pub(super) fn annotated(self) -> bool {
+    pub(crate) fn annotated(self) -> bool {
         self == Leaf::Annotated
     }
 
-    pub(super) fn column(self) -> Div {
+    pub(crate) fn column(self) -> Div {
         v_flex()
             .w_full()
             .max_w(leaf::PAGE)
@@ -34,7 +34,7 @@ impl Leaf {
             .pb(space::S12)
     }
 
-    pub(super) fn row(self, notes: Option<Div>, body: impl IntoElement) -> Div {
+    pub(crate) fn row(self, notes: Option<Div>, body: impl IntoElement) -> Div {
         match self {
             Leaf::Plain => div().w_full().child(body),
             Leaf::Annotated => h_flex()
@@ -53,7 +53,7 @@ impl Leaf {
     }
 }
 
-pub(super) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
+pub(crate) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
     div()
         .max_w_full()
         .truncate()
@@ -65,7 +65,7 @@ pub(super) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, 
         .child(text.into())
 }
 
-pub(super) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
+pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let lit = if live {
         theme.primary
@@ -88,7 +88,7 @@ pub(super) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
         }))
 }
 
-pub(super) fn heading(title: &'static str, ink: Hsla) -> Div {
+pub(crate) fn heading(title: &'static str, ink: Hsla) -> Div {
     div()
         .type_note()
         .h(size::HEADLINE)

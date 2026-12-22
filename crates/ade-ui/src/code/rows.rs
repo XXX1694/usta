@@ -31,6 +31,29 @@ impl Side {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Numbering {
+    New,
+    Old,
+}
+
+impl Numbering {
+    pub fn of(new: impl IntoIterator<Item = Option<u32>>) -> Self {
+        if new.into_iter().any(|number| number.is_some()) {
+            Numbering::New
+        } else {
+            Numbering::Old
+        }
+    }
+
+    pub fn number(self, old: Option<u32>, new: Option<u32>) -> Option<u32> {
+        match self {
+            Numbering::New => new,
+            Numbering::Old => old,
+        }
+    }
+}
+
 pub fn gutter(numbers: impl IntoIterator<Item = Option<u32>>) -> Pixels {
     let top = numbers.into_iter().flatten().max().unwrap_or(0);
     let digits = top
@@ -157,7 +180,8 @@ fn without_sign(line: &DetailLine) -> &str {
 }
 
 pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div> {
-    let number = |line: &DetailLine| line.new.or(line.old);
+    let numbering = Numbering::of(lines.iter().map(|line| line.new));
+    let number = |line: &DetailLine| numbering.number(line.old, line.new);
     let numbered = lines.iter().any(DetailLine::is_numbered);
     let signed = numbered || lines.iter().any(|line| side_of(line) != Side::Same);
     let width = numbered.then(|| gutter(lines.iter().map(number)));
@@ -254,6 +278,22 @@ mod tests {
         assert_eq!(narrow, size::DIGIT * 2. + space::S4);
         assert_eq!(wide, size::DIGIT * 4. + space::S4);
         assert_eq!(gutter([]), narrow);
+    }
+
+    #[test]
+    fn a_removed_line_has_no_number_unless_the_whole_file_is_removed() {
+        let edited = [(Some(8), Some(8)), (Some(9), None), (None, Some(9))];
+        let numbering = Numbering::of(edited.map(|(_, new)| new));
+        assert_eq!(
+            edited.map(|(old, new)| numbering.number(old, new)),
+            [Some(8), None, Some(9)]
+        );
+        let deleted = [(Some(1), None), (Some(2), None)];
+        let numbering = Numbering::of(deleted.map(|(_, new)| new));
+        assert_eq!(
+            deleted.map(|(old, new)| numbering.number(old, new)),
+            [Some(1), Some(2)]
+        );
     }
 
     #[test]

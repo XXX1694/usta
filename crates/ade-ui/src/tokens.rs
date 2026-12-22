@@ -55,7 +55,6 @@ pub mod size {
     pub const ASKED_LEAST: Pixels = px(96.);
     pub const AROUND_ASKED: Pixels = px(286.);
     pub const LOGO: Pixels = px(28.);
-    pub const TILE_SM: Pixels = px(24.);
     pub const TILE: Pixels = px(40.);
     pub const THUMB: Pixels = px(16.);
     pub const TRACK: Pixels = px(4.);
@@ -331,7 +330,6 @@ pub mod width {
     pub const LANE_DIFF: Pixels = px(96.);
     pub const LANE_ACTION: Pixels = px(72.);
     pub const LANE_STATE: Pixels = px(116.);
-    pub const CHOICE: Pixels = px(128.);
     pub const NOTE: Pixels = px(312.);
     pub const LANE: Pixels = px(370.);
     pub const SAMPLE: Pixels = px(480.);

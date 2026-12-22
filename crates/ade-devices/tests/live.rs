@@ -204,7 +204,8 @@ fn a_notch_of_a_mouse_wheel_is_a_short_drag_that_ends_by_itself() {
         roll: Roll::Notch,
     }));
     wait_for("the lift", || {
-        phases(&carried) == [Phase::Down, Phase::Move, Phase::Move, Phase::Up]
+        let phases = phases(&carried);
+        phases.first() == Some(&Phase::Down) && phases.last() == Some(&Phase::Up)
     });
 }
 

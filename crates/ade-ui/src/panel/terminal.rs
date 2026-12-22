@@ -10,12 +10,12 @@ use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportE
 
 use super::Panel;
 use crate::cockpit::Cockpit;
-use crate::fill;
 use crate::ids;
 use crate::terminals::{Preset, TabId, TerminalTab, Terminals};
 use crate::theme::layout;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::empty_state;
+use crate::words::Words as _;
 
 const NO_TERMINAL: &str = "No terminal is open";
 const NO_TERMINAL_NOTE: &str = "A shell opens in the folder of this session.";
@@ -59,13 +59,17 @@ fn strip(
     let theme = cx.theme();
     let maximized = cockpit.read(cx).terminal_maximized();
     let toggle = cockpit.clone();
-    let line = theme.border;
     h_flex()
         .id(ids::TERMINAL_TABS)
         .flex_none()
         .w_full()
         .min_w_0()
         .h(size::ROW_LG)
+        .pl(space::S5)
+        .pr(space::S3)
+        .gap(space::S5)
+        .border_b_1()
+        .border_color(theme.border)
         .children(tabs.iter().map(|tab| {
             let shown = active.is_some_and(|active| active.id == tab.id);
             terminal_tab(terminals, session.id, tab, shown, cx)
@@ -74,11 +78,8 @@ fn strip(
             h_flex()
                 .flex_1()
                 .h_full()
-                .pl(space::S1)
-                .pr(space::ICON_EDGE)
+                .ml(-space::S2)
                 .justify_between()
-                .border_b_1()
-                .border_color(line)
                 .child(new_tab(terminals, session, cx))
                 .child(
                     Button::new(ids::TERMINAL_MAXIMIZE)
@@ -118,24 +119,26 @@ fn terminal_tab(
     let closes = !tab.agent || ended;
     let select = terminals.clone();
     let bright = theme.foreground;
-    let sunk = fill::inset(cx);
     h_flex()
         .id(ids::terminal_tab(id.value()))
+        .relative()
         .min_w_0()
         .h_full()
-        .pl(space::S3)
-        .pr(if closes { space::S1 } else { space::S3 })
         .gap(space::S1)
-        .when(!active, |tab| tab.border_b_1())
-        .border_r_1()
-        .border_color(theme.border)
         .type_meta()
-        .font_medium()
         .cursor_pointer()
         .text_color(theme.muted_foreground)
         .hover(move |tab| tab.text_color(bright))
         .when(active, |tab| {
-            tab.pb(layout::HAIRLINE).bg(sunk).text_color(bright)
+            tab.text_color(bright).font_semibold().child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(space::ICON_EDGE)
+                    .h(layout::HAIRLINE)
+                    .bg(bright),
+            )
         })
         .on_click(move |_, window, cx| {
             select.update(cx, |terminals, cx| {
@@ -215,8 +218,8 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     let open = Button::new(ids::TERMINAL_OPEN_SHELL)
-        .outline()
         .label("Open a shell")
+        .word(cx.theme().foreground, cx)
         .on_click(move |_, window, cx| {
             terminals.update(cx, |terminals, cx| {
                 terminals.open_preset(&session, Preset::Shell, window, cx);
@@ -258,8 +261,8 @@ fn ended(
             .id(ids::TERMINAL_ENDED)
             .flex_none()
             .h(size::ROW_XL)
-            .pl(space::S3)
-            .pr(space::ICON_EDGE)
+            .pl(space::S5)
+            .pr(space::S5 - press::PAD)
             .gap(space::S3)
             .border_t_1()
             .border_color(theme.border)
@@ -274,8 +277,8 @@ fn ended(
             )
             .child(
                 Button::new(ids::TERMINAL_RESTART)
-                    .ghost()
                     .label("Start again")
+                    .word(theme.foreground, cx)
                     .on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {
                             terminals.start_again(&session, id, window, cx);

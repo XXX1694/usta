@@ -1,17 +1,20 @@
 use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff};
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::{Escape, Input};
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::Escape;
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
 
 use super::Target;
 use super::lines::place_of;
+use crate::fill;
+use crate::folio::{blank, parted};
 use crate::ids;
 use crate::panel::Panel;
-use crate::tokens::space;
-use crate::widgets::{Idle as _, mono};
+use crate::tokens::{press, space};
+use crate::widgets::mono;
+use crate::words::Words as _;
 
 pub fn pointed(path: &str, line: u32, comment: &str) -> String {
     let place = if path.contains(char::is_whitespace) {
@@ -70,13 +73,27 @@ pub(super) fn comment_box(
 ) -> impl IntoElement {
     let theme = cx.theme();
     let empty = panel.review.comment.read(cx).value().trim().is_empty();
+    let send = Button::new(ids::COMMENT_SEND)
+        .label("Send to agent")
+        .tooltip("Puts the comment into the message box; you send it")
+        .commit(empty, cx)
+        .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
+    let cancel = Button::new(ids::COMMENT_CANCEL)
+        .label("Cancel")
+        .word(theme.foreground, cx)
+        .mr(-press::PAD)
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.cancel_comment(cx);
+            this.back_to_the_line(window, cx);
+        }));
     v_flex()
         .id(ids::COMMENT_BOX)
         .w_full()
         .flex_none()
-        .px(space::S3)
-        .py(space::S2)
-        .gap(space::S2)
+        .px(space::S5)
+        .py(space::S3)
+        .gap(space::S3)
+        .bg(fill::card(cx))
         .font_family(theme.font_family.clone())
         .children(apart_from.map(|target| {
             mono(format!("{}:{}", target.path, target.line), cx)
@@ -85,37 +102,14 @@ pub(super) fn comment_box(
         }))
         .child(
             div()
-                .id(ids::COMMENT_INPUT)
                 .w_full()
                 .on_action(cx.listener(|this, _: &Escape, window, cx| {
                     this.cancel_comment(cx);
                     this.back_to_the_line(window, cx);
                 }))
-                .child(Input::new(&panel.review.comment))
-                .test_support(),
+                .child(blank(ids::COMMENT_INPUT, &panel.review.comment)),
         )
-        .child(
-            h_flex()
-                .justify_end()
-                .gap(space::S2)
-                .child(
-                    Button::new(ids::COMMENT_CANCEL)
-                        .ghost()
-                        .label("Cancel")
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.cancel_comment(cx);
-                            this.back_to_the_line(window, cx);
-                        })),
-                )
-                .child(
-                    Button::new(ids::COMMENT_SEND)
-                        .primary()
-                        .label("Send to agent")
-                        .tooltip("Puts the comment into the message box; you send it")
-                        .idle_solid(cx, empty)
-                        .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx))),
-                ),
-        )
+        .child(parted(send, Some(cancel.into_any_element())))
         .test_support()
 }
 

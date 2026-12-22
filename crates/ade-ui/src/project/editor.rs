@@ -1,18 +1,20 @@
 use ade_core::ProjectId;
 use ade_project::{Document, KitKind, plain_name, valid_name};
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Stateful, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
 
 use super::kit::Mode;
-use super::{ProjectView, form_end, form_row, input, labeled, written};
+use super::{ProjectView, written};
 use crate::fill;
+use crate::folio::blank;
 use crate::ids;
-use crate::page;
-use crate::tokens::{radius, space};
+use crate::page::{self, Leaf};
+use crate::tokens::{Type, leaf as paper, press, radius, space};
+use crate::words::Words as _;
 
 const NAME_HINT: &str = "Lowercase letters, digits and dashes. It names the file";
 const DESCRIPTION_HINT: &str = "One line. Claude Code reads it to decide when to use this";
@@ -183,6 +185,7 @@ pub(super) fn editor(
     project: ProjectId,
     kind: KitKind,
     existing: bool,
+    leaf: Leaf,
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     let fields = &view.forms.kit;
@@ -209,65 +212,62 @@ pub(super) fn editor(
         .on_click(cx.listener(|this, keep: &bool, _, cx| {
             this.set_keep_in_library(*keep, cx);
         }));
-    let buttons = h_flex()
-        .gap(space::S2)
+    let save = Button::new(ids::KIT_SAVE)
+        .label("Save")
+        .commit(false, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.save_kit_item(project, cx);
+        }));
+    let cancel = Button::new(ids::KIT_CANCEL)
+        .label("Cancel")
+        .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
+        .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
+    let end = h_flex()
+        .w_full()
+        .gap(space::S4)
+        .child(save)
+        .child(div().flex_1().min_w_0().child(keep))
+        .child(cancel);
+    let hint = |text: &'static str| Some(page::hint(text, cx).into_any_element());
+    v_flex()
+        .w_full()
         .child(
-            Button::new(ids::KIT_CANCEL)
-                .ghost()
-                .label("Cancel")
-                .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx))),
+            leaf.row(None, div().type_title().child(title))
+                .pt(paper::SECTION),
         )
-        .child(
-            Button::new(ids::KIT_SAVE)
-                .primary()
-                .label("Save")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.save_kit_item(project, cx);
-                })),
-        );
-    page::block(
-        title,
-        [
-            form_row(
-                ids::setting("Name"),
-                labeled("Name", NAME_HINT, input(ids::KIT_NAME, &fields.name), cx),
-            ),
-            form_row(
-                ids::setting("Description"),
-                labeled(
-                    "Description",
-                    DESCRIPTION_HINT,
-                    input(ids::KIT_DESCRIPTION, &fields.description),
-                    cx,
-                ),
-            ),
+        .child(page::field(
+            leaf,
+            "Name",
+            blank(ids::KIT_NAME, &fields.name).named("Name"),
+            hint(NAME_HINT),
+            cx,
+        ))
+        .child(page::field(
+            leaf,
+            "Description",
+            blank(ids::KIT_DESCRIPTION, &fields.description).named("Description"),
+            hint(DESCRIPTION_HINT),
+            cx,
+        ))
+        .child(page::field(
+            leaf,
+            "Instructions",
             instructions(view, cx),
-        ],
-        cx,
-    )
-    .child(form_end(keep.into_any_element(), buttons).pt(space::S2))
-    .into_any_element()
+            None,
+            cx,
+        ))
+        .child(leaf.row(None, end).pt(space::S6))
+        .into_any_element()
 }
 
-fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> Stateful<Div> {
-    v_flex()
-        .id(ids::setting("Instructions"))
+fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> impl IntoElement {
+    div()
+        .id(ids::KIT_BODY)
         .w_full()
-        .px(space::CARD)
-        .py(space::S3)
-        .gap(space::S2)
-        .child("Instructions")
-        .child(
-            div()
-                .id(ids::KIT_BODY)
-                .w_full()
-                .px(space::S2)
-                .py(space::S1)
-                .rounded(radius::MD)
-                .border_1()
-                .border_color(cx.theme().input)
-                .bg(fill::inset(cx))
-                .child(Textarea::new(&view.forms.kit.body).appearance(false))
-                .test_support(),
-        )
+        .px(space::S2)
+        .rounded(radius::LG)
+        .bg(fill::inset(cx))
+        .child(Textarea::new(&view.forms.kit.body).appearance(false))
+        .test_support()
 }

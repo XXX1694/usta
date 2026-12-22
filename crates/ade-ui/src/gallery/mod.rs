@@ -5,6 +5,7 @@ mod controls;
 mod devices;
 mod foundations;
 mod look;
+mod pages;
 mod sessions;
 mod steps;
 mod subagents;
@@ -26,7 +27,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 32] = [
+const SECTIONS: [(&str, &str, Sample); 33] = [
     (
         "Controls",
         "A button is a word with room around it: the ground comes under the pointer and answers a press with a lighter fill. One solid word commits. A field is a line on the sheet.",
@@ -133,9 +134,14 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
         look::inbox,
     ),
     (
-        "Setting rows",
-        "Settings and the project page: 48 px rows in a section card, the name over a short hint, the control at the right edge. Every held key has a cap of its own.",
-        look::settings,
+        "Pages",
+        "Settings and the project page stand on the leaf of Home: names in the narrow left margin, one column, a hairline under every row, the control at its right end. Under 760 px the names go above.",
+        pages::rows,
+    ),
+    (
+        "Answers",
+        "Yes and no part ways: the one solid button stands at the left edge of the text, Cancel is a word at the end of the line. What waits for the person has the amber rule.",
+        pages::answers,
     ),
     (
         "Rows",

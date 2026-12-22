@@ -240,7 +240,6 @@ pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
 
 pub trait Idle: Sized {
     fn idle(self, cx: &App, disabled: bool) -> Self;
-    fn idle_solid(self, cx: &App, disabled: bool) -> Self;
 }
 
 impl Idle for Button {
@@ -249,11 +248,5 @@ impl Idle for Button {
         self.disabled(disabled).when(disabled, |button| {
             button.text_color(fill::idle(cx)).border_color(border)
         })
-    }
-
-    fn idle_solid(self, cx: &App, disabled: bool) -> Self {
-        let surface = fill::hover(cx);
-        self.idle(cx, disabled)
-            .when(disabled, |button| button.bg(surface))
     }
 }

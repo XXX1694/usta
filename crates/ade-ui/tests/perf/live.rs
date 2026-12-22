@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, BusEvent, EventBus};
+use ade_core::{AgentStatus, BusEvent, EventBus, Surface};
 use ade_devices::live::{Act, Phase, Place, Touch};
 use ade_devices::{DemoPhone, Device, DeviceError};
 use ade_mcp::{Listed, Machine, Toolbox};
@@ -74,6 +74,12 @@ pub fn desk_on(cx: &mut TestAppContext, phones: usize, machine: Arc<dyn Machine>
         toolbox
             .hand_over(busy.id, &format!("ios:phone-{phone}"))
             .unwrap();
+    }
+    let platform = toolbox.viewport(busy.id).screens()[0].platform();
+    if platform == "android" {
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.show_surface(Surface::Android, cx);
+        });
     }
     let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
     wait_until(cx, "every phone", |cx| {

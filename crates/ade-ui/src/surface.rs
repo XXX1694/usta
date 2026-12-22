@@ -17,10 +17,6 @@ pub trait Card: Styled + Sized {
             .bg(fill::card(cx))
     }
 
-    fn waiting_card(self, waiting: bool, cx: &App) -> Self {
-        asking(self.card(cx), waiting, cx)
-    }
-
     fn slip(self, cx: &App) -> Self {
         self.bg(fill::card(cx)).rounded(radius::LG)
     }

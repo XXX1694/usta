@@ -68,7 +68,7 @@ pub fn commands() -> Vec<Command> {
             || Box::new(NewSession),
         ),
         command(
-            "Go to the next session that needs you",
+            "Next session that needs you",
             IconName::Bell,
             &["waiting", "attention", "inbox", "review"],
             || Box::new(NextNeedsYou),
