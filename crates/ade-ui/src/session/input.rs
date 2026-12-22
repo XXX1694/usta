@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ade_core::AgentKind;
+use ade_core::{AgentKind, SessionId};
 use gpui_kit::{Context, ExternalPaths, PathPromptOptions, Window};
 
 use super::SessionView;
@@ -81,6 +81,21 @@ impl SessionView {
             cx.notify();
         }
         sent
+    }
+
+    pub(super) fn run_command_in(
+        &mut self,
+        session: SessionId,
+        command: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let sent = self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.send_prompt_to(session, command, cx)
+        });
+        if sent {
+            self.note_sent(session, command, cx);
+            cx.notify();
+        }
     }
 
     fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
