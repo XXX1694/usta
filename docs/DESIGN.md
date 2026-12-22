@@ -279,6 +279,7 @@ One outline set, Lucide from the kit: `row_icon` 16 in rows and in the margin, `
 - A row that nobody sees is not built: `lazy(height, always, build)` keeps the room of a row and builds it in prepaint only near the view. Its state is read before that, because element ids differ between the phases.
 - A menu is built when somebody points at its row, never for every row.
 - `Sidebar` and `SessionView` are cached columns: whatever they show, they must observe (`tests/cached_columns.rs`).
+- The side panel is kept too, but only on Changes (`kept::side_panel`): an open diff rests while an agent works beside it. Preview and Terminal are drawn with every tick, so a live device, checks and shells never freeze (`tests/cached_panel.rs`).
 - The figures are in `docs/PROGRESS.md` → Performance.
 
 ## Keys
