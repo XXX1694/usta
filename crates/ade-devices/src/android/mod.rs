@@ -1,5 +1,6 @@
 mod avd;
 mod boot;
+mod browser;
 mod controller;
 mod device;
 mod door;

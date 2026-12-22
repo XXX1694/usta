@@ -15,8 +15,8 @@ const THREAD: &str = "usta-lane-film";
 const LONGEST_SIDE: u32 = 640;
 const QUALITY: u8 = 78;
 const EVERY: Duration = Duration::from_millis(125);
-const KEPT: Duration = Duration::from_secs(6);
-const MOST: usize = 64;
+const KEPT: Duration = Duration::from_secs(15);
+const MOST: usize = 96;
 const GLANCE: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Debug)]
@@ -133,13 +133,13 @@ mod tests {
             at: now - Duration::from_secs(ago),
             jpeg: Vec::new(),
         };
-        let mut snaps: VecDeque<Snap> = [30, 9, 5, 1].map(snap).into();
+        let mut snaps: VecDeque<Snap> = [40, 20, 5, 1].map(snap).into();
         forget_old(&mut snaps, now);
         let ages: Vec<u64> = snaps
             .iter()
             .map(|snap| now.duration_since(snap.at).as_secs())
             .collect();
-        assert_eq!(ages, [9, 5, 1]);
+        assert_eq!(ages, [20, 5, 1]);
         snaps.extend((0..MOST * 2).map(|_| snap(0)));
         forget_old(&mut snaps, now);
         assert_eq!(snaps.len(), MOST);
