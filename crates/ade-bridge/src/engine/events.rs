@@ -1,29 +1,32 @@
-use ade_core::{
-    AgentStatus, EventBus, PermissionDecision, SessionTask, TaskState, TraceKind, TracePayload,
-};
+use ade_core::{AgentStatus, EventBus, SessionTask, TaskState, TraceKind, TracePayload};
 use serde_json::Value;
 
 use super::Live;
+use super::turn::Turn;
+use crate::agent::Agent;
 use crate::describe::{first_line, said_line, shorten};
 use crate::event::{HookEvent, HookKind};
 use crate::paste::without_paste_marks;
+use crate::report::{Report, reports_in};
 use crate::status::StatusLine;
 
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
+const CLOSED: &str = "The conversation was closed";
 
 impl Live {
     pub(super) fn handle(&mut self, event: HookEvent, bus: &EventBus) {
         if let Some(surprise) = self.absorb(&event.common) {
             bus.publish_trace(self.trace(TraceKind::Error, surprise).finished());
         }
-        let inside_subagent = event.common.agent_id.is_some();
+        let by = Agent::of(&event.common);
         match event.kind {
             HookKind::SessionStart { source } => {
                 if source == "clear" {
                     self.session.cleared_at = Some(ade_core::time::now());
                 }
-                if !self.session.agent_status.is_ended()
+                if source != "compact"
+                    && !self.session.agent_status.is_ended()
                     && self.session.agent_status != AgentStatus::Working
                 {
                     self.session.activity = Some(match source.as_str() {
@@ -34,7 +37,7 @@ impl Live {
                 }
             }
             HookKind::UserPromptSubmit { prompt } => self.prompt(&prompt, bus),
-            HookKind::PreToolUse(call) => self.tool_started(&call, bus),
+            HookKind::PreToolUse(call) => self.tool_started(&by, &call, bus),
             HookKind::PostToolUse {
                 tool_name,
                 tool_input,
@@ -42,6 +45,7 @@ impl Live {
                 tool_response,
                 ..
             } => self.tool_finished(
+                &by,
                 &tool_name,
                 &tool_input,
                 tool_use_id.as_deref(),
@@ -54,8 +58,15 @@ impl Live {
                 tool_use_id,
                 error,
                 ..
-            } => self.tool_failed(&tool_name, &tool_input, tool_use_id.as_deref(), &error, bus),
-            HookKind::PermissionDenied(call) => self.denied_by_claude(&call, bus),
+            } => self.tool_failed(
+                &by,
+                &tool_name,
+                &tool_input,
+                tool_use_id.as_deref(),
+                &error,
+                bus,
+            ),
+            HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
             HookKind::Notification {
                 message,
                 notification_type,
@@ -74,46 +85,49 @@ impl Live {
                 delta,
                 ..
             } => {
-                if !inside_subagent {
+                if by.is_main() {
                     self.display(&message_id, index, last, delta, bus);
                 }
             }
             HookKind::Stop {
                 last_assistant_message,
+                background_tasks,
                 ..
-            } => self.stopped(last_assistant_message.as_deref(), bus),
+            } => {
+                self.count_the_crew(&background_tasks, bus);
+                self.stopped(last_assistant_message.as_deref(), bus);
+            }
             HookKind::StopFailure {
                 error,
                 error_details,
-            } => self.stop_failed(&error, &error_details, bus),
-            HookKind::SubagentStart => {
-                if let Some(kind) = event.common.agent_type.filter(|kind| !kind.is_empty()) {
-                    self.working(format!("Subagent {kind} is working"));
-                }
-            }
+            } => self.stop_failed(&by, &error, &error_details, bus),
+            HookKind::SubagentStart => self.subagent_started(&by),
+            HookKind::SubagentStop { .. } => self.subagent_stopped(&by, bus),
             HookKind::TaskCreated {
                 task_id,
                 task_subject,
                 ..
-            } => self.task(&task_id, &task_subject, TaskState::Pending),
+            } if by.is_main() => self.task(&task_id, &task_subject, TaskState::Pending),
             HookKind::TaskCompleted {
                 task_id,
                 task_subject,
-            } => self.task(&task_id, &task_subject, TaskState::Done),
-            HookKind::PreCompact => self.working("Compacting the conversation"),
-            HookKind::PostCompact => self.working("Continuing after compacting"),
-            HookKind::Interrupt => {
-                self.cancel_asks(PermissionDecision::Cancelled, bus);
-                self.drop_checks(bus);
-                self.close_message(bus);
-                self.rest("Interrupted");
-            }
+            } if by.is_main() => self.task(&task_id, &task_subject, TaskState::Done),
+            HookKind::PreCompact { trigger } if by.is_main() => self.compacting(&trigger),
+            HookKind::PostCompact if by.is_main() => self.compacted(),
+            HookKind::Interrupt => self.interrupted(&by, bus),
             HookKind::SessionEnd { .. } => {
-                self.cancel_asks(PermissionDecision::Cancelled, bus);
-                self.drop_checks(bus);
-                self.close_message(bus);
+                self.leave(bus);
+                if matches!(
+                    self.session.agent_status,
+                    AgentStatus::Working | AgentStatus::NeedsYou
+                ) {
+                    self.rest(CLOSED);
+                }
             }
-            HookKind::SubagentStop { .. }
+            HookKind::TaskCreated { .. }
+            | HookKind::TaskCompleted { .. }
+            | HookKind::PreCompact { .. }
+            | HookKind::PostCompact
             | HookKind::CwdChanged
             | HookKind::PostToolBatch
             | HookKind::PermissionRequest { .. }
@@ -121,23 +135,48 @@ impl Live {
         }
     }
 
-    pub(super) fn rest(&mut self, activity: impl Into<String>) {
-        if !self.session.agent_status.is_ended() {
-            self.session.agent_status = if self.session.diff.files > 0 {
-                AgentStatus::ReadyForReview
-            } else {
-                AgentStatus::Idle
-            };
+    fn subagent_started(&mut self, by: &Agent) {
+        if let Agent::Sub(id) = by {
+            let launches = self.tools.launches(self.crew.signature(id).0);
+            self.crew.launched_by_one_of(id, &launches);
+            self.crew.works(id);
+            self.show_crew();
         }
-        self.session.activity = Some(activity.into());
-        self.session.attention = None;
+    }
+
+    fn reported(&mut self, reports: Vec<Report>, bus: &EventBus) {
+        self.drop_checks(bus);
+        if self.session.agent_status != AgentStatus::Working {
+            self.session.turn_started_at = Some(ade_core::time::now());
+        }
+        for report in reports {
+            let by = if self.crew.knows(&report.task) {
+                Agent::Sub(report.task.clone())
+            } else {
+                Agent::Main
+            };
+            if report.is_final() {
+                self.subagent_stopped(&by, bus);
+            }
+            let text = report.result.unwrap_or_else(|| report.summary.clone());
+            let row = self
+                .trace_by(&by, TraceKind::Subagent, shorten(&report.summary, SUMMARY))
+                .with_payload(TracePayload::Text { text });
+            bus.publish_trace(row.finished());
+        }
+        self.busy(&Agent::Main, "Thinking");
     }
 
     fn prompt(&mut self, prompt: &str, bus: &EventBus) {
-        self.cancel_asks(PermissionDecision::Cancelled, bus);
+        if let Some(reports) = reports_in(prompt) {
+            self.reported(reports, bus);
+            return;
+        }
+        self.turn_is_past(&Agent::Main, bus);
         self.drop_checks(bus);
         self.gate_tries = 0;
-        self.close_message(bus);
+        self.close_message(&Agent::Main, bus);
+        self.session.turn_started_at = Some(ade_core::time::now());
         let prompt = without_paste_marks(prompt);
         let event = self
             .trace(TraceKind::Prompt, first_line(&prompt, SUMMARY))
@@ -149,20 +188,24 @@ impl Live {
             self.session.title = first_line(&prompt, TITLE);
             self.session.prompt = prompt;
         }
-        self.working("Thinking");
+        self.busy(&Agent::Main, "Thinking");
     }
 
     fn stopped(&mut self, last: Option<&str>, bus: &EventBus) {
-        self.cancel_asks(PermissionDecision::Cancelled, bus);
+        if self.compaction.is_some() {
+            self.rest_as_before();
+            return;
+        }
+        self.turn_is_past(&Agent::Main, bus);
         self.conclude(last, bus);
         let said = last.map(|last| said_line(last, SUMMARY));
-        self.rest(
+        self.end_turn(
             said.filter(|said| !said.is_empty())
                 .unwrap_or_else(|| "Finished".to_owned()),
         );
     }
 
-    fn stop_failed(&mut self, error: &Value, details: &Value, bus: &EventBus) {
+    fn stop_failed(&mut self, by: &Agent, error: &Value, details: &Value, bus: &EventBus) {
         let reason = [error, details]
             .into_iter()
             .find_map(|value| match value {
@@ -171,13 +214,22 @@ impl Live {
                 other => Some(other.to_string()),
             })
             .unwrap_or_else(|| "Claude Code did not say why".to_owned());
-        self.close_message(bus);
+        let asked = self.waits_on(by);
+        self.close_message(by, bus);
+        self.turn_is_past(by, bus);
         let event = self
-            .trace(TraceKind::Error, "The turn stopped on an error")
+            .trace_by(by, TraceKind::Error, "The turn stopped on an error")
             .with_payload(TracePayload::Text {
                 text: reason.clone(),
             });
         bus.publish_trace(event.finished());
+        if !by.is_main() {
+            if asked {
+                self.resume();
+            }
+            return;
+        }
+        self.turn = Turn::Over;
         self.needs_you(format!("The turn stopped: {}", shorten(&reason, SUMMARY)));
     }
 

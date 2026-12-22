@@ -1,3 +1,4 @@
+mod agent;
 mod describe;
 mod engine;
 mod error;
@@ -6,6 +7,7 @@ mod forwarder;
 mod install;
 mod paste;
 mod patch;
+mod report;
 mod server;
 mod status;
 mod tools;
@@ -21,7 +23,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 pub use error::BridgeError;
-pub use event::{Common, ContextWindow, HookEvent, HookKind, ToolCall};
+pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};

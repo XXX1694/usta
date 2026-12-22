@@ -1,0 +1,139 @@
+use std::collections::VecDeque;
+
+use ade_core::{EventId, ToolStatus, TraceEvent, TracePayload};
+use serde_json::Value;
+
+use crate::agent::{Agent, Whose};
+use crate::describe::is_subagent;
+use crate::event::ToolCall;
+
+const REMEMBERED: usize = 64;
+const DEFAULT_KIND: &str = "general-purpose";
+
+struct Running {
+    by: Agent,
+    id: String,
+    tool: String,
+    input: Value,
+    row: TraceEvent,
+}
+
+#[derive(Default)]
+pub(super) struct Tools {
+    running: Vec<Running>,
+    ended: VecDeque<(String, TraceEvent)>,
+}
+
+pub(super) enum Outcome {
+    Done(String),
+    Failed(String),
+}
+
+impl Tools {
+    pub(super) fn start(&mut self, by: &Agent, call: &ToolCall, row: TraceEvent) {
+        if let Some(id) = call.tool_use_id.clone() {
+            self.running.push(Running {
+                by: by.clone(),
+                id,
+                tool: call.tool_name.clone(),
+                input: call.tool_input.clone(),
+                row,
+            });
+        }
+    }
+
+    pub(super) fn has_ended(&self, id: Option<&str>) -> bool {
+        id.is_some_and(|id| self.ended.iter().any(|(ended, _)| ended == id))
+    }
+
+    pub(super) fn launches(&self, kind: &str) -> Vec<EventId> {
+        self.running
+            .iter()
+            .filter(|known| is_subagent(&known.tool))
+            .filter(|known| {
+                let wanted = known.input.get("subagent_type").and_then(Value::as_str);
+                wanted.unwrap_or(DEFAULT_KIND) == kind
+            })
+            .map(|known| known.row.id)
+            .collect()
+    }
+
+    pub(super) fn end(
+        &mut self,
+        id: Option<&str>,
+        unheard: impl FnOnce() -> TraceEvent,
+    ) -> TraceEvent {
+        if let Some(row) = self.end_known(id) {
+            return row;
+        }
+        let Some(id) = id else {
+            return unheard();
+        };
+        if let Some((_, row)) = self.ended.iter().find(|(ended, _)| ended == id) {
+            return row.clone();
+        }
+        let row = unheard();
+        self.keep(id.to_owned(), row.clone());
+        row
+    }
+
+    pub(super) fn end_known(&mut self, id: Option<&str>) -> Option<TraceEvent> {
+        let at = self
+            .running
+            .iter()
+            .position(|known| Some(known.id.as_str()) == id)?;
+        let tool = self.running.remove(at);
+        Some(self.remember(tool))
+    }
+
+    pub(super) fn end_same(&mut self, by: &Agent, tool: &str, input: &Value) -> Option<TraceEvent> {
+        let at = self
+            .running
+            .iter()
+            .position(|known| known.by == *by && known.tool == tool && known.input == *input)?;
+        let tool = self.running.remove(at);
+        Some(self.remember(tool))
+    }
+
+    pub(super) fn end_all(&mut self, whose: Whose<'_>) -> Vec<TraceEvent> {
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.running)
+            .into_iter()
+            .partition(|tool| whose.covers(&tool.by));
+        self.running = kept;
+        gone.into_iter().map(|tool| self.remember(tool)).collect()
+    }
+
+    fn remember(&mut self, tool: Running) -> TraceEvent {
+        self.keep(tool.id, tool.row.clone());
+        tool.row
+    }
+
+    fn keep(&mut self, id: String, row: TraceEvent) {
+        if self.ended.len() == REMEMBERED {
+            self.ended.pop_front();
+        }
+        self.ended.push_back((id, row));
+    }
+}
+
+pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
+    let (code, done, said) = match outcome {
+        Outcome::Done(said) => (0, ToolStatus::Completed, said),
+        Outcome::Failed(said) => (1, ToolStatus::Failed, said),
+    };
+    let payload = match row.payload.clone() {
+        TracePayload::Command { command, .. } => TracePayload::Command {
+            command,
+            exit_code: Some(code),
+            output: said,
+        },
+        TracePayload::Tool { tool, input, .. } => TracePayload::Tool {
+            tool,
+            input,
+            output: Some(said),
+            status: done,
+        },
+        other => other,
+    };
+    row.with_payload(payload).finished()
+}

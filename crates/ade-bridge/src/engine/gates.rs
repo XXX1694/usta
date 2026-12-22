@@ -2,8 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use ade_core::{
-    AgentStatus, EventBus, GateStatus, PermissionDecision, ProjectId, SessionId, TraceEvent,
-    TraceKind, TracePayload,
+    AgentStatus, EventBus, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind, TracePayload,
 };
 use ade_project::Approvals;
 use ade_project::gates::{self, Checked, Outcome, Progress, Report};
@@ -13,6 +12,8 @@ use tokio::task::JoinHandle;
 
 use super::Live;
 use super::asks::Answer;
+use super::turn::Turn;
+use crate::agent::Agent;
 use crate::describe::said_line;
 use crate::server::Incoming;
 
@@ -91,16 +92,22 @@ impl Live {
         checks: &Checks,
         bus: &EventBus,
     ) {
-        self.cancel_asks(PermissionDecision::Cancelled, bus);
+        if self.compaction.is_some() {
+            let _ = answer.send(None);
+            self.rest_as_before();
+            return;
+        }
+        self.turn_is_past(&Agent::Main, bus);
         self.drop_checks(bus);
         self.conclude(last, bus);
         let said = last
             .map(|last| said_line(last, SUMMARY))
             .filter(|said| !said.is_empty())
             .unwrap_or_else(|| FINISHED.to_owned());
-        let Some(project) = self.session.project_id else {
+        let checkable = self.crew.line().is_none();
+        let Some(project) = self.session.project_id.filter(|_| checkable) else {
             let _ = answer.send(None);
-            self.rest(said);
+            self.end_turn(said);
             return;
         };
         let folder = self.session.project_root.clone();
@@ -122,7 +129,7 @@ impl Live {
                 if let Some(mut run) = self.gate.take() {
                     release(&mut run, None);
                     self.session.gate_status = GateStatus::NotRun;
-                    self.rest(run.said);
+                    self.end_turn(run.said);
                 }
             }
             Step::Progress(Progress::Started(check)) => {
@@ -158,8 +165,9 @@ impl Live {
                     self.gate_tries = 0;
                     if report.passed() {
                         self.session.gate_status = GateStatus::Passed;
-                        self.rest(run.said);
+                        self.end_turn(run.said);
                     } else {
+                        self.turn = Turn::Over;
                         self.session.gate_status = GateStatus::Failed;
                         self.session.agent_status = AgentStatus::GateFailed;
                         self.session.activity = Some(run.said);
@@ -177,6 +185,7 @@ impl Live {
                     self.working(FIXING);
                 } else {
                     release(&mut run, None);
+                    self.turn = Turn::Over;
                     self.session.agent_status = AgentStatus::GateFailed;
                     self.session.activity = Some(run.said);
                     self.session.attention = Some(still_failing(&report, self.gate_tries));
@@ -188,8 +197,16 @@ impl Live {
     pub(super) fn checks_abandoned(&mut self, ask: u64, bus: &EventBus) {
         if self.gate.as_ref().is_some_and(|run| run.ask == ask) {
             self.drop_checks(bus);
-            self.session.gate_status = GateStatus::NotRun;
-            self.rest(STOPPED);
+            self.end_turn(STOPPED);
+        }
+    }
+
+    pub(super) fn let_go(&mut self) {
+        for ask in &mut self.asks {
+            ask.let_go();
+        }
+        if let Some(run) = self.gate.as_mut() {
+            run.stop();
         }
     }
 
@@ -197,8 +214,8 @@ impl Live {
         let Some(mut run) = self.gate.take() else {
             return;
         };
-        run.task.abort();
-        release(&mut run, None);
+        run.stop();
+        self.session.gate_status = GateStatus::NotRun;
         for (_, row) in run.rows.drain() {
             let stopped = match row.payload.clone() {
                 TracePayload::Gate { check, command, .. } => TracePayload::Gate {
@@ -211,6 +228,13 @@ impl Live {
             };
             bus.publish_trace(row.with_payload(stopped).finished());
         }
+    }
+}
+
+impl GateRun {
+    fn stop(&mut self) {
+        self.task.abort();
+        release(self, None);
     }
 }
 

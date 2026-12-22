@@ -3,6 +3,7 @@ use serde_json::{Map, Value, json};
 
 use super::Live;
 use super::asks::{Answer, Ask, Question, answered, asked_as};
+use crate::agent::Agent;
 use crate::describe::shorten;
 
 const IN_TERMINAL: &str = "The question is waiting in the terminal";
@@ -11,6 +12,7 @@ impl Live {
     pub(super) fn questions(
         &mut self,
         ask: u64,
+        by: Agent,
         tool_input: Value,
         answer: Answer,
         bus: &EventBus,
@@ -20,6 +22,7 @@ impl Live {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
+        self.starts_to_ask(&by, bus);
         let mut pickable = !asked.is_empty();
         let mut items = Vec::new();
         for (index, question) in asked.iter().enumerate() {
@@ -39,7 +42,7 @@ impl Live {
             let many = question.get("multiSelect").and_then(Value::as_bool) == Some(true);
             pickable &= !many && !labels.is_empty() && !text.is_empty();
             let event = self
-                .trace(TraceKind::Question, shorten(&text, 160))
+                .trace_by(&by, TraceKind::Question, shorten(&text, 160))
                 .with_payload(TracePayload::Question {
                     request_id: format!("question-{ask}-{index}"),
                     question: text.clone(),
@@ -56,7 +59,6 @@ impl Live {
         if !pickable {
             items.iter_mut().for_each(hand_over);
         }
-        self.close_message(bus);
         for item in &items {
             bus.publish_trace(item.event.clone());
         }
@@ -74,6 +76,7 @@ impl Live {
         });
         self.asks.push(Ask::Questions {
             ask,
+            by,
             tool_input,
             items,
             answer,
@@ -154,11 +157,11 @@ impl Live {
         self.resume();
     }
 
-    pub(super) fn questions_answered(&mut self, response: &Value, bus: &EventBus) {
+    pub(super) fn questions_answered(&mut self, by: &Agent, response: &Value, bus: &EventBus) {
         let Some(at) = self
             .asks
             .iter()
-            .position(|ask| matches!(ask, Ask::Questions { .. }))
+            .position(|ask| matches!(ask, Ask::Questions { .. }) && ask.by() == by)
         else {
             return;
         };

@@ -3,11 +3,13 @@ use std::collections::BTreeMap;
 use ade_core::{EventBus, TraceEvent, TraceKind, TracePayload};
 
 use super::Live;
+use crate::agent::Agent;
 use crate::describe::said_line;
 
 const SUMMARY: usize = 120;
 
 pub(super) struct Streaming {
+    by: Agent,
     message_id: Option<String>,
     event: TraceEvent,
     parts: BTreeMap<u32, String>,
@@ -15,6 +17,24 @@ pub(super) struct Streaming {
 }
 
 impl Streaming {
+    fn new(message_id: Option<&str>, event: TraceEvent) -> Self {
+        Self {
+            by: Agent::Main,
+            message_id: message_id.map(str::to_owned),
+            event,
+            parts: BTreeMap::new(),
+            whole: None,
+        }
+    }
+
+    fn take_piece(&mut self, index: u32, piece: String, last: bool, bus: &EventBus) {
+        if self.whole.is_none() {
+            self.parts.insert(index, piece);
+            let finished = last || !self.event.is_running();
+            self.publish(finished, bus);
+        }
+    }
+
     fn text(&self) -> String {
         match &self.whole {
             Some(whole) => whole.clone(),
@@ -47,6 +67,12 @@ impl Live {
         bus: &EventBus,
     ) {
         self.streamed = true;
+        if let Some(closed) = &mut self.closed
+            && closed.message_id.as_deref() == Some(message_id)
+        {
+            closed.take_piece(index, delta, last, bus);
+            return;
+        }
         let adopted = self.message.as_mut().is_some_and(|message| {
             let known = message.message_id.as_deref() == Some(message_id);
             let from_stop = message.message_id.is_none()
@@ -60,13 +86,9 @@ impl Live {
             known || from_stop
         });
         if !adopted {
-            self.close_message(bus);
-            self.message = Some(Streaming {
-                message_id: Some(message_id.to_owned()),
-                event: self.trace(TraceKind::Message, ""),
-                parts: BTreeMap::new(),
-                whole: None,
-            });
+            self.close_message(&Agent::Main, bus);
+            let row = self.trace(TraceKind::Message, "");
+            self.message = Some(Streaming::new(Some(message_id), row));
         }
         let Some(message) = self.message.as_mut() else {
             return;
@@ -74,30 +96,23 @@ impl Live {
         if message.whole.is_some() {
             return;
         }
-        message.parts.insert(index, delta);
-        let finished = last || !message.event.is_running();
-        message.publish(finished, bus);
-        self.session.activity = Some(said_line(
-            &self
-                .message
-                .as_ref()
-                .map(Streaming::text)
-                .unwrap_or_default(),
-            SUMMARY,
-        ));
+        message.take_piece(index, delta, last, bus);
+        let line = said_line(&message.text(), SUMMARY);
+        self.tell(line);
     }
 
-    pub(super) fn close_message(&mut self, bus: &EventBus) {
-        if let Some(mut message) = self.message.take()
-            && message.event.is_running()
-        {
-            message.publish(true, bus);
+    pub(super) fn close_message(&mut self, by: &Agent, bus: &EventBus) {
+        if let Some(mut message) = self.message.take_if(|message| message.by == *by) {
+            if message.event.is_running() {
+                message.publish(true, bus);
+            }
+            self.closed = Some(message);
         }
     }
 
     pub(super) fn conclude(&mut self, last: Option<&str>, bus: &EventBus) {
         let Some(last) = last.map(str::trim).filter(|last| !last.is_empty()) else {
-            self.close_message(bus);
+            self.close_message(&Agent::Main, bus);
             return;
         };
         let continues = self
@@ -105,13 +120,8 @@ impl Live {
             .as_ref()
             .is_some_and(|message| last.starts_with(message.text().trim()));
         if !continues {
-            self.close_message(bus);
-            self.message = Some(Streaming {
-                message_id: None,
-                event: self.trace(TraceKind::Message, ""),
-                parts: BTreeMap::new(),
-                whole: None,
-            });
+            self.close_message(&Agent::Main, bus);
+            self.message = Some(Streaming::new(None, self.trace(TraceKind::Message, "")));
         }
         if let Some(message) = self.message.as_mut() {
             let changed = message.text().trim() != last || message.event.is_running();
@@ -127,16 +137,12 @@ impl Live {
         if self.said.as_deref() == Some(text) {
             return;
         }
-        self.close_message(bus);
-        let mut message = Streaming {
-            message_id: None,
-            event: self.trace(TraceKind::Message, ""),
-            parts: BTreeMap::new(),
-            whole: Some(text.to_owned()),
-        };
+        self.close_message(&Agent::Main, bus);
+        let mut message = Streaming::new(None, self.trace(TraceKind::Message, ""));
+        message.whole = Some(text.to_owned());
         message.publish(true, bus);
         self.message = Some(message);
         self.said = Some(text.to_owned());
-        self.session.activity = Some(said_line(text, SUMMARY));
+        self.tell(said_line(text, SUMMARY));
     }
 }
