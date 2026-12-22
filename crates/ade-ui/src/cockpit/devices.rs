@@ -178,6 +178,14 @@ impl Cockpit {
         }
     }
 
+    pub fn watch_devices(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let started = self.started_surfaces(session);
+        if !started.is_empty() {
+            self.devices.surfaces.insert(session, started);
+            self.hear_the_acts(session, cx);
+        }
+    }
+
     fn hear_the_acts(&mut self, session: SessionId, cx: &mut Context<Self>) {
         let is_heard = |place: &Place| place._news.is_some();
         if self.devices.places.get(&session).is_some_and(is_heard) {

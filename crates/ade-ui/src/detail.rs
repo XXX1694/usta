@@ -1,5 +1,5 @@
 use ade_core::timeline::target_of;
-use ade_core::{TraceEvent, TracePayload, deeds};
+use ade_core::{ToolStatus, TraceEvent, TracePayload, deeds};
 
 const TAB: &str = "    ";
 
@@ -82,6 +82,14 @@ fn says_something(text: &str) -> bool {
 
 pub fn has_detail(event: &TraceEvent) -> bool {
     match &event.payload {
+        TracePayload::Tool {
+            tool,
+            output,
+            status,
+            ..
+        } if deeds::of(tool).is_some() => {
+            *status == ToolStatus::Failed && output.as_deref().is_some_and(says_something)
+        }
         TracePayload::Tool { output, .. } => {
             target_of(event).is_some() || output.as_deref().is_some_and(says_something)
         }
@@ -98,6 +106,10 @@ pub fn has_detail(event: &TraceEvent) -> bool {
 pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
     let mut lines = Vec::new();
     match &event.payload {
+        TracePayload::Tool { tool, output, .. } if deeds::of(tool).is_some() => {
+            let failed = output.iter().filter(|_| has_detail(event));
+            lines.extend(failed.flat_map(|output| plain(output)));
+        }
         TracePayload::Tool { output, .. } => {
             lines.extend(target_of(event).map(quiet));
             lines.extend(output.iter().flat_map(|output| plain(output)));
@@ -195,7 +207,7 @@ pub fn last_line(output: &str) -> Option<String> {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use ade_core::{GateStatus, SessionId, Stage, ToolStatus, TraceKind};
+    use ade_core::{GateStatus, SessionId, Stage, TraceKind};
 
     use super::*;
 
@@ -240,6 +252,25 @@ mod tests {
             output: output.map(str::to_owned),
             status: ToolStatus::Completed,
         })
+    }
+
+    #[test]
+    fn what_a_device_tool_tells_the_agent_stays_with_the_agent() {
+        let started = |status, said: &str| {
+            told(TracePayload::Tool {
+                tool: "usta: device_start".to_owned(),
+                input: serde_json::json!({ "device": "ios:6388779C" }),
+                output: Some(said.to_owned()),
+                status,
+            })
+        };
+        let done = started(ToolStatus::Completed, "Started ios:6388779C.");
+        assert!(!has_detail(&done) && event_detail(&done, 40).is_empty());
+        let failed = started(ToolStatus::Failed, "It does not start.");
+        assert!(has_detail(&failed));
+        let lines = event_detail(&failed, 40);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "It does not start.");
     }
 
     #[test]

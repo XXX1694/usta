@@ -9,7 +9,7 @@ use gpui_kit::{AnyElement, App, Context, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
-use crate::agent_look::sign_of;
+use crate::agent_look::{Sign, sign_of};
 use crate::cockpit::surface_of;
 use crate::format::is_web_address;
 use crate::ids;
@@ -156,6 +156,25 @@ fn several_devices(panel: &Panel, cx: &App) -> Button {
         })
 }
 
+fn signs(
+    panel: &Panel,
+    session: &TaskSession,
+    tabs: &[Surface],
+    active: Surface,
+    cx: &App,
+) -> Vec<Vec<Sign>> {
+    let cockpit = panel.cockpit.read(cx);
+    let agents = tabs.iter().map(|tab| cockpit.agents_on(session, *tab));
+    let agents: Vec<Vec<Option<String>>> = agents.collect();
+    let is_elsewhere = |(tab, there): (&Surface, &Vec<_>)| *tab != active && !there.is_empty();
+    if !tabs.iter().zip(&agents).any(is_elsewhere) {
+        return vec![Vec::new(); tabs.len()];
+    }
+    let sign = |agent: &Option<String>| sign_of(agent.as_deref());
+    let signs = agents.iter().map(|there| there.iter().map(sign).collect());
+    signs.collect()
+}
+
 fn surfaces(
     panel: &Panel,
     session: &TaskSession,
@@ -170,15 +189,15 @@ fn surfaces(
         .iter()
         .position(|surface| *surface == active)
         .unwrap_or_default();
+    let signs = signs(panel, session, &surfaces, active, cx);
     let pick = panel.cockpit.clone();
     let choices = surfaces.clone();
     Some(segmented(
         ids::PREVIEW_SURFACES,
-        surfaces.iter().map(|surface| {
-            let agents = panel.cockpit.read(cx).agents_on(session, *surface);
-            let signs = agents.iter().map(|agent| sign_of(agent.as_deref()));
-            Segment::new(surface.label()).worked_on_by(signs.collect())
-        }),
+        surfaces
+            .iter()
+            .zip(signs)
+            .map(|(surface, signs)| Segment::new(surface.label()).worked_on_by(signs)),
         selected,
         move |index: &usize, _, cx| {
             if let Some(surface) = choices.get(*index).copied() {

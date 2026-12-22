@@ -131,7 +131,7 @@ fn track(
                         .whitespace_nowrap()
                         .when(chosen, |word| word.font_semibold())
                         .child(segment.label)
-                        .children(segment.signs.into_iter().map(|sign| sign.mark(size::SIGN)))
+                        .children(segment.signs.into_iter().map(|sign| sign.mark(size::DOT)))
                         .children(segment.count.map(|(count, color)| {
                             div()
                                 .font_normal()

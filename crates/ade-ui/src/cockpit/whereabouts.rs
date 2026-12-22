@@ -132,8 +132,12 @@ impl Whereabouts {
     }
 
     pub(super) fn agents_on(&self, surface: Surface) -> Vec<Option<String>> {
+        let has_moved_on = |here: &Seen| {
+            let mut elsewhere = self.seen.iter().filter(|seen| seen.agent == here.agent);
+            elsewhere.any(|seen| seen.at > here.at + OWN_PAUSE)
+        };
         let there = self.seen.iter().filter(|seen| seen.surface == surface);
-        let mut there: Vec<&Seen> = there.collect();
+        let mut there: Vec<&Seen> = there.filter(|seen| !has_moved_on(seen)).collect();
         there.sort_by(|one, other| one.agent.cmp(&other.agent));
         there.into_iter().map(|seen| seen.agent.clone()).collect()
     }
@@ -162,6 +166,8 @@ mod tests {
         assert_eq!(place.surface(), Some(IOS));
         place.acts(None, ANDROID, None, after(start, 5));
         assert_eq!(place.surface(), Some(ANDROID));
+        assert_eq!(place.agents_on(ANDROID), [None]);
+        assert!(place.agents_on(IOS).is_empty(), "one agent is in one place");
     }
 
     #[test]
