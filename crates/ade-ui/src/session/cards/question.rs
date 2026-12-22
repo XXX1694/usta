@@ -88,18 +88,15 @@ pub(in super::super) fn question(
             }
         })
     };
-    let actions = {
-        let skip = Button::new(ids::question_action(id, "skip"))
-            .word(theme.foreground, cx)
-            .label(if in_terminal {
-                "Answer in terminal"
-            } else {
-                "Skip"
-            })
-            .idle(cx, sent)
-            .on_click(skip);
-        skip
-    };
+    let skip = Button::new(ids::question_action(id, "skip"))
+        .word(theme.foreground, cx)
+        .label(if in_terminal {
+            "Answer in terminal"
+        } else {
+            "Skip"
+        })
+        .idle(cx, sent)
+        .on_click(skip);
     let card = slip(cx)
         .child(waits(!sent, cx))
         .id(ids::question_card(id))
@@ -124,9 +121,11 @@ pub(in super::super) fn question(
                             .hover(move |style| style.bg(hover))
                             .keyboard_ring(cx)
                             .kept_by_keyboard()
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
                                 this.point_at(id, index, window, cx);
-                                this.answer(id, window, cx);
+                                if !click.is_keyboard() {
+                                    this.answer(id, window, cx);
+                                }
                             }))
                             .test_support()
                             .track_focus(&focus.clone().tab_stop(stop && !sent))
@@ -136,7 +135,7 @@ pub(in super::super) fn question(
         .when(elsewhere && in_terminal, |card| {
             card.child(moved(ids::question_action(id, "moved"), cx))
         })
-        .child(h_flex().w_full().ml(-press::PAD).child(actions))
+        .child(h_flex().w_full().ml(-press::PAD).child(skip))
         .on_key_down(cx.listener(move |this, event, window, cx| {
             this.question_key(id, event, window, cx);
         }))

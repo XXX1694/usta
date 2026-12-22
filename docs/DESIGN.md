@@ -25,13 +25,13 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | File, under `crates/ade-ui/src/` | What it owns |
 | - | - |
 | `theme.rs` | The palette, written once, and window geometry (`layout`) |
-| `tokens.rs` | Spacing, sizes, radii, type, motion; `sheet` (the chat), `leaf` (Home), `press` (buttons), `field` (the living code), `entry`, `tally` |
+| `tokens.rs` | Spacing, sizes, radii, type, motion; `sheet` (the chat), `leaf` (Home), `press` (buttons), `field` (the living code), `entry` |
 | `fill.rs` | Colour roles that the kit has no name for: card, inset, hover, menu row, selected, waiting, idle, added, removed |
-| `words.rs` | How an action looks: `word`, `commit`, `offered`, `receding`, `opens` |
+| `words.rs` | How an action looks: `word`, `control`, `commit`, `offered`, `opens` |
 | `contrast.rs` | Tests: every text and control colour against every surface it sits on |
 | `session/sheet.rs` | The chat's page: margin, gap, measure, the turquoise rule |
 | `session/entry.rs` | One entry of the feed: sign in the margin, one line of text, how entries join |
-| `session/edge.rs` | The first visible line starts whole |
+| `session/hold.rs`, `session/edge.rs` | The text stands still; the first visible line starts whole |
 | `home/leaf.rs` | Home's page: its margin, its rows and the rule that shows progress |
 | `role.rs`, `emblem.rs`, `marks.rs` | Which icon a role, an action, a device act and a tool gets |
 | `lazy.rs` | A row that is built only when it is near the view |
@@ -73,7 +73,9 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 | Scrim | `theme.overlay` | black at 65 % | under every dialog, over the whole window |
 | Text | `theme.foreground` | `#ededed` | |
 | Quiet text | `theme.muted_foreground` | `#9b9b9b` | meta, hints, signs in the margin |
-| Idle | `fill::idle(cx)` | quiet text at 81 % over the ground | a disabled button, a chevron, a shortcut hint. Too dim for a lit row: there it turns into `fill::idle_lit` |
+| Control | `fill::control()` | `#c8c8c8` | a live control: Auto, Opus, High, Show all |
+| Readout | `fill::idle(cx)` | `#7f7f7f` | a figure, a chevron, a hint, a task that is still to come. Too dim for a lit row: there it turns into `fill::idle_lit` |
+| Off | `fill::off()` | `#5a5a5a` | what cannot be used now, without a plate |
 | Agent | `theme.primary`, `theme.ring` | `#2ddcc8` | the working agent, progress, focus, the one primary action |
 | Waiting | `fill::waiting(cx)` | `#f7b53c` | what waits for the person: the dot, the question in the sidebar, the counter, Answer, the rule of a waiting card |
 | Passed, failed | `theme.success`, `theme.danger` | `#5cd67a`, `#ff7a7a` | short words, dots, figures of a diff |
@@ -110,13 +112,17 @@ Text of two sizes on one line shares its baseline: `drop_to_baseline(note, text)
 
 The chat is one page (`Sheet::of(room)`):
 
+A lane for signs stands left of the text at every size, so everything else has one left edge:
+
 - **Annotated**, from `sheet::ANNOTATED` 620 px: a margin of `MARGIN` 48, a `GAP` of 20, then the text, centred as one block. `sheet.row(note, body)` places both. The header, the tasks, the goal, the feed, the status line and the composer all stand on it, so the text of all of them starts on one line.
-- **Plain**, narrower: no margin, the text starts at 32, and a sign stands in the line before its text (`sheet.placed(sign)`).
+- **Plain**, narrower: a lane of `LANE` 34, the text starts at 56, also for the line under a title.
 - **Inner**: inside a subagent's block.
 
 In the margin: the time and the 2 px turquoise rule of what the person said, the resting embers of the agent's reply, the icon of a role or an action, "3/5" of the tasks, the target of the goal. Nothing in the margin is a word, except a time or a count.
 
 Space says what belongs together (`Shape::gap_after`): entries of one kind touch, `HALF` 13 between text and entries, 16 after what the person said, 24 around a waiting card. A new prompt opens a chapter: `CHAPTER` 48 of plain space above it. No line divides the turns. A short prompt whose last line would hold one word is shared out over its lines (`prompt::balanced`).
+
+**The text stands still under the reader** (`session/hold.rs`). When a card comes or goes, when a turn ends or a row leaves, the chat remembers where the topmost visible entry stands, and the last entry keeps at least the height that leaves it there; what is new fills that room first. So the text only ever moves up, by no more than the height of what is new, and that is eased.
 
 While the feed follows its end, its first line is whole: `edge::clean_start` covers a line whose letters the top edge cuts. A feed that the person scrolled is shown as it is.
 
@@ -124,7 +130,7 @@ Home is the same idea at another scale (`home/leaf.rs`): a margin of `leaf::MARG
 
 ## The living code
 
-`field/` draws faint code tokens, the sign that a machine works here. It never lies under text: beside the page when there is room (`beside_text`, `beside_page`), on both sides of an empty chat (`beside_nothing`) and in a panel that shows nothing. Never in the reading column. It is lit near the pointer, moves only while an agent works or the pointer does, and stands still under Reduce motion.
+`field/` draws faint code tokens, the sign that a machine works here. It is only where nobody reads: in Home's margins (`beside_page`), in the outer margins of a chat without a panel (`beside_text`), beside an empty chat (`beside_nothing`) and in a panel that shows nothing. Never in the reading column, in the sidebar or under data. It is lit near the pointer, moves only while an agent works or the pointer does, and stands still under Reduce motion.
 
 ## Spacing and size
 
@@ -187,12 +193,12 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 | What | How |
 | - | - |
 | The pointer over a row | the fill fades in over `FAST` 120 ms (`motion::hover_fill`) |
-| A new entry | 160 ms (`BASE`); a card that asks makes room over `ROOM` 300 ms, its ink a little later, and leaves the same way |
+| A new entry | makes room for itself over `BASE` 160 ms, words and cards over `ROOM` 300 ms, the ink of a card a little later |
 | Subagents that start together | one after another, `STAGGER` 70 ms apart |
 | A new reply | its words follow each other by `WORD_STEP` 28 ms, 420 ms in all |
 | The end of a subagent | its sign turns over `TURN` 240 ms |
 | A picture | develops over `DEVELOP` 420 ms |
-| The agent at work | the embers, the verb's shimmer and the living code share one clock of 40 ms (`STEP`), so a second has 25 frames at most |
+| The agent at work | its embers move in one place only: the open session's in its thinking line, the others in the sidebar. Every other mark is still (`widgets::still_mark`). Embers, shimmer and living code share one clock of 40 ms (`STEP`), so a second has 25 frames at most |
 
 **Reduce motion** leaves only changes of state: no shimmer, no embers, no pouring; the verb reads "Working…" and the window asks for no frame at all.
 
@@ -210,30 +216,32 @@ One outline set, Lucide from the kit: `row_icon` 16 in rows and in the margin, `
 
 | Need | Use |
 | - | - |
-| An action | `Words` on the kit's `Button`: `commit(disabled, cx)` for the one primary action, a solid turquoise block that rests in grey while there is nothing to commit; `offered(ink, cx)` for an answer that stands beside a row, a neutral block, amber words when it waits for the person; `word(ink, cx)` for everything else, a word with room around it; `receding(near, cx)` for the composer's choices, brighter as the pointer nears; `at_rest(cx)` looks like nothing to commit but stays enabled. Red words destroy. The kit's outline, warning and secondary are not used |
+| An action | `Words` on the kit's `Button`: `commit(disabled, cx)` for the one primary action, a solid turquoise block, or dim words without a plate while there is nothing to commit; `offered(ink, cx)` for an answer, a neutral block, amber words on Home where it waits for the person; `control(cx)` for a live control of the composer; `word(ink, cx)` for everything else, a word with room around it; `at_rest(cx)` looks off but stays enabled. Red words destroy. The kit's outline, warning and secondary are not used |
 | A word that opens a list | `.opens(cx)`: a quiet chevron close after the word. It must be seen without the pointer |
 | An action without a label | `Button::new(id).ghost().icon(..).tooltip(..)` |
-| An action that cannot run | `.idle(cx, disabled)` from `widgets::Idle`: text in `fill::idle`, and the tooltip says why. Never `.disabled(..)` alone |
-| Order of answers | the primary first, at the left edge of the text; a refusal ends the line of the words that go with it. Tab follows the same order |
-| An entry of the feed | `entry::line`: `sheet::ENTRY` tall, the sign of its kind in the margin, a label, the target in mono, a quiet note. The hover fill reaches `S2` past the text on both sides. Steps in a row join: "Ran 2 commands, read 7 files", with "1 failed" in red. A check reads "tests failed 00:09 +30 −1: Some tests failed." |
+| An action that cannot run | `.idle(cx, disabled)` from `widgets::Idle`: text in `fill::off`, no plate, and the tooltip says why. Never `.disabled(..)` alone |
+| Order of answers | one row, the primary first at the left edge of the text, all of them recognisable as buttons. What an answer changes for longer stands under its own button and begins with that button's name. Tab follows the same order |
+| An entry of the feed | `entry::line`: `sheet::ENTRY` tall, the sign of its kind in the lane, a label, the target in mono, a quiet note. The hover fill reaches `S2` past the text on both sides. Steps in a row join: "Ran 2 commands, read 7 files", with "1 failed" in red. A step that still runs is only in the thinking line and comes into the feed when it is done |
 | What the person said | `type_chapter` behind the turquoise rule, the time in the margin. Over 180 characters it is set as prose. Over 14 rows it shows the first 11 and "Show all 301 lines"; over 60 rows it opens in a page of half the window that scrolls inside itself |
 | What the agent said | `type_prose`, the resting embers in the margin once per reply. A new reply pours in word by word (`motion::WORDS`), the first time only |
-| A subagent | one entry: the icon of its role in the margin (with its own sign before it when another of the same role works, or shares its device), the task, a tally of its steps in fives, the embers while it works, the time. Under it one quiet line: what it does now, "Waits for your answer" in amber, or the first sentence of its report. A click unfolds its steps and the report. A launch that returned at once is not an end: only a report, a failed launch or an error is. One that never reported reads "Ended without a report" once the session rests |
-| Pinned tasks | `tasks::checklist`: "3/5" in the margin, the current task with what the agent does now, the next one, and "and 2 more". A click on the count opens all of them: done ones joined in one quiet paragraph with ticks |
-| Task steps on Home | `steps::rail`, unfolded inside the row by a click on "3 of 5 tasks" |
+| A subagent | one entry: the icon of its role in the lane (with its own sign before it when another of the same role works, or shares its device), the task, "4 steps", a still mark while it works, the time that ticks. Under it one quiet line: what it does now, "Waits for your answer" in amber, or the first sentence of its report. **It keeps both lines until the turn ends**, then folds to one. A click unfolds its steps and the report. A launch that returned at once is not an end: only a report, a failed launch or an error is. One that never reported reads "Ended without a report" once the session rests |
+| Pinned tasks | `tasks::checklist`: "3/5" in the lane, the current task, the next one, and "and 2 more". A click on the count opens all of them, one a line, the tick first (`steps::list`). What the agent does now is in the thinking line only |
+| Task steps on Home | the same `steps::list`, unfolded inside the row by a click on "3 of 5 tasks" |
 | The status line | a `ROW` above the composer that keeps its room when it is empty, so the composer never moves. The breathing embers in the margin, the verb, the clock, the activity. While only subagents work it says that instead of a verb. Resume and the silent-agent note take the same place. While the feed is scrolled away from its end, "Latest" stands at the end of this line: nothing floats over the text |
-| What an agent asks | `session/cards`: one frame for a permission, a question and a plan: the waiting ground from the margin to past the measure, and an amber rule beside it. The title says the wish in plain words ("Claude Code wants to run a command"), the subagent's task or the path under it, one amber line per warning, then the whole request in a `reader`, "N lines · scroll to read to the end" when it scrolls. **What Allow always will change, and for how long, is said above the buttons.** Then the answers, then the field whose words go back with a denial, with Deny at its end. A cut request says how many characters are not shown and offers Show in terminal. Control and bidirectional characters are spelled out (`ade_core::revealed`), never drawn. They are one Tab stop: arrows walk and choose, a number chooses, Enter on a chosen option sends it. ⌘⇧A scrolls to the card and puts the keyboard on it, the next press goes to the next card of the session; after an answer the keyboard is back in the message box. A request nobody answered for an hour goes to Claude Code's own dialog: its card keeps the request, loses the field and the answers, says "The answer is now given in the terminal" and offers Answer in terminal; a question does the same. An answered card is one row of the feed; the card of a subagent waits in the main flow and, once answered, goes among the steps of its block |
+| What an agent asks | `session/cards`: one frame for a permission, a question and a plan: the waiting ground from the lane to past the measure, and an amber rule beside it. The title says the wish in plain words ("Claude Code wants to run a command"), the subagent's task or the path under it, one amber line per warning, then the request. **Nobody approves what he cannot see:** while a card waits the composer folds to its field and the card takes all the height the feed has (`Held::fit_beside`, from its own measured size). What still does not fit ends with a whole line, a hairline and "Show all 19 lines", which opens the whole text. Then the answers, and under them the field whose words go back with a denial. A cut request says how many characters are not shown and offers Show in terminal. Control and bidirectional characters are spelled out (`ade_core::revealed`), never drawn. They are one Tab stop: arrows walk and choose, a number chooses, Enter on a chosen option sends it. ⌘⇧A scrolls to the card and puts the keyboard on it, the next press goes to the next card of the session; after an answer the keyboard is back in the message box. A request nobody answered for an hour goes to Claude Code's own dialog: its card keeps the request, loses the field and the answers, says "The answer is now given in the terminal" and offers Answer in terminal; a question does the same. An answered card is one row of the feed; the card of a subagent waits in the main flow and, once answered, goes among the steps of its block |
 | An answered card | one entry: the plan's or the command's own words in `foreground`, then "approved", "allowed", "denied" |
-| The composer | a line on the sheet, not a box: `input` at rest, turquoise while it has the keyboard. Text in `type_living`; under it `+`, the permission mode, the model and the effort, then the context, Goal, Stop while the agent works, and Send. They recede while nobody is near. `+`, the mode, Stop and Send never hide; the glyph of `+` stands under the first letter |
-| Context | `usage::context`: quiet "86k of 200k", the share alone when narrower, with "Context 43% full" in a tooltip. From 70 % it turns bright and Compact stands before it. It is not amber: nobody waits |
+| The composer | a line on the sheet, not a box: `input` at rest, turquoise while it has the keyboard. Under the text `+`, the permission mode, the model and the effort as live controls, then the context, Goal, and one place at the end: a square Stop while the agent works and the field is empty, Send from the first letter. While a card waits only the field stays, so a note can still be written. The glyph of `+` stands under the first letter; menus open upwards |
+| Context | `usage::context`: "Context 43%" in one form at every size, "86k of 200k tokens" in a tooltip. From 70 % it turns bright and Compact stands before it; in the narrowest composer a click on it compacts |
 | The effort | a word in the composer; its popover keeps the level, its hint, five stops on a turquoise track, Low and Max. A click or a released drag applies at once (`/effort <level>`); ← → Home End preview and the hint says "Not applied yet"; Enter applies; closing without Enter keeps the applied level. The level is the session's own (`TaskSession.effort`): set when the session starts, changed here or by what Claude Code reports, kept after a restart. A level Usta has not seen opens with no stop chosen: "Not known" as the title, "Choose a level to apply it", no thumb, nothing lit, and Enter sends nothing; the arrows start from Medium. A model without `xhigh` (Opus 4.6, Sonnet 4.6) gets four stops and four notches (`slash::Scale`) |
 | The command list | typing a bare `/word` opens it above the composer, as wide as the composer: popover ground, hairline, `LG`; rows `ROW_LG` with the icon, the name and the `/text` in mono; the chosen row in `fill::menu_row`; Clear last behind a hairline in red. ↑ ↓ choose, Tab runs the chosen row; Enter runs it only when the text starts a command name or a row was chosen with the arrows, otherwise Enter sends the text as written (`/context` never becomes `/compact`); Escape closes and keeps the text; Goal enters goal mode, Effort opens the slider, Clear asks first |
 | The + menu | the same lines through one function (`controls::menu_line`): Mention files… `@`, the commands, Clear the conversation |
 | The queue | quiet lines above the status line under "Queued, sent when Claude Code finishes", each with an X; after a Stop "Queued, waiting for you" with Send now. No box and no icon. While the agent works Enter queues and ⌘Enter sends at once; the next only after the agent has worked again or 3 s have passed; the goal card notices a queued `/goal` or `/clear` as it goes |
+| A question's options | full rows with a hairline between them, the hover fill, the number of the key at the right end. A click answers; arrows or a number choose, a turquoise tick shows it, Enter sends |
+| A check | a green tick or a red cross in the lane and beside the title, the same sign at every size (`status::gate_sign`), then "tests failed" with the last line of the output |
 | Earlier prompts | ↑ in an empty composer brings back the previous prompt of the session, more ↑ goes further back, ↓ comes forward and ends on an empty box. Editing the text or moving the cursor gives the arrows back to the text; the command list keeps them while it is open |
 | Goal mode | the composer's line stays turquoise, a strip over the field with the target, "Goal" and Cancel; Send becomes Start goal, at rest until something is written and over 4,000 characters. Escape, Cancel or Goal again leave it |
 | An active goal | one entry under the tasks: the target in turquoise in the margin, the condition in two lines at most, how long it has run, Status (`/goal`) and Stop goal (`/goal clear`), a hairline under it |
-| Home | the headline answers "does anything need me" in one sentence, bright for what does and quiet for the rest ("Two sessions need you. Three are at work, one is ready for review."), then New session and All / Waiting. Sections Needs you, Working, Ready for review, Idle, Projects; the section's name stands in the margin of its first row only. A row: the title and the action or age, then what happens now, the tasks and the figures in a lane of `LANE_DIFF`, so tasks end on one line. A row is built only near the view (`lazy`) |
+| Home | the headline answers "does anything need me" in one sentence, bright for what does and quiet for the rest ("Two sessions need you. Three are at work, one is ready for review."), then New session and All / Waiting (without a summed number: the sentence counts apart). Sections Needs you, Working, Ready for review, Idle, Projects; the section's name stands in the margin of its first row only. A row: the title and the action or age, then what happens now, the tasks and the figures in a lane of `LANE_DIFF`, so tasks end on one line. A row is built only near the view (`lazy`) |
 | Nothing to show | `widgets::empty_state(title, note, action, cx)`: what is missing, one line on why or what to do, and at most one `offered` button. An empty chat says one sentence in the middle, with living code on both sides |
 | A choice between two to four views | `segmented::segmented(id, segments, selected, pick, cx)`: words on the ground, the chosen one bright over a 1 px line; a `Segment` may carry a count. `segmented_lane` fills the lane of a form, and `Segment::missing(Some(why))` turns a choice off and says why beside its name. It keeps the kit's tab roles and arrow keys |
 | A list row | `surface::list_row(id, selected, window, cx)`: `ROW` 32, `S3` sides, `S2` gap, `MD`, the selected fill or the hover fill fading over `motion::FAST` |

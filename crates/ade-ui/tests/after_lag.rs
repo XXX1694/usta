@@ -14,7 +14,10 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use support::wakeups::pass;
 use support::{cockpit, feed, frame, open, open_session, trace, wait_until, world};
+
+const ARRIVED: usize = 40;
 
 struct Stage {
     shell: Entity<Shell>,
@@ -139,5 +142,6 @@ fn what_was_missed_is_put_where_it_happened(cx: &mut TestAppContext) {
     let id = ids::timeline_event(next.id);
     feed(&stage.shell, cx, vec![BusEvent::Trace(Arc::new(next))]);
     assert_eq!(stage.told(cx), names(0..32));
+    pass(ARRIVED, cx);
     cx.update(|window, _| assert!(window.find(id).visible()));
 }

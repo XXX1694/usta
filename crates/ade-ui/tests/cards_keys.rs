@@ -14,7 +14,10 @@ use gpui_kit::{Entity, ScrollDelta, TestAppContext, VisualTestContext, point, px
 use support::agent::written;
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
+use support::wakeups::pass;
 use support::{feed, frame, next_reply, open, project, session, trace};
+
+const ARRIVED: usize = 40;
 
 struct Desk {
     shell: Entity<Shell>,
@@ -208,9 +211,10 @@ fn enter_chooses_first_and_sends_only_what_is_chosen(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_note_can_be_written_while_a_question_waits_and_one_click_answers_it(cx: &mut TestAppContext) {
     let (mut desk, id, cx) = asked(cx);
+    press(cx, "cmd-shift-a");
     press(cx, "cmd-l");
     cx.update(|window, cx| window.input("a note ", cx));
-    frame(cx);
+    pass(ARRIVED, cx);
     assert!(desk.replies.try_recv().is_none());
 
     cx.update(|window, cx| window.click(ids::question_option(id, 1), cx));
