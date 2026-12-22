@@ -377,6 +377,9 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 
 ## Known issues
 
+- **Home with many sessions is drawn slower since design pass 5.** `--test perf`, `overview_48_sessions_1_update_a_frame`: median 23–29 ms against 4.05 ms after the first design pass. Measured on 2026-12-22 at a load average above 100, where the unchanged scenarios came out 1.5–2 times slower, so the real figure is lower but still a clear step back. The profile has no single hot spot: Home and the sidebar build every row whole on every update, each with its own ⋯ menu (`session_menu::more`), hidden or not. Ways to try: build the menu only for the row under the pointer or with the focus, and draw both lists as virtual ones. The other scenarios stayed inside the frame budget under the same load.
+- **`composer_queue` hung once** under a heavy parallel run (`a_queue_goes_on_after_a_command_that_starts_no_turn`); 60 repeats under load passed. The queue has no loop of its own, so the test's real terminal is the first suspect.
+
 ### Open questions from design pass 2
 
 - The transcript's goal record (checked again 2026-12-21: the hooks page still does not describe `goal_status`). The `claude` 2.1.353 binary holds an attachment type `goal_status` and the strings "Goal set: ", "Goal achieved", "Goal couldn't be achieved", "Goal cleared: " and "Goal paused" (read with `strings`, not run). Its format is not documented, so the goal card does not read it; once it is, the card can show the verdict.
