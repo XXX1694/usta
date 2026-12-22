@@ -5,7 +5,7 @@ use crate::error::DeviceError;
 use crate::kept::Kept;
 use crate::program::Program;
 
-use super::is_emulator;
+use super::{QUICK, is_emulator};
 
 #[derive(Clone, Debug)]
 pub(super) struct Link {
@@ -43,6 +43,12 @@ impl Link {
     pub(super) fn shell(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
         let args: Vec<&str> = ["shell"].into_iter().chain(words.iter().copied()).collect();
         self.text(&args, patience)
+    }
+
+    pub(super) fn avd_name(&self) -> Option<String> {
+        let said = self.text(&["emu", "avd", "name"], QUICK).ok()?;
+        let name = said.lines().next().map(str::trim)?;
+        (!name.is_empty()).then(|| name.to_owned())
     }
 
     pub(super) fn run(&self, script: &str, patience: Duration) -> Result<(), DeviceError> {

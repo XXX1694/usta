@@ -78,6 +78,10 @@ impl Device for Handle {
         self.common.named.1.clone()
     }
 
+    fn lasting_name(&self) -> Option<String> {
+        self.looking().ok()?.lasting_name()
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         let mut device = self.free()?;
         self.common.begins_anew(self.user);

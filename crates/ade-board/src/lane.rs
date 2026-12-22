@@ -152,7 +152,7 @@ impl<'a> Player<'a> {
                 let was = if before.was().is_empty() {
                     "it was not set before".to_owned()
                 } else {
-                    format!("it was {}", before.was())
+                    format!("it was {}", before.said())
                 };
                 left.push(format!(
                     "The {} could not be put back ({why}), {was}.",

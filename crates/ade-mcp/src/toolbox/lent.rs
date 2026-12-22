@@ -30,6 +30,10 @@ impl Device for Lent {
         self.device.label()
     }
 
+    fn lasting_name(&self) -> Option<String> {
+        self.device.lasting_name()
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         self.device.open(target)
     }

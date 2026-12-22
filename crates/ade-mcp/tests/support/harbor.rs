@@ -40,6 +40,10 @@ impl Device for Named {
         self.name.clone()
     }
 
+    fn lasting_name(&self) -> Option<String> {
+        Some(format!("{} for good", self.name))
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         self.note(format!("open {target}"));
         self.phone.open(target)

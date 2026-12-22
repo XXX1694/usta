@@ -334,6 +334,8 @@ fn what_an_usta_that_was_killed_still_owes_is_put_back_when_the_device_starts_ag
         std::thread::sleep(Duration::from_millis(1));
     }
     let left = fs::read(&owed).unwrap();
+    let written = String::from_utf8_lossy(&left);
+    assert!(written.contains("ios:ios:two for good"), "{written}");
     first.until_over(&run);
     assert!(!owed.exists(), "a debt that is paid is forgotten");
 

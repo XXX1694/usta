@@ -29,6 +29,7 @@ pub struct AndroidDevice {
     laid: Turn,
     size: Option<(i32, i32)>,
     live: OnceLock<Live>,
+    avd: OnceLock<Option<String>>,
     pages: PageWatch,
     steady: Steady,
     reader: Reader,
@@ -53,6 +54,7 @@ impl AndroidDevice {
             laid: Turn::Upright,
             size: None,
             live: OnceLock::new(),
+            avd: OnceLock::new(),
             steady: Steady::default(),
         }
     }
@@ -128,6 +130,10 @@ impl Device for AndroidDevice {
 
     fn label(&self) -> String {
         self.link.serial().to_owned()
+    }
+
+    fn lasting_name(&self) -> Option<String> {
+        self.avd.get_or_init(|| self.link.avd_name()).clone()
     }
 
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {

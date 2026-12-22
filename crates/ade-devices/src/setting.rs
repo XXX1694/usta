@@ -61,6 +61,13 @@ impl TextSize {
 impl Orientation {
     pub const ALL: [Orientation; 2] = [Orientation::Portrait, Orientation::Landscape];
 
+    fn other(self) -> Self {
+        match self {
+            Orientation::Portrait => Orientation::Landscape,
+            Orientation::Landscape => Orientation::Portrait,
+        }
+    }
+
     pub fn word(self) -> &'static str {
         match self {
             Orientation::Portrait => "portrait",
@@ -69,7 +76,10 @@ impl Orientation {
     }
 }
 
-const NAMES: [&str; 4] = ["theme", "text size", "language", "orientation"];
+const ORIENTATION: &str = "orientation";
+const NAMES: [&str; 4] = ["theme", "text size", "language", ORIENTATION];
+const BACK_BY: &str = " by ";
+const SIDES: [Side; 2] = [Side::Left, Side::Right];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -119,6 +129,26 @@ impl Before {
     pub fn was(&self) -> &str {
         &self.was
     }
+
+    pub fn said(&self) -> &str {
+        self.held_before().map_or(&self.was, |held| held.way.word())
+    }
+
+    fn held_before(&self) -> Option<Held> {
+        if self.setting != ORIENTATION {
+            return None;
+        }
+        let (way, back) = self.was.split_once(BACK_BY)?;
+        let way = Orientation::ALL.into_iter().find(|it| it.word() == way)?;
+        let back = SIDES.into_iter().find(|side| word_of(*side) == back)?;
+        Some(Held { way, back })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Held {
+    way: Orientation,
+    back: Side,
 }
 
 fn is_sideways(live: &Live) -> Option<bool> {
@@ -150,27 +180,39 @@ pub fn turn_to(live: &Live, wanted: Orientation) -> Result<Before, DeviceError> 
     }
     let sideways = wanted == Orientation::Landscape;
     if is_sideways(live) == Some(sideways) {
-        return Ok(Before::new("orientation", "", ""));
+        return Ok(Before::new(ORIENTATION, "", ""));
     }
     let side = if sideways { Side::Left } else { Side::Right };
     live.hand().turn_for_usta(side);
     if wait_until(TURN_PATIENCE, || is_sideways(live) == Some(sideways)) {
-        return Ok(Before::new("orientation", "", back_from(side)));
+        let was = wanted.other().word();
+        let back = word_of(other(side));
+        return Ok(Before::new(
+            ORIENTATION,
+            "",
+            format!("{was}{BACK_BY}{back}"),
+        ));
     }
     live.hand().turn_for_usta(other(side));
     Err(DeviceError::Refused(NOT_TURNED.to_owned()))
 }
 
 pub fn turn_back(live: &Live, before: &Before) -> Result<(), DeviceError> {
-    let side = match before.was() {
-        "left" => Side::Left,
-        "right" => Side::Right,
-        _ => return Ok(()),
+    let Some(held) = before.held_before() else {
+        return Ok(());
     };
     let _awake = live.keep_awake();
-    let was = is_sideways(live);
-    live.hand().turn_for_usta(side);
-    if wait_until(TURN_PATIENCE, || is_sideways(live) != was) {
+    if !wait_until(FIRST_PICTURE, || is_sideways(live).is_some()) {
+        return Err(DeviceError::TimedOut(
+            "the picture of the device".to_owned(),
+        ));
+    }
+    let is_there = || is_sideways(live) == Some(held.way == Orientation::Landscape);
+    if is_there() {
+        return Ok(());
+    }
+    live.hand().turn_for_usta(held.back);
+    if wait_until(TURN_PATIENCE, is_there) {
         Ok(())
     } else {
         Err(DeviceError::Refused(NOT_TURNED.to_owned()))
@@ -184,8 +226,8 @@ fn other(side: Side) -> Side {
     }
 }
 
-fn back_from(side: Side) -> &'static str {
-    match other(side) {
+fn word_of(side: Side) -> &'static str {
+    match side {
         Side::Left => "left",
         Side::Right => "right",
     }

@@ -53,6 +53,10 @@ pub trait Device: Send {
 
     fn label(&self) -> String;
 
+    fn lasting_name(&self) -> Option<String> {
+        Some(self.label())
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError>;
 
     fn tree(&mut self) -> Result<Node, DeviceError>;
