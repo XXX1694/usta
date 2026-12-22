@@ -34,6 +34,7 @@ impl NewSessionForm {
         match place {
             Place::Folder => mono(home_path(&project.root), cx)
                 .truncate()
+                .text_ellipsis_middle()
                 .text_color(quiet),
             Place::Worktree => {
                 let base = self
