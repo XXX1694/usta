@@ -125,6 +125,9 @@ impl Backlog {
         self.events.pop_front();
         self.one_by_one = self.one_by_one.saturating_sub(1);
         self.refusals = 0;
+        if self.events.is_empty() {
+            self.outage = None;
+        }
     }
 }
 
@@ -132,6 +135,7 @@ impl Backlog {
 mod tests {
     use super::*;
     use crate::ids::ProjectId;
+    use crate::session::TaskSession;
 
     #[test]
     fn a_backlog_that_cannot_be_written_stays_bounded_and_keeps_the_newest() {
@@ -146,5 +150,30 @@ mod tests {
             backlog.events.front(),
             Some(BusEvent::ProjectRemoved(id)) if *id == ids[3]
         ));
+    }
+
+    #[tokio::test]
+    async fn nothing_is_left_to_retry_after_the_last_event_was_given_up() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("usta.db");
+        let store = Arc::new(Store::open(&path).unwrap());
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TRIGGER refused BEFORE INSERT ON sessions
+                 BEGIN SELECT RAISE(ABORT, 'no'); END;",
+            )
+            .unwrap();
+        let mut backlog = Backlog::default();
+        backlog.push(BusEvent::Session(Arc::new(TaskSession::new(
+            "s", "", "/work",
+        ))));
+        for _ in 1..MAX_REFUSALS {
+            backlog.write(&store).await;
+            assert!(backlog.retry_at().is_some());
+        }
+        backlog.write(&store).await;
+        assert!(backlog.is_empty());
+        assert_eq!(backlog.retry_at(), None);
     }
 }
