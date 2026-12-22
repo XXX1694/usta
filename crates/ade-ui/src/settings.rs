@@ -20,6 +20,8 @@ use crate::widgets::{Idle as _, inline_icon, mono};
 
 const FONT_STEP: f32 = 1.;
 const FOLLOW_SYSTEM: &str = "Use macOS setting";
+const SMALLER: &str = "Smaller text";
+const LARGER: &str = "Larger text";
 
 fn switch(
     id: &'static str,
@@ -65,7 +67,7 @@ fn motion_hint(chosen: Option<bool>) -> &'static str {
 }
 
 fn font_size(current: f32, cx: &App) -> impl IntoElement {
-    let step = |id: &'static str, icon: IconName, by: f32| {
+    let step = |id: &'static str, icon: IconName, name: &'static str, by: f32| {
         let wanted = current + by;
         let allowed = Prefs {
             terminal_font_size: wanted,
@@ -77,6 +79,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         Button::new(id)
             .ghost()
             .icon(inline_icon(icon))
+            .tooltip(name)
             .idle(cx, !allowed)
             .on_click(move |_, _, cx| {
                 prefs::change(cx, |prefs| prefs.terminal_font_size = wanted);
@@ -87,6 +90,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         .child(step(
             ids::SETTINGS_FONT_SMALLER,
             IconName::Minus,
+            SMALLER,
             -FONT_STEP,
         ))
         .child(
@@ -96,7 +100,12 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
                 .text_center()
                 .test_support(),
         )
-        .child(step(ids::SETTINGS_FONT_LARGER, IconName::Plus, FONT_STEP))
+        .child(step(
+            ids::SETTINGS_FONT_LARGER,
+            IconName::Plus,
+            LARGER,
+            FONT_STEP,
+        ))
 }
 
 fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {

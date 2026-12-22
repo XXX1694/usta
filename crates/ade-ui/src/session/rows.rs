@@ -40,6 +40,12 @@ pub(super) struct Line {
     pub toggle: Option<Toggle>,
 }
 
+fn spoken(label: &RowLabel) -> SharedString {
+    let parts = [Some(&label.text), label.code.as_ref(), label.note.as_ref()];
+    let parts: Vec<&str> = parts.into_iter().flatten().map(String::as_str).collect();
+    parts.join(" ").into()
+}
+
 pub(super) fn line(line: Line, cx: &Context<SessionView>) -> AnyElement {
     let theme = cx.theme();
     let hover = fill::hover(cx);
@@ -53,6 +59,7 @@ pub(super) fn line(line: Line, cx: &Context<SessionView>) -> AnyElement {
         toggle,
     } = line;
     let coded = label.code.is_some();
+    let name = spoken(&label);
     h_flex()
         .id(id)
         .h(size::ROW_SM)
@@ -99,6 +106,7 @@ pub(super) fn line(line: Line, cx: &Context<SessionView>) -> AnyElement {
             } = toggle;
             row.cursor_pointer()
                 .role(Role::Button)
+                .aria_label(name)
                 .aria_expanded(open)
                 .hover(move |style| style.bg(hover))
                 .when(ringed, |row| row.shadow(inner_ring(ring)))
