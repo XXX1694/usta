@@ -51,6 +51,10 @@ pub fn run(launch: Launch) -> Result<()> {
     if let Some(proxying) = &launch.proxy {
         return tools::serve(proxying);
     }
+    if let Some(screening) = &launch.screen {
+        return ade_devices::ios::serve_screen(&screening.simulator, &screening.port)
+            .context("showing the simulator's screen");
+    }
     offscreen::check()?;
     init_tracing();
     if launch.scene.is_some() {
