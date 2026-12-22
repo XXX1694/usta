@@ -10,4 +10,6 @@ One line in, one line out: `read` answers `page <ms> <hierarchy…>`, `rest` ans
 
 Android lets one program at a time read the screen this way. The reader lets go two seconds after the last question, so that an instrumented test or a `uiautomator dump` can run. With a web view in front it stays twenty seconds, because Chrome drops its page from the tree when a reader comes and goes quickly.
 
+A `UiAutomation` stores the rotation when it connects and restores it when it leaves, which would undo a turn made in between. The reader gives it a window manager that does nothing, so the rotation stays as it is.
+
 The node cache is dropped before every reading. Window events do not tell about every change, Jetpack Compose sends none to a reader like this one.
