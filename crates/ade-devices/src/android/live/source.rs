@@ -7,7 +7,7 @@ use tokio::time::{sleep, timeout};
 
 use super::asks::Ask;
 use super::glass::Glass;
-use super::hand::{Hand, Heard};
+use super::hand::{Hand, Heard, Left};
 use crate::android::controller::Controller;
 use crate::android::door::Door;
 use crate::android::grpc::{Channel, Fault};
@@ -30,6 +30,7 @@ pub(super) struct Source {
     pub(super) asks: UnboundedReceiver<Ask>,
     pub(super) panel: Option<(i32, i32)>,
     pub(super) held: Turn,
+    pub(super) left: Left,
 }
 
 enum Woken {
@@ -44,7 +45,7 @@ impl Source {
         loop {
             let first = match self.woken(&mut wishes).await {
                 Woken::Look(first) => first,
-                Woken::Over => return,
+                Woken::Over => return self.leave_nothing().await,
             };
             let begun = Instant::now();
             let Err(fault) = self.session(first, &mut wishes).await else {
@@ -74,7 +75,7 @@ impl Source {
             if wish.closed || self.feed.is_over() {
                 return Woken::Over;
             }
-            if wish.pace != Pace::Paused {
+            if wish.pace != Pace::Paused || !self.left.is_nothing() {
                 return Woken::Look(None);
             }
             tokio::select! {
@@ -124,9 +125,32 @@ impl Source {
         if !still_slow.is_zero() {
             self.feed.is_slow_for(still_slow);
         }
-        let mut hand = Hand::over(&controller).await?;
+        let mut hand = Hand::over(&controller, &mut self.left).await?;
+        if let Err(fault) = self.work(&controller, &mut hand, first, wishes).await {
+            self.left = hand.leaves();
+            return Err(fault);
+        }
+        if wishes.borrow().closed {
+            let last_lifts = async {
+                while let Some(ask) = self.asks.recv().await {
+                    self.serve(&mut hand, ask).await;
+                }
+            };
+            let _ = timeout(LAST_LIFTS, last_lifts).await;
+        }
+        hand.finish().await;
+        Ok(())
+    }
+
+    async fn work(
+        &mut self,
+        controller: &Controller,
+        hand: &mut Hand,
+        first: Option<Ask>,
+        wishes: &mut watch::Receiver<Wish>,
+    ) -> Result<(), Fault> {
         if let Some(ask) = first {
-            self.serve(&mut hand, ask).await;
+            self.serve(hand, ask).await;
         }
         let restarts = wishes.borrow().restarts;
         let mut glass: Option<Glass> = None;
@@ -139,7 +163,7 @@ impl Source {
             if wish.pace != shown {
                 glass = match wish.pace {
                     Pace::Paused => None,
-                    pace => Some(Glass::open(&controller, pace).await?),
+                    pace => Some(Glass::open(controller, pace).await?),
                 };
                 shown = wish.pace;
             }
@@ -149,7 +173,7 @@ impl Source {
                 },
                 picture = next_of(&mut glass) => self.show(picture?, shown),
                 ask = self.asks.recv() => match ask {
-                    Some(ask) => self.serve(&mut hand, ask).await,
+                    Some(ask) => self.serve(hand, ask).await,
                     None => break,
                 },
                 heard = hand.heard() => match heard {
@@ -159,17 +183,26 @@ impl Source {
                 () = sleep(QUIET), if glass.is_none() && !hand.down => break,
             }
         }
-        drop(glass);
-        if wishes.borrow().closed {
-            let last_lifts = async {
-                while let Some(ask) = self.asks.recv().await {
-                    self.serve(&mut hand, ask).await;
-                }
-            };
-            let _ = timeout(LAST_LIFTS, last_lifts).await;
-        }
-        hand.finish().await;
         Ok(())
+    }
+
+    async fn leave_nothing(mut self) {
+        if self.left.is_nothing() || !self.door.is_there() {
+            return;
+        }
+        let settling = async {
+            let controller = Controller(Channel::open(&self.door).await?);
+            Hand::over(&controller, &mut self.left)
+                .await?
+                .finish()
+                .await;
+            Ok::<(), Fault>(())
+        };
+        match timeout(LAST_LIFTS, settling).await {
+            Ok(Ok(())) => {}
+            Ok(Err(fault)) => tracing::warn!(%fault, "an emulator may keep a finger down"),
+            Err(_) => tracing::warn!("an emulator may keep a finger down, it does not answer"),
+        }
     }
 
     async fn serve(&self, hand: &mut Hand, ask: Ask) {
