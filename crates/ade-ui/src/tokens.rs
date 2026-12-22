@@ -91,6 +91,10 @@ static TABULAR: LazyLock<FontFeatures> =
 
 const ASCENT_OVER_DESCENT: f32 = 0.3557;
 
+pub fn tabular_figures() -> FontFeatures {
+    TABULAR.clone()
+}
+
 pub fn drop_to_baseline(note: Pixels, text: Pixels) -> Pixels {
     (text - note) * ASCENT_OVER_DESCENT
 }
@@ -310,6 +314,25 @@ pub mod board {
     pub const NUMBER: Pixels = px(18.);
     pub const TIP: Pixels = px(440.);
     pub const EARLIER: usize = 6;
+}
+
+pub mod drawing {
+    use std::ops::Range;
+    use std::time::Duration;
+
+    use gpui_kit::{Pixels, px};
+
+    pub const ROOMS: [f32; 5] = [600., 520., 440., 380., 320.];
+    pub const APART: Pixels = px(20.);
+    pub const CAPTION: Pixels = px(12.);
+    pub const NEAR_LINE: f32 = 6.;
+    pub const BACK: f32 = 0.26;
+    pub const NODES: Duration = Duration::from_millis(300);
+    pub const LINES: Duration = Duration::from_millis(340);
+    pub const LINES_AFTER: Duration = Duration::from_millis(200);
+    pub const ZOOM: Range<f32> = 0.25..6.;
+    pub const LARGE_EDGE: Pixels = px(24.);
+    pub const LARGE_ROOM: Pixels = px(56.);
 }
 
 pub mod phone {

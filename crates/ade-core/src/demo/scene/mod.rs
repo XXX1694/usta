@@ -2,6 +2,7 @@ mod beat;
 mod board;
 mod cast;
 mod crew;
+mod drawings;
 mod invoices;
 mod long;
 mod moves;
@@ -43,6 +44,7 @@ pub enum Scene {
     Long,
     Board,
     BoardReport,
+    Drawings,
 }
 
 pub struct Staged {
@@ -54,7 +56,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 13] = [
+    pub const ALL: [Scene; 14] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -68,6 +70,7 @@ impl Scene {
         Scene::Long,
         Scene::Board,
         Scene::BoardReport,
+        Scene::Drawings,
     ];
 
     pub fn name(self) -> &'static str {
@@ -85,6 +88,7 @@ impl Scene {
             Scene::Long => "long",
             Scene::Board => "board",
             Scene::BoardReport => "board-report",
+            Scene::Drawings => "drawings",
         }
     }
 
@@ -119,6 +123,7 @@ impl Scene {
             Scene::Long => &long::ROLE,
             Scene::Board => &board::GOING,
             Scene::BoardReport => &board::OVER,
+            Scene::Drawings => &drawings::ROLE,
         }
     }
 

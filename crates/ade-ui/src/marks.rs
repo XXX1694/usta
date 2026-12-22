@@ -27,6 +27,7 @@ pub fn tool_icon(kind: RowKind) -> IconName {
         RowKind::Subagent => IconName::Bot,
         RowKind::Device => IconName::Smartphone,
         RowKind::Board => IconName::Columns3,
+        RowKind::Redrawn => IconName::Shapes,
         RowKind::Tool => IconName::Wrench,
         RowKind::Work => IconName::Layers,
     }
@@ -79,6 +80,7 @@ mod tests {
             RowKind::Subagent,
             RowKind::Device,
             RowKind::Board,
+            RowKind::Redrawn,
             RowKind::Tool,
             RowKind::Work,
         ];

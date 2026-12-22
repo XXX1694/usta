@@ -1,7 +1,9 @@
+use ade_draw::Ink;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, Rgba, TestAppContext};
 
 use crate::agent_look::sign_of;
+use crate::drawing::ink as drawn;
 use crate::{fill, theme};
 
 const TEXT: f32 = 4.5;
@@ -217,6 +219,37 @@ fn the_sign_of_every_agent_is_seen_on_its_label_and_under_the_screen(cx: &mut Te
             let ink = sign_of(agent.as_deref()).ink();
             at_least(LARGE_OR_CONTROL, "a sign", ink, "popover", theme.popover);
             at_least(LARGE_OR_CONTROL, "a sign", ink, "canvas", theme.background);
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn what_is_drawn_stands_out_from_the_page_and_from_its_blocks(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        for (place, surface) in [("the page", Ink::Ground), ("a group", Ink::Inset)] {
+            let surface = drawn(surface, cx);
+            for (name, ink) in [
+                ("a name", Ink::Text),
+                ("a note", Ink::Quiet),
+                ("a tick", Ink::Idle),
+            ] {
+                at_least(TEXT, name, drawn(ink, cx), place, surface);
+            }
+            for (name, ink) in [("a line", Ink::Line), ("what matters", Ink::Accent)] {
+                at_least(LARGE_OR_CONTROL, name, drawn(ink, cx), place, surface);
+            }
+        }
+        let page = drawn(Ink::Ground, cx);
+        for series in 0..5 {
+            let block = drawn(Ink::Series(series), cx);
+            let name = format!("series {series}");
+            at_least(LARGE_OR_CONTROL, &name, block, "the page", page);
+        }
+        for series in 0..4 {
+            let block = drawn(Ink::Series(series), cx);
+            at_least(TEXT, "a share", page, &format!("series {series}"), block);
         }
     });
 }

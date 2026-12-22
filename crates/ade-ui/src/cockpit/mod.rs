@@ -4,6 +4,7 @@ mod choices;
 mod commands;
 mod devices;
 mod earlier;
+mod files;
 mod frame;
 mod git;
 mod groups;
@@ -35,6 +36,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 pub use choices::Choices;
 pub use commands::Availability;
 pub use devices::surface_of;
+pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use groups::{

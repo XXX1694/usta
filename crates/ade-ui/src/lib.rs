@@ -1,5 +1,5 @@
-mod ages;
 mod agent_look;
+mod ages;
 mod app;
 mod assets;
 pub mod board;
@@ -15,6 +15,7 @@ mod contrast;
 pub mod craft;
 pub mod detail;
 mod dialogs;
+mod drawing;
 mod embers;
 mod emblem;
 pub mod field;

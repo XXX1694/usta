@@ -328,6 +328,7 @@ dependencies = [
  "ade-bridge",
  "ade-core",
  "ade-devices",
+ "ade-draw",
  "ade-git",
  "ade-mcp",
  "ade-project",

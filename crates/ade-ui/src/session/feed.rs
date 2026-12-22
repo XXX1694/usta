@@ -28,6 +28,7 @@ impl SessionView {
             self.pastes.clear();
             self.arrivals = Default::default();
             self.hold = Default::default();
+            self.figures = Default::default();
             self.effort.close();
             self.slash.closed = None;
             self.restart_list(cx);

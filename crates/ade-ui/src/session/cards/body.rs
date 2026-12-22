@@ -16,7 +16,7 @@ use crate::detail::{DetailLine, LineTone};
 use crate::fill;
 use crate::ids;
 use crate::session::reader::reader;
-use crate::session::said::{dressed, said};
+use crate::session::said::{AS_IT_IS, dressed, said};
 use crate::syntax::Lang;
 use crate::tokens::{DIM_ALPHA, Type, press, size, space};
 use crate::words::Words as _;
@@ -157,7 +157,9 @@ pub(super) fn body(
     let cut = !held.whole && held.is_cut();
     let ground = fill::card(cx);
     let content = match held.plan.as_ref().filter(|_| plan) {
-        Some(state) => div().type_prose().child(dressed(TextView::new(state), cx)),
+        Some(state) => div()
+            .type_prose()
+            .child(dressed(TextView::new(state), AS_IT_IS, cx)),
         None if plan => div().type_prose().child(said(id, &markdown(asked), cx)),
         None => {
             let lang = match asked.kind {

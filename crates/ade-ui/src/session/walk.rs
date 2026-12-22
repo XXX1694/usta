@@ -22,12 +22,14 @@ pub(super) fn opens(events: &[Arc<TraceEvent>]) -> bool {
 
 fn is_stop(item: &TimelineItem) -> bool {
     match item {
-        TimelineItem::Row(row) => row.kind() == RowKind::Board || opens(row.events()),
+        TimelineItem::Row(row) => {
+            matches!(row.kind(), RowKind::Board | RowKind::Redrawn) || opens(row.events())
+        }
         TimelineItem::Gate(event) | TimelineItem::Error(event) => {
             opens(std::slice::from_ref(event))
         }
         TimelineItem::Prompt(event) => prompt::folds(body_of(event)),
-        TimelineItem::Subagent(_) => true,
+        TimelineItem::Subagent(_) | TimelineItem::Drawing(_) => true,
         TimelineItem::Text(_) | TimelineItem::Permission(_) | TimelineItem::Question(_) => false,
     }
 }
@@ -159,10 +161,13 @@ impl SessionView {
             "escape" => self.focus_composer(window, cx),
             "pageup" => self.list.scroll_by(-page),
             "pagedown" => self.list.scroll_by(page),
-            "enter" | "space" if !event.is_held => self.press_here(here, cx),
-            "right" => self.press_here(here.filter(|stop| !self.is_expanded(stop.key)), cx),
+            "enter" | "space" if !event.is_held => self.press_here(here, window, cx),
+            "right" => {
+                let folded = here.filter(|stop| !self.is_expanded(stop.key));
+                self.press_here(folded, window, cx);
+            }
             "left" => match here {
-                Some(stop) if self.is_expanded(stop.key) => self.press_here(here, cx),
+                Some(stop) if self.is_expanded(stop.key) => self.press_here(here, window, cx),
                 Some(stop) => self.go_to_block(stop, &stops),
                 None => {}
             },
@@ -172,9 +177,9 @@ impl SessionView {
         true
     }
 
-    fn press_here(&mut self, here: Option<Stop>, cx: &mut Context<Self>) {
+    fn press_here(&mut self, here: Option<Stop>, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(Stop { ix, key }) = here {
-            if self.open_the_board(key, cx) {
+            if self.open_the_board(key, cx) || self.open_the_drawing(key, window, cx) {
                 return;
             }
             self.toggle(key, ix, cx);

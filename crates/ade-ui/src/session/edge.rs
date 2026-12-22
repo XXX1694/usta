@@ -62,7 +62,11 @@ impl SessionView {
 
     pub(super) fn kept_text(&self, id: EventId, cx: &App) -> Option<TextView> {
         let kept = self.texts.kept.get(&id)?;
-        Some(dressed(TextView::new(&kept.state), cx))
+        Some(dressed(
+            TextView::new(&kept.state),
+            self.look_of(id, cx),
+            cx,
+        ))
     }
 
     fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {

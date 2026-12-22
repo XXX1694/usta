@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Win
 use super::SessionView;
 use super::board_line;
 use super::entry::{Line, Toggle, line};
+use super::figure;
 use super::sheet::Sheet;
 use super::walk::opens;
 use crate::code::{code_block, lang_of};
@@ -82,6 +83,7 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
         RowKind::Subagent => "Subagent",
         RowKind::Device => "Device",
         RowKind::Board => "Device board",
+        RowKind::Redrawn => "Drawing",
         RowKind::Tool => "Tool",
         RowKind::Work => "Work",
     };
@@ -96,8 +98,10 @@ pub(super) fn tools(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    if row.kind() == RowKind::Board {
-        return board_line::board(view, row, sheet, window, cx);
+    match row.kind() {
+        RowKind::Board => return board_line::board(view, row, sheet, window, cx),
+        RowKind::Redrawn => return figure::changed(view, row, sheet, window, cx),
+        _ => {}
     }
     let (added, removed) = row.diff_stat();
     let failures = row.failures();

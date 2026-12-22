@@ -132,6 +132,18 @@ pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
                 capture: None,
             },
         },
+        Step::Draw {
+            key,
+            title,
+            drawing,
+        } => Shown {
+            kind: TraceKind::Drawing,
+            summary: (*title).to_owned(),
+            payload: TracePayload::Drawing {
+                key: (*key).to_owned(),
+                drawing: serde_json::from_str(drawing).unwrap_or_default(),
+            },
+        },
         _ => return None,
     })
 }

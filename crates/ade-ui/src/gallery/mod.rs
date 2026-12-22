@@ -4,6 +4,7 @@ mod components;
 mod composer;
 mod controls;
 mod devices;
+mod drawings;
 mod foundations;
 mod look;
 mod pages;
@@ -28,7 +29,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 34] = [
+const SECTIONS: [(&str, Sample); 35] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -62,6 +63,7 @@ const SECTIONS: [(&str, Sample); 34] = [
     ("Live screens", devices::devices),
     ("Agents on a screen", devices::agents),
     ("Device board", board::board),
+    ("Drawings", drawings::drawings),
     ("Text helpers", components::text),
 ];
 
@@ -163,6 +165,7 @@ pub fn open(smoking: bool, cx: &mut App) {
         offscreen::put_the_pointer_aside(window, cx);
         devices::set_up(window, cx);
         board::set_up(window, cx);
+        drawings::set_up(cx);
         cx.new(|_| Gallery {
             scroll: ScrollHandle::new(),
         })

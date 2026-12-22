@@ -30,7 +30,7 @@ const NEWEST: &str = "Always its latest version";
 pub(crate) const ORCHESTRATES: &str = "The session plans and delegates, only subagents edit";
 const DEVICE_TOOLS_REACH: &str = "Taps and typing too, without asking";
 const DEVICE_TOOLS: &str =
-    "Start, open, read, tap, type, swipe, capture. Agents started from now on";
+    "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on";
 const OPTION_TYPES: &str = "Off: Option types characters";
 const NOTIFIES: &str = "When a session needs you and Usta is not in front";
 

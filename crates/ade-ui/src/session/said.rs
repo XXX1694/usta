@@ -5,19 +5,27 @@ use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
 
 use super::setting::{arriving, setting};
 use crate::code::markdown_highlighter;
+use crate::drawing::{Drawn, drawn};
 use crate::format::is_web_address;
 use crate::ids;
+use crate::tokens::drawing::ROOMS;
 
 const NO_PICTURES: &str = "pictures in agent text are not loaded";
 
+pub(crate) const AS_IT_IS: Drawn = Drawn {
+    room: ROOMS[0],
+    arrives: false,
+};
+
 pub fn said(id: EventId, text: &str, cx: &App) -> TextView {
-    dressed(TextView::markdown(ids::agent_text(id), text.to_owned()), cx)
+    let text = TextView::markdown(ids::agent_text(id), text.to_owned());
+    dressed(text, AS_IT_IS, cx)
 }
 
-pub fn dressed(text: TextView, cx: &App) -> TextView {
+pub fn dressed(text: TextView, look: Drawn, cx: &App) -> TextView {
     text.style(setting(cx))
         .motion(arriving(cx.reduce_motion()))
-        .markdown_extensions(MarkdownExtensions::default().raw_html(false))
+        .markdown_extensions(drawn(MarkdownExtensions::default().raw_html(false), look))
         .link(|link, _| is_web_address(&link.url).then(|| link.clone()))
         .link_tooltip(|address, window, cx| Tooltip::new(address.clone()).build(window, cx))
         .image_source(|_: &SharedUri| never_loaded())

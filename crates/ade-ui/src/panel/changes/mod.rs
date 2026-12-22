@@ -25,7 +25,7 @@ use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
-use crate::cockpit::GitAction;
+use crate::cockpit::{GitAction, ShowFile};
 use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
@@ -49,6 +49,7 @@ pub(super) struct ReviewState {
     pub(super) message: Entity<InputState>,
     pub(super) field: FocusHandle,
     pub(super) shelf: Shelf,
+    pub(super) wanted: Option<ShowFile>,
     walk: Walk<Stop>,
     lit: Option<Stop>,
     written_for: Option<SessionId>,
@@ -83,6 +84,7 @@ impl ReviewState {
             message,
             field: cx.focus_handle(),
             shelf: Shelf::new(),
+            wanted: None,
             walk: Walk::new(cx),
             lit: None,
             written_for: None,
@@ -110,6 +112,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
     match view {
         Some(view) => {
             panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
+            panel.lead_to_the_wanted(session.id);
             git::review(panel, session, &view, cx)
         }
         None => {
@@ -142,6 +145,16 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
 }
 
 impl Panel {
+    fn lead_to_the_wanted(&mut self, session: SessionId) {
+        let wanted = self
+            .review
+            .wanted
+            .take_if(|wanted| wanted.session == session);
+        if let Some(wanted) = wanted {
+            self.review.shelf.lead_to(&wanted.path);
+        }
+    }
+
     pub fn act(&mut self, session: SessionId, action: GitAction, cx: &mut Context<Self>) {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.git_act(session, action, cx);

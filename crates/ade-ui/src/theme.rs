@@ -181,6 +181,11 @@ pub mod diff {
     pub const REMOVED: u32 = 0xff2d3d;
 }
 
+pub mod drawn {
+    pub const EDGE: u32 = 0x3d3d3d;
+    pub const SERIES: [u32; 5] = [0x17a998, 0x7d86f2, 0xd0609f, 0x3f9be0, 0x6a6a6a];
+}
+
 pub mod device {
     pub const BEZEL: u32 = 0x050505;
     pub const FINGER: u32 = 0xffffff;

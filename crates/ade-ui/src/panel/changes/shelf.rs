@@ -116,6 +116,19 @@ impl Shelf {
         }
     }
 
+    pub(super) fn lead_to(&self, path: &str) {
+        let Some((_, shown)) = &self.shown else {
+            return;
+        };
+        let at = (0..self.contents.len()).find(|at| shown.path(*at) == Some(path));
+        if let Some(item_ix) = at {
+            self.rows.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: px(0.),
+            });
+        }
+    }
+
     pub(super) fn fold_at_the_top(&self, path: &str) {
         let at = self.rows.logical_scroll_top().item_ix;
         let shown = self.shown.as_ref().and_then(|(_, shown)| shown.path(at));

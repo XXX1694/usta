@@ -15,6 +15,7 @@ pub(crate) mod effort;
 pub(crate) mod effort_face;
 mod entry;
 mod feed;
+mod figure;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
@@ -108,6 +109,7 @@ pub struct SessionView {
     clock: clock::Clock,
     hold: hold::Hold,
     texts: edge::Texts,
+    figures: figure::Figures,
     _subscriptions: [Subscription; 8],
 }
 
@@ -197,12 +199,9 @@ impl SessionView {
             clock: clock::Clock::default(),
             hold: hold::Hold::default(),
             texts: edge::Texts::default(),
+            figures: figure::Figures::default(),
             _subscriptions: subscriptions,
         }
-    }
-
-    pub fn is_expanded(&self, key: EventId) -> bool {
-        self.expanded.contains(&key)
     }
 
     pub fn row_count(&self) -> usize {
@@ -295,6 +294,7 @@ impl SessionView {
         }
         self.pour(&item, window, cx);
         self.keep_text(&item, cx);
+        self.keep_figure(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
         let body = self.placed(&item, place, body, window, cx);
         self.held(ix, &item, body, cx).into_any_element()

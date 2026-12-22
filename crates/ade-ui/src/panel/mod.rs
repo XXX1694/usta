@@ -17,7 +17,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::Outputs;
-use crate::cockpit::{Change, Cockpit, PanelTab};
+use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::segmented::{Segment, segmented};
@@ -31,7 +31,7 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl Panel {
@@ -56,6 +56,10 @@ impl Panel {
                     _ => {}
                 },
             );
+        let wanted = cx.subscribe(&cockpit, |this, _, file: &ShowFile, cx| {
+            this.review.wanted = Some(file.clone());
+            cx.notify();
+        });
         Self {
             cockpit,
             viewed: HashMap::new(),
@@ -63,7 +67,7 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
-            _subscriptions: [observer, changes, docks],
+            _subscriptions: [observer, changes, docks, wanted],
         }
     }
 

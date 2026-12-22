@@ -95,6 +95,10 @@ impl SessionView {
         (now.saturating_duration_since(since) < timing::FRESH).then_some(since)
     }
 
+    pub(super) fn is_fresh(&self, key: EventId, cx: &App) -> bool {
+        self.fresh_since(key, cx).is_some()
+    }
+
     pub(super) fn pours(&self, key: EventId) -> bool {
         self.arrivals.pouring == Some(key)
     }

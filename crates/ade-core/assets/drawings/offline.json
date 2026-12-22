@@ -1,0 +1,23 @@
+{
+  "title": "An expense added without a network",
+  "says": "Nothing is asked twice: the id is made on the phone, so a repeated request changes nothing.",
+  "body": {
+    "is": "sequence",
+    "actors": [
+      { "name": "Phone", "kind": "device" },
+      { "name": "Local base", "kind": "database" },
+      { "name": "API", "kind": "service" },
+      { "name": "Other phones", "kind": "device" }
+    ],
+    "steps": [
+      { "step": "message", "from": 0, "to": 1, "text": "insert, with its own id" },
+      { "step": "message", "from": 0, "to": 0, "text": "shown at once" },
+      { "step": "open", "word": "later", "text": "the network is back" },
+      { "step": "message", "from": 0, "to": 2, "text": "PUT /expenses/{id}", "matters": true },
+      { "step": "message", "from": 2, "to": 0, "text": "201, or 200 when known", "reply": true },
+      { "step": "message", "from": 0, "to": 1, "text": "mark as synced" },
+      { "step": "message", "from": 2, "to": 3, "text": "push: the trip changed" },
+      { "step": "close" }
+    ]
+  }
+}

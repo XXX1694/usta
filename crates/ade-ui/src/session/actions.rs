@@ -4,6 +4,10 @@ use gpui_kit::{Context, Window};
 use super::SessionView;
 
 impl SessionView {
+    pub fn is_expanded(&self, key: EventId) -> bool {
+        self.expanded.contains(&key)
+    }
+
     pub(super) fn toggle(&mut self, key: EventId, ix: usize, cx: &mut Context<Self>) {
         if !self.expanded.remove(&key) {
             self.expanded.insert(key);

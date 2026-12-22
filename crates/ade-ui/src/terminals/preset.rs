@@ -211,8 +211,9 @@ mod tests {
         assert_eq!(
             *line,
             format!(
-                "exec claude --permission-mode default --mcp-config '{}'",
-                config.replace('\'', "'\\''")
+                "exec claude --permission-mode default --mcp-config '{}' --allowedTools '{}'",
+                config.replace('\'', "'\\''"),
+                ade_mcp::drawing::allowed(ade_mcp::catalog::SERVER)
             )
         );
         assert!(line.contains("/data/o'\\''neil"));
@@ -221,7 +222,7 @@ mod tests {
             .output()
             .unwrap();
         let words = String::from_utf8(through_a_shell.stdout).unwrap();
-        assert_eq!(words.lines().last(), Some(config.as_str()));
+        assert_eq!(words.lines().nth(3), Some(config.as_str()));
         assert!(resumed.args[3].starts_with(&format!(
             "exec claude --permission-mode default --resume {id} --mcp-config '"
         )));

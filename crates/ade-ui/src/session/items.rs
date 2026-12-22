@@ -10,10 +10,10 @@ use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div, px
 use super::prompt::prompt;
 use super::said::said;
 use super::sheet::{Sheet, note};
-use super::{SessionView, cards, rows, subagent};
+use super::{SessionView, cards, figure, rows, subagent};
 use crate::ids;
 use crate::status::agent_name;
-use crate::tokens::{Type, sheet, size, space};
+use crate::tokens::{Type, drawing, sheet, size, space};
 use crate::widgets::agent_mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +23,7 @@ pub(super) enum Shape {
     Row,
     Block,
     Card,
+    Drawing,
 }
 
 impl Shape {
@@ -31,6 +32,7 @@ impl Shape {
             TimelineItem::Prompt(_) => Shape::Prompt,
             TimelineItem::Text(_) => Shape::Text,
             TimelineItem::Subagent(_) => Shape::Block,
+            TimelineItem::Drawing(_) => Shape::Drawing,
             asked if asked.awaits_user() => Shape::Card,
             _ => Shape::Row,
         }
@@ -42,6 +44,7 @@ impl Shape {
             (_, Shape::Prompt) => sheet::CHAPTER,
             (Some(Shape::Prompt), _) => space::S4,
             (_, Shape::Card) | (Some(Shape::Card), _) => space::S6,
+            (_, Shape::Drawing) | (Some(Shape::Drawing), _) => drawing::APART,
             (Some(Shape::Row), Shape::Row) | (Some(Shape::Block), Shape::Block) => px(0.),
             _ => sheet::HALF,
         }
@@ -66,6 +69,7 @@ pub(super) fn item(
     let body = match item {
         TimelineItem::Prompt(event) => prompt(view, ix, event, window, cx),
         TimelineItem::Subagent(crew) => subagent::block(view, ix, crew, window, cx),
+        TimelineItem::Drawing(event) => figure::figure(view, event, window, cx),
         TimelineItem::Text(event) => {
             let lead = place
                 .lead
@@ -95,7 +99,7 @@ pub(super) fn step(
         TimelineItem::Error(event) => rows::error(view, ix, event, sheet, window, cx),
         TimelineItem::Permission(event) => cards::permission(view, event, sheet, cx),
         TimelineItem::Question(event) => cards::question(view, event, sheet, cx),
-        TimelineItem::Subagent(_) => div().into_any_element(),
+        TimelineItem::Subagent(_) | TimelineItem::Drawing(_) => div().into_any_element(),
     }
 }
 

@@ -1,0 +1,26 @@
+{
+  "title": "Жизнь одной траты",
+  "says": "Спорная трата возвращается к автору, остальные доходят до расчёта сами.",
+  "body": {
+    "is": "diagram",
+    "style": "states",
+    "nodes": [
+      { "name": "", "look": "start" },
+      { "name": "Черновик", "look": "round" },
+      { "name": "Ждёт сети", "look": "round" },
+      { "name": "В поездке", "look": "round", "matters": true },
+      { "name": "Спорная", "look": "round" },
+      { "name": "Рассчитана", "look": "round" },
+      { "name": "", "look": "end" }
+    ],
+    "edges": [
+      { "from": 0, "to": 1 },
+      { "from": 1, "to": 2, "label": "сохранить" },
+      { "from": 2, "to": 3, "label": "отправлена" },
+      { "from": 3, "to": 4, "label": "возразили" },
+      { "from": 4, "to": 1, "label": "исправить" },
+      { "from": 3, "to": 5, "label": "расчёт" },
+      { "from": 5, "to": 6 }
+    ]
+  }
+}
