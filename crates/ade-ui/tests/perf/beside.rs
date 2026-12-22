@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 use ade_core::AgentStatus;
 use gpui_kit::TestAppContext;
 
-use super::{Frames, Review, review, within_budget};
+use super::review::{Review, review};
+use super::{Frames, within_budget};
 use crate::support::agent;
 use crate::support::wakeups::{nudge, pass};
 
