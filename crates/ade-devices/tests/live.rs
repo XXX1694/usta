@@ -110,13 +110,14 @@ fn a_resting_source_wakes_at_once_when_somebody_looks() {
         drop(live);
     });
     let started = Instant::now();
-    let wish = feed.rest(known, Duration::from_secs(20));
+    let mut wish = feed.rest(known, Duration::from_secs(20));
     assert_eq!(wish.pace, Pace::Full);
     assert!(started.elapsed() < Duration::from_secs(2));
-    assert!(
-        feed.rest(wish, Duration::from_secs(20)).closed,
-        "nobody holds the screen any more"
-    );
+    while !wish.closed {
+        let waited = started.elapsed() < Duration::from_secs(10);
+        assert!(waited, "nobody holds the screen any more");
+        wish = feed.rest(wish, Duration::from_secs(1));
+    }
     looking.join().unwrap();
 }
 

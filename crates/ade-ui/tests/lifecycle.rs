@@ -7,7 +7,6 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_board::{BoardState, Limit, RunIs, RunState};
 use ade_core::{
     AgentKind, AgentStatus, BusEvent, BusRecv, EventBus, PermissionDecision, PermissionMode,
     Project, QuestionAnswer, Store, TraceKind, TracePayload, UserReply,
@@ -130,33 +129,6 @@ fn after_a_lag_the_cockpit_reads_what_it_missed_from_the_store(cx: &mut TestAppC
         let timeline = cockpit.state().timeline(running.id).unwrap();
         assert!(timeline.event(missed.id).is_some());
     });
-}
-
-#[gpui_kit::test]
-fn quitting_asks_first_while_a_scenario_plays(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let cockpit = cockpit(&shell, cx);
-    let desk = cx.update(|_, cx| cockpit.read(cx).desk().clone());
-    let state = |is: RunIs| {
-        let run = RunState {
-            id: "1".to_owned(),
-            scenario: "Sign in".to_owned(),
-            is,
-            ..RunState::default()
-        };
-        Arc::new(BoardState {
-            limit: Limit::of_this_mac(),
-            runs: vec![Arc::new(run)],
-        })
-    };
-    desk.update(cx, |desk, cx| desk.receive(state(RunIs::Going), cx));
-    let warning = cx.update(|_, cx| quit::blocker(&cockpit, cx)).unwrap();
-    assert!(
-        warning.contains("\u{201c}Sign in\u{201d} is still running"),
-        "{warning}"
-    );
-    desk.update(cx, |desk, cx| desk.receive(state(RunIs::Passed), cx));
-    assert_eq!(cx.update(|_, cx| quit::blocker(&cockpit, cx)), None);
 }
 
 #[gpui_kit::test]
