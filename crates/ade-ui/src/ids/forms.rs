@@ -2,6 +2,9 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const QUESTION_ANSWER: &str = "question-answer";
+pub const QUESTION_CANCEL: &str = "question-cancel";
+
 pub const NEW_SESSION_FORM: &str = "new-session-form";
 pub const NEW_SESSION_PROJECT: &str = "new-session-project";
 pub const NEW_SESSION_AGENT: &str = "new-session-agent";

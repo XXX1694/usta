@@ -1,11 +1,10 @@
 use std::path::PathBuf;
 
 use ade_core::ProjectId;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
 
 use crate::cockpit::Cockpit;
-use crate::dialogs::{Weight, question};
+use crate::dialogs::{Question, Weight, ask};
 use crate::toasts::{self, Toast};
 
 const REMOVE: &str = "Remove project";
@@ -91,16 +90,14 @@ pub fn confirm_removal(
         .filter(|session| session.project_id == Some(project))
         .map(|session| terminals.running_in(session.id, cx))
         .sum::<usize>();
-    let note = removal_note(running);
+    let question = Question {
+        title: format!("Remove {name} from Usta?").into(),
+        note: removal_note(running).into(),
+        answer: REMOVE,
+        weight: Weight::Destructive,
+    };
     let cockpit = cockpit.clone();
-    window.open_alert_dialog(cx, move |alert, _, cx| {
-        let cockpit = cockpit.clone();
-        let title = format!("Remove {name} from Usta?");
-        question(alert, title, note.clone(), REMOVE, Weight::Destructive, cx).on_ok(
-            move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
-                true
-            },
-        )
+    ask(question, window, cx, move |_, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
     });
 }

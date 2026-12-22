@@ -1,6 +1,5 @@
 use ade_core::ProjectId;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -9,7 +8,7 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, TestSupportExt,
 use super::ProjectView;
 use super::limits::choice;
 use crate::cockpit::{ProjectSetup, SlotRow};
-use crate::dialogs::{Weight, question};
+use crate::dialogs::{Question, Weight, ask};
 use crate::format::{counted, disk};
 use crate::ids;
 use crate::page;
@@ -241,17 +240,17 @@ impl ProjectView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let question = Question {
+            title: title.into(),
+            note: MERGE_NOTE.into(),
+            answer: "Merge",
+            weight: Weight::Usual,
+        };
         let cockpit = self.cockpit.clone();
-        window.open_alert_dialog(cx, move |alert, _, cx| {
-            let cockpit = cockpit.clone();
-            question(alert, title.clone(), MERGE_NOTE, "Merge", Weight::Usual, cx).on_ok(
-                move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.merge_worktree(project, index, cx);
-                    });
-                    true
-                },
-            )
+        ask(question, window, cx, move |_, cx| {
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.merge_worktree(project, index, cx);
+            });
         });
     }
 }

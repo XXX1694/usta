@@ -5,7 +5,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Global, Window};
 
 use crate::cockpit::Cockpit;
-use crate::dialogs::{Weight, question};
+use crate::dialogs::{Question, Weight, ask};
 
 const TITLE: &str = "Quit Usta?";
 const QUIT: &str = "Quit Usta";
@@ -65,18 +65,15 @@ pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> 
     }
     let asking = Rc::new(());
     cx.set_global(Asked(Rc::downgrade(&asking)));
-    window.open_alert_dialog(cx, move |alert, _, cx| {
-        let asked = Rc::clone(&asking);
-        question(alert, TITLE, note.clone(), QUIT, Weight::Destructive, cx)
-            .on_close(move |_, _, cx| {
-                if cx.global::<Asked>().0.ptr_eq(&Rc::downgrade(&asked)) {
-                    cx.set_global(Asked::default());
-                }
-            })
-            .on_ok(|_, _, cx| {
-                cx.quit();
-                true
-            })
+    let question = Question {
+        title: TITLE.into(),
+        note: note.into(),
+        answer: QUIT,
+        weight: Weight::Destructive,
+    };
+    ask(question, window, cx, move |_, cx| {
+        let _open = &asking;
+        cx.quit();
     });
     false
 }

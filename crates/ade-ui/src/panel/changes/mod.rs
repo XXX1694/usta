@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession};
 use ade_git::FileDiff;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
@@ -23,7 +22,7 @@ use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
 use super::Panel;
 use crate::cockpit::GitAction;
-use crate::dialogs::{Weight, question};
+use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
 
 const DISCARD_NOTE: &str =
@@ -156,25 +155,18 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let question = Question {
+            title: format!("Discard the changes in {}?", file.path).into(),
+            note: DISCARD_NOTE.into(),
+            answer: "Discard changes",
+            weight: Weight::Destructive,
+        };
         let cockpit = self.cockpit.clone();
-        let title = format!("Discard the changes in {}?", file.path);
-        window.open_alert_dialog(cx, move |alert, _, cx| {
-            let (cockpit, file) = (cockpit.clone(), file.clone());
-            question(
-                alert,
-                title.clone(),
-                DISCARD_NOTE,
-                "Discard changes",
-                Weight::Destructive,
-                cx,
-            )
-            .on_ok(move |_, _, cx| {
-                let file = file.clone();
-                cockpit.update(cx, |cockpit, cx| {
-                    cockpit.git_act(session, GitAction::Discard(file), cx);
-                });
-                true
-            })
+        ask(question, window, cx, move |_, cx| {
+            let file = file.clone();
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.git_act(session, GitAction::Discard(file), cx);
+            });
         });
     }
 
@@ -185,17 +177,15 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let question = Question {
+            title: title.into(),
+            note: MERGE_NOTE.into(),
+            answer: "Merge",
+            weight: Weight::Usual,
+        };
         let cockpit = self.cockpit.clone();
-        window.open_alert_dialog(cx, move |alert, _, cx| {
-            let cockpit = cockpit.clone();
-            question(alert, title.clone(), MERGE_NOTE, "Merge", Weight::Usual, cx).on_ok(
-                move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.merge_slot(session, cx);
-                    });
-                    true
-                },
-            )
+        ask(question, window, cx, move |_, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.merge_slot(session, cx));
         });
     }
 
@@ -206,24 +196,17 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let question = Question {
+            title: format!("Push {branch} and open a pull request?").into(),
+            note: PUSH_NOTE.into(),
+            answer: "Push and open",
+            weight: Weight::Usual,
+        };
         let cockpit = self.cockpit.clone();
-        let title = format!("Push {branch} and open a pull request?");
-        window.open_alert_dialog(cx, move |alert, _, cx| {
-            let cockpit = cockpit.clone();
-            question(
-                alert,
-                title.clone(),
-                PUSH_NOTE,
-                "Push and open",
-                Weight::Usual,
-                cx,
-            )
-            .on_ok(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| {
-                    cockpit.git_act(session, GitAction::OpenPr, cx);
-                });
-                true
-            })
+        ask(question, window, cx, move |_, cx| {
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.git_act(session, GitAction::OpenPr, cx);
+            });
         });
     }
 }

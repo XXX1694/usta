@@ -322,7 +322,20 @@ fn a_file_is_discarded_from_its_menu_after_a_question(cx: &mut TestAppContext) {
     desk.edit(cx);
 
     choose(ids::changed_file_menu(FILE), 2, cx);
-    assert!(desk.repo.read(FILE).contains("line two"), "nothing yet");
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::QUESTION_ANSWER).focused(), Some(true));
+    });
+    for key in ["shift-tab", "enter"] {
+        cx.update(|window, cx| window.press(key, cx));
+        frame(cx);
+    }
+    cx.update(|window, _| assert!(window.try_find(ids::QUESTION_CANCEL).is_none()));
+    assert!(
+        desk.repo.read(FILE).contains("line two"),
+        "Enter on Cancel keeps the file"
+    );
+
+    choose(ids::changed_file_menu(FILE), 2, cx);
     cx.update(|window, cx| window.press("enter", cx));
     desk.wait_for(cx, "the file to be discarded", |view| view.files.is_empty());
 

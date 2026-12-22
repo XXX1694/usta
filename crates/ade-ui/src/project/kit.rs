@@ -1,7 +1,6 @@
 use ade_core::ProjectId;
 use ade_project::{Draft, KitItem, KitKind};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -13,7 +12,7 @@ use gpui_kit::{
 
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
-use crate::dialogs::{Weight, question};
+use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
 use crate::page;
 use crate::tokens::{Type, size, space};
@@ -116,23 +115,22 @@ impl ProjectView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let cockpit = self.cockpit.clone();
-        let title = format!("Remove the {} {name}?", kind.label());
         let (note, answer) = match kind {
             KitKind::Agent => (REMOVES_AGENT, "Remove agent"),
             KitKind::Skill => (REMOVES_SKILL, "Remove skill"),
         };
-        window.open_alert_dialog(cx, move |alert, _, cx| {
-            let (cockpit, name) = (cockpit.clone(), name.clone());
-            question(alert, title.clone(), note, answer, Weight::Destructive, cx).on_ok(
-                move |_, _, cx| {
-                    let name = name.clone();
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.remove_from_kit(project, kind, name, cx);
-                    });
-                    true
-                },
-            )
+        let question = Question {
+            title: format!("Remove the {} {name}?", kind.label()).into(),
+            note: note.into(),
+            answer,
+            weight: Weight::Destructive,
+        };
+        let cockpit = self.cockpit.clone();
+        ask(question, window, cx, move |_, cx| {
+            let name = name.clone();
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.remove_from_kit(project, kind, name, cx);
+            });
         });
     }
 }

@@ -2,15 +2,18 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
 
+use ade_core::{AgentKind, AgentStatus};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, TitleBar, v_flex};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Context, IntoElement, SharedString, Window, WindowBounds, WindowOptions, div, size,
 };
 
+use crate::format::home_path;
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{self, Type, space};
+use crate::widgets::agent_mark;
 use crate::{assets, ids, shortcuts, theme};
 
 const LOCK_FILE: &str = "usta.lock";
@@ -49,7 +52,7 @@ fn open(folder: &Path) -> io::Result<File> {
 pub fn taken_message(folder: &Path) -> String {
     format!(
         "Another Usta is using {}. Use its window, or quit it and open Usta again.",
-        folder.display()
+        home_path(folder)
     )
 }
 
@@ -67,27 +70,46 @@ impl Refusal {
 
 impl Render for Refusal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
         v_flex()
             .size_full()
-            .items_center()
-            .justify_center()
-            .gap(space::S4)
-            .p(space::S8)
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
-            .text_center()
-            .child(div().type_title().font_semibold().child(TITLE))
+            .justify_end()
+            .p(space::S5)
+            .gap(space::S5)
+            .bg(theme.background)
+            .text_color(theme.foreground)
             .child(
-                div()
-                    .type_body()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(self.message.clone()),
+                h_flex()
+                    .items_start()
+                    .gap(space::S4)
+                    .child(h_flex().h(tokens::size::TILE_SM).child(agent_mark(
+                        AgentKind::Claude,
+                        AgentStatus::Idle,
+                        true,
+                        ids::REFUSAL_MARK,
+                        cx,
+                    )))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(space::S1)
+                            .child(div().type_title().font_semibold().child(TITLE))
+                            .child(
+                                div()
+                                    .type_meta()
+                                    .text_color(theme.muted_foreground)
+                                    .child(self.message.clone()),
+                            ),
+                    ),
             )
             .child(
-                Button::new(ids::REFUSAL_QUIT)
-                    .primary()
-                    .label("Quit")
-                    .on_click(|_, _, cx| cx.quit()),
+                h_flex().justify_end().child(
+                    Button::new(ids::REFUSAL_QUIT)
+                        .primary()
+                        .label("Quit this one")
+                        .on_click(|_, _, cx| cx.quit()),
+                ),
             )
     }
 }
