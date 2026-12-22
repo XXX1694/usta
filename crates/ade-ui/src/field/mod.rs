@@ -1,4 +1,5 @@
 mod rows;
+mod zones;
 
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
@@ -16,6 +17,7 @@ use crate::ids;
 use crate::motion::{now, ticker};
 use crate::tokens::{field, mix};
 pub use rows::{Glyph, Side, row, scrambled};
+pub use zones::{Columns, Zone, beside_page, beside_text};
 
 const TRAIL_POINTS: usize = 12;
 const CELL_ASPECT: f32 = 0.6;
@@ -64,7 +66,7 @@ impl Trail {
 }
 
 struct Scene {
-    column: Pixels,
+    zones: Vec<Zone>,
     live: bool,
     seconds: f32,
     sources: Vec<(Point<Pixels>, f32)>,
@@ -76,19 +78,16 @@ struct Scene {
 
 struct Row {
     line: usize,
-    side: Side,
-    from: f32,
+    zone: Zone,
     top: f32,
 }
 
 struct Frame {
     origin: Point<Pixels>,
     cell: f32,
-    inner: f32,
-    outer: f32,
 }
 
-pub fn field(column: Pixels, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let calm = cx.reduce_motion();
     let trail = window.use_keyed_state(ids::FIELD_TRAIL, cx, |_, _| Trail::default());
     let at = now(cx);
@@ -103,7 +102,7 @@ pub fn field(column: Pixels, live: bool, window: &mut Window, cx: &mut App) -> A
     let mut face = font(theme.mono_font_family.clone());
     face.features = FontFeatures::disable_ligatures();
     let scene = Scene {
-        column,
+        zones,
         live: live && !calm,
         seconds: at.saturating_duration_since(epoch).as_secs_f32(),
         sources,
@@ -124,7 +123,7 @@ pub fn field(column: Pixels, live: bool, window: &mut Window, cx: &mut App) -> A
                 move |bounds, scene, window, cx| {
                     scene.paint(bounds, window, cx);
                     if let Some(trail) = listener {
-                        listen(bounds, trail, window);
+                        listen(bounds, scene.zones, trail, window);
                     }
                 },
             )
@@ -140,13 +139,15 @@ pub fn field(column: Pixels, live: bool, window: &mut Window, cx: &mut App) -> A
     }
 }
 
-fn listen(bounds: Bounds<Pixels>, trail: Entity<Trail>, window: &mut Window) {
+fn listen(bounds: Bounds<Pixels>, zones: Vec<Zone>, trail: Entity<Trail>, window: &mut Window) {
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
         if phase != DispatchPhase::Bubble {
             return;
         }
         let at = now(cx);
-        let inside = bounds.contains(&event.position);
+        let across = f32::from(event.position.x - bounds.origin.x);
+        let inside =
+            bounds.contains(&event.position) && zones.iter().any(|zone| zone.holds(across));
         trail.update(cx, |trail, cx| {
             let resting = !trail.fresh(at);
             if inside {
@@ -167,33 +168,22 @@ impl Scene {
         let cell = text
             .advance(text.resolve_font(&self.face), field::FONT, 'm')
             .map_or(field::FONT * CELL_ASPECT, |advance| advance.width);
-        let width = f32::from(bounds.size.width);
-        let column = f32::from(self.column).min(width);
-        let inner = (width - column) / 2.0;
         let frame = Frame {
             origin: bounds.origin,
             cell: f32::from(cell).max(1.0),
-            inner,
-            outer: inner + column,
         };
-        let margin = f32::from(field::MARGIN);
         let line = f32::from(field::LINE);
         let lines = (f32::from(bounds.size.height) / line).max(0.0) as usize;
-        let regions = [
-            (Side::Left, margin, frame.inner - margin),
-            (Side::Right, frame.outer + margin, width - margin),
-        ];
         for index in 0..lines {
-            for (side, from, to) in regions {
-                let cells = ((to - from) / frame.cell).max(0.0) as usize;
-                let glyphs = row(index, side, cells);
+            for zone in &self.zones {
+                let cells = ((zone.to - zone.from) / frame.cell).max(0.0) as usize;
+                let glyphs = row(index, zone.side, cells);
                 if glyphs.is_empty() {
                     continue;
                 }
                 let at = Row {
                     line: index,
-                    side,
-                    from,
+                    zone: *zone,
                     top: index as f32 * line,
                 };
                 self.paint_row(&glyphs, &at, &frame, window, cx);
@@ -232,7 +222,7 @@ impl Scene {
         }
         let cell = px(frame.cell);
         let origin = point(
-            frame.origin.x + px(at.from + first.column as f32 * frame.cell),
+            frame.origin.x + px(at.zone.from + first.column as f32 * frame.cell),
             frame.origin.y + px(at.top),
         );
         let shaped = window.text_system().clone().shape_line(
@@ -247,12 +237,8 @@ impl Scene {
     }
 
     fn look(&self, glyph: &Glyph, at: &Row, frame: &Frame) -> (char, Hsla) {
-        let left = at.from + glyph.column as f32 * frame.cell;
-        let away = match at.side {
-            Side::Left => frame.inner - left - frame.cell,
-            Side::Right => left - frame.outer,
-        };
-        let fade = (away / f32::from(field::GAP)).clamp(0.0, 1.0);
+        let left = at.zone.from + glyph.column as f32 * frame.cell;
+        let fade = at.zone.ink(left + frame.cell * HALF);
         let center = point(
             frame.origin.x + px(left + frame.cell * HALF),
             frame.origin.y + px(at.top + f32::from(field::LINE) * HALF),
@@ -270,7 +256,7 @@ impl Scene {
             return (glyph.ch, transparent_black());
         }
         let ch = if heat > field::SCRAMBLE {
-            scrambled(at.line, at.side, glyph.column, self.generation)
+            scrambled(at.line, at.zone.side, glyph.column, self.generation)
         } else {
             glyph.ch
         };

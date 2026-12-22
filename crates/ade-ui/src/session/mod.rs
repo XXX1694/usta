@@ -1,4 +1,5 @@
 mod actions;
+mod arrivals;
 mod blank;
 pub(crate) mod cards;
 mod clear;
@@ -64,7 +65,6 @@ use crate::focus::Walk;
 use crate::ids;
 use crate::motion::{self, Reveal, Toggles};
 use crate::theme::layout;
-use crate::tokens::motion as timing;
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
 
@@ -79,9 +79,7 @@ pub struct SessionView {
     pastes: HashMap<EventId, prompt::Paste>,
     page_room: Pixels,
     trimmed: u64,
-    fresh: HashMap<EventId, Instant>,
     working: HashMap<SessionId, Instant>,
-    last_arrival: Option<Instant>,
     folds: Toggles<EventId>,
     tasks_open: Option<bool>,
     short: bool,
@@ -98,8 +96,7 @@ pub struct SessionView {
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
     room: Rc<Cell<Pixels>>,
-    poured: HashSet<EventId>,
-    pouring: Option<EventId>,
+    arrivals: arrivals::Arrivals,
     _subscriptions: [Subscription; 4],
 }
 
@@ -158,9 +155,7 @@ impl SessionView {
             pastes: HashMap::new(),
             page_room: size::PLAN,
             trimmed: 0,
-            fresh: HashMap::new(),
             working: HashMap::new(),
-            last_arrival: None,
             folds: Toggles::default(),
             tasks_open: None,
             short: false,
@@ -177,8 +172,7 @@ impl SessionView {
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             room: Rc::new(Cell::new(paper::ANNOTATED)),
-            poured: HashSet::new(),
-            pouring: None,
+            arrivals: arrivals::Arrivals::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -242,32 +236,6 @@ impl SessionView {
         )
     }
 
-    fn arrived(&mut self, at: usize, trimmed_before: u64, cx: &App) {
-        let now = motion::now(cx);
-        let calm = self
-            .last_arrival
-            .is_none_or(|last| now.saturating_duration_since(last) >= timing::CALM);
-        self.last_arrival = Some(now);
-        if !calm {
-            return;
-        }
-        self.fresh
-            .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
-        if let Some((item, _)) = self
-            .row_now(at, trimmed_before)
-            .and_then(|row| self.item_at(row, cx))
-        {
-            self.fresh.insert(item.key(), now);
-        }
-    }
-
-    fn is_fresh(&self, key: EventId, cx: &App) -> bool {
-        let now = motion::now(cx);
-        self.fresh
-            .get(&key)
-            .is_some_and(|since| now.saturating_duration_since(*since) < timing::FRESH)
-    }
-
     pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
         let since = self.working.get(&session)?;
         Some(motion::now(cx).saturating_duration_since(*since))
@@ -298,22 +266,6 @@ impl SessionView {
         h_flex().w_full().min_h(size::ROW).children(line)
     }
 
-    fn pours(&self, key: EventId) -> bool {
-        self.pouring == Some(key)
-    }
-
-    fn pour(&mut self, item: &TimelineItem, window: &Window, cx: &App) {
-        let key = item.key();
-        let begins = matches!(item, TimelineItem::Text(_))
-            && !cx.reduce_motion()
-            && self.is_fresh(key, cx)
-            && self.poured.insert(key);
-        self.pouring = begins.then_some(key);
-        if begins {
-            window.request_animation_frame();
-        }
-    }
-
     fn render_item(
         &mut self,
         ix: usize,
@@ -333,12 +285,9 @@ impl SessionView {
             self.page_room = cards::room(true, window);
         }
         self.pour(&item, window, cx);
+        self.note_turn(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
-        if self.is_fresh(key, cx) && !matches!(item, TimelineItem::Text(_)) {
-            motion::entering(body, ids::entered(key), cx)
-        } else {
-            body
-        }
+        self.placed(&item, place, body, window, cx)
     }
 }
 

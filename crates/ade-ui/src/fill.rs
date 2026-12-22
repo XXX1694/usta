@@ -1,14 +1,15 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla};
 
-use crate::tokens::{BUBBLE_MIX, IDLE_MIX, RING_ALPHA, mix};
+use crate::tokens::{IDLE_MIX, RING_ALPHA, SOFT_MIX, mix};
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
 }
 
-pub fn bubble(cx: &App) -> Hsla {
-    mix(card(cx), hover(cx), BUBBLE_MIX)
+pub fn soft(cx: &App) -> Hsla {
+    let theme = cx.theme();
+    mix(theme.muted_foreground, theme.foreground, SOFT_MIX)
 }
 
 pub fn inset(cx: &App) -> Hsla {

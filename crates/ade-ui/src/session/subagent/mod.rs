@@ -35,6 +35,7 @@ pub(super) fn block(
         state: state_of(subagent, view.shown_status(cx)),
         open: view.is_expanded(key),
         unfolded: reveal.progress(),
+        turned: view.turned(key, window, cx),
         named_beside: sheet.annotated(),
         room: composer::room(view.composer_width.get()),
         now: Utc::now(),

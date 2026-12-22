@@ -70,8 +70,11 @@ pub fn row(line: usize, side: Side, cells: usize) -> Vec<Glyph> {
     let mut word = 0_usize;
     while at < end {
         let token = TOKENS[index(hash((seed, 3, word)), TOKENS.len())];
+        if at + token.chars().count() > cells {
+            break;
+        }
         let phase = unit(hash((seed, 4, word))) * TAU;
-        for ch in token.chars().take(end - at) {
+        for ch in token.chars() {
             glyphs.push(Glyph {
                 column: at,
                 ch,

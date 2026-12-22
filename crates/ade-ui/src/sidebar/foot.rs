@@ -66,8 +66,6 @@ impl Sidebar {
             .flex_none()
             .p(space::S2)
             .gap(space::S1)
-            .border_t_1()
-            .border_color(theme.sidebar_border)
             .when(missed > 0, |foot| {
                 foot.child(
                     div()

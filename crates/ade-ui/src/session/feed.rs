@@ -23,7 +23,7 @@ impl SessionView {
             self.replied.clear();
             self.readings.clear();
             self.pastes.clear();
-            self.poured.clear();
+            self.arrivals = Default::default();
             self.effort.close();
             self.slash.closed = None;
             self.restart_list(cx);

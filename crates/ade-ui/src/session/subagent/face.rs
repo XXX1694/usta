@@ -36,6 +36,7 @@ pub(crate) struct Glance<'a> {
     pub state: SubagentState,
     pub open: bool,
     pub unfolded: f32,
+    pub turned: f32,
     pub named_beside: bool,
     pub room: Room,
     pub now: DateTime<Utc>,
@@ -185,7 +186,7 @@ fn denied(subagent: &Subagent) -> Option<impl IntoElement + use<>> {
 fn lane(width: Pixels, text: String) -> Div {
     div()
         .flex_none()
-        .w(width)
+        .min_w(width)
         .text_right()
         .tabular()
         .child(SharedString::from(text))
@@ -229,7 +230,11 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .max_w(relative(layout::TITLE_SHARE))
                 .truncate()
                 .type_body()
-                .text_color(theme.foreground)
+                .text_color(if live {
+                    theme.foreground
+                } else {
+                    fill::soft(cx)
+                })
                 .when(live, |title| title.font_medium())
                 .child(SharedString::from(title.to_owned())),
         )
@@ -245,7 +250,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
-                .opacity(left)
+                .opacity(left * glance.turned)
                 .children(denied(subagent))
                 .child(second_line(glance, cx).text_color(told)),
         )

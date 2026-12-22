@@ -148,7 +148,5 @@ pub(in super::super) fn permission(
     let slip = face(shown, footer, terminal, cx)
         .test_support()
         .track_focus(&card);
-    sheet
-        .row(beside(asker.name.clone(), sheet, cx), slip)
-        .into_any_element()
+    sheet.row(beside(event, sheet, cx), slip).into_any_element()
 }

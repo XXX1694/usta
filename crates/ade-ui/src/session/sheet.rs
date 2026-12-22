@@ -1,9 +1,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Hsla, Pixels, SharedString, canvas, div, px};
+use gpui_kit::{AnyElement, Div, Hsla, Pixels, SharedString, canvas, div, px};
 
 use super::SessionView;
 use crate::tokens::{Type, drop_to_baseline, face, sheet, space};
@@ -97,17 +97,6 @@ pub(crate) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, 
         .child(text.into())
 }
 
-pub(crate) fn hung(mark: impl IntoElement, line: Pixels) -> Div {
-    h_flex()
-        .absolute()
-        .top_0()
-        .left(-sheet::GAP)
-        .w(sheet::GAP - space::S1)
-        .h(line)
-        .justify_center()
-        .child(mark)
-}
-
 pub(crate) fn rule(ink: Hsla) -> Div {
     div()
         .absolute()
@@ -137,10 +126,6 @@ impl SessionView {
     pub(super) fn sheet(&self) -> Sheet {
         Sheet::of(self.room.get())
     }
-}
-
-pub(crate) fn quiet_ink(cx: &App) -> Hsla {
-    cx.theme().muted_foreground
 }
 
 #[cfg(test)]

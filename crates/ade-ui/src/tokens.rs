@@ -19,8 +19,6 @@ pub mod space {
     pub const ICON_EDGE: Pixels = px(6.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
-    pub const HANG: Pixels = S6;
-    pub const GUTTER: Pixels = S8;
 }
 
 pub mod size {
@@ -39,13 +37,18 @@ pub mod size {
     pub const ROW_TWO: Pixels = px(48.);
     pub const ROW_INBOX: Pixels = px(64.);
     pub const KEY: Pixels = px(20.);
+    pub const CONTROL: Pixels = px(30.);
+    pub const FIELD_INSET: Pixels = px(10.);
     pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
     pub const SIGN: Pixels = px(16.);
     pub const CODE_LINE: Pixels = px(20.);
     pub const META_LINE: Pixels = px(18.);
+    pub const CAPTION_LINE: Pixels = px(16.);
     pub const TITLE_LINE: Pixels = px(22.);
     pub const HEADLINE: Pixels = px(24.);
+    pub const LIVING_LINE: Pixels = px(24.);
+    pub const DISPLAY_LINE: Pixels = px(42.);
     pub const PROSE_LINE: Pixels = px(27.);
     pub const CHAPTER_LINE: Pixels = px(30.);
     pub const ASKED: Pixels = px(320.);
@@ -84,9 +87,11 @@ pub mod face {
     pub const NOTE: Pixels = px(12.);
     pub const META: Pixels = px(13.);
     pub const BODY: Pixels = px(14.);
+    pub const LIVING: Pixels = px(15.);
     pub const PROSE: Pixels = px(16.);
     pub const TITLE: Pixels = px(17.);
     pub const CHAPTER: Pixels = px(20.);
+    pub const DISPLAY: Pixels = px(34.);
 }
 
 pub trait Type: Styled + Sized {
@@ -114,6 +119,10 @@ pub trait Type: Styled + Sized {
 
     fn type_body(self) -> Self {
         self.set_in(14., 22., FontWeight::NORMAL)
+    }
+
+    fn type_living(self) -> Self {
+        self.set_in(15., 24., FontWeight::NORMAL)
     }
 
     fn type_running_head(self) -> Self {
@@ -153,13 +162,14 @@ pub mod motion {
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
     pub const ROOM: Duration = Duration::from_millis(280);
+    pub const TURN: Duration = Duration::from_millis(240);
+    pub const STAGGER: Duration = Duration::from_millis(70);
     pub const WORDS: Duration = Duration::from_millis(420);
     pub const WORD_STEP: Duration = Duration::from_millis(28);
     pub const STEP: Duration = Duration::from_millis(40);
     pub const EMBERS: Duration = Duration::from_millis(2_400);
     pub const SHIMMER: Duration = Duration::from_millis(2_400);
     pub const VERB: Duration = Duration::from_millis(3_200);
-    pub const SLIDE: f32 = 6.;
     pub const FRESH: Duration = Duration::from_millis(600);
     pub const CALM: Duration = Duration::from_millis(120);
 }
@@ -186,7 +196,7 @@ pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
 pub const IDLE_MIX: f32 = 0.86;
 pub const TRACK_MIX: f32 = 0.3;
-pub const BUBBLE_MIX: f32 = 0.5;
+pub const SOFT_MIX: f32 = 0.55;
 const GLOW_BLUR: Pixels = px(14.);
 const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);
@@ -235,6 +245,11 @@ pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
     )]
 }
 
+pub mod toc {
+    pub const LOGO: f32 = 0.85;
+    pub const HOVERED: f32 = 0.5;
+}
+
 pub mod sheet {
     use gpui_kit::{Pixels, px};
 
@@ -246,7 +261,6 @@ pub mod sheet {
     pub const SLIP: Pixels = px(20.);
     pub const RULE: Pixels = px(2.);
     pub const RULE_HANG: Pixels = px(14.);
-    pub const LINE: Pixels = px(27.);
     pub const HALF: Pixels = px(13.);
     pub const ENTRY: Pixels = px(26.);
     pub const CHAPTER: Pixels = px(48.);
@@ -254,10 +268,25 @@ pub mod sheet {
     pub const WIDE: Pixels = px(800.);
 }
 
+pub mod leaf {
+    use gpui_kit::{Pixels, px};
+
+    pub const PAGE: Pixels = px(912.);
+    pub const MARGIN: Pixels = px(132.);
+    pub const GAP: Pixels = px(24.);
+    pub const TOP: Pixels = px(28.);
+    pub const SECTION: Pixels = px(30.);
+    pub const REACH: Pixels = px(24.);
+    pub const ANNOTATED: Pixels = px(760.);
+    pub const ENTRY: Pixels = px(14.);
+    pub const HOVER: f32 = 0.6;
+}
+
 pub mod press {
     use gpui_kit::{Pixels, px};
 
     pub const DEPTH: Pixels = px(1.);
+    pub const PAD: Pixels = px(9.4);
 }
 
 pub mod tally {
@@ -275,14 +304,11 @@ pub mod width {
 
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
-    pub const STEPS: Pixels = px(60.);
-    pub const SPENT: Pixels = px(44.);
+    pub const SPENT: Pixels = px(32.);
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
     pub const METER: Pixels = px(64.);
-    pub const LANE_STEPS: Pixels = px(132.);
-    pub const LANE_COUNT: Pixels = px(64.);
     pub const LANE_DIFF: Pixels = px(96.);
     pub const LANE_ACTION: Pixels = px(72.);
     pub const LANE_STATE: Pixels = px(116.);
@@ -304,13 +330,15 @@ pub mod field {
 
     use gpui_kit::{Pixels, px};
 
-    pub const FONT: Pixels = px(13.);
+    pub const FONT: Pixels = px(12.);
     pub const LINE: Pixels = px(20.);
-    pub const MARGIN: Pixels = px(12.);
-    pub const GAP: Pixels = px(60.);
+    pub const MARGIN: Pixels = px(10.);
+    pub const LEAST: Pixels = px(30.);
+    pub const FADE: Pixels = px(200.);
+    pub const PANEL_SHARE: f32 = 0.5;
     pub const RADIUS: Pixels = px(150.);
     pub const DENSITY: f32 = 0.35;
-    pub const OPACITY: f32 = 0.06;
+    pub const OPACITY: f32 = 0.20;
     pub const PULSE: f32 = 0.7;
     pub const PERIOD: Duration = Duration::from_secs(4);
     pub const TRAIL: Duration = Duration::from_millis(600);

@@ -5,9 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div, px,
-};
+use gpui_kit::{Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div};
 
 use crate::tokens::{ease_out, motion};
 
@@ -84,7 +82,7 @@ pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElemen
     body.with_animation(
         id,
         Animation::new(motion::BASE).with_easing(ease_out),
-        |body, shown| body.opacity(shown).top(px(motion::SLIDE * (1.0 - shown))),
+        |body, shown| body.opacity(shown),
     )
     .into_any_element()
 }

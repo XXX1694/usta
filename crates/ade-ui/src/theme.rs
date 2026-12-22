@@ -52,7 +52,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         accent_foreground: "#ebe8e2",
         muted: "#211f1d",
         muted_foreground: "#b0aca4",
-        group_box: "#312f2c",
+        group_box: "#33302d",
         group_box_foreground: "#ebe8e2",
         popover: "#343230",
         popover_foreground: "#ebe8e2",
@@ -143,11 +143,8 @@ pub mod layout {
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     pub const CENTER_MIN: Pixels = px(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
-    pub const CONTENT_WIDTH: Rems = rems(52.);
     pub const INBOX_WIDTH: Rems = rems(64.);
-    pub const INBOX_ROOMY: Pixels = px(840.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
-    pub const BUBBLE_SHARE: f32 = 0.82;
     pub const NOTE_SHARE: f32 = 0.45;
     pub const TITLE_SHARE: f32 = 0.62;
     pub const YIELDS_FIRST: f32 = 100.;

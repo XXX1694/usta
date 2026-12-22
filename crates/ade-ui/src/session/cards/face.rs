@@ -8,9 +8,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::body;
-use super::{Held, moved, quiet, slip, title_line};
+use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
 
@@ -150,7 +150,7 @@ pub(crate) fn face(
             .in_focus(move |line| line.border_color(ring))
             .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
             .child(
-                div().flex_1().min_w_0().ml(-space::S3).child(
+                div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(
                     Input::new(&held.reason)
                         .aria_label("What to do instead")
                         .appearance(false)
@@ -158,17 +158,18 @@ pub(crate) fn face(
                         .disabled(sent),
                 ),
             )
-            .child(div().flex_none().mr(-space::S2).child(deny))
+            .child(div().flex_none().mr(-press::PAD).child(deny))
             .test_support()
     });
     let decide = h_flex().w_full().gap(space::S2).children(buttons);
     slip(cx)
+        .child(waits(in_terminal || !sent, cx))
         .id(ids::permission_card(id))
         .track_focus(&held.card)
         .child(
             v_flex()
                 .w_full()
-                .child(title_line(in_terminal || !sent, title, cx))
+                .child(title_line(title))
                 .children(task.map(|task| {
                     beneath(revealed(task).into_owned(), cx)
                         .id(ids::permission_action(id, "task"))

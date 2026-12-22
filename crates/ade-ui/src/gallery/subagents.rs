@@ -136,6 +136,7 @@ fn glance(subagent: &Subagent, open: bool, room: Room) -> Glance<'_> {
         state: state_of(subagent, AgentStatus::Working),
         open,
         unfolded: if open { 1.0 } else { 0.0 },
+        turned: 1.0,
         named_beside: false,
         room,
         now: subagent.started_at() + TimeDelta::seconds(83),

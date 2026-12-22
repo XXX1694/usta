@@ -304,14 +304,12 @@ impl Render for Sidebar {
         let theme = cx.theme();
         let head = column_head::column_head(
             ids::SIDEBAR_HEAD,
-            theme.sidebar,
             Rule::Open,
             column_head::sidebar_row(&self.cockpit, window, cx),
             cx,
         );
         v_flex()
             .size_full()
-            .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
             .child(head)
             .child(navigation)

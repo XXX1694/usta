@@ -6,7 +6,7 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div, px,
 };
 
 use super::Sidebar;
@@ -125,6 +125,7 @@ impl Sidebar {
             .state()
             .project_of(session)
             .map(|project| project.name.clone());
+        let asks = Flag::of(session) == Some(Flag::NeedsYou);
         let lit = selected || moving || Flag::of(session) == Some(Flag::Ready);
         let title = h_flex()
             .w_full()
@@ -136,7 +137,11 @@ impl Sidebar {
             } else {
                 theme.muted_foreground
             })
-            .when(moving, |title| title.font_medium())
+            .map(|title| match (selected, asks) {
+                (true, _) => title.font_semibold(),
+                (false, true) => title.font_medium(),
+                (false, false) => title,
+            })
             .child(mark(session, selected, PLACE, cx))
             .child(
                 div()
@@ -189,9 +194,11 @@ fn trailing(
         .flex_none()
         .justify_end()
         .h(size::KEY)
-        .min_w(size::KEY)
-        .when(!moving, |slot| {
-            slot.child(
+        .map(|slot| {
+            if moving {
+                return slot.w(px(0.));
+            }
+            slot.min_w(size::KEY).child(
                 div()
                     .type_caption()
                     .text_color(cx.theme().muted_foreground)

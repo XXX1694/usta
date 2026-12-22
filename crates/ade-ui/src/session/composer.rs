@@ -21,7 +21,7 @@ use crate::cockpit::SendBlock;
 use crate::fill;
 use crate::ids;
 use crate::status::agent_with_model;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
 const SEND: &str = "Send";
@@ -122,6 +122,7 @@ pub(super) fn composer(
                 .child(whole(controls.model(cx)))
                 .child(whole(effort::chip(view, &controls, cx)))
         });
+    let ready = can_send && !written.trim().is_empty();
     let send = if goal_mode {
         start_goal()
             .idle_solid(cx, !can_send || written.trim().is_empty() || too_long)
@@ -130,7 +131,7 @@ pub(super) fn composer(
     } else {
         Button::new(ids::COMPOSER_SEND)
             .label(SEND)
-            .commit(!can_send || written.trim().is_empty(), cx)
+            .commit(!ready, cx)
             .tooltip(hint(SEND_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
@@ -153,12 +154,12 @@ pub(super) fn composer(
         })
         .child(
             div()
-                .ml(-space::S3)
+                .ml(-size::FIELD_INSET)
                 .child(Textarea::new(&view.composer).appearance(false).type_prose()),
         )
         .child(
             h_flex()
-                .ml(-space::S2)
+                .ml(-press::PAD)
                 .gap(space::S0_5)
                 .child(tools)
                 .child(div().flex_1())
@@ -185,7 +186,12 @@ pub(super) fn composer(
                         view.stop_agent(cx);
                     })))
                 })
-                .child(send),
+                .child(
+                    div()
+                        .flex_none()
+                        .when(!ready, |send| send.mr(-press::PAD))
+                        .child(send),
+                ),
         )
         .test_support();
     div()

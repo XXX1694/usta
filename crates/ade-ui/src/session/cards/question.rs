@@ -12,11 +12,10 @@ use gpui_kit::{
 use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
-use super::{beside, moved, slip, title_line};
+use super::{beside, moved, slip, title_line, waits};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::status::agent_name;
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
@@ -118,15 +117,10 @@ pub(in super::super) fn question(
         });
         go_on.into_iter().chain([skip])
     };
-    let asker = view
-        .cockpit
-        .read(cx)
-        .state()
-        .session(session_id)
-        .map_or("The agent", |session| agent_name(session.agent));
     let card = slip(cx)
+        .child(waits(!sent, cx))
         .id(ids::question_card(id))
-        .child(title_line(!sent, question.clone(), cx))
+        .child(title_line(question.clone()))
         .child(
             v_flex()
                 .id(ids::question_options(id))
@@ -165,9 +159,7 @@ pub(in super::super) fn question(
         }))
         .test_support()
         .track_focus(&keys.card);
-    sheet
-        .row(beside(asker.to_owned(), sheet, cx), card)
-        .into_any_element()
+    sheet.row(beside(event, sheet, cx), card).into_any_element()
 }
 
 pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {

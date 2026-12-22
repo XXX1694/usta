@@ -5,7 +5,7 @@ use gpui_kit::{App, Div, ElementId, Stateful, TestSupportExt, Window};
 use crate::fill;
 use crate::motion::hover_fill;
 use crate::theme::layout;
-use crate::tokens::{glow, radius, resting, size, space};
+use crate::tokens::{glow, radius, resting, size, space, toc};
 use crate::widgets::waiting_border;
 
 pub trait Card: Styled + Sized {
@@ -72,10 +72,10 @@ pub fn list_row(
     cx: &mut App,
 ) -> Stateful<Div> {
     let id = id.into();
-    let (shown, track) = hover_fill(&id, fill::hover(cx), window, cx);
+    let (shown, track) = hover_fill(&id, fill::hover(cx).opacity(toc::HOVERED), window, cx);
     row_frame()
         .id(id)
         .cursor_pointer()
-        .bg(if selected { fill::selected(cx) } else { shown })
+        .bg(if selected { fill::hover(cx) } else { shown })
         .on_hover(track)
 }

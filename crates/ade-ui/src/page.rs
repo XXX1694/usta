@@ -144,11 +144,3 @@ pub fn setting(
         )
         .child(div().flex_none().child(control))
 }
-
-pub fn subtitle(text: impl Into<SharedString>, cx: &App) -> AnyElement {
-    div()
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(text.into())
-        .into_any_element()
-}

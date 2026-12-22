@@ -12,11 +12,13 @@ pub(super) use held::{HeldCards, room};
 pub(super) use permission::permission;
 pub(super) use question::question;
 
+use ade_core::TraceEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
-use super::sheet::{Sheet, note};
+use super::items::hour;
+use super::sheet::{Sheet, note, rule};
 use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, face as letter, sheet, size, space};
@@ -50,29 +52,22 @@ fn slip(cx: &App) -> Div {
         .slip(cx)
 }
 
-fn title_line(waiting: bool, title: impl Into<SharedString>, cx: &App) -> Div {
-    let ink = if waiting {
+fn title_line(title: impl Into<SharedString>) -> Div {
+    div().w_full().type_title().child(title.into())
+}
+
+fn waits(waiting: bool, cx: &App) -> Div {
+    rule(if waiting {
         fill::waiting(cx)
     } else {
         cx.theme().input
-    };
-    div()
-        .relative()
-        .w_full()
-        .child(
-            div()
-                .absolute()
-                .top(space::S1)
-                .bottom(space::S1)
-                .left(-sheet::RULE_HANG)
-                .w(sheet::RULE)
-                .rounded_full()
-                .bg(ink),
-        )
-        .child(div().w_full().type_title().child(title.into()))
+    })
+    .top(space::S5)
+    .bottom(space::S5)
+    .left(sheet::SLIP - sheet::RULE_HANG)
 }
 
-pub(super) fn beside(asker: String, sheet: Sheet, cx: &App) -> Option<AnyElement> {
+pub(super) fn beside(event: &TraceEvent, sheet: Sheet, cx: &App) -> Option<AnyElement> {
     let line = size::HEADLINE;
     sheet.annotated().then(|| {
         v_flex()
@@ -80,12 +75,7 @@ pub(super) fn beside(asker: String, sheet: Sheet, cx: &App) -> Option<AnyElement
             .pr(sheet::SLIP - sheet::GAP + space::S4)
             .items_end()
             .child(note(WAITS, letter::TITLE, line, fill::waiting(cx)))
-            .child(note(
-                asker,
-                letter::NOTE,
-                size::META_LINE,
-                cx.theme().muted_foreground,
-            ))
+            .child(hour(event, size::META_LINE, letter::NOTE, cx))
             .into_any_element()
     })
 }

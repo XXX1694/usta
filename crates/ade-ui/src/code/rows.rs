@@ -10,7 +10,7 @@ use crate::format::counted;
 use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space};
 
-const DIFF_TINT: f32 = 0.10;
+const DIFF_TINT: f32 = 0.07;
 
 const GUTTER_DIGITS: u32 = 2;
 const NEW_FILE: &str = "New file";
@@ -201,8 +201,6 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .py(space::S2)
         .rounded(radius::LG)
         .overflow_hidden()
-        .border_1()
-        .border_color(theme.border)
         .bg(fill::inset(cx))
         .font_family(theme.mono_font_family.clone())
         .type_code()

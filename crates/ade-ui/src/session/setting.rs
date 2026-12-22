@@ -51,6 +51,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
                 .font_family(mono.clone())
                 .text_size(px(BODY * CODE_SHARE))
                 .text_color(text_color())
+                .px(px(0.))
                 .bg(clear),
         )
         .with_list_style(StyleRefinement::default().text_color(theme.muted_foreground))
