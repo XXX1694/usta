@@ -180,6 +180,10 @@ pub fn toast(id: u64) -> ElementId {
     scoped("toast", id.to_string())
 }
 
+pub fn toast_entered(id: u64) -> ElementId {
+    scoped("toast-entered", id.to_string())
+}
+
 pub fn toast_close(id: u64) -> ElementId {
     scoped("toast-close", id.to_string())
 }

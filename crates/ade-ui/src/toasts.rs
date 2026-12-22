@@ -12,6 +12,7 @@ use gpui_kit::{
 };
 
 use crate::ids;
+use crate::motion::entering;
 use crate::surface::Card as _;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space, width};
@@ -19,7 +20,8 @@ use crate::widgets::row_icon;
 
 const SHOWN: usize = 3;
 const KEPT: usize = 12;
-const LINGER: Duration = Duration::from_secs(6);
+const PASSING: Duration = Duration::from_secs(6);
+const SESSION_NOTE: Duration = Duration::from_secs(10);
 const CLOSE_HINT: &str = "Dismiss";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +39,8 @@ pub struct Toast {
     title: Option<SharedString>,
     message: SharedString,
     tone: Tone,
-    lingers: bool,
+    leaves_after: Option<Duration>,
+    asks: bool,
     on_click: Option<OnClick>,
 }
 
@@ -48,7 +51,8 @@ impl Toast {
             title: None,
             message: message.into(),
             tone,
-            lingers: tone == Tone::Info,
+            leaves_after: (tone == Tone::Info).then_some(PASSING),
+            asks: false,
             on_click: None,
         }
     }
@@ -75,8 +79,10 @@ impl Toast {
         self
     }
 
-    pub fn sticky(mut self) -> Self {
-        self.lingers = false;
+    pub fn about_session(mut self, session: SessionId, asks: bool) -> Self {
+        self.key = Some(of_session(session).into());
+        self.leaves_after = Some(SESSION_NOTE);
+        self.asks = asks;
         self
     }
 
@@ -99,7 +105,7 @@ struct Toasts {
 impl Global for Toasts {}
 
 pub fn push(toast: Toast, window: &mut Window, cx: &mut App) {
-    let lingers = toast.lingers;
+    let leaves_after = toast.leaves_after;
     let toasts = cx.default_global::<Toasts>();
     toasts.next += 1;
     let id = toasts.next;
@@ -110,9 +116,9 @@ pub fn push(toast: Toast, window: &mut Window, cx: &mut App) {
     }
     toasts.items.insert(0, (id, toast));
     toasts.items.truncate(KEPT);
-    if lingers {
+    if let Some(after) = leaves_after {
         cx.spawn(async move |cx| {
-            cx.background_executor().timer(LINGER).await;
+            cx.background_executor().timer(after).await;
             cx.update(|cx| dismiss(id, cx));
         })
         .detach();
@@ -128,9 +134,10 @@ pub fn dismiss_key(key: &str, cx: &mut App) {
     drop_where(|_, toast| toast.key.as_deref() == Some(key), cx);
 }
 
-pub fn dismiss_sticky(key: &str, cx: &mut App) {
+pub fn dismiss_question(session: SessionId, cx: &mut App) {
+    let key = of_session(session);
     drop_where(
-        |_, toast| !toast.lingers && toast.key.as_deref() == Some(key),
+        |_, toast| toast.asks && toast.key.as_deref() == Some(key.as_str()),
         cx,
     );
 }
@@ -186,16 +193,23 @@ pub fn card(id: impl Into<ElementId>, toast: &Toast, close: Button, cx: &App) ->
     h_flex()
         .id(id)
         .w(width::TOAST)
+        .max_w_full()
         .items_start()
-        .gap(space::S3)
+        .gap(space::S2)
         .card(cx)
+        .py(space::S3)
+        .border_color(theme.input)
         .bg(theme.popover)
-        .child(row_icon(icon(toast.tone)).text_color(tint(toast.tone, cx)))
+        .child(
+            h_flex()
+                .flex_none()
+                .h(size::TITLE_LINE)
+                .child(row_icon(icon(toast.tone)).text_color(tint(toast.tone, cx))),
+        )
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap(space::S0_5)
                 .children(toast.title.clone().map(|title| {
                     div()
                         .type_body()
@@ -204,21 +218,29 @@ pub fn card(id: impl Into<ElementId>, toast: &Toast, close: Button, cx: &App) ->
                         .child(title)
                 }))
                 .child(
-                    div()
-                        .type_meta()
+                    message(toast.title.is_some(), cx)
                         .line_clamp(layout::TOAST_LINES)
-                        .text_color(if toast.title.is_some() {
-                            theme.muted_foreground
-                        } else {
-                            theme.foreground
-                        })
                         .child(toast.message.clone()),
                 ),
         )
-        .child(close)
+        .child(
+            h_flex()
+                .flex_none()
+                .h(size::TITLE_LINE)
+                .mr(-space::ICON_EDGE)
+                .child(close),
+        )
 }
 
-pub fn layer(at_top: bool, cx: &App) -> Option<AnyElement> {
+fn message(titled: bool, cx: &App) -> Div {
+    if titled {
+        div().type_meta().text_color(cx.theme().muted_foreground)
+    } else {
+        div().type_body()
+    }
+}
+
+pub fn layer(cx: &App) -> Option<AnyElement> {
     let items: Vec<(u64, Toast)> = cx
         .try_global::<Toasts>()?
         .items
@@ -236,7 +258,7 @@ pub fn layer(at_top: bool, cx: &App) -> Option<AnyElement> {
             .tooltip(CLOSE_HINT)
             .on_click(move |_, _, cx| dismiss(id, cx));
         let clicked = toast.on_click.clone();
-        card(ids::toast(id), &toast, close, cx)
+        let shown = card(ids::toast(id), &toast, close, cx)
             .when(clicked.is_some(), |card| card.cursor_pointer())
             .on_click(move |_, window, cx| {
                 if let Some(clicked) = &clicked {
@@ -244,18 +266,24 @@ pub fn layer(at_top: bool, cx: &App) -> Option<AnyElement> {
                 }
                 dismiss(id, cx);
             })
-            .test_support()
+            .test_support();
+        entering(shown, ids::toast_entered(id), cx)
     });
     let column = v_flex()
         .id(ids::TOASTS)
-        .absolute()
-        .right(space::S4)
+        .max_w_full()
         .gap(space::S2)
-        .children(cards);
-    let column = if at_top {
-        column.top(size::HEAD + space::S2)
-    } else {
-        column.bottom(space::S4).flex_col_reverse()
-    };
-    Some(column.test_support().into_any_element())
+        .children(cards)
+        .test_support();
+    Some(
+        h_flex()
+            .absolute()
+            .top(size::HEAD + space::S2)
+            .left(space::S3)
+            .right(space::S3)
+            .items_start()
+            .justify_center()
+            .child(column)
+            .into_any_element(),
+    )
 }

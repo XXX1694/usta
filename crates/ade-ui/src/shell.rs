@@ -137,7 +137,7 @@ impl Shell {
         let watching = open && window.is_window_active();
         let listed = view.view() == CenterView::Home;
         if !waits(session.agent_status) {
-            toasts::dismiss_sticky(&toasts::of_session(id), cx);
+            toasts::dismiss_question(id, cx);
         }
         let Some(note) = self.notifier.session(&session) else {
             return;
@@ -170,13 +170,13 @@ impl Shell {
     fn toast(&self, note: &Note, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
         let opener = self.cockpit.clone();
         let toast = if note.urgent {
-            Toast::warning(note.message.clone()).sticky()
+            Toast::warning(note.message.clone())
         } else {
             Toast::info(note.message.clone())
         };
         toasts::push(
             toast
-                .key(toasts::of_session(id))
+                .about_session(id, note.urgent)
                 .title(note.title.clone())
                 .on_click(move |_, cx| {
                     opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
@@ -252,15 +252,20 @@ impl Render for Shell {
                 cx,
             )
         });
-        let center = v_flex().size_full().children(head).child(
-            div()
-                .relative()
-                .flex_1()
-                .min_h_0()
-                .children(backdrop)
-                .child(div().size_full().child(center))
-                .when(!in_session, |page| page.child(column_head::fade(cx))),
-        );
+        let center = v_flex()
+            .relative()
+            .size_full()
+            .children(head)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .children(backdrop)
+                    .child(div().size_full().child(center))
+                    .when(!in_session, |page| page.child(column_head::fade(cx))),
+            )
+            .children(toasts::layer(cx));
         div()
             .relative()
             .size_full()
@@ -287,6 +292,5 @@ impl Render for Shell {
                             .child(self.panel.clone()),
                     ),
             )
-            .children(toasts::layer(in_session, cx))
     }
 }
