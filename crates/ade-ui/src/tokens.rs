@@ -1,4 +1,7 @@
-use gpui_kit::{BoxShadow, Hsla, Pixels, Rgba, Styled, point, px};
+use std::sync::{Arc, LazyLock};
+
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::{App, BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod space {
     use gpui_kit::{Pixels, px};
@@ -42,7 +45,9 @@ pub mod size {
     pub const CODE_LINE: Pixels = px(20.);
     pub const META_LINE: Pixels = px(18.);
     pub const TITLE_LINE: Pixels = px(22.);
-    pub const PROSE_LINE: Pixels = px(24.);
+    pub const HEADLINE: Pixels = px(24.);
+    pub const PROSE_LINE: Pixels = px(27.);
+    pub const CHAPTER_LINE: Pixels = px(30.);
     pub const ASKED: Pixels = px(320.);
     pub const PLAN: Pixels = px(400.);
     pub const LOGO: Pixels = px(28.);
@@ -58,39 +63,85 @@ pub mod size {
 pub mod radius {
     use gpui_kit::{Pixels, px};
 
-    pub const SM: Pixels = px(4.);
-    pub const MD: Pixels = px(6.);
-    pub const LG: Pixels = px(8.);
+    pub const SM: Pixels = px(3.);
+    pub const MD: Pixels = px(5.);
+    pub const LG: Pixels = px(7.);
     pub const XL: Pixels = px(12.);
 }
 
+static TABULAR: LazyLock<FontFeatures> =
+    LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
+
+const ASCENT_OVER_DESCENT: f32 = 0.3557;
+
+pub fn drop_to_baseline(note: Pixels, text: Pixels) -> Pixels {
+    (text - note) * ASCENT_OVER_DESCENT
+}
+
+pub mod face {
+    use gpui_kit::{Pixels, px};
+
+    pub const NOTE: Pixels = px(12.);
+    pub const META: Pixels = px(13.);
+    pub const BODY: Pixels = px(14.);
+    pub const PROSE: Pixels = px(16.);
+    pub const TITLE: Pixels = px(17.);
+    pub const CHAPTER: Pixels = px(20.);
+}
+
 pub trait Type: Styled + Sized {
+    fn set_in(self, size: f32, line: f32, weight: FontWeight) -> Self {
+        self.text_size(px(size))
+            .line_height(px(line))
+            .font_weight(weight)
+    }
+
+    fn tabular(self) -> Self {
+        self.font_features(TABULAR.clone())
+    }
+
+    fn type_note(self) -> Self {
+        self.set_in(12., 18., FontWeight::NORMAL).tabular()
+    }
+
     fn type_caption(self) -> Self {
-        self.text_size(px(12.)).line_height(px(16.))
+        self.set_in(12., 16., FontWeight::NORMAL)
     }
 
     fn type_meta(self) -> Self {
-        self.text_size(px(13.)).line_height(px(18.))
+        self.set_in(13., 18., FontWeight::NORMAL)
     }
 
     fn type_body(self) -> Self {
-        self.text_size(px(14.)).line_height(px(22.))
+        self.set_in(14., 22., FontWeight::NORMAL)
+    }
+
+    fn type_running_head(self) -> Self {
+        self.set_in(14., 20., FontWeight::SEMIBOLD)
     }
 
     fn type_prose(self) -> Self {
-        self.text_size(px(15.)).line_height(px(24.))
+        self.set_in(16., 27., FontWeight::NORMAL)
     }
 
     fn type_title(self) -> Self {
-        self.text_size(px(16.)).line_height(px(24.))
+        self.set_in(17., 24., FontWeight::SEMIBOLD)
+    }
+
+    fn type_chapter(self) -> Self {
+        self.set_in(20., 30., FontWeight::MEDIUM)
     }
 
     fn type_heading(self) -> Self {
-        self.text_size(px(22.)).line_height(px(28.))
+        self.set_in(28., 36., FontWeight::SEMIBOLD)
+    }
+
+    fn type_display(self) -> Self {
+        self.set_in(34., 42., FontWeight::SEMIBOLD)
     }
 
     fn type_code(self) -> Self {
-        self.text_size(px(13.)).line_height(px(20.))
+        self.set_in(13., 20., FontWeight::NORMAL)
     }
 }
 
@@ -100,7 +151,10 @@ pub mod motion {
     use std::time::Duration;
 
     pub const FAST: Duration = Duration::from_millis(120);
-    pub const BASE: Duration = Duration::from_millis(180);
+    pub const BASE: Duration = Duration::from_millis(160);
+    pub const ROOM: Duration = Duration::from_millis(280);
+    pub const WORDS: Duration = Duration::from_millis(420);
+    pub const WORD_STEP: Duration = Duration::from_millis(28);
     pub const STEP: Duration = Duration::from_millis(40);
     pub const EMBERS: Duration = Duration::from_millis(2_400);
     pub const SHIMMER: Duration = Duration::from_millis(2_400);
@@ -130,7 +184,7 @@ pub fn ease_out(t: f32) -> f32 {
 const GLOW_ALPHA: f32 = 0.32;
 pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
-pub const IDLE_MIX: f32 = 0.8;
+pub const IDLE_MIX: f32 = 0.86;
 pub const TRACK_MIX: f32 = 0.3;
 pub const BUBBLE_MIX: f32 = 0.5;
 const GLOW_BLUR: Pixels = px(14.);
@@ -154,6 +208,18 @@ pub fn glow(color: Hsla) -> Vec<BoxShadow> {
     ]
 }
 
+const CONTACT: f32 = 0.30;
+const CAST: f32 = 0.26;
+
+pub fn resting(cx: &App) -> Vec<BoxShadow> {
+    let shade = cx.theme().overlay.opacity(1.0);
+    let cast = |alpha: f32, down: f32, blur: f32| BoxShadow {
+        offset: point(px(0.), px(down)),
+        ..shadow(shade.opacity(alpha), px(blur), px(0.))
+    };
+    vec![cast(CONTACT, 1., 2.), cast(CAST, 10., 28.)]
+}
+
 pub fn inner_ring(color: Hsla) -> Vec<BoxShadow> {
     vec![BoxShadow {
         inset: true,
@@ -169,12 +235,48 @@ pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
     )]
 }
 
+pub mod sheet {
+    use gpui_kit::{Pixels, px};
+
+    pub const MEASURE: Pixels = px(576.);
+    pub const EDGE: Pixels = px(24.);
+    pub const GAP: Pixels = px(20.);
+    pub const MARGIN: Pixels = px(92.);
+    pub const MARGIN_WIDE: Pixels = px(128.);
+    pub const SLIP: Pixels = px(20.);
+    pub const RULE: Pixels = px(2.);
+    pub const RULE_HANG: Pixels = px(14.);
+    pub const LINE: Pixels = px(27.);
+    pub const HALF: Pixels = px(13.);
+    pub const ENTRY: Pixels = px(26.);
+    pub const CHAPTER: Pixels = px(48.);
+    pub const ANNOTATED: Pixels = px(620.);
+    pub const WIDE: Pixels = px(800.);
+}
+
+pub mod press {
+    use gpui_kit::{Pixels, px};
+
+    pub const DEPTH: Pixels = px(1.);
+}
+
+pub mod tally {
+    use gpui_kit::{Pixels, px};
+
+    pub const STROKE: Pixels = px(1.5);
+    pub const TALL: Pixels = px(9.);
+    pub const GAP: Pixels = px(2.5);
+    pub const FIVE: usize = 5;
+    pub const MOST: usize = 20;
+}
+
 pub mod width {
     use gpui_kit::{Pixels, px};
 
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
     pub const STEPS: Pixels = px(60.);
+    pub const SPENT: Pixels = px(44.);
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
@@ -193,8 +295,8 @@ pub mod width {
     pub const TOAST: Pixels = px(360.);
     pub const COMPACT: Pixels = px(80.);
     pub const LETTER: Pixels = px(7.);
-    pub const COMPOSER_ROOMY: Pixels = px(600.);
-    pub const COMPOSER_TIGHT: Pixels = px(460.);
+    pub const COMPOSER_ROOMY: Pixels = px(500.);
+    pub const COMPOSER_TIGHT: Pixels = px(400.);
 }
 
 pub mod field {

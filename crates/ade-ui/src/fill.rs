@@ -19,6 +19,10 @@ pub fn hover(cx: &App) -> Hsla {
     cx.theme().accent
 }
 
+pub fn pressed(cx: &App) -> Hsla {
+    cx.theme().button_active
+}
+
 pub fn selected(cx: &App) -> Hsla {
     cx.theme().tab_active
 }

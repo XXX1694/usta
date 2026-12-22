@@ -117,7 +117,7 @@ impl Render for Refusal {
 pub fn refuse(folder: &Path) {
     let folder = folder.to_path_buf();
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(crate::assets::FineIcons)
         .run(move |cx| open_refusal(&folder, cx));
 }
 

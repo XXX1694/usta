@@ -11,7 +11,7 @@ use gpui_kit::{AnyElement, App, Div};
 
 use super::components::{gallery_id, labelled};
 use crate::session::controls::Room;
-use crate::session::subagent::{Glance, header, nested, report, stacked, state_of};
+use crate::session::subagent::{Glance, header, nested, report, state_of};
 use crate::tokens::{size, space, width};
 
 const KIND: &str = "general-purpose";
@@ -136,20 +136,19 @@ fn glance(subagent: &Subagent, open: bool, room: Room) -> Glance<'_> {
         state: state_of(subagent, AgentStatus::Working),
         open,
         unfolded: if open { 1.0 } else { 0.0 },
+        named_beside: false,
         room,
         now: subagent.started_at() + TimeDelta::seconds(83),
     }
 }
 
 fn stack(name: &str, members: &[Arc<Subagent>], room: Room, cx: &App) -> Div {
-    let last = members.len().saturating_sub(1);
-    v_flex()
-        .w_full()
-        .children(members.iter().enumerate().map(|(at, subagent)| {
-            let id = gallery_id(name, at);
-            let row = header(id, &glance(subagent, false, room), cx);
-            stacked(at == 0, at == last, cx).child(row)
-        }))
+    v_flex().w_full().children(
+        members
+            .iter()
+            .enumerate()
+            .map(|(at, subagent)| header(gallery_id(name, at), &glance(subagent, false, room), cx)),
+    )
 }
 
 pub fn subagents(cx: &App) -> AnyElement {
@@ -160,8 +159,8 @@ pub fn subagents(cx: &App) -> AnyElement {
             &glance(subagent, true, Room::Roomy),
             cx,
         );
-        stacked(true, true, cx).child(head).child(
-            nested(cx).child(v_flex().flex_1().min_w_0().children(report(
+        v_flex().w_full().child(head).child(
+            nested().child(v_flex().flex_1().min_w_0().children(report(
                 subagent,
                 None,
                 size::PLAN,

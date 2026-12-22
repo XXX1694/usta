@@ -1,7 +1,7 @@
 use crate::widgets::Idle as _;
 use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
 use gpui_kit::prelude::*;
@@ -13,6 +13,7 @@ use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::tokens::{Type, space};
 use crate::widgets::row_icon;
+use crate::words::Words as _;
 
 const MODEL_LABEL: &str = "Model";
 const MODEL_HINT: &str = "Switch the model: /model";
@@ -36,7 +37,10 @@ pub(super) struct Controls<'a> {
     pub enabled: bool,
     pub blocked: &'static str,
     pub room: Room,
+    pub near: bool,
 }
+
+pub(super) const NEAR: &str = "composer";
 
 impl Controls<'_> {
     pub fn hint(&self, ready: &'static str) -> &'static str {
@@ -47,7 +51,7 @@ impl Controls<'_> {
         let view = self.view.clone();
         if !commands {
             return Button::new(ids::COMPOSER_PLUS)
-                .ghost()
+                .receding(NEAR, self.near, cx)
                 .icon(IconName::Paperclip)
                 .idle(cx, !self.enabled)
                 .tooltip(self.hint(MENTION_LABEL))
@@ -57,7 +61,7 @@ impl Controls<'_> {
                 .into_any_element();
         }
         Button::new(ids::COMPOSER_PLUS)
-            .ghost()
+            .receding(NEAR, self.near, cx)
             .icon(IconName::Plus)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(PLUS_HINT))
@@ -107,10 +111,8 @@ impl Controls<'_> {
         let current = self.session.permission_mode;
         let session = self.session.id;
         let button = Button::new(ids::COMPOSER_MODE)
-            .ghost()
-            .icon(IconName::ShieldCheck)
+            .receding(NEAR, self.near, cx)
             .label(current.label())
-            .dropdown_caret(self.room > Room::Tight)
             .idle(cx, locked)
             .tooltip(format!("{MODE_HINT}: {}", current.label()))
             .flex_shrink_1()
@@ -139,16 +141,10 @@ impl Controls<'_> {
         let current = self.session.model.as_deref().and_then(ModelChoice::named);
         let label = current.map_or(MODEL_LABEL, ModelChoice::label);
         let button = Button::new(ids::COMPOSER_MODEL)
-            .ghost()
-            .icon(IconName::Cpu)
-            .dropdown_caret(self.room > Room::Tight)
+            .receding(NEAR, self.near, cx)
+            .label(label)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
-        let button = if self.room > Room::Tight {
-            button.label(label)
-        } else {
-            button
-        };
         button
             .dropdown_menu(move |menu, _, _| {
                 ModelChoice::ALL.into_iter().fold(menu, |menu, model| {
@@ -169,17 +165,13 @@ impl Controls<'_> {
 
     pub fn goal(&self, on: bool, cx: &Context<SessionView>) -> AnyElement {
         let button = Button::new(ids::COMPOSER_GOAL)
-            .ghost()
-            .icon(IconName::Target)
+            .receding(NEAR, self.near, cx)
+            .label(GOAL_LABEL)
             .selected(on)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(GOAL_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_goal_mode(window, cx)));
-        if self.room == Room::Roomy {
-            button.label(GOAL_LABEL).into_any_element()
-        } else {
-            button.into_any_element()
-        }
+        button.into_any_element()
     }
 }
 

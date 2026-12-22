@@ -4,23 +4,24 @@ use ade_core::{AgentKind, AgentStatus, RowLabel, Subagent, SubagentState, Timeli
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Pixels, SharedString, Stateful, TestSupportExt, div,
+    AnyElement, App, Div, ElementId, Pixels, SharedString, Stateful, TestSupportExt, div, relative,
 };
 
 use super::super::controls::Room;
 use super::super::reader::{Reading, reader};
 use super::super::said::{first_words, said};
+use super::tally::{fits, tally};
 use crate::cockpit::rests;
 use crate::craft::clock;
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space, width};
-use crate::widgets::{ROW_GROUP, dot, glyph, inline_icon, list_mark, mono, row_icon};
+use crate::tokens::{Type, radius, sheet, size, space, width};
+use crate::widgets::{ROW_GROUP, inline_icon, list_mark, mono};
 
 pub(super) const STARTING: &str = "Starting";
 const WAITS: &str = "Waits for your answer";
@@ -35,6 +36,7 @@ pub(crate) struct Glance<'a> {
     pub state: SubagentState,
     pub open: bool,
     pub unfolded: f32,
+    pub named_beside: bool,
     pub room: Room,
     pub now: DateTime<Utc>,
 }
@@ -66,34 +68,53 @@ fn word(state: SubagentState) -> &'static str {
     }
 }
 
-fn mark(id: ElementId, state: SubagentState, cx: &App) -> Stateful<Div> {
+fn mark(id: ElementId, state: SubagentState, cx: &App) -> Option<AnyElement> {
+    (state == SubagentState::Working).then(|| {
+        h_flex()
+            .id(id.clone())
+            .flex_none()
+            .size(size::ICON)
+            .justify_center()
+            .child(list_mark(
+                AgentKind::Claude,
+                AgentStatus::Working,
+                true,
+                id,
+                cx,
+            ))
+            .tooltip(move |window, cx| Tooltip::new(word(state)).build(window, cx))
+            .into_any_element()
+    })
+}
+
+fn steps(glance: &Glance<'_>, cx: &App) -> Option<AnyElement> {
     let theme = cx.theme();
-    let sign = match state {
-        SubagentState::Working => list_mark(
-            AgentKind::Claude,
-            AgentStatus::Working,
-            true,
-            id.clone(),
-            cx,
-        ),
-        SubagentState::Waiting => dot(fill::waiting(cx)).into_any_element(),
-        SubagentState::Done => row_icon(IconName::Check)
-            .text_color(theme.success)
+    let subagent = glance.subagent;
+    let taken = subagent.steps();
+    if taken == 0 || glance.room == Room::Tight {
+        return None;
+    }
+    let counted = counted(taken, "step");
+    let live = matches!(
+        glance.state,
+        SubagentState::Working | SubagentState::Waiting
+    );
+    if !live || !fits(taken) {
+        return Some(
+            div()
+                .flex_none()
+                .child(SharedString::from(counted))
+                .into_any_element(),
+        );
+    }
+    Some(
+        div()
+            .id(ids::subagent_tally(subagent.key()))
+            .flex_none()
+            .child(tally(taken, theme.muted_foreground, theme.primary))
+            .tooltip(move |window, cx| Tooltip::new(counted.clone()).build(window, cx))
             .into_any_element(),
-        SubagentState::Failed => row_icon(IconName::CircleX)
-            .text_color(theme.danger)
-            .into_any_element(),
-        SubagentState::Left => row_icon(IconName::CircleMinus)
-            .text_color(theme.muted_foreground)
-            .into_any_element(),
-    };
-    h_flex()
-        .id(id)
-        .flex_none()
-        .size(size::ICON)
-        .justify_center()
-        .child(sign)
-        .tooltip(move |window, cx| Tooltip::new(word(state)).build(window, cx))
+    )
 }
 
 fn spent(glance: &Glance<'_>, cx: &App) -> Option<String> {
@@ -166,6 +187,7 @@ fn lane(width: Pixels, text: String) -> Div {
         .flex_none()
         .w(width)
         .text_right()
+        .tabular()
         .child(SharedString::from(text))
 }
 
@@ -176,77 +198,76 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
         Some(task) => (task, Some(subagent.kind())),
         None => (subagent.kind(), None),
     };
-    let roomy = glance.room > Room::Tight;
+    let named = kind.filter(|_| !glance.named_beside && glance.room > Room::Tight);
     let left = 1.0 - glance.told_below();
+    let live = matches!(
+        glance.state,
+        SubagentState::Working | SubagentState::Waiting
+    );
+    let told = match glance.state {
+        SubagentState::Waiting => fill::waiting(cx),
+        SubagentState::Failed => theme.danger,
+        _ => theme.muted_foreground,
+    };
     h_flex()
-        .id(id.clone())
+        .id(id)
         .group(ROW_GROUP)
-        .w_full()
-        .min_h(size::ROW_XL)
-        .px(space::CARD)
-        .py(space::S2)
-        .gap(space::S2)
-        .items_start()
+        .relative()
+        .h(size::ROW_SM)
+        .ml(-space::S2)
+        .mr(-space::S5)
+        .pl(space::S2)
+        .pr(space::S5)
+        .gap(space::S3)
+        .rounded(radius::MD)
         .cursor_pointer()
-        .child(h_flex().flex_none().h(size::TITLE_LINE).child(glyph(
-            IconName::Bot,
-            size::ICON,
-            false,
-            cx,
-        )))
+        .type_meta()
+        .text_color(theme.muted_foreground)
         .child(
-            v_flex()
+            div()
+                .flex_none()
+                .max_w(relative(layout::TITLE_SHARE))
+                .truncate()
+                .type_body()
+                .text_color(theme.foreground)
+                .when(live, |title| title.font_medium())
+                .child(SharedString::from(title.to_owned())),
+        )
+        .children(named.map(|kind| {
+            div()
+                .flex_shrink(layout::YIELDS_FIRST)
+                .min_w_0()
+                .truncate()
+                .child(SharedString::from(kind.to_owned()))
+        }))
+        .child(
+            h_flex()
                 .flex_1()
                 .min_w_0()
-                .child(
-                    h_flex()
-                        .h(size::TITLE_LINE)
-                        .gap(space::S2)
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .font_medium()
-                                .child(SharedString::from(title.to_owned())),
-                        )
-                        .children(kind.filter(|_| roomy).map(|kind| {
-                            div()
-                                .flex_shrink(layout::YIELDS_FIRST)
-                                .min_w_0()
-                                .truncate()
-                                .type_meta()
-                                .text_color(theme.muted_foreground)
-                                .child(SharedString::from(kind.to_owned()))
-                        })),
-                )
-                .child(
-                    h_flex()
-                        .h(size::META_LINE * left)
-                        .overflow_hidden()
-                        .opacity(left)
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .children(denied(subagent))
-                        .child(
-                            second_line(glance, cx)
-                                .when(glance.state == SubagentState::Waiting, |line| {
-                                    line.text_color(fill::waiting(cx))
-                                }),
-                        ),
-                ),
+                .overflow_hidden()
+                .opacity(left)
+                .children(denied(subagent))
+                .child(second_line(glance, cx).text_color(told)),
         )
         .child(
             h_flex()
                 .flex_none()
-                .h(size::TITLE_LINE)
-                .gap(space::S3)
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .when(roomy && subagent.steps() > 0, |figures| {
-                    figures.child(lane(width::STEPS, counted(subagent.steps(), "step")))
+                .gap(space::S2)
+                .children(steps(glance, cx))
+                .children(mark(ids::subagent_mark(subagent.key()), glance.state, cx))
+                .children(spent(glance, cx).map(|spent| lane(width::SPENT, spent))),
+        )
+        .child(
+            h_flex()
+                .absolute()
+                .right(space::S0_5)
+                .top_0()
+                .bottom_0()
+                .when(!glance.open, |arrow| {
+                    arrow
+                        .invisible()
+                        .group_hover(ROW_GROUP, |arrow| arrow.visible())
                 })
-                .children(spent(glance, cx).map(|spent| lane(width::FIGURE, spent)))
-                .child(mark(ids::subagent_mark(subagent.key()), glance.state, cx))
                 .child(inline_icon(if glance.open {
                     IconName::ChevronDown
                 } else {
@@ -255,42 +276,13 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
         )
 }
 
-pub(crate) fn stacked(first: bool, last: bool, cx: &App) -> Div {
-    let frame = v_flex()
-        .w_full()
-        .bg(fill::card(cx))
-        .border_t_1()
-        .border_l_1()
-        .border_r_1()
-        .border_color(cx.theme().border);
-    let frame = if first {
-        frame.rounded_t(radius::LG)
-    } else {
-        frame
-    };
-    if last {
-        frame.border_b_1().rounded_b(radius::LG)
-    } else {
-        frame
-    }
-}
-
-pub(crate) fn nested(cx: &App) -> Div {
+pub(crate) fn nested() -> Div {
     h_flex()
         .w_full()
-        .items_stretch()
-        .px(space::CARD)
+        .items_start()
+        .pl(space::S4)
         .pt(space::S1)
-        .pb(space::S3)
-        .gap(space::S2)
-        .child(
-            h_flex()
-                .flex_none()
-                .w(size::ICON)
-                .justify_center()
-                .items_stretch()
-                .child(div().w(layout::HAIRLINE).h_full().bg(cx.theme().border)),
-        )
+        .pb(sheet::HALF)
 }
 
 pub(crate) fn report(
@@ -305,13 +297,13 @@ pub(crate) fn report(
         .id(ids::subagent_report(subagent.key()))
         .w_full()
         .type_body()
-        .child(said(id, text))
+        .child(said(id, text, cx))
         .test_support();
     let Some(reading) = reading.filter(|_| !short) else {
         return Some(body.into_any_element());
     };
     let page = body.px(space::S4).py(space::S3);
-    let canvas = cx.theme().background;
+    let canvas = fill::inset(cx);
     let key = ids::subagent_page(subagent.key());
     Some(reader(key, reading, room, canvas, page, cx).into_any_element())
 }

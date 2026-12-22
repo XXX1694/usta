@@ -105,7 +105,7 @@ pub fn run(launch: Launch) -> Result<()> {
         .as_deref()
         .map_or_else(Layout::default, Layout::load);
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(crate::assets::FineIcons)
         .run(move |cx| {
             layout_memory::install(layout_file, kept, cx);
             start(launch, feeds, chosen, cx);

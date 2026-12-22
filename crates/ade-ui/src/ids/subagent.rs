@@ -26,3 +26,7 @@ pub fn subagent_page(id: EventId) -> ElementId {
 pub fn subagent_denied(key: EventId) -> ElementId {
     scoped("subagent-denied", key.to_string())
 }
+
+pub fn subagent_tally(key: EventId) -> ElementId {
+    scoped("subagent-tally", key.to_string())
+}

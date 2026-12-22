@@ -113,10 +113,8 @@ pub(super) fn body(
     let content = if plan {
         div()
             .flex_none()
-            .px(space::S4)
-            .py(space::S3)
             .type_prose()
-            .child(said(id, &markdown(asked)))
+            .child(said(id, &markdown(asked), cx))
     } else {
         let lang = match asked.kind {
             AskedKind::Change => asked.path.as_deref().and_then(Lang::of_path),
@@ -128,7 +126,7 @@ pub(super) fn body(
             .rounded(px(0.))
     };
     let surface = if plan {
-        theme.background
+        fill::card(cx)
     } else {
         fill::inset(cx)
     };

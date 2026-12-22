@@ -2,7 +2,7 @@ use ade_core::{AgentStatus, GateStatus, Project, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Pixels, SharedString, TestSupportExt, Window, div};
 
@@ -12,7 +12,7 @@ use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::status::{Tone, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, size, space};
 use crate::widgets::{diff_stat, dot, gate_chip, gate_label, list_mark, status_chip};
 
 impl SessionView {
@@ -33,7 +33,9 @@ impl SessionView {
         } else {
             layout::CORNER_ROOM
         };
-        let room = composer::room(self.composer_width.get() - corner);
+        let wide = self.room.get();
+        let room = composer::room(wide - corner - layout::HEAD_TAKES);
+        let inset = self.sheet().text_left(wide) - size::ICON - space::S2;
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
         let place = place(session, project);
@@ -42,7 +44,7 @@ impl SessionView {
             false => format!("{}\n{place}", session.title),
         };
         let status = session.agent_status;
-        let row = column_head::row(&self.cockpit, space::S2, room == Room::Roomy, window, cx)
+        let row = column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
             .child(list_mark(
                 session.agent,
                 status,
@@ -58,8 +60,7 @@ impl SessionView {
                     .child(
                         div()
                             .truncate()
-                            .type_body()
-                            .font_medium()
+                            .type_running_head()
                             .child(SharedString::from(session.title.clone())),
                     )
                     .when(!place.is_empty(), |name| {
@@ -81,7 +82,7 @@ impl SessionView {
                     .gap(space::S3)
                     .when(session.diff.files > 0 && collapsed, |facts| {
                         let diff = session.diff;
-                        facts.child(diff_stat(diff.added, diff.removed, true, cx))
+                        facts.child(diff_stat(diff.added, diff.removed, false, cx))
                     })
                     .children(checks(session.gate_status, room, cx))
                     .children(standing(status, room, cx)),
@@ -122,7 +123,7 @@ impl SessionView {
                             }),
                     ),
             );
-        column_head::column_head(ids::SESSION_HEAD, theme.background, Rule::Ruled, row, cx)
+        column_head::column_head(ids::SESSION_HEAD, theme.background, Rule::Open, row, cx)
     }
 }
 

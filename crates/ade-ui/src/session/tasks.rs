@@ -1,79 +1,153 @@
-use ade_core::TaskSession;
+use ade_core::{SessionTask, TaskSession, TaskState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Role, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div, relative};
 
 use super::SessionView;
+use super::sheet::Sheet;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::steps::{glide, meter, rail};
 use crate::theme::layout;
-use crate::tokens::{radius, size, space};
-use crate::widgets::{inline_icon, row_icon};
+use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, size, space};
+use crate::widgets::{ROW_GROUP, inline_icon};
 
 const TITLE: &str = "Tasks";
+const ALL_DONE: &str = "All of them are done";
 
 pub(super) fn checklist(
     session: &TaskSession,
     open: bool,
-    window: &mut Window,
-    cx: &mut Context<SessionView>,
+    sheet: Sheet,
+    cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
     if session.tasks.is_empty() {
         return None;
     }
     let progress = session.task_progress();
-    let shown = glide(ids::task_meter(session.id), progress, window, cx);
-    let theme = cx.theme();
+    let title = SharedString::from(format!("{TITLE} {} of {}", progress.done, progress.total));
+    let (quiet, bright) = (cx.theme().muted_foreground, cx.theme().foreground);
+    let toggle = h_flex()
+        .id(ids::TASKS_TOGGLE)
+        .role(Role::Button)
+        .aria_label(TITLE)
+        .aria_expanded(open)
+        .keyboard_stop(cx)
+        .group(ROW_GROUP)
+        .h(sheet::ENTRY)
+        .gap(space::S1)
+        .rounded(radius::MD)
+        .cursor_pointer()
+        .type_note()
+        .text_color(quiet)
+        .hover(move |title| title.text_color(bright))
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_tasks(cx)))
+        .child(
+            div()
+                .invisible()
+                .group_hover(ROW_GROUP, |arrow| arrow.visible())
+                .child(inline_icon(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })),
+        )
+        .child(
+            div()
+                .top(drop_to_baseline(face::NOTE, face::BODY))
+                .child(title),
+        )
+        .test_support()
+        .into_any_element();
     let doing = session
         .activity
         .as_deref()
         .filter(|_| !session.waits_for_subagents);
-    let list = v_flex()
+    let shown: Vec<Div> = if open {
+        let lines = session.tasks.iter().map(|task| line(task, doing, cx));
+        lines.collect()
+    } else {
+        vec![
+            session
+                .tasks
+                .iter()
+                .find(|task| task.state == TaskState::InProgress)
+                .or_else(|| {
+                    let pending = |task: &&SessionTask| task.state == TaskState::Pending;
+                    session.tasks.iter().find(pending)
+                })
+                .map_or_else(
+                    || said(ALL_DONE).text_color(quiet),
+                    |task| line(task, doing, cx),
+                ),
+        ]
+    };
+    let list = v_flex().id(ids::TASKS_LIST).w_full().children(shown);
+    let ruled = div()
         .w_full()
         .mt(space::S3)
-        .rounded(radius::LG)
-        .border_1()
-        .border_color(theme.border)
-        .bg(fill::card(cx))
+        .h(layout::HAIRLINE)
+        .bg(cx.theme().border);
+    let body = v_flex().w_full().child(list.test_support()).child(ruled);
+    Some(
+        v_flex()
+            .w_full()
+            .flex_none()
+            .pt(space::S2)
+            .map(|block| {
+                if sheet.annotated() {
+                    return block.child(sheet.row(Some(toggle), body));
+                }
+                let title = h_flex().ml(-size::ICON_SM - space::S1).child(toggle);
+                block
+                    .child(sheet.row(None, title))
+                    .child(sheet.row(None, body))
+            })
+            .into_any_element(),
+    )
+}
+
+fn said(text: impl Into<SharedString>) -> Div {
+    h_flex()
+        .h(sheet::ENTRY)
+        .type_body()
+        .child(div().min_w_0().truncate().child(text.into()))
+}
+
+fn line(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
+    let theme = cx.theme();
+    let ink = match task.state {
+        TaskState::Done => theme.muted_foreground,
+        TaskState::InProgress => theme.foreground,
+        TaskState::Pending => fill::idle(cx),
+    };
+    let at_work = task.state == TaskState::InProgress;
+    h_flex()
+        .w_full()
+        .h(sheet::ENTRY)
+        .gap(space::S3)
+        .type_body()
+        .text_color(ink)
         .child(
-            h_flex()
-                .id(ids::TASKS_TOGGLE)
-                .role(Role::Button)
-                .aria_label(TITLE)
-                .aria_expanded(open)
-                .keyboard_stop(cx)
-                .rounded(radius::LG - layout::HAIRLINE)
-                .h(size::ROW_XL)
-                .px(space::CARD)
-                .gap(space::S2)
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_tasks(cx)))
-                .child(row_icon(IconName::ListChecks).text_color(theme.muted_foreground))
-                .child(div().font_medium().child(TITLE))
-                .child(div().flex_1())
-                .child(meter(shown, progress, cx))
-                .child(
-                    inline_icon(if open {
-                        IconName::ChevronDown
-                    } else {
-                        IconName::ChevronRight
-                    })
-                    .text_color(theme.muted_foreground),
-                )
-                .test_support(),
+            div()
+                .min_w_0()
+                .truncate()
+                .when(at_work && doing.is_some(), |title| {
+                    title.flex_none().max_w(relative(layout::TITLE_SHARE))
+                })
+                .when(at_work, |title| title.font_medium())
+                .child(SharedString::from(task.title.clone())),
         )
-        .when(open, |list| {
-            list.child(
-                v_flex()
-                    .id(ids::TASKS_LIST)
-                    .px(space::CARD)
-                    .pb(space::S2)
-                    .child(rail(&session.tasks, doing, cx))
-                    .test_support(),
-            )
-        });
-    Some(list.into_any_element())
+        .when(task.state == TaskState::Done, |line| {
+            line.child(inline_icon(IconName::Check).text_color(theme.primary))
+        })
+        .children(doing.filter(|_| at_work).map(|doing| {
+            div()
+                .min_w_0()
+                .truncate()
+                .type_meta()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(doing.to_owned()))
+        }))
 }

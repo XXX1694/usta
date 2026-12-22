@@ -5,20 +5,26 @@ use gpui_kit::{App, Div, ElementId, Stateful, TestSupportExt, Window};
 use crate::fill;
 use crate::motion::hover_fill;
 use crate::theme::layout;
-use crate::tokens::{glow, radius, size, space};
+use crate::tokens::{glow, radius, resting, size, space};
 use crate::widgets::waiting_border;
 
 pub trait Card: Styled + Sized {
     fn card(self, cx: &App) -> Self {
         self.p(space::CARD)
-            .rounded(radius::LG)
+            .rounded(radius::XL)
             .border_1()
-            .border_color(cx.theme().border)
+            .border_color(fill::card(cx))
             .bg(fill::card(cx))
     }
 
     fn waiting_card(self, waiting: bool, cx: &App) -> Self {
         lifted(self.card(cx), waiting, cx)
+    }
+
+    fn slip(self, cx: &App) -> Self {
+        self.bg(fill::card(cx))
+            .rounded(radius::XL)
+            .shadow(resting(cx))
     }
 }
 
