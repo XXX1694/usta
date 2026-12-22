@@ -141,8 +141,15 @@ pub(super) fn project_row(
         .map(|last| last.id)
         .filter(|last| cockpit.read(cx).can_resume(*last, cx));
     let resume = cockpit.clone();
+    let bright = theme.foreground;
+    let read = last.map(|last| (cockpit.clone(), last.id));
     h_flex()
         .id(ids::home_project(project.id))
+        .when_some(read, |row, (cockpit, last)| {
+            row.cursor_pointer().on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
+            })
+        })
         .h(size::ROW_XL)
         .gap(space::S3)
         .border_b_1()
@@ -178,6 +185,7 @@ pub(super) fn project_row(
                         .truncate()
                         .type_meta()
                         .text_color(theme.muted_foreground)
+                        .group_hover(ROW_GROUP, move |title| title.text_color(bright))
                         .child(SharedString::from(last.title.clone())),
                 )
                 .children(last.branch.clone().map(|branch| {

@@ -416,7 +416,7 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - A second tab with the `Claude Code` preset in the same session carries the same `USTA_SESSION`, so both agents write into one timeline.
 - A question with several selectable answers is not answered from the card; `Answer in terminal` hands it to Claude Code's own dialog.
 - Right after `Resume` the terminal shows the restored conversation laid out for 80 columns for a moment, until Claude Code redraws it for the real width.
-- An ended session leaves the sidebar and is reached from Home (`Resume`, or the project row once it is running again); only the most recent ended session of a project is kept in the window.
+- An ended session leaves the sidebar and is reached from Home: a click on the project row opens it to read, `Resume` picks the conversation up; only the most recent ended session of a project is kept in the window.
 - `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
 - `Commit` and `Stage` take the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
 - A commit is stopped after ten minutes and a push after two, with everything their hooks started: first an interrupt, so a hook can put back what it moved away, and five seconds later a kill. A commit cannot be cancelled by hand before that.
