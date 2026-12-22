@@ -198,7 +198,9 @@ impl Live {
     }
 
     fn learn(&mut self, heard: &TaskSession, bus: &EventBus) {
-        if heard.updated_at <= self.session.updated_at {
+        let late = heard.updated_at <= self.session.updated_at;
+        let ends = heard.agent_status.is_ended() && !self.session.agent_status.is_ended();
+        if late && !ends {
             return;
         }
         if heard.agent_status.is_ended() {
@@ -240,7 +242,7 @@ impl Live {
             merged.prompt.clone_from(&ours.prompt);
             merged.title.clone_from(&ours.title);
         }
-        let differs = merged != *heard;
+        let differs = late || merged != *heard;
         self.session = merged;
         if differs {
             self.session.touch();

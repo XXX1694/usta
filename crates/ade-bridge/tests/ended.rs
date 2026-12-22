@@ -147,3 +147,40 @@ async fn a_late_hook_does_not_wake_a_session_that_ended() {
         "a prompt is proof that an agent runs in this session again"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_that_exits_beside_its_last_hook_stays_ended() {
+    let mut rig = rig().await;
+    told(&mut rig, "UserPromptSubmit", json!({ "prompt": "tidy up" })).await;
+    let last = told(&mut rig, "SessionEnd", json!({ "reason": "other" })).await;
+    assert_eq!(last.agent_status, AgentStatus::Idle);
+
+    let mut exited = last.clone();
+    exited.agent_status = AgentStatus::Done;
+    exited.activity = Some("The agent exited".to_owned());
+    exited.updated_at -= Duration::from_millis(1);
+    rig.bus.publish_session(exited);
+    rig.quiet().await;
+
+    let ended = rig.latest_session();
+    assert_eq!(ended.agent_status, AgentStatus::Done);
+    assert_eq!(ended.activity.as_deref(), Some("The agent exited"));
+    assert!(ended.updated_at > last.updated_at);
+
+    let late = told(&mut rig, "PostCompact", json!({})).await;
+    assert_eq!(late.agent_status, AgentStatus::Done);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_old_copy_of_a_running_session_changes_nothing() {
+    let mut rig = rig().await;
+    let now = told(&mut rig, "UserPromptSubmit", json!({ "prompt": "tidy up" })).await;
+    let mut old = now.clone();
+    old.agent_status = AgentStatus::Idle;
+    old.title = "Something else".to_owned();
+    old.updated_at -= Duration::from_millis(1);
+    rig.bus.publish_session(old);
+    let after = told(&mut rig, "PreToolUse", support::bash("toolu_ls", "ls")).await;
+    assert_eq!(after.agent_status, AgentStatus::Working);
+    assert_eq!(after.title, now.title);
+}
