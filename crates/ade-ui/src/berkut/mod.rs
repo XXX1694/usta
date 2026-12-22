@@ -23,9 +23,9 @@ const LEFT: f32 = 60.0;
 const WIDE: f32 = 416.0;
 const GAP: f32 = 22.0;
 const BANDS: usize = 12;
-const COLD: f32 = 0.4;
+const COLD: f32 = 0.6;
 const HEAT: f32 = 0.3;
-const WAVES: f32 = 2.0;
+const WAVES: f32 = 1.0;
 const SWAY: f32 = 15.0;
 const SWING: f32 = 19.0;
 const LOWERED: f32 = 5.0;
@@ -226,12 +226,12 @@ mod tests {
         let warmest = |at: f32| {
             (0..=20)
                 .map(|step| step as f32 / 20.0)
-                .max_by(|a, b| heat(*a, at).total_cmp(&heat(*b, at)))
+                .max_by(|a, b| heat(*a, at / WAVES).total_cmp(&heat(*b, at / WAVES)))
                 .unwrap_or_default()
         };
-        assert!(warmest(0.12) < warmest(0.25) && warmest(0.25) < warmest(0.38));
+        assert!(warmest(0.24) < warmest(0.5) && warmest(0.5) < warmest(0.76));
         assert_eq!(heat(0.5, 0.0), 0.0);
-        assert_eq!(heat(0.5, 0.5), 0.0);
+        assert_eq!(heat(0.5, 1.0 / WAVES), 0.0);
     }
 
     #[test]
