@@ -14,6 +14,7 @@ use super::SessionView;
 use super::items::{Shape, body_of, first_word};
 use super::prompt::opens_a_chapter;
 use super::said::dressed;
+use super::setting::arriving;
 use super::sheet::Sheet;
 use crate::tokens::{sheet, size, space};
 
@@ -37,36 +38,44 @@ impl Texts {
     }
 }
 
+fn word_by_word(whole: &str, cx: &mut Context<TextViewState>) -> TextViewState {
+    let first = first_word(whole);
+    let mut text = TextViewState::markdown(first, cx)
+        .hit_testable(true)
+        .motion(arriving(false));
+    text.push_str(&whole[first.len()..], cx);
+    text
+}
+
 impl SessionView {
     pub(super) fn keep_text(&mut self, item: &TimelineItem, cx: &mut Context<Self>) {
         let TimelineItem::Text(event) = item else {
             return;
         };
         let (id, whole) = (event.id, body_of(event));
-        let written = match self.pours(id) {
-            true => first_word(whole),
-            false => whole,
-        };
         let turn = self.texts.turn;
-        let kept = self.texts.kept.entry(id).or_insert_with(|| {
-            let state = cx.new(|cx| TextViewState::markdown(written, cx).hit_testable(true));
-            Kept {
-                _watched: cx.observe(&state, |_, _, cx| cx.notify()),
-                state,
-                drawn_at: turn,
-            }
+        if let Some(kept) = self.texts.kept.get_mut(&id) {
+            kept.drawn_at = turn;
+            kept.state.update(cx, |text, cx| text.set_text(whole, cx));
+            return;
+        }
+        let pours = self.pours(id, cx);
+        let state = cx.new(|cx| match pours {
+            true => word_by_word(whole, cx),
+            false => TextViewState::markdown(whole, cx).hit_testable(true),
         });
-        kept.drawn_at = turn;
-        kept.state.update(cx, |text, cx| text.set_text(written, cx));
+        let kept = Kept {
+            _watched: cx.observe(&state, |_, _, cx| cx.notify()),
+            state,
+            drawn_at: turn,
+        };
+        self.texts.kept.insert(id, kept);
     }
 
     pub(super) fn kept_text(&self, id: EventId, cx: &App) -> Option<TextView> {
         let kept = self.texts.kept.get(&id)?;
-        Some(dressed(
-            TextView::new(&kept.state),
-            self.look_of(id, cx),
-            cx,
-        ))
+        let text = dressed(TextView::new(&kept.state), self.look_of(id, cx), cx);
+        Some(text.motion(arriving(cx.reduce_motion() || !self.speaks(id))))
     }
 
     fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {

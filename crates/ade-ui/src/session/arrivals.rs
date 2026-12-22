@@ -19,20 +19,38 @@ use crate::tokens::motion as timing;
 use crate::tokens::sheet as paper;
 
 const INK_AFTER: f32 = 0.35;
-const AT_ONCE: usize = 8;
+const MOST_OPENING: usize = 3;
 
 #[derive(Default)]
 pub(super) struct Arrivals {
     fresh: HashMap<EventId, Instant>,
+    opening: Vec<(EventId, Instant)>,
+    crowded: Option<Instant>,
+    speaks: Option<EventId>,
     crew: Option<Instant>,
     poured: HashSet<EventId>,
-    pouring: Option<EventId>,
     tall: Rc<RefCell<HashMap<EventId, Pixels>>>,
     closed: HashMap<EventId, (Instant, Pixels)>,
     silent: HashSet<EventId>,
     told: HashSet<EventId>,
     at_work: bool,
     rested: Option<Instant>,
+}
+
+impl Arrivals {
+    fn has_room_for(&mut self, row: EventId, now: Instant) -> bool {
+        let is_recent = |since: Instant| now.saturating_duration_since(since) < timing::ROOM;
+        self.opening.retain(|(_, since)| is_recent(*since));
+        if self.crowded.is_some_and(is_recent) || self.opening.len() >= MOST_OPENING {
+            for (row, _) in self.opening.drain(..) {
+                self.fresh.remove(&row);
+            }
+            self.crowded = Some(now);
+            return false;
+        }
+        self.opening.push((row, now));
+        true
+    }
 }
 
 pub(super) fn in_its_turn(status: AgentStatus) -> bool {
@@ -74,8 +92,8 @@ impl SessionView {
         self.arrivals
             .fresh
             .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
-        if self.arrivals.fresh.len() >= AT_ONCE && !item.awaits_user() {
-            self.arrivals.fresh.clear();
+        let is_plain = !item.awaits_user() && !item.is_subagent();
+        if is_plain && !self.arrivals.has_room_for(item.key(), now) {
             return;
         }
         let begins = if item.is_subagent() {
@@ -99,20 +117,17 @@ impl SessionView {
         self.fresh_since(key, cx).is_some()
     }
 
-    pub(super) fn pours(&self, key: EventId) -> bool {
-        self.arrivals.pouring == Some(key)
+    pub(super) fn pours(&mut self, text: EventId, cx: &App) -> bool {
+        let pours =
+            !cx.reduce_motion() && self.is_fresh(text, cx) && self.arrivals.poured.insert(text);
+        if pours {
+            self.arrivals.speaks = Some(text);
+        }
+        pours
     }
 
-    pub(super) fn pour(&mut self, item: &TimelineItem, window: &Window, cx: &App) {
-        let key = item.key();
-        let begins = matches!(item, TimelineItem::Text(_))
-            && !cx.reduce_motion()
-            && self.fresh_since(key, cx).is_some()
-            && self.arrivals.poured.insert(key);
-        self.arrivals.pouring = begins.then_some(key);
-        if begins {
-            window.request_animation_frame();
-        }
+    pub(super) fn speaks(&self, text: EventId) -> bool {
+        self.arrivals.speaks == Some(text)
     }
 
     pub(super) fn note_the_turn(&mut self, status: AgentStatus, cx: &App) {

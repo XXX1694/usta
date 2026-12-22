@@ -294,7 +294,6 @@ impl SessionView {
             let nothing = div().into_any_element();
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
-        self.pour(&item, window, cx);
         self.keep_text(&item, cx);
         self.keep_figure(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
