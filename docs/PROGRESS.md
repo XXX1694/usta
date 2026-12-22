@@ -417,7 +417,7 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - An ended session leaves the sidebar and is reached from Home (`Resume`, or the project row once it is running again); only the most recent ended session of a project is kept in the window.
 - `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
 - `Commit` and `Stage` take the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
-- A commit has no time limit (a hook that waits for input would hang it); a push gives up after two minutes.
+- A commit is stopped after ten minutes and a push after two, with everything their hooks started: first an interrupt, so a hook can put back what it moved away, and five seconds later a kill. A commit cannot be cancelled by hand before that.
 - A file watch that fails to start is logged only; the panel then refreshes on session events and on `Refresh`.
 - A comment on a file whose path has a space is written as `@path with space:line`, which Claude Code does not resolve as a file mention.
 - Ids of diff lines use the line's place inside its hunk, so a click that lands while the diff is being replaced can hit the neighbouring line.

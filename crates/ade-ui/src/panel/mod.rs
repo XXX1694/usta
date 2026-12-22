@@ -41,12 +41,19 @@ impl Panel {
         });
         let terminals = cockpit.read(cx).terminals().clone();
         let docks = cx.observe(&terminals, |_, _, cx| cx.notify());
-        let removals = cx.subscribe(&cockpit, |this: &mut Self, _, change: &Change, _| {
-            if let Change::SessionRemoved(removed) = *change {
-                this.viewed.retain(|(session, _), _| *session != removed);
-                this.review.forget(removed);
-            }
-        });
+        let changes =
+            cx.subscribe_in(
+                &cockpit,
+                window,
+                |this, _, change: &Change, window, cx| match *change {
+                    Change::SessionRemoved(removed) => {
+                        this.viewed.retain(|(session, _), _| *session != removed);
+                        this.review.forget(removed);
+                    }
+                    Change::Committed(session) => this.committed(session, window, cx),
+                    _ => {}
+                },
+            );
         Self {
             cockpit,
             viewed: HashMap::new(),
@@ -54,7 +61,7 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
-            _subscriptions: [observer, removals, docks],
+            _subscriptions: [observer, changes, docks],
         }
     }
 

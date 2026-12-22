@@ -189,7 +189,7 @@ fn footer(
         .primary()
         .label("Commit")
         .idle_solid(cx, busy || view.files.is_empty() || !written)
-        .on_click(cx.listener(move |this, _, window, cx| this.commit(id, window, cx)));
+        .on_click(cx.listener(move |this, _, _, cx| this.commit(id, cx)));
     v_flex()
         .flex_none()
         .px(space::S3)

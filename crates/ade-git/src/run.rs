@@ -1,11 +1,10 @@
-use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::error::GitError;
+use crate::limit::output_within;
 
 static ISOLATED: AtomicBool = AtomicBool::new(false);
 
@@ -28,8 +27,6 @@ const REPOSITORY_OVERRIDES: [&str; 8] = [
     "GIT_NAMESPACE",
     "GIT_PREFIX",
 ];
-
-const POLL: Duration = Duration::from_millis(40);
 
 pub fn isolate() {
     ISOLATED.store(true, Ordering::SeqCst);
@@ -92,60 +89,21 @@ impl<'a> Git<'a> {
     }
 
     pub(crate) fn finishes_within(&self, args: &[&str], limit: Duration) -> Result<bool, GitError> {
-        let mut child = self
-            .command(args)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let deadline = Instant::now() + limit;
-        loop {
-            if let Some(status) = child.try_wait()? {
-                return Ok(status.success());
-            }
-            if Instant::now() >= deadline {
-                child.kill()?;
-                child.wait()?;
-                return Err(GitError::TimedOut(args.join(" ")));
-            }
-            thread::sleep(POLL);
-        }
+        Ok(self.output_within(args, limit)?.status.success())
     }
 
     pub(crate) fn runs_within(&self, args: &[&str], limit: Duration) -> Result<(), GitError> {
-        let mut child = self
-            .command(args)
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let complaints = child.stderr.take();
-        let reader = thread::spawn(move || {
-            let mut text = Vec::new();
-            if let Some(mut complaints) = complaints {
-                let _ = complaints.read_to_end(&mut text);
-            }
-            text
-        });
-        let deadline = Instant::now() + limit;
-        let status = loop {
-            if let Some(status) = child.try_wait()? {
-                break status;
-            }
-            if Instant::now() >= deadline {
-                child.kill()?;
-                child.wait()?;
-                return Err(GitError::TimedOut(args.join(" ")));
-            }
-            thread::sleep(POLL);
-        };
-        if status.success() {
-            return Ok(());
+        let output = self.output_within(args, limit)?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(failure(args, &output))
         }
-        let output = Output {
-            status,
-            stdout: Vec::new(),
-            stderr: reader.join().unwrap_or_default(),
-        };
-        Err(failure(args, &output))
+    }
+
+    fn output_within(&self, args: &[&str], limit: Duration) -> Result<Output, GitError> {
+        output_within(&mut self.command(args), limit)?
+            .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }
 
     fn command(&self, args: &[&str]) -> Command {

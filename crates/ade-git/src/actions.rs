@@ -1,10 +1,13 @@
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::Path;
+use std::time::Duration;
 
 use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
+
+const COMMIT_LIMIT: Duration = Duration::from_secs(10 * 60);
 
 pub fn stage(root: &Path, path: &str) -> Result<(), GitError> {
     let root = repo::worktree(root)?;
@@ -28,6 +31,10 @@ pub fn unstage(root: &Path, path: &str) -> Result<(), GitError> {
 }
 
 pub fn commit(root: &Path, message: &str) -> Result<String, GitError> {
+    commit_within(root, message, COMMIT_LIMIT)
+}
+
+pub fn commit_within(root: &Path, message: &str, limit: Duration) -> Result<String, GitError> {
     if message.trim().is_empty() {
         return Err(GitError::EmptyMessage);
     }
@@ -40,8 +47,25 @@ pub fn commit(root: &Path, message: &str) -> Result<String, GitError> {
         }
     }
     let message = format!("--message={message}");
-    git.run(&["commit", "--quiet", &message])?;
+    let before = tip(&git)?;
+    match git.runs_within(&["commit", "--quiet", &message], limit) {
+        Ok(()) => {}
+        Err(GitError::TimedOut(_)) if tip(&git)? != before => {}
+        Err(GitError::TimedOut(_)) => return Err(GitError::CommitStopped(limit)),
+        Err(GitError::Command { stderr, .. }) => {
+            return Err(GitError::Command {
+                args: vec!["commit".to_owned()],
+                stderr,
+            });
+        }
+        Err(other) => return Err(other),
+    }
     short_head(&git)
+}
+
+fn tip(git: &Git<'_>) -> Result<Option<Vec<u8>>, GitError> {
+    let output = git.output(&["rev-parse", "--verify", "--quiet", "HEAD"])?;
+    Ok(output.status.success().then_some(output.stdout))
 }
 
 pub fn exclude(root: &Path, pattern: &str) -> Result<bool, GitError> {

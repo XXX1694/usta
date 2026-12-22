@@ -1,6 +1,7 @@
 mod file;
 mod git;
 mod lines;
+mod message;
 mod shelf;
 mod timeline;
 
@@ -38,6 +39,7 @@ pub(super) struct ReviewState {
     pub(super) shelf: Shelf,
     written_for: Option<SessionId>,
     drafts: HashMap<SessionId, String>,
+    committing: HashMap<SessionId, String>,
 }
 
 impl ReviewState {
@@ -68,11 +70,13 @@ impl ReviewState {
             shelf: Shelf::new(),
             written_for: None,
             drafts: HashMap::new(),
+            committing: HashMap::new(),
         }
     }
 
     pub(super) fn forget(&mut self, session: SessionId) {
         self.drafts.remove(&session);
+        self.committing.remove(&session);
         self.shelf.forget(session);
         if self
             .target
@@ -183,47 +187,10 @@ impl Panel {
         cx.notify();
     }
 
-    pub(super) fn keep_message_per_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let selected = self.cockpit.read(cx).selected();
-        if selected == self.review.written_for {
-            return;
-        }
-        let written = self.review.message.read(cx).value().to_string();
-        if let Some(left) = self.review.written_for {
-            if written.trim().is_empty() {
-                self.review.drafts.remove(&left);
-            } else {
-                self.review.drafts.insert(left, written);
-            }
-        }
-        let kept = selected
-            .and_then(|session| self.review.drafts.remove(&session))
-            .unwrap_or_default();
-        self.review.written_for = selected;
-        self.review
-            .message
-            .update(cx, |message, cx| message.set_value(kept, window, cx));
-    }
-
     pub fn act(&mut self, session: SessionId, action: GitAction, cx: &mut Context<Self>) {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.git_act(session, action, cx);
         });
-    }
-
-    pub fn commit(&mut self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
-        let message = self.review.message.read(cx).value().trim().to_owned();
-        if message.is_empty() {
-            return;
-        }
-        let started = self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.git_act(session, GitAction::Commit(message), cx)
-        });
-        if started {
-            self.review
-                .message
-                .update(cx, |message, cx| message.set_value("", window, cx));
-        }
     }
 
     pub fn confirm_discard(

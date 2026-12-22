@@ -6,6 +6,7 @@ mod error;
 mod hunk;
 mod ignored;
 mod lease;
+mod limit;
 mod merge;
 mod patch;
 mod pool;
@@ -20,7 +21,7 @@ mod snapshot;
 mod usage;
 mod watch;
 
-pub use actions::{commit, exclude, stage, unstage};
+pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use collect::Collected;
 pub use diff::{FileDiff, changes};
 pub use error::GitError;
