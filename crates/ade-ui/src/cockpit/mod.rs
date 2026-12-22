@@ -13,6 +13,7 @@ mod setup;
 mod slots;
 mod state;
 mod trouble;
+mod undo;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

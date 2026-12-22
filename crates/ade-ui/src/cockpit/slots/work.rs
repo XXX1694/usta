@@ -123,10 +123,12 @@ pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
         MergeOutcome::Merged { commit } => GitNote {
             text: format!("Merged into {base} as {commit}."),
             failed: false,
+            undo: None,
         },
         MergeOutcome::UpToDate => GitNote {
             text: format!("{base} already has everything from this worktree."),
             failed: false,
+            undo: None,
         },
         MergeOutcome::Conflicts(files) => {
             let mut listed: Vec<&str> = files
@@ -144,6 +146,7 @@ pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
                     listed.join(", ")
                 ),
                 failed: true,
+                undo: None,
             }
         }
     };

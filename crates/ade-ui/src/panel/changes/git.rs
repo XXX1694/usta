@@ -132,6 +132,18 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
                 .text_color(tone)
                 .child(SharedString::from(note.text)),
         )
+        .when(note.undo.is_some(), |row| {
+            row.child(
+                Button::new(ids::CHANGES_UNDO)
+                    .outline()
+                    .label("Undo")
+                    .tooltip("Put the text back as it was")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.cockpit
+                            .update(cx, |cockpit, cx| cockpit.undo_revert(session, cx));
+                    })),
+            )
+        })
         .child(
             Button::new(ids::CHANGES_NOTE_CLOSE)
                 .ghost()
