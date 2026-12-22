@@ -19,6 +19,7 @@ impl Bench {
     pub fn scrolls_by_a_lone_notch(&mut self) {
         self.device.open(SETTINGS).unwrap();
         sleep(SETTLE);
+        self.eye.quiet();
         let long = self.place("button \"Accessibility\"");
         self.tap(long);
         for by in [-0.12, -0.06, 0.06] {
