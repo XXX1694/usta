@@ -22,12 +22,16 @@ use crate::tokens::{Type, radius, size, space};
 const IN_TERMINAL: &str = "The answer is now given in the terminal";
 
 fn moved(id: ElementId, cx: &App) -> AnyElement {
+    quiet(id, IN_TERMINAL, cx)
+}
+
+fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {
     div()
         .id(id)
         .w_full()
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .child(IN_TERMINAL)
+        .child(text.into())
         .test_support()
         .into_any_element()
 }

@@ -65,13 +65,17 @@ impl Held {
 }
 
 async fn ask(rig: &mut Rig, tool: &str, input: Value) -> Held {
+    ask_with(rig, tool, input, json!([])).await
+}
+
+async fn ask_with(rig: &mut Rig, tool: &str, input: Value, suggestions: Value) -> Held {
     let body = json!({
         "session_id": "79cec072-04ff-4f9f-bed4-a146f2aa55be",
         "cwd": "/Users/dev/work/harbor",
         "hook_event_name": "PermissionRequest",
         "tool_name": tool,
         "tool_input": input,
-        "permission_suggestions": [],
+        "permission_suggestions": suggestions,
     })
     .to_string();
     let (port, token, session) = (
@@ -318,4 +322,31 @@ async fn a_denial_without_words_keeps_the_usual_message() {
         decision,
         json!({ "behavior": "deny", "message": "Denied in Usta" })
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_card_carries_what_allow_always_sends() {
+    let mut rig = rig().await;
+    let suggestions = json!([
+        { "type": "setMode", "mode": "acceptEdits", "destination": "session" },
+        { "type": "addDirectories", "directories": ["/tmp/notes"], "destination": "session" },
+    ]);
+    let input = json!({ "file_path": "/tmp/notes/a.txt", "content": "one" });
+    let held = ask_with(&mut rig, "Write", input, suggestions.clone()).await;
+    assert_eq!(
+        held.asked().always,
+        [
+            "accepts every edit without asking for the rest of the session",
+            "lets the agent work in /tmp/notes for the rest of the session",
+        ]
+    );
+    let (decision, _) = held
+        .reply(&mut rig, PermissionDecision::AllowAlways, None)
+        .await;
+    assert_eq!(decision["updatedPermissions"], suggestions);
+
+    let held = ask(&mut rig, "Bash", json!({ "command": "ls" })).await;
+    assert_eq!(held.asked().always.len(), 1);
+    let held = ask(&mut rig, "ExitPlanMode", json!({ "plan": "Say hello" })).await;
+    assert!(held.asked().always.is_empty());
 }

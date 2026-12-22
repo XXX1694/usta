@@ -10,7 +10,7 @@ use crate::agent::{Agent, Whose};
 use crate::asked::{PLAN_TOOL, asked};
 use crate::describe::{PLAN_READY, detail, shorten, tool_label};
 use crate::event::{HookEvent, HookKind, ToolCall};
-use crate::{orchestrator_guard, window_guard};
+use crate::{always, orchestrator_guard, window_guard};
 
 const DENIED: &str = "Denied in Usta";
 
@@ -164,6 +164,10 @@ impl Live {
             } => {
                 let tool = tool_label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
+                let mut asked = asked(&tool_name, &tool_input);
+                if tool_name != PLAN_TOOL {
+                    asked.always = always::meaning(&permission_suggestions);
+                }
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
                     (PLAN_READY.to_owned(), PLAN_READY.to_owned())
@@ -179,7 +183,7 @@ impl Live {
                         request_id: format!("permission-{ask}"),
                         tool: tool.clone(),
                         detail: what.clone(),
-                        asked: Some(asked(&tool_name, &tool_input)),
+                        asked: Some(asked),
                         decision: None,
                     });
                 bus.publish_trace(event.clone());

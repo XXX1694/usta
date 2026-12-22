@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::body;
-use super::{Held, footer, frame, moved, title_row};
+use super::{Held, footer, frame, moved, quiet, title_row};
 use crate::ids;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, inline_icon, row_icon};
@@ -151,6 +151,12 @@ pub(crate) fn face(
     } else {
         reason()
     };
+    let lasting = asked
+        .filter(|asked| !in_terminal && !asked.always.is_empty())
+        .map(|asked| {
+            let text = format!("Allow always {}", asked.always.join("; "));
+            quiet(ids::permission_action(id, "lasting"), text, cx)
+        });
     frame(in_terminal || !sent, cx)
         .id(ids::permission_card(id))
         .track_focus(&held.card)
@@ -189,6 +195,7 @@ pub(crate) fn face(
         })
         .child(body(id, tool, asked, detail, held, cx))
         .child(below)
+        .children(lasting)
         .child(footer(buttons))
 }
 

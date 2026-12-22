@@ -26,9 +26,14 @@ struct Stage {
     _folder: tempfile::TempDir,
 }
 
-fn permission() -> (TraceKind, TracePayload) {
+fn expired() -> (TraceKind, TracePayload) {
     let mut asked = Asked::new(AskedKind::Command, "rm -r build");
     asked.in_terminal = true;
+    asked.always = vec!["allows every use of Bash".to_owned()];
+    permission(asked)
+}
+
+fn permission(asked: Asked) -> (TraceKind, TracePayload) {
     let payload = TracePayload::Permission {
         request_id: "permission-1".to_owned(),
         tool: "Bash".to_owned(),
@@ -107,7 +112,7 @@ fn opens_the_agents_tab(stage: &mut Stage, button: ElementId, cx: &mut VisualTes
 
 #[gpui_kit::test]
 fn an_expired_request_offers_the_terminal_and_no_allow(cx: &mut TestAppContext) {
-    let (mut stage, cx) = stage(cx, permission());
+    let (mut stage, cx) = stage(cx, expired());
     let action = |action| ids::permission_action(stage.card, action);
     let (terminal, note) = (action("terminal"), action("moved"));
     cx.update(|window, _| {
@@ -119,6 +124,7 @@ fn an_expired_request_offers_the_terminal_and_no_allow(cx: &mut TestAppContext) 
                 .try_find(ids::permission_reason(stage.card))
                 .is_none()
         );
+        assert!(window.try_find(action("lasting")).is_none());
         assert!(window.find(ids::permission_body(stage.card)).visible());
         assert!(window.find(note).visible());
     });
@@ -139,7 +145,7 @@ fn an_expired_question_offers_the_terminal_every_time(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn nothing_is_typed_over_a_dialog_that_waits_in_the_terminal(cx: &mut TestAppContext) {
-    let (stage, cx) = stage(cx, permission());
+    let (stage, cx) = stage(cx, expired());
     let before = agent_screen(&stage.shell, stage.session, cx);
     let told = stage.cockpit.update(cx, |cockpit, cx| {
         let block = cockpit.send_block(cx);
@@ -150,4 +156,30 @@ fn nothing_is_typed_over_a_dialog_that_waits_in_the_terminal(cx: &mut TestAppCon
     assert_eq!(told, (Some(SendBlock::CardOpen), false, false));
     settle(cx);
     assert_eq!(agent_screen(&stage.shell, stage.session, cx), before);
+}
+
+#[gpui_kit::test]
+fn a_card_says_what_allow_always_will_do_above_its_buttons(cx: &mut TestAppContext) {
+    let mut asked = Asked::new(AskedKind::Command, "rm -r build");
+    asked.always = vec![
+        "accepts every edit without asking for the rest of the session".to_owned(),
+        "lets the agent work in /tmp/notes for the rest of the session".to_owned(),
+    ];
+    let (stage, cx) = stage(cx, permission(asked));
+    cx.update(|window, _| {
+        let action = |action| window.find(ids::permission_action(stage.card, action));
+        let lasting = action("lasting");
+        assert!(lasting.visible());
+        assert!(lasting.bounds().bottom() <= action("always").bounds().top());
+    });
+}
+
+#[gpui_kit::test]
+fn a_card_without_a_lasting_rule_has_no_line_about_it(cx: &mut TestAppContext) {
+    let asked = Asked::new(AskedKind::Command, "rm -r build");
+    let (stage, cx) = stage(cx, permission(asked));
+    cx.update(|window, _| {
+        let lasting = ids::permission_action(stage.card, "lasting");
+        assert!(window.try_find(lasting).is_none());
+    });
 }
