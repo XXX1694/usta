@@ -2,7 +2,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_devices::android::{AndroidDevice, Sdk};
 use ade_devices::{Device, FrameFormat, Key, Target};
@@ -10,6 +10,7 @@ use ade_devices::{Device, FrameFormat, Key, Target};
 const PNG: [u8; 4] = [0x89, b'P', b'N', b'G'];
 const PATIENCE: Duration = Duration::from_secs(300);
 const SETTLE: Duration = Duration::from_secs(3);
+const COMES_WITHIN: Duration = Duration::from_secs(12);
 const SETTINGS: &str = "com.android.settings";
 
 fn reference(outline: &str, line_with: &str) -> Option<String> {
@@ -32,6 +33,13 @@ fn screen(device: &mut AndroidDevice, what: &str) -> String {
     outline
 }
 
+fn screen_once(device: &mut AndroidDevice, what: &str, done: impl Fn(&str) -> bool) {
+    let begun = Instant::now();
+    while !done(&screen(device, what)) {
+        assert!(begun.elapsed() < COMES_WITHIN, "{what} never came");
+    }
+}
+
 fn drive(sdk: &Sdk, serial: &str) {
     let mut device = sdk.attach(serial).unwrap();
     device.open(SETTINGS).unwrap();
@@ -39,13 +47,16 @@ fn drive(sdk: &Sdk, serial: &str) {
     assert!(settings.lines().count() > 5, "{settings}");
 
     let search = reference(&settings, "Search").expect("a search field in Settings");
-    device.tap(&Target::Element(search)).unwrap();
-    let searching = screen(&mut device, "search");
-    assert_ne!(searching, settings);
+    let place = device.place_of(&Target::Element(search.clone()));
+    let taps = (1..=3).find(|_| {
+        device.tap(&Target::Element(search.clone())).unwrap();
+        screen(&mut device, "search") != settings
+    });
+    println!("--- the search came after {taps:?} taps at {place:?}");
+    assert!(taps.is_some(), "the search never came");
 
     device.type_text("wifi 100%", None).unwrap();
-    let typed = screen(&mut device, "typed");
-    assert!(typed.contains("wifi 100%"), "{typed}");
+    screen_once(&mut device, "typed", |shown| shown.contains("wifi 100%"));
 
     let shot = device.screenshot().unwrap();
     assert_eq!(shot.format, FrameFormat::Png);

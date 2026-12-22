@@ -9,7 +9,9 @@ import android.os.SystemClock;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 
 final class Automation {
   private static final int BESIDE_OTHER_SERVICES = 1;
@@ -32,15 +34,13 @@ final class Automation {
     if (open != null) {
       return;
     }
-    Class<?> kind = Class.forName("android.app.UiAutomationConnection");
-    Constructor<?> connection = kind.getDeclaredConstructor();
-    connection.setAccessible(true);
+    Object connection = connection();
     UiAutomation automation = null;
     for (Constructor<?> way : UiAutomation.class.getDeclaredConstructors()) {
       Class<?>[] wants = way.getParameterTypes();
       if (wants.length == 2 && wants[0] == Looper.class) {
         way.setAccessible(true);
-        automation = (UiAutomation) way.newInstance(looper(), connection.newInstance());
+        automation = (UiAutomation) way.newInstance(looper(), connection);
       }
     }
     if (automation == null) {
@@ -50,6 +50,31 @@ final class Automation {
     connect.setAccessible(true);
     connect.invoke(automation, BESIDE_OTHER_SERVICES);
     open = automation;
+  }
+
+  private static Object connection() throws Exception {
+    Class<?> kind = Class.forName("android.app.UiAutomationConnection");
+    Constructor<?> way = kind.getDeclaredConstructor();
+    way.setAccessible(true);
+    Object connection = way.newInstance();
+    try {
+      Field windows = kind.getDeclaredField("mWindowManager");
+      windows.setAccessible(true);
+      Class<?>[] itsKind = {windows.getType()};
+      ClassLoader loader = Automation.class.getClassLoader();
+      windows.set(connection, Proxy.newProxyInstance(loader, itsKind, Automation::leaveIt));
+    } catch (ReflectiveOperationException trouble) {
+      throw new Unfit("Android " + Build.VERSION.RELEASE + " would turn the screen back");
+    }
+    return connection;
+  }
+
+  private static Object leaveIt(Object windows, Method asked, Object[] with) {
+    Class<?> wanted = asked.getReturnType();
+    if (wanted == boolean.class) {
+      return false;
+    }
+    return wanted == int.class ? 0 : null;
   }
 
   void disconnect() {

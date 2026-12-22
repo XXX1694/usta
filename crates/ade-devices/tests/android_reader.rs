@@ -151,6 +151,34 @@ done"#;
 }
 
 #[test]
+fn a_window_that_only_just_opened_is_looked_at_again() {
+    let opens = r#"echo ready; asked=0; page=$(cat "$here/page")
+while read -r line; do
+  asked=$((asked + 1)); echo asked >> "$here/calls"
+  if [ $asked -lt 4 ]; then echo 'page 3 <hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][9,9]"></node></hierarchy>'
+  else printf '%s\n' "$page"; fi
+done"#;
+    let emulator = Emulator::whose_reader(opens);
+    assert!(read(&mut emulator.device()).contains("Fast"));
+    assert_eq!(emulator.calls().len(), 5);
+}
+
+#[test]
+fn a_screen_that_never_says_a_word_is_waited_for_once() {
+    let silent = r#"echo ready; while read -r line; do echo asked >> "$here/calls"
+echo 'page 3 <hierarchy rotation="0"><node class="android.view.SurfaceView" bounds="[0,0][9,9]"></node></hierarchy>'; done"#;
+    let emulator = Emulator::whose_reader(silent);
+    let mut device = emulator.device();
+    read(&mut device);
+    let asked = emulator.calls().len();
+    assert!(asked > 3, "it was not looked at again");
+    for _ in 0..3 {
+        read(&mut device);
+    }
+    assert_eq!(emulator.calls().len(), asked + 3);
+}
+
+#[test]
 fn a_screen_that_another_program_keeps_is_said_so() {
     let taken =
         r#"echo ready; while read -r line; do echo "lost Proxy@1already registered!"; done"#;

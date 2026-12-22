@@ -110,9 +110,17 @@ impl Booted {
     }
 
     fn reference(&mut self, line_with: &str) -> String {
-        let outline = self.names();
-        let line = outline.lines().find(|line| line.contains(line_with));
-        let line = line.unwrap_or_else(|| panic!("no {line_with:?} in\n{outline}"));
+        let begun = Instant::now();
+        let line = loop {
+            let outline = self.names();
+            let found = outline.lines().find(|line| line.contains(line_with));
+            if let Some(line) = found {
+                break line.to_owned();
+            }
+            let left = begun.elapsed() < Duration::from_secs(8);
+            assert!(left, "no {line_with:?} in\n{outline}");
+            sleep(Duration::from_millis(100));
+        };
         let from = line.rfind('[').unwrap() + 1;
         line[from..line.len() - 1].to_owned()
     }
