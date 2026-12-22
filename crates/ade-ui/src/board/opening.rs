@@ -17,12 +17,11 @@ use crate::words::Words as _;
 use crate::{fill, ids};
 
 const STOP: &str = "Stop";
-const STOP_NOTE: &str = "Stop every lane. The settings are put back first";
-const GIVE: &str = "Give it to the agent";
-const GIVE_NOTE: &str = "Puts the conclusion into the message field. You send it";
-const NO_AGENT: &str = "Open a session first, then the agent can get it";
+const STOP_NOTE: &str = "Stops every lane, puts the settings back first";
+const GIVE: &str = "Add to message";
+const NO_AGENT: &str = "Open a session first";
 const AGAIN: &str = "New run";
-const AS_A_PAGE: &str = "Open the report in the browser";
+const AS_A_PAGE: &str = "Open report in browser";
 const BACK_HOME: &str = "Home";
 
 fn session_of(run: &RunState, cockpit: &Cockpit) -> Option<SessionId> {
@@ -45,7 +44,7 @@ fn give(page: &BoardPage, run: &RunState, cx: &App) -> Button {
             .idle(cx, to.is_none())
     };
     button
-        .tooltip(if to.is_some() { GIVE_NOTE } else { NO_AGENT })
+        .when(to.is_none(), |button| button.tooltip(NO_AGENT))
         .on_click(move |_, _, cx| {
             let Some(session) = to else {
                 return;

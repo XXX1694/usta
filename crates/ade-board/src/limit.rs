@@ -69,19 +69,11 @@ impl Limit {
 
     pub fn words(self) -> String {
         let most = Platform::ALL.map(|platform| self.most_of(platform));
-        let takes = Platform::ALL.map(|platform| cost_of(platform).gigabytes);
         format!(
-            "This Mac ({:.0} GB, {:.0} cores) runs about {}, {} or {} at once, or a mix: a \
-             simulator takes {} GB, an emulator {} GB, a page {} GB, and together they get half of \
-             the memory and three quarters of the cores.",
-            self.gigabytes,
-            self.cores,
+            "This Mac runs about {}, {} or {} at once, in half of its memory.",
             counted(most[0], "simulator"),
             counted(most[1], "emulator"),
-            counted(most[2], "web page"),
-            takes[0],
-            takes[1],
-            takes[2]
+            counted(most[2], "web page")
         )
     }
 }
@@ -131,9 +123,10 @@ mod tests {
         let trio = [Platform::Ios, Platform::Android];
         assert!(large.holds(&trio, Platform::Web));
         let words = large.words();
-        let start =
-            "This Mac (48 GB, 14 cores) runs about 5 simulators, 2 emulators or 12 web pages";
-        assert!(words.starts_with(start), "{words}");
+        assert_eq!(
+            words,
+            "This Mac runs about 5 simulators, 2 emulators or 12 web pages at once, in half of its memory."
+        );
     }
 
     #[test]

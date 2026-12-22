@@ -43,14 +43,14 @@ fn a_going_run_says_who_is_where_and_who_waits(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     show(&shell, going(None), cx);
     assert!(says(cx, "Buy a ticket, 1 of 4 lanes passed"));
-    assert!(says(cx, "1 at once on this Mac, 1 waits"));
+    assert!(says(cx, "1 runs, 1 waits"));
     let lane = |cx: &mut VisualTestContext, at| label(cx, ids::board_lane(at)).unwrap();
     assert_eq!(lane(cx, 0), "Web page: Passed in 5 s");
     assert_eq!(lane(cx, 1), "Pixel 9 Pro, dark: Failed at step 3");
     assert_eq!(lane(cx, 2), "iPhone 17 Pro: Check: One can pay");
     assert_eq!(
         lane(cx, 3),
-        "iPhone 17 Pro, dark: iPhone 17 Pro runs another lane"
+        "iPhone 17 Pro, dark: Its device runs another lane"
     );
     assert!(sees(cx, ids::BOARD_STOP));
     assert!(sees(cx, ids::board_lane_tool(2, "stop")));
@@ -243,10 +243,7 @@ fn a_run_an_agent_starts_is_a_line_in_the_chat_that_keeps_up(cx: &mut TestAppCon
     open_session(&shell, cx, running.id);
     tell(&shell, vec![going(Some(running.id))], cx);
     let name = label(cx, row.clone()).unwrap();
-    assert_eq!(
-        name,
-        "Device board, Buy a ticket on 4 lanes, 1 of 4 lanes passed"
-    );
+    assert_eq!(name, "Device board, Buy a ticket, 1 of 4 lanes passed");
     tell(&shell, vec![over(Some(running.id))], cx);
     let name = label(cx, row.clone()).unwrap();
     assert!(name.ends_with("3 of 4 lanes passed"), "{name}");
@@ -281,7 +278,7 @@ fn a_board_that_changes_is_never_stale(cx: &mut TestAppContext) {
     let drawn = cx.update(|window, _| registered_paths(window));
     assert_eq!(kept, drawn, "a full redraw shows the same");
     let lane = label(cx, ids::board_lane(3)).unwrap();
-    assert!(lane.ends_with("Waits for a place: 3 devices run"), "{lane}");
+    assert!(lane.ends_with(": Waits for a place"), "{lane}");
 }
 
 #[gpui_kit::test]
@@ -289,5 +286,5 @@ fn a_run_that_is_gone_says_so(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     show(&shell, going(None), cx);
     tell(&shell, Vec::new(), cx);
-    assert!(says(cx, "This run is not kept any more."));
+    assert!(says(cx, "This run is no longer kept"));
 }

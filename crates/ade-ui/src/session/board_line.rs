@@ -14,9 +14,10 @@ use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
 const BOARD: &str = "Device board";
-const OPEN: &str = "Open the board";
+const OPEN: &str = "Open";
 
 struct Standing {
+    scenario: String,
     words: String,
     ink: Hsla,
     works: bool,
@@ -35,6 +36,7 @@ impl SessionView {
             _ => theme.muted_foreground,
         };
         Some(Standing {
+            scenario: run.scenario.clone(),
             words: result(&run),
             ink,
             works: run.is == RunIs::Going,
@@ -68,8 +70,11 @@ pub(super) fn board(
     let (quiet, bright, ring) = (theme.muted_foreground, theme.foreground, theme.ring);
     let hover = fill::hover(cx);
     let key = row.key();
-    let words = row.label().text;
     let standing = run_in(row).and_then(|run| view.standing(run, cx));
+    let words = match &standing {
+        Some(standing) => standing.scenario.clone(),
+        None => row.label().text,
+    };
     let ink = match &standing {
         Some(standing) if standing.works => theme.primary,
         _ => quiet,

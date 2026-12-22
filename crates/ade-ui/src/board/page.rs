@@ -23,7 +23,7 @@ use crate::tokens::{board, leaf, space};
 use crate::widgets::quiet;
 use crate::{ids, page};
 
-const GONE: &str = "This run is not kept any more.";
+const GONE: &str = "This run is no longer kept";
 const PAGE: &str = "web";
 
 #[derive(Default)]

@@ -2,15 +2,15 @@ use ade_board::Variant;
 use ade_devices::{Orientation, TextSize, Theme};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, div};
+use gpui_kit::{AnyElement, Context, Div, Role, Stateful};
 
 use super::form::{MOST_VARIANTS, StartForm};
 use crate::choice::{Hang, Options, choice};
 use crate::ids;
 use crate::page::{self, Leaf};
-use crate::tokens::{Type, press, space};
+use crate::tokens::{press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -48,7 +48,7 @@ fn part<T: Copy + PartialEq + 'static>(
     choice(
         ids::board_variant(at, name),
         Hang::Start,
-        Options::named(current, &options, label),
+        Options::named(current, &options, label).unset(current.is_none()),
         move |wanted, cx| {
             form.update(cx, |form, cx| {
                 form.change_variant(at, |variant| set(variant, wanted), cx);
@@ -123,17 +123,15 @@ fn variant_row(
             .icon(IconName::X)
             .text_color(cx.theme().muted_foreground)
             .accessibility_label(format!("Remove {name}"))
-            .tooltip("Remove this variant")
+            .tooltip("Remove")
             .on_click(cx.listener(move |this, _, _, cx| this.drop_variant(at, cx)))
     });
     page::entry(ids::board_variant(at, "row"))
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(div().type_body().child(SharedString::from(name)))
-                .child(choices.type_meta()),
-        )
+        .role(Role::Group)
+        .aria_label(name)
+        .py(space::S2)
+        .min_h(size::ROW_TWO)
+        .child(choices)
         .children(remove)
 }
 
@@ -145,7 +143,7 @@ impl StartForm {
             .collect();
         let full = self.variants.len() >= MOST_VARIANTS;
         let add = Button::new(ids::BOARD_ADD_VARIANT)
-            .label("Add a variant")
+            .label("Add variant")
             .word(cx.theme().foreground, cx)
             .ml(-press::PAD)
             .idle(cx, full)

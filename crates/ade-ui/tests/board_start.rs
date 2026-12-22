@@ -126,11 +126,8 @@ fn a_run_is_put_together_started_and_told_and_the_secret_is_kept_nowhere(cx: &mu
     harbor.open_the_form();
     let cx = &mut *harbor.cx;
     assert!(says(cx, "An expense in another currency can be added"));
-    assert!(says(cx, "9 steps, on iOS, Android and the web"));
-    assert!(says(
-        cx,
-        "Android, off. It is started for the run and shut down again"
-    ));
+    assert!(says(cx, "9 steps · iOS, Android, web"));
+    assert!(says(cx, "Started for the run, then shut down"));
     assert!(says(cx, "Fill in password"));
     click(cx, ids::BOARD_START);
     assert!(harbor.run().is_none(), "it needs the password first");
@@ -142,10 +139,7 @@ fn a_run_is_put_together_started_and_told_and_the_secret_is_kept_nowhere(cx: &mu
     assert!(says(cx, "Run on 3 lanes"));
     click(cx, ids::BOARD_ADD_VARIANT);
     assert!(says(cx, "Run on 6 lanes"));
-    assert!(says(
-        cx,
-        "6 lanes, 3 at once on this Mac, the rest waits its turn"
-    ));
+    assert!(says(cx, "3 at once, the rest waits"));
     click(cx, ids::BOARD_START);
     let desk = desk(&harbor.shell, cx);
     wait_until(cx, "the run", |cx| {
@@ -259,5 +253,5 @@ fn the_project_page_lists_its_scenarios_and_runs_one(cx: &mut TestAppContext) {
         desk.read_with(cx, |desk, _| desk.place().clone()),
         Place::Start
     );
-    wait_until(cx, "the form", |cx| says(cx, "Run on several devices"));
+    wait_until(cx, "the form", |cx| says(cx, "New run"));
 }

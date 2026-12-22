@@ -92,7 +92,9 @@ there = { role = "cell", name = "Lisbon in October" }
     );
     let list = pier.told("scenario_list", json!({}));
     assert!(
-        list.starts_with("sign-in: 5 steps, on ios, web, needs values for password\nThis Mac ("),
+        list.starts_with(
+            "sign-in: 5 steps, on ios, web, needs values for password\nThis Mac runs about "
+        ),
         "{list}"
     );
 }

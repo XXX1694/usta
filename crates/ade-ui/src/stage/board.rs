@@ -21,8 +21,7 @@ use crate::cockpit::Cockpit;
 const PASSWORD: &str = "lighthouse-26";
 const SECRET: &str = "password";
 const TOOL: &str = "scenario_run";
-const ANOTHER_VERSION: &str =
-    "Another version of Usta wrote this report, so it cannot be shown here.";
+const ANOTHER_VERSION: &str = "Written by another version of Usta";
 const STAMP: &str = "%Y%m%d-%H%M";
 const BEGUN: &str = "%Y-%m-%d %H:%M";
 

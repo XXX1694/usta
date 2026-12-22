@@ -18,8 +18,7 @@ use crate::tokens::{size, space};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
-const SEVERAL: &str = "Several devices";
-const ON_SEVERAL: &str = "Run on several devices";
+const BOARD: &str = "Device board";
 const NO_ADDRESS: &str = "No preview address";
 const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://";
 const NO_PROJECT: &str = "This session has no project";
@@ -133,9 +132,9 @@ fn several_devices(panel: &Panel, cx: &App) -> Button {
     let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
     Button::new(ids::PREVIEW_BOARD)
         .icon(inline_icon(IconName::Columns3))
-        .when(roomy, |button| button.label(SEVERAL))
-        .accessibility_label(ON_SEVERAL)
-        .tooltip_with_action(ON_SEVERAL, &ShowBoard, None)
+        .when(roomy, |button| button.label(BOARD))
+        .accessibility_label(BOARD)
+        .tooltip_with_action(BOARD, &ShowBoard, None)
         .word(cx.theme().muted_foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));

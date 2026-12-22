@@ -8,6 +8,7 @@ use crate::film::film;
 use crate::lane::{Outcome, Player, Script};
 use crate::report::keep_still;
 use crate::ring::{Ring, Snap};
+use crate::room::BUSY;
 use crate::seat::Seat;
 use crate::state::{LaneIs, StepIs};
 use crate::variant::{Place, Variant};
@@ -58,8 +59,8 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
         each(LaneIs::Stopped);
         return;
     };
-    let next = format!("Waits: {} runs another lane.", group.place.name);
-    each(LaneIs::Waiting { why: next });
+    let why = BUSY.to_owned();
+    each(LaneIs::Waiting { why });
     let mut left = group.jobs.iter().filter(|job| !is_stopped(job));
     let first = left.next().map(|job| job.lane).unwrap_or_default();
     shared.lane(&going.id, first, |lane| lane.state = LaneIs::Preparing);

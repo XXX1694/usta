@@ -13,7 +13,7 @@ use super::form::{Home, StartForm, name_of, offered, platform_of};
 use super::past::{self, EARLIER};
 use super::tip::tip;
 use super::variants::capital;
-use super::words::{lanes, listed, platform};
+use super::words::{lanes, platform};
 use crate::choice::{Hang, Options, choice};
 use crate::folio::{blank, measure};
 use crate::format::counted;
@@ -23,20 +23,16 @@ use crate::tokens::{Type, board, leaf as paper, size, space};
 use crate::widgets::{Idle as _, empty_state, quiet};
 use crate::words::Words as _;
 
-const TITLE: &str = "Run on several devices";
-const NO_PROJECT: &str = "Add a project first, its scenarios are run here.";
+const TITLE: &str = "New run";
+const NO_PROJECT: &str = "No projects yet";
 const NONE: &str = "No scenarios yet";
-const NONE_NOTE: &str =
-    "An agent walks through the app once, and Usta repeats the steps on every device without it.";
-const ASK: &str = "Ask the agent for one";
+const ASK: &str = "Ask the agent";
 const ASK_TEXT: &str = "Walk through the main path of the app on a device with Usta's device tools, between verify_begin and verify_finish, then save it with scenario_save so that it can be repeated on several devices.";
 const OPEN_A_SESSION: &str = "Open a session of this project first";
-const LOOKING: &str = "Looking for the devices of this Mac";
-const OFF: &str = "off. It is started for the run and shut down again";
-const ON: &str = "on";
-const A_PAGE: &str = "A page of its own for every variant";
+const LOOKING: &str = "Looking for devices";
+const OFF: &str = "Started for the run, then shut down";
+const ON: &str = "Running";
 const START: &str = "Run";
-const AT_ONCE: &str = "Nothing has to wait";
 const SECRET_NOTE: &str = "Used for this run only, never written down";
 
 pub(super) fn about(scenario: &Scenario) -> String {
@@ -46,11 +42,12 @@ pub(super) fn about(scenario: &Scenario) -> String {
         .map(|app| platform(app.word()))
         .collect();
     let steps = counted(scenario.steps.len(), "step");
-    let mut said = format!("{steps}, on {}", listed(&on));
-    if !scenario.about.is_empty() {
-        said = format!("{}. {said}", scenario.about.trim_end_matches('.'));
-    }
-    said
+    let about = scenario.about.trim_end_matches('.').to_owned();
+    [about, steps, on.join(", ")]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 fn note_of(device: &Listed, form: &StartForm, cx: &App) -> String {
@@ -60,12 +57,19 @@ fn note_of(device: &Listed, form: &StartForm, cx: &App) -> String {
         return device.about.clone();
     }
     if !form.plays_on(device, cx) {
-        return format!("The scenario names no app for {kind}");
+        return format!("The scenario has no app for {kind}");
     }
     match kind {
-        "the web" => A_PAGE.to_owned(),
-        kind if device.is_on => format!("{kind}, {ON}"),
-        kind => format!("{kind}, {OFF}"),
+        "web" => String::new(),
+        _ if device.is_on => ON.to_owned(),
+        _ => OFF.to_owned(),
+    }
+}
+
+fn named(name: &str, note: &str) -> String {
+    match note {
+        "" => name.to_owned(),
+        note => format!("{name}. {note}"),
     }
 }
 
@@ -88,7 +92,7 @@ fn device_row(
     let note = note_of(device, form, cx);
     page::entry(ids::board_device_row(&device.id))
         .role(Role::Group)
-        .aria_label(format!("{}. {note}", name_of(device)))
+        .aria_label(named(name_of(device), &note))
         .child(
             v_flex()
                 .flex_1()
@@ -99,7 +103,7 @@ fn device_row(
                         .when(!able, |name| name.text_color(cx.theme().muted_foreground))
                         .child(SharedString::from(name_of(device).to_owned())),
                 )
-                .child(page::hint(note, cx)),
+                .when(!note.is_empty(), |name| name.child(page::hint(note, cx))),
         )
         .children(able.then(|| div().flex_none().child(switch)))
 }
@@ -181,11 +185,8 @@ impl StartForm {
         let lacks = self.lacks(cx);
         let words = match (&lacks, count) {
             (Some(lacks), _) => lacks.clone(),
-            (None, count) if count <= together => AT_ONCE.to_owned(),
-            (None, count) => format!(
-                "{}, {together} at once on this Mac, the rest waits its turn",
-                lanes(count)
-            ),
+            (None, count) if count <= together => format!("{count} at once"),
+            (None, _) => format!("{together} at once, the rest waits"),
         };
         let note = self.desk.read(cx).limit().words();
         let is_starting = self.desk.read(cx).is_starting();
@@ -275,7 +276,7 @@ pub(super) fn no_scenarios(
         .size_full()
         .id(ids::BOARD_EMPTY)
         .role(Role::Group)
-        .aria_label(format!("{NONE}. {NONE_NOTE}"))
+        .aria_label(NONE)
         .child(empty_state(NONE, Some(ask), cx))
         .test_support()
         .into_any_element()
@@ -304,7 +305,7 @@ impl Render for StartForm {
             }),
         };
         let leaf = page::leaf(&self.cockpit, cx);
-        let under = page::hint(format!("The scenarios of {}", home.name), cx).type_body();
+        let under = page::hint(home.name.clone(), cx).type_body();
         let usable = !self.usable(cx).is_empty();
         let column = leaf
             .column()
@@ -327,12 +328,7 @@ impl Render for StartForm {
                 .child(self.total(leaf, cx))
         } else {
             let ask = ask_the_agent(&self.cockpit, &home, cx).into_any_element();
-            let none = v_flex()
-                .items_start()
-                .gap(space::S3)
-                .pt(measure::ROW)
-                .child(page::hint(NONE_NOTE, cx))
-                .child(ask);
+            let none = v_flex().items_start().pt(measure::ROW).child(ask);
             column.child(page::chapter(leaf, "Scenario", none, cx))
         };
         let column = column.children(self.earlier(leaf, cx));
