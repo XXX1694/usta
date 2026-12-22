@@ -19,7 +19,7 @@ const NO_DESCRIPTION: &str = "Add a one-line description so Claude Code knows wh
 
 impl ProjectView {
     fn fill_editor(&mut self, document: &Document, window: &mut Window, cx: &mut Context<Self>) {
-        let fields = &self.kit;
+        let fields = &self.forms.kit;
         let (name, description, body) = (
             document.name.clone(),
             document.description.clone(),
@@ -38,13 +38,12 @@ impl ProjectView {
 
     pub fn new_kit_item(&mut self, kind: KitKind, window: &mut Window, cx: &mut Context<Self>) {
         self.fill_editor(&Document::default(), window, cx);
-        self.kit.mode = Mode::Edit {
+        self.forms.kit.show(Mode::Edit {
             kind,
             original: None,
             extra: Vec::new(),
-        };
-        self.kit.keep = false;
-        self.kit.note = None;
+        });
+        self.forms.kit.keep = false;
         cx.notify();
     }
 
@@ -61,22 +60,21 @@ impl ProjectView {
             cockpit.read_kit_item(project, kind, name, false, cx)
         });
         let view = cx.weak_entity();
-        self.kit.loading = Some(window.spawn(cx, async move |cx| {
+        self.forms.kit.loading = Some(window.spawn(cx, async move |cx| {
             let read = read.await;
             cx.update(|window, cx| {
                 view.update(cx, |this, cx| {
                     match read {
                         Ok(document) => {
                             this.fill_editor(&document, window, cx);
-                            this.kit.mode = Mode::Edit {
+                            this.forms.kit.show(Mode::Edit {
                                 kind,
                                 original: Some(listed.clone()),
                                 extra: document.extra,
-                            };
-                            this.kit.keep = false;
-                            this.kit.note = None;
+                            });
+                            this.forms.kit.keep = false;
                         }
-                        Err(problem) => this.kit.note = Some(problem),
+                        Err(problem) => this.forms.kit.note = Some(problem),
                     }
                     cx.notify();
                 })
@@ -87,13 +85,47 @@ impl ProjectView {
     }
 
     pub fn close_kit_form(&mut self, cx: &mut Context<Self>) {
-        self.kit.mode = Mode::List;
-        self.kit.note = None;
+        self.forms.kit.show(Mode::List);
+        cx.notify();
+    }
+
+    pub(super) fn write_kit_items(
+        &mut self,
+        project: ProjectId,
+        kind: KitKind,
+        documents: Vec<Document>,
+        replaced: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if std::mem::replace(&mut self.forms.kit.saving, true) {
+            return;
+        }
+        let keep = self.forms.kit.keep;
+        let saved = self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.save_kit_items(project, kind, documents, replaced, keep, cx)
+        });
+        cx.spawn(async move |this, cx| {
+            let saved = saved.await.unwrap_or_default();
+            this.update(cx, |this, cx| this.kit_items_written(project, saved, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    fn kit_items_written(&mut self, project: ProjectId, saved: bool, cx: &mut Context<Self>) {
+        let Some(forms) = self.forms_of(project).filter(|forms| forms.kit.saving) else {
+            return;
+        };
+        if saved {
+            forms.kit.show(Mode::List);
+        } else {
+            forms.kit.saving = false;
+        }
         cx.notify();
     }
 
     pub fn set_keep_in_library(&mut self, keep: bool, cx: &mut Context<Self>) {
-        self.kit.keep = keep;
+        self.forms.kit.keep = keep;
         cx.notify();
     }
 
@@ -102,13 +134,13 @@ impl ProjectView {
             kind,
             original,
             extra,
-        } = &self.kit.mode
+        } = &self.forms.kit.mode
         else {
             return;
         };
         let (kind, original, extra) = (*kind, original.clone(), extra.clone());
-        let name = written(&self.kit.name, cx);
-        let description = written(&self.kit.description, cx);
+        let name = written(&self.forms.kit.name, cx);
+        let description = written(&self.forms.kit.description, cx);
         let taken = original.as_deref() != Some(name.as_str())
             && self
                 .cockpit
@@ -129,7 +161,7 @@ impl ProjectView {
             None
         };
         if problem.is_some() {
-            self.kit.note = problem;
+            self.forms.kit.note = problem;
             cx.notify();
             return;
         }
@@ -137,13 +169,10 @@ impl ProjectView {
             name,
             description,
             extra,
-            body: self.kit.body.read(cx).value().to_string(),
+            body: self.forms.kit.body.read(cx).value().to_string(),
         };
-        let keep = self.kit.keep;
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.save_kit_items(project, kind, vec![document], original, keep, cx);
-        });
-        self.close_kit_form(cx);
+        self.forms.kit.note = None;
+        self.write_kit_items(project, kind, vec![document], original, cx);
     }
 }
 
@@ -154,7 +183,7 @@ pub(super) fn editor(
     existing: bool,
     cx: &Context<ProjectView>,
 ) -> AnyElement {
-    let fields = &view.kit;
+    let fields = &view.forms.kit;
     let theme = cx.theme();
     let name = written(&fields.name, cx);
     let in_library = view.cockpit.read(cx).setup(project).is_some_and(|setup| {

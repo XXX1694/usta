@@ -24,7 +24,7 @@ pub(super) struct RunFields {
     setup: Entity<InputState>,
     dev: Entity<InputState>,
     preview: Entity<InputState>,
-    filled: Option<(ProjectId, Run)>,
+    filled: Option<Run>,
 }
 
 impl RunFields {
@@ -37,28 +37,20 @@ impl RunFields {
         }
     }
 
-    pub(super) fn sync(
-        &mut self,
-        project: ProjectId,
-        saved: &Run,
-        window: &mut Window,
-        cx: &mut Context<ProjectView>,
-    ) {
-        if self
-            .filled
-            .as_ref()
-            .is_some_and(|(known, run)| *known == project && run == saved)
-        {
+    pub(super) fn sync(&mut self, saved: &Run, window: &mut Window, cx: &mut Context<ProjectView>) {
+        if self.filled.as_ref() == Some(saved) {
             return;
         }
-        self.filled = Some((project, saved.clone()));
-        for (state, value) in [
-            (&self.setup, &saved.setup),
-            (&self.dev, &saved.dev),
-            (&self.preview, &saved.preview),
+        let before = self.filled.replace(saved.clone()).unwrap_or_default();
+        for (state, known, value) in [
+            (&self.setup, before.setup, &saved.setup),
+            (&self.dev, before.dev, &saved.dev),
+            (&self.preview, before.preview, &saved.preview),
         ] {
-            let text = value.clone().unwrap_or_default();
-            state.update(cx, |state, cx| state.set_value(text, window, cx));
+            if written(state, cx) == known.unwrap_or_default() {
+                let text = value.clone().unwrap_or_default();
+                state.update(cx, |state, cx| state.set_value(text, window, cx));
+            }
         }
     }
 
@@ -75,7 +67,7 @@ impl RunFields {
 
 impl ProjectView {
     pub fn save_run(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let run = self.run.written(cx);
+        let run = self.forms.run.written(cx);
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.save_run(project, run, cx));
     }
@@ -176,7 +168,7 @@ pub(super) fn run_tab(
     setup: &ProjectSetup,
     cx: &Context<ProjectView>,
 ) -> AnyElement {
-    let fields = &view.run;
+    let fields = &view.forms.run;
     let unchanged = fields.written(cx) == setup.config.run;
     let hints = &setup.suggestion.run;
     let row = |id: &'static str,

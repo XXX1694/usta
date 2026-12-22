@@ -6,6 +6,8 @@ mod limits;
 mod run;
 mod worktrees;
 
+use std::collections::HashMap;
+
 use ade_core::ProjectId;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -50,12 +52,28 @@ impl ProjectTab {
     }
 }
 
-pub struct ProjectView {
-    cockpit: Entity<Cockpit>,
-    tab: ProjectTab,
+struct Forms {
     run: run::RunFields,
     checks: checks::CheckFields,
     kit: kit::KitFields,
+}
+
+impl Forms {
+    fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
+        Self {
+            run: run::RunFields::new(window, cx),
+            checks: checks::CheckFields::new(window, cx),
+            kit: kit::KitFields::new(window, cx),
+        }
+    }
+}
+
+pub struct ProjectView {
+    cockpit: Entity<Cockpit>,
+    tab: ProjectTab,
+    forms: Forms,
+    written_for: Option<ProjectId>,
+    parked: HashMap<ProjectId, Forms>,
     _observer: Subscription,
 }
 
@@ -65,10 +83,37 @@ impl ProjectView {
         Self {
             cockpit,
             tab: ProjectTab::default(),
-            run: run::RunFields::new(window, cx),
-            checks: checks::CheckFields::new(window, cx),
-            kit: kit::KitFields::new(window, cx),
+            forms: Forms::new(window, cx),
+            written_for: None,
+            parked: HashMap::new(),
             _observer: observer,
+        }
+    }
+
+    fn follow(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(left) = self.written_for.replace(project) else {
+            return;
+        };
+        if left == project {
+            return;
+        }
+        let next = match self.parked.remove(&project) {
+            Some(forms) => forms,
+            None => Forms::new(window, cx),
+        };
+        let mut forms = std::mem::replace(&mut self.forms, next);
+        forms.kit.loading = None;
+        self.parked.insert(left, forms);
+        let state = self.cockpit.read(cx).state();
+        self.parked
+            .retain(|project, _| state.project(*project).is_some());
+    }
+
+    fn forms_of(&mut self, project: ProjectId) -> Option<&mut Forms> {
+        if self.written_for == Some(project) {
+            Some(&mut self.forms)
+        } else {
+            self.parked.get_mut(&project)
         }
     }
 
@@ -160,8 +205,8 @@ impl Render for ProjectView {
             return quiet("This project left Usta.", cx).into_any_element();
         };
         let setup = view.setup(id).cloned().unwrap_or_default();
-        self.run.sync(id, &setup.config.run, window, cx);
-        self.kit.follow(id);
+        self.follow(id, window, cx);
+        self.forms.run.sync(&setup.config.run, window, cx);
         let theme = cx.theme();
         let selected = ProjectTab::ALL
             .iter()
