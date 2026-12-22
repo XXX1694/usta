@@ -63,6 +63,7 @@
 - `back` works on an iPhone: a swipe from the left edge.
 - Two sessions on one device share it: taking over holds back both agents, and only the last session switches it off.
 - What an agent types on a device is no longer stored. Sessions from before may still hold such text, passwords too, until you delete them.
+- Ten working agents wake the window no more often than one, and an idle window rests.
 
 ## 0.1.0-beta, 2026-12-20
 
