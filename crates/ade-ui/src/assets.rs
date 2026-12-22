@@ -4,11 +4,7 @@ use anyhow::Result;
 use gpui_kit::assets::AllAssets;
 use gpui_kit::{App, AssetSource, SharedString};
 
-const FONTS: [&[u8]; 8] = [
-    include_bytes!("../assets/fonts/Manrope-Regular.ttf"),
-    include_bytes!("../assets/fonts/Manrope-Medium.ttf"),
-    include_bytes!("../assets/fonts/Manrope-SemiBold.ttf"),
-    include_bytes!("../assets/fonts/Manrope-Bold.ttf"),
+const FONTS: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Bold.ttf"),
