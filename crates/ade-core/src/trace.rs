@@ -2,6 +2,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::activity::DetailLevel;
+use crate::asked::Asked;
 use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
 use crate::session::{GateStatus, Stage};
 use crate::time;
@@ -83,6 +84,7 @@ pub enum ToolStatus {
 pub enum PermissionDecision {
     AllowOnce,
     AllowAlways,
+    AllowAcceptingEdits,
     Deny,
     Cancelled,
 }
@@ -129,6 +131,8 @@ pub enum TracePayload {
         request_id: String,
         tool: String,
         detail: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asked: Option<Asked>,
         decision: Option<PermissionDecision>,
     },
     Usage {
@@ -270,7 +274,10 @@ impl TraceEvent {
 
     pub fn settled(mut self) -> Self {
         match &mut self.payload {
-            TracePayload::Permission { decision, .. } if decision.is_none() => {
+            TracePayload::Permission {
+                decision, asked, ..
+            } if decision.is_none() => {
+                *asked = None;
                 *decision = Some(PermissionDecision::Cancelled);
             }
             TracePayload::Question { answer, .. } if answer.is_none() => {

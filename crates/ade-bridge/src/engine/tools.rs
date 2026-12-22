@@ -193,6 +193,7 @@ impl Live {
                 request_id: format!("denied-{}", call.tool_use_id.as_deref().unwrap_or(&tool)),
                 tool,
                 detail: what,
+                asked: None,
                 decision: Some(PermissionDecision::Deny),
             });
         bus.publish_trace(event.finished());

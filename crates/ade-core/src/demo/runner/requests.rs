@@ -16,6 +16,7 @@ impl Runner {
             request_id: request_id.clone(),
             tool: tool.to_owned(),
             detail: detail.to_owned(),
+            asked: None,
             decision,
         };
         let request = self

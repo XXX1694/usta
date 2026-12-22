@@ -102,6 +102,7 @@ async fn the_hook_script_carries_events_and_answers_between_claude_code_and_usta
         session_id: rig.session.id,
         request_id: card,
         decision: PermissionDecision::Deny,
+        reason: None,
     });
     let answered = waiting.await.unwrap();
     assert!(answered.status.success());

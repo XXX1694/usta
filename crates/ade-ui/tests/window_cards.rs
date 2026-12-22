@@ -21,6 +21,7 @@ fn permission(request: TraceEvent, decision: Option<PermissionDecision>) -> Trac
         request_id: REQUEST.to_owned(),
         tool: "Bash".to_owned(),
         detail: "flutter pub add local_auth".to_owned(),
+        asked: None,
         decision,
     })
 }
@@ -47,6 +48,7 @@ fn a_permission_card_sends_the_decision_the_user_clicked(cx: &mut TestAppContext
             session_id: running.id,
             request_id: REQUEST.to_owned(),
             decision: PermissionDecision::Deny,
+            reason: None,
         }
     );
 

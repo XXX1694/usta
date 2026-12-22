@@ -88,6 +88,7 @@ async fn a_recorded_session_becomes_a_timeline_with_cards_and_edits() {
                 } else {
                     PermissionDecision::AllowAlways
                 },
+                reason: None,
             }
         }
     })
@@ -204,6 +205,7 @@ async fn a_recorded_command_runs_after_it_is_allowed() {
             session_id: session,
             request_id: card,
             decision: PermissionDecision::AllowOnce,
+            reason: None,
         }
     })
     .await;

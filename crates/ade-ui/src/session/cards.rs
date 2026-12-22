@@ -28,6 +28,7 @@ fn decision_word(decision: PermissionDecision) -> &'static str {
     match decision {
         PermissionDecision::AllowOnce => "Allowed",
         PermissionDecision::AllowAlways => "Always allowed",
+        PermissionDecision::AllowAcceptingEdits => "Allowed with edits",
         PermissionDecision::Deny => "Denied",
         PermissionDecision::Cancelled => "Cancelled",
     }
@@ -43,6 +44,7 @@ pub(super) fn permission(
         tool,
         detail,
         decision,
+        ..
     } = &event.payload
     else {
         return div().into_any_element();
@@ -89,6 +91,7 @@ pub(super) fn permission(
                     session_id,
                     request_id: request_id.clone(),
                     decision,
+                    reason: None,
                 },
                 cx,
             );

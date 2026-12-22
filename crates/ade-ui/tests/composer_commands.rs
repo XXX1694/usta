@@ -177,6 +177,7 @@ fn the_command_buttons_wait_while_a_card_is_open(cx: &mut TestAppContext) {
             request_id: "permission-1".to_owned(),
             tool: "Bash".to_owned(),
             detail: "rm -r build".to_owned(),
+            asked: None,
             decision: None,
         },
     );

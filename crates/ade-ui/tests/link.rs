@@ -49,6 +49,7 @@ fn permission(session: &TaskSession, decision: Option<PermissionDecision>) -> Tr
         request_id: "permission-1".to_owned(),
         tool: "Bash".to_owned(),
         detail: "rm -r build".to_owned(),
+        asked: None,
         decision,
     }
 }

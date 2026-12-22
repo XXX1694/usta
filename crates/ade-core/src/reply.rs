@@ -11,6 +11,8 @@ pub enum UserReply {
         session_id: SessionId,
         request_id: String,
         decision: PermissionDecision,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
     },
     Question {
         session_id: SessionId,

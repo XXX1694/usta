@@ -135,6 +135,7 @@ async fn the_user_can_answer_a_question_and_deny_a_permission_request() {
         session_id: permission.session_id,
         request_id: request_id.clone(),
         decision: PermissionDecision::Deny,
+        reason: None,
     });
     bus.publish_reply(UserReply::PermissionMode {
         session_id: permission.session_id,

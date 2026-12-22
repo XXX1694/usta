@@ -336,6 +336,7 @@ fn cards_wait_for_the_user_until_they_are_answered() {
         request_id: "Bash:npm install".to_owned(),
         tool: "Bash".to_owned(),
         detail: "npm install".to_owned(),
+        asked: None,
         decision,
     };
     let asked = TraceEvent::new(
