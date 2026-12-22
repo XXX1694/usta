@@ -103,6 +103,7 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
         variant: &job.variant,
         values: &going.values,
         patience: shared.patience,
+        clock: &shared.clock,
     };
     let stop = &going.stops[job.lane];
     let mut evidence = None;
@@ -114,7 +115,8 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
             Err(why) => LaneIs::Failed { step: None, why },
         };
         if matches!(state, LaneIs::Failed { .. }) {
-            evidence = Some(player.still());
+            let snaps = ring.as_ref().map(until_now).unwrap_or_default();
+            evidence = Some((player.still(), snaps));
         }
         shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Tidying);
         (state, player.put_back())
@@ -122,7 +124,7 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
     let base = going.folder.join(format!("lane-{}", job.lane + 1));
     let mut still = None;
     let mut filmed = None;
-    if let Some(shot) = evidence
+    if let Some((shot, snaps)) = evidence
         && fs::create_dir_all(&going.folder).is_ok()
     {
         let file = base.with_extension("png");
@@ -130,7 +132,6 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
             Ok(()) => still = Some(file),
             Err(why) => tracing::warn!(why, "a failed step has no still"),
         }
-        let snaps = ring.as_ref().map(until_now).unwrap_or_default();
         let file = base.with_extension("mp4");
         match film(&snaps, &file) {
             Ok(()) => filmed = Some(file),

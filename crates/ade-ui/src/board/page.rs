@@ -139,10 +139,10 @@ impl BoardPage {
     ) {
         self.lanes.resize_with(run.lanes.len(), LaneView::default);
         for (at, lane) in run.lanes.iter().enumerate() {
-            let has_a_screen = lane.screen.is_some();
+            let has_a_screen = lane.screen.is_some() && lane.state != LaneIs::Tidying;
             let known = &mut self.lanes[at];
             if !has_a_screen && let Some(screen) = known.screen.take() {
-                known.last = screen.read(cx).shown().cloned().or(known.last.take());
+                known.last = screen.read(cx).last_picture().or(known.last.take());
             }
             if has_a_screen
                 && is_seen

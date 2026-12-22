@@ -49,7 +49,7 @@ fn passed(run: &RunState) -> usize {
 pub fn result(run: &RunState) -> String {
     let (all, passed) = (run.lanes.len(), passed(run));
     match (run.is, all) {
-        (RunIs::Going, 1) => "is running".to_owned(),
+        (RunIs::Going, _) if passed == 0 => "running".to_owned(),
         (RunIs::Passed, 1) => "passed".to_owned(),
         (RunIs::Failed, 1) => "failed".to_owned(),
         (RunIs::Stopped, _) if passed == 0 => "stopped".to_owned(),
@@ -76,7 +76,9 @@ pub fn queue(run: &RunState) -> Option<String> {
     let going = run.lanes.len() - waiting - over;
     let wait = if waiting == 1 { "waits" } else { "wait" };
     match (going, waiting) {
+        (0, 0) if run.is == RunIs::Going => Some("Writes the report".to_owned()),
         (0, 0) => None,
+        (1, 0) => Some("The last lane runs".to_owned()),
         (going, 0) => Some(format!("{going} at once on this Mac")),
         (0, waiting) => Some(format!("{waiting} {wait} for a place on this Mac")),
         (going, waiting) => Some(format!("{going} at once on this Mac, {waiting} {wait}")),
@@ -326,6 +328,18 @@ mod tests {
         assert!(note.starts_with("This Mac ("), "{note}");
         assert!(note.contains("iPhone 17 Pro: iPhone 17 Pro runs another lane."));
         assert!(note.contains("Waits for a place: 3 devices run."));
+    }
+
+    #[test]
+    fn a_run_that_goes_always_says_something_under_its_name() {
+        let told = |states: &[LaneIs]| queue(&run(RunIs::Going, states)).unwrap_or_default();
+        let (passed, playing) = (LaneIs::Passed, LaneIs::Playing { step: 0 });
+        assert_eq!(
+            told(&[playing.clone(), playing.clone()]),
+            "2 at once on this Mac"
+        );
+        assert_eq!(told(&[passed.clone(), playing]), "The last lane runs");
+        assert_eq!(told(&[passed]), "Writes the report");
     }
 
     #[test]

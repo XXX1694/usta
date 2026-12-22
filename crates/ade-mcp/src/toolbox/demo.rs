@@ -18,17 +18,15 @@ const SAVED: [(&str, &str); 2] = [
     ),
     ("sign-in", include_str!("../../assets/sign-in.toml")),
 ];
-const RULES: Rules = Rules {
-    limit: Limit {
-        gigabytes: 28.2,
-        cores: 14.0,
-    },
-    patience: Patience {
-        find: Duration::from_millis(900),
-        check: Duration::from_millis(900),
-        quiet: Duration::from_secs(8),
-        pause: Duration::from_millis(1),
-    },
+const LIMIT: Limit = Limit {
+    gigabytes: 28.2,
+    cores: 14.0,
+};
+const PATIENCE: Patience = Patience {
+    find: Duration::from_millis(900),
+    check: Duration::from_millis(900),
+    quiet: Duration::from_secs(8),
+    pause: Duration::from_millis(1),
 };
 
 #[derive(Clone, Default)]
@@ -98,6 +96,10 @@ impl Machine for DemoMachine {
     }
 
     fn rules(&self) -> Option<Rules> {
-        self.in_company.then_some(RULES)
+        self.in_company.then(|| Rules {
+            limit: LIMIT,
+            patience: PATIENCE,
+            clock: self.beats.clock(),
+        })
     }
 }

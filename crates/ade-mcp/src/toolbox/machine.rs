@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_board::{Limit, Patience};
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::ios::Simctl;
-use ade_devices::live::{Area, Live};
+use ade_devices::live::{Area, Clock, Live};
 use ade_devices::web::{self, WebDevice};
 use ade_devices::{Before, Device, DeviceError, Frame, Key, Loan, Loans, Node, Setting, Target};
 
@@ -32,10 +32,11 @@ pub trait Machine: Send + Sync + 'static {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone)]
 pub struct Rules {
     pub limit: Limit,
     pub patience: Patience,
+    pub clock: Clock,
 }
 
 #[derive(Clone, Debug, Default)]

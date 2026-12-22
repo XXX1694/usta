@@ -60,7 +60,7 @@ fn give(page: &BoardPage, run: &RunState, cx: &App) -> Button {
 fn actions(
     page: &BoardPage,
     run: &RunState,
-    roomy: bool,
+    beside: bool,
     cx: &Context<BoardPage>,
 ) -> Vec<AnyElement> {
     let theme = cx.theme();
@@ -72,7 +72,7 @@ fn actions(
             .tooltip(STOP_NOTE)
             .word(theme.foreground, cx)
             .map(|stop| {
-                if roomy {
+                if beside {
                     stop.mr(-press::PAD)
                 } else {
                     stop.ml(-press::PAD)
@@ -166,9 +166,10 @@ pub(super) fn opening(
         .child(SharedString::from(headline(run)))
         .test_support();
     let words = v_flex().flex_1().min_w_0().child(title).children(under);
-    let mut actions = actions(page, run, roomy, cx);
+    let beside = roomy || run.is == RunIs::Going;
+    let mut actions = actions(page, run, beside, cx);
     let row = h_flex().flex_none().gap(space::S2);
-    if roomy {
+    if beside {
         actions.reverse();
         h_flex()
             .w_full()

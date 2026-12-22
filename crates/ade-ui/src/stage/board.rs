@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_board::{Archived, LaneIs, LaneState, Order, RunIs, RunState, StepIs, StepState, Variant};
+use ade_board::{
+    Archived, Kept, LaneIs, LaneState, Order, RunIs, RunState, StepIs, StepState, Variant,
+};
 use ade_core::{
     BusEvent, BusRecv, Scene, SessionId, Stage, TraceEvent, TraceKind, TracePayload,
     board_platform, time,
@@ -206,18 +209,21 @@ pub(super) fn set(
     let told = line(session, &run, words);
     cockpit.update(cx, |cockpit, cx| {
         let known = cockpit.state().session(session).cloned();
-        let project = known.as_ref().and_then(|session| session.project_id);
-        let roots = [
-            known.map(|session| session.project_root.clone()),
-            project
-                .and_then(|project| cockpit.state().project(project))
-                .map(|project| project.root.clone()),
-        ];
+        let own = known.as_ref().and_then(|session| session.project_id);
+        let projects = cockpit.state().projects().iter();
+        let mut shelves: Vec<(PathBuf, Vec<Kept>)> = projects
+            .map(|project| {
+                let is_own = Some(project.id) == own;
+                let kept = is_own.then(DemoMachine::saved).unwrap_or_default();
+                (project.root.clone(), kept)
+            })
+            .collect();
+        shelves.extend(known.map(|it| (it.project_root.clone(), DemoMachine::saved())));
         cockpit.receive(vec![BusRecv::Event(told)], cx);
         cockpit.desk().clone().update(cx, |desk, cx| {
             desk.stand_in_runs(told_before(), cx);
-            for root in roots.into_iter().flatten() {
-                desk.stand_in(root, DemoMachine::saved(), cx);
+            for (root, kept) in shelves {
+                desk.stand_in(root, kept, cx);
             }
             desk.use_devices(devices, cx);
             desk.receive(state, cx);

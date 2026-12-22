@@ -193,6 +193,10 @@ impl Screen {
         self.pane.latest().is_some()
     }
 
+    pub fn last_picture(&self) -> Option<Arc<Shown>> {
+        self.pane.latest()
+    }
+
     pub fn picture_bounds(&self) -> Option<Bounds<Pixels>> {
         self.laid.get().map(|laid| laid.picture)
     }

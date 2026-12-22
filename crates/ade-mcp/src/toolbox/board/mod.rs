@@ -56,7 +56,8 @@ impl Boards {
         self.board.get_or_init(|| {
             let seats: Arc<dyn Seats> = Arc::clone(self.lender(shared)) as Arc<dyn Seats>;
             match shared.machine.rules() {
-                Some(rules) => Board::with(seats, &self.reports, rules.limit, rules.patience),
+                Some(rules) => Board::with(seats, &self.reports, rules.limit, rules.patience)
+                    .keeping_time_with(rules.clock),
                 None => Board::new(seats, &self.reports),
             }
         })

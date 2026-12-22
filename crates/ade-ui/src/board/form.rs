@@ -12,6 +12,7 @@ use super::desk::{Desk, Place};
 use crate::cockpit::{CenterView, Cockpit};
 
 pub(super) const MOST_VARIANTS: usize = 6;
+const A_PAGE: &str = "Web page";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Wish {
@@ -41,6 +42,13 @@ pub struct StartForm {
 
 pub(super) fn platform_of(device: &Listed) -> Option<Platform> {
     Platform::of_device(&device.id)
+}
+
+pub(super) fn name_of(device: &Listed) -> &str {
+    match platform_of(device) {
+        Some(Platform::Web) => A_PAGE,
+        _ => &device.name,
+    }
 }
 
 pub(super) fn offered(devices: &[Listed]) -> Vec<&Listed> {

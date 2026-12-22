@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_devices::live::Clock;
 use ade_devices::{Before, Frame, Node};
 
 use crate::aim::{Aim, Found, names_on, short};
@@ -60,6 +61,7 @@ pub struct Script<'a> {
     pub variant: &'a Variant,
     pub values: &'a BTreeMap<String, String>,
     pub patience: Patience,
+    pub clock: &'a Clock,
 }
 
 pub struct Player<'a> {
@@ -140,7 +142,7 @@ impl<'a> Player<'a> {
     }
 
     pub fn play(&mut self, step: &Step) -> Done {
-        let begun = Instant::now();
+        let begun = self.script.clock.now();
         let mut seen = None;
         let outcome = match self.doing(step, &mut seen) {
             Ok(outcome) => outcome,
@@ -157,7 +159,7 @@ impl<'a> Player<'a> {
         on_screen.truncate(MOST_NAMES);
         Done {
             outcome,
-            took: begun.elapsed(),
+            took: self.script.clock.now().duration_since(begun),
             seen,
             on_screen,
         }

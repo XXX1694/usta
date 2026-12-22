@@ -10,7 +10,7 @@ use gpui_kit::{
     div,
 };
 
-use super::form::{Home, StartForm, offered, platform_of};
+use super::form::{Home, StartForm, name_of, offered, platform_of};
 use super::past::{self, EARLIER};
 use super::variants::capital;
 use super::words::{lanes, listed, platform};
@@ -79,7 +79,7 @@ fn device_row(
     let switch = Switch::new(ids::board_device(&device.id))
         .checked(on)
         .small()
-        .accessibility_label(device.name.clone())
+        .accessibility_label(name_of(device).to_owned())
         .when(!able, |switch| switch.tab_stop(false))
         .on_click(cx.listener(move |this, wanted: &bool, _, cx| {
             this.pick(&id, *wanted && able, cx);
@@ -87,7 +87,7 @@ fn device_row(
     let note = note_of(device, form, cx);
     page::entry(ids::board_device_row(&device.id))
         .role(Role::Group)
-        .aria_label(format!("{}. {note}", device.name))
+        .aria_label(format!("{}. {note}", name_of(device)))
         .child(
             v_flex()
                 .flex_1()
@@ -96,7 +96,7 @@ fn device_row(
                     div()
                         .type_body()
                         .when(!able, |name| name.text_color(cx.theme().muted_foreground))
-                        .child(SharedString::from(device.name.clone())),
+                        .child(SharedString::from(name_of(device).to_owned())),
                 )
                 .child(page::hint(note, cx)),
         )

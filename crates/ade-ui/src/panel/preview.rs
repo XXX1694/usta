@@ -117,6 +117,7 @@ pub(super) fn preview(
             .h(size::SUBBAR)
             .px(space::S5)
             .gap(space::S3)
+            .bg(cx.theme().background)
             .children(surfaces)
             .child(
                 h_flex()

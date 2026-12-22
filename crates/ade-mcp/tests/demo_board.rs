@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_board::{LaneIs, Order, RunIs, RunState, StepIs, Variant};
+use ade_board::{LaneIs, Order, RunIs, RunState, StepIs, Variant, playback};
 use ade_core::EventBus;
 use ade_devices::{Beats, TextSize, Theme};
 use ade_mcp::{BoardView, DemoMachine, Toolbox};
@@ -60,7 +60,10 @@ fn the_company_of_the_demo_plays_one_scenario_and_one_lane_fails() {
     assert_eq!(run.lanes.len(), 6);
     let lane = run.lanes.iter().find(|lane| lane.still.is_some()).unwrap();
     assert_eq!(lane.steps[4].is, StepIs::Failed);
-    assert!(lane.film.is_some());
+    let film = playback(lane.film.as_deref().unwrap()).unwrap();
+    let last = &film.last().unwrap().bgra;
+    let light = last.iter().map(|byte| u64::from(*byte)).sum::<u64>() / last.len() as u64;
+    assert!(light < 128, "it ends in the dark, before the theme went back");
     let earlier = board.earlier();
     assert_eq!(earlier.len(), 1);
     let read = earlier[0].run.as_ref().unwrap();

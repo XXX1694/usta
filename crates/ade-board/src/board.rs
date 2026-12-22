@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use ade_devices::live::Clock;
 use chrono::Local;
 use tokio::sync::watch;
 
@@ -51,6 +52,7 @@ pub(crate) struct Shared {
     pub seats: Arc<dyn Seats>,
     pub room: Arc<Room>,
     pub patience: Patience,
+    pub clock: Clock,
     limit: Limit,
     reports: PathBuf,
     state: watch::Sender<Arc<BoardState>>,
@@ -83,6 +85,7 @@ impl Board {
                 seats,
                 room: Room::of(limit),
                 patience,
+                clock: Clock::default(),
                 limit,
                 reports: reports.to_path_buf(),
                 state: watch::channel(Arc::new(state)).0,
@@ -91,6 +94,14 @@ impl Board {
                 pages: AtomicUsize::new(0),
             }),
         }
+    }
+
+    #[must_use]
+    pub fn keeping_time_with(mut self, clock: Clock) -> Self {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.clock = clock;
+        }
+        self
     }
 
     pub fn state(&self) -> watch::Receiver<Arc<BoardState>> {
@@ -187,7 +198,7 @@ impl Board {
             stops: (0..lanes).map(|_| stop.of_a_part()).collect(),
             stop,
             done: Mutex::new(vec![vec![None; scenario.steps.len()]; lanes]),
-            begun: Instant::now(),
+            begun: self.shared.clock.now(),
             groups_left: Mutex::new(groups.len()),
             id: id.clone(),
             owner: owner.clone(),
@@ -370,7 +381,7 @@ impl Shared {
         }
         let mut finished = None;
         self.change(&going.id, |run| {
-            run.took = Some(going.begun.elapsed());
+            run.took = Some(self.clock.now().duration_since(going.begun));
             for lane in &mut run.lanes {
                 if !lane.state.is_over() {
                     lane.state = LaneIs::Stopped;

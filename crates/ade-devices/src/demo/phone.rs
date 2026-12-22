@@ -47,6 +47,10 @@ impl Beats {
         Self { a_look, ..self }
     }
 
+    pub fn clock(&self) -> Clock {
+        self.clock.clone()
+    }
+
     pub fn end(&self) {
         self.is_over.store(true, Ordering::SeqCst);
     }

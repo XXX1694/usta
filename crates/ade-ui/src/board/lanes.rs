@@ -168,13 +168,19 @@ fn head(
     });
     let name = h_flex()
         .w_full()
-        .h(size::ROW_SM)
+        .min_h(size::ROW_SM)
         .child(
             div()
                 .id(ids::board_lane_tool(at, "name"))
                 .flex_1()
                 .min_w_0()
-                .truncate()
+                .map(|name| {
+                    if going {
+                        name.truncate()
+                    } else {
+                        name.line_clamp(2).text_ellipsis()
+                    }
+                })
                 .type_meta()
                 .child(SharedString::from(name_of(lane).to_owned()))
                 .tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx)),
