@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use ade_core::{EventId, TraceEvent, TraceKind};
 
@@ -9,7 +10,38 @@ use crate::event::BackgroundTask;
 const UNNAMED: &str = "subagent";
 const SUBAGENT: &str = "subagent";
 const WORKFLOW: &str = "workflow";
-const RUNNING: &str = "running";
+const TEAMMATE: &str = "teammate";
+const NO_AGENTS: [&str; 4] = ["shell", "monitor", "cloud session", "MCP task"];
+const IDLE: &str = "idle";
+const FINISHED: [&str; 17] = [
+    "completed",
+    "complete",
+    "done",
+    "finished",
+    "succeeded",
+    "success",
+    "failed",
+    "error",
+    "errored",
+    "killed",
+    "stopped",
+    "cancelled",
+    "canceled",
+    "aborted",
+    "terminated",
+    "exited",
+    "timed_out",
+];
+const TEAMMATE_AWAY: Duration = Duration::from_secs(15 * 60);
+
+fn may_change_the_project(task: &BackgroundTask) -> bool {
+    let status = task.status.to_lowercase();
+    let kind = task.kind.as_str();
+    let is_an_agent = matches!(kind, SUBAGENT | WORKFLOW | TEAMMATE)
+        || !(NO_AGENTS.contains(&kind) || task.agent_type.is_empty());
+    let rests = kind == TEAMMATE && status == IDLE;
+    is_an_agent && !rests && !FINISHED.contains(&status.as_str())
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Duty {
@@ -24,6 +56,7 @@ struct Member {
     group: EventId,
     launch_known: bool,
     duty: Duty,
+    heard: Instant,
 }
 
 impl Member {
@@ -33,6 +66,7 @@ impl Member {
             group: EventId::new(),
             launch_known: false,
             duty: Duty::Off,
+            heard: Instant::now(),
         }
     }
 }
@@ -50,6 +84,11 @@ impl Crew {
     }
 
     pub(super) fn meet(&mut self, id: &str, kind: Option<&str>) {
+        self.member(id).heard = Instant::now();
+        self.name(id, kind);
+    }
+
+    fn name(&mut self, id: &str, kind: Option<&str>) {
         let member = self.member(id);
         if let Some(kind) = kind.filter(|kind| !kind.is_empty()) {
             kind.clone_into(&mut member.kind);
@@ -108,18 +147,35 @@ impl Crew {
         })
     }
 
+    fn is_away(&self, task: &BackgroundTask, now: Instant) -> bool {
+        task.kind == TEAMMATE
+            && self
+                .members
+                .get(&task.id)
+                .is_some_and(|member| now.saturating_duration_since(member.heard) >= TEAMMATE_AWAY)
+    }
+
     pub(super) fn listed(&mut self, tasks: &[BackgroundTask], asking: &[Agent]) -> Vec<Agent> {
+        self.listed_at(Instant::now(), tasks, asking)
+    }
+
+    fn listed_at(
+        &mut self,
+        now: Instant,
+        tasks: &[BackgroundTask],
+        asking: &[Agent],
+    ) -> Vec<Agent> {
         let alive: Vec<&BackgroundTask> = tasks
             .iter()
-            .filter(|task| task.status == RUNNING)
-            .filter(|task| matches!(task.kind.as_str(), SUBAGENT | WORKFLOW))
+            .filter(|task| may_change_the_project(task) && !self.is_away(task, now))
             .collect();
         for task in &alive {
             let kind = match task.kind.as_str() {
                 WORKFLOW => WORKFLOW,
+                _ if task.agent_type.is_empty() => UNNAMED,
                 _ => task.agent_type.as_str(),
             };
-            self.meet(&task.id, Some(kind));
+            self.name(&task.id, Some(kind));
             self.member(&task.id).duty = Duty::Background;
         }
         self.dismiss(|id, _| {
@@ -188,7 +244,7 @@ mod tests {
         BackgroundTask {
             id: id.to_owned(),
             kind: kind.to_owned(),
-            status: RUNNING.to_owned(),
+            status: "running".to_owned(),
             agent_type: "Explore".to_owned(),
         }
     }
@@ -209,6 +265,22 @@ mod tests {
         assert_eq!(crew.line().as_deref(), Some("A workflow is working"));
         crew.listed(&[], &[]);
         assert_eq!(crew.line(), None);
+    }
+
+    #[test]
+    fn a_teammate_nobody_hears_does_not_keep_the_session_at_work_for_ever() {
+        let mut crew = Crew::default();
+        let team = [task("t", TEAMMATE), task("s", SUBAGENT)];
+        crew.listed(&team, &[]);
+        assert_eq!(crew.line().as_deref(), Some("2 subagents are working"));
+
+        let later = Instant::now() + TEAMMATE_AWAY;
+        crew.listed_at(later, &team, &[]);
+        assert_eq!(crew.line().as_deref(), Some("1 subagent is working"));
+
+        crew.member("t").heard = later;
+        crew.listed_at(later, &team, &[]);
+        assert_eq!(crew.line().as_deref(), Some("2 subagents are working"));
     }
 
     #[test]

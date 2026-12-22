@@ -211,3 +211,54 @@ async fn a_conversation_closed_over_working_subagents_rests() {
         Some("Started over with a clean conversation")
     );
 }
+
+fn of_kind(kind: &str, status: &str) -> Value {
+    let mut task = subagent(A);
+    task["type"] = kind.into();
+    task["status"] = status.into();
+    task
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_checked_while_a_task_is_not_known_to_be_finished() {
+    let folder = tempfile::tempdir().unwrap();
+    for (kind, status) in [
+        ("subagent", "pending"),
+        ("subagent", "queued"),
+        ("subagent", "in_progress"),
+        ("subagent", "idle"),
+        ("subagent", "a word of a later version"),
+        ("workflow", "paused"),
+        ("teammate", "running"),
+        ("remote agent", "running"),
+    ] {
+        let mut rig = rig().await;
+        with_a_failing_check(&mut rig, folder.path()).await;
+        let (answered, session) = rig.stops("On it.", &[of_kind(kind, status)]).await;
+        assert_eq!(answered, 204, "{kind} {status}");
+        assert!(!checked(&rig), "{kind} {status}");
+        assert_eq!(
+            session.agent_status,
+            AgentStatus::Working,
+            "{kind} {status}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_finished_or_idle_does_not_hold_the_session() {
+    let folder = tempfile::tempdir().unwrap();
+    for (kind, status) in [
+        ("subagent", "failed"),
+        ("subagent", "Killed"),
+        ("workflow", "timed_out"),
+        ("teammate", "idle"),
+        ("teammate", "stopped"),
+    ] {
+        let mut rig = rig().await;
+        with_a_failing_check(&mut rig, folder.path()).await;
+        let (answered, _) = rig.stops("Done.", &[of_kind(kind, status)]).await;
+        assert_eq!(answered, 200, "{kind} {status}");
+        assert!(checked(&rig), "{kind} {status}");
+    }
+}
