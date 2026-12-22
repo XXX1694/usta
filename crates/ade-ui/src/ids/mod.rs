@@ -221,6 +221,7 @@ pub fn qa_capture(id: EventId) -> ElementId {
 pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
 pub const QA_RESULT: &str = "qa-result";
+pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
 pub const PROJECT_TABS: &str = "project-tabs";

@@ -4,7 +4,9 @@ use std::sync::Arc;
 use ade_core::{TraceEvent, TracePayload};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, div, img, px};
+use gpui_kit::{
+    AnyElement, App, Div, SharedString, TestSupportExt, div, image_cache, img, px, retain_all,
+};
 
 use crate::emblem::{device_icon, emblem};
 use crate::ids;
@@ -89,7 +91,11 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
                 .h(px(CAPTURE_HEIGHT))
                 .rounded(radius::MD)
                 .overflow_hidden()
-                .child(img(PathBuf::from(capture)).size_full())
+                .child(
+                    image_cache(retain_all(ids::PICTURE))
+                        .size_full()
+                        .child(img(PathBuf::from(capture)).size_full()),
+                )
                 .test_support()
         }));
     h_flex()
