@@ -4,6 +4,7 @@ use super::scoped;
 
 pub const QUESTION_ANSWER: &str = "question-answer";
 pub const QUESTION_CANCEL: &str = "question-cancel";
+pub const QUESTION_NAME: &str = "question-name";
 
 pub const NEW_SESSION_FORM: &str = "new-session-form";
 pub const NEW_SESSION_PROJECT: &str = "new-session-project";

@@ -1,13 +1,11 @@
 use ade_core::{SessionId, TaskSession};
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, TestSupportExt, Window, div};
+use gpui_kit::{App, Entity, Window};
 
 use crate::cockpit::{Cockpit, Ending};
-use crate::tokens::{radius, space};
-use crate::{ids, quit};
+use crate::dialogs::{Naming, Question, Weight, ask, ask_for_name};
+use crate::quit;
 
 const RENAME_TITLE: &str = "Rename session";
 const RENAME: &str = "Rename";
@@ -27,33 +25,14 @@ pub(super) fn rename(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Wind
     };
     let title = session.title.clone();
     let field = cx.new(|cx| InputState::new(window, cx).default_value(title));
-    let (cockpit, shown) = (cockpit.clone(), field.clone());
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let (cockpit, typed) = (cockpit.clone(), shown.clone());
-        alert
-            .rounded(radius::XL)
-            .confirm()
-            .title(RENAME_TITLE)
-            .description(
-                div()
-                    .id(ids::RENAME_NAME)
-                    .w_full()
-                    .pt(space::S2)
-                    .child(Input::new(&shown))
-                    .test_support(),
-            )
-            .ok_text(RENAME)
-            .on_ok(move |_, _, cx| {
-                let name = typed.read(cx).value();
-                cockpit.update(cx, |cockpit, cx| cockpit.rename_session(id, &name, cx));
-                true
-            })
-    });
-    window.defer(cx, move |window, cx| {
-        field.update(cx, |field, cx| {
-            field.focus(window, cx);
-            field.select_all(window, cx);
-        });
+    let naming = Naming {
+        title: RENAME_TITLE,
+        field,
+        answer: RENAME,
+    };
+    let cockpit = cockpit.clone();
+    ask_for_name(naming, window, cx, move |name, _, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.rename_session(id, name, cx));
     });
 }
 
@@ -74,21 +53,15 @@ pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window,
         cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx));
         return;
     };
-    let title = named(&session, "End");
+    let question = Question {
+        title: named(&session, "End").into(),
+        note: note.into(),
+        answer: END,
+        weight: Weight::Destructive,
+    };
     let cockpit = cockpit.clone();
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let cockpit = cockpit.clone();
-        alert
-            .rounded(radius::XL)
-            .confirm()
-            .title(title.clone())
-            .description(note.clone())
-            .ok_text(END)
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx));
-                true
-            })
+    ask(question, window, cx, move |_, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx));
     });
 }
 
@@ -103,20 +76,14 @@ pub(super) fn delete(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Wind
     let Some(session) = cockpit.read(cx).known_session(id) else {
         return;
     };
-    let (title, note) = (named(&session, "Delete"), forgotten(&session));
+    let question = Question {
+        title: named(&session, "Delete").into(),
+        note: forgotten(&session).into(),
+        answer: DELETE,
+        weight: Weight::Destructive,
+    };
     let cockpit = cockpit.clone();
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let cockpit = cockpit.clone();
-        alert
-            .rounded(radius::XL)
-            .confirm()
-            .title(title.clone())
-            .description(note.clone())
-            .ok_text(DELETE)
-            .ok_variant(ButtonVariant::Danger)
-            .on_ok(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.delete_session(id, cx));
-                true
-            })
+    ask(question, window, cx, move |_, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.delete_session(id, cx));
     });
 }

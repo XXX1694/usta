@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::dialog::Dialog;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, FocusHandle, SharedString, Window, div};
+use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
 use crate::ids;
 use crate::theme::layout;
@@ -26,25 +27,105 @@ pub struct Question {
 
 type Answered = Rc<dyn Fn(&mut Window, &mut App)>;
 
+struct Choice {
+    answer: &'static str,
+    weight: Weight,
+    answered: Answered,
+    yes: FocusHandle,
+    no: FocusHandle,
+}
+
 pub fn ask(
     question: Question,
     window: &mut Window,
     cx: &mut App,
     answered: impl Fn(&mut Window, &mut App) + 'static,
 ) {
-    let answered: Answered = Rc::new(answered);
-    let (yes, no) = (cx.focus_handle(), cx.focus_handle());
-    let first = yes.clone();
+    let choice = Choice::new(question.answer, question.weight, answered, cx);
+    let first = choice.yes.clone();
+    let note = question.note;
+    open(question.title, move || note.clone(), choice, window, cx);
+    first.focus(window, cx);
+}
+
+pub struct Naming {
+    pub title: &'static str,
+    pub field: Entity<InputState>,
+    pub answer: &'static str,
+}
+
+pub fn ask_for_name(
+    naming: Naming,
+    window: &mut Window,
+    cx: &mut App,
+    named: impl Fn(&str, &mut Window, &mut App) + 'static,
+) {
+    let Naming {
+        title,
+        field,
+        answer,
+    } = naming;
+    let (typed, shown) = (field.clone(), field.clone());
+    let choice = Choice::new(
+        answer,
+        Weight::Usual,
+        move |window, cx| {
+            let name = typed.read(cx).value();
+            named(&name, window, cx);
+        },
+        cx,
+    );
+    let body = move || {
+        div()
+            .id(ids::QUESTION_NAME)
+            .w_full()
+            .pt(space::S2)
+            .child(Input::new(&shown).aria_label(title))
+            .test_support()
+    };
+    open(title.into(), body, choice, window, cx);
+    window.defer(cx, move |window, cx| {
+        field.update(cx, |field, cx| {
+            field.focus(window, cx);
+            field.select_all(window, cx);
+        });
+    });
+}
+
+impl Choice {
+    fn new(
+        answer: &'static str,
+        weight: Weight,
+        answered: impl Fn(&mut Window, &mut App) + 'static,
+        cx: &mut App,
+    ) -> Self {
+        Self {
+            answer,
+            weight,
+            answered: Rc::new(answered),
+            yes: cx.focus_handle(),
+            no: cx.focus_handle(),
+        }
+    }
+}
+
+fn open<B: IntoElement + 'static>(
+    title: SharedString,
+    body: impl Fn() -> B + 'static,
+    choice: Choice,
+    window: &mut Window,
+    cx: &mut App,
+) {
     window.open_alert_dialog(cx, move |alert, _, cx| {
-        let (confirmed, refused) = (Rc::clone(&answered), no.clone());
+        let (confirmed, refused) = (Rc::clone(&choice.answered), choice.no.clone());
         alert
             .rounded(radius::XL)
             .bg(cx.theme().popover)
             .p(space::S5)
             .width(layout::ALERT_WIDTH)
-            .title(question.title.clone())
-            .description(question.note.clone())
-            .footer(buttons(&question, &answered, &yes, &no))
+            .title(title.clone())
+            .description(body())
+            .footer(buttons(&choice))
             .on_ok(move |_, window, cx| {
                 if !refused.is_focused(window) {
                     confirmed(window, cx);
@@ -52,19 +133,13 @@ pub fn ask(
                 true
             })
     });
-    first.focus(window, cx);
 }
 
-fn buttons(
-    question: &Question,
-    answered: &Answered,
-    yes: &FocusHandle,
-    no: &FocusHandle,
-) -> impl IntoElement + use<> {
-    let answered = Rc::clone(answered);
+fn buttons(choice: &Choice) -> impl IntoElement + use<> {
+    let answered = Rc::clone(&choice.answered);
     let answer = Button::new(ids::QUESTION_ANSWER)
-        .label(question.answer)
-        .track_focus(yes)
+        .label(choice.answer)
+        .track_focus(&choice.yes)
         .on_click(move |_, window, cx| {
             window.close_dialog(cx);
             answered(window, cx);
@@ -77,10 +152,10 @@ fn buttons(
             Button::new(ids::QUESTION_CANCEL)
                 .ghost()
                 .label("Cancel")
-                .track_focus(no)
+                .track_focus(&choice.no)
                 .on_click(|_, window, cx| window.close_dialog(cx)),
         )
-        .child(match question.weight {
+        .child(match choice.weight {
             Weight::Usual => answer.primary(),
             Weight::Destructive => answer.danger(),
         })
