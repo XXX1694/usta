@@ -16,11 +16,8 @@ use super::input::Wheels;
 use super::touches::Touches;
 use super::typing::Typed;
 use super::{Glass, Pane, Shown};
-use crate::toasts::{self, Toast};
 use crate::tokens::device;
 use crate::{fill, ids, motion, offscreen};
-
-const LOST: &str = "The touch did not reach the device";
 
 pub struct Screen {
     pub(super) key: String,
@@ -38,7 +35,7 @@ pub struct Screen {
     family: Family,
     pane: Pane,
     shown: Option<Arc<Shown>>,
-    status: Status,
+    pub(super) status: Status,
     watched: bool,
     arrived: Option<Instant>,
     still: bool,
@@ -110,58 +107,6 @@ impl Screen {
         }
     }
 
-    fn hear_pictures(pane: &Pane, cx: &mut Context<Self>) -> Task<()> {
-        let mut shown = pane.shown();
-        cx.spawn(async move |this, cx| {
-            while shown.changed().await.is_ok() {
-                if this.update(cx, |this, cx| this.arrived(cx)).is_err() {
-                    return;
-                }
-            }
-        })
-    }
-
-    fn hear_status(live: &Live, cx: &mut Context<Self>) -> Task<()> {
-        let mut status = live.status();
-        cx.spawn(async move |this, cx| {
-            while status.changed().await.is_ok() {
-                let now = status.borrow_and_update().clone();
-                let told = this.update(cx, |this, cx| {
-                    this.status = now;
-                    cx.notify();
-                });
-                if told.is_err() {
-                    return;
-                }
-            }
-        })
-    }
-
-    fn hear_trouble(live: &Live, window: &Window, cx: &mut Context<Self>) -> Task<()> {
-        let mut trouble = live.hand().trouble();
-        cx.spawn_in(window, async move |this, cx| {
-            let mut said = None;
-            while trouble.changed().await.is_ok() {
-                let why = trouble.borrow_and_update().clone();
-                let Some(why) = why.filter(|why| said.as_ref() != Some(why)) else {
-                    continue;
-                };
-                let told = this.update_in(cx, |_, window, cx| {
-                    let message =
-                        format!("Restart the device, then touch the preview again. {why}");
-                    let toast = Toast::error(message)
-                        .title(LOST)
-                        .key(ids::PREVIEW_TOUCH_LOST);
-                    toasts::push(toast, window, cx);
-                });
-                if told.is_err() {
-                    return;
-                }
-                said = Some(why);
-            }
-        })
-    }
-
     pub fn watch(&mut self, watched: bool, window: &Window, cx: &mut Context<Self>) {
         if self.watched == watched {
             return;
@@ -194,7 +139,7 @@ impl Screen {
         });
     }
 
-    fn arrived(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn arrived(&mut self, cx: &mut Context<Self>) {
         self.arrived = Some(motion::now(cx));
         self.still = false;
         if self.settling.is_none() {
@@ -330,7 +275,8 @@ impl Render for Screen {
         let focused = self.focus.is_focused(window) && self.can_be_touched();
         let paints = self.paints(focused, cx);
         let (size, held) = self.face();
-        let body = self.family.body(size);
+        let masked = self.status.source.not_the_best.is_none();
+        let body = self.family.body_of(self.live.shape(), size, masked);
         let (shown, laid) = (self.shown.clone(), self.laid.clone());
         let (this, measured) = (cx.entity(), cx.weak_entity());
         let typed = Typed::by(cx.entity());

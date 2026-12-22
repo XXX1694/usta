@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ade_devices::live::{Place, Turn};
+use ade_devices::live::{Edge, Place, Turn};
 use gpui_kit::{
     BorderStyle, Bounds, Corners, Edges, Hsla, Pixels, Point, Size, Window, fill, point, px, quad,
     size,
@@ -91,7 +91,7 @@ impl Laid {
             even(cover + px(1.)),
             paints.behind,
         ));
-        for mark in body.marks {
+        for mark in body.marks.iter() {
             window.paint_quad(fill(self.mark(mark, held), paints.mark));
         }
         let widths = Edges {
@@ -110,44 +110,29 @@ impl Laid {
 
     fn mark(&self, mark: &Mark, held: Turn) -> Bounds<Pixels> {
         let (from, length) = (self.unit * mark.from, self.unit * mark.length);
-        let outside = device::MARK;
-        let (body, end) = (self.body, self.body.bottom_right());
-        let start = body.origin;
-        let on_the_left = mark.on_the_left;
-        match held {
-            Turn::Upright => {
-                let x = if on_the_left {
-                    start.x - outside
-                } else {
-                    end.x
-                };
-                Bounds::new(point(x, start.y + from), size(outside, length))
-            }
-            Turn::Half => {
-                let x = if on_the_left {
-                    end.x
-                } else {
-                    start.x - outside
-                };
-                Bounds::new(point(x, end.y - from - length), size(outside, length))
-            }
-            Turn::Quarter => {
-                let y = if on_the_left {
-                    start.y - outside
-                } else {
-                    end.y
-                };
-                Bounds::new(point(end.x - from - length, y), size(length, outside))
-            }
-            Turn::ThreeQuarters => {
-                let y = if on_the_left {
-                    end.y
-                } else {
-                    start.y - outside
-                };
-                Bounds::new(point(start.x + from, y), size(length, outside))
-            }
-        }
+        let (body, thick) = (self.body.size, device::MARK);
+        let (wide, tall) = if held.is_sideways() {
+            (body.height, body.width)
+        } else {
+            (body.width, body.height)
+        };
+        let (at, long) = match mark.edge {
+            Edge::Left => (point(-thick, from), size(thick, length)),
+            Edge::Right => (point(wide, from), size(thick, length)),
+            Edge::Top => (point(from, -thick), size(length, thick)),
+            Edge::Bottom => (point(from, tall), size(length, thick)),
+        };
+        let lying = size(long.height, long.width);
+        let (at, long) = match held {
+            Turn::Upright => (at, long),
+            Turn::Half => (
+                point(wide - at.x - long.width, tall - at.y - long.height),
+                long,
+            ),
+            Turn::Quarter => (point(tall - at.y - long.height, at.x), lying),
+            Turn::ThreeQuarters => (point(at.y, wide - at.x - long.width), lying),
+        };
+        Bounds::new(self.body.origin + at, long)
     }
 
     fn eye(&self, eye: Eye, held: Turn) -> Option<Drawn> {
@@ -337,6 +322,30 @@ mod tests {
         let near = back
             .is_some_and(|back| (back.x - place.x).abs() < 1e-3 && (back.y - place.y).abs() < 1e-3);
         assert!(near, "{back:?}");
+    }
+
+    #[test]
+    fn the_buttons_turn_with_the_phone() {
+        let on = |held, edge| {
+            let mark = Mark {
+                edge,
+                from: 0.4,
+                length: 0.2,
+            };
+            let (_, laid) = laid(held);
+            (laid.body, laid.mark(&mark, held))
+        };
+        let near = |one: Pixels, other: Pixels| (one - other).abs() < px(0.01);
+        let (body, left) = on(Turn::Upright, Edge::Left);
+        assert!(near(left.right(), body.left()) && left.size.height > left.size.width);
+        let (body, left) = on(Turn::Quarter, Edge::Left);
+        assert!(near(left.bottom(), body.top()) && left.right() > body.center().x);
+        let (body, left) = on(Turn::ThreeQuarters, Edge::Left);
+        assert!(near(left.top(), body.bottom()) && left.left() < body.center().x);
+        let (body, left) = on(Turn::Half, Edge::Left);
+        assert!(near(left.left(), body.right()) && left.bottom() > body.center().y);
+        let (body, top) = on(Turn::Quarter, Edge::Top);
+        assert!(near(top.left(), body.right()) && top.size.height > top.size.width);
     }
 
     #[test]

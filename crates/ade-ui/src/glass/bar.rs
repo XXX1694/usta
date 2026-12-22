@@ -17,6 +17,10 @@ use crate::widgets::{dot, row_icon};
 const LIVE: &str = "Live";
 const STILL: &str = "Still";
 const STILL_NOTE: &str = "Nothing changes on the screen";
+const SLOW: &str = "Just started, slow at first";
+const SLOW_SHORT: &str = "Just started";
+const SLOW_NOTE: &str = "The first seconds after a start are slow. You can use it already.";
+const AGAIN: &str = "Try the live stream again";
 const KEYS: &str = "Keys";
 const TYPING: &str = "Keys go to the screen, Esc leaves it";
 const LOST: &str = "The live picture is lost";
@@ -66,6 +70,10 @@ impl Screen {
                 .into(),
                 note: Some(TYPING.into()),
                 color: theme.primary,
+            },
+            State::Live if self.status().time_slow().is_some() => Said {
+                note: Some(SLOW_NOTE.into()),
+                ..quiet(if self.is_narrow() { SLOW_SHORT } else { SLOW }.into())
             },
             State::Live if self.is_still() => Said {
                 note: Some(STILL_NOTE.into()),
@@ -143,16 +151,22 @@ impl Screen {
             self.tool("turn", TURN, IconName::RotateCwSquare)
                 .on_click(cx.listener(|this, _, _, _| this.turn()))
         });
+        let again = self.status().source.better_after_a_restart.then(|| {
+            self.tool("again", AGAIN, IconName::RefreshCw)
+                .on_click(cx.listener(|this, _, _, _| this.live().restart()))
+        });
         let row = h_flex().flex_none().gap(space::S1);
-        Some(row.children(pushed).children(turned).into_any_element())
+        let row = row.children(again).children(pushed).children(turned);
+        Some(row.into_any_element())
     }
 
     fn menu(&self) -> Option<AnyElement> {
-        let grip = self.status().source.grip.clone();
-        if grip.buttons.is_empty() && !grip.turns {
+        let source = &self.status().source;
+        let (grip, again) = (source.grip.clone(), source.better_after_a_restart);
+        if grip.buttons.is_empty() && !grip.turns && !again {
             return None;
         }
-        let hand = self.live().hand().clone();
+        let (live, hand) = (self.live().clone(), self.live().hand().clone());
         let open = self.tool("more", MORE, IconName::Ellipsis);
         let menu = open.dropdown_menu(move |menu, _, _| {
             let acts = grip.buttons.iter().map(|button| {
@@ -160,6 +174,12 @@ impl Screen {
                 (label, Act::Button(*button))
             });
             let turn = grip.turns.then_some((TURN, Act::Turn(Side::Right)));
+            let menu = if again {
+                let live = live.clone();
+                menu.item(PopupMenuItem::new(AGAIN).on_click(move |_, _, _| live.restart()))
+            } else {
+                menu
+            };
             acts.chain(turn).fold(menu, |menu, (label, act)| {
                 let hand = hand.clone();
                 let item = PopupMenuItem::new(label);

@@ -3,7 +3,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Waker};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
@@ -26,6 +26,7 @@ impl Feed {
         let status = Status {
             state: State::Starting(FIRST_STEP.to_owned()),
             source,
+            slow_until: None,
         };
         Self {
             pictures: watch::channel(None).0,
@@ -62,6 +63,11 @@ impl Feed {
             }
             news
         });
+    }
+
+    pub fn is_slow_for(&self, time: Duration) {
+        self.status
+            .send_modify(|status| status.slow_until = Some(Instant::now() + time));
     }
 
     pub fn source(&self) -> Source {

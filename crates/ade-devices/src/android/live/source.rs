@@ -18,7 +18,7 @@ const OPENING: &str = "Opening the emulator's screen";
 const JUST_BOOTED: &str = "Android has just started, its first seconds are slow";
 const SILENT: &str = "The emulator stopped answering.";
 const GONE: &str = "The emulator has closed.";
-const SLOW_FOR: Duration = Duration::from_secs(25);
+const SLOW_FOR: Duration = Duration::from_secs(20);
 const QUIET: Duration = Duration::from_secs(5);
 const LAST_LIFTS: Duration = Duration::from_secs(2);
 const FIRST_WAIT: Duration = Duration::from_millis(300);
@@ -119,6 +119,10 @@ impl Source {
                 OPENING
             };
             self.feed.say(State::Starting(step.to_owned()));
+        }
+        let still_slow = SLOW_FOR.saturating_sub(up_for);
+        if !still_slow.is_zero() {
+            self.feed.is_slow_for(still_slow);
         }
         let mut hand = Hand::over(&controller).await?;
         if let Some(ask) = first {

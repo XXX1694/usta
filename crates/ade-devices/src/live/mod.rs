@@ -12,6 +12,7 @@ mod shape;
 mod wheel;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
@@ -63,6 +64,7 @@ pub struct Grip {
 pub struct Source {
     pub name: String,
     pub not_the_best: Option<String>,
+    pub better_after_a_restart: bool,
     pub grip: Grip,
 }
 
@@ -71,6 +73,7 @@ impl Source {
         Self {
             name: name.into(),
             not_the_best: None,
+            better_after_a_restart: false,
             grip,
         }
     }
@@ -81,12 +84,27 @@ impl Source {
             ..Self::best(name, grip)
         }
     }
+
+    pub fn until_a_restart(self) -> Self {
+        Self {
+            better_after_a_restart: true,
+            ..self
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub state: State,
     pub source: Source,
+    pub slow_until: Option<Instant>,
+}
+
+impl Status {
+    pub fn time_slow(&self) -> Option<Duration> {
+        let left = self.slow_until?.saturating_duration_since(Instant::now());
+        (!left.is_zero()).then_some(left)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

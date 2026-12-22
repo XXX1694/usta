@@ -4,6 +4,7 @@ mod body;
 mod buffer;
 mod cursor;
 mod draw;
+mod ears;
 #[cfg(target_os = "macos")]
 mod filter;
 mod holder;
@@ -13,6 +14,7 @@ mod metal;
 mod painter;
 mod plain;
 mod screen;
+mod table;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests;

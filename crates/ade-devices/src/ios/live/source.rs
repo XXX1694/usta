@@ -100,7 +100,7 @@ pub(super) fn open(
 
 fn source_of(way: Way, grip: Grip, why: Option<&str>) -> Source {
     match why {
-        Some(why) => Source::instead(way.name(), why, grip),
+        Some(why) => Source::instead(way.name(), why, grip).until_a_restart(),
         None => Source::best(way.name(), grip),
     }
 }

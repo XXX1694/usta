@@ -1,124 +1,8 @@
-use ade_devices::live::Turn;
+use ade_devices::live::{Edge, Front, Shape, Turn};
 
-const PHONE_MARKS: &[Mark] = &[
-    Mark::left(0.398, 0.085),
-    Mark::left(0.55, 0.159),
-    Mark::left(0.746, 0.159),
-    Mark::right(0.652, 0.251),
-];
-const HOME_MARKS: &[Mark] = &[
-    Mark::left(0.304, 0.09),
-    Mark::left(0.501, 0.17),
-    Mark::left(0.717, 0.17),
-    Mark::right(0.501, 0.26),
-];
-const ANDROID_MARKS: &[Mark] = &[Mark::right(0.62, 0.15), Mark::right(0.84, 0.28)];
+use super::table::{HOLE, NATIVE, PAGE, PLAIN, TABLET};
 
-const ISLAND: Body = Body {
-    corner: 0.154,
-    outer: 0.199,
-    side: 0.045,
-    ends: 0.045,
-    eye: Eye::Island,
-    marks: PHONE_MARKS,
-};
-const EARLY_ISLAND: Body = Body {
-    corner: 0.14,
-    outer: 0.191,
-    side: 0.053,
-    ends: 0.053,
-    ..ISLAND
-};
-const NOTCH: Body = Body {
-    corner: 0.121,
-    outer: 0.174,
-    side: 0.056,
-    ends: 0.056,
-    eye: Eye::Notch,
-    marks: PHONE_MARKS,
-};
-const HOME_BUTTON: Body = Body {
-    corner: 0.0,
-    outer: 0.163,
-    side: 0.075,
-    ends: 0.296,
-    eye: Eye::HomeButton,
-    marks: HOME_MARKS,
-};
-const IPAD: Body = Body {
-    corner: 0.022,
-    outer: 0.094,
-    side: 0.056,
-    ends: 0.056,
-    eye: Eye::None,
-    marks: &[],
-};
-const IPAD_WITH_HOME: Body = Body {
-    corner: 0.0,
-    outer: 0.062,
-    side: 0.061,
-    ends: 0.108,
-    eye: Eye::HomeButton,
-    marks: &[],
-};
-const HOLE: Body = Body {
-    corner: 0.085,
-    outer: 0.133,
-    side: 0.047,
-    ends: 0.048,
-    eye: Eye::Hole,
-    marks: ANDROID_MARKS,
-};
-const TABLET: Body = Body {
-    corner: 0.02,
-    outer: 0.07,
-    side: 0.05,
-    ends: 0.05,
-    eye: Eye::None,
-    marks: &[],
-};
-const PLAIN: Body = Body {
-    corner: 0.03,
-    outer: 0.065,
-    side: 0.035,
-    ends: 0.035,
-    eye: Eye::None,
-    marks: &[],
-};
-const PAGE: Body = Body {
-    corner: 0.01,
-    outer: 0.01,
-    side: 0.0,
-    ends: 0.0,
-    eye: Eye::None,
-    marks: &[],
-};
-
-const NATIVE: &[((u32, u32), Body)] = &[
-    ((1206, 2622), ISLAND),
-    ((1320, 2868), ISLAND),
-    ((1260, 2736), ISLAND),
-    ((1179, 2556), EARLY_ISLAND),
-    ((1290, 2796), EARLY_ISLAND),
-    ((1170, 2532), NOTCH),
-    ((1284, 2778), NOTCH),
-    ((1080, 2340), NOTCH),
-    ((1125, 2436), NOTCH),
-    ((1242, 2688), NOTCH),
-    ((828, 1792), NOTCH),
-    ((750, 1334), HOME_BUTTON),
-    ((1242, 2208), HOME_BUTTON),
-    ((640, 1136), HOME_BUTTON),
-    ((1536, 2048), IPAD_WITH_HOME),
-    ((1620, 2160), IPAD_WITH_HOME),
-    ((1668, 2224), IPAD_WITH_HOME),
-    ((1640, 2360), IPAD),
-    ((1668, 2388), IPAD),
-    ((1668, 2420), IPAD),
-    ((1488, 2266), IPAD),
-    ((2048, 2732), IPAD),
-    ((2064, 2752), IPAD),
-];
+const A_HOME_BUTTON: f32 = 1.5;
 const TALL: f32 = 1.7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,26 +24,50 @@ pub(super) enum Eye {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Mark {
-    pub on_the_left: bool,
+    pub edge: Edge,
     pub from: f32,
     pub length: f32,
 }
 
 impl Mark {
-    const fn left(from: f32, length: f32) -> Self {
+    pub(super) const fn left(from: f32, length: f32) -> Self {
         Self {
-            on_the_left: true,
+            edge: Edge::Left,
             from,
             length,
         }
     }
 
-    const fn right(from: f32, length: f32) -> Self {
+    pub(super) const fn right(from: f32, length: f32) -> Self {
         Self {
-            on_the_left: false,
+            edge: Edge::Right,
             from,
             length,
         }
+    }
+}
+
+const MOST_MARKS: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Marks {
+    all: [Mark; MOST_MARKS],
+    count: usize,
+}
+
+impl Marks {
+    pub(super) const fn of(marks: &[Mark]) -> Self {
+        let mut all = [Mark::left(0.0, 0.0); MOST_MARKS];
+        let mut count = 0;
+        while count < marks.len() && count < MOST_MARKS {
+            all[count] = marks[count];
+            count += 1;
+        }
+        Self { all, count }
+    }
+
+    pub(super) fn iter(&self) -> impl Iterator<Item = &Mark> {
+        self.all.iter().take(self.count)
     }
 }
 
@@ -170,7 +78,7 @@ pub(super) struct Body {
     pub side: f32,
     pub ends: f32,
     pub eye: Eye,
-    pub marks: &'static [Mark],
+    pub marks: Marks,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -206,6 +114,12 @@ impl Family {
         }
     }
 
+    pub(super) fn body_of(self, shape: Option<&Shape>, shown: (u32, u32), masked: bool) -> Body {
+        let usual = self.body(shown);
+        let measured = shape.filter(|shape| shape.outer_corner > 0.0 || shape.bezel.left > 0.0);
+        measured.map_or(usual, |shape| usual.measured(self, shape, masked))
+    }
+
     pub(super) fn body(self, shown: (u32, u32)) -> Body {
         let native = (shown.0.min(shown.1), shown.0.max(shown.1));
         let tall = native.1 as f32 > native.0 as f32 * TALL;
@@ -223,6 +137,45 @@ impl Family {
 }
 
 impl Body {
+    fn measured(self, family: Family, shape: &Shape, masked: bool) -> Self {
+        let unit = shape.screen.0.min(shape.screen.1);
+        if unit <= 0.0 {
+            return self;
+        }
+        let bezel = shape.bezel;
+        let side = (bezel.left + bezel.right) / 2.0 / unit;
+        let ends = (bezel.top + bezel.bottom) / 2.0 / unit;
+        let eye = match shape.front {
+            Front::Island if masked => Eye::None,
+            Front::Island => Eye::Island,
+            Front::Notch => Eye::Notch,
+            Front::Plain if family == Family::Android => self.eye,
+            Front::Plain if ends > side * A_HOME_BUTTON => Eye::HomeButton,
+            Front::Plain => Eye::None,
+        };
+        let marks: Vec<Mark> = shape
+            .buttons
+            .iter()
+            .map(|button| Mark {
+                edge: button.edge,
+                from: button.from / unit,
+                length: button.length / unit,
+            })
+            .collect();
+        Self {
+            corner: shape.corner / unit,
+            outer: shape.outer_corner / unit,
+            side,
+            ends,
+            eye,
+            marks: if marks.is_empty() {
+                self.marks
+            } else {
+                Marks::of(&marks)
+            },
+        }
+    }
+
     pub(super) fn bezel(&self, held: Turn) -> (f32, f32) {
         if held.is_sideways() {
             (self.ends, self.side)
@@ -271,6 +224,9 @@ impl Body {
 
 #[cfg(test)]
 mod tests {
+    use ade_devices::live::{Bezel, SideButton};
+
+    use super::super::table::{ANDROID_MARKS, HOME_BUTTON};
     use super::*;
 
     const PHONE: (u32, u32) = (1206, 2622);
@@ -303,6 +259,67 @@ mod tests {
         };
         assert!(picture.left - body.left > picture.top - body.top);
         assert!(picture.width > picture.height);
+    }
+
+    fn measured_phone(front: Front) -> Shape {
+        let button = |edge, from, length| SideButton {
+            name: String::new(),
+            edge,
+            from,
+            length,
+        };
+        Shape {
+            screen: (402.0, 874.0),
+            corner: 62.0,
+            front,
+            bezel: Bezel {
+                left: 18.0,
+                right: 18.0,
+                top: 18.0,
+                bottom: 18.0,
+            },
+            outer_corner: 80.0,
+            buttons: vec![
+                button(Edge::Left, 160.0, 34.0),
+                button(Edge::Top, 200.0, 64.0),
+            ],
+        }
+    }
+
+    #[test]
+    fn a_measured_shape_wins_over_the_table_and_agrees_with_it() {
+        let shape = measured_phone(Front::Island);
+        let table = Family::Apple.body(PHONE);
+        let masked = Family::Apple.body_of(Some(&shape), (90, 400), true);
+        assert_eq!(masked.eye, Eye::None, "the picture has the island already");
+        let bare = Family::Apple.body_of(Some(&shape), PHONE, false);
+        assert_eq!(bare.eye, Eye::Island);
+        for (measured, known) in [
+            (bare.corner, table.corner),
+            (bare.outer, table.outer),
+            (bare.side, table.side),
+        ] {
+            assert!((measured - known).abs() < 0.001, "{measured} {known}");
+        }
+        assert_eq!(bare.marks.iter().count(), 2);
+        assert_eq!(
+            bare.marks.iter().last().map(|mark| mark.edge),
+            Some(Edge::Top)
+        );
+
+        let android = Shape {
+            buttons: Vec::new(),
+            ..measured_phone(Front::Plain)
+        };
+        let body = Family::Android.body_of(Some(&android), (1280, 2856), true);
+        assert_eq!((body.eye, body.marks), (Eye::Hole, ANDROID_MARKS));
+
+        let unknown = Shape {
+            bezel: Bezel::default(),
+            outer_corner: 0.0,
+            ..shape
+        };
+        assert_eq!(Family::Apple.body_of(Some(&unknown), PHONE, true), table);
     }
 
     #[test]

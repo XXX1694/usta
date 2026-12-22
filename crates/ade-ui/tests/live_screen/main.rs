@@ -189,13 +189,13 @@ fn a_scroll_over_the_picture_drags_with_the_devices_own_inertia(cx: &mut TestApp
     roll(TouchPhase::Moved, by);
     let acts = touches(&set.acts(4));
     assert_eq!(
-        acts,
-        [
-            (Phase::Down, 0.5, 0.5),
-            (Phase::Move, 0.5, 0.6),
-            (Phase::Move, 0.5, 0.7),
-            (Phase::Up, 0.5, 0.7)
-        ]
+        acts[..2],
+        [(Phase::Down, 0.5, 0.5), (Phase::Move, 0.5, 0.51)]
+    );
+    assert_eq!(
+        acts[acts.len() - 2..],
+        [(Phase::Move, 0.5, 0.71), (Phase::Up, 0.5, 0.71)],
+        "past the slop, then the whole way of the wheel"
     );
 }
 
@@ -235,6 +235,32 @@ fn the_state_is_said_plainly_and_restart_reaches_the_source(cx: &mut TestAppCont
 
     set.live.close();
     assert!(!set.sees(ids::live_restart(KEY)));
+}
+
+#[gpui_kit::test]
+fn a_better_source_can_be_asked_for_again_while_another_stands_in(cx: &mut TestAppContext) {
+    let source = Source::instead("AXe", "The stream stopped.", grip());
+    let mut set = set(cx, source.clone(), Way::Best);
+    set.show(picture(PHONE));
+    let again = ids::live_button(KEY, "again");
+    assert!(!set.sees(again.clone()), "a restart would change nothing");
+    set.feed.work_through(source.until_a_restart());
+    assert!(set.sees(again.clone()));
+    set.cx.update(|window, cx| window.click(again, cx));
+    assert_eq!(set.feed.wish().restarts, 1);
+}
+
+#[gpui_kit::test]
+fn a_slow_start_is_said_and_takes_touches(cx: &mut TestAppContext) {
+    let mut set = phone(cx);
+    set.feed.is_slow_for(Duration::from_secs(20));
+    let told = set.live.status().borrow().time_slow();
+    assert!(told.is_some_and(|left| left > Duration::from_secs(19)));
+    let middle = set.at(0.5, 0.5);
+    set.cx.simulate_click(middle, Modifiers::none());
+    assert_eq!(set.acts(2).len(), 2);
+    set.feed.is_slow_for(Duration::ZERO);
+    assert_eq!(set.live.status().borrow().time_slow(), None);
 }
 
 #[gpui_kit::test]
