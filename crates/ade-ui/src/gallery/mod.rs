@@ -20,7 +20,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 24] = [
+const SECTIONS: [(&str, &str, Sample); 25] = [
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -60,6 +60,11 @@ const SECTIONS: [(&str, &str, Sample); 24] = [
         "Segmented",
         "A sunk track with a raised choice, as tall as the buttons beside it. A count sits after its label; amber counts what waits for you.",
         look::segments,
+    ),
+    (
+        "Column heads",
+        "The first 52 px of every column. The empty part moves the window and a double click zooms it, so there is no title strip.",
+        look::heads,
     ),
     (
         "Effort",

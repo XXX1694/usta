@@ -11,15 +11,16 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use ade_core::{SessionId, Surface};
-use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab};
+use crate::column_head::{self, Rule};
 use crate::ids;
-use crate::tokens::{size, space};
+use crate::segmented::{Segment, segmented};
+use crate::tokens::space;
 use crate::widgets::quiet;
 
 pub struct Panel {
@@ -109,7 +110,7 @@ fn content_mark(content: impl Hash) -> u64 {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
@@ -135,34 +136,39 @@ impl Render for Panel {
             PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
         };
+        let head = segmented(
+            ids::PANEL_TABS,
+            PanelTab::ALL.iter().map(|tab| {
+                let count = if *tab == PanelTab::Changes {
+                    changed
+                } else {
+                    0
+                };
+                Segment::new(tab.label()).counted(count, theme.muted_foreground)
+            }),
+            selected,
+            move |index: &usize, _, cx| {
+                if let Some(tab) = PanelTab::ALL.get(*index).copied() {
+                    tabs.update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
+                }
+            },
+            cx,
+        );
+        let row = if self.cockpit.read(cx).terminal_maximized() {
+            column_head::row(&self.cockpit, space::S3, true, window, cx).gap(space::S3)
+        } else {
+            h_flex().px(space::S3)
+        };
         v_flex()
             .size_full()
             .bg(theme.background)
-            .child(
-                h_flex()
-                    .flex_none()
-                    .h(size::BAR)
-                    .px(space::S3)
-                    .border_b_1()
-                    .border_color(theme.border)
-                    .child(
-                        TabBar::new(ids::PANEL_TABS)
-                            .segmented()
-                            .selected_index(selected)
-                            .on_click(move |index: &usize, _, cx| {
-                                if let Some(tab) = PanelTab::ALL.get(*index).copied() {
-                                    tabs.update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
-                                }
-                            })
-                            .children(PanelTab::ALL.iter().map(|tab| {
-                                if *tab == PanelTab::Changes && changed > 0 {
-                                    Tab::new().label(format!("{} {changed}", tab.label()))
-                                } else {
-                                    Tab::new().label(tab.label())
-                                }
-                            })),
-                    ),
-            )
+            .child(column_head::column_head(
+                ids::PANEL_HEAD,
+                theme.background,
+                Rule::Ruled,
+                row.child(head),
+                cx,
+            ))
             .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
             .into_any_element()
     }

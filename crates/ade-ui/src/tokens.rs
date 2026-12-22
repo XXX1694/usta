@@ -30,7 +30,6 @@ pub mod size {
     pub const ROW_LG: Pixels = px(36.);
     pub const ROW_XL: Pixels = px(40.);
     pub const SUBBAR: Pixels = px(44.);
-    pub const BAR: Pixels = px(48.);
     pub const HEAD: Pixels = px(52.);
     pub const ROW_TWO: Pixels = px(48.);
     pub const ROW_INBOX: Pixels = px(64.);

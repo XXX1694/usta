@@ -1,0 +1,30 @@
+use ade_core::{ProjectId, SessionId};
+use gpui_kit::ElementId;
+
+use super::scoped;
+
+pub const SIDEBAR_HEAD: &str = "sidebar-head";
+pub const SESSION_HEAD: &str = "session-head";
+pub const PANEL_HEAD: &str = "panel-head";
+pub const PAGE_HEAD: &str = "page-head";
+pub const SIDEBAR_FOOT: &str = "sidebar-foot";
+pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
+pub const SIDEBAR_NOTHING: &str = "sidebar-nothing";
+pub const PLAN_USAGE: &str = "plan-usage";
+pub const HOME_WELCOME: &str = "home-welcome";
+
+pub fn flag(place: &'static str, id: SessionId) -> ElementId {
+    ElementId::from((scoped("flag", id.to_string()), place))
+}
+
+pub fn sidebar_project(id: ProjectId) -> ElementId {
+    scoped("sidebar-project", id.to_string())
+}
+
+pub fn home_answer(id: SessionId) -> ElementId {
+    scoped("home-answer", id.to_string())
+}
+
+pub fn home_begin(id: ProjectId) -> ElementId {
+    scoped("home-begin", id.to_string())
+}

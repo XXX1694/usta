@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, div};
 
 use super::components::{gallery_id, labelled};
+use crate::column_head::{Rule, column_head};
 use crate::fill;
 use crate::page;
 use crate::segmented::{Segment, segmented};
@@ -13,6 +14,7 @@ use crate::tokens::{Type, size, space, width};
 use crate::widgets::{diff_stat, dot, list_mark, mono};
 
 const FILTER: &str = "gallery-filter";
+const HEAD: &str = "gallery-head";
 
 pub fn segments(cx: &App) -> AnyElement {
     h_flex()
@@ -26,6 +28,27 @@ pub fn segments(cx: &App) -> AnyElement {
             |_, _, _| {},
             cx,
         ))
+        .into_any_element()
+}
+
+pub fn heads(cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let row = h_flex()
+        .px(space::S6)
+        .gap(space::S3)
+        .child(div().font_medium().child("Biometric unlock"))
+        .child(div().flex_1())
+        .child(
+            Button::new(gallery_id("head", "waiting"))
+                .warning()
+                .label("1 needs you"),
+        );
+    div()
+        .w(width::SAMPLE)
+        .border_1()
+        .border_color(theme.border)
+        .child(column_head(HEAD, theme.background, Rule::Ruled, row, cx))
+        .child(div().h(size::ROW_XL))
         .into_any_element()
 }
 

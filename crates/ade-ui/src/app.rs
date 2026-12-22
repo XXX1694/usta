@@ -7,7 +7,6 @@ use ade_bridge::Bridge;
 use ade_core::{BusSubscription, DemoFeed, EventBus};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
-use gpui_kit::component::TitleBar;
 use gpui_kit::{
     App, AppContext as _, Bounds, Entity, Menu, MenuItem, TaskExt as _, Window, WindowBounds,
     WindowOptions, size,
@@ -15,6 +14,7 @@ use gpui_kit::{
 use tokio::task::JoinHandle;
 
 use crate::cockpit::Cockpit;
+use crate::column_head;
 use crate::launch::Launch;
 use crate::shell::Shell;
 use crate::storage::Stored;
@@ -225,7 +225,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window_min_size: Some(size(layout::WINDOW_MIN_WIDTH, layout::WINDOW_MIN_HEIGHT)),
         focus: !launch.smoke,
         show: true,
-        ..TitleBar::window_options()
+        ..column_head::window_options()
     };
     let folders = launch.projects.clone();
     let home = launch.bridge_home();

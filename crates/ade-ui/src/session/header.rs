@@ -4,22 +4,35 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, SharedString, TestSupportExt, div};
+use gpui_kit::{App, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
+use crate::column_head::{self, Rule};
 use crate::ids;
-use crate::tokens::{Type, size, space, width};
+use crate::theme::layout;
+use crate::tokens::{Type, space, width};
 use crate::widgets::{agent_mark, diff_stat, gate_chip, gate_label, status_chip};
 
 impl SessionView {
-    pub(super) fn header(&self, session: &TaskSession, project: Option<&Project>, cx: &App) -> Div {
+    pub(super) fn header(
+        &self,
+        session: &TaskSession,
+        project: Option<&Project>,
+        window: &Window,
+        cx: &App,
+    ) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let id = session.id;
         let pinned = view.is_pinned(id);
         let collapsed = !view.panel_shown();
-        let room = composer::room(self.composer_width.get());
+        let corner = if view.sidebar_shown() {
+            Pixels::ZERO
+        } else {
+            layout::CORNER_ROOM
+        };
+        let room = composer::room(self.composer_width.get() - corner);
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
         let place = [
@@ -31,14 +44,8 @@ impl SessionView {
         .flatten()
         .collect::<Vec<_>>()
         .join(" · ");
-        h_flex()
-            .flex_none()
-            .h(size::BAR)
-            .pl(space::S6)
-            .pr(space::S3)
+        let row = column_head::row(&self.cockpit, space::S6, room == Room::Roomy, window, cx)
             .gap(space::S3)
-            .border_b_1()
-            .border_color(theme.border)
             .child(agent_mark(
                 session.agent,
                 session.agent_status,
@@ -49,7 +56,7 @@ impl SessionView {
             .child(
                 div()
                     .min_w(if room == Room::Tight {
-                        width::LABEL
+                        Pixels::ZERO
                     } else {
                         width::NAME
                     })
@@ -127,6 +134,7 @@ impl SessionView {
                                 panel.update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
                             }),
                     ),
-            )
+            );
+        column_head::column_head(ids::SESSION_HEAD, theme.background, Rule::Ruled, row, cx)
     }
 }

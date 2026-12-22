@@ -1,19 +1,13 @@
 use ade_core::{BusSubscription, EventBus, SessionId};
-use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
-use gpui_kit::component::{
-    ActiveTheme, ResizableState, TitleBar, h_flex, h_resizable, resizable_panel, v_flex,
-};
+use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, Context, Entity, Pixels, SharedString, Subscription, TestSupportExt, Window, div,
-};
+use gpui_kit::{Context, Entity, Pixels, Subscription, Window, div};
 
 use crate::cockpit::{CenterView, Change, Cockpit};
+use crate::column_head::{self, Rule};
 use crate::field;
-use crate::format::counted;
 use crate::home;
 use crate::ids;
 use crate::notify::{Note, Notifier};
@@ -25,8 +19,7 @@ use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
-use crate::tokens::{Type, space};
-use crate::widgets::dot;
+use crate::tokens::space;
 
 pub struct Shell {
     cockpit: Entity<Cockpit>,
@@ -184,66 +177,6 @@ impl Shell {
     pub fn project(&self) -> &Entity<ProjectView> {
         &self.project
     }
-
-    fn title_bar(&self, cx: &App) -> TitleBar {
-        let theme = cx.theme();
-        let waiting = self.cockpit.read(cx).state().needs_you_count();
-        let missed = self.cockpit.read(cx).skipped_events();
-        let text = if waiting == 1 {
-            "1 needs you".to_owned()
-        } else {
-            format!("{waiting} need you")
-        };
-        let shown = self.cockpit.read(cx).sidebar_shown();
-        let cockpit = self.cockpit.clone();
-        TitleBar::new().child(
-            h_flex()
-                .w_full()
-                .pr(space::S3)
-                .gap(space::S4)
-                .child(
-                    Button::new(ids::SIDEBAR_TOGGLE)
-                        .ghost()
-                        .icon(if shown {
-                            IconName::PanelLeftClose
-                        } else {
-                            IconName::PanelLeftOpen
-                        })
-                        .tooltip(if shown {
-                            "Hide sidebar"
-                        } else {
-                            "Show sidebar"
-                        })
-                        .on_click(move |_, _, cx| {
-                            cockpit.update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
-                        }),
-                )
-                .child(div().flex_1())
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .when(missed > 0, |bar| {
-                    bar.child(
-                        div()
-                            .id(ids::TITLE_MISSED)
-                            .child(SharedString::from(format!(
-                                "{} missed",
-                                counted(usize::try_from(missed).unwrap_or(usize::MAX), "update")
-                            )))
-                            .test_support(),
-                    )
-                })
-                .when(waiting > 0, |bar| {
-                    bar.child(
-                        h_flex()
-                            .id(ids::TITLE_WAITING)
-                            .gap(space::S1)
-                            .child(dot(theme.warning))
-                            .child(SharedString::from(text))
-                            .test_support(),
-                    )
-                }),
-        )
-    }
 }
 
 impl Render for Shell {
@@ -281,44 +214,51 @@ impl Render for Shell {
             let column = column.to_pixels(window.rem_size());
             field::field(column, live, window, cx)
         });
-        let center = div()
-            .relative()
-            .size_full()
-            .children(backdrop)
-            .child(div().size_full().child(center));
         let theme = cx.theme();
-        v_flex()
+        let head = (!in_session).then(|| {
+            column_head::column_head(
+                ids::PAGE_HEAD,
+                theme.background,
+                Rule::Open,
+                column_head::row(&self.cockpit, space::S3, true, window, cx),
+                cx,
+            )
+        });
+        let center = v_flex().size_full().children(head).child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .children(backdrop)
+                .child(div().size_full().child(center))
+                .when(!in_session, |page| page.child(column_head::fade(cx))),
+        );
+        div()
+            .relative()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(self.title_bar(cx))
             .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
+                h_resizable(ids::SHELL_COLUMNS)
+                    .with_state(&self.columns)
                     .child(
-                        h_resizable(ids::SHELL_COLUMNS)
-                            .with_state(&self.columns)
-                            .child(
-                                resizable_panel()
-                                    .size(layout::SIDEBAR_WIDTH)
-                                    .size_range(layout::SIDEBAR_RANGE)
-                                    .fixed()
-                                    .visible(fit.sidebar)
-                                    .child(self.sidebar.clone()),
-                            )
-                            .child(resizable_panel().child(center))
-                            .child(
-                                resizable_panel()
-                                    .size(layout::PANEL_WIDTH)
-                                    .size_range(layout::PANEL_RANGE)
-                                    .fixed()
-                                    .visible(fit.panel)
-                                    .child(self.panel.clone()),
-                            ),
+                        resizable_panel()
+                            .size(layout::SIDEBAR_WIDTH)
+                            .size_range(layout::SIDEBAR_RANGE)
+                            .fixed()
+                            .visible(fit.sidebar)
+                            .child(self.sidebar.clone()),
                     )
-                    .children(toasts::layer(in_session, cx)),
+                    .child(resizable_panel().child(center))
+                    .child(
+                        resizable_panel()
+                            .size(layout::PANEL_WIDTH)
+                            .size_range(layout::PANEL_RANGE)
+                            .fixed()
+                            .visible(fit.panel)
+                            .child(self.panel.clone()),
+                    ),
             )
+            .children(toasts::layer(in_session, cx))
     }
 }

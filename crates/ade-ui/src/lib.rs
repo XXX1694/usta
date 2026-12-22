@@ -4,6 +4,7 @@ mod brands;
 mod bridge;
 pub mod cockpit;
 mod code;
+mod column_head;
 pub mod command_palette;
 #[cfg(test)]
 mod contrast;

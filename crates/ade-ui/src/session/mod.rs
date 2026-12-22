@@ -338,7 +338,7 @@ impl Render for SessionView {
             .on_drop(cx.listener(|view, dropped: &ExternalPaths, window, cx| {
                 view.drop_files(dropped, window, cx);
             }))
-            .child(self.header(&session, project.as_deref(), cx))
+            .child(self.header(&session, project.as_deref(), window, cx))
             .children(tasks::checklist(&session, self.tasks_open(), window, cx).map(items::column))
             .children(goal_card::card(self, &session, block.is_none(), cx).map(items::column))
             .child(if self.list.item_count() == 0 {

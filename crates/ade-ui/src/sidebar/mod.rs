@@ -20,6 +20,7 @@ use gpui_kit::{
 
 use crate::brands::stack_mark;
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
+use crate::column_head::{self, Rule};
 use crate::embers::embers;
 use crate::format::age;
 use crate::motion::{Reveal, Toggles};
@@ -314,11 +315,17 @@ impl Render for Sidebar {
             .size_full()
             .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
+            .child(column_head::column_head(
+                ids::SIDEBAR_HEAD,
+                theme.sidebar,
+                Rule::Open,
+                column_head::sidebar_row(&self.cockpit, window, cx),
+                cx,
+            ))
             .child(
                 v_flex()
                     .flex_none()
                     .px(space::S2)
-                    .pt(space::S2)
                     .gap(space::S1)
                     .child(
                         home_row

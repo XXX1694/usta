@@ -4,8 +4,10 @@ use gpui_kit::{ElementId, SharedString};
 use crate::cockpit::{GroupKey, HomeKey};
 
 mod changes;
+mod look;
 
 pub use changes::*;
+pub use look::*;
 
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
