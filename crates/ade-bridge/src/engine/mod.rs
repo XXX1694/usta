@@ -89,7 +89,16 @@ impl Live {
         TraceEvent::new(self.session.id, Stage::Direct, AGENT, kind, summary)
     }
 
+    fn wake(&mut self) {
+        if self.session.agent_status.is_ended() {
+            self.session.agent_status = AgentStatus::Idle;
+        }
+    }
+
     fn working(&mut self, activity: impl Into<String>) {
+        if self.session.agent_status.is_ended() {
+            return;
+        }
         self.session.activity = Some(activity.into());
         if self.asks.iter().any(Ask::is_waiting) {
             return;
@@ -99,6 +108,9 @@ impl Live {
     }
 
     fn needs_you(&mut self, attention: impl Into<String>) {
+        if self.session.agent_status.is_ended() {
+            return;
+        }
         self.session.agent_status = AgentStatus::NeedsYou;
         self.session.attention = Some(attention.into());
     }
@@ -158,6 +170,9 @@ impl Live {
     fn learn(&mut self, heard: &TaskSession, bus: &EventBus) {
         if heard.updated_at <= self.session.updated_at {
             return;
+        }
+        if heard.agent_status.is_ended() {
+            self.drop_checks(bus);
         }
         let mut merged = heard.clone();
         let ours = &self.session;

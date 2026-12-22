@@ -149,6 +149,7 @@ impl Live {
             self.session.title = first_line(&prompt, TITLE);
             self.session.prompt = prompt;
         }
+        self.wake();
         self.working("Thinking");
     }
 
