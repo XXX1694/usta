@@ -141,3 +141,13 @@ fn leaving_waits_until_the_runs_have_given_the_devices_back(cx: &mut TestAppCont
         "it did not wait"
     );
 }
+
+#[gpui_kit::test]
+fn what_is_given_back_at_the_end_waits_for_no_free_place_in_the_queue(_: &mut TestAppContext) {
+    let (tell, told) = std::sync::mpsc::channel();
+    let retired = quit::at_once(move || tell.send(()).unwrap());
+    let given_back = told.recv_timeout(Duration::from_secs(10));
+    assert!(given_back.is_ok(), "it only waits in the queue");
+    let runtime = Builder::new_current_thread().build().unwrap();
+    runtime.block_on(retired);
+}

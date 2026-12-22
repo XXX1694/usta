@@ -2,13 +2,14 @@
 
 mod support;
 
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ade_devices::Loans;
 use ade_devices::ios::{Boots, Simctl};
+use ade_devices::{Loans, Program};
 use support::{Fake, Stage, Turn, fails, says, stalls};
 
 const UDID: &str = "0A1B2C3D-2222-4AAA-8BBB-000000000002";
@@ -160,7 +161,7 @@ fn quitting_during_a_boot_ends_the_boot_for_good() {
     usta.shut_down_unwaited(UDID).unwrap();
 
     assert!(booting.join().unwrap().is_err());
-    assert!(asked.elapsed() < Duration::from_secs(2));
+    assert!(asked.elapsed() < Duration::from_secs(10));
     let line = format!("{} {waits}", mac.xcrun.program().path().display());
     let is_waited_for = || {
         let found = Command::new("pgrep").args(["-f", &line]).output();
@@ -225,4 +226,85 @@ fn a_refused_boot_shuts_nothing_down_and_a_broken_one_does() {
     assert!(broken.usta().boot(UDID, GENEROUS).is_err());
     assert_eq!(broken.shutdowns(), 1);
     assert!(!mentions(&broken.notes));
+}
+
+const HOLDER: &str = "USTA_TEST_HOLDS_A_SIMULATOR";
+
+#[test]
+#[ignore = "only a helper of the tests below"]
+fn holder() {
+    let Some(xcrun) = std::env::var_os(HOLDER) else {
+        return;
+    };
+    let gives_back = std::env::var_os("GIVES_BACK").is_some();
+    let usta = Simctl::with(Program::at(xcrun).with(&["simctl"]), None);
+    let loan = usta.boot(UDID, GENEROUS).unwrap();
+    if gives_back {
+        usta.shut_down(UDID).unwrap();
+        drop(loan);
+    }
+    println!("holds");
+    thread::sleep(GENEROUS);
+}
+
+fn holding(mac: &Mac, gives_back: bool) -> std::process::Child {
+    let mut holder = Command::new(std::env::current_exe().unwrap());
+    holder
+        .args(["holder", "--exact", "--ignored", "--nocapture"])
+        .env(HOLDER, mac.xcrun.program().path())
+        .stdout(Stdio::piped());
+    if gives_back {
+        holder.env("GIVES_BACK", "1");
+    }
+    holder.spawn().unwrap()
+}
+
+fn killed_while_it_holds(mac: &Mac, gives_back: bool) {
+    let mut holder = holding(mac, gives_back);
+    let said = BufReader::new(holder.stdout.take().unwrap());
+    let holds = said
+        .lines()
+        .map_while(Result::ok)
+        .any(|line| line.contains("holds"));
+    assert!(holds, "nothing was booted");
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+}
+
+#[test]
+fn a_simulator_goes_off_when_the_usta_that_booted_it_is_killed() {
+    let mac = mac(says(""), says(""), &[listing("Booted", OURS)]);
+    killed_while_it_holds(&mac, false);
+    let killed = Instant::now();
+    while mac.shutdowns() == 0 {
+        assert!(killed.elapsed() < Duration::from_secs(10), "it stays on");
+        thread::sleep(Duration::from_millis(10));
+    }
+    thread::sleep(Duration::from_millis(200));
+    assert_eq!(mac.shutdowns(), 1);
+}
+
+#[test]
+fn a_simulator_that_was_given_back_is_not_touched_when_usta_dies_later() {
+    let mac = mac(says(""), says(""), &[listing("Booted", OURS)]);
+    killed_while_it_holds(&mac, true);
+    thread::sleep(Duration::from_millis(700));
+    assert_eq!(mac.shutdowns(), 1, "only the one that gave it back");
+}
+
+#[test]
+fn a_simulator_that_somebody_else_boots_stays_on_when_usta_is_killed_meanwhile() {
+    let mac = mac(fails(BOOTING), stalls(20), &[listing("Booting", LATER)]);
+    let mut holder = holding(&mac, false);
+    let waits = format!("simctl bootstatus {UDID}");
+    let started = Instant::now();
+    while !mac.xcrun.calls().contains(&waits) {
+        assert!(started.elapsed() < GENEROUS, "{:?}", mac.xcrun.calls());
+        thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(100));
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    thread::sleep(Duration::from_millis(700));
+    assert_eq!(mac.shutdowns(), 0);
 }

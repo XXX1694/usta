@@ -28,6 +28,13 @@ impl Link {
         })
     }
 
+    pub(super) fn reading_slowly(self) -> Self {
+        Self {
+            reads_fast: false,
+            ..self
+        }
+    }
+
     pub(super) fn serial(&self) -> &str {
         &self.serial
     }

@@ -25,7 +25,9 @@ fn the_newest_picture_is_read_where_the_emulator_wrote_it() {
     );
 
     emulator.show(sideways(7));
-    until("the turned picture", || shade(&live) == Some(7));
+    until("the turned picture", || {
+        newest(&live).is_some_and(|picture| picture.size == (256, 128))
+    });
     let picture = newest(&live).unwrap();
     let Pixels::Rgba { memory, stride } = &picture.pixels else {
         panic!("not a mapped picture");

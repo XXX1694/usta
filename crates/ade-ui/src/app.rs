@@ -240,7 +240,7 @@ fn connect(
         ade_project::gates::stop_all();
         let (stored, bridge, toolbox) = leaving.take();
         let saved = stored.map(|stored| cx.background_spawn(storage::put_away(stored)));
-        let retired = cx.background_spawn(async move {
+        let retired = quit::at_once(move || {
             if let Some(toolbox) = toolbox {
                 toolbox.close_all();
             }

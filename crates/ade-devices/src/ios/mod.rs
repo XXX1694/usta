@@ -20,6 +20,7 @@ mod settings;
 mod shape;
 mod tidy;
 mod ui;
+mod watchdog;
 mod web_page;
 
 use std::env;
@@ -44,6 +45,7 @@ use devices::boot_of;
 #[cfg(target_os = "macos")]
 use devices::power_of;
 use in_use::is_in_use;
+use watchdog::Watchdog;
 
 const PICTURE: Duration = Duration::from_secs(8);
 const QUICK: Duration = Duration::from_secs(15);
@@ -146,14 +148,15 @@ impl Simctl {
 
     pub fn boot(&self, udid: &str, patience: Duration) -> Result<Option<Loan>, DeviceError> {
         let is_theirs = Arc::new(AtomicBool::new(false));
+        let watchdog = Arc::new(Watchdog::over(&self.simctl, udid));
         let loan = self.loans.lend({
             let (simctl, udid) = (self.clone(), udid.to_owned());
-            let is_theirs = Arc::clone(&is_theirs);
+            let (is_theirs, watchdog) = (Arc::clone(&is_theirs), Arc::clone(&watchdog));
             move || {
                 if is_theirs.load(Ordering::SeqCst) {
                     simctl.under_way.cut();
-                } else {
-                    let _ = simctl.shut_down_unwaited(&udid);
+                } else if simctl.shut_down_unwaited(&udid).is_ok() {
+                    watchdog.leaves();
                 }
             }
         });
@@ -162,6 +165,9 @@ impl Simctl {
         let booted = self.wait_for(&["boot", udid], patience);
         let is_ours = !matches!(booted, Err(DeviceError::Failed { .. }));
         is_theirs.store(!is_ours, Ordering::SeqCst);
+        if !is_ours {
+            watchdog.leaves();
+        }
         let ready = settled(booted, &["booted", "booting"]).and_then(|()| {
             if is_ours {
                 self.note(udid);

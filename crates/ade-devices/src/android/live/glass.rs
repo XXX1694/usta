@@ -12,7 +12,7 @@ use crate::live::{Memory, Pace, Picture};
 const ROOM: usize = 4096 * 4096 * BYTES;
 const BYTES: usize = 4;
 const NAME: &str = "usta-screen-";
-const FIRST_PICTURE: Duration = Duration::from_secs(5);
+const FIRST_PICTURE: Duration = Duration::from_secs(12);
 const SMALL: u32 = 960;
 const ROWS_OF: u32 = 4;
 const AS_TALL_AS_IT_IS: u32 = 4;

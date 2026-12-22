@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 public final class Reader {
   private static final String READ = "read";
   private static final String REST = "rest";
+  private static final String SWIPE = "swipe";
   private static final long STAYS = 2_000;
   private static final long STAYS_WITH_THE_WEB = 20_000;
 
@@ -25,6 +26,7 @@ public final class Reader {
   private final Handler clock = new Handler(automation.looper());
   private final Runnable leaving = this::letGo;
   private long stays = STAYS;
+  private Finger finger;
 
   public static void main(String[] words) throws Exception {
     PrintStream said =
@@ -53,12 +55,15 @@ public final class Reader {
   }
 
   private String answer(String asked) {
-    switch (asked) {
+    String[] words = asked.split(" ");
+    switch (words[0]) {
       case READ:
         return page();
       case REST:
         letGo();
         return "resting";
+      case SWIPE:
+        return swiped(words);
       default:
         return "lost the question " + asked;
     }
@@ -92,6 +97,22 @@ public final class Reader {
       return told(trouble);
     } finally {
       clock.postDelayed(leaving, stays);
+    }
+  }
+
+  private String swiped(String[] words) {
+    try {
+      if (finger == null) {
+        finger = new Finger();
+      }
+      return finger.swipe(
+          Float.parseFloat(words[1]),
+          Float.parseFloat(words[2]),
+          Float.parseFloat(words[3]),
+          Float.parseFloat(words[4]),
+          Long.parseLong(words[5]));
+    } catch (Exception trouble) {
+      return told(trouble);
     }
   }
 

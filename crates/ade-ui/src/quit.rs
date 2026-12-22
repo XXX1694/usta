@@ -1,10 +1,12 @@
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::thread;
 use std::time::Duration;
 
 use ade_core::AgentStatus;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
+use tokio::sync::oneshot;
 
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask};
@@ -14,6 +16,7 @@ const TITLE: &str = "Quit Usta?";
 const QUIT: &str = "Quit Usta";
 const LONGEST_SAVE: Duration = Duration::from_secs(3);
 const LONGEST_PUT_BACK: Duration = Duration::from_secs(16);
+const LEAVING: &str = "usta-leaving";
 const TRY_AGAIN: Duration = Duration::from_millis(100);
 
 fn played(runs: &[&str]) -> Option<String> {
@@ -77,6 +80,22 @@ impl Global for Saving {}
 
 pub fn save_first(stored: Arc<Stored>, cx: &mut App) {
     cx.set_global(Saving(stored));
+}
+
+pub fn at_once(work: impl FnOnce() + Send + 'static) -> impl Future<Output = ()> + 'static {
+    let (done, over) = oneshot::channel();
+    let started = thread::Builder::new()
+        .name(LEAVING.to_owned())
+        .spawn(move || {
+            work();
+            let _ = done.send(());
+        });
+    if let Err(error) = started {
+        tracing::error!(%error, "the devices were not given back");
+    }
+    async move {
+        let _ = over.await;
+    }
 }
 
 type EndRuns = Arc<dyn Fn() -> bool + Send + Sync>;
