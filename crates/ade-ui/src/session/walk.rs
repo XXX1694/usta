@@ -10,7 +10,6 @@ use super::SessionView;
 use super::items::body_of;
 use super::prompt;
 use crate::detail::has_detail;
-use crate::focus::overshoot;
 use crate::ids;
 use crate::tokens::{size, space};
 
@@ -114,22 +113,9 @@ impl SessionView {
     }
 
     pub(super) fn sighted(&self, key: EventId) -> Option<impl IntoElement + use<>> {
-        let list = self.list.clone();
-        self.walk.is_here(key).then(|| {
-            self.walk.sight(move |row, window, cx| {
-                let list = list.clone();
-                window.defer(cx, move |window, _| {
-                    let mut view = list.viewport_bounds();
-                    view.origin.y += space::S4;
-                    view.size.height -= space::S4 * 2.;
-                    let by = overshoot(row, view);
-                    if by != Pixels::ZERO {
-                        list.scroll_by(by);
-                        window.refresh();
-                    }
-                });
-            })
-        })
+        self.walk
+            .is_here(key)
+            .then(|| self.walk.sight_in_list(&self.list, space::S4, space::S4))
     }
 
     pub(super) fn feed_keys(&self, cx: &Context<Self>) -> AnyElement {

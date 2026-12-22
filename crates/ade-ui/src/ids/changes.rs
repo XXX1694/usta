@@ -2,6 +2,7 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const DIFF_KEYS: &str = "diff-keys";
 pub const CHANGES_PINNED: &str = "changes-pinned";
 pub const CHANGES_VIEW: &str = "changes-view";
 pub const CHANGES_REVIEW: &str = "changes-review";

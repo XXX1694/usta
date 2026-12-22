@@ -4,7 +4,8 @@ use std::rc::Rc;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, FocusHandle, InteractiveElement, Pixels, ScrollHandle, Window, canvas, point, px,
+    App, Bounds, FocusHandle, InteractiveElement, ListState, Pixels, ScrollHandle, Window, canvas,
+    point, px,
 };
 
 use crate::tokens::inner_ring;
@@ -140,6 +141,28 @@ impl<K: Copy + PartialEq> Walk<K> {
                 scroll.set_offset(point(at.x, at.y - by));
                 window.defer(cx, |window, _| window.refresh());
             }
+        })
+    }
+
+    pub fn sight_in_list(
+        &self,
+        list: &ListState,
+        above: Pixels,
+        below: Pixels,
+    ) -> impl IntoElement + use<K> {
+        let list = list.clone();
+        self.sight(move |row, window, cx| {
+            let list = list.clone();
+            window.defer(cx, move |window, _| {
+                let mut view = list.viewport_bounds();
+                view.origin.y += above;
+                view.size.height -= above + below;
+                let by = overshoot(row, view);
+                if by != px(0.) {
+                    list.scroll_by(by);
+                    window.refresh();
+                }
+            });
         })
     }
 }

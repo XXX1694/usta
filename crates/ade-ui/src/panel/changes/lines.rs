@@ -7,12 +7,13 @@ use gpui_kit::{
 };
 
 use super::comment::{comment_box, targeted};
+use super::walk::Stop;
 use crate::code::{Side, diff_cell, source_text};
 use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;
-use crate::tokens::size;
+use crate::tokens::{inner_ring, size};
 
 fn side_of(kind: LineKind) -> Side {
     match kind {
@@ -70,6 +71,7 @@ pub(super) struct Shown<'a> {
     pub(super) session: SessionId,
     pub(super) file: &'a FileDiff,
     pub(super) hunk: &'a Hunk,
+    pub(super) place: usize,
     pub(super) lang: Option<Lang>,
     pub(super) gutter: Pixels,
 }
@@ -104,7 +106,17 @@ impl Shown<'_> {
         lines: &[Option<&DiffLine>],
         cx: &Context<Panel>,
     ) -> AnyElement {
-        let row = row.id(ids::diff_line(&self.file.path, self.hunk.old_start, at));
+        let stop = Stop::Line {
+            file: self.place,
+            hunk: self.hunk.old_start,
+            at,
+        };
+        let ring = inner_ring(cx.theme().ring);
+        let row = row
+            .id(ids::diff_line(&self.file.path, self.hunk.old_start, at))
+            .relative()
+            .when(self.panel.is_lit(stop), |row| row.shadow(ring))
+            .children(self.panel.sighted(stop));
         commented(row, self.panel, self.session, &self.file.path, lines, cx)
     }
 

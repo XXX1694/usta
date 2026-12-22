@@ -7,6 +7,7 @@ mod head;
 mod lines;
 mod shelf;
 mod timeline;
+mod walk;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,9 +21,11 @@ use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
 
 use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
+use self::walk::Stop;
 use super::Panel;
 use crate::cockpit::GitAction;
 use crate::dialogs::{Question, Weight, ask};
+use crate::focus::Walk;
 use crate::ids;
 
 const DISCARD_NOTE: &str =
@@ -47,6 +50,8 @@ pub(super) struct ReviewState {
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     pub(super) shelf: Shelf,
+    walk: Walk<Stop>,
+    lit: Option<Stop>,
     written_for: Option<SessionId>,
     drafts: HashMap<SessionId, Draft>,
     committing: HashMap<SessionId, String>,
@@ -78,6 +83,8 @@ impl ReviewState {
             comment,
             message,
             shelf: Shelf::new(),
+            walk: Walk::new(cx),
+            lit: None,
             written_for: None,
             drafts: HashMap::new(),
             committing: HashMap::new(),
@@ -120,6 +127,7 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
         .relative()
         .size_full()
         .overflow_hidden()
+        .child(panel.diff_keys(cx))
         .child(
             list(
                 rows.clone(),

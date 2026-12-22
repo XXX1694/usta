@@ -247,6 +247,7 @@ Every place is reached with Tab, in the order it is read: the sidebar's head, Ho
 | The sidebar's list | it begins at the open session; → and ← unfold and fold a group or Earlier, ← on a session goes to its group; Tab goes on to the row's ⋯, ⇧F10 opens the menu at once |
 | Home | Tab goes on to the row's steps, its button and its ⋯ |
 | The feed | it begins at the last row in sight and stops at what opens: rows, blocks of subagents, their steps, long prompts. → opens, ← closes or goes back to the block, Page Up and Page Down scroll, Esc returns to the message box |
+| Changes | it stops at the head of every file and at every line. Enter on a head marks it Viewed, → opens it again, ← goes from a line to its file; Enter on a line opens its comment, Esc there returns to the line. Tab goes on to Viewed, ⋯ and the undo of that file only |
 | A card that asks | see "What an agent asks" |
 
 A click on a row never takes the keyboard from where it was, so typing goes on in the message box.

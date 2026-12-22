@@ -42,6 +42,7 @@ fn listed(session: SessionId, at: usize, file: &FileView, content: u64) -> Liste
     Listed {
         session,
         path: &file.path,
+        place: at,
         first: at == 0,
         pinned: false,
         staged: false,

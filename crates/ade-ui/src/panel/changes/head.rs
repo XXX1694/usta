@@ -7,17 +7,19 @@ use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, Pixels, SharedString, TestSupportExt, div, relative,
 };
 
+use super::walk::Stop;
 use crate::code::text_color;
 use crate::fill;
 use crate::format::split_path;
 use crate::ids;
 use crate::panel::Panel;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, inner_ring, size, space};
 use crate::widgets::diff_stat;
 
 pub(super) struct Listed<'a> {
     pub(super) session: SessionId,
     pub(super) path: &'a str,
+    pub(super) place: usize,
     pub(super) first: bool,
     pub(super) pinned: bool,
     pub(super) staged: bool,
@@ -105,7 +107,12 @@ fn head(
     };
     let viewed = file.viewed(panel);
     let (session, content, path) = (file.session, file.content, file.path.to_owned());
+    let stop = Stop::Head(file.place);
+    let ring = inner_ring(cx.theme().ring);
     h_flex()
+        .relative()
+        .when(!file.pinned, |head| head.children(panel.sighted(stop)))
+        .when(panel.is_lit(stop), |head| head.shadow(ring))
         .h(size::ROW_XL)
         .pl(space::S3)
         .pr(edge)
@@ -118,6 +125,7 @@ fn head(
                 .flex_none()
                 .accessibility_label("Viewed")
                 .checked(viewed)
+                .tab_stop(panel.walks_in(file.place))
                 .on_click(cx.listener(move |this, checked: &bool, _, cx| {
                     if *checked {
                         this.review.shelf.fold_at_the_top(&path);
