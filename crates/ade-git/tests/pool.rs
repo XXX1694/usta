@@ -329,3 +329,50 @@ fn shared_package_caches_point_at_the_environment_or_the_user_home() {
         assert_eq!(value, &expected);
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn an_edit_made_while_a_free_slot_is_recycled_is_backed_up() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let repo = project();
+    let origin = repo.base.join("origin.git");
+    let origin = origin.to_str().unwrap();
+    support::git(&repo.base, &["init", "--quiet", "--bare", origin]);
+    repo.git(&["remote", "add", "origin", origin]);
+    repo.git(&["push", "--quiet", "origin", "main"]);
+    let pool = pool(&repo, 1);
+    let slot = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
+    pool.release(slot.index, "session-a").unwrap();
+    let edited = slot.path.join("src/lib.txt");
+    let script = repo.base.join("upload-pack");
+    fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\necho 'typed during the fetch' > '{}'\nexec git-upload-pack \"$@\"\n",
+            edited.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    repo.git(&[
+        "config",
+        "remote.origin.uploadpack",
+        script.to_str().unwrap(),
+    ]);
+
+    pool.acquire("session-b", "usta/b", "main", &[]).unwrap();
+
+    assert_eq!(fs::read_to_string(&edited).unwrap(), "library\n");
+    let backups = repo.root.join(".git/worktrees/slot-1/usta/reverted");
+    let patches: Vec<String> = fs::read_dir(backups)
+        .expect("a backup folder")
+        .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
+        .collect();
+    assert_eq!(patches.len(), 1);
+    assert!(
+        patches[0].contains("+typed during the fetch"),
+        "{}",
+        patches[0]
+    );
+}

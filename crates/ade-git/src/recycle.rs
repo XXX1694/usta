@@ -7,7 +7,7 @@ use crate::pool::Pool;
 use crate::repo;
 use crate::revert::PATCH_FORMAT;
 use crate::run::{Git, args};
-use crate::snapshot::{self, FileStatus};
+use crate::snapshot;
 
 const FETCH_LIMIT: Duration = Duration::from_secs(30);
 
@@ -20,10 +20,7 @@ pub(crate) fn recycle(pool: &Pool, path: &Path, branch: &str, base: &str) -> Res
         let _ = main.finishes_within(&["fetch", "--quiet"], FETCH_LIMIT);
     }
     let slot = Git::at(path);
-    if snapshot::statuses(&repo)?
-        .iter()
-        .any(FileStatus::is_untracked)
-    {
+    if !snapshot::statuses(&repo)?.is_empty() {
         slot.run(&["add", "-A"])?;
         let leftovers = slot.run(&args(&[&["diff", "--cached"], &PATCH_FORMAT, &["HEAD"]]))?;
         backup::write(&repo::git_dir(&repo)?, &leftovers)?;
