@@ -12,6 +12,7 @@ mod run;
 mod setup;
 mod slots;
 mod state;
+mod trouble;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -35,6 +36,7 @@ pub use run::RunState;
 pub use setup::ProjectSetup;
 pub use slots::{SlotRow, SlotStart, Standing, Worktrees};
 pub use state::{Change, CockpitState, is_pending};
+pub use trouble::Trouble;
 
 use crate::bridge;
 use crate::terminals::Terminals;

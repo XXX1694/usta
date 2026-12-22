@@ -11,7 +11,7 @@ use gpui_kit::{
     App, Context, Entity, Pixels, SharedString, Subscription, TestSupportExt, Window, div,
 };
 
-use crate::cockpit::{CenterView, Change, Cockpit};
+use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::field;
 use crate::format::counted;
 use crate::home;
@@ -37,7 +37,7 @@ pub struct Shell {
     columns: Entity<ResizableState>,
     panel_sized: bool,
     notifier: Notifier,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 const SIDEBAR_COLUMN: usize = 0;
@@ -64,6 +64,12 @@ impl Shell {
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                 this.announce(*change, window, cx);
+            }),
+            cx.subscribe_in(&cockpit, window, |_, _, trouble: &Trouble, window, cx| {
+                let toast = Toast::error(trouble.message.clone())
+                    .title(trouble.title.clone())
+                    .key(trouble.key.clone());
+                toasts::push(toast, window, cx);
             }),
             cx.observe_window_bounds(window, |this, window, cx| {
                 let width = window.viewport_size().width;
