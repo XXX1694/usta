@@ -2,6 +2,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Pixels, SharedString, div, transparent_black};
 
+use super::text::Margin;
 use super::{CodeText, quiet_text, source_text};
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
@@ -58,34 +59,26 @@ pub fn diff_cell(
         Side::Added => (theme.success, Some(theme.success.opacity(DIFF_TINT))),
         Side::Removed => (theme.danger, Some(theme.danger.opacity(DIFF_TINT))),
     };
-    let quiet = if side == Side::Same {
+    let number_color = if side == Side::Same {
         fill::idle(cx)
     } else {
         theme.muted_foreground
     };
-    h_flex()
-        .items_start()
+    let number_end = gutter.unwrap_or(space::S2) - space::S1;
+    let text = text.with_margin(Margin {
+        number,
+        number_color,
+        number_end,
+        sign: side.sign(),
+        sign_color: tone,
+        text_start: code_column(gutter) - size::STRIPE,
+        text_end: space::S3,
+    });
+    div()
         .border_l(size::STRIPE)
         .border_color(tone)
         .when_some(tint, |row, tint| row.bg(tint))
-        .child(match gutter {
-            Some(width) => div()
-                .flex_none()
-                .w(width)
-                .pr(space::S1)
-                .text_right()
-                .text_color(quiet)
-                .children(number.map(|number| SharedString::from(number.to_string()))),
-            None => div().flex_none().w(space::S2),
-        })
-        .child(
-            div()
-                .flex_none()
-                .w(size::SIGN)
-                .text_color(tone)
-                .child(side.sign()),
-        )
-        .child(div().flex_1().min_w_0().pr(space::S3).child(text))
+        .child(text)
 }
 
 pub fn quiet_line(text: impl Into<SharedString>, indent: Pixels, cx: &App) -> Div {
