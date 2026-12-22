@@ -8,8 +8,6 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use serde_json::Value;
-
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
@@ -20,12 +18,13 @@ use crate::tree::{Bounds, Node};
 
 #[cfg(target_os = "macos")]
 use super::clipboard::Clipboard;
-use super::hollow::{fill, hollow_elements, questions};
+use super::hollow::look_into;
 #[cfg(target_os = "macos")]
 use super::live;
 use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
 use super::ui::{parse_ui, read_page, tree_of};
+use super::web_page::read_the_web_page;
 use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe, settings};
 #[cfg(target_os = "macos")]
 use crate::live::Live;
@@ -118,19 +117,9 @@ impl IosDevice {
             .ok_or_else(|| DeviceError::NotOnScreen(reference.clone()))
     }
 
-    fn look_into(&self, page: &mut Value) {
-        let hollow = hollow_elements(page);
-        if hollow.is_empty() {
-            return;
-        }
-        let asked = questions(&hollow);
-        let answers = self
-            .axe_program()
-            .and_then(|axe| axe.fed(&["serve", "--udid", &self.udid], &asked, SLOW));
-        match answers {
-            Ok(answers) => fill(hollow, &answers),
-            Err(error) => tracing::debug!(%error, "axe could not look into the empty elements"),
-        }
+    fn answered(&self, asked: &str) -> Result<String, DeviceError> {
+        self.axe_program()?
+            .fed(&["serve", "--udid", &self.udid], asked, SLOW)
     }
 
     fn panel(&self) -> Result<Panel, DeviceError> {
@@ -261,7 +250,9 @@ impl Device for IosDevice {
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
         let mut page = read_page(&self.axe(&["describe-ui"], SLOW)?)?;
-        self.look_into(&mut page);
+        let ask = |asked: &str| self.answered(asked);
+        look_into(&mut page, ask);
+        read_the_web_page(&mut page, ask);
         let tree = tree_of(&page)?;
         self.snapshot = Some(tree.clone());
         Ok(tidy(tree.compact()))

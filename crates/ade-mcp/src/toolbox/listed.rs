@@ -36,7 +36,7 @@ impl Listed {
     }
 }
 
-fn spoken(id: &str) -> String {
+pub(super) fn spoken(id: &str) -> String {
     let name = id.split_once(':').map_or(id, |(_, name)| name);
     name.replace('_', " ")
 }

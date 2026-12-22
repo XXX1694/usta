@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -10,6 +9,7 @@ use ade_mcp::{Asked, ThisMac, Toolbox};
 use serde_json::{Value, json};
 
 use crate::page;
+use crate::phones::{Emulator, Simulator};
 
 const PATIENCE: Duration = Duration::from_secs(900);
 const GLANCE: Duration = Duration::from_millis(100);
@@ -62,7 +62,7 @@ impl Agent {
         self.told("verify_finish", json!({}));
         let saved = self.told(
             "scenario_save",
-            json!({ "about": "A ticket can be bought", "apps": { "ios": ios, "android": android } }),
+            json!({ "about": "A ticket can be bought", "replace": true, "apps": { "ios": ios, "android": android } }),
         );
         println!("--- {saved}");
     }
@@ -102,15 +102,12 @@ fn follow(agent: &Agent, run: &str) -> Arc<RunState> {
     }
 }
 
-fn simctl(words: &[&str]) -> String {
-    let said = Command::new("xcrun").arg("simctl").args(words).output();
-    String::from_utf8_lossy(&said.unwrap().stdout)
-        .trim()
-        .to_owned()
-}
-
-fn looks_of(udid: &str) -> [String; 2] {
-    ["appearance", "content_size"].map(|key| simctl(&["ui", udid, key]))
+fn with_its_own_field_on_android(file: &Path) {
+    let text = std::fs::read_to_string(file).unwrap();
+    let field = "into = { role = \"textbox\", name = \"Passenger\" }\n";
+    let own = format!("{field}android = {{ role = \"textbox\" }}\n");
+    assert!(text.contains(field), "{text}");
+    std::fs::write(file, text.replacen(field, &own, 1)).unwrap();
 }
 
 pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
@@ -128,19 +125,25 @@ pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
         &format!("http://10.0.2.2:{port}/?planted-bug"),
     );
     let file = project.join(".ade/scenarios/buy-a-ticket.toml");
+    with_its_own_field_on_android(&file);
     println!(
         "--- {}\n{}",
         file.display(),
         std::fs::read_to_string(&file).unwrap()
     );
 
-    if let Some(udid) = udid {
-        simctl(&["bootstatus", udid, "-b"]);
-    }
-    let looks = udid.map(looks_of);
+    let simulator = udid.map(Simulator::booted);
+    let emulator = avd.map(Emulator::booted_for_nothing_to_stay);
+    let looks = || {
+        (
+            simulator.as_ref().map(Simulator::looks),
+            emulator.as_ref().map(Emulator::looks),
+        )
+    };
+    let before = looks();
     let phones = [
-        udid.map(|udid| format!("ios:{udid}")),
-        avd.map(|avd| format!("android:{avd}")),
+        simulator.as_ref().map(Simulator::id),
+        emulator.as_ref().map(Emulator::id),
     ];
     let devices: Vec<String> = [Some("web".to_owned())]
         .into_iter()
@@ -162,14 +165,13 @@ pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
         "--- {}",
         agent.told("scenario_result", json!({ "run": run }))
     );
-    let after = udid.map(looks_of);
-    println!("--- the simulator before {looks:?}, after {after:?}");
+    let after = looks();
+    println!("--- the phones before {before:?}\n    and after         {after:?}");
     agent.toolbox.close_all();
-    if let Some(udid) = udid {
-        simctl(&["shutdown", udid]);
-    }
+    let report: &PathBuf = over.report.as_ref().unwrap();
+    println!("--- the report: {}", report.display());
 
-    assert_eq!(looks, after, "the simulator kept what the run changed");
+    assert_eq!(before, after, "a phone kept what the run changed");
     for lane in &over.lanes {
         assert_eq!(lane.left_changed, Vec::<String>::new());
         let LaneIs::Failed { why, .. } = &lane.state else {
@@ -186,6 +188,4 @@ pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
             assert!(there, "{} has no {evidence:?}", lane.name);
         }
     }
-    let report: &PathBuf = over.report.as_ref().unwrap();
-    println!("--- the report: {}", report.display());
 }

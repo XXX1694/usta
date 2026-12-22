@@ -298,9 +298,11 @@ fn a_device_of_another_session_is_left_alone() {
     let run = run_in(&pier.told("scenario_run", order));
     let text = pier.until_over(&run);
     assert!(text.contains("- Phone One: passed"), "{text}");
-    let refused = "- Phone Two: FAILED before the first step: the device could not be used: \
-                   another session of Usta uses it";
+    let refused = "Phone Two failed before the first step: the device could not be used: \
+                   another session of Usta uses it.";
     assert!(text.contains(refused), "{text}");
+    let line = "- Phone Two: FAILED before the first step, as said above";
+    assert!(text.contains(line), "{text}");
     let done = pier.notes(TWO).split_off(before);
     assert!(done.is_empty(), "{done:?}");
 }

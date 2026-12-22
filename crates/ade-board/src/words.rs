@@ -146,7 +146,16 @@ pub(crate) fn conclude(run: &RunState) -> String {
     said.join(" ")
 }
 
-fn lane_line(run: &RunState, lane: &LaneState) -> String {
+fn gist(why: &str) -> &str {
+    why.split_once(", the screen shows")
+        .map_or(why, |(gist, _)| gist)
+}
+
+fn lane_line<'a>(
+    run: &RunState,
+    lane: &'a LaneState,
+    said: &mut Vec<(Option<usize>, &'a str)>,
+) -> String {
     let all = run.steps.len();
     let state = match &lane.state {
         LaneIs::New => "has not begun".to_owned(),
@@ -156,7 +165,19 @@ fn lane_line(run: &RunState, lane: &LaneState) -> String {
         LaneIs::Tidying => "puts its settings back".to_owned(),
         LaneIs::Passed => format!("passed, {all} steps, {}", seconds(Some(took(lane)))),
         LaneIs::Stopped => "stopped".to_owned(),
-        LaneIs::Failed { step, why } => format!("FAILED {}: {why}", at_step(run, *step)),
+        LaneIs::Failed { step, why } => {
+            let gist = (*step, gist(why));
+            if said.contains(&gist) {
+                let place = match step {
+                    Some(step) => format!("at step {}", step + 1),
+                    None => at_step(run, None),
+                };
+                format!("FAILED {place}, as said above")
+            } else {
+                said.push(gist);
+                format!("FAILED {}: {why}", at_step(run, *step))
+            }
+        }
     };
     format!("- {}: {state}", lane.name)
 }
@@ -172,7 +193,14 @@ pub fn result(run: &RunState) -> String {
     } else {
         run.conclusion.clone()
     }];
-    lines.extend(run.lanes.iter().map(|lane| lane_line(run, lane)));
+    let mut said = Vec::new();
+    if run.is != RunIs::Going {
+        let first = failed(run).into_iter().next();
+        said.extend(first.map(|(_, step, why)| (step, gist(why))));
+    }
+    for lane in &run.lanes {
+        lines.push(lane_line(run, lane, &mut said));
+    }
     if !run.differences.is_empty() {
         lines.push("Differences:".to_owned());
         let shown = run.differences.iter().take(MOST_DIFFERENCES);

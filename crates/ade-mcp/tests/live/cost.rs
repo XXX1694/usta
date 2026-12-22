@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::{self, JoinHandle};
@@ -9,6 +8,7 @@ use ade_devices::live::{Live, Pace};
 use ade_mcp::{Machine, ThisMac};
 
 use crate::page;
+use crate::phones::{Emulator, Simulator, said};
 
 const WATCHED: Duration = Duration::from_secs(12);
 const WARM: Duration = Duration::from_secs(8);
@@ -84,11 +84,6 @@ struct Process {
     parent: u32,
     seconds: f64,
     command: String,
-}
-
-fn said(program: &str, words: &[&str]) -> String {
-    let output = Command::new(program).args(words).output().unwrap();
-    String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
 fn seconds(time: &str) -> f64 {
@@ -237,13 +232,15 @@ pub fn one_more(udid: Option<&str>, avd: Option<&str>, pages: usize) {
         page.end();
     }
     measured("back to 1 web page", &lanes);
-    if let Some(udid) = udid {
-        lanes.push(Lane::on(&mac, &format!("ios:{udid}"), &here));
+    let simulator = udid.map(Simulator::booted);
+    if let Some(simulator) = &simulator {
+        lanes.push(Lane::on(&mac, &simulator.id(), &here));
         measured("1 web page and the simulator", &lanes);
     }
-    if let Some(avd) = avd {
+    let emulator = avd.map(Emulator::booted_for_nothing_to_stay);
+    if let Some(emulator) = &emulator {
         let there = format!("http://10.0.2.2:{port}/?sail");
-        lanes.push(Lane::on(&mac, &format!("android:{avd}"), &there));
+        lanes.push(Lane::on(&mac, &emulator.id(), &there));
         measured("the same and the emulator", &lanes);
     }
     for _ in 1..4 {
@@ -252,8 +249,5 @@ pub fn one_more(udid: Option<&str>, avd: Option<&str>, pages: usize) {
     measured("the same and 3 more web pages", &lanes);
     for lane in lanes {
         lane.end();
-    }
-    if let Some(udid) = udid {
-        let _ = said("xcrun", &["simctl", "shutdown", udid]);
     }
 }

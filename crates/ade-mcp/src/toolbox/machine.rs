@@ -8,6 +8,7 @@ use ade_devices::web::{self, WebDevice};
 use ade_devices::{Before, Device, DeviceError, Frame, Key, Loan, Loans, Node, Setting, Target};
 
 pub use super::listed::Listed;
+use super::listed::spoken;
 
 pub const WEB: &str = "web";
 const ANDROID: &str = "android";
@@ -96,7 +97,11 @@ fn emulators() -> Result<Vec<Listed>, DeviceError> {
         .into_iter()
         .map(|running| {
             let about = format!("a running emulator, {}", running.state);
-            Listed::ready(format!("{ANDROID}:{}", running.serial), about)
+            let listed = Listed::ready(format!("{ANDROID}:{}", running.serial), about);
+            match sdk.avd_behind(&running.serial) {
+                Some(avd) => listed.named(spoken(&avd)),
+                None => listed,
+            }
         })
         .collect();
     match sdk.avds() {

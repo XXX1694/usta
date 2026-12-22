@@ -67,7 +67,7 @@ impl Sdk {
         serial
     }
 
-    fn avd_behind(&self, serial: &str) -> Option<String> {
+    pub fn avd_behind(&self, serial: &str) -> Option<String> {
         let said = self
             .link(serial)
             .and_then(|link| link.text(&["emu", "avd", "name"], QUICK))

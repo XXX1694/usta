@@ -4,6 +4,8 @@
 mod cost;
 #[path = "live/page.rs"]
 mod page;
+#[path = "live/phones.rs"]
+mod phones;
 #[path = "live/run.rs"]
 mod run;
 
