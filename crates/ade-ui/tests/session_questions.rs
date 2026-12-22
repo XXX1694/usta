@@ -6,18 +6,10 @@ use ade_core::{AgentStatus, SessionId};
 use ade_ui::ids;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
-use support::kept::{ACT, DELETE, RENAME, choose, click, kept, open, press};
+use gpui_kit::{TestAppContext, VisualTestContext};
+use support::kept::{ACT, DELETE, RENAME, choose, click, kept, open};
+use support::keys::{has_focus, press};
 use support::{cockpit, frame, session};
-
-fn has_focus(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
-    let id = id.into();
-    cx.update(|window, _| {
-        window
-            .try_find(id)
-            .is_some_and(|found| found.focused() == Some(true))
-    })
-}
 
 fn tab_to_cancel(cx: &mut VisualTestContext) {
     for _ in 0..6 {

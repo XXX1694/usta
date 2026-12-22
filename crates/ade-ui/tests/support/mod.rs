@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod device;
 pub mod kept;
+pub mod keys;
 pub mod pointer;
 pub mod repo;
 pub mod review;

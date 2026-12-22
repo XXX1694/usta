@@ -75,11 +75,6 @@ pub fn choose(cx: &mut VisualTestContext, row: SessionId, item: usize) {
     frame(cx);
 }
 
-pub fn press(cx: &mut VisualTestContext, key: &str) {
-    cx.update(|window, cx| window.press(key, cx));
-    frame(cx);
-}
-
 pub fn listed(cx: &mut VisualTestContext, id: SessionId) -> bool {
     cx.update(|window, _| window.try_find(ids::sidebar_session(id)).is_some())
 }

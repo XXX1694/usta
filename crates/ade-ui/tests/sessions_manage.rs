@@ -10,8 +10,9 @@ use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use support::kept::{
-    ACT, ARCHIVE, DELETE, MENU, RENAME, UNARCHIVE, choose, click, kept, listed, open, press,
+    ACT, ARCHIVE, DELETE, MENU, RENAME, UNARCHIVE, choose, click, kept, listed, open,
 };
+use support::keys::press;
 use support::{cockpit, feed, frame, session};
 
 #[gpui_kit::test]
