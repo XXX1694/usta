@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, PermissionMode, Project, ProjectId, SessionId,
-    TaskSession, reordered,
+    AgentKind, AgentStatus, BusEvent, BusRecv, GateStatus, PermissionMode, Project, ProjectId,
+    SessionId, TaskSession, reordered,
 };
 use gpui_kit::{App, AppContext as _, Context, Entity, Focusable as _, Window};
 
@@ -238,6 +238,9 @@ impl Cockpit {
         }
         let mut session = TaskSession::clone(current);
         session.agent_status = status;
+        if status.is_ended() && session.gate_status == GateStatus::Running {
+            session.gate_status = GateStatus::NotRun;
+        }
         session.activity = Some(note);
         session.attention = None;
         session.touch();
