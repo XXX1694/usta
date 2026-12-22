@@ -42,7 +42,7 @@ fn a_finger_is_lifted_when_the_view_closes_after_the_stream_was_lost() {
     until("the loss", || is_lost(&live));
     live.close();
 
-    assert_eq!(emulator.events_once(3)[2..], [ALL_UP]);
+    assert_eq!(emulator.events_once(3)[2], ALL_UP);
     until("the farewell", || {
         emulator.notes(|notes| notes.connected) == 0
     });
