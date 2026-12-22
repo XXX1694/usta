@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_core::asked::revealed;
 use ade_project::Run;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
@@ -93,6 +94,7 @@ impl ProjectView {
 fn waiting(project: ProjectId, run: &Run, leaf: Leaf, cx: &Context<ProjectView>) -> AnyElement {
     let quiet = cx.theme().muted_foreground;
     let line = |label: &'static str, command: &str| {
+        let command = revealed(command).into_owned();
         h_flex()
             .items_start()
             .gap(space::S3)
@@ -104,7 +106,14 @@ fn waiting(project: ProjectId, run: &Run, leaf: Leaf, cx: &Context<ProjectView>)
                     .text_color(quiet)
                     .child(label),
             )
-            .child(mono(command.to_owned(), cx).flex_1().min_w_0())
+            .child(
+                mono(command.clone(), cx)
+                    .id(ids::run_command(label))
+                    .aria_label(command)
+                    .flex_1()
+                    .min_w_0()
+                    .test_support(),
+            )
     };
     let commands = v_flex()
         .gap(space::S1)

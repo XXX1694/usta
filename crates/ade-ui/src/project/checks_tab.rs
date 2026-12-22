@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_core::asked::revealed;
 use ade_project::{Check, Standing};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -105,7 +106,7 @@ fn verdict(
 }
 
 fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
-    let command = check.run.clone();
+    let command = revealed(&check.run).into_owned();
     page::entry(id)
         .gap(space::S3)
         .child(
@@ -114,7 +115,7 @@ fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
                 .w(width::FIELD)
                 .truncate()
                 .type_body()
-                .child(SharedString::from(check.name.clone())),
+                .child(SharedString::from(revealed(&check.name).into_owned())),
         )
         .child(
             mono(command.clone(), cx)

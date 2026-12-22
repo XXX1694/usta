@@ -2,7 +2,7 @@
 
 mod support;
 
-use ade_project::{Check, Config, Gates, Standing};
+use ade_project::{Check, Config, Gates, Run, Standing};
 use ade_ui::cockpit::CenterView;
 use ade_ui::ids;
 use ade_ui::project::ProjectTab;
@@ -180,6 +180,8 @@ fn checks_taken_out_of_the_file_are_shown_until_the_approval_is_dropped(cx: &mut
 }
 
 const LONG: &str = "cargo run --release --package release-tool -- publish --all --verify --sign --token-from-keychain --notes docs/notes.md --dry-run=false --retry 5 --timeout 600";
+const HIDDEN: &str = "echo ok \u{202E}hs.lla-eteled";
+const SPELLED: &str = "echo ok ⟨U+202E⟩hs.lla-eteled";
 
 fn shipped(checks: Vec<Check>) -> impl FnOnce(&std::path::Path) {
     move |folder| {
@@ -214,4 +216,31 @@ fn commands_to_approve_are_never_drawn_over_each_other(cx: &mut TestAppContext) 
         });
         assert!(rows[0].bottom() <= rows[1].top() && rows[1].bottom() <= rows[2].top());
     });
+}
+
+#[gpui_kit::test]
+fn commands_to_approve_spell_out_what_hides_in_them(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(
+        &shell,
+        |folder: &std::path::Path| {
+            let config = Config {
+                gates: Gates::of([Check::new("lint", HIDDEN)]),
+                run: Run {
+                    dev: Some(HIDDEN.to_owned()),
+                    ..Run::default()
+                },
+                ..Config::default()
+            };
+            config.save(folder).unwrap();
+        },
+        cx,
+    );
+    desk.show(ProjectTab::Checks, cx);
+    let label = |id: gpui_kit::ElementId, cx: &mut gpui_kit::VisualTestContext| {
+        cx.update(|window, _| window.find(id).label().unwrap_or_default().to_owned())
+    };
+    assert_eq!(label(ids::check_command("lint"), cx), SPELLED);
+    desk.show(ProjectTab::Run, cx);
+    assert_eq!(label(ids::run_command("Dev"), cx), SPELLED);
 }

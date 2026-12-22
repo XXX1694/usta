@@ -387,6 +387,10 @@ pub fn check_command(name: &str) -> ElementId {
     scoped("check-command", name.to_owned())
 }
 
+pub fn run_command(label: &str) -> ElementId {
+    scoped("run-command", label.to_owned())
+}
+
 pub fn decided(card: EventId) -> ElementId {
     scoped("decided", card.to_string())
 }
