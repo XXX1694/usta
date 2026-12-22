@@ -18,6 +18,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Living look, 0.1.0-beta | Done, on branch `beta` | see `git log main..beta` | The owner chose a turquoise accent, the embers mark and a living code background from screenshots and a browser prototype; every repeating animation steps on one shared 40 ms clock. README, CHANGELOG and the tag `v0.1.0-beta`. Frame times under Phase 7 state → Living look. |
 | Design pass 5, orchestrator, stability | Done, on branch `design-pass-5` | `git log beta..design-pass-5` | Asked for by the owner on 2026-12-22. New sessions run the latest Opus with High effort and orchestrate. Four audits by reading (window, engine, missing functions, design), most findings reproduced by a red test before the fix, a few covered by a test written with it. The look rebuilt on a ladder of surfaces; what changed is in `CHANGELOG.md`, the rules in `docs/DESIGN.md`. Seen live with the real `claude` 2.1.353: see Decisions, 2026-12-22, and the last section of `.ade/docs/claude-code-notes.md`. Two independent reviews of the merged work found 13 must-fix defects; all are fixed with tests. |
 | Live devices, step 1 | Done, on branch `claude/admiring-mirzakhani-4885d3` | `git log --oneline e8b330c..` | The contract of a live screen (`ade-devices/src/live`), the Metal worker, the view with its hand, the flat body, the moving demo phone (`ade-ui/src/glass`), the sidebar and the chat cached. The iOS and the Android source are built next, behind the contract; until then both run through screenshots. See Live devices below. |
+| Live devices, step 3 | Done, on the same branch | `git log --oneline ee5e99c..` | The agent's cursor: acts told by the toolbox (`ade-mcp/src/toolbox/acts.rs`), the proven match of a call and its agent, `agent_look::sign_of`, the overlay (`ade-ui/src/glass/cursor`), Take over (`ade-devices/src/live/hold.rs`), two scenes with real calls (`preview`, `preview-pair`). See The agent's cursor below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
@@ -400,6 +401,18 @@ Measured in release on an M4 Pro with other agents building (load 5 to 20), 300 
 | `Hand` to painted picture, demo phone at 60 Hz | 15.0 and 16.3 ms | 26.4 and 29.1 ms |
 
 Not seen: a real window, so neither the cadence on the display nor the delay to the glass; a 120 Hz display; a real simulator or emulator through the contract. The steps before a device is attached (booting) are not shown yet, because the toolbox attaches it only when it is ready.
+
+## The agent's cursor (2026-12-22)
+
+The toolbox tells an act on a broadcast channel right before it calls the device (`News::Began` with the screen, the kind, the place as shares of the picture and at most five words) and closes it after (`Landed`, `Failed` with the reason). A dropped act counts as failed. The sender never waits: a listener that falls behind loses old news, and the view then forgets its cursors instead of guessing.
+
+Who acts: Claude Code sends the id of the tool use with every MCP call (`_meta["claudecode/toolUseId"]`), `ade-ui mcp` passes it on in the header `x-usta-tool-use`, and the bridge tells the toolbox which agent the `PreToolUse` with the same id belongs to. The hook is asynchronous: when it comes after the call, the act is already told and gets its agent later (`News::By`); the view waits 80 ms for that, then shows the session's agent and hands the cursor over if a proof still comes. Proven with the real CLI and two subagents in the same millisecond (`.ade/docs/claude-code-notes.md`).
+
+What a person sees of a password: `password ••••`, in the label and in the feed. A field is secret when the tree marks it, or when its name says so in one of several languages. When Usta cannot be sure which field has the focus (after a tap on a point or a button, a Tab, a failed act), the label and the feed say "text" instead of the text; before this step the feed showed whatever was typed. An error that repeats the text is not shown either. For a reference in a web page the rectangle is known only after the tap, because asking for it before would cost a round trip.
+
+The person has the screen (`Live::hold`) after any touch, key, wheel or button for 6 s, after Take over for 60 s. An act waits up to 4 s for it and is then refused; after a touch of the person the agent has to read the screen again, because its references are old. An act that already runs is finished; one that stands in line for the device waits too.
+
+Not seen: a real agent on a real simulator or emulator with the cursor over it; only the demo phone.
 
 ## Known issues
 

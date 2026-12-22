@@ -102,3 +102,10 @@ The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.j
 - **Pieces of a message** (`MessageDisplay`) can arrive after the `Stop` of their turn and out of order.
 - **Models.** `--model opus` means Opus 5.5 before 2.1.354. `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` move both aliases, for the main agent and for the `model` of the Agent tool.
 - **Trust** follows the git root: a folder inside a trusted repository is trusted, a repository of its own inside it is not.
+
+## Which agent makes an MCP call (2026-12-22, 2.1.355, the real CLI against a local stand-in for the API)
+
+- **The match is exact.** Every `tools/call` that Claude Code sends to an MCP server carries `_meta: {"claudecode/toolUseId": "toolu_…", "progressToken": …}`. The same id is `tool_use_id` in the `PreToolUse` of that call, and inside a subagent that payload also has `agent_id` and `agent_type`. The main agent's payload has no `agent_id`.
+- Seen with two subagents that called `mcp__usta__device_tap` with the same arguments in the same millisecond: each id led to its own agent. The recording is `crates/ade-bridge/tests/fixtures/two_subagents_tap.jsonl`.
+- Usta's `PreToolUse` hook is `async`, so it can arrive after the call. Usta never waits for it: the act is told at once as not proven, and the agent is named when the hook comes. A call without the id, or an id no hook ever names, belongs to the session's agent.
+- `_meta` is not documented by Claude Code. When the key is gone after an update, every act falls back to the session's agent; nothing breaks.

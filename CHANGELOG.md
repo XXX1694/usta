@@ -16,6 +16,8 @@
 - The window remembers its place, columns, pins and folded groups. The macOS menu bar has Edit, View, Session, Window and Help.
 - One Usta per data folder: a second one says so and closes.
 - Preview is a live screen you can use: touches, drags, two fingers with Option, the wheel, typing in any script and the buttons of the device, on a flat drawing of the device itself. A web page takes the mouse and the keyboard too.
+- The agent's cursor on that screen: it goes to the element, frames it, presses, swipes and types, says in a few words what it does and shows the result of a check. Every subagent has a colour and a shape of its own. Passwords are never shown.
+- Take over: touch the screen, type into it or press Take over, and the agent waits. Give back, or a quiet moment, lets it go on. The line under the screen always says who has it.
 - The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
 
 ### Changed
