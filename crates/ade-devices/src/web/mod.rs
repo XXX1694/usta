@@ -109,20 +109,22 @@ impl WebDevice {
     }
 
     fn dismiss_dialog(&mut self) {
-        let waiting = std::mem::take(&mut self.wire.inbox().dialog);
-        if waiting {
-            let _ = self.ask("Page.handleJavaScriptDialog", json!({ "accept": false }));
-        }
+        let page = self.page.clone();
+        let _ = self.wire.answer_dialog(Some(&page));
     }
 
     fn wait_for_load(&mut self, loads_before: u64) {
         let deadline = Instant::now() + LOAD_PATIENCE;
         while Instant::now() < deadline {
             let inbox = self.wire.inbox();
-            if inbox.loads > loads_before || inbox.closed || inbox.crashed || inbox.dialog {
+            let asked = inbox.dialog.map(|dialog| dialog.leaving);
+            if inbox.loads > loads_before || inbox.closed || inbox.crashed || asked == Some(false) {
                 break;
             }
             drop(inbox);
+            if asked == Some(true) {
+                self.dismiss_dialog();
+            }
             thread::sleep(GLANCE);
         }
         thread::sleep(SETTLE);
@@ -279,6 +281,7 @@ impl Device for WebDevice {
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
+        self.dismiss_dialog();
         let wheel = json!({
             "type": "mouseWheel",
             "x": from.0,
@@ -292,6 +295,7 @@ impl Device for WebDevice {
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
+        self.dismiss_dialog();
         let shot = self.ask("Page.captureScreenshot", json!({ "format": "png" }))?;
         decoded(&shot["data"]).map(Frame::png)
     }

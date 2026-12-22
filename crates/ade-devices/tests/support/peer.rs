@@ -11,6 +11,7 @@ pub type Script = dyn Fn(&str, &Value) -> Reply + Send + Sync;
 pub struct Reply {
     pub result: Result<Value, String>,
     pub events: Vec<(String, Value)>,
+    pub held: bool,
 }
 
 impl Reply {
@@ -18,6 +19,7 @@ impl Reply {
         Self {
             result: Ok(result),
             events: Vec::new(),
+            held: false,
         }
     }
 
@@ -25,7 +27,13 @@ impl Reply {
         Self {
             result: Err(message.to_owned()),
             events: Vec::new(),
+            held: false,
         }
+    }
+
+    pub fn until_the_dialog_is_answered(mut self) -> Self {
+        self.held = true;
+        self
     }
 
     pub fn with(mut self, method: &str, params: Value) -> Self {
@@ -71,6 +79,7 @@ pub fn browser(script: impl Fn(&str, &Value) -> Reply + Send + Sync + 'static) -
 
 fn serve(mut stream: UnixStream, script: &Script, heard: &Mutex<Vec<(String, Value)>>) {
     let mut unread = Vec::new();
+    let mut held = Vec::new();
     let mut chunk = [0_u8; 4096];
     loop {
         let Ok(count) = stream.read(&mut chunk) else {
@@ -104,7 +113,16 @@ fn serve(mut stream: UnixStream, script: &Script, heard: &Mutex<Vec<(String, Val
                 Ok(result) => json!({ "id": request["id"], "result": result }),
                 Err(message) => json!({ "id": request["id"], "error": { "message": message } }),
             };
+            if reply.held {
+                held.push(answer);
+                continue;
+            }
             send(&mut stream, &answer);
+            if method == "Page.handleJavaScriptDialog" {
+                for waiting in held.drain(..) {
+                    send(&mut stream, &waiting);
+                }
+            }
         }
     }
 }

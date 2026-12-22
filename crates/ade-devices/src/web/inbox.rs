@@ -12,6 +12,11 @@ pub(crate) struct Cast {
     pub ack: i64,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Dialog {
+    pub leaving: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Inbox {
     pub problems: VecDeque<String>,
@@ -19,7 +24,7 @@ pub(crate) struct Inbox {
     pub crashed: bool,
     pub closed: bool,
     pub loads: u64,
-    pub dialog: bool,
+    pub dialog: Option<Dialog>,
     requests: HashMap<String, String>,
     unimportant: HashSet<String>,
 }
@@ -39,7 +44,8 @@ impl Inbox {
                 self.loads += 1;
             }
             "Page.javascriptDialogOpening" => {
-                self.dialog = true;
+                let leaving = text(&params["type"]) == "beforeunload";
+                self.dialog = Some(Dialog { leaving });
                 self.note(format!("dialog: {}", text(&params["message"])));
             }
             "Inspector.targetCrashed" => {

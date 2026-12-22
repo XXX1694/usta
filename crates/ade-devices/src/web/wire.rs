@@ -10,6 +10,8 @@ use super::inbox::Inbox;
 use crate::error::DeviceError;
 
 const PATIENCE: Duration = Duration::from_secs(20);
+const BLOCKED: Duration = Duration::from_millis(250);
+const ANSWER_DIALOG: &str = "Page.handleJavaScriptDialog";
 const CHUNK: usize = 64 * 1024;
 
 struct Answer {
@@ -51,6 +53,43 @@ impl Wire {
         method: &str,
         params: Value,
     ) -> Result<Value, DeviceError> {
+        let id = self.send(session, method, params)?;
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.answers.recv_timeout(left.min(BLOCKED)) {
+                Ok(answer) if answer.id == id => {
+                    return answer.result.map_err(DeviceError::Protocol);
+                }
+                Ok(_) => {}
+                Err(RecvTimeoutError::Timeout) if left.is_zero() => {
+                    return Err(DeviceError::TimedOut(method.to_owned()));
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if session.is_some() && method != ANSWER_DIALOG {
+                        self.answer_dialog(session)?;
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return Err(gone()),
+            }
+        }
+    }
+
+    pub(crate) fn answer_dialog(&mut self, session: Option<&str>) -> Result<(), DeviceError> {
+        let Some(dialog) = self.inbox().dialog.take() else {
+            return Ok(());
+        };
+        let answer = json!({ "accept": dialog.leaving });
+        self.send(session, ANSWER_DIALOG, answer)?;
+        Ok(())
+    }
+
+    fn send(
+        &mut self,
+        session: Option<&str>,
+        method: &str,
+        params: Value,
+    ) -> Result<u64, DeviceError> {
         self.last += 1;
         let id = self.last;
         let mut message = json!({ "id": id, "method": method, "params": params });
@@ -64,20 +103,7 @@ impl Wire {
             .write_all(&bytes)
             .and_then(|()| self.commands.flush())
             .map_err(|_| gone())?;
-        let deadline = Instant::now() + PATIENCE;
-        loop {
-            let left = deadline.saturating_duration_since(Instant::now());
-            match self.answers.recv_timeout(left) {
-                Ok(answer) if answer.id == id => {
-                    return answer.result.map_err(DeviceError::Protocol);
-                }
-                Ok(_) => {}
-                Err(RecvTimeoutError::Timeout) => {
-                    return Err(DeviceError::TimedOut(method.to_owned()));
-                }
-                Err(RecvTimeoutError::Disconnected) => return Err(gone()),
-            }
-        }
+        Ok(id)
     }
 }
 
