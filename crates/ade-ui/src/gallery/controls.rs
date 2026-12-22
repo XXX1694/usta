@@ -66,7 +66,7 @@ fn solid(state: State, at: usize, cx: &App) -> AnyElement {
     let ring = div()
         .absolute()
         .inset(space::S0_5)
-        .rounded(radius::SM)
+        .rounded(radius::MD - space::S0_5)
         .border_1()
         .border_color(cx.theme().primary_foreground);
     div()

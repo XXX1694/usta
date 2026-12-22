@@ -209,7 +209,6 @@ fn tile(name: &'static str, corner: Pixels, cx: &App) -> Div {
 pub fn radii(cx: &App) -> AnyElement {
     h_flex()
         .gap(space::S6)
-        .child(tile("SM · 3", radius::SM, cx))
         .child(tile("MD · 5", radius::MD, cx))
         .child(tile("LG · 7", radius::LG, cx))
         .child(tile("XL · 12", radius::XL, cx))

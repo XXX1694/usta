@@ -54,7 +54,7 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
     ),
     (
         "Radius",
-        "Buttons and rows take MD, code, cards and whatever floats LG, a device XL. Inner corners follow the outer corner minus the gap.",
+        "Buttons and rows take MD, code, cards, menus and toasts LG, dialogs and the palette XL. Inner corners follow the outer corner minus the gap.",
         foundations::radii,
     ),
     (
