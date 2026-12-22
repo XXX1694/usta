@@ -6,12 +6,14 @@ mod keys;
 mod permission;
 mod question;
 mod rest;
+mod spent;
 
 pub(crate) use face::{Face, actions, face};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, room};
 pub(super) use permission::permission;
 pub(super) use question::question;
+pub(super) use spent::Spent;
 
 use ade_core::TraceEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};

@@ -153,6 +153,7 @@ impl SessionView {
     ) -> bool {
         let meant = self.is_meant(card, click, cx);
         if meant {
+            self.spend_enter(click.is_none(), cx);
             self.reply(card, reply, window, cx);
         }
         meant

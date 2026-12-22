@@ -96,6 +96,7 @@ pub struct SessionView {
     queue: QueueState,
     cards: cards::HeldCards,
     cards_in_sight: bool,
+    spent: Option<cards::Spent>,
     walk: Walk<EventId>,
     walking: bool,
     drafts: drafts::Drafts,
@@ -143,9 +144,10 @@ impl SessionView {
                         InputEvent::PressEnter {
                             shift: false,
                             secondary,
-                        } => this.send(*secondary, window, cx),
+                        } if !this.is_a_spent_enter(cx) => this.send(*secondary, window, cx),
                         InputEvent::Change => {
                             this.recall = None;
+                            this.spent = None;
                             this.slash.restart();
                             cx.notify();
                         }
@@ -183,6 +185,7 @@ impl SessionView {
             queue: QueueState::default(),
             cards: cards::HeldCards::default(),
             cards_in_sight: false,
+            spent: None,
             walk: Walk::new(cx),
             walking: false,
             drafts: drafts::Drafts::default(),

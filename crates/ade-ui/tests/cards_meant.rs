@@ -112,6 +112,13 @@ fn question(of: &TaskSession, request: &str, answer: Option<QuestionAnswer>) -> 
     })
 }
 
+fn answered(mut question: TraceEvent, index: usize) -> TraceEvent {
+    if let TracePayload::Question { answer, .. } = &mut question.payload {
+        *answer = Some(QuestionAnswer::Chosen { index });
+    }
+    question.finished()
+}
+
 fn permission(of: &TaskSession, request: &str, decision: Option<PermissionDecision>) -> TraceEvent {
     trace(of, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
         request_id: request.to_owned(),
@@ -182,11 +189,7 @@ fn a_double_click_answers_one_question_only(calm: bool, cx: &mut TestAppContext)
         if spot == 2 {
             desk.click(at, 1, false);
             assert_eq!(chosen(&mut desk), ("first".to_owned(), 2));
-            let mut answered = first.clone();
-            if let TracePayload::Question { answer, .. } = &mut answered.payload {
-                *answer = Some(QuestionAnswer::Chosen { index: 2 });
-            }
-            desk.tell(answered.finished());
+            desk.tell(answered(first.clone(), 2));
             for _ in 0..30 {
                 desk.click(at, 2, false);
                 pass(1, desk.cx);
