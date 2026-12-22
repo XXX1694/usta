@@ -200,6 +200,7 @@ pub fn qa_capture(id: EventId) -> ElementId {
 pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
 pub const PREVIEW_RUN: &str = "preview-run";
+pub const PREVIEW_SETTINGS: &str = "preview-settings";
 pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const PREVIEW_FRAME: &str = "preview-frame";
