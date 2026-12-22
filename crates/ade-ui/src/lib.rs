@@ -27,6 +27,7 @@ pub mod glass;
 mod home;
 pub mod ids;
 pub mod instance;
+mod kept;
 mod key_caps;
 mod launch;
 pub mod layout_memory;
