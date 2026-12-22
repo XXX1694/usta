@@ -11,7 +11,7 @@ use gpui_kit::{Entity, Role, TestAppContext, VisualTestContext, px, size};
 use std::sync::Arc;
 use support::agent::written;
 use support::board::{
-    WHY, click, going, label, over, passed, says, sees, show, steps, tell, waits,
+    WHY, click, failed, going, label, over, passed, says, sees, show, steps, tell, waits,
 };
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
@@ -124,6 +124,29 @@ fn more_lanes_than_fit_go_sideways_and_the_steps_stay(cx: &mut TestAppContext) {
     assert_eq!(after, left(cx, ids::board_lane(7)), "all rows go together");
     assert_eq!(left(cx, row), stays);
     assert!(after < px(880.), "the last lane is in sight now");
+}
+
+#[gpui_kit::test]
+fn opening_a_step_brings_the_lane_that_failed_into_sight(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut run = over(None);
+    run.differences.clear();
+    let mut lanes: Vec<_> = (1..=7)
+        .map(|at| passed(&format!("Phone {at}"), "ios"))
+        .collect();
+    lanes.insert(5, failed("Pixel 9 Pro", "android"));
+    run.lanes = lanes;
+    show(&shell, run, cx);
+    cx.simulate_resize(size(px(880.), px(1600.)));
+    frame(cx);
+    let window = px(880.);
+    let cell = |cx: &mut VisualTestContext| bounds(cx, ids::board_cell(2, 5)).unwrap();
+    assert!(cell(cx).left() > window, "it is far to the right");
+    click(cx, ids::board_step(2));
+    let now = cell(cx);
+    assert!(now.right() < window, "{now:?}");
+    click(cx, ids::board_step(2));
+    assert_eq!(cell(cx), now, "closing it moves nothing");
 }
 
 #[gpui_kit::test]
