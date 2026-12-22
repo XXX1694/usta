@@ -31,16 +31,20 @@ alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.23.1"
+block2 = "0.6.2"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
+dispatch2 = "0.3.1"
 futures-channel = "0.3.34"
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
 gpui-kit = "1.0.0"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
+mach2 = "0.8.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSResponder", "NSWindow"] }
 objc2-core-foundation = "0.3.2"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSError", "NSObject", "NSString", "NSUUID"] }
 objc2-io-surface = "0.3.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21.3"
