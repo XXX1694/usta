@@ -14,7 +14,7 @@ use crate::fill;
 use crate::marks::SHELL_ICON;
 use crate::motion::ticker;
 use crate::status::{Tone, gate_word, status_label};
-use crate::tokens::{Type, glow, halo, motion, size, space, width};
+use crate::tokens::{Type, halo, motion, size, space, width};
 
 const EMBER_HALO: f32 = 1.6;
 
@@ -219,11 +219,6 @@ pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
     } else {
         theme.border
     }
-}
-
-pub fn lit_primary(button: Button, enabled: bool, cx: &App) -> Button {
-    let accent = cx.theme().primary;
-    button.when(enabled, |button| button.shadow(glow(accent)))
 }
 
 pub trait Idle: Sized {

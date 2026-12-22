@@ -6,17 +6,18 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, div, relative};
+use gpui_kit::{
+    AnyElement, App, ClickEvent, Context, Div, SharedString, TestSupportExt, div, relative,
+};
 
 use super::super::SessionView;
 use super::super::rows::{Line, line};
-use super::title_row;
+use super::{footer, frame, title_row};
 use crate::fill;
 use crate::ids;
-use crate::surface::Card as _;
 use crate::theme::layout;
-use crate::tokens::{radius, size, space};
-use crate::widgets::{Idle as _, lit_primary, mono, row_icon};
+use crate::tokens::{Type, radius, size, space};
+use crate::widgets::{Idle as _, row_icon};
 
 const QUESTION: &str = "Question";
 
@@ -68,7 +69,7 @@ pub(in super::super) fn question(
     let session_id = event.session_id;
     let choice = view.choice(id);
     let sent = view.has_replied(id);
-    let (active, hover) = (fill::selected(cx), fill::hover(cx));
+    let hover = fill::hover(cx);
     let in_terminal = view
         .cockpit
         .read(cx)
@@ -105,12 +106,30 @@ pub(in super::super) fn question(
             );
         })
     };
-    v_flex()
+    let actions = {
+        let skip = Button::new(ids::question_action(id, "skip"))
+            .ghost()
+            .label(if in_terminal {
+                "Answer in terminal"
+            } else {
+                "Skip"
+            })
+            .idle(cx, sent)
+            .on_click(skip);
+        let ready = !sent && choice.is_some();
+        let go_on = (!options.is_empty()).then(|| {
+            Button::new(ids::question_action(id, "continue"))
+                .primary()
+                .label("Continue")
+                .idle_solid(cx, !ready)
+                .on_click(answer_with(QuestionAnswer::Chosen {
+                    index: choice.unwrap_or_default(),
+                }))
+        });
+        std::iter::once(skip).chain(go_on)
+    };
+    frame(!sent, cx)
         .id(ids::question_card(id))
-        .w_full()
-        .my(space::S4)
-        .gap(space::S2)
-        .waiting_card(!sent, cx)
         .child(title_row(
             div()
                 .id(ids::question_mark(id))
@@ -123,58 +142,57 @@ pub(in super::super) fn question(
         ))
         .child(
             v_flex()
+                .mx(-space::S2)
                 .gap(space::S0_5)
-                .children(options.iter().enumerate().map(|(index, option)| {
-                    let selected = choice == Some(index);
-                    h_flex()
+                .children(options.iter().enumerate().map(|(index, label)| {
+                    option(label, index, choice == Some(index), cx)
                         .id(ids::question_option(id, index))
-                        .w_full()
-                        .min_h(size::ROW_LG)
-                        .px(space::S2)
-                        .gap(space::S2)
-                        .rounded(radius::MD)
                         .cursor_pointer()
-                        .when(selected, |row| row.bg(active))
                         .hover(move |style| style.bg(hover))
                         .on_click(cx.listener(move |this, _, _, cx| this.choose(id, index, cx)))
-                        .child(mono((index + 1).to_string(), cx).flex_none().text_color(
-                            if selected {
-                                theme.primary
-                            } else {
-                                theme.muted_foreground
-                            },
-                        ))
-                        .child(div().min_w_0().child(SharedString::from(option.clone())))
                         .test_support()
                 })),
         )
-        .child(
-            h_flex()
-                .justify_end()
-                .gap(space::S2)
-                .child(
-                    Button::new(ids::question_action(id, "skip"))
-                        .ghost()
-                        .label(if in_terminal {
-                            "Answer in terminal"
-                        } else {
-                            "Skip"
-                        })
-                        .idle(cx, sent)
-                        .on_click(skip),
-                )
-                .when(!options.is_empty(), |row| {
-                    let ready = !sent && choice.is_some();
-                    let continuing = Button::new(ids::question_action(id, "continue"))
-                        .primary()
-                        .label("Continue")
-                        .idle_solid(cx, !ready)
-                        .on_click(answer_with(QuestionAnswer::Chosen {
-                            index: choice.unwrap_or_default(),
-                        }));
-                    row.child(lit_primary(continuing, ready, cx))
-                }),
-        )
+        .child(footer(actions))
         .test_support()
         .into_any_element()
+}
+
+pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
+    let theme = cx.theme();
+    h_flex()
+        .w_full()
+        .min_h(size::ROW_LG)
+        .py(space::S1)
+        .px(space::ICON_EDGE)
+        .gap(space::ICON_EDGE)
+        .rounded(radius::MD)
+        .when(chosen, |row| row.bg(fill::selected(cx)))
+        .child(
+            h_flex()
+                .flex_none()
+                .size(size::KEY)
+                .justify_center()
+                .rounded(radius::MD)
+                .border_1()
+                .border_color(if chosen {
+                    theme.foreground
+                } else {
+                    theme.input
+                })
+                .type_caption()
+                .font_family(theme.mono_font_family.clone())
+                .text_color(if chosen {
+                    theme.foreground
+                } else {
+                    theme.muted_foreground
+                })
+                .child(SharedString::from((index + 1).to_string())),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(SharedString::from(label.to_owned())),
+        )
 }
