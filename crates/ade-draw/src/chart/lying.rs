@@ -49,12 +49,12 @@ pub(super) fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
     };
     let thick = if lanes > 1 { GROUPED } else { ALONE };
     let tall = thick * lanes as f32 + GAP * (lanes as f32 - 1.0);
-    for place in 0..count {
+    for (place, name) in names.iter().enumerate() {
         let middle = y + tall / 2.0;
         let is_marked = bar_ink(chart, 0, place) == Ink::Accent;
         let ink = if is_marked { Ink::Text } else { Ink::Quiet };
         let at = Point::new(left - APART, middle);
-        figure.write(Part::Plain, at, &names[place], Face::Note, ink, Align::End);
+        figure.write(Part::Plain, at, name, Face::Note, ink, Align::End);
         let lying = |y: f32, thick: f32, from: f64, to: f64| {
             let (one, other) = (x_of(from), x_of(to));
             Area::new(one.min(other), y, (one - other).abs().max(1.0), thick)

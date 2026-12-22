@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use ade_draw::mermaid::read;
 use ade_draw::{Body, Diagram, Heads, Kind, Look, Sequence, Step, Style};
 

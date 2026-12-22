@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use ade_draw::ask::{CHART, DIAGRAM, PICTURE, Wish, read};
 use ade_draw::{Body, Chart, Diagram, Form, Guess, Kind, Step, Style};
 use serde_json::{Value, json};

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use ade_draw::{
     Actor, Align, Area, Axis, Chart, Figure, Form, Guess, Ink, Limit, Moment, Part, Ruler,
     Sequence, Series, Shape, Step, Timeline, chart, sequence, timeline,

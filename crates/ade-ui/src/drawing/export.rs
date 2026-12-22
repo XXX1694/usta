@@ -50,7 +50,7 @@ fn png(text: &str, renderer: &SvgRenderer) -> Result<Vec<u8>> {
     let image = renderer.render_parsed(&read, SvgSize::ScaleFactor(SHARP / 2.0))?;
     let size = image.size(0);
     let mut pixels = image.as_bytes(0).context("the picture is empty")?.to_vec();
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     let (width, height) = (size.width.0.try_into()?, size.height.0.try_into()?);

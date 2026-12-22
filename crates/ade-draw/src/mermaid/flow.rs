@@ -201,7 +201,11 @@ impl Reader {
         let member = |diagram: &Diagram, group: usize, first: bool| {
             let mut inside = (0..diagram.nodes.len())
                 .filter(|node| within(diagram, diagram.nodes[*node].group, group));
-            if first { inside.next() } else { inside.last() }
+            if first {
+                inside.next()
+            } else {
+                inside.next_back()
+            }
         };
         for (from, to, tie) in std::mem::take(&mut self.loose) {
             let find = |diagram: &Diagram, id: &str, first: bool| match nodes.get(id) {

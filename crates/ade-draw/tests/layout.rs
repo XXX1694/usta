@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use ade_draw::{
     Area, Diagram, Direction, Edge, Figure, Frame, Guess, Look, Node, Part, Point, Ruler, Shape,
     diagram,
@@ -203,11 +205,8 @@ fn joined(diagram: &Diagram, seen: &Seen, faults: &mut Vec<String>) {
                 continue;
             }
             let shares = |level: bool| {
-                let (across, along): (fn(&Point) -> f32, fn(&Point) -> f32) = if level {
-                    (|point| point.y, |point| point.x)
-                } else {
-                    (|point| point.x, |point| point.y)
-                };
+                let across = |point: &Point| if level { point.y } else { point.x };
+                let along = |point: &Point| if level { point.x } else { point.y };
                 let same = [b, c, d]
                     .iter()
                     .all(|end| (across(end) - across(a)).abs() < 1.5);
@@ -230,9 +229,6 @@ fn two_hundred_drawings_keep_every_node_line_and_label_apart() {
         let figure = diagram::figure(&diagram, 600.0, &Guess);
         let faults = faults(&diagram, &figure);
         if !faults.is_empty() {
-            if std::env::var("SHOW").is_ok() {
-                show(seed, &figure);
-            }
             broken.push(format!("{seed}: {}", faults.join("; ")));
         }
     }
@@ -251,22 +247,4 @@ fn the_same_diagram_is_always_drawn_the_same() {
         let once = diagram::figure(&diagram, 600.0, &Guess);
         assert_eq!(once, diagram::figure(&diagram, 600.0, &Guess));
     }
-}
-
-fn show(seed: u64, figure: &Figure) {
-    let ink = |ink: ade_draw::Ink| match ink {
-        ade_draw::Ink::Ground => "#050505".to_owned(),
-        ade_draw::Ink::Inset => "#141414".to_owned(),
-        ade_draw::Ink::Text => "#ededed".to_owned(),
-        _ => "#808080".to_owned(),
-    };
-    let palette = ade_draw::write::Palette {
-        ink: &ink,
-        sign: &|_| None,
-        font: "Helvetica Neue",
-        mono: "Menlo",
-    };
-    let folder = std::env::var("SHOW").unwrap();
-    let text = ade_draw::write::svg(figure, "broken", &palette);
-    std::fs::write(format!("{folder}/{seed}.svg"), text).unwrap();
 }

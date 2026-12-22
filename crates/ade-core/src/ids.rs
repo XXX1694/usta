@@ -59,17 +59,17 @@ const PRIME: u64 = 0x0000_0100_0000_01b3;
 
 impl EventId {
     pub fn derived(session: SessionId, name: &str) -> Self {
-        let mut bytes = [0; 16];
-        for (half, seed) in bytes.chunks_exact_mut(8).zip(SEEDS) {
-            let known = session.as_uuid();
+        let known = session.as_uuid();
+        let half = |seed: u64| {
             let text = known.as_bytes().iter().chain(name.as_bytes());
-            let mixed = text.fold(seed, |mixed, byte| {
+            text.fold(seed, |mixed, byte| {
                 (mixed ^ u64::from(*byte))
                     .wrapping_mul(PRIME)
                     .rotate_left(5)
-            });
-            half.copy_from_slice(&mixed.to_be_bytes());
-        }
+            })
+        };
+        let [first, second] = SEEDS.map(half);
+        let bytes = (u128::from(first) << 64 | u128::from(second)).to_be_bytes();
         Self(uuid::Builder::from_custom_bytes(bytes).into_uuid())
     }
 }

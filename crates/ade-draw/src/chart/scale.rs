@@ -166,7 +166,7 @@ mod tests {
                 "{low} {high} {scale:?}"
             );
             assert!((2..=6).contains(&ticks.len()), "{low} {high} {ticks:?}");
-            assert!(ticks.iter().any(|tick| *tick == 0.0));
+            assert!(ticks.contains(&0.0));
         }
     }
 

@@ -204,6 +204,12 @@ impl Reader {
         let wanted = if first { Look::Start } else { Look::End };
         let mut inside = (0..nodes.len()).filter(|at| nodes[*at].group == Some(*group));
         let marked = inside.clone().find(|at| nodes[*at].look == wanted);
-        marked.or_else(|| if first { inside.next() } else { inside.last() })
+        marked.or_else(|| {
+            if first {
+                inside.next()
+            } else {
+                inside.next_back()
+            }
+        })
     }
 }
