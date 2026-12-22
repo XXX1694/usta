@@ -5,7 +5,6 @@ mod preview;
 mod run_control;
 mod runtime;
 mod terminal;
-mod touch;
 mod verification;
 
 use std::collections::HashMap;

@@ -1,7 +1,8 @@
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Hsla};
+use gpui_kit::{App, Hsla, rgb};
 
-use crate::tokens::{BUBBLE_MIX, IDLE_MIX, RING_ALPHA, mix};
+use crate::theme::device;
+use crate::tokens::{BUBBLE_MIX, FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, RING_ALPHA, mix};
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
@@ -42,4 +43,16 @@ pub fn idle(cx: &App) -> Hsla {
 
 pub fn idle_lit(cx: &App) -> Hsla {
     cx.theme().muted_foreground
+}
+
+pub fn bezel() -> Hsla {
+    rgb(device::BEZEL).into()
+}
+
+pub fn finger() -> Hsla {
+    Hsla::from(rgb(device::FINGER)).opacity(FINGER_ALPHA)
+}
+
+pub fn finger_edge() -> Hsla {
+    Hsla::from(rgb(device::FINGER_EDGE)).opacity(FINGER_EDGE_ALPHA)
 }

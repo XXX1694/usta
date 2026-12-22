@@ -121,14 +121,14 @@ impl Operator {
     }
 
     async fn ready(&mut self, cx: &mut AsyncApp) {
-        self.settle().await;
+        self.settle(cx).await;
         self.kit(ASIDE, cx);
         let began = Instant::now();
         while began.elapsed() < OPENING {
             let ready =
-                cx.update(|cx| stage::current(cx).is_none_or(|stage| stage.read(cx).is_ready()));
+                cx.update(|cx| stage::current(cx).is_none_or(|stage| stage.read(cx).is_ready(cx)));
             self.kit(PUMP, cx);
-            self.settle().await;
+            self.settle(cx).await;
             if ready {
                 return;
             }
@@ -169,7 +169,7 @@ impl Operator {
             Order::Next(count) => {
                 for _ in 0..count {
                     self.cue(cx)?;
-                    self.settle().await;
+                    self.settle(cx).await;
                 }
             }
             Order::Repeat(count, line) => {
@@ -255,12 +255,13 @@ impl Operator {
     }
 
     async fn frame(&mut self, at: Duration, cx: &mut AsyncApp) {
+        stage::pass(at.saturating_sub(self.clock.passed()));
         self.clock.move_to(at);
         if let Some(held) = self.held {
             let passed = TimeDelta::from_std(at).unwrap_or_default();
             time::hold(held + passed);
         }
-        self.settle().await;
+        self.settle(cx).await;
         self.kit(PUMP, cx);
     }
 
@@ -277,17 +278,23 @@ impl Operator {
         film.take(&picture?, scale)
     }
 
-    async fn settle(&self) {
+    async fn settle(&self, cx: &mut AsyncApp) {
         let began = Instant::now();
         let mut calm = 0;
         while calm < CALM && began.elapsed() < PATIENCE {
             self.real.timer(LOOK).await;
-            calm = if self.clock.is_idle() { calm + 1 } else { 0 };
+            let still =
+                cx.update(|cx| stage::current(cx).is_none_or(|on| on.read(cx).is_settled(cx)));
+            calm = if still && self.clock.is_idle() {
+                calm + 1
+            } else {
+                0
+            };
         }
     }
 
     async fn let_the_bars_fade(&mut self, cx: &mut AsyncApp) {
-        self.settle().await;
+        self.settle(cx).await;
         self.kit(PUMP, cx);
         self.real.timer(BARS_REST).await;
         let began = Instant::now();
@@ -295,7 +302,7 @@ impl Operator {
             self.kit(PUMP, cx);
             self.real.timer(BARS_FRAME).await;
         }
-        self.settle().await;
+        self.settle(cx).await;
     }
 
     fn kit(&mut self, line: &str, cx: &mut AsyncApp) -> Option<String> {
@@ -303,9 +310,9 @@ impl Operator {
     }
 
     async fn kit_line(&mut self, line: &str, cx: &mut AsyncApp) -> Result<String> {
-        self.settle().await;
+        self.settle(cx).await;
         let reply = self.kit(line, cx).unwrap_or_default();
-        self.settle().await;
+        self.settle(cx).await;
         if line.starts_with(RESIZE) {
             self.kit(ASIDE, cx);
         }

@@ -73,7 +73,7 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
 
     cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
     wait_until(cx, "the live frame", |cx| {
-        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+        panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });
     cx.update(|window, _| assert!(window.find(ids::PREVIEW_FRAME).visible()));
 
@@ -82,15 +82,15 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
     let streamed = notes.frames();
     std::thread::sleep(Duration::from_millis(400));
     assert_eq!(notes.frames(), streamed);
-    assert!(!panel.read_with(cx, |panel, _| panel.has_frame(running.id)));
+    assert!(!panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx)));
 
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
     wait_until(cx, "the frame to come back", |cx| {
-        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+        panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });
     call(&toolbox, running.id, "device_stop", json!({}));
     wait_until(cx, "the screen to go", |cx| {
-        !panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+        !panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });
     assert_eq!(
         cockpit.read_with(cx, |cockpit, _| cockpit.device_surface(running.id)),
@@ -126,7 +126,7 @@ fn the_screen_comes_back_when_the_agent_starts_a_device_again(cx: &mut TestAppCo
     });
     cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
     wait_until(cx, "the live frame", |cx| {
-        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+        panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });
 
     toolbox.close(running.id);
@@ -135,7 +135,8 @@ fn the_screen_comes_back_when_the_agent_starts_a_device_again(cx: &mut TestAppCo
     call(&toolbox, running.id, "open_app", target);
 
     wait_until(cx, "frames of the second device", |cx| {
-        notes.frames() > streamed && panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+        notes.frames() > streamed
+            && panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });
     cx.update(|window, _| assert!(window.find(ids::PREVIEW_FRAME).visible()));
 }
@@ -333,7 +334,7 @@ fn a_phone_screen_fits_into_the_preview_above_the_verification_card(cx: &mut Tes
     });
     cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
     wait_until(cx, "the live frame", |cx| {
-        panel.read_with(cx, |panel, _| panel.has_frame(running.id))
+        panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });
     wait_until(cx, "the verification card", |cx| {
         cx.update(|window, _| window.try_find(ids::QA_CARD).is_some())

@@ -1,8 +1,12 @@
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, ProjectId, SessionId, TaskSession};
+use ade_devices::Beats;
 use ade_mcp::{DemoMachine, Toolbox};
+
+use crate::offscreen;
 
 pub(super) const PHONE: &str = ade_devices::DEMO_PHONE;
 const PROJECT: &str = "harbor_app";
@@ -11,7 +15,23 @@ const MOST: usize = 4;
 
 pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     let home = std::env::temp_dir().join(FOLDER);
-    Toolbox::on(bus.clone(), &home, Arc::new(DemoMachine))
+    let machine = DemoMachine::keeping_time_with(beats().clone());
+    Toolbox::on(bus.clone(), &home, Arc::new(machine))
+}
+
+pub fn pass(time: Duration) {
+    beats().advance(time);
+}
+
+fn beats() -> &'static Beats {
+    static BEATS: OnceLock<Beats> = OnceLock::new();
+    BEATS.get_or_init(|| {
+        if offscreen::is_scripted() {
+            Beats::by_hand()
+        } else {
+            Beats::default()
+        }
+    })
 }
 
 pub async fn hand_out(mut heard: BusSubscription, toolbox: Toolbox) {

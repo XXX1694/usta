@@ -166,3 +166,9 @@ pub mod ansi {
     pub const NORMAL: [u32; 6] = [0xe5636b, 0x46c08a, 0xe2a646, 0x5b9cf5, 0xb58ae6, 0x4fb8c9];
     pub const BRIGHT: [u32; 6] = [0xf08a90, 0x7ad4ab, 0xedc27a, 0x8bbaf8, 0xcdaef0, 0x84d0dc];
 }
+
+pub mod device {
+    pub const BEZEL: u32 = 0x050506;
+    pub const FINGER: u32 = 0xffffff;
+    pub const FINGER_EDGE: u32 = 0x141417;
+}
