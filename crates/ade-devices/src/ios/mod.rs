@@ -16,11 +16,14 @@ mod tidy;
 mod ui;
 
 use std::env;
+#[cfg(target_os = "macos")]
+use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use crate::error::DeviceError;
 use crate::leash::Leash;
+use crate::loans::Loans;
 use crate::program::{Program, find_program};
 
 pub use boots::Boots;
@@ -36,6 +39,11 @@ const PICTURE: Duration = Duration::from_secs(8);
 const QUICK: Duration = Duration::from_secs(15);
 const SLOW: Duration = Duration::from_secs(30);
 const LONGEST_BOOT: Duration = Duration::from_secs(3600);
+#[cfg(target_os = "macos")]
+const SHELL: &str = "/bin/sh";
+#[cfg(target_os = "macos")]
+const CLIPBOARD_THEN_SHUT_DOWN: &str =
+    r#"udid="$1"; shift; "$@" pbcopy "$udid"; exec "$@" shutdown "$udid""#;
 const XCRUN_HINT: &str = "xcode-select --install";
 pub const AXE_HINT: &str = "brew install cameroncooke/axe/axe";
 pub const SCREEN_FLAG: &str = "--simulator-screen";
@@ -56,6 +64,9 @@ pub struct Simctl {
     screen: Option<Program>,
     boots: Boots,
     under_way: Leash,
+    loans: Loans,
+    #[cfg(target_os = "macos")]
+    drawers: clipboard::Drawers,
 }
 
 impl Simctl {
@@ -75,6 +86,9 @@ impl Simctl {
             screen: None,
             boots: Boots::default(),
             under_way: Leash::default(),
+            loans: Loans::default(),
+            #[cfg(target_os = "macos")]
+            drawers: clipboard::Drawers::default(),
         }
     }
 
@@ -86,6 +100,12 @@ impl Simctl {
     #[must_use]
     pub fn noting(mut self, boots: Boots) -> Simctl {
         self.boots = boots;
+        self
+    }
+
+    #[must_use]
+    pub fn lending(mut self, loans: Loans) -> Simctl {
+        self.loans = loans;
         self
     }
 
@@ -159,6 +179,14 @@ impl Simctl {
 
     pub fn shut_down_unwaited(&self, udid: &str) -> Result<(), DeviceError> {
         self.under_way.cut();
+        #[cfg(target_os = "macos")]
+        if let Some(text) = self.drawers.take(udid) {
+            let shell = Path::new(SHELL);
+            let both = self
+                .simctl
+                .through(shell, CLIPBOARD_THEN_SHUT_DOWN, &[udid]);
+            return both.fed_unwaited(&[], &text);
+        }
         self.simctl
             .command(&["shutdown", udid])
             .stdin(Stdio::null())
@@ -166,6 +194,11 @@ impl Simctl {
             .stderr(Stdio::null())
             .spawn()?;
         Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn clipboard_of(&self, udid: &str) -> clipboard::Clipboard {
+        clipboard::Clipboard::of(self.simctl.clone(), udid).kept_in(&self.drawers, &self.loans)
     }
 
     #[cfg(target_os = "macos")]

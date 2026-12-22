@@ -121,6 +121,31 @@ impl Program {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    pub(crate) fn fed_unwaited(&self, args: &[&str], input: &str) -> Result<(), DeviceError> {
+        let mut child = self
+            .command(args)
+            .env("LC_ALL", UTF8_LOCALE)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        if let Some(mut pipe) = child.stdin.take() {
+            pipe.write_all(input.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn through(&self, shell: &Path, script: &str, words: &[&str]) -> Program {
+        let mut leading = vec!["-c".to_owned(), script.to_owned(), self.name()];
+        leading.extend(words.iter().map(|word| (*word).to_owned()));
+        leading.push(self.path.to_string_lossy().into_owned());
+        leading.extend(self.leading.iter().cloned());
+        Program {
+            path: shell.to_owned(),
+            leading,
+        }
+    }
+
     fn outcome(
         &self,
         mut child: Child,

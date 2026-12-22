@@ -63,7 +63,7 @@ impl IosDevice {
             simctl: tools.simctl.clone(),
             axe: tools.axe.clone(),
             #[cfg(target_os = "macos")]
-            clipboard: Clipboard::of(tools.simctl.clone(), &udid),
+            clipboard: tools.clipboard_of(&udid),
             #[cfg(target_os = "macos")]
             live: OnceLock::new(),
             #[cfg(target_os = "macos")]
@@ -320,6 +320,8 @@ impl Device for IosDevice {
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {
+        #[cfg(target_os = "macos")]
+        self.clipboard.settle();
         Ok(())
     }
 }

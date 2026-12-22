@@ -212,7 +212,9 @@ impl ThisMac {
     }
 
     fn simulator(&self, udid: &str) -> Result<Box<dyn Device>, DeviceError> {
-        let simctl = Simctl::locate()?.noting(self.boots.clone());
+        let simctl = Simctl::locate()?
+            .noting(self.boots.clone())
+            .lending(self.loans.clone());
         if !simctl.has_axe() {
             return Err(no_axe());
         }
