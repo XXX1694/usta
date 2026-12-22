@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{FileDiff, GitError};
+use ade_git::{FileDiff, GitError, Reverted};
 use gpui_kit::{AppContext as _, Context};
 
 use super::{Change, Cockpit};
@@ -22,12 +22,14 @@ pub enum GitAction {
 pub struct GitNote {
     pub text: String,
     pub failed: bool,
+    pub undo: Option<Reverted>,
 }
 
 #[derive(Default)]
 struct Done {
     note: Option<String>,
     open: Option<String>,
+    undo: Option<Reverted>,
 }
 
 #[derive(Default)]
@@ -55,27 +57,33 @@ impl Reviews {
     }
 }
 
+pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
+    backup
+        .strip_prefix(root)
+        .unwrap_or(backup)
+        .display()
+        .to_string()
+}
+
 fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, GitError> {
     let quiet = |()| Done::default();
-    let kept = |backup: &Path| Done {
+    let kept = |reverted: Reverted| Done {
         note: Some(format!(
             "Undone. The old text is kept in {}",
-            backup.strip_prefix(root).unwrap_or(backup).display()
+            shown_in(root, &reverted.backup)
         )),
         open: None,
+        undo: Some(reverted),
     };
     match action {
         GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet),
         GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet),
-        GitAction::RevertHunk { file, hunk } => {
-            ade_git::revert_hunk(root, &file, hunk).map(|reverted| kept(&reverted.backup))
-        }
-        GitAction::Discard(file) => {
-            ade_git::discard_file(root, &file).map(|reverted| kept(&reverted.backup))
-        }
+        GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk).map(kept),
+        GitAction::Discard(file) => ade_git::discard_file(root, &file).map(kept),
         GitAction::Commit(message) => ade_git::commit(root, &message).map(|commit| Done {
             note: Some(format!("Committed as {commit}")),
             open: None,
+            undo: None,
         }),
         GitAction::OpenPr => {
             ade_git::push(root)?;
@@ -87,6 +95,7 @@ fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, G
             Ok(Done {
                 note: Some(note.to_owned()),
                 open: url,
+                undo: None,
             })
         }
     }
@@ -161,11 +170,13 @@ impl Cockpit {
                 done.note.map(|text| GitNote {
                     text,
                     failed: false,
+                    undo: done.undo,
                 })
             }
             Err(error) => Some(GitNote {
                 text: sentence(&error.to_string()),
                 failed: true,
+                undo: None,
             }),
         };
         self.reviews.finish(root, note);

@@ -1,0 +1,107 @@
+use ade_core::{AgentStatus, SessionId, Timeline, TimelineChange};
+use gpui_kit::{App, Context, FollowMode, Window};
+
+use super::SessionView;
+use crate::cockpit::Change;
+use crate::motion;
+
+impl SessionView {
+    pub(super) fn timeline_extent(&self, cx: &App) -> (usize, u64) {
+        self.shown
+            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
+            .map_or((0, 0), |timeline| (timeline.len(), timeline.trimmed()))
+    }
+
+    pub(super) fn follow_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.cockpit.read(cx).selected();
+        if selected != self.shown {
+            self.keep_draft(cx);
+            self.recall = None;
+            self.shown = selected;
+            self.expanded.clear();
+            self.choices.clear();
+            self.replied.clear();
+            self.effort.close();
+            self.slash.closed = None;
+            self.restart_list(cx);
+            self.restore_draft(window, cx);
+        }
+        cx.notify();
+    }
+
+    fn restart_list(&mut self, cx: &App) {
+        let (length, trimmed) = self.timeline_extent(cx);
+        self.trimmed = trimmed;
+        self.list.reset(length);
+        self.list.set_follow_mode(FollowMode::Tail);
+        self.list.scroll_to_end();
+    }
+
+    fn sync_list(&mut self, cx: &App) {
+        let (target, trimmed) = self.timeline_extent(cx);
+        let pinned = self
+            .shown
+            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
+            .map_or(0, Timeline::waiting_at_front);
+        let dropped = usize::try_from(trimmed.saturating_sub(self.trimmed))
+            .unwrap_or(usize::MAX)
+            .min(self.list.item_count());
+        self.trimmed = trimmed;
+        if dropped > 0 {
+            self.list.splice(0..dropped, 0);
+            self.list
+                .remeasure_items(0..pinned.min(self.list.item_count()));
+        }
+        let current = self.list.item_count();
+        if target > current {
+            self.list.splice(current..current, target - current);
+        } else if target < current {
+            self.list.reset(target);
+        }
+    }
+
+    pub(super) fn row_now(&self, at: usize, trimmed_before: u64) -> Option<usize> {
+        let absolute = trimmed_before.checked_add(u64::try_from(at).ok()?)?;
+        let row = usize::try_from(absolute.checked_sub(self.trimmed)?).ok()?;
+        (row < self.list.item_count()).then_some(row)
+    }
+
+    pub(super) fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
+        match change {
+            Change::Timeline {
+                session,
+                change,
+                trimmed_before,
+            } if Some(session) == self.shown => {
+                self.sync_list(cx);
+                match change {
+                    TimelineChange::Changed { at } => {
+                        if let Some(row) = self.row_now(at, trimmed_before) {
+                            self.list.remeasure_items(row..row + 1);
+                        }
+                    }
+                    TimelineChange::Added { at } => self.arrived(at, trimmed_before, cx),
+                }
+            }
+            Change::Session(session) => self.clock_work(session, cx),
+            Change::SessionRemoved(session) => {
+                self.drafts.forget(session);
+                self.working.remove(&session);
+                self.forget_queue(session);
+            }
+            Change::TimelineTrimmed(session) if Some(session) == self.shown => {
+                self.sync_list(cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn clock_work(&mut self, id: SessionId, cx: &App) {
+        let status = self.cockpit.read(cx).state().session(id);
+        if status.is_some_and(|session| session.agent_status == AgentStatus::Working) {
+            self.working.entry(id).or_insert_with(|| motion::now(cx));
+        } else {
+            self.working.remove(&id);
+        }
+    }
+}

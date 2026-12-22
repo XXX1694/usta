@@ -175,8 +175,9 @@ impl Cockpit {
             work::prepare(&yard, &holder, &branch, &in_use, hooks.as_ref())
         });
         cx.spawn_in(window, async move |this, cx| {
-            let slot = job.await;
+            let equipped = job.await;
             this.update_in(cx, |this, window, cx| {
+                let slot = this.settle_slot(equipped, cx);
                 this.slot_ready(session, wanted, slot, window, cx);
             })
             .ok();
@@ -254,8 +255,9 @@ impl Cockpit {
             work::reclaim(&yard, index, &holder, &branch, hooks.as_ref())
         });
         cx.spawn_in(window, async move |this, cx| {
-            let slot = job.await;
+            let equipped = job.await;
             this.update_in(cx, |this, window, cx| {
+                let slot = this.settle_slot(equipped, cx);
                 this.slots.preparing = None;
                 match slot {
                     Ok(_) => {

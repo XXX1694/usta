@@ -4,9 +4,11 @@ use gpui_kit::{ElementId, SharedString};
 use crate::cockpit::{GroupKey, HomeKey};
 
 mod changes;
+mod composer;
 mod permission;
 
 pub use changes::*;
+pub use composer::*;
 pub use permission::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
@@ -27,13 +29,6 @@ pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
 pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
-pub const COMPOSER: &str = "composer";
-pub const COMPOSER_MODE: &str = "composer-mode";
-pub const COMPOSER_SEND: &str = "composer-send";
-pub const COMPOSER_MODEL: &str = "composer-model";
-pub const COMPOSER_EFFORT: &str = "composer-effort";
-pub const COMPOSER_PLUS: &str = "composer-plus";
-pub const COMPOSER_GOAL_CANCEL: &str = "composer-goal-cancel";
 pub const EFFORT_POPOVER: &str = "effort-popover";
 pub const EFFORT_SLIDER: &str = "effort-slider";
 pub const EFFORT_PANEL: &str = "effort-panel";
@@ -42,8 +37,6 @@ pub const GOAL_CARD: &str = "goal-card";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const USAGE_COMPACT: &str = "usage-compact";
-pub const COMPOSER_GOAL: &str = "composer-goal";
-pub const QUEUE: &str = "composer-queue";
 pub const USAGE_CONTEXT: &str = "usage-context";
 pub const USAGE_LINE: &str = "usage-line";
 pub const PANEL_TABS: &str = "panel-tabs";
@@ -99,14 +92,6 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
-
-pub fn queued(session: SessionId, at: usize) -> ElementId {
-    ElementId::Name(SharedString::from(format!("queued-{session}-{at}")))
-}
-
-pub fn queued_remove(session: SessionId, at: usize) -> ElementId {
-    ElementId::Name(SharedString::from(format!("queued-remove-{session}-{at}")))
-}
 
 pub fn gallery_section(title: &str) -> ElementId {
     ElementId::Name(SharedString::from(format!(
@@ -238,6 +223,7 @@ pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const PREVIEW_FRAME: &str = "preview-frame";
 pub const PREVIEW_PICTURE: &str = "preview-picture";
+pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
 pub fn preview_screen(index: usize) -> ElementId {
     if index == 0 {
         ElementId::from(PREVIEW_PICTURE)

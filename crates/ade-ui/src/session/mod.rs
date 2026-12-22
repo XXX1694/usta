@@ -3,35 +3,41 @@ mod blank;
 pub(crate) mod cards;
 mod clear;
 pub(crate) mod composer;
+mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
+mod drafts;
 pub(crate) mod effort;
 pub(crate) mod effort_face;
+mod feed;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
 mod input;
 mod items;
+mod jump;
 mod keys;
 pub(crate) mod queue;
+mod recall;
 mod run;
 mod said;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
+mod stop;
 mod tasks;
 mod thinking;
 pub(crate) mod usage;
 
-use composer_state::{EffortState, GoalState, QueueState, SlashState};
+use composer_state::{EffortState, GoalState, SlashState};
+pub(crate) use jump::{jump_button, lifted};
+use queue::QueueState;
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use ade_core::{
-    AgentKind, AgentStatus, EventId, SessionId, TaskSession, Timeline, TimelineChange, TimelineItem,
-};
+use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineItem};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
@@ -59,7 +65,7 @@ pub struct SessionView {
     replied: HashSet<EventId>,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
-    working: Option<(SessionId, Instant)>,
+    working: HashMap<SessionId, Instant>,
     last_arrival: Option<Instant>,
     folds: Toggles<EventId>,
     tasks_open: Option<bool>,
@@ -71,6 +77,8 @@ pub struct SessionView {
     goal: GoalState,
     queue: QueueState,
     cards: cards::HeldCards,
+    drafts: drafts::Drafts,
+    recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
     _subscriptions: [Subscription; 4],
 }
@@ -89,8 +97,8 @@ impl SessionView {
         list.set_follow_mode(FollowMode::Tail);
         let subscriptions =
             [
-                cx.observe(&cockpit, |this, _, cx| {
-                    this.follow_selection(cx);
+                cx.observe_in(&cockpit, window, |this, _, window, cx| {
+                    this.follow_selection(window, cx);
                     this.flush_queue(cx);
                 }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
@@ -108,6 +116,7 @@ impl SessionView {
                             secondary,
                         } => this.send(*secondary, window, cx),
                         InputEvent::Change => {
+                            this.recall = None;
                             this.slash.restart();
                             cx.notify();
                         }
@@ -127,7 +136,7 @@ impl SessionView {
             replied: HashSet::new(),
             trimmed: 0,
             fresh: HashMap::new(),
-            working: None,
+            working: HashMap::new(),
             last_arrival: None,
             folds: Toggles::default(),
             tasks_open: None,
@@ -139,6 +148,8 @@ impl SessionView {
             goal: GoalState::default(),
             queue: QueueState::default(),
             cards: cards::HeldCards::default(),
+            drafts: drafts::Drafts::default(),
+            recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             _subscriptions: subscriptions,
         }
@@ -162,88 +173,6 @@ impl SessionView {
 
     pub fn composer(&self) -> &Entity<TextareaState> {
         &self.composer
-    }
-
-    fn timeline_extent(&self, cx: &App) -> (usize, u64) {
-        self.shown
-            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
-            .map_or((0, 0), |timeline| (timeline.len(), timeline.trimmed()))
-    }
-
-    fn follow_selection(&mut self, cx: &mut Context<Self>) {
-        let selected = self.cockpit.read(cx).selected();
-        if selected != self.shown {
-            self.shown = selected;
-            self.expanded.clear();
-            self.choices.clear();
-            self.replied.clear();
-            self.goal.mode = false;
-            self.effort.close();
-            self.slash.closed = None;
-            self.restart_list(cx);
-        }
-        cx.notify();
-    }
-
-    fn restart_list(&mut self, cx: &App) {
-        let (length, trimmed) = self.timeline_extent(cx);
-        self.trimmed = trimmed;
-        self.list.reset(length);
-        self.list.set_follow_mode(FollowMode::Tail);
-        self.list.scroll_to_end();
-    }
-
-    fn sync_list(&mut self, cx: &App) {
-        let (target, trimmed) = self.timeline_extent(cx);
-        let pinned = self
-            .shown
-            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
-            .map_or(0, Timeline::waiting_at_front);
-        let dropped = usize::try_from(trimmed.saturating_sub(self.trimmed))
-            .unwrap_or(usize::MAX)
-            .min(self.list.item_count());
-        self.trimmed = trimmed;
-        if dropped > 0 {
-            self.list.splice(0..dropped, 0);
-            self.list
-                .remeasure_items(0..pinned.min(self.list.item_count()));
-        }
-        let current = self.list.item_count();
-        if target > current {
-            self.list.splice(current..current, target - current);
-        } else if target < current {
-            self.list.reset(target);
-        }
-    }
-
-    fn row_now(&self, at: usize, trimmed_before: u64) -> Option<usize> {
-        let absolute = trimmed_before.checked_add(u64::try_from(at).ok()?)?;
-        let row = usize::try_from(absolute.checked_sub(self.trimmed)?).ok()?;
-        (row < self.list.item_count()).then_some(row)
-    }
-
-    fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
-        match change {
-            Change::Timeline {
-                session,
-                change,
-                trimmed_before,
-            } if Some(session) == self.shown => {
-                self.sync_list(cx);
-                match change {
-                    TimelineChange::Changed { at } => {
-                        if let Some(row) = self.row_now(at, trimmed_before) {
-                            self.list.remeasure_items(row..row + 1);
-                        }
-                    }
-                    TimelineChange::Added { at } => self.arrived(at, trimmed_before, cx),
-                }
-            }
-            Change::TimelineTrimmed(session) if Some(session) == self.shown => {
-                self.sync_list(cx);
-            }
-            _ => {}
-        }
     }
 
     fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Option<AgentKind>)> {
@@ -285,19 +214,22 @@ impl SessionView {
             .is_some_and(|since| now.saturating_duration_since(*since) < timing::FRESH)
     }
 
+    pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
+        let since = self.working.get(&session)?;
+        Some(motion::now(cx).saturating_duration_since(*since))
+    }
+
     fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
         if session.agent_status != AgentStatus::Working {
-            self.working = None;
+            self.working.remove(&session.id);
             return None;
         }
-        match self.working {
-            Some((id, since)) if id == session.id => Some(since),
-            _ => {
-                let since = motion::now(cx);
-                self.working = Some((session.id, since));
-                Some(since)
-            }
-        }
+        Some(
+            *self
+                .working
+                .entry(session.id)
+                .or_insert_with(|| motion::now(cx)),
+        )
     }
 
     fn render_item(
@@ -361,6 +293,7 @@ impl Render for SessionView {
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .test_support()
                     .vertical_scrollbar(&self.list)
+                    .children(jump::watched(self, cx))
                     .into_any_element()
             })
             .child(

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ade_core::AgentKind;
+use ade_core::{AgentKind, SessionId};
 use gpui_kit::{Context, ExternalPaths, PathPromptOptions, Window};
 
 use super::SessionView;
@@ -24,6 +24,16 @@ pub fn mention_of(path: &Path, root: Option<&Path>) -> String {
     } else {
         format!("@{shown}")
     }
+}
+
+pub(super) fn mentioned(written: &str, paths: &[PathBuf], root: Option<&Path>) -> String {
+    let mentions: Vec<String> = paths.iter().map(|path| mention_of(path, root)).collect();
+    let glue = if written.is_empty() || written.ends_with(char::is_whitespace) {
+        ""
+    } else {
+        " "
+    };
+    format!("{written}{glue}{} ", mentions.join(" "))
 }
 
 impl SessionView {
@@ -73,6 +83,21 @@ impl SessionView {
         sent
     }
 
+    pub(super) fn run_command_in(
+        &mut self,
+        session: SessionId,
+        command: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let sent = self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.send_prompt_to(session, command, cx)
+        });
+        if sent {
+            self.note_sent(session, command, cx);
+            cx.notify();
+        }
+    }
+
     fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
         self.cockpit
             .read(cx)
@@ -91,6 +116,9 @@ impl SessionView {
     }
 
     pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.shown else {
+            return;
+        };
         let root = self.project_root(cx);
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -106,7 +134,7 @@ impl SessionView {
                 };
                 cx.update(|window, cx| {
                     view.update(cx, |view, cx| {
-                        view.mention(&paths, root.as_deref(), window, cx);
+                        view.mention_into(session, &paths, root.as_deref(), window, cx);
                     })
                     .ok();
                 })
@@ -148,14 +176,7 @@ impl SessionView {
         if paths.is_empty() {
             return;
         }
-        let mentions: Vec<String> = paths.iter().map(|path| mention_of(path, root)).collect();
-        let written = self.composer.read(cx).value().to_string();
-        let glue = if written.is_empty() || written.ends_with(char::is_whitespace) {
-            ""
-        } else {
-            " "
-        };
-        let text = format!("{written}{glue}{} ", mentions.join(" "));
+        let text = mentioned(&self.composer.read(cx).value(), paths, root);
         self.composer.update(cx, |composer, cx| {
             composer.set_value(text, window, cx);
             composer.focus(window, cx);

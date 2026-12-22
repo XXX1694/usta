@@ -3,13 +3,16 @@ use std::time::Duration;
 
 use ade_bridge::Installer;
 use ade_git::{GitError, Holders, MergeOutcome, Pool, Slot};
+use gpui_kit::Context;
 
 use super::{SlotRow, Worktrees};
 use crate::cockpit::review::{GitNote, sentence};
+use crate::cockpit::{Cockpit, Trouble};
 use crate::format::counted;
 
 const STALE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 const HOOK_SETTINGS: &str = ".claude/settings.local.json";
+const UNHOOKED: &str = "Claude Code hooks are missing in the worktree";
 const LISTED_CONFLICTS: usize = 3;
 
 #[derive(Clone)]
@@ -17,6 +20,21 @@ pub(super) struct Yard {
     pub(super) root: PathBuf,
     pub(super) home: PathBuf,
     pub(super) limit: u8,
+}
+
+impl Cockpit {
+    pub(super) fn settle_slot(
+        &mut self,
+        equipped: Result<Equipped, GitError>,
+        cx: &mut Context<Self>,
+    ) -> Result<Slot, GitError> {
+        equipped.map(|equipped| {
+            if let Some(trouble) = equipped.without_hooks {
+                self.report(trouble, cx);
+            }
+            equipped.slot
+        })
+    }
 }
 
 pub(super) fn explain(error: &GitError) -> String {
@@ -44,15 +62,31 @@ fn base_of(root: &Path) -> Result<String, GitError> {
     ade_git::snapshot(root)?.branch.ok_or(GitError::Detached)
 }
 
-fn equip(slot: &Slot, hooks: Option<&Installer>) {
-    let Some(hooks) = hooks else {
-        return;
-    };
-    if let Err(error) = hooks.install(&slot.path) {
-        tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
-    }
-    if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
-        tracing::warn!(%error, "the hook settings are not excluded from git in the worktree");
+pub(super) struct Equipped {
+    slot: Slot,
+    without_hooks: Option<Trouble>,
+}
+
+fn equip(slot: Slot, hooks: Option<&Installer>) -> Equipped {
+    let without_hooks = hooks.and_then(|hooks| {
+        let failed = hooks.install(&slot.path).err().map(|error| {
+            tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
+            Trouble::new(
+                format!("hooks-{}", slot.path.display()),
+                UNHOOKED,
+                format!(
+                    "Usta will not show what the agent does there until {HOOK_SETTINGS} is fixed. {error}"
+                ),
+            )
+        });
+        if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
+            tracing::warn!(%error, "the hook settings are not excluded from git in the worktree");
+        }
+        failed
+    });
+    Equipped {
+        slot,
+        without_hooks,
     }
 }
 
@@ -91,14 +125,13 @@ pub(super) fn prepare(
     branch: &str,
     in_use: &Holders,
     hooks: Option<&Installer>,
-) -> Result<Slot, GitError> {
+) -> Result<Equipped, GitError> {
     let pool = Pool::new(&yard.root, &yard.home, yard.limit)?;
     pool.settle(in_use)?;
     let base = base_of(&yard.root)?;
     let seed = ade_git::ignored_directories(&yard.root)?;
     let slot = pool.acquire(holder, branch, &base, &seed)?;
-    equip(&slot, hooks);
-    Ok(slot)
+    Ok(equip(slot, hooks))
 }
 
 pub(super) fn reclaim(
@@ -107,13 +140,12 @@ pub(super) fn reclaim(
     holder: &str,
     branch: &str,
     hooks: Option<&Installer>,
-) -> Result<Slot, GitError> {
+) -> Result<Equipped, GitError> {
     let pool =
         Pool::find(&yard.root, &yard.home, yard.limit)?.ok_or(GitError::NoSuchSlot(index))?;
     let base = base_of(&yard.root)?;
     let slot = pool.reacquire(index, holder, branch, &base)?;
-    equip(&slot, hooks);
-    Ok(slot)
+    Ok(equip(slot, hooks))
 }
 
 pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
@@ -123,10 +155,12 @@ pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
         MergeOutcome::Merged { commit } => GitNote {
             text: format!("Merged into {base} as {commit}."),
             failed: false,
+            undo: None,
         },
         MergeOutcome::UpToDate => GitNote {
             text: format!("{base} already has everything from this worktree."),
             failed: false,
+            undo: None,
         },
         MergeOutcome::Conflicts(files) => {
             let mut listed: Vec<&str> = files
@@ -144,6 +178,7 @@ pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
                     listed.join(", ")
                 ),
                 failed: true,
+                undo: None,
             }
         }
     };

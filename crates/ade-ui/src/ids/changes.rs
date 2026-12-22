@@ -6,6 +6,7 @@ pub const CHANGES_VIEW: &str = "changes-view";
 pub const CHANGES_REVIEW: &str = "changes-review";
 pub const CHANGES_BRANCH: &str = "changes-branch";
 pub const CHANGES_NOTE: &str = "changes-note";
+pub const CHANGES_UNDO: &str = "changes-undo";
 pub const CHANGES_NOTE_CLOSE: &str = "changes-note-close";
 pub const CHANGES_MESSAGE: &str = "changes-message";
 pub const COMMENT_BOX: &str = "comment-box";

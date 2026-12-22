@@ -30,7 +30,7 @@ pub use lease::Holders;
 pub use merge::MergeOutcome;
 pub use pool::{Pool, Slot};
 pub use remote::{compare_url, has_origin, push};
-pub use revert::{Reverted, discard_file, revert_hunk};
+pub use revert::{Reverted, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use snapshot::{

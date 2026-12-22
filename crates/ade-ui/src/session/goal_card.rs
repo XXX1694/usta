@@ -135,7 +135,7 @@ impl SessionView {
         }
     }
 
-    fn refresh_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn refresh_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = input::placeholder(self.placeholder_for, self.goal.mode);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(text, window, cx)

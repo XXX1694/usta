@@ -6,17 +6,26 @@ use gpui_kit::{App, Entity, Styled as _, Window};
 use crate::cockpit::Cockpit;
 use crate::tokens::radius;
 
-pub fn warning(working: usize, running: usize) -> Option<String> {
+pub fn warning(working: usize, running: usize, queued: usize) -> Option<String> {
     let stopped = match running {
-        0 => return None,
-        1 => "One terminal is still running and will be stopped.".to_owned(),
-        many => format!("{many} terminals are still running and will be stopped."),
+        0 => None,
+        1 => Some("One terminal is still running and will be stopped.".to_owned()),
+        many => Some(format!(
+            "{many} terminals are still running and will be stopped."
+        )),
     };
-    Some(match working {
+    let stopped = stopped.map(|stopped| match working {
         0 => stopped,
         1 => format!("One agent is still working. {stopped}"),
         many => format!("{many} agents are still working. {stopped}"),
-    })
+    });
+    let lost = match queued {
+        0 => None,
+        1 => Some("One queued message will be lost.".to_owned()),
+        many => Some(format!("{many} queued messages will be lost.")),
+    };
+    let said: Vec<String> = stopped.into_iter().chain(lost).collect();
+    (!said.is_empty()).then(|| said.join(" "))
 }
 
 pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
@@ -29,7 +38,7 @@ pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
         .filter(|session| session.agent_status == AgentStatus::Working)
         .filter(|session| terminals.running_in(session.id, cx) > 0)
         .count();
-    warning(working, terminals.running(cx))
+    warning(working, terminals.running(cx), view.queued_messages())
 }
 
 pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
@@ -59,19 +68,29 @@ mod tests {
 
     #[test]
     fn the_warning_counts_what_would_be_stopped() {
-        assert_eq!(warning(0, 0), None);
-        assert_eq!(warning(3, 0), None);
+        assert_eq!(warning(0, 0, 0), None);
+        assert_eq!(warning(3, 0, 0), None);
         assert_eq!(
-            warning(0, 1).as_deref(),
+            warning(0, 1, 0).as_deref(),
             Some("One terminal is still running and will be stopped.")
         );
         assert_eq!(
-            warning(1, 2).as_deref(),
+            warning(1, 2, 0).as_deref(),
             Some("One agent is still working. 2 terminals are still running and will be stopped.")
         );
         assert_eq!(
-            warning(2, 3).as_deref(),
+            warning(2, 3, 0).as_deref(),
             Some("2 agents are still working. 3 terminals are still running and will be stopped.")
+        );
+        assert_eq!(
+            warning(0, 0, 1).as_deref(),
+            Some("One queued message will be lost.")
+        );
+        assert_eq!(
+            warning(0, 1, 2).as_deref(),
+            Some(
+                "One terminal is still running and will be stopped. 2 queued messages will be lost."
+            )
         );
     }
 }

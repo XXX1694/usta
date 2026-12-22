@@ -1,0 +1,86 @@
+use ade_core::{TimelineItem, TracePayload};
+use gpui_kit::{Context, Window};
+
+use super::SessionView;
+
+pub(super) struct Recall {
+    back: usize,
+    text: String,
+}
+
+impl SessionView {
+    pub(super) fn recall_older(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let back = match self.recalling(cx) {
+            Some(back) => back + 1,
+            None if !self.goal.mode && self.composer.read(cx).value().is_empty() => 0,
+            None => return false,
+        };
+        match self.earlier_prompts(cx).into_iter().nth(back) {
+            Some(text) => self.show_recalled(back, text, window, cx),
+            None => return back > 0,
+        }
+        true
+    }
+
+    pub(super) fn recall_newer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(back) = self.recalling(cx) else {
+            return false;
+        };
+        let newer = back.checked_sub(1).and_then(|back| {
+            let text = self.earlier_prompts(cx).into_iter().nth(back)?;
+            Some((back, text))
+        });
+        match newer {
+            Some((back, text)) => self.show_recalled(back, text, window, cx),
+            None => {
+                self.recall = None;
+                self.write(String::new(), window, cx);
+                cx.notify();
+            }
+        }
+        true
+    }
+
+    fn recalling(&self, cx: &Context<Self>) -> Option<usize> {
+        let recall = self.recall.as_ref()?;
+        let composer = self.composer.read(cx);
+        let untouched = composer.value() == recall.text && composer.cursor() == recall.text.len();
+        untouched.then_some(recall.back)
+    }
+
+    fn show_recalled(
+        &mut self,
+        back: usize,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.slash.closed = Some(text.clone());
+        self.write(text.clone(), window, cx);
+        self.recall = Some(Recall { back, text });
+        cx.notify();
+    }
+
+    fn earlier_prompts(&self, cx: &Context<Self>) -> Vec<String> {
+        let timeline = self
+            .shown
+            .and_then(|session| self.cockpit.read(cx).state().timeline(session));
+        let Some(timeline) = timeline else {
+            return Vec::new();
+        };
+        let mut prompts: Vec<String> = timeline
+            .items()
+            .iter()
+            .rev()
+            .filter_map(|item| match item {
+                TimelineItem::Prompt(event) => match &event.payload {
+                    TracePayload::Text { text } => Some(text.clone()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        prompts.dedup();
+        prompts
+    }
+}

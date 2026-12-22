@@ -69,6 +69,7 @@ impl Cockpit {
                 let note = merged.unwrap_or_else(|error| GitNote {
                     text: work::explain(&error),
                     failed: true,
+                    undo: None,
                 });
                 if from_the_list && note.failed {
                     this.slots.problems.insert(project, note.text.clone());

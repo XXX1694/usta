@@ -10,6 +10,7 @@ pub struct Notes {
     calls: Arc<Mutex<Vec<String>>>,
     frames: Arc<AtomicUsize>,
     phone: Arc<AtomicBool>,
+    deaf: Arc<AtomicBool>,
 }
 
 impl Notes {
@@ -19,6 +20,10 @@ impl Notes {
 
     pub fn show_a_phone_screen(&self) {
         self.phone.store(true, Ordering::SeqCst);
+    }
+
+    pub fn stop_taking_taps(&self) {
+        self.deaf.store(true, Ordering::SeqCst);
     }
 
     fn shot(&self) -> Vec<u8> {
@@ -88,6 +93,12 @@ impl Device for Page {
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
         if let Target::Point { x, y } = target {
             self.notes.note(&format!("tap {} {x},{y}", self.platform));
+        }
+        if self.notes.deaf.load(Ordering::SeqCst) {
+            return Err(DeviceError::Failed {
+                program: "adb".to_owned(),
+                detail: "the device is offline".to_owned(),
+            });
         }
         Ok(())
     }

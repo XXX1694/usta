@@ -1,4 +1,4 @@
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,6 +68,19 @@ impl<'a> Git<'a> {
         } else {
             Err(failure(args, &output))
         }
+    }
+
+    pub(crate) fn feed(&self, args: &[&str], input: &[u8]) -> Result<bool, GitError> {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        if let Some(mut pipe) = child.stdin.take() {
+            pipe.write_all(input)?;
+        }
+        Ok(child.wait()?.success())
     }
 
     pub(crate) fn text(&self, args: &[&str]) -> Result<String, GitError> {

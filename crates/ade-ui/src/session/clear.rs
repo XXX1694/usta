@@ -19,6 +19,9 @@ pub fn confirm(view: Entity<SessionView>, goal: bool, window: &mut Window, cx: &
     } else {
         NOTE.to_owned()
     };
+    let Some(session) = view.read(cx).shown else {
+        return;
+    };
     window.open_alert_dialog(cx, move |alert, _, _| {
         let view = view.clone();
         alert
@@ -29,7 +32,7 @@ pub fn confirm(view: Entity<SessionView>, goal: bool, window: &mut Window, cx: &
             .ok_text(CONFIRM)
             .ok_variant(ButtonVariant::Danger)
             .on_ok(move |_, _, cx| {
-                view.update(cx, |view, cx| view.run_command(CLEAR.text, cx));
+                view.update(cx, |view, cx| view.run_command_in(session, CLEAR.text, cx));
                 true
             })
     });

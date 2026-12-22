@@ -5,7 +5,7 @@ use std::rc::Rc;
 use ade_core::{AgentKind, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::{Enter, Escape, IndentInline, MoveDown, MoveUp, Textarea};
+use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -15,7 +15,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::controls::{Controls, Room};
-use super::{effort, goal, slash_list};
+use super::{composer_keys, effort, goal, slash_list};
 use crate::cockpit::SendBlock;
 use crate::fill;
 use crate::ids;
@@ -30,6 +30,7 @@ const START_HINT: &str = "Claude Code keeps working until this is done: /goal";
 const TOO_LONG: &str = "A goal can be up to 4,000 characters";
 const GOAL_MODE: &str = "Goal";
 const GOAL_MODE_HINT: &str = "Claude Code works until what you describe is done";
+const STOP_HINT: &str = "Stop the agent (Esc)";
 const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
 const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
@@ -72,6 +73,7 @@ pub(super) fn composer(
     let ring = theme.ring;
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
+    let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
@@ -122,8 +124,7 @@ pub(super) fn composer(
             cx,
         )
     };
-    let frame = shell(focused, goal_mode, cx)
-        .id(ids::COMPOSER)
+    let frame = composer_keys::bound(shell(focused, goal_mode, cx).id(ids::COMPOSER), cx)
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|view, _, window, cx| {
@@ -134,39 +135,6 @@ pub(super) fn composer(
         .drag_over::<ExternalPaths>(move |style, _, _, _| {
             style.border_color(border).shadow(glow(ring))
         })
-        .capture_action(cx.listener(|view, _: &MoveUp, _, cx| {
-            if view.slash_open(cx) {
-                view.slash_move(-1, cx);
-                cx.stop_propagation();
-            }
-        }))
-        .capture_action(cx.listener(|view, _: &MoveDown, _, cx| {
-            if view.slash_open(cx) {
-                view.slash_move(1, cx);
-                cx.stop_propagation();
-            }
-        }))
-        .capture_action(cx.listener(|view, enter: &Enter, window, cx| {
-            if !enter.shift && view.slash_enter_takes(cx) {
-                view.slash_accept(window, cx);
-                cx.stop_propagation();
-            }
-        }))
-        .capture_action(cx.listener(|view, _: &IndentInline, window, cx| {
-            if view.slash_open(cx) {
-                view.slash_accept(window, cx);
-                cx.stop_propagation();
-            }
-        }))
-        .capture_action(cx.listener(|view, _: &Escape, window, cx| {
-            if view.slash_open(cx) {
-                view.slash_close(cx);
-                cx.stop_propagation();
-            } else if view.goal.mode {
-                view.leave_goal_mode(window, cx);
-                cx.stop_propagation();
-            }
-        }))
         .child(measured(view.composer_width.clone()))
         .when(goal_mode, |frame| {
             frame.child(goal_strip(
@@ -201,6 +169,11 @@ pub(super) fn composer(
                     )
                 })
                 .when(picks_mode, |row| row.child(controls.goal(goal_mode, cx)))
+                .when(can_stop, |row| {
+                    row.child(stop_button().on_click(cx.listener(|view, _, _, cx| {
+                        view.stop_agent(cx);
+                    })))
+                })
                 .child(send),
         )
         .test_support();
@@ -210,6 +183,13 @@ pub(super) fn composer(
         .children(slash_list::list(view, cx))
         .child(frame)
         .into_any_element()
+}
+
+pub fn stop_button() -> Button {
+    Button::new(ids::COMPOSER_STOP)
+        .outline()
+        .icon(IconName::Square)
+        .tooltip(STOP_HINT)
 }
 
 pub fn shell(focused: bool, goal: bool, cx: &App) -> Div {

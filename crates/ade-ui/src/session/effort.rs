@@ -71,6 +71,7 @@ pub(super) fn chip(
         .anchor(Anchor::BottomLeft)
         .offset(space::S2)
         .open(open && controls.enabled)
+        .track_focus(&state.effort.focus)
         .on_open_change(move |open, window, cx| {
             opened.update(cx, |view, cx| view.effort_opened(*open, window, cx));
         })
@@ -141,7 +142,6 @@ impl SessionView {
                     slider.set_value(scale.position(start), window, cx);
                 }
             });
-            self.effort.focus.focus(window, cx);
         } else {
             self.effort.preview = None;
         }

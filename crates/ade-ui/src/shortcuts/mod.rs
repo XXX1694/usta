@@ -31,7 +31,8 @@ actions!(
         FocusComposer,
         CycleMode,
         CycleModel,
-        OpenEffort
+        OpenEffort,
+        StopAgent
     ]
 );
 
@@ -98,6 +99,12 @@ pub fn commands() -> Vec<Command> {
             IconName::Gauge,
             &["effort", "thinking", "level"],
             || Box::new(OpenEffort),
+        ),
+        command(
+            "Stop the agent",
+            IconName::Square,
+            &["interrupt", "cancel", "escape"],
+            || Box::new(StopAgent),
         ),
         command(
             "Show changes",
@@ -173,6 +180,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-m", CycleMode, None),
         KeyBinding::new("cmd-shift-i", CycleModel, None),
         KeyBinding::new("cmd-shift-e", OpenEffort, None),
+        KeyBinding::new("cmd-shift-.", StopAgent, None),
     ]);
     cx.bind_keys(ide::bindings());
 }
@@ -251,6 +259,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<OpenEffort>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.open_effort(window, cx));
+    });
+    on::<StopAgent>(shell, handle, cx, |shell, _, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.stop_agent(cx));
     });
     in_cockpit::<ToggleTerminal>(shell, handle, cx, |cockpit, window, cx| {
         cockpit.toggle_terminal(window, cx);
