@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::fs;
 
+use super::QUICK;
 use super::door::Door;
+use super::link::Link;
 use crate::live::{Bezel, Front, Shape};
 
 const HARDWARE: &str = "hardware-qemu.ini";
@@ -18,7 +20,7 @@ pub(super) struct Avd {
 }
 
 impl Avd {
-    pub(super) fn behind(door: &Door) -> Self {
+    pub(super) fn behind(door: &Door, link: &Link) -> Self {
         let hardware = fs::read_to_string(door.avd.join(HARDWARE)).unwrap_or_default();
         let facts = facts_in(&hardware);
         let kind = facts.get("hw.device.name").copied().unwrap_or_default();
@@ -28,10 +30,17 @@ impl Avd {
             .parent()
             .filter(|_| is_a_name)
             .and_then(|sdk| fs::read_to_string(sdk.join(SKINS).join(kind).join(LAYOUT)).ok());
-        Self::described(&facts, kind, skin.as_deref())
+        let guest = link.shell(&["dumpsys", "display"], QUICK);
+        let corner = guest.ok().and_then(|said| corner_in(&said));
+        Self::described(&facts, kind, skin.as_deref(), corner)
     }
 
-    fn described(facts: &HashMap<&str, &str>, kind: &str, skin: Option<&str>) -> Self {
+    fn described(
+        facts: &HashMap<&str, &str>,
+        kind: &str,
+        skin: Option<&str>,
+        corner: Option<f32>,
+    ) -> Self {
         let number = |name: &str| {
             facts
                 .get(name)
@@ -40,12 +49,15 @@ impl Avd {
         };
         let panel = number("hw.lcd.width").zip(number("hw.lcd.height"));
         let density = number("hw.lcd.density").map_or(NATURAL_DENSITY, |density| density as f32);
-        let frame = skin.and_then(|skin| Frame::in_layout(skin, panel?));
+        let mut frame = skin
+            .and_then(|skin| Frame::in_layout(skin, panel?))
+            .unwrap_or_default();
+        frame.corner = corner.unwrap_or(frame.corner);
         Self {
             model: spoken(kind),
             panel,
             has_keyboard: facts.get("hw.keyboard").is_none_or(|has| is_yes(has)),
-            shape: panel.map(|panel| shaped(panel, density, frame.unwrap_or_default())),
+            shape: panel.map(|panel| shaped(panel, density, frame)),
         }
     }
 }
@@ -55,6 +67,13 @@ fn facts_in(text: &str) -> HashMap<&str, &str> {
         .filter_map(|line| line.split_once('='))
         .map(|(name, value)| (name.trim(), value.trim()))
         .collect()
+}
+
+fn corner_in(display: &str) -> Option<f32> {
+    let (_, corner) = display.split_once("RoundedCorner{")?;
+    let (_, radius) = corner.split_once("radius=")?;
+    let end = radius.find(|letter: char| !letter.is_ascii_digit())?;
+    radius[..end].parse().ok()
 }
 
 fn is_yes(said: &str) -> bool {
@@ -201,7 +220,7 @@ mod tests {
 
     #[test]
     fn the_skin_of_an_avd_gives_the_body_in_points() {
-        let avd = Avd::described(&facts_in(HARDWARE), "pixel_9_pro", Some(SKIN));
+        let avd = Avd::described(&facts_in(HARDWARE), "pixel_9_pro", Some(SKIN), None);
         assert_eq!(avd.model, "Pixel 9 Pro");
         assert_eq!(avd.panel, Some((1280, 2856)));
         assert!(avd.has_keyboard);
@@ -216,18 +235,29 @@ mod tests {
     }
 
     #[test]
+    fn the_corner_that_android_draws_wins_over_the_skin() {
+        let said = "roundedCorners RoundedCorners{[RoundedCorner{position=TopLeft, radius=157, \
+            center=Point(157, 157)}, RoundedCorner{position=TopRight, radius=157}]}";
+        assert_eq!(corner_in(said), Some(157.0));
+        assert_eq!(corner_in("roundedCorners null"), None);
+        let facts = facts_in(HARDWARE);
+        let avd = Avd::described(&facts, "pixel_9_pro", Some(SKIN), corner_in(said));
+        assert!(avd.shape.is_some_and(|shape| shape.corner == 157.0 / 3.0));
+    }
+
+    #[test]
     fn an_avd_without_a_skin_keeps_its_true_size() {
         let facts =
             "hw.lcd.width = 1080\nhw.lcd.height = 2400\nhw.lcd.density = 420\nhw.keyboard = no\n";
-        let avd = Avd::described(&facts_in(facts), "", None);
+        let avd = Avd::described(&facts_in(facts), "", None, None);
         assert_eq!((avd.model.as_str(), avd.has_keyboard), ("", false));
         let shape = avd
             .shape
             .unwrap_or_else(|| shaped((1, 1), 1.0, Frame::default()));
         assert_eq!((shape.corner, shape.bezel), (0.0, Bezel::default()));
         assert!((shape.screen.0 - 411.43).abs() < 0.01);
-        assert_eq!(Avd::described(&HashMap::new(), "", None).shape, None);
-        let other = Avd::described(&facts_in(facts), "pixel_9_pro", Some(SKIN));
+        assert_eq!(Avd::described(&HashMap::new(), "", None, None).shape, None);
+        let other = Avd::described(&facts_in(facts), "pixel_9_pro", Some(SKIN), None);
         assert!(other.shape.is_some_and(|shape| shape.corner == 0.0));
     }
 }

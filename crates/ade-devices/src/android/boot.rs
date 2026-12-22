@@ -11,7 +11,7 @@ use crate::program::Program;
 use super::door::Door;
 use super::ending::{ask_to_end, end};
 use super::heart::Heart;
-use super::{QUICK, Running, Sdk, Started};
+use super::{QUICK, Sdk, Started};
 
 const POLL: Duration = Duration::from_millis(500);
 const HEADLESS: [&str; 10] = [
@@ -34,12 +34,13 @@ impl Sdk {
                 "there is no Android virtual device named {avd}"
             )));
         }
-        let before = self.running()?;
-        if let Some(already) = before
-            .iter()
-            .find(|running| self.runs(&running.serial, avd))
-        {
-            return Ok(already.serial.clone());
+        let mut known = Vec::new();
+        for running in self.running()? {
+            match self.avd_behind(&running.serial) {
+                Some(name) if name == avd => return Ok(running.serial),
+                Some(_) => known.push(running.serial),
+                None => tracing::debug!(serial = running.serial, "a listed emulator is silent"),
+            }
         }
         let begun = Instant::now();
         let port = free_port()?;
@@ -48,7 +49,7 @@ impl Sdk {
         let heart = Heart::beating_for(Door::file_of(&self.registry, leader), port);
         let booting = self.loans.lend(move || ask_to_end(leader));
         tracing::info!(avd, "started the Android emulator");
-        let serial = self.awaited(&mut emulator, &before, avd, || {
+        let serial = self.awaited(&mut emulator, &known, avd, || {
             patience.saturating_sub(begun.elapsed())
         });
         drop(booting);
@@ -66,21 +67,23 @@ impl Sdk {
         serial
     }
 
-    fn runs(&self, serial: &str, avd: &str) -> bool {
-        self.link(serial)
+    fn avd_behind(&self, serial: &str) -> Option<String> {
+        let said = self
+            .link(serial)
             .and_then(|link| link.text(&["emu", "avd", "name"], QUICK))
-            .is_ok_and(|said| said.lines().next().map(str::trim) == Some(avd))
+            .ok()?;
+        said.lines().next().map(|name| name.trim().to_owned())
     }
 
     fn awaited(
         &self,
         emulator: &mut Child,
-        before: &[Running],
+        known: &[String],
         avd: &str,
         patience_left: impl Fn() -> Duration,
     ) -> Result<String, DeviceError> {
         loop {
-            if let Some(serial) = self.booted_newcomer(before, avd)? {
+            if let Some(serial) = self.booted_newcomer(known, avd)? {
                 return Ok(serial);
             }
             if let Some(status) = emulator.try_wait()?
@@ -99,18 +102,15 @@ impl Sdk {
         }
     }
 
-    fn booted_newcomer(
-        &self,
-        before: &[Running],
-        avd: &str,
-    ) -> Result<Option<String>, DeviceError> {
-        let known = |serial: &str| before.iter().any(|running| running.serial == serial);
+    fn booted_newcomer(&self, known: &[String], avd: &str) -> Result<Option<String>, DeviceError> {
         Ok(self
             .running()?
             .into_iter()
             .map(|running| running.serial)
-            .filter(|serial| !known(serial))
-            .find(|serial| self.runs(serial, avd) && self.has_booted(serial)))
+            .filter(|serial| !known.contains(serial))
+            .find(|serial| {
+                self.avd_behind(serial).as_deref() == Some(avd) && self.has_booted(serial)
+            }))
     }
 
     fn has_booted(&self, serial: &str) -> bool {

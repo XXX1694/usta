@@ -31,7 +31,10 @@ const BUTTONS: [Button; 4] = [Button::Back, Button::Home, Button::Recents, Butto
 
 pub(super) fn over(link: &Link) -> Live {
     let door = Door::of(link);
-    let avd = door.as_ref().map(Avd::behind).unwrap_or_default();
+    let avd = door
+        .as_ref()
+        .map(|door| Avd::behind(door, link))
+        .unwrap_or_default();
     let opened = door
         .map_err(|shut| shut.to_string())
         .and_then(|door| tried(&door).map(|held| (door, held)));
