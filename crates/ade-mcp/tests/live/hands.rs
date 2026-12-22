@@ -84,6 +84,12 @@ pub fn two_calls(agent: &Agent, tool: &str, arguments: Value, times: &mut [Times
     outline
 }
 
+pub fn one_call(agent: &Agent, tool: &str, arguments: Value, times: &mut Times) -> String {
+    let (answer, took) = agent.timed(tool, arguments);
+    times.add(took);
+    answer
+}
+
 pub fn say(what: &str, times: &[Times; 3]) {
     println!("=== {what}");
     for (part, times) in ["act ", "read", "both"].iter().zip(times) {

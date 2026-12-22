@@ -25,6 +25,15 @@ pub struct Calm {
     pub most: Duration,
 }
 
+impl Calm {
+    pub fn after_typing() -> Self {
+        Self {
+            react: Duration::from_millis(150),
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for Calm {
     fn default() -> Self {
         Self {
@@ -195,18 +204,19 @@ impl Attention {
             return Rest::Blind;
         }
         let begun = Instant::now();
-        let (mut stirred, mut changed) = (begun, false);
+        let (mut stirred, mut changed, mut moved) = (begun, false, false);
         loop {
             let looks_inside = begun.elapsed() > WORTH_A_LOOK_INSIDE;
             match self.change(looks_inside) {
                 Change::Strong => {
                     stirred = Instant::now();
                     changed = true;
+                    moved = true;
                 }
                 Change::Weak => changed = true,
                 Change::None => {}
             }
-            let patience = if changed { calm.quiet } else { calm.react };
+            let patience = if moved { calm.quiet } else { calm.react };
             let calm_at = stirred + patience;
             let now = Instant::now();
             if calm_at <= now {

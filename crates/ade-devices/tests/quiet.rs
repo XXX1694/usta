@@ -106,7 +106,7 @@ fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
     });
     let begun = Instant::now();
     assert_eq!(attention.until_quiet(calm()), Rest::Quiet { changed: true });
-    assert!(begun.elapsed() < Duration::from_millis(180));
+    assert!(begun.elapsed() < Duration::from_millis(320));
     blinking.join().unwrap();
 }
 

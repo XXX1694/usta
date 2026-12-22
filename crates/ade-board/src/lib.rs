@@ -24,7 +24,7 @@ mod variant;
 mod words;
 mod writing;
 
-pub use aim::{Aim, Found, names_on};
+pub use aim::{Aim, Found, Purpose, names_on};
 pub use archive::{Archived, archive};
 pub use board::{Board, Order};
 pub use compare::Seen;

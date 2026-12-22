@@ -260,6 +260,7 @@ impl Seat for LaneSeat {
     fn act(&mut self, doing: &Doing<'_>) -> Result<(), String> {
         self.calm = match doing {
             Doing::Open(_) => AFTER_OPENING,
+            Doing::Type { .. } => Calm::after_typing(),
             _ => Calm::default(),
         };
         let mut device = self.free()?;

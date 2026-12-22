@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ade_devices::live::Clock;
 use ade_devices::{Before, Frame, Node};
 
-use crate::aim::{Aim, Found, names_on, short};
+use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
 use crate::hidden::{hide, hide_in};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
@@ -224,7 +224,7 @@ impl<'a> Player<'a> {
         match &step.act {
             Act::Open(target) => self.act(&Doing::Open(target))?,
             Act::Tap(aim) => {
-                let found = self.found(step.aim_on(platform, aim))?;
+                let found = self.found(step.aim_on(platform, aim), Purpose::Press)?;
                 *seen = found.node().map(seen_in);
                 self.act(&Doing::Tap {
                     target: found.target(),
@@ -233,7 +233,7 @@ impl<'a> Player<'a> {
             }
             Act::Type { text, into } => {
                 let field = match into {
-                    Some(aim) => Some(self.found(step.aim_on(platform, aim))?),
+                    Some(aim) => Some(self.found(step.aim_on(platform, aim), Purpose::Type)?),
                     None => None,
                 };
                 let node = field.as_ref().and_then(Found::node);
@@ -251,7 +251,7 @@ impl<'a> Player<'a> {
             Act::Press(key) => self.act(&Doing::Press(*key))?,
             Act::Swipe { way, by, on } => {
                 let within = match on {
-                    Some(aim) => Some(self.found(step.aim_on(platform, aim))?),
+                    Some(aim) => Some(self.found(step.aim_on(platform, aim), Purpose::Look)?),
                     None => None,
                 };
                 let (from, to) = self.ends(*way, *by, within.as_ref())?;
@@ -262,7 +262,7 @@ impl<'a> Player<'a> {
                 self.page = None;
             }
             Act::WaitFor(aim) => {
-                let found = self.found(step.aim_on(platform, aim))?;
+                let found = self.found(step.aim_on(platform, aim), Purpose::Look)?;
                 *seen = found.node().map(seen_in);
             }
             Act::Check { of, expect, .. } => {
@@ -359,9 +359,9 @@ impl<'a> Player<'a> {
         }
     }
 
-    fn found(&mut self, aim: &Aim) -> Result<Found, String> {
+    fn found(&mut self, aim: &Aim, purpose: Purpose) -> Result<Found, String> {
         self.until(self.script.patience.find, |page| {
-            aim.find(page).ok_or_else(|| aim.missed(page))
+            aim.find_to(purpose, page).ok_or_else(|| aim.missed(page))
         })
     }
 

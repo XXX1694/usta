@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a cabin</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1.05rem/1.4 system-ui, sans-serif; margin: 20px; max-width: 32rem; }
+  input, button { font: inherit; padding: 9px 12px; margin: 6px 0 14px; }
+  label { display: block; }
+</style>
+<h1>Book a cabin</h1>
+<label for="name">Name</label>
+<input id="name" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="city">City</label>
+<input id="city" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="guests">Guests</label>
+<input id="guests" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<div><button id="send">Send</button></div>
+<p id="answer"></p>
+<script>
+  const at = (id) => document.getElementById(id);
+  at("send").onclick = () => {
+    const full = ["name", "city", "guests"].every((id) => at(id).value.trim());
+    at("answer").textContent = full
+      ? `Booked for ${at("name").value} in ${at("city").value}, guests: ${at("guests").value}`
+      : "Fill in every field";
+    document.activeElement.blur();
+  };
+</script>
+</html>

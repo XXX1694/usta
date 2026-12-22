@@ -257,7 +257,7 @@ fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         used.screen.keeps_secret(text);
     }
     let said = "Typed.".to_owned();
-    Ok(answered(bench, asked, &used, said, Calm::default()))
+    Ok(answered(bench, asked, &used, said, Calm::after_typing()))
 }
 
 fn key(bench: &Bench, asked: &Asked, name: &str) -> Result<Reply, String> {
