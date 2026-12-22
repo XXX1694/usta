@@ -17,6 +17,7 @@ pub struct Aim {
     pub nth: Option<usize>,
     pub at: Option<(f32, f32)>,
     pub from: Option<String>,
+    pub reference: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -185,7 +186,20 @@ impl Aim {
         Vec::new()
     }
 
+    fn still_there<'a>(&self, tree: &'a Node) -> Option<&'a Node> {
+        let node = tree.find(self.reference.as_deref()?)?;
+        let is_the_same = self.role.as_ref().is_none_or(|role| *role == node.role);
+        is_the_same.then_some(node)
+    }
+
     pub fn find(&self, tree: &Node) -> Option<Found> {
+        if let Some(node) = self.still_there(tree) {
+            let node = Node {
+                children: Vec::new(),
+                ..node.clone()
+            };
+            return Some(Found::Element(node));
+        }
         let candidates = self.candidates(tree);
         let nth = self.nth.unwrap_or(1).max(1) - 1;
         if let Some(node) = candidates.get(nth) {

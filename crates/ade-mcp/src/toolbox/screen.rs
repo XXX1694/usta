@@ -35,7 +35,7 @@ pub(crate) struct Screen {
     pub eyes: Eyes,
     device: Arc<Mutex<Box<dyn Device>>>,
     look: Mutex<Look>,
-    lent: AtomicBool,
+    lent: Mutex<Option<&'static str>>,
     open: AtomicBool,
 }
 
@@ -51,7 +51,7 @@ impl Screen {
             device,
             eyes: Eyes::default(),
             look: Mutex::default(),
-            lent: AtomicBool::new(false),
+            lent: Mutex::default(),
             open: AtomicBool::new(true),
         })
     }
@@ -94,12 +94,12 @@ impl Screen {
         self.look().tree.clone()
     }
 
-    pub(crate) fn lend_to_a_run(&self, lent: bool) {
-        self.lent.store(lent, Ordering::SeqCst);
+    pub(crate) fn lend_to_a_run(&self, why: Option<&'static str>) {
+        *self.lent.lock().unwrap_or_else(PoisonError::into_inner) = why;
     }
 
-    pub(crate) fn is_lent_to_a_run(&self) -> bool {
-        self.lent.load(Ordering::SeqCst)
+    pub(crate) fn lent_to_a_run(&self) -> Option<&'static str> {
+        *self.lent.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn was_touched_since_the_look(&self) -> bool {

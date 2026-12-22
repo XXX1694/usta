@@ -79,7 +79,11 @@ fn a_run_that_is_stopped_leaves_the_queue_and_the_next_one_goes_on() {
 
 #[test]
 fn web_pages_run_side_by_side_and_a_phone_one_by_one() {
-    let desk = desk(&[(WEB, slow()), (TWO, slow())]);
+    let long = Traits {
+        slow: Duration::from_millis(80),
+        ..Traits::default()
+    };
+    let desk = desk(&[(WEB, long), (TWO, slow())]);
     let theme = |theme| Variant {
         theme: Some(theme),
         ..Variant::default()

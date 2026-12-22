@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::acting::{Aim, Manners, Plan, act, pick};
 use super::acts::Deed;
 use super::bench::{Bench, Choice};
+use super::board::a_step_types_a_password;
 use super::looking::{AFTER_OPENING, answered};
 use super::machine::WEB;
 use super::screen::{Focus, Screen};
@@ -207,6 +208,10 @@ fn typing(screen: &Screen, into: Option<&str>, text: &str) -> Typing {
 }
 
 pub(super) fn types_a_password(bench: &Bench, arguments: &Value) -> bool {
+    if arguments["steps"].is_array() {
+        let screen = pick(bench, arguments).ok();
+        return a_step_types_a_password(screen.as_deref(), &arguments["steps"]);
+    }
     let text = arguments["text"].as_str().unwrap_or_default();
     pick(bench, arguments)
         .is_ok_and(|screen| typing(&screen, word(arguments, "ref"), text).field == Field::Secret)

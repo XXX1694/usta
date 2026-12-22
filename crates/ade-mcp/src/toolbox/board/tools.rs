@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
-use ade_board::{Order, Platform, Variant};
+use ade_board::{Order, Platform, Stop, Variant};
 use ade_bridge::Asked;
 use ade_core::{SessionId, board_platform};
 use ade_devices::{Orientation, TextSize, Theme};
 use serde_json::Value;
 
+use super::steps::play;
 use crate::catalog;
 use crate::reply::Reply;
 use crate::toolbox::Toolbox;
@@ -15,7 +16,10 @@ const NO_RUN: &str = "There is no finished verification run in this session. Ope
                       between verify_begin and verify_finish, then save it.";
 const MOST_REMARKS: usize = 5;
 
-pub(crate) fn answer(toolbox: &Toolbox, asked: &Asked) -> Option<Reply> {
+pub(crate) fn answer(toolbox: &Toolbox, asked: &Asked, until: &Stop) -> Option<Reply> {
+    if asked.tool == catalog::DEVICE_STEPS {
+        return Some(play(toolbox, asked, until).unwrap_or_else(Reply::refused));
+    }
     let session = asked.session;
     let arguments = &asked.arguments;
     let answer = match asked.tool.as_str() {

@@ -35,6 +35,10 @@ pub trait Seat: Send {
 
     fn act(&mut self, doing: &Doing<'_>) -> Result<(), String>;
 
+    fn settled(&mut self) -> Option<Result<Node, String>> {
+        None
+    }
+
     fn checked(&mut self, words: &str, passed: bool);
 
     fn still(&mut self) -> Result<Frame, String>;

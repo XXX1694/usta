@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
+use ade_board::Stop;
 use ade_bridge::{Answering, Asked, Caller, Tools};
 use ade_core::{EventBus, SessionId};
 use ade_devices::live::Live;
@@ -68,6 +69,14 @@ impl Drop for Shared {
         for bench in self.benches().values() {
             bench.close();
         }
+    }
+}
+
+struct WhenDropped(Stop);
+
+impl Drop for WhenDropped {
+    fn drop(&mut self) {
+        self.0.now();
     }
 }
 
@@ -123,17 +132,23 @@ impl Toolbox {
 
     pub async fn answer(&self, asked: Asked) -> Reply {
         let toolbox = self.clone();
-        tokio::task::spawn_blocking(move || toolbox.answer_now(&asked))
+        let stop = Stop::default();
+        let _unless_nobody_waits = WhenDropped(stop.clone());
+        tokio::task::spawn_blocking(move || toolbox.answer_until(&asked, &stop))
             .await
             .unwrap_or_else(|_| Reply::refused(STOPPED))
     }
 
     pub fn answer_now(&self, asked: &Asked) -> Reply {
+        self.answer_until(asked, &Stop::default())
+    }
+
+    fn answer_until(&self, asked: &Asked, stop: &Stop) -> Reply {
         let bench = self.bench(asked.session);
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
-        if let Some(reply) = board::answer(self, asked) {
+        if let Some(reply) = board::answer(self, asked, stop) {
             return reply;
         }
         handle::handle(&bench, asked)

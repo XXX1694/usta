@@ -3,6 +3,7 @@ mod lender;
 mod orders;
 mod record;
 mod seat;
+mod steps;
 mod tools;
 
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use tokio::sync::watch;
 
 pub(super) use record::{Tape, claim_in};
 pub use seat::SCENARIO;
+pub(super) use steps::types_a_password as a_step_types_a_password;
 pub(super) use tools::answer;
 
 use super::machine::Machine;

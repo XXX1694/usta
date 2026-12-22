@@ -6,7 +6,7 @@ use ade_bridge::Asked;
 use ade_devices::live::{Calm, Rest};
 use ade_devices::{DeviceError, Node};
 
-use super::acting::Used;
+use super::acting::{Used, looks_afterwards};
 use super::bench::Bench;
 use super::changes::{Changes, changes, hidden};
 use super::screen::Screen;
@@ -28,6 +28,7 @@ pub(crate) const AFTER_OPENING: Calm = Calm {
 pub(crate) struct Settled {
     pub tree: Arc<Node>,
     pub is_moving: bool,
+    pub was_blind: bool,
 }
 
 impl Screen {
@@ -54,7 +55,11 @@ impl Screen {
                 continue;
             }
             self.looked_after_an_act(Arc::clone(&tree), touches);
-            return Ok(Settled { tree, is_moving });
+            return Ok(Settled {
+                tree,
+                is_moving,
+                was_blind: rest == Rest::Blind,
+            });
         }
         Err(DeviceError::TimedOut("reading the screen".to_owned()))
     }
@@ -64,9 +69,9 @@ impl Screen {
     }
 }
 
-fn told(screen: &Screen, before: Option<&Node>, now: &Settled) -> String {
-    let shown = screen.shown(&now.tree);
-    let moving = if now.is_moving { MOVING } else { "" };
+pub(super) fn told(screen: &Screen, before: Option<&Node>, now: &Node, is_moving: bool) -> String {
+    let shown = screen.shown(now);
+    let moving = if is_moving { MOVING } else { "" };
     let told = before.map(|before| changes(&screen.shown(before), &shown));
     match told {
         Some(Changes::Nothing) => format!(" Nothing on the screen changed.{moving}"),
@@ -88,7 +93,7 @@ pub(super) fn answered(
     said: String,
     calm: Calm,
 ) -> Reply {
-    if used.has_crashed() || asked.arguments["look"].as_bool() == Some(false) {
+    if used.has_crashed() || !looks_afterwards(asked) {
         return used.reply(said);
     }
     let screen = &used.screen;
@@ -96,7 +101,7 @@ pub(super) fn answered(
     match screen.settled(calm) {
         Ok(now) => {
             let _ = bench.work().gate.signal(Signal::Look);
-            used.reply(said + &told(screen, before.as_deref(), &now))
+            used.reply(said + &told(screen, before.as_deref(), &now.tree, now.is_moving))
         }
         Err(error) => used.reply(format!(
             "{said} The screen could not be read ({error}): try get_accessibility_tree."

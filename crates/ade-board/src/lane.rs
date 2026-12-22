@@ -28,6 +28,17 @@ pub struct Patience {
     pub pause: Duration,
 }
 
+impl Patience {
+    pub fn of_a_list() -> Self {
+        Self {
+            find: Duration::from_secs(6),
+            check: Duration::from_secs(4),
+            quiet: Duration::from_secs(4),
+            pause: Duration::from_millis(60),
+        }
+    }
+}
+
 impl Default for Patience {
     fn default() -> Self {
         Self {
@@ -53,6 +64,13 @@ pub struct Done {
     pub took: Duration,
     pub seen: Option<Seen>,
     pub on_screen: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Played {
+    pub all: bool,
+    pub at: usize,
+    pub last: Done,
 }
 
 pub struct Script<'a> {
@@ -117,6 +135,41 @@ impl<'a> Player<'a> {
             self.settle()?;
         }
         Ok(())
+    }
+
+    pub fn plays(&mut self, steps: &[Step], mut tell: impl FnMut(&Step, &Done)) -> Played {
+        for (at, step) in steps.iter().enumerate() {
+            let done = self.play(step);
+            tell(step, &done);
+            if matches!(done.outcome, Outcome::Failed(_) | Outcome::Stopped) {
+                return Played {
+                    all: false,
+                    at,
+                    last: done,
+                };
+            }
+            if at + 1 == steps.len() {
+                return Played {
+                    all: true,
+                    at,
+                    last: done,
+                };
+            }
+        }
+        Played {
+            all: true,
+            at: 0,
+            last: Done {
+                outcome: Outcome::Passed,
+                took: Duration::ZERO,
+                seen: None,
+                on_screen: Vec::new(),
+            },
+        }
+    }
+
+    pub fn page(&self) -> Option<&Node> {
+        self.page.as_ref()
     }
 
     pub fn still(&mut self) -> Result<Frame, String> {
@@ -254,6 +307,12 @@ impl<'a> Player<'a> {
     }
 
     fn settle(&mut self) -> Result<(), String> {
+        self.stopped()?;
+        if let Some(Ok(mut page)) = self.seat.settled() {
+            hide_in(&mut page, self.script.values);
+            self.page = Some(page);
+            return Ok(());
+        }
         let gives_up = Instant::now() + self.script.patience.quiet;
         let mut last = None;
         loop {

@@ -75,7 +75,8 @@ pub(super) fn changes(before: &Node, now: &Node) -> Changes {
         return Changes::Nothing;
     }
     let moved = lines.len() + gone.len();
-    if lines.len() > MOST_LINES || moved * MOST_SHARE > today.len().max(MOST_LINES) * 2 {
+    if kept == 0 || lines.len() > MOST_LINES || moved * MOST_SHARE > today.len().max(MOST_LINES) * 2
+    {
         return Changes::AnotherScreen;
     }
     let named = gone.iter().filter(|node| !node.name.is_empty());

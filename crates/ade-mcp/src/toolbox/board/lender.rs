@@ -12,6 +12,8 @@ use crate::toolbox::machine::{Listed, WEB};
 use crate::toolbox::screen::Screen;
 use crate::toolbox::starting::is_the_same;
 
+const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
+                    with scenario_stop.";
 const PAGE: &str = "Web page";
 const CLOSED: &str = "Usta is closing";
 const MOST_LANES: usize = 64;
@@ -67,7 +69,7 @@ impl Lender {
     }
 
     fn borrowed(&self, screen: Arc<Screen>, bench: Arc<Bench>) -> Box<dyn Seat> {
-        screen.lend_to_a_run(true);
+        screen.lend_to_a_run(Some(LENT));
         Box::new(LaneSeat::borrowing(screen, bench, Arc::clone(&self.ledger)))
     }
 }
