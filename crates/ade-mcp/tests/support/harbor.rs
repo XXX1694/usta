@@ -132,7 +132,11 @@ pub fn pier() -> Pier {
 }
 
 pub fn pier_with(slowness: Duration) -> Pier {
-    let (project, home) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    pier_at(slowness, TempDir::new().unwrap())
+}
+
+fn pier_at(slowness: Duration, home: TempDir) -> Pier {
+    let project = TempDir::new().unwrap();
     let log = Log::default();
     let machine = Arc::new(Harbor {
         log: Arc::clone(&log),
@@ -151,6 +155,10 @@ pub fn pier_with(slowness: Duration) -> Pier {
 }
 
 impl Pier {
+    pub fn again(self) -> Pier {
+        pier_at(Duration::ZERO, self.home)
+    }
+
     pub fn ask(&self, tool: &str, arguments: Value) -> Reply {
         self.toolbox.answer_now(&Asked {
             session: self.session,

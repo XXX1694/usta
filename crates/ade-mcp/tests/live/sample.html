@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry tickets</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1.1rem/1.5 system-ui, sans-serif; margin: 24px; max-width: 32rem; }
+  input, button { font: inherit; padding: 10px 14px; display: block; margin: 12px 0; }
+  #lane { height: 24px; overflow: hidden; }
+  #boat { width: 24px; height: 24px; background: #2563eb; border-radius: 12px; }
+  .sailing #boat { animation: sail 1s linear infinite alternate; }
+  @keyframes sail { to { transform: translateX(260px); } }
+</style>
+<h1>Ferry tickets</h1>
+<label for="name">Passenger</label>
+<input id="name" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button id="add">Add a ticket</button>
+<p id="count">No tickets yet</p>
+<button id="pay" disabled>Pay</button>
+<p id="done"></p>
+<div id="lane"><div id="boat"></div></div>
+<script>
+  const at = (id) => document.getElementById(id);
+  const asked = new URLSearchParams(location.search);
+  if (asked.has("sail")) document.body.classList.add("sailing");
+  at("add").onclick = () => {
+    at("count").textContent = "1 ticket for " + at("name").value;
+    at("pay").disabled = asked.has("planted-bug");
+    document.activeElement.blur();
+  };
+  at("pay").onclick = () => { at("done").textContent = "Paid, have a good trip"; };
+</script>
+</html>

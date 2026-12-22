@@ -4,6 +4,7 @@ use std::sync::{Arc, Weak};
 use ade_board::{Place, Platform, Seat, Seats};
 use ade_core::SessionId;
 
+use super::ledger::Ledger;
 use super::seat::LaneSeat;
 use crate::toolbox::Shared;
 use crate::toolbox::bench::Bench;
@@ -19,6 +20,7 @@ const BUSY: &str = "another session of Usta uses it";
 pub(crate) struct Lender {
     shared: Weak<Shared>,
     pub(super) bench: Arc<Bench>,
+    ledger: Arc<Ledger>,
 }
 
 struct Neighbours {
@@ -27,7 +29,7 @@ struct Neighbours {
 }
 
 impl Lender {
-    pub(super) fn of(weak: Weak<Shared>, shared: &Shared) -> Self {
+    pub(super) fn of(shared: &Arc<Shared>, ledger: &Arc<Ledger>) -> Self {
         let bench = Bench::holding(
             MOST_LANES,
             SessionId::new(),
@@ -37,8 +39,9 @@ impl Lender {
             Arc::new(AtomicUsize::new(0)),
         );
         Self {
-            shared: weak,
+            shared: Arc::downgrade(shared),
             bench,
+            ledger: Arc::clone(ledger),
         }
     }
 
@@ -65,7 +68,7 @@ impl Lender {
 
     fn borrowed(&self, screen: Arc<Screen>, bench: Arc<Bench>) -> Box<dyn Seat> {
         screen.lend_to_a_run(true);
-        Box::new(LaneSeat::borrowing(screen, bench))
+        Box::new(LaneSeat::borrowing(screen, bench, Arc::clone(&self.ledger)))
     }
 }
 
@@ -148,6 +151,10 @@ impl Seats for Lender {
         let screen = work.find(&place.device).map(Arc::clone);
         drop(work);
         let screen = screen.ok_or_else(|| CLOSED.to_owned())?;
-        Ok(Box::new(LaneSeat::owning(screen, Arc::clone(bench))))
+        Ok(Box::new(LaneSeat::owning(
+            screen,
+            Arc::clone(bench),
+            Arc::clone(&self.ledger),
+        )))
     }
 }

@@ -69,6 +69,8 @@ impl Orientation {
     }
 }
 
+const NAMES: [&str; 4] = ["theme", "text size", "language", "orientation"];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
     Theme(Theme),
@@ -79,11 +81,12 @@ pub enum Setting {
 
 impl Setting {
     pub fn name(&self) -> &'static str {
+        let [theme, text_size, language, orientation] = NAMES;
         match self {
-            Setting::Theme(_) => "theme",
-            Setting::TextSize(_) => "text size",
-            Setting::Language(_) => "language",
-            Setting::Orientation(_) => "orientation",
+            Setting::Theme(_) => theme,
+            Setting::TextSize(_) => text_size,
+            Setting::Language(_) => language,
+            Setting::Orientation(_) => orientation,
         }
     }
 }
@@ -102,6 +105,15 @@ impl Before {
             app: app.into(),
             was: was.into(),
         }
+    }
+
+    pub fn known(setting: &str, app: &str, was: &str) -> Option<Self> {
+        let setting = NAMES.into_iter().find(|name| *name == setting)?;
+        Some(Self::new(setting, app, was))
+    }
+
+    pub fn app(&self) -> &str {
+        &self.app
     }
 
     pub fn was(&self) -> &str {

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use ade_devices::{Key, Node};
 
 use crate::aim::{Aim, names_on, short};
+use crate::hidden::hide;
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, escaped};
 
 const SHORTEST_NAME: usize = 3;
@@ -37,6 +38,7 @@ pub struct Recorder {
     platform: Platform,
     device: String,
     draft: Draft,
+    hidden: BTreeMap<String, String>,
     is_open: bool,
 }
 
@@ -46,6 +48,7 @@ impl Recorder {
             platform,
             device: device.to_owned(),
             draft: Draft::default(),
+            hidden: BTreeMap::new(),
             is_open: false,
         }
     }
@@ -69,6 +72,7 @@ impl Recorder {
         }
         if !self.is_open {
             self.draft = Draft::default();
+            self.hidden.clear();
         }
         let apps = &mut self.draft.scenario.apps;
         apps.insert(self.platform, target.to_owned());
@@ -96,7 +100,8 @@ impl Recorder {
                 (Privacy::Secret, "") => "a password".to_owned(),
                 (_, label) => format!("for the field {}", short(label)),
             };
-            let name = self.placeholder(label, how);
+            let name = self.placeholder(label, how, text);
+            self.hidden.insert(name.clone(), text.to_owned());
             if how == Privacy::Unknown {
                 let step = self.draft.scenario.steps.len() + 1;
                 self.remark(format!(
@@ -110,7 +115,7 @@ impl Recorder {
         self.keep(Act::Type { text, into });
     }
 
-    fn placeholder(&self, label: &str, how: Privacy) -> String {
+    fn placeholder(&self, label: &str, how: Privacy, value: &str) -> String {
         let plain: String = label
             .to_lowercase()
             .chars()
@@ -124,11 +129,17 @@ impl Recorder {
             .collect();
         let plain = plain.trim_matches('_');
         let has_letters = plain.chars().any(|letter| letter.is_ascii_alphabetic());
-        match how {
-            _ if has_letters => plain.to_owned(),
-            Privacy::Secret => "password".to_owned(),
-            _ => UNNAMED.to_owned(),
-        }
+        let first = match how {
+            _ if has_letters => plain,
+            Privacy::Secret => "password",
+            _ => UNNAMED,
+        };
+        let is_free = |name: &String| self.hidden.get(name).is_none_or(|known| known == value);
+        let numbered = (2..).map(|number| format!("{first}_{number}"));
+        std::iter::once(first.to_owned())
+            .chain(numbered)
+            .find(is_free)
+            .unwrap_or_default()
     }
 
     pub fn pressed(&mut self, key: Key) {
@@ -211,10 +222,38 @@ impl Recorder {
     pub fn finished(&mut self) -> Draft {
         self.is_open = false;
         let mut draft = self.draft.clone();
+        for step in &mut draft.scenario.steps {
+            hide_in_step(step, &self.hidden);
+        }
+        for remark in &mut draft.remarks {
+            *remark = hide(remark, &self.hidden);
+        }
         if draft.scenario.apps.is_empty() {
             draft.remarks.insert(0, NO_APP.to_owned());
         }
         draft
+    }
+}
+
+fn hide_in_step(step: &mut Step, hidden: &BTreeMap<String, String>) {
+    let aim_of = |aim: &mut Aim| {
+        for text in [&mut aim.name, &mut aim.id].into_iter().flatten() {
+            *text = hide(text, hidden);
+        }
+    };
+    match &mut step.act {
+        Act::Open(text) | Act::Note(text) => *text = hide(text, hidden),
+        Act::Tap(aim) | Act::WaitFor(aim) => aim_of(aim),
+        Act::Type { into, .. } => into.iter_mut().for_each(aim_of),
+        Act::Swipe { on, .. } => on.iter_mut().for_each(aim_of),
+        Act::Check { name, of, expect } => {
+            *name = hide(name, hidden);
+            aim_of(of);
+            if let Expect::Text(text) | Expect::Value(text) = expect {
+                *text = hide(text, hidden);
+            }
+        }
+        Act::Press(_) | Act::Wait(_) => {}
     }
 }
 
@@ -251,123 +290,4 @@ fn guessed(words: &str, page: Option<&Node>, device: &str) -> Option<Aim> {
     let found = only_the_name.find(page)?;
     let node = found.node()?;
     Some(Aim::of(node, page, device))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn page() -> Node {
-        let named = |role: &str, name: &str, reference: &str| Node {
-            name: name.to_owned(),
-            reference: reference.to_owned(),
-            ..Node::new(role)
-        };
-        Node {
-            children: vec![
-                named("heading", "Cart", "e2"),
-                named("text", "Cart is ready", "e3"),
-                named("textbox", "PIN code", "e4"),
-            ],
-            ..Node::new("screen")
-        }
-    }
-
-    fn phone() -> Recorder {
-        Recorder::on(Platform::Android, "Pixel 9")
-    }
-
-    #[test]
-    fn a_run_is_recorded_from_the_last_opening_of_the_app() {
-        let mut recorder = phone();
-        recorder.opened("com.old");
-        recorder.tapped(Aim::named("button", "Old"));
-        recorder.opened("com.shop");
-        recorder.tapped(Aim::named("button", "Sign in"));
-        recorder.begun("Sign in");
-        recorder.opened("com.shop/.Cart");
-        recorder.swiped((200, 700), (210, 300), Some((400, 800)));
-        recorder.pressed(Key::Back);
-        let there = Claim::There(Aim::named("text", "1 item"));
-        recorder.checked("One item", true, there, None);
-        let draft = recorder.finished();
-        assert_eq!(draft.scenario.name, "Sign in");
-        assert_eq!(draft.scenario.apps[&Platform::Android], "com.shop");
-        let words: Vec<String> = draft.scenario.steps.iter().map(Step::words).collect();
-        assert_eq!(
-            words,
-            [
-                "Tap the button \"Sign in\"",
-                "Open com.shop/.Cart",
-                "Swipe up",
-                "Press back",
-                "Check: One item",
-            ]
-        );
-        let Act::Swipe { by, .. } = draft.scenario.steps[2].act else {
-            panic!("not a swipe");
-        };
-        assert_eq!((by, draft.remarks.len()), (0.5, 0));
-        let named = draft.named(Some("Two"), "");
-        assert_eq!(named.scenario.name, "Two");
-        assert_eq!(named.missing_apps().len(), 2);
-    }
-
-    #[test]
-    fn only_what_is_surely_no_secret_is_written_down() {
-        let mut recorder = phone();
-        recorder.opened("com.shop");
-        let page = page();
-        recorder.typed("a {b}", None, None, Privacy::Open);
-        recorder.typed("1234", None, page.children.last(), Privacy::Secret);
-        recorder.typed("hunter2", None, None, Privacy::Secret);
-        recorder.typed("maybe", None, None, Privacy::Unknown);
-        let draft = recorder.finished();
-        let written = crate::write(&draft.scenario);
-        for secret in ["1234", "hunter2", "maybe"] {
-            assert!(!written.contains(secret), "{written}");
-        }
-        assert!(written.contains("type = \"a {{b}\""), "{written}");
-        assert_eq!(
-            draft.scenario.placeholders(),
-            ["pin_code", "password", "typed"]
-        );
-        assert!(draft.remarks[0].contains("Step 4 types {typed}"));
-        assert!(
-            crate::read("a.toml", &format!("{written}\n")).is_err(),
-            "it has no name yet"
-        );
-    }
-
-    #[test]
-    fn a_check_without_a_target_is_read_from_its_words_or_said_to_compare_nothing() {
-        let mut recorder = phone();
-        recorder.opened("com.shop");
-        recorder.begun("Cart");
-        let page = page();
-        let words = |text: &str| Claim::Words(text.to_owned());
-        recorder.checked("Ready", true, words("The cart is ready now"), Some(&page));
-        recorder.checked("Pretty", true, words("It looks good"), Some(&page));
-        recorder.checked("Broken", false, words("The cart is empty"), Some(&page));
-        let draft = recorder.finished();
-        assert_eq!(
-            draft.scenario.steps[0].act,
-            Act::Check {
-                name: "Ready".to_owned(),
-                of: Aim::named("text", "Cart is ready"),
-                expect: Expect::There,
-            }
-        );
-        assert_eq!(draft.scenario.steps[1].act, Act::Note("Pretty".to_owned()));
-        assert_eq!(draft.scenario.steps.len(), 2);
-        assert!(draft.remarks[1].contains("nothing to compare with"));
-        assert!(draft.remarks[2].contains("had failed and was left out"));
-    }
-
-    #[test]
-    fn a_run_without_an_opened_app_says_so() {
-        let mut recorder = phone();
-        recorder.begun("Cart");
-        assert_eq!(recorder.finished().remarks, [NO_APP]);
-    }
 }

@@ -6,6 +6,7 @@ use ade_devices::{Before, Frame, Node};
 
 use crate::aim::{Aim, Found, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
+use crate::hidden::{hide, hide_in};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
 use crate::seat::{Doing, Seat, Stop};
 use crate::variant::Variant;
@@ -145,7 +146,7 @@ impl<'a> Player<'a> {
             Ok(outcome) => outcome,
             Err(_) if self.stop.is_wanted() => Outcome::Stopped,
             Err(_) if self.seat.crashed() => Outcome::Failed(CRASHED.to_owned()),
-            Err(why) => Outcome::Failed(why),
+            Err(why) => Outcome::Failed(hide(&why, self.script.values)),
         };
         if let Act::Check { name, .. } = &step.act
             && outcome != Outcome::Stopped
@@ -245,7 +246,8 @@ impl<'a> Player<'a> {
 
     fn look(&mut self) -> Result<&Node, String> {
         self.stopped()?;
-        let page = self.seat.look()?;
+        let mut page = self.seat.look()?;
+        hide_in(&mut page, self.script.values);
         Ok(self.page.insert(page))
     }
 

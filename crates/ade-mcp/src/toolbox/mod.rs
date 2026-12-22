@@ -57,7 +57,7 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
-        self.boards.stop_all();
+        self.boards.end_all();
         self.machine.abandon();
         for bench in self.benches().values() {
             bench.close();
@@ -76,6 +76,8 @@ impl Toolbox {
     }
 
     pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {
+        let boards = Boards::at(home);
+        let machine = boards.honest(machine);
         Self {
             shared: Arc::new(Shared {
                 bus,
@@ -85,7 +87,7 @@ impl Toolbox {
                 benches: Mutex::new(HashMap::new()),
                 swept: AtomicBool::new(false),
                 folders: Mutex::default(),
-                boards: Boards::at(home),
+                boards,
             }),
         }
     }
@@ -155,7 +157,7 @@ impl Toolbox {
     }
 
     pub fn close(&self, session: SessionId) {
-        self.shared.boards.stop_for(session);
+        self.shared.boards.end_for(session);
         let bench = self.shared.benches().remove(&session);
         if let Some(bench) = bench {
             bench.close();
@@ -163,7 +165,7 @@ impl Toolbox {
     }
 
     pub fn close_all(&self) {
-        self.shared.boards.stop_all();
+        self.shared.boards.end_all();
         self.shared.machine.abandon();
         let benches: Vec<Arc<Bench>> = self
             .shared

@@ -6,6 +6,7 @@ use ade_bridge::Caller;
 use ade_devices::live::Live;
 use ade_devices::{Before, Device, DeviceError, Frame, Node, Setting, Target};
 
+use super::ledger::Ledger;
 use crate::toolbox::acts::{Deed, Draft};
 use crate::toolbox::bench::Bench;
 use crate::toolbox::screen::Screen;
@@ -19,6 +20,7 @@ const UNTYPED: &str = "the text could not be typed";
 pub(super) struct LaneSeat {
     screen: Arc<Screen>,
     bench: Arc<Bench>,
+    ledger: Arc<Ledger>,
     is_borrowed: bool,
 }
 
@@ -34,18 +36,20 @@ fn said(error: DeviceError) -> String {
 }
 
 impl LaneSeat {
-    pub(super) fn owning(screen: Arc<Screen>, bench: Arc<Bench>) -> Self {
+    pub(super) fn owning(screen: Arc<Screen>, bench: Arc<Bench>, ledger: Arc<Ledger>) -> Self {
         Self {
             screen,
             bench,
+            ledger,
             is_borrowed: false,
         }
     }
 
-    pub(super) fn borrowing(screen: Arc<Screen>, bench: Arc<Bench>) -> Self {
+    pub(super) fn borrowing(screen: Arc<Screen>, bench: Arc<Bench>, ledger: Arc<Ledger>) -> Self {
         Self {
             screen,
             bench,
+            ledger,
             is_borrowed: true,
         }
     }
@@ -167,11 +171,17 @@ impl Seat for LaneSeat {
     }
 
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, String> {
-        self.free()?.set(setting, app).map_err(said)
+        let mut device = self.free()?;
+        let before = device.set(setting, app).map_err(said)?;
+        self.ledger.owes(device.as_ref(), &before);
+        Ok(before)
     }
 
     fn put_back(&mut self, before: &Before) -> Result<(), String> {
-        self.device().put_back(before).map_err(said)
+        let mut device = self.device();
+        device.put_back(before).map_err(said)?;
+        self.ledger.paid(device.as_ref(), before);
+        Ok(())
     }
 
     fn quit_app(&mut self, app: &str) -> Result<(), String> {

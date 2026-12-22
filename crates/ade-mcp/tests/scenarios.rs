@@ -222,24 +222,69 @@ fn a_person_who_touches_the_screen_goes_before_the_runner() {
 }
 
 #[test]
-fn a_run_ends_with_its_session() {
+fn a_run_ends_with_its_session_and_first_puts_everything_back() {
     let pier = pier_with(Duration::from_millis(40));
     recorded(&pier);
-    let order = json!({ "name": "sign-in", "devices": [ONE, TWO], "values": values() });
+    let order = json!({
+        "name": "sign-in",
+        "devices": [ONE, TWO],
+        "variants": [{ "theme": "dark" }],
+        "values": values(),
+    });
     let run = run_in(&pier.told("scenario_run", order));
     let board = pier.toolbox.board();
-    pier.toolbox.close(pier.session);
     let gives_up = Instant::now() + Duration::from_secs(10);
-    loop {
-        let state = board.state().borrow().clone();
-        let state = state.run(&run).unwrap();
-        if state.is == RunIs::Stopped {
-            assert!(state.lanes.iter().all(|lane| lane.state == LaneIs::Stopped));
-            break;
-        }
-        assert!(Instant::now() < gives_up, "{state:#?}");
-        std::thread::sleep(Duration::from_millis(5));
+    while !pier.notes(ONE).contains(&"set theme".to_owned())
+        || !pier.notes(TWO).contains(&"set theme".to_owned())
+    {
+        assert!(Instant::now() < gives_up, "no lane began");
+        std::thread::sleep(Duration::from_millis(1));
     }
+    pier.toolbox.close(pier.session);
+    let state = board.state().borrow().clone();
+    let state = state.run(&run).unwrap();
+    assert_eq!(state.is, RunIs::Stopped);
+    for phone in [ONE, TWO] {
+        let notes = pier.notes(phone);
+        assert_eq!(
+            notes[notes.len() - 2..],
+            ["put back theme", "stop"],
+            "{notes:?}"
+        );
+    }
+}
+
+#[test]
+fn what_an_usta_that_was_killed_still_owes_is_put_back_when_the_device_starts_again() {
+    let first = pier_with(Duration::from_millis(40));
+    recorded(&first);
+    let order = json!({
+        "name": "sign-in",
+        "devices": [TWO],
+        "variants": [{ "theme": "dark" }],
+        "values": values(),
+    });
+    let run = run_in(&first.told("scenario_run", order));
+    let owed = first.home.path().join("reports/owed.json");
+    let gives_up = Instant::now() + Duration::from_secs(10);
+    while !owed.exists() {
+        assert!(Instant::now() < gives_up, "nothing was written down");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let left = fs::read(&owed).unwrap();
+    first.until_over(&run);
+    assert!(!owed.exists(), "a debt that is paid is forgotten");
+
+    let second = pier();
+    let reports = second.home.path().join("reports");
+    fs::create_dir_all(&reports).unwrap();
+    fs::write(reports.join("owed.json"), left).unwrap();
+    let again = second.again();
+    again.told("device_start", json!({ "device": ONE }));
+    assert!(again.notes(ONE).is_empty());
+    again.told("device_start", json!({ "device": TWO }));
+    assert_eq!(again.notes(TWO), ["put back theme"]);
+    assert!(!reports.join("owed.json").exists());
 }
 
 #[test]

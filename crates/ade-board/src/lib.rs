@@ -5,6 +5,7 @@ mod crew;
 mod differences;
 mod fields;
 mod film;
+mod hidden;
 mod lane;
 mod limit;
 mod reading;

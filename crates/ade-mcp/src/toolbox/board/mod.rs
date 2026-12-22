@@ -1,3 +1,4 @@
+mod ledger;
 mod lender;
 mod record;
 mod seat;
@@ -5,6 +6,7 @@ mod tools;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, PoisonError, Weak};
+use std::time::Duration;
 
 use ade_board::{Board, BoardState, LaneState, RunState, Seats, Shelf};
 use ade_core::SessionId;
@@ -14,29 +16,39 @@ pub(super) use record::{Tape, claim_in};
 pub use seat::SCENARIO;
 pub(super) use tools::answer;
 
+use super::machine::Machine;
 use super::{ScreenView, Shared, Toolbox};
+use ledger::{Honest, Ledger};
 use lender::Lender;
 
 const REPORTS: &str = "reports";
+const TIME_TO_PUT_BACK: Duration = Duration::from_secs(15);
 
 pub(super) struct Boards {
     board: OnceLock<Board>,
     lender: OnceLock<Arc<Lender>>,
     reports: PathBuf,
+    ledger: Arc<Ledger>,
 }
 
 impl Boards {
     pub(super) fn at(home: &Path) -> Self {
+        let reports = home.join(REPORTS);
         Self {
             board: OnceLock::new(),
             lender: OnceLock::new(),
-            reports: home.join(REPORTS),
+            ledger: Ledger::at(&reports),
+            reports,
         }
+    }
+
+    pub(super) fn honest(&self, machine: Arc<dyn Machine>) -> Arc<dyn Machine> {
+        Honest::over(machine, Arc::clone(&self.ledger))
     }
 
     fn lender(&self, shared: &Arc<Shared>) -> &Arc<Lender> {
         self.lender
-            .get_or_init(|| Arc::new(Lender::of(Arc::downgrade(shared), shared)))
+            .get_or_init(|| Arc::new(Lender::of(shared, &self.ledger)))
     }
 
     fn board(&self, shared: &Arc<Shared>) -> &Board {
@@ -46,16 +58,21 @@ impl Boards {
         })
     }
 
-    pub(super) fn stop_for(&self, session: SessionId) {
-        if let Some(board) = self.board.get() {
-            board.stop_for(&session.to_string());
+    pub(super) fn end_for(&self, session: SessionId) {
+        self.end(Some(&session.to_string()));
+    }
+
+    fn end(&self, owner: Option<&str>) {
+        let Some(board) = self.board.get() else {
+            return;
+        };
+        if !board.end(owner, TIME_TO_PUT_BACK) {
+            tracing::warn!("a run did not end in time, a device may keep its settings");
         }
     }
 
-    pub(super) fn stop_all(&self) {
-        if let Some(board) = self.board.get() {
-            board.stop_all();
-        }
+    pub(super) fn end_all(&self) {
+        self.end(None);
         if let Some(lender) = self.lender.get() {
             lender.close();
         }

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use chrono::Local;
 use tokio::sync::watch;
@@ -23,6 +23,7 @@ use crate::{differences, words};
 
 const MOST_LANES: usize = 24;
 const KEPT_RUNS: usize = 20;
+const GLANCE: Duration = Duration::from_millis(20);
 const THREAD: &str = "usta-lane";
 
 pub struct Order {
@@ -106,18 +107,22 @@ impl Board {
         stopped
     }
 
-    pub fn stop_for(&self, owner: &str) {
-        let state = self.state().borrow().clone();
-        for run in state.runs.iter().filter(|run| run.owner == owner) {
-            self.stop(&run.id);
+    pub fn end(&self, owner: Option<&str>, patience: Duration) -> bool {
+        let gives_up = Instant::now() + patience;
+        loop {
+            let state = self.state().borrow().clone();
+            let of_owner = |run: &&Arc<RunState>| owner.is_none_or(|owner| run.owner == owner);
+            let mut going = state.runs.iter().filter(of_owner);
+            let mut is_over = true;
+            for run in going.by_ref().filter(|run| run.is == RunIs::Going) {
+                is_over = false;
+                self.stop(&run.id);
+            }
+            if is_over || Instant::now() >= gives_up {
+                return is_over;
+            }
+            thread::sleep(GLANCE);
         }
-    }
-
-    pub fn stop_all(&self) {
-        for stop in locked(&self.shared.stops).values() {
-            stop.now();
-        }
-        self.shared.room.wake();
     }
 
     pub fn result(&self, run: Option<&str>, owner: &str) -> Result<String, String> {
