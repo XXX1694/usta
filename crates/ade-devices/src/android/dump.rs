@@ -89,6 +89,7 @@ fn node_of(element: Element, seen: &mut usize) -> Node {
     let pressable = class_role == "view" && name.is_empty() && is_true(element, "clickable");
     Node {
         secret: is_true(element, "password"),
+        id: said(element, "resource-id").to_owned(),
         reference,
         role: if pressable {
             "button".to_owned()

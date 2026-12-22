@@ -113,6 +113,7 @@ fn open(bench: &Arc<Bench>, asked: &Asked, target: &str) -> Result<Reply, String
         device.open(target)
     })?;
     bench.step(used.platform, "open_app", target, None);
+    bench.tape.opened(&used.screen, target);
     Ok(used.reply(format!(
         "Opened {target}. Read it with get_accessibility_tree."
     )))
@@ -174,6 +175,11 @@ fn tap(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         device.tap(&target)
     })?;
     bench.step(used.platform, "tap", &said, None);
+    let at = match target {
+        Target::Point { x, y } => (x, y),
+        Target::Element(_) => (0, 0),
+    };
+    bench.tape.tapped(&used.screen, reference, at);
     Ok(used.reply(format!("Tapped {said}.")))
 }
 
@@ -184,6 +190,7 @@ fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         .ok_or("The argument text is missing.")?;
     let into = word(&asked.arguments, "ref");
     let mut told = String::new();
+    let (mut kind, mut place) = (Field::Unknown, None);
     let plan = |screen: &Screen| {
         let on = into.map_or_else(|| screen.focus(), |into| Focus::On(into.to_owned()));
         let element = screen.field(&on);
@@ -194,6 +201,7 @@ fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
             let reference = element.map(|element| element.reference)?;
             (!reference.is_empty()).then_some(reference)
         });
+        (kind, place) = (field, at.clone());
         let aim = match at {
             Some(at) => Aim::At(Deed::Type, Target::Element(at)),
             None => Aim::Nowhere(Deed::Type),
@@ -208,6 +216,7 @@ fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         device.type_text(text, into)
     })?;
     bench.step(used.platform, "type", &told, None);
+    bench.tape.typed(&used.screen, text, place.as_deref(), kind);
     Ok(used.reply("Typed."))
 }
 
@@ -227,6 +236,7 @@ fn key(bench: &Bench, asked: &Asked, name: &str) -> Result<Reply, String> {
         device.key(key)
     })?;
     bench.step(used.platform, "key", key.name(), None);
+    bench.tape.pressed(&used.screen, key);
     Ok(used.reply(format!("Pressed {}.", key.name())))
 }
 
@@ -242,6 +252,7 @@ fn swipe(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     })?;
     let said = format!("{}, {} to {}, {}", from.0, from.1, to.0, to.1);
     bench.step(used.platform, "swipe", &said, None);
+    bench.tape.swiped(&used.screen, from, to);
     Ok(used.reply("Swiped."))
 }
 

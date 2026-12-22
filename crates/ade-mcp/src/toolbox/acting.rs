@@ -17,12 +17,15 @@ const HELD: &str = "The person is using this device now. Wait a little, then rea
                     again with get_accessibility_tree before you go on.";
 const CHANGED: &str = "The person used this device after you last read the screen. Read it again \
                        with get_accessibility_tree before you go on.";
+const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
+                    with scenario_stop.";
 const NOT_TYPED: &str = "It could not be typed.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
 
 pub(super) struct Used<T> {
     pub value: T,
     pub platform: &'static str,
+    pub screen: Arc<Screen>,
     crashed: bool,
 }
 
@@ -31,6 +34,7 @@ impl<T> Used<T> {
         Used {
             value: change(self.value),
             platform: self.platform,
+            screen: self.screen,
             crashed: self.crashed,
         }
     }
@@ -85,6 +89,9 @@ pub(super) fn pick(bench: &Bench, arguments: &Value) -> Result<Arc<Screen>, Stri
 pub(super) fn let_through(screen: &Screen, manners: Manners) -> Result<(), String> {
     if manners == Manners::OnlyLooks {
         return Ok(());
+    }
+    if screen.is_lent_to_a_run() {
+        return Err(LENT.to_owned());
     }
     if !screen.live.hold().wait_until_free(PATIENCE) {
         return Err(HELD.to_owned());
@@ -182,6 +189,7 @@ pub(super) fn act<T>(
     Ok(Used {
         value,
         platform: screen.platform,
+        screen,
         crashed,
     })
 }

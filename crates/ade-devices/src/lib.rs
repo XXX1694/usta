@@ -7,6 +7,7 @@ pub mod ios;
 pub mod live;
 mod loans;
 mod program;
+mod setting;
 mod tree;
 pub mod web;
 
@@ -16,4 +17,5 @@ pub use error::DeviceError;
 pub use frame::{Frame, FrameFormat};
 pub use loans::{Loan, Loans};
 pub use program::{Program, find_program};
+pub use setting::{Before, Orientation, Setting, TextSize, Theme, turn_back, turn_to};
 pub use tree::{Bounds, Node};

@@ -10,5 +10,6 @@ pub use proxy::{Forward, OverBridge, Proxy, ProxyError, serve_stdio};
 pub use register::{HOME_FLAG, PROXY_FLAG, SESSION_FLAG, registration};
 pub use reply::{Picture, Reply};
 pub use toolbox::{
-    Act, Deed, DemoMachine, Lineup, Listed, Machine, News, ScreenView, ThisMac, Toolbox, Viewport,
+    Act, BoardView, Deed, DemoMachine, Lineup, Listed, Machine, News, SCENARIO, ScreenView,
+    ThisMac, Toolbox, Viewport,
 };

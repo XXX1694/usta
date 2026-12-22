@@ -1,6 +1,7 @@
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live};
+use crate::setting::{Before, Setting};
 use crate::tree::Node;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +85,18 @@ pub trait Device: Send {
         Err(DeviceError::Refused(
             "this device does not take touches from the preview".to_owned(),
         ))
+    }
+
+    fn set(&mut self, setting: &Setting, _app: &str) -> Result<Before, DeviceError> {
+        Err(DeviceError::Unsupported(setting.name()))
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        Err(DeviceError::Unsupported(before.setting))
+    }
+
+    fn quit_app(&mut self, _app: &str) -> Result<(), DeviceError> {
+        Ok(())
     }
 
     fn problems(&mut self) -> Vec<String> {

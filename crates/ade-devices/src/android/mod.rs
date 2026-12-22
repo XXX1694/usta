@@ -11,6 +11,7 @@ mod input;
 mod keys;
 mod link;
 mod live;
+mod settings;
 
 use std::collections::HashMap;
 use std::env;

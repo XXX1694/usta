@@ -89,6 +89,7 @@ fn node_of(element: &Map<String, Value>, seen: &mut usize) -> Node {
     let knob = (role == SWITCH).then(|| knob_among(&children)).flatten();
     Node {
         secret: is_secret(element),
+        id: said(element, IDENTIFIER).unwrap_or_default(),
         reference,
         name: name_of(element, &role, &children),
         role,
