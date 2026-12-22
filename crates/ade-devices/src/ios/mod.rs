@@ -7,6 +7,7 @@ mod devices;
 mod eyes;
 mod glimpse;
 mod hollow;
+mod in_use;
 mod input;
 #[cfg(target_os = "macos")]
 mod keyboard;
@@ -42,6 +43,7 @@ pub use ui::parse_ui;
 use devices::boot_of;
 #[cfg(target_os = "macos")]
 use devices::power_of;
+use in_use::is_in_use;
 
 const PICTURE: Duration = Duration::from_secs(8);
 const QUICK: Duration = Duration::from_secs(15);
@@ -52,6 +54,7 @@ const SHELL: &str = "/bin/sh";
 #[cfg(target_os = "macos")]
 const CLIPBOARD_THEN_SHUT_DOWN: &str =
     r#"udid="$1"; shift; "$@" pbcopy "$udid"; exec "$@" shutdown "$udid""#;
+const PROCESSES: &str = "/bin/ps";
 const XCRUN_HINT: &str = "xcode-select --install";
 pub const AXE_HINT: &str = "brew install cameroncooke/axe/axe";
 pub const SCREEN_FLAG: &str = "--simulator-screen";
@@ -74,6 +77,7 @@ pub struct Simctl {
     boots: Boots,
     under_way: Leash,
     loans: Loans,
+    processes: Program,
     #[cfg(target_os = "macos")]
     drawers: clipboard::Drawers,
 }
@@ -97,6 +101,7 @@ impl Simctl {
             boots: Boots::default(),
             under_way: Leash::default(),
             loans: Loans::default(),
+            processes: Program::at(PROCESSES),
             #[cfg(target_os = "macos")]
             drawers: clipboard::Drawers::default(),
         }
@@ -116,6 +121,12 @@ impl Simctl {
     #[must_use]
     pub fn lending(mut self, loans: Loans) -> Simctl {
         self.loans = loans;
+        self
+    }
+
+    #[must_use]
+    pub fn seeing_processes_by(mut self, processes: Program) -> Simctl {
+        self.processes = processes;
         self
     }
 
@@ -192,6 +203,10 @@ impl Simctl {
         self.boots.look_back_once(|noted| {
             for (udid, noted_at) in noted {
                 match self.booted_at(&udid) {
+                    Ok(Some(booted_at)) if booted_at == noted_at && self.is_in_use(&udid) => {
+                        tracing::warn!(udid, "a simulator that Usta booted is in use, it stays on");
+                        self.boots.ended(&udid);
+                    }
                     Ok(Some(booted_at)) if booted_at == noted_at => {
                         tracing::info!(udid, "Usta left this simulator on, shutting it down");
                         if let Err(error) = self.shut_down(&udid) {
@@ -203,6 +218,11 @@ impl Simctl {
                 }
             }
         });
+    }
+
+    fn is_in_use(&self, udid: &str) -> bool {
+        let running = self.processes.text(&["-axww", "-o", "command="], QUICK);
+        running.map_or(true, |commands| is_in_use(&commands, udid))
     }
 
     pub fn shut_down(&self, udid: &str) -> Result<(), DeviceError> {

@@ -29,11 +29,16 @@ fn listing(state: &str, booted_at: &str) -> Turn {
 
 struct Mac {
     xcrun: Fake,
+    ps: Fake,
     notes: PathBuf,
     _stage: Stage,
 }
 
 fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
+    mac_running("/sbin/launchd\n", boot, bootstatus, listed)
+}
+
+fn mac_running(commands: &str, boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
     let stage = Stage::open();
     let xcrun = stage
         .fake("xcrun")
@@ -42,8 +47,13 @@ fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
         .on(&format!("simctl bootstatus {UDID}"), bootstatus)
         .on(&format!("simctl shutdown {UDID}"), says(""))
         .build();
+    let ps = stage
+        .fake("ps")
+        .on("-axww -o command=", says(commands))
+        .build();
     Mac {
         xcrun,
+        ps,
         notes: stage.path().join("simulators.json"),
         _stage: stage,
     }
@@ -52,7 +62,9 @@ fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
 impl Mac {
     fn usta(&self) -> Simctl {
         let xcrun = self.xcrun.program().with(&["simctl"]);
-        Simctl::with(xcrun, None).noting(Boots::noted_in(&self.notes))
+        Simctl::with(xcrun, None)
+            .noting(Boots::noted_in(&self.notes))
+            .seeing_processes_by(self.ps.program())
     }
 
     fn shutdowns(&self) -> usize {
@@ -81,6 +93,20 @@ fn what_a_killed_usta_left_on_is_shut_down_at_the_next_start() {
     let calls = mac.xcrun.calls().len();
     mac.usta().end_what_was_left_on();
     assert_eq!(mac.xcrun.calls().len(), calls, "the note was not removed");
+}
+
+#[test]
+fn what_the_person_still_looks_at_is_left_on_for_good() {
+    let window = "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app/Contents/\
+                  MacOS/Simulator\n";
+    let listed = [listing("Booted", OURS)];
+    let mac = mac_running(window, says(""), says(""), &listed);
+    mac.usta().boot(UDID, GENEROUS).unwrap();
+
+    mac.usta().end_what_was_left_on();
+
+    assert_eq!(mac.shutdowns(), 0);
+    assert!(!mentions(&mac.notes), "it would be looked at again");
 }
 
 #[test]
