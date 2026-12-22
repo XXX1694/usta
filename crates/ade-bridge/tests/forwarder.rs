@@ -204,3 +204,27 @@ async fn an_endpoint_left_by_a_dead_usta_is_never_called() {
         tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept()).await;
     assert!(called.is_err(), "the script called a port its owner left");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_one_usta_leaves_the_address_another_published() {
+    let home = tempfile::tempdir().unwrap();
+    let older = ade_bridge::Bridge::start_with(home.path(), ade_core::EventBus::new(16), "/bin/sh")
+        .await
+        .unwrap();
+    let newer = ade_bridge::Bridge::start_with(home.path(), ade_core::EventBus::new(16), "/bin/sh")
+        .await
+        .unwrap();
+    let forwarder = newer.forwarder().clone();
+
+    drop(older);
+
+    let published = std::fs::read_to_string(&forwarder.endpoint).unwrap();
+    assert_eq!(
+        published.lines().next(),
+        Some(newer.port().to_string().as_str())
+    );
+    assert!(forwarder.pass.exists());
+    drop(newer);
+    assert!(!forwarder.endpoint.exists());
+    assert!(!forwarder.pass.exists());
+}

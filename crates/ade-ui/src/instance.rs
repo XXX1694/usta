@@ -1,0 +1,133 @@
+use std::fs::{self, File, TryLockError};
+use std::io;
+use std::path::Path;
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, TitleBar, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, Bounds, Context, IntoElement, SharedString, Window, WindowBounds, WindowOptions, div, size,
+};
+
+use crate::theme::layout;
+use crate::tokens::{Type, space};
+use crate::{assets, ids, shortcuts, theme};
+
+const LOCK_FILE: &str = "usta.lock";
+const TITLE: &str = "Usta is already running";
+
+pub struct Instance {
+    _lock: Option<File>,
+}
+
+pub fn claim(folder: &Path) -> Option<Instance> {
+    match lock(folder) {
+        Ok(file) => Some(Instance { _lock: Some(file) }),
+        Err(TryLockError::WouldBlock) => None,
+        Err(TryLockError::Error(error)) => {
+            tracing::warn!(%error, folder = %folder.display(), "the data folder could not be locked");
+            Some(Instance { _lock: None })
+        }
+    }
+}
+
+fn lock(folder: &Path) -> Result<File, TryLockError> {
+    let file = open(folder).map_err(TryLockError::Error)?;
+    file.try_lock()?;
+    Ok(file)
+}
+
+fn open(folder: &Path) -> io::Result<File> {
+    fs::create_dir_all(folder)?;
+    File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(folder.join(LOCK_FILE))
+}
+
+pub fn taken_message(folder: &Path) -> String {
+    format!(
+        "Another Usta is using {}. Use its window, or quit it and open Usta again.",
+        folder.display()
+    )
+}
+
+pub struct Refusal {
+    message: SharedString,
+}
+
+impl Refusal {
+    pub fn new(folder: &Path) -> Self {
+        Self {
+            message: taken_message(folder).into(),
+        }
+    }
+}
+
+impl Render for Refusal {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .gap(space::S4)
+            .p(space::S8)
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .text_center()
+            .child(div().type_title().font_semibold().child(TITLE))
+            .child(
+                div()
+                    .type_body()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(self.message.clone()),
+            )
+            .child(
+                Button::new(ids::REFUSAL_QUIT)
+                    .primary()
+                    .label("Quit")
+                    .on_click(|_, _, cx| cx.quit()),
+            )
+    }
+}
+
+pub fn refuse(folder: &Path) {
+    let folder = folder.to_path_buf();
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::AllAssets)
+        .run(move |cx| open_refusal(&folder, cx));
+}
+
+fn open_refusal(folder: &Path, cx: &mut App) {
+    gpui_kit::init(cx);
+    let bundled_fonts = assets::register_fonts(cx).is_ok();
+    theme::apply(cx, bundled_fonts);
+    shortcuts::bind_keys(cx);
+    cx.on_action(|_: &shortcuts::Quit, cx| cx.quit());
+    cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            cx.quit();
+        }
+    })
+    .detach();
+    let bounds = Bounds::centered(
+        None,
+        size(layout::REFUSAL_WIDTH, layout::REFUSAL_HEIGHT),
+        cx,
+    );
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        is_resizable: false,
+        ..TitleBar::window_options()
+    };
+    let view = Refusal::new(folder);
+    let opened = gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| view));
+    cx.spawn(async move |cx| {
+        if opened.await.is_err() {
+            cx.update(|cx| cx.quit());
+        }
+    })
+    .detach();
+    cx.activate(true);
+}

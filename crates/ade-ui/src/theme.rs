@@ -116,6 +116,8 @@ pub mod layout {
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
     pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
+    pub const REFUSAL_WIDTH: Pixels = px(440.);
+    pub const REFUSAL_HEIGHT: Pixels = px(240.);
     pub const SHORT_WINDOW: Pixels = px(760.);
     pub const SIDEBAR_WIDTH: Pixels = px(264.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);

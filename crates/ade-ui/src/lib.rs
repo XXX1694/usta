@@ -14,6 +14,7 @@ mod format;
 mod gallery;
 mod home;
 pub mod ids;
+pub mod instance;
 mod launch;
 mod marks;
 mod motion;

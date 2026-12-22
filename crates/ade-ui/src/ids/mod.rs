@@ -7,6 +7,7 @@ mod changes;
 
 pub use changes::*;
 
+pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";

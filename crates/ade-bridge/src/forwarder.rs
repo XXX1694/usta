@@ -39,17 +39,14 @@ impl Forwarder {
         }
         let pass = format!("Authorization: Bearer {token}\n");
         replace_as(&self.pass, pass.as_bytes(), Some(0o600))?;
-        let owner = std::process::id();
-        replace_as(
-            &self.endpoint,
-            format!("{port}\n{owner}\n").as_bytes(),
-            Some(0o600),
-        )
+        replace_as(&self.endpoint, announcement(port).as_bytes(), Some(0o600))
     }
 
-    pub fn retire(&self) {
-        let _ = fs::remove_file(&self.endpoint);
-        let _ = fs::remove_file(&self.pass);
+    pub fn retire(&self, port: u16) {
+        if fs::read_to_string(&self.endpoint).is_ok_and(|text| text == announcement(port)) {
+            let _ = fs::remove_file(&self.endpoint);
+            let _ = fs::remove_file(&self.pass);
+        }
     }
 
     pub fn command(&self, mode: &str, event: &str) -> String {
@@ -60,6 +57,10 @@ impl Forwarder {
             format!("[ -x {script} ] && {script} {mode} {event} || true")
         }
     }
+}
+
+fn announcement(port: u16) -> String {
+    format!("{port}\n{}\n", std::process::id())
 }
 
 pub fn ask_timeout_seconds() -> u32 {

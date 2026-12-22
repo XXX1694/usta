@@ -15,6 +15,7 @@ use gpui_kit::{
 use tokio::task::JoinHandle;
 
 use crate::cockpit::Cockpit;
+use crate::instance;
 use crate::launch::Launch;
 use crate::shell::Shell;
 use crate::storage::Stored;
@@ -46,6 +47,17 @@ pub fn run(launch: Launch) -> Result<()> {
         return tools::serve(proxying);
     }
     init_tracing();
+    let claimed = match launch.bridge_home() {
+        Some(home) => match instance::claim(&home) {
+            Some(claimed) => Some(claimed),
+            None => {
+                eprintln!("usta: {}", instance::taken_message(&home));
+                instance::refuse(&home);
+                return Ok(());
+            }
+        },
+        None => None,
+    };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
         .thread_name("usta-background")
@@ -90,6 +102,7 @@ pub fn run(launch: Launch) -> Result<()> {
     if let Some(demo) = demo {
         demo.abort();
     }
+    drop(claimed);
     Ok(())
 }
 

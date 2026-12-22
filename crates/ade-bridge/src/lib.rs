@@ -109,7 +109,7 @@ impl Bridge {
 
 impl Drop for Bridge {
     fn drop(&mut self) {
-        self.forwarder.retire();
+        self.forwarder.retire(self.port);
         for task in &self.tasks {
             task.abort();
         }
