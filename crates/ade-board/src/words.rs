@@ -13,7 +13,7 @@ fn took(lane: &LaneState) -> Duration {
     lane.steps.iter().filter_map(|step| step.took).sum()
 }
 
-fn failed(run: &RunState) -> Vec<(&LaneState, Option<usize>, &str)> {
+fn failed(run: &RunState) -> Vec<Failure<'_>> {
     run.lanes
         .iter()
         .filter_map(|lane| match &lane.state {
@@ -35,6 +35,50 @@ fn at_step(run: &RunState, step: Option<usize>) -> String {
 
 fn counted(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
+}
+
+type Failure<'a> = (&'a LaneState, Option<usize>, &'a str);
+
+fn where_to_look(run: &RunState, failures: &[Failure<'_>]) -> Option<String> {
+    let (first, step, _) = failures.first()?;
+    if failures.iter().any(|(_, other, _)| other != step) {
+        let others = failures.len() - 1;
+        let more = counted(others, "more lane", "more lanes");
+        return Some(format!("{more} failed, not all at the same step."));
+    }
+    if run.lanes.len() == 1 {
+        return None;
+    }
+    if failures.len() == run.lanes.len() {
+        return Some(
+            "Every lane stops at this step, so look at the app or the scenario first, not at a \
+             device."
+                .to_owned(),
+        );
+    }
+    let only = |same: &dyn Fn(&LaneState) -> bool| {
+        let failed = |lane: &LaneState| matches!(lane.state, LaneIs::Failed { .. });
+        run.lanes.iter().all(|lane| same(lane) == failed(lane))
+    };
+    if only(&|lane| lane.device == first.device) {
+        return Some(if failures.len() == 1 {
+            "Only this device fails, so it is about it.".to_owned()
+        } else {
+            "It fails in every variant on this device and on no other, so it is about the device."
+                .to_owned()
+        });
+    }
+    if !first.variant.is_empty() && only(&|lane| lane.variant == first.variant) {
+        return Some(format!(
+            "It fails only in the variant {}, so it is about that setting.",
+            first.variant
+        ));
+    }
+    let others = failures.len() - 1;
+    (others > 0).then(|| {
+        let more = counted(others, "more lane", "more lanes");
+        format!("{more} failed at the same step, the rest passed.")
+    })
 }
 
 pub(crate) fn conclude(run: &RunState) -> String {
@@ -62,7 +106,7 @@ pub(crate) fn conclude(run: &RunState) -> String {
             },
             seconds(run.took)
         )),
-        (_, [(lane, step, why), rest @ ..]) => {
+        (_, [(lane, step, why), ..]) => {
             if all > 1 {
                 said.push(format!(
                     "{} passed on {passed} of {all} lanes.",
@@ -74,23 +118,7 @@ pub(crate) fn conclude(run: &RunState) -> String {
                 lane.name,
                 at_step(run, *step)
             ));
-            if !rest.is_empty() && rest.iter().all(|(_, other, _)| other == step) {
-                said.push(
-                    "Every failed lane stops at the same step, so look at the app or the \
-                     scenario first, not at a device."
-                        .to_owned(),
-                );
-            } else if rest.is_empty() && passed > 0 {
-                said.push(format!(
-                    "The other {} passed this step, so it is about this device or its settings.",
-                    if passed == 1 { "lane" } else { "lanes" }
-                ));
-            } else if !rest.is_empty() {
-                said.push(format!(
-                    "{} more failed at other steps.",
-                    counted(rest.len(), "lane", "lanes")
-                ));
-            }
+            said.extend(where_to_look(run, &failures));
         }
     }
     if failures.is_empty()
@@ -201,19 +229,44 @@ mod tests {
 
     #[test]
     fn the_conclusion_says_where_to_look() {
-        let one = conclude(&run(&[
-            ("A", LaneIs::Passed),
-            ("B", failed(1)),
-            ("C", LaneIs::Passed),
-        ]));
+        let told = |lanes: &[(&str, &str, LaneIs)]| {
+            let states: Vec<(&str, LaneIs)> = lanes
+                .iter()
+                .map(|(device, _, state)| (*device, state.clone()))
+                .collect();
+            let mut run = run(&states);
+            for (lane, (device, variant, _)) in run.lanes.iter_mut().zip(lanes) {
+                lane.device = (*device).to_owned();
+                lane.variant = (*variant).to_owned();
+            }
+            conclude(&run)
+        };
+        let passed = LaneIs::Passed;
+        let one = told(&[
+            ("A", "", passed.clone()),
+            ("B", "", failed(1)),
+            ("C", "", passed.clone()),
+        ]);
         assert_eq!(
             one,
             "Sign in passed on 2 of 3 lanes. B failed at step 2 (Tap \"Sign in\"): looked for x, \
-             the screen shows y. The other lanes passed this step, so it is about this device or \
-             its settings."
+             the screen shows y. Only this device fails, so it is about it."
         );
-        let same = conclude(&run(&[("A", failed(1)), ("B", failed(1))]));
-        assert!(same.contains("not at a device"), "{same}");
+        let both = |a, b, c, d| {
+            told(&[
+                ("A", "light", a),
+                ("A", "dark", b),
+                ("B", "light", c),
+                ("B", "dark", d),
+            ])
+        };
+        let ok = || LaneIs::Passed;
+        assert!(both(ok(), ok(), failed(1), failed(1)).contains("in every variant on this device"));
+        assert!(both(ok(), failed(1), ok(), failed(1)).contains("only in the variant dark"));
+        assert!(both(failed(1), ok(), ok(), failed(1)).contains("the rest passed"));
+        assert!(both(ok(), failed(0), ok(), failed(1)).contains("not all at the same step"));
+        let all = both(failed(1), failed(1), failed(1), failed(1));
+        assert!(all.contains("not at a device"), "{all}");
         let mut all = run(&[("A", LaneIs::Passed), ("B", LaneIs::Passed)]);
         all.is = RunIs::Passed;
         assert_eq!(conclude(&all), "Sign in passed on all 2 lanes in 42 s.");

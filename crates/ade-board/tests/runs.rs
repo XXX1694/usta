@@ -65,7 +65,7 @@ fn one_failing_device_among_three_ends_its_own_lane_only_and_leaves_evidence() {
         run.conclusion
     );
     assert!(
-        run.conclusion.contains("about this device"),
+        run.conclusion.contains("Only this device fails"),
         "{}",
         run.conclusion
     );
