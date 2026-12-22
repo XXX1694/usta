@@ -7,6 +7,7 @@ use crate::variant::Place;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
 const SHORT: &str = "Waits: the Mac is short of memory.";
+pub(crate) const BUSY: &str = "Waits: its device runs another lane.";
 
 #[derive(Default)]
 struct Inside {
@@ -39,8 +40,8 @@ impl Drop for Pass {
 
 impl Inside {
     fn blocks(&self, limit: Limit, ticket: u64, place: &Place) -> Option<String> {
-        if let Some(busy) = self.going.iter().find(|it| it.device == place.device) {
-            return Some(format!("Waits: {} runs another lane.", busy.name));
+        if self.going.iter().any(|it| it.device == place.device) {
+            return Some(BUSY.to_owned());
         }
         let ahead = self
             .waiting
@@ -74,6 +75,10 @@ impl Inside {
 impl Room {
     pub(crate) fn of(limit: Limit) -> Arc<Self> {
         Self::checked_by(limit, memory_is_short)
+    }
+
+    pub(crate) fn of_its_own(limit: Limit) -> Arc<Self> {
+        Self::checked_by(limit, || false)
     }
 
     pub(crate) fn checked_by(limit: Limit, is_short: fn() -> bool) -> Arc<Self> {
@@ -189,7 +194,7 @@ mod tests {
         let first = at_once(&room, &phone);
         assert!(first.is_ok());
         let again = at_once(&room, &phone).err().unwrap_or_default();
-        assert_eq!(again, "Waits: android:a runs another lane.");
+        assert_eq!(again, "Waits: its device runs another lane.");
         let page = at_once(&room, &web);
         assert!(page.is_ok());
         let more = at_once(&room, &place("ios:b", Platform::Ios)).err();
