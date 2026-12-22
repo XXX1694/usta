@@ -8,11 +8,18 @@ const NOTCH_REST: Duration = Duration::from_millis(90);
 const HELD_REST: Duration = Duration::from_secs(3);
 const EDGE: f32 = 0.06;
 const PAST_THE_SLOP: f32 = 0.014;
-const SLOP_REST: Duration = Duration::from_millis(20);
+const SLOP_REST: Duration = Duration::from_millis(40);
+const TICK: Duration = Duration::from_millis(16);
+const EASE: f32 = 0.6;
+const LAST_STEP: f32 = 0.004;
+const TREMBLE: f32 = 0.0008;
+const STILL_FOR: u8 = 4;
 
 struct Drag {
     at: Place,
     owed: Option<(f32, f32)>,
+    glides: bool,
+    stood: u8,
     rest: Duration,
     quiet_at: Instant,
 }
@@ -42,14 +49,20 @@ impl Fingers {
     }
 
     pub(super) fn quiet(&mut self) -> Vec<Act> {
-        match &mut self.drag {
-            Some(drag) if drag.owed.is_some() => {
-                let paid = drag.pay();
-                drag.quiet_at = Instant::now() + drag.rest;
-                paid.into_iter().collect()
-            }
-            _ => self.rested(),
-        }
+        let Some(drag) = &mut self.drag else {
+            return Vec::new();
+        };
+        let (step, rest) = if drag.owed.is_some() {
+            let step = drag.step();
+            let rest = if drag.owed.is_some() { TICK } else { drag.rest };
+            (step, rest)
+        } else if drag.stood < STILL_FOR {
+            (Some(drag.tremble()), TICK)
+        } else {
+            return self.rested();
+        };
+        drag.quiet_at = Instant::now() + rest;
+        step.into_iter().collect()
     }
 
     pub(super) fn rested(&mut self) -> Vec<Act> {
@@ -118,9 +131,16 @@ impl Fingers {
         if let Some(drag) = &mut self.drag {
             let owed = drag.owed.unwrap_or_default();
             drag.owed = Some((owed.0 + wheel.by.0, owed.1 + wheel.by.1));
-            acts.extend(drag.pay());
+            drag.stood = 0;
             drag.rest = rest;
-            drag.quiet_at = Instant::now() + rest;
+            drag.glides = wheel.roll == Roll::Notch;
+            if drag.glides {
+                acts.extend(drag.step());
+                drag.quiet_at = Instant::now() + TICK;
+            } else {
+                acts.extend(drag.pay());
+                drag.quiet_at = Instant::now() + rest;
+            }
             return acts;
         }
         let start = start_of(wheel);
@@ -130,6 +150,8 @@ impl Fingers {
         self.drag = Some(Drag {
             at: past,
             owed: Some(wheel.by),
+            glides: wheel.roll == Roll::Notch,
+            stood: 0,
             rest,
             quiet_at: Instant::now() + SLOP_REST,
         });
@@ -140,6 +162,28 @@ impl Fingers {
 impl Drag {
     fn goes_to(&self) -> Place {
         self.at.moved(self.owed.unwrap_or_default())
+    }
+
+    fn step(&mut self) -> Option<Act> {
+        let (across, down) = self.owed?;
+        if !self.glides || across.abs().max(down.abs()) <= LAST_STEP {
+            return self.pay();
+        }
+        let part = 1.0 - EASE;
+        self.at = self.at.moved((across * part, down * part)).inside();
+        self.owed = Some((across * EASE, down * EASE));
+        Some(Act::Touch(Touch::one(Phase::Move, self.at)))
+    }
+
+    fn tremble(&mut self) -> Act {
+        self.stood += 1;
+        let by = if self.stood % 2 == 0 {
+            -TREMBLE
+        } else {
+            TREMBLE
+        };
+        self.at = self.at.moved((0.0, by)).inside();
+        Act::Touch(Touch::one(Phase::Move, self.at))
     }
 
     fn pay(&mut self) -> Option<Act> {
@@ -256,8 +300,21 @@ mod tests {
         let mut fingers = Fingers::default();
         let first = fingers.sorted(roll(-0.1, Roll::Notch), &phone);
         assert_eq!(ways(&first), [(Phase::Down, 500), (Phase::Move, 486)]);
-        assert_eq!(ways(&fingers.quiet()), [(Phase::Move, 386)]);
-        assert_eq!(ways(&fingers.quiet()), [(Phase::Up, 386)]);
+        let glide: Vec<(Phase, i32)> = std::iter::repeat_with(|| ways(&fingers.quiet()))
+            .take_while(|ways| !ways.is_empty())
+            .flatten()
+            .collect();
+        let steps: Vec<i32> = glide.windows(2).map(|two| two[0].1 - two[1].1).collect();
+        assert!(
+            steps.is_sorted_by(|one, next| one >= next || *next <= 4),
+            "{steps:?}"
+        );
+        assert_eq!(glide.last(), Some(&(Phase::Up, 386)));
+        let still = glide.iter().filter(|(_, at)| (386..=387).contains(at));
+        assert!(
+            still.count() > usize::from(STILL_FOR),
+            "it stands before the lift"
+        );
         assert!(fingers.quiet().is_empty());
 
         fingers.sorted(roll(-0.1, Roll::Notch), &phone);
@@ -266,6 +323,9 @@ mod tests {
             [(Phase::Move, 386), (Phase::Up, 386)],
             "a touch that comes in between loses nothing"
         );
+        fingers.sorted(roll(-0.05, Roll::Notch), &phone);
+        fingers.sorted(roll(-0.05, Roll::Notch), &phone);
+        assert_eq!(ways(&fingers.rested()).last(), Some(&(Phase::Up, 386)));
         fingers.sorted(roll(-0.1, Roll::Held), &phone);
         let next = fingers.sorted(roll(-0.05, Roll::Held), &phone);
         assert_eq!(ways(&next), [(Phase::Move, 336)]);
