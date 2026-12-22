@@ -16,10 +16,10 @@ use shape::{FEATHERS, Frame, HIGH, PUPIL, Spot, Stance, inside, span};
 
 const FEW_ROWS: usize = 6;
 const ROWS: usize = 10;
-const GHOST: f32 = 0.18;
-const WRITTEN: f32 = 0.64;
+const GHOST: f32 = 0.36;
+const WRITTEN: f32 = 0.6;
 const JOINS: f32 = 0.09;
-const LEAVES: f32 = 0.92;
+const LEAVES: f32 = 0.78;
 const OVERLAP: f32 = 1.12;
 const TOP: f32 = 60.0;
 const TALL: f32 = 400.0;
@@ -187,19 +187,19 @@ fn kept(at: f32) -> f32 {
     1.0 - smooth((at - LEAVES) / (1.0 - LEAVES))
 }
 
+fn ghost(at: f32) -> f32 {
+    GHOST * (1.0 - joined(at) * kept(at))
+}
+
 fn writes(origin: Point<Pixels>, side: Pixels, ink: Ink, at: f32, window: &mut Window) {
     let frame = frame(origin, side, Stance::default());
     let (join, stays) = (joined(at), kept(at));
     let color = ink.body.opacity(stays);
-    body(
-        &frame,
-        ink.body.opacity(GHOST * (1.0 - join * stays)),
-        window,
-    );
+    body(&frame, ink.body.opacity(ghost(at)), window);
     if join >= 1.0 {
         body(&frame, color, window);
         let glint = 1.0 - smooth((at - WRITTEN - JOINS) / 0.16);
-        eye(&frame, ink.spark.opacity(glint), window);
+        eye(&frame, ink.spark.opacity(glint * stays), window);
         return;
     }
     let (rows, gap, cursor) = if frame.is_small() {
@@ -321,7 +321,10 @@ fn proud(origin: Point<Pixels>, side: Pixels, ink: Ink, at: f32, window: &mut Wi
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
+    use crate::tokens::motion;
 
     fn is_whole(share: f32) -> bool {
         (share - 1.0).abs() < 1e-4
@@ -339,6 +342,19 @@ mod tests {
     }
 
     #[test]
+    fn a_written_head_leaves_slowly_and_never_goes_out() {
+        let leaves = motion::MARK.mul_f32(1.0 - LEAVES);
+        assert!(leaves >= Duration::from_millis(400), "{leaves:?}");
+        assert_eq!(kept(WRITTEN + JOINS), 1.0, "it is whole before it leaves");
+        for step in 0..=100 {
+            let at = step as f32 / 100.0;
+            let whole = joined(at) * kept(at);
+            let shown = 1.0 - (1.0 - whole) * (1.0 - ghost(at));
+            assert!(shown > DIM, "{shown} at {at}");
+        }
+    }
+
+    #[test]
     fn a_thought_starts_behind_the_eye_and_leaves_at_the_feathers() {
         let warmest = |at: f32| {
             (0..=20)
@@ -352,6 +368,7 @@ mod tests {
     #[test]
     fn every_animation_ends_where_it_began() {
         assert_eq!(kept(1.0), 0.0);
+        assert_eq!(ghost(0.0), ghost(1.0));
         assert_eq!(typed(0.0, 0, ROWS), 0.0);
         for away in [0.0, 0.5, 1.0] {
             assert!(lift(away, 0.0) < 0.01 && lift(away, 1.0) < 0.01);
