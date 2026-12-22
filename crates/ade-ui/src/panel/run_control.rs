@@ -10,6 +10,7 @@ use crate::cockpit::{Cockpit, RunState};
 use crate::ids;
 use crate::tokens::space;
 use crate::widgets::{dot, mono};
+use crate::words::Words as _;
 
 pub(super) struct RunControl {
     cockpit: Entity<Cockpit>,
@@ -40,9 +41,11 @@ impl RunControl {
         }
     }
 
-    pub(super) fn button(&self) -> AnyElement {
+    pub(super) fn button(&self, cx: &App) -> AnyElement {
         let (cockpit, session) = (self.cockpit.clone(), self.session);
-        let button = Button::new(ids::PREVIEW_RUN).outline().flex_none();
+        let button = Button::new(ids::PREVIEW_RUN)
+            .word(cx.theme().foreground, cx)
+            .flex_none();
         match &self.state {
             RunState::NoCommand | RunState::Unreviewed => button
                 .label(if self.state == RunState::NoCommand {
@@ -53,24 +56,14 @@ impl RunControl {
                 .on_click(move |_, _, cx| {
                     cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
                 }),
-            RunState::Idle(_) => {
-                button
-                    .icon(IconName::Play)
-                    .label("Run")
-                    .on_click(move |_, window, cx| {
-                        cockpit.update(cx, |cockpit, cx| {
-                            cockpit.run_dev(session, window, cx);
-                        });
-                    })
-            }
-            RunState::Running(_) => {
-                button
-                    .icon(IconName::Square)
-                    .label("Stop")
-                    .on_click(move |_, _, cx| {
-                        cockpit.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
-                    })
-            }
+            RunState::Idle(_) => button.label("Run").on_click(move |_, window, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.run_dev(session, window, cx);
+                });
+            }),
+            RunState::Running(_) => button.label("Stop").on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
+            }),
         }
         .into_any_element()
     }
@@ -114,7 +107,7 @@ pub(super) fn strip_control(run: &RunControl, runs_below: bool, cx: &App) -> Opt
                 )
             }))
             .children(setup)
-            .when(command.is_some(), |row| row.child(run.button()))
+            .when(command.is_some(), |row| row.child(run.button(cx)))
             .into_any_element(),
     )
 }

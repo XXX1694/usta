@@ -172,7 +172,7 @@ fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn content(bounds: Bounds<Pixels>, image: (f32, f32)) -> Bounds<Pixels> {
+pub(super) fn content(bounds: Bounds<Pixels>, image: (f32, f32)) -> Bounds<Pixels> {
     let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
     if image.0 <= 0.0 || image.1 <= 0.0 {
         return bounds;

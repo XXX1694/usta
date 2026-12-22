@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Instant;
 
 use ade_core::{SessionId, Surface};
 use ade_devices::{Frame, FrameFormat};
@@ -6,16 +7,18 @@ use ade_mcp::{ScreenView, Viewport};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, RenderImage, SharedString, Task, TestSupportExt, Window, div, img,
+    AnyElement, Context, Div, RenderImage, SharedString, Task, TestSupportExt, Window, div,
 };
 
 use super::Panel;
+use super::body::{caption, drawn};
 use super::preview::Stage;
 use super::run_control::RunControl;
 use super::touch::{self, Gesture};
 use crate::cockpit::{PanelTab, surface_of};
 use crate::ids;
-use crate::tokens::{Type, space, width};
+use crate::motion::{now, progress};
+use crate::tokens::{Type, motion, phone, space, width};
 use crate::widgets::empty_state;
 
 const NO_SIMULATOR: &str = "No simulator is running";
@@ -36,6 +39,7 @@ struct LiveScreen {
     label: String,
     view: ScreenView,
     picture: Option<Arc<RenderImage>>,
+    arrived: Option<Instant>,
     gesture: Arc<Gesture>,
     _feed: Task<()>,
 }
@@ -205,6 +209,7 @@ impl Panel {
             label: view.label().to_owned(),
             view,
             picture: None,
+            arrived: None,
             gesture: Arc::default(),
             _feed: feed,
         }
@@ -218,13 +223,19 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let at = now(cx);
         let screen = self
             .live
             .as_mut()
             .filter(|live| live.session == session)
             .and_then(|live| live.screens.iter_mut().find(|screen| screen.id == id));
         let replaced = match screen {
-            Some(screen) => std::mem::replace(&mut screen.picture, picture),
+            Some(screen) => {
+                if screen.picture.is_none() && picture.is_some() {
+                    screen.arrived = Some(at);
+                }
+                std::mem::replace(&mut screen.picture, picture)
+            }
             None => picture,
         };
         if let Some(replaced) = replaced {
@@ -257,6 +268,7 @@ pub(super) fn screen(
     panel: &Panel,
     session: SessionId,
     surface: Surface,
+    window: &Window,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
     let live = panel.live.as_ref().filter(|live| live.session == session)?;
@@ -269,77 +281,73 @@ pub(super) fn screen(
     if shown.is_empty() {
         return None;
     }
-    let theme = cx.theme();
-    let captioned = shown.len() > 1;
+    let figures: Vec<Div> = shown
+        .into_iter()
+        .enumerate()
+        .map(|(index, (screen, picture))| figure(index, screen, picture, window, cx))
+        .collect();
     Some(
         h_flex()
             .id(ids::PREVIEW_FRAME)
             .size_full()
-            .gap(space::S3)
-            .p(space::S3)
+            .gap(space::S6)
+            .px(space::S5)
+            .pt(phone::ROOM)
+            .pb(space::S4)
             .overflow_hidden()
-            .children(
-                shown
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, (screen, picture))| {
-                        let caption = SharedString::from(format!(
-                            "{} · {}",
-                            platform_name(screen.platform),
-                            screen.label
-                        ));
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .gap(space::S2)
-                            .when(captioned, |column| {
-                                column.child(
-                                    div()
-                                        .flex_none()
-                                        .type_meta()
-                                        .truncate()
-                                        .text_center()
-                                        .text_color(theme.muted_foreground)
-                                        .child(caption),
-                                )
-                            })
-                            .child(
-                                div()
-                                    .relative()
-                                    .flex_1()
-                                    .min_h_0()
-                                    .child(
-                                        img(picture.clone())
-                                            .id(ids::preview_screen(index))
-                                            .absolute()
-                                            .top_0()
-                                            .left_0()
-                                            .size_full()
-                                            .test_support(),
-                                    )
-                                    .child(touch::layer(
-                                        index,
-                                        screen.view.clone(),
-                                        &picture,
-                                        Arc::clone(&screen.gesture),
-                                    )),
-                            )
-                            .children(screen.gesture.failure().map(|failure| {
-                                div()
-                                    .flex_none()
-                                    .type_meta()
-                                    .text_center()
-                                    .text_color(theme.danger)
-                                    .child(SharedString::from(format!(
-                                        "The touch did not reach the device: {failure}"
-                                    )))
-                            }))
-                    }),
-            )
+            .children(figures)
             .test_support()
             .into_any_element(),
     )
+}
+
+fn figure(
+    index: usize,
+    screen: &LiveScreen,
+    picture: Arc<RenderImage>,
+    window: &Window,
+    cx: &Context<Panel>,
+) -> Div {
+    let theme = cx.theme();
+    let arrived = progress(true, screen.arrived, motion::DEVELOP, window, cx);
+    let device = div()
+        .id(ids::preview_screen(index))
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(drawn(picture.clone(), screen.platform, arrived, cx))
+        .test_support();
+    let touched = touch::layer(
+        index,
+        screen.view.clone(),
+        &picture,
+        Arc::clone(&screen.gesture),
+    );
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .gap(phone::ROOM)
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(device)
+                .child(touched),
+        )
+        .child(caption(&screen.label, platform_name(screen.platform), cx))
+        .children(screen.gesture.failure().map(|failure| {
+            div()
+                .flex_none()
+                .type_meta()
+                .text_center()
+                .text_color(theme.danger)
+                .child(SharedString::from(format!(
+                    "The touch did not reach the device: {failure}"
+                )))
+        }))
 }
 
 pub(super) fn waiting(
@@ -370,7 +378,7 @@ pub(super) fn waiting(
                 .test_support()
                 .into_any_element(),
         ),
-        None => runs_here.then(|| run.button()),
+        None => runs_here.then(|| run.button(cx)),
     };
     Stage {
         body: empty_state(title, note, help, cx).into_any_element(),

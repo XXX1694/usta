@@ -162,6 +162,7 @@ pub mod motion {
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
     pub const ROOM: Duration = Duration::from_millis(280);
+    pub const DEVELOP: Duration = Duration::from_millis(420);
     pub const TURN: Duration = Duration::from_millis(240);
     pub const STAGGER: Duration = Duration::from_millis(70);
     pub const WORDS: Duration = Duration::from_millis(420);
@@ -280,6 +281,23 @@ pub mod leaf {
     pub const ANNOTATED: Pixels = px(760.);
     pub const ENTRY: Pixels = px(14.);
     pub const HOVER: f32 = 0.6;
+}
+
+pub mod phone {
+    use gpui_kit::{Pixels, px};
+
+    pub const BEZEL: f32 = 0.032;
+    pub const CORNER: f32 = 0.137;
+    pub const LINE: Pixels = px(1.25);
+    pub const KEY_GAP: Pixels = px(1.5);
+    pub const INK: f32 = 0.85;
+    pub const TALL: f32 = 1.5;
+    pub const ISLAND: (f32, f32, f32) = (0.30, 0.089, 0.030);
+    pub const HOLE: (f32, f32, f32) = (0.045, 0.045, 0.030);
+    pub const LINE_FIRST: f32 = 0.35;
+    pub const ROOM: Pixels = px(14.);
+    pub const MARGIN: Pixels = px(76.);
+    pub const LINES: usize = 2;
 }
 
 pub mod press {
