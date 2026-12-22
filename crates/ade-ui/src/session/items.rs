@@ -224,7 +224,7 @@ fn tool_row(
             ids::timeline_row(key),
             tool_icon(row.kind()),
             tint,
-            row.label(),
+            row.label().signed(row.subagent()),
             stat,
             expandable.then_some(Toggle { key, ix, open }),
             cx,
@@ -355,7 +355,8 @@ fn error(
             RowLabel {
                 text: event.summary.clone(),
                 ..RowLabel::default()
-            },
+            }
+            .signed(event.subagent()),
             None,
             expandable.then_some(Toggle { key, ix, open }),
             cx,

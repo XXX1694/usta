@@ -97,3 +97,43 @@ async fn a_todo_list_written_by_the_agent_replaces_the_checklist() {
         ]
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_steps_of_a_subagent_do_not_replace_the_main_list() {
+    let mut rig = rig().await;
+    told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    let list = |items: Value| {
+        json!({
+            "tool_name": "TodoWrite",
+            "tool_use_id": "toolu_todo",
+            "tool_input": { "todos": items },
+        })
+    };
+    let main = list(json!([{ "content": "Ship the login form", "status": "in_progress" }]));
+    told(&mut rig, "PreToolUse", main).await;
+    let first = json!({ "task_id": "1", "task_subject": "Ship the login form" });
+    told(&mut rig, "TaskCreated", first).await;
+
+    let of_subagent = |mut extra: Value| {
+        extra["agent_id"] = "a0000000000000001".into();
+        extra["agent_type"] = "general-purpose".into();
+        extra
+    };
+    let own = of_subagent(list(json!([{ "content": "sleep", "status": "pending" }])));
+    told(&mut rig, "PreToolUse", own).await;
+    let update = json!({
+        "tool_name": "TaskUpdate",
+        "tool_use_id": "toolu_update",
+        "tool_input": { "taskId": "1", "status": "completed" },
+    });
+    told(&mut rig, "PreToolUse", of_subagent(update)).await;
+    let created = json!({ "task_id": "2", "task_subject": "sleep" });
+    told(&mut rig, "TaskCreated", of_subagent(created)).await;
+    let done = json!({ "task_id": "1", "task_subject": "Ship the login form" });
+    told(&mut rig, "TaskCompleted", of_subagent(done)).await;
+    told(&mut rig, "PreCompact", json!({ "trigger": "auto" })).await;
+    assert_eq!(
+        checklist(&rig.latest_session()),
+        [("Ship the login form", TaskState::Pending)]
+    );
+}

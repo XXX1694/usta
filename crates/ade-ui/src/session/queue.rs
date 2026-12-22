@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, SessionId};
+use ade_core::{AgentStatus, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -22,11 +22,12 @@ const WAITING: &str = "Queued, waiting for you";
 const SEND_NOW: &str = "Send now";
 const REMOVE: &str = "Remove from the queue";
 
-fn rests(status: AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
-    )
+fn takes_messages(session: &TaskSession) -> bool {
+    match session.agent_status {
+        AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed => true,
+        AgentStatus::Working => !session.main_agent_works(),
+        _ => false,
+    }
 }
 
 fn flush_after_settle(cx: &mut Context<SessionView>) {
@@ -70,7 +71,7 @@ impl SessionView {
             .read(cx)
             .state()
             .session(session)
-            .is_some_and(|session| session.agent_status == AgentStatus::Working);
+            .is_some_and(|session| session.main_agent_works());
         if now || !working || text.trim().is_empty() {
             let sent = self.submit(text, cx);
             if sent && !self.queue.pending.contains_key(&session) {
@@ -187,13 +188,13 @@ impl SessionView {
 
     fn queue_may_send(&mut self, session: SessionId, cx: &Context<Self>) -> bool {
         let cockpit = self.cockpit.read(cx);
-        let Some(status) = cockpit.state().session(session).map(|it| it.agent_status) else {
+        let Some(shown) = cockpit.state().session(session) else {
             return false;
         };
-        if status == AgentStatus::Working {
+        if shown.main_agent_works() {
             self.queue.awaiting.remove(&session);
         }
-        if !rests(status) || self.queue.held.contains(&session) {
+        if !takes_messages(shown) || self.queue.held.contains(&session) {
             return false;
         }
         let now = motion::now(cx);
@@ -276,9 +277,7 @@ pub(super) fn queued_rows(
         .read(cx)
         .state()
         .session(session)
-        .is_some_and(|known| {
-            known.agent_status != AgentStatus::Working && !rests(known.agent_status)
-        });
+        .is_some_and(|known| !known.main_agent_works() && !takes_messages(known));
     let send_now = (stuck || view.queue.held.contains(&session)).then(|| {
         let blocked = view.cockpit.read(cx).send_block_for(session, cx).is_some();
         Button::new(ids::QUEUE_SEND)

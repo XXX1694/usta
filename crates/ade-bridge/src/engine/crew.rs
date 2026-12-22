@@ -1,0 +1,250 @@
+use std::collections::BTreeMap;
+
+use ade_core::{EventId, TraceEvent, TraceKind};
+
+use super::Live;
+use crate::agent::Agent;
+use crate::event::BackgroundTask;
+
+const UNNAMED: &str = "subagent";
+const SUBAGENT: &str = "subagent";
+const WORKFLOW: &str = "workflow";
+const RUNNING: &str = "running";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Duty {
+    Off,
+    WithTheTurn,
+    Background,
+}
+
+#[derive(Debug)]
+struct Member {
+    kind: String,
+    group: EventId,
+    launch_known: bool,
+    duty: Duty,
+}
+
+impl Member {
+    fn new() -> Self {
+        Self {
+            kind: String::new(),
+            group: EventId::new(),
+            launch_known: false,
+            duty: Duty::Off,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Crew {
+    members: BTreeMap<String, Member>,
+}
+
+impl Crew {
+    fn member(&mut self, id: &str) -> &mut Member {
+        self.members
+            .entry(id.to_owned())
+            .or_insert_with(Member::new)
+    }
+
+    pub(super) fn meet(&mut self, id: &str, kind: Option<&str>) {
+        let member = self.member(id);
+        if let Some(kind) = kind.filter(|kind| !kind.is_empty()) {
+            kind.clone_into(&mut member.kind);
+        }
+    }
+
+    pub(super) fn knows(&self, id: &str) -> bool {
+        self.members.contains_key(id)
+    }
+
+    pub(super) fn signature(&self, id: &str) -> (&str, Option<EventId>) {
+        self.members.get(id).map_or((UNNAMED, None), |member| {
+            let kind = member.kind.as_str();
+            let name = if kind.is_empty() { UNNAMED } else { kind };
+            (name, Some(member.group))
+        })
+    }
+
+    pub(super) fn launched(&mut self, id: &str, launch: EventId, background: bool) {
+        let member = self.member(id);
+        member.group = launch;
+        member.launch_known = true;
+        if background {
+            member.duty = Duty::Background;
+        }
+    }
+
+    pub(super) fn launched_by_one_of(&mut self, id: &str, open: &[EventId]) {
+        let taken = |launch: &EventId| {
+            self.members
+                .values()
+                .any(|member| member.launch_known && member.group == *launch)
+        };
+        let free: Vec<EventId> = open.iter().copied().filter(|it| !taken(it)).collect();
+        if let [only] = free.as_slice()
+            && !self.member(id).launch_known
+        {
+            self.launched(id, *only, false);
+        }
+    }
+
+    pub(super) fn works(&mut self, id: &str) {
+        if let Some(member) = self.members.get_mut(id)
+            && member.duty == Duty::Off
+            && !member.kind.is_empty()
+        {
+            member.duty = Duty::WithTheTurn;
+        }
+    }
+
+    pub(super) fn left(&mut self, id: &str) -> bool {
+        self.members.get_mut(id).is_some_and(|member| {
+            let worked = member.duty != Duty::Off;
+            member.duty = Duty::Off;
+            worked
+        })
+    }
+
+    pub(super) fn listed(&mut self, tasks: &[BackgroundTask], asking: &[Agent]) -> Vec<Agent> {
+        let alive: Vec<&BackgroundTask> = tasks
+            .iter()
+            .filter(|task| task.status == RUNNING)
+            .filter(|task| matches!(task.kind.as_str(), SUBAGENT | WORKFLOW))
+            .collect();
+        for task in &alive {
+            let kind = match task.kind.as_str() {
+                WORKFLOW => WORKFLOW,
+                _ => task.agent_type.as_str(),
+            };
+            self.meet(&task.id, Some(kind));
+            self.member(&task.id).duty = Duty::Background;
+        }
+        self.dismiss(|id, _| {
+            alive.iter().any(|task| task.id == id)
+                || asking
+                    .iter()
+                    .any(|agent| matches!(agent, Agent::Sub(asking) if asking == id))
+        })
+    }
+
+    pub(super) fn turn_interrupted(&mut self) -> Vec<Agent> {
+        self.dismiss(|_, duty| duty == Duty::Background)
+    }
+
+    pub(super) fn dismissed(&mut self) -> Vec<Agent> {
+        self.dismiss(|_, _| false)
+    }
+
+    fn dismiss(&mut self, stays: impl Fn(&str, Duty) -> bool) -> Vec<Agent> {
+        self.members
+            .iter_mut()
+            .filter(|(id, member)| member.duty != Duty::Off && !stays(id, member.duty))
+            .map(|(id, member)| {
+                member.duty = Duty::Off;
+                Agent::Sub(id.clone())
+            })
+            .collect()
+    }
+
+    pub(super) fn line(&self) -> Option<String> {
+        let working = || {
+            self.members
+                .values()
+                .filter(|member| member.duty != Duty::Off)
+        };
+        match working().filter(|member| member.kind != WORKFLOW).count() {
+            0 => working().next().map(|_| "A workflow is working".to_owned()),
+            1 => Some("1 subagent is working".to_owned()),
+            many => Some(format!("{many} subagents are working")),
+        }
+    }
+}
+
+impl Live {
+    pub(super) fn trace_by(
+        &self,
+        by: &Agent,
+        kind: TraceKind,
+        summary: impl Into<String>,
+    ) -> TraceEvent {
+        let mut event = self.trace(kind, summary);
+        if let Agent::Sub(id) = by {
+            let (name, launch) = self.crew.signature(id);
+            name.clone_into(&mut event.agent);
+            event.parent_id = launch;
+        }
+        event
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(id: &str, kind: &str) -> BackgroundTask {
+        BackgroundTask {
+            id: id.to_owned(),
+            kind: kind.to_owned(),
+            status: RUNNING.to_owned(),
+            agent_type: "Explore".to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_list_of_a_stop_is_the_truth_about_who_works() {
+        let mut crew = Crew::default();
+        for id in ["a", "b", "c"] {
+            crew.meet(id, Some("Explore"));
+            crew.works(id);
+        }
+        let asking = [Agent::Sub("c".to_owned())];
+        let vanished = crew.listed(&[task("a", SUBAGENT), task("sh", "shell")], &asking);
+        assert_eq!(vanished, [Agent::Sub("b".to_owned())]);
+        assert_eq!(crew.line().as_deref(), Some("2 subagents are working"));
+        assert!(!crew.knows("sh"));
+        crew.listed(&[task("w", WORKFLOW)], &[]);
+        assert_eq!(crew.line().as_deref(), Some("A workflow is working"));
+        crew.listed(&[], &[]);
+        assert_eq!(crew.line(), None);
+    }
+
+    #[test]
+    fn an_interrupt_takes_only_those_the_turn_was_waiting_for() {
+        let mut crew = Crew::default();
+        crew.meet("waited", Some("Explore"));
+        crew.works("waited");
+        crew.meet("apart", Some("Explore"));
+        crew.launched("apart", EventId::new(), true);
+        assert_eq!(crew.turn_interrupted(), [Agent::Sub("waited".to_owned())]);
+        assert_eq!(crew.line().as_deref(), Some("1 subagent is working"));
+    }
+
+    #[test]
+    fn a_subagent_is_tied_to_a_launch_only_when_it_can_be_no_other() {
+        let mut crew = Crew::default();
+        let (first, second) = (EventId::new(), EventId::new());
+        for id in ["a", "b"] {
+            crew.meet(id, Some("Explore"));
+        }
+        crew.launched_by_one_of("a", &[first, second]);
+        let own = crew.signature("a").1;
+        assert!(own != Some(first) && own != Some(second));
+        crew.launched_by_one_of("a", &[first]);
+        assert_eq!(crew.signature("a"), ("Explore", Some(first)));
+        crew.launched_by_one_of("b", &[first, second]);
+        assert_eq!(crew.signature("b"), ("Explore", Some(second)));
+    }
+
+    #[test]
+    fn a_helper_of_claude_code_itself_is_not_counted() {
+        let mut crew = Crew::default();
+        crew.meet("own", Some(""));
+        crew.works("own");
+        assert_eq!(crew.line(), None);
+        assert!(!crew.left("own"));
+        assert_eq!(crew.signature("own").0, UNNAMED);
+    }
+}

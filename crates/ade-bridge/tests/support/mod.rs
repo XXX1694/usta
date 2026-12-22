@@ -4,10 +4,15 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_bridge::Bridge;
-use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, TaskSession, TraceEvent};
-use serde_json::Value;
+use ade_core::{
+    BusEvent, BusRecv, BusSubscription, EventBus, EventId, TaskSession, TraceEvent, TracePayload,
+};
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
+use tokio::task::JoinHandle;
+
+pub type Answered = JoinHandle<(u16, String)>;
 
 pub const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -42,6 +47,75 @@ pub fn fixture(name: &str) -> Vec<Step> {
             }
         })
         .collect()
+}
+
+pub fn hook(event: &str, extra: Value) -> String {
+    let mut body = json!({
+        "hook_event_name": event,
+        "session_id": "6020c294-1a2b-4c3d-8e9f-001122334455",
+        "cwd": "/work/harbor_app",
+        "permission_mode": "default",
+    });
+    let fields = body.as_object_mut().unwrap();
+    for (key, value) in extra.as_object().unwrap() {
+        fields.insert(key.clone(), value.clone());
+    }
+    body.to_string()
+}
+
+pub fn by(agent: &str, mut extra: Value) -> Value {
+    extra["agent_id"] = agent.into();
+    extra["agent_type"] = "general-purpose".into();
+    extra
+}
+
+pub fn bash(id: &str, command: &str) -> Value {
+    json!({
+        "tool_name": "Bash",
+        "tool_use_id": id,
+        "tool_input": { "command": command },
+    })
+}
+
+pub fn subagent(id: &str) -> Value {
+    json!({
+        "id": id,
+        "type": "subagent",
+        "status": "running",
+        "description": "Add the sub function",
+        "agent_type": "general-purpose",
+    })
+}
+
+pub fn stop(said: &str, tasks: &[Value]) -> Value {
+    json!({
+        "stop_hook_active": false,
+        "last_assistant_message": said,
+        "background_tasks": tasks,
+        "session_crons": [],
+    })
+}
+
+pub fn report(id: &str) -> Value {
+    json!({ "prompt": format!(
+        "<task-notification>\n<task-id>{id}</task-id>\n<tool-use-id>toolu_launch</tool-use-id>\n\
+         <status>completed</status>\n<summary>Agent \"Add the sub function\" finished</summary>\n\
+         <result>Added sub &amp; its test.</result>\n</task-notification>"
+    ) })
+}
+
+pub fn waiting_card(event: &BusEvent) -> Option<TraceEvent> {
+    match event {
+        BusEvent::Trace(trace)
+            if matches!(
+                trace.payload,
+                TracePayload::Permission { decision: None, .. }
+            ) =>
+        {
+            Some(TraceEvent::clone(trace))
+        }
+        _ => None,
+    }
 }
 
 pub async fn rig() -> Rig {
@@ -88,6 +162,43 @@ impl Rig {
             body,
         )
         .await
+    }
+
+    pub async fn told(&mut self, event: &str, extra: Value) -> TaskSession {
+        let (status, _) = self
+            .send(&format!("/notify/{event}"), &hook(event, extra))
+            .await;
+        assert_eq!(status, 204);
+        self.quiet().await;
+        self.latest_session()
+    }
+
+    pub async fn stops(&mut self, said: &str, tasks: &[Value]) -> (u16, TaskSession) {
+        let body = hook("Stop", stop(said, tasks));
+        let (status, _) = self.send("/ask/Stop", &body).await;
+        self.quiet().await;
+        (status, self.latest_session())
+    }
+
+    pub fn hold(&self, event: &str, extra: Value) -> Answered {
+        let (port, token, session) = (
+            self.bridge.port(),
+            self.bridge.token().to_owned(),
+            self.session.id.to_string(),
+        );
+        let (path, body) = (format!("/ask/{event}"), hook(event, extra));
+        tokio::spawn(async move { post(port, &path, Some(&token), Some(&session), &body).await })
+    }
+
+    pub async fn asks(&mut self, extra: Value) -> (Answered, TraceEvent) {
+        let request = self.hold("PermissionRequest", extra);
+        let card = self.until("the permission card", waiting_card).await;
+        self.quiet().await;
+        (request, card)
+    }
+
+    pub fn row(&self, id: EventId) -> TraceEvent {
+        self.rows().into_iter().find(|row| row.id == id).unwrap()
     }
 
     pub async fn until<T>(

@@ -256,8 +256,10 @@ impl Terminals {
     ) -> (Entity<TerminalView>, Subscription) {
         let mut options = SpawnOptions::new(launch.command.clone())
             .in_directory(&launch.directory)
-            .with_env(ade_bridge::SESSION_VARIABLE, session.to_string())
             .with_palette(palette(cx));
+        if launch.origin.is_agent() {
+            options = options.with_env(ade_bridge::SESSION_VARIABLE, session.to_string());
+        }
         if let Some(home) = std::env::home_dir().filter(|_| self.shared_caches.contains(&session)) {
             for (name, value) in ade_git::cache_env(&home) {
                 options = options.with_env(name, value);

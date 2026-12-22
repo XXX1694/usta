@@ -24,6 +24,7 @@ pub(super) fn is_plan(tool: &str) -> bool {
 pub(crate) struct Face<'a> {
     pub id: EventId,
     pub agent: &'a str,
+    pub task: Option<&'a str>,
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
     pub detail: &'a str,
@@ -92,6 +93,7 @@ pub(crate) fn face(
     let Face {
         id,
         agent,
+        task,
         tool,
         asked,
         detail,
@@ -124,6 +126,16 @@ pub(crate) fn face(
             row_icon(icon).text_color(theme.muted_foreground),
             title,
         ))
+        .children(task.map(|task| {
+            div()
+                .id(ids::permission_action(id, "task"))
+                .w_full()
+                .truncate()
+                .type_meta()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(revealed(task).into_owned()))
+                .test_support()
+        }))
         .children(path.map(|path| {
             div()
                 .w_full()

@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
 
 use super::super::SessionView;
 use super::super::items::head;
+use super::asker::Asker;
 use super::face::{Face, actions, face, is_plan};
 use crate::ids;
 use crate::status::agent_name;
@@ -48,7 +49,8 @@ fn answered(
             text: decision_word(decision, is_plan(tool)).to_owned(),
             code: Some(ade_core::asked::revealed(detail).into_owned()),
             note: None,
-        },
+        }
+        .signed(event.subagent()),
         None,
         None,
         cx,
@@ -80,10 +82,14 @@ pub(in super::super) fn permission(
     let session_id = event.session_id;
     let sent = view.has_replied(id);
     let cockpit = view.cockpit.read(cx);
-    let agent = cockpit
-        .state()
+    let state = cockpit.state();
+    let main = state
         .session(session_id)
         .map_or("The agent", |session| agent_name(session.agent));
+    let launch = event
+        .parent_id
+        .and_then(|launch| state.timeline(session_id)?.event(launch));
+    let asker = Asker::of(event, main, launch.map(Arc::as_ref));
     let in_terminal = cockpit
         .terminals()
         .read(cx)
@@ -118,7 +124,8 @@ pub(in super::super) fn permission(
         .collect();
     let shown = Face {
         id,
-        agent,
+        agent: &asker.name,
+        task: asker.task.as_deref(),
         tool,
         asked: asked.as_ref(),
         detail,

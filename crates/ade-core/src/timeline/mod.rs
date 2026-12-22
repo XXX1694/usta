@@ -158,12 +158,12 @@ impl Timeline {
         let id = event.id;
         let item = TimelineItem::of(event)?;
         if let TimelineItem::Row(fresh) = &item
-            && let Some(TimelineItem::Row(open)) = self.items.last_mut()
+            && let Some(at) = self.latest_row_of(fresh.author())
+            && let Some(TimelineItem::Row(open)) = self.items.get_mut(at)
             && open.kind().joins(fresh.kind())
             && open.events().len() < GROUP_LIMIT
         {
             open.push(fresh.kind(), Arc::clone(&fresh.events()[0]));
-            let at = self.items.len() - 1;
             self.positions.insert(id, at);
             return Some(TimelineChange::Changed { at });
         }
@@ -171,6 +171,19 @@ impl Timeline {
         self.positions.insert(id, at);
         self.items.push(item);
         Some(TimelineChange::Added { at })
+    }
+
+    fn latest_row_of(&self, author: Option<EventId>) -> Option<usize> {
+        self.items
+            .iter()
+            .enumerate()
+            .rev()
+            .map_while(|(at, item)| match item {
+                TimelineItem::Row(row) => Some((at, row)),
+                _ => None,
+            })
+            .find(|(_, row)| row.author() == author)
+            .map(|(at, _)| at)
     }
 
     pub fn keep_last(&mut self, limit: usize) -> bool {

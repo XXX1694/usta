@@ -260,6 +260,10 @@ impl TraceEvent {
         self.finished_at.is_none()
     }
 
+    pub fn subagent(&self) -> Option<&str> {
+        self.parent_id.map(|_| self.agent.as_str())
+    }
+
     pub fn awaits_user(&self) -> bool {
         matches!(
             self.payload,

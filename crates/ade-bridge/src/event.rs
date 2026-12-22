@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use ade_core::Effort;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::error::BridgeError;
@@ -44,6 +44,28 @@ pub struct ToolCall {
     pub tool_input: Value,
     #[serde(default)]
     pub tool_use_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct BackgroundTask {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub agent_type: String,
+}
+
+fn understood_tasks<'de, D: Deserializer<'de>>(source: D) -> Result<Vec<BackgroundTask>, D::Error> {
+    let listed = Value::deserialize(source)?;
+    Ok(listed
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|task| BackgroundTask::deserialize(task).ok())
+        .collect())
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -118,6 +140,8 @@ pub enum HookKind {
         last_assistant_message: Option<String>,
         #[serde(default)]
         stop_hook_active: bool,
+        #[serde(default, deserialize_with = "understood_tasks")]
+        background_tasks: Vec<BackgroundTask>,
     },
     StopFailure {
         #[serde(default)]
@@ -144,7 +168,10 @@ pub enum HookKind {
         #[serde(default)]
         task_subject: String,
     },
-    PreCompact,
+    PreCompact {
+        #[serde(default)]
+        trigger: String,
+    },
     PostCompact,
     CwdChanged,
     Interrupt,

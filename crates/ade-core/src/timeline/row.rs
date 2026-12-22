@@ -71,6 +71,18 @@ pub struct RowLabel {
     pub note: Option<String>,
 }
 
+impl RowLabel {
+    pub fn signed(mut self, subagent: Option<&str>) -> Self {
+        if let Some(name) = subagent {
+            self.note = Some(match self.note {
+                Some(note) => format!("{name} · {note}"),
+                None => name.to_owned(),
+            });
+        }
+        self
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolRow {
     kind: RowKind,
@@ -106,6 +118,14 @@ impl ToolRow {
 
     pub fn key(&self) -> EventId {
         self.key
+    }
+
+    pub fn subagent(&self) -> Option<&str> {
+        self.events.first().and_then(|event| event.subagent())
+    }
+
+    pub(super) fn author(&self) -> Option<EventId> {
+        self.events.first().and_then(|event| event.parent_id)
     }
 
     pub fn events(&self) -> &[Arc<TraceEvent>] {

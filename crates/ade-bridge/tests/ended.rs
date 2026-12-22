@@ -85,7 +85,7 @@ async fn checks_that_are_dropped_do_not_look_like_running_ones() {
         (
             "SessionEnd",
             json!({ "reason": "other" }),
-            AgentStatus::Working,
+            AgentStatus::Idle,
         ),
     ] {
         let mut rig = rig().await;

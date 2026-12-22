@@ -103,6 +103,7 @@ impl Terminal {
 
         let mut unset = inherited_session_variables();
         unset.extend(HOST_VARIABLES.map(str::to_owned));
+        unset.retain(|name| options.env.iter().all(|(given, _)| given != name));
         let command = options.command.without_variables(&unset);
         let mut env: HashMap<String, String> = BASE_ENV
             .iter()

@@ -112,6 +112,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         Face {
             id,
             agent: AGENT,
+            task: None,
             tool: sample.tool,
             asked: Some(&asked),
             detail: "",

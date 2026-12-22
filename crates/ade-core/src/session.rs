@@ -200,6 +200,10 @@ pub struct TaskSession {
     pub heard_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub cleared_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub turn_started_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub waits_for_subagents: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -238,6 +242,8 @@ impl TaskSession {
             agent_mode: None,
             heard_at: None,
             cleared_at: None,
+            turn_started_at: None,
+            waits_for_subagents: false,
             created_at,
             updated_at: created_at,
         }
@@ -328,6 +334,10 @@ impl TaskSession {
                 .count(),
             total: self.tasks.len(),
         }
+    }
+
+    pub fn main_agent_works(&self) -> bool {
+        self.agent_status == AgentStatus::Working && !self.waits_for_subagents
     }
 
     pub fn is_active(&self) -> bool {

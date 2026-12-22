@@ -3,8 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Effort, PermissionMode, SessionId, TaskSession, UserReply,
-    time,
+    AgentKind, BusEvent, Effort, PermissionMode, SessionId, TaskSession, UserReply, time,
 };
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
@@ -160,9 +159,10 @@ impl Cockpit {
     }
 
     pub fn can_interrupt(&self, id: SessionId, cx: &App) -> bool {
-        self.state.session(id).is_some_and(|session| {
-            session.agent == AgentKind::Claude && session.agent_status == AgentStatus::Working
-        }) && !self.has_open_card(id)
+        self.state
+            .session(id)
+            .is_some_and(|session| session.agent == AgentKind::Claude && session.main_agent_works())
+            && !self.has_open_card(id)
             && self.terminals.read(cx).running_agent(id, cx).is_some()
     }
 

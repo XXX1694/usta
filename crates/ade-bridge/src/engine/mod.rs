@@ -1,12 +1,15 @@
 mod asks;
+mod crew;
 mod events;
 mod gates;
 mod messages;
 mod questions;
+mod running;
 mod tools;
 mod transcript;
+mod turn;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ade_core::{
@@ -15,25 +18,34 @@ use ade_core::{
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use crate::agent::Agent;
 use crate::event::{Common, HookKind};
 use crate::server::Incoming;
 use crate::transcript::Tail;
 
 use asks::Ask;
+use crew::Crew;
 use gates::GateRun;
 use messages::Streaming;
+use running::Tools;
+use turn::{Compaction, Turn};
 
 pub(crate) use gates::{Checks, Step};
 
 const AGENT: &str = "claude";
 const MODE_GRACE: Duration = Duration::from_millis(300);
 const HEARD_EVERY_MS: i64 = 30_000;
+const ROUND: Duration = Duration::from_secs(30);
 
 pub(crate) struct Live {
     session: TaskSession,
-    tools: HashMap<String, TraceEvent>,
-    refused: HashSet<String>,
+    crew: Crew,
+    turn: Turn,
+    compaction: Option<Compaction>,
+    stirred: Instant,
+    tools: Tools,
     message: Option<Streaming>,
+    closed: Option<Streaming>,
     asks: Vec<Ask>,
     touched: Vec<String>,
     task_ids: HashMap<String, String>,
@@ -52,9 +64,13 @@ impl Live {
     fn new(session: TaskSession) -> Self {
         Self {
             session,
-            tools: HashMap::new(),
-            refused: HashSet::new(),
+            crew: Crew::default(),
+            turn: Turn::default(),
+            compaction: None,
+            stirred: Instant::now(),
+            tools: Tools::default(),
             message: None,
+            closed: None,
             asks: Vec::new(),
             touched: Vec::new(),
             task_ids: HashMap::new(),
@@ -118,7 +134,8 @@ impl Live {
     }
 
     fn absorb(&mut self, common: &Common) -> Option<String> {
-        if common.agent_id.is_some() {
+        if let Agent::Sub(id) = Agent::of(common) {
+            self.crew.meet(&id, common.agent_type.as_deref());
             return None;
         }
         if !common.session_id.is_empty() {
@@ -171,6 +188,7 @@ impl Live {
     }
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {
+        self.session.waits_for_subagents = self.waits_for_subagents();
         if self.session != *before {
             self.session.touch();
             bus.publish_session(self.session.clone());
@@ -194,6 +212,8 @@ impl Live {
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
+        merged.turn_started_at = ours.turn_started_at;
+        merged.waits_for_subagents = ours.waits_for_subagents;
         merged.gate_status = ours.gate_status;
         merged.tasks.clone_from(&ours.tasks);
         if heard.branch.is_none() {
@@ -247,6 +267,8 @@ impl Engine {
         mut subscription: BusSubscription,
         mut incoming: UnboundedReceiver<Incoming>,
     ) {
+        let mut rounds = tokio::time::interval(ROUND);
+        rounds.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tokio::select! {
                 biased;
@@ -262,6 +284,10 @@ impl Engine {
                     }
                     self.take(message).await;
                 }
+                _ = rounds.tick() => {
+                    let now = Instant::now();
+                    self.sessions.values_mut().for_each(|live| live.notice_silence(now, &self.bus));
+                }
             }
         }
     }
@@ -270,7 +296,10 @@ impl Engine {
         match heard {
             BusRecv::Event(BusEvent::Session(session)) => {
                 match self.sessions.get_mut(&session.id) {
-                    Some(live) => live.learn(&session, &self.bus),
+                    Some(live) => {
+                        live.learn(&session, &self.bus);
+                        live.leave_if_ended(&self.bus);
+                    }
                     None => {
                         self.sessions
                             .insert(session.id, Live::new(TaskSession::clone(&session)));
@@ -283,6 +312,15 @@ impl Engine {
                     live.reply(&reply, &self.bus);
                     live.settle(&before, &self.bus);
                 }
+            }
+            BusRecv::Event(BusEvent::ProjectRemoved(project)) => {
+                self.sessions.retain(|_, live| {
+                    let removed = live.session.project_id == Some(project);
+                    if removed {
+                        live.let_go();
+                    }
+                    !removed
+                });
             }
             BusRecv::Closed => return false,
             _ => {}
@@ -309,6 +347,9 @@ impl Engine {
                 Incoming::Event { event, .. } if matches!(event.kind, HookKind::SessionStart { .. })
             ));
         }
+        if matches!(&message, Incoming::Event { .. } | Incoming::Ask { .. }) {
+            live.stirred = Instant::now();
+        }
         match message {
             Incoming::Checked { ask, step, .. } => live.checked(ask, step, &self.bus),
             Incoming::Ask {
@@ -316,14 +357,16 @@ impl Engine {
             } if matches!(event.kind, HookKind::Stop { .. }) => {
                 live.catch_up(&self.bus).await;
                 live.absorb(&event.common);
-                let last = match event.kind {
-                    HookKind::Stop {
-                        last_assistant_message,
-                        ..
-                    } => last_assistant_message,
-                    _ => None,
-                };
-                live.stop_asked(ask, last.as_deref(), answer, &self.checks, &self.bus);
+                if let HookKind::Stop {
+                    last_assistant_message,
+                    background_tasks,
+                    ..
+                } = event.kind
+                {
+                    live.count_the_crew(&background_tasks, &self.bus);
+                    let last = last_assistant_message.as_deref();
+                    live.stop_asked(ask, last, answer, &self.checks, &self.bus);
+                }
             }
             Incoming::Event { event, .. } => {
                 if transcript::settles(&event.kind) {
