@@ -16,13 +16,14 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::engine::Step;
-use crate::event::HookEvent;
+use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
 use crate::overwrite::replaces_a_file;
 use crate::patience::Patience;
 use crate::status::StatusLine;
-use crate::tools::Tools;
+use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 
+const OUR_TOOLS: &str = "mcp__usta__";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
@@ -143,11 +144,29 @@ async fn notify(
     };
     match event(&name, &body) {
         Ok(event) => {
+            tell_who_calls(&shared, session, &event);
             let _ = shared.incoming.send(Incoming::Event { session, event });
             StatusCode::NO_CONTENT
         }
         Err(status) => status,
     }
+}
+
+fn tell_who_calls(shared: &Shared, session: SessionId, event: &HookEvent) {
+    let Some(tools) = &shared.tools else {
+        return;
+    };
+    let HookKind::PreToolUse(call) = &event.kind else {
+        return;
+    };
+    let id = call.tool_use_id.as_deref().and_then(as_tool_use);
+    let Some(id) = id.filter(|_| call.tool_name.starts_with(OUR_TOOLS)) else {
+        return;
+    };
+    let said = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
+    let agent = said(&event.common.agent_id);
+    let kind = said(&event.common.agent_type).filter(|_| agent.is_some());
+    tools.heard(session, id, Caller { agent, kind });
 }
 
 struct Waiting {
@@ -276,7 +295,18 @@ async fn call(
             Err(_) => return StatusCode::BAD_REQUEST.into_response(),
         }
     };
-    let answer = tools.call(session, tool, arguments).await;
+    let tool_use = headers
+        .get(TOOL_USE_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(as_tool_use)
+        .map(str::to_owned);
+    let asked = Asked {
+        session,
+        tool,
+        arguments,
+        tool_use,
+    };
+    let answer = tools.call(asked).await;
     (
         [(header::CONTENT_TYPE, "application/json")],
         answer.to_string(),

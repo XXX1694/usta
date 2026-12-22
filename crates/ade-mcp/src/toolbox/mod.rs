@@ -1,3 +1,5 @@
+mod acting;
+mod acts;
 mod bench;
 mod demo;
 mod handle;
@@ -6,6 +8,7 @@ mod picture;
 mod screen;
 mod starting;
 mod sweep;
+mod words;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -13,12 +16,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use ade_bridge::{Answering, Tools};
+use ade_bridge::{Answering, Asked, Caller, Tools};
 use ade_core::{EventBus, SessionId};
 use ade_devices::live::Live;
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 
+pub use acts::{Act, Deed, News};
 pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, ThisMac};
 
@@ -90,18 +94,28 @@ impl Toolbox {
     }
 
     pub async fn call(&self, session: SessionId, tool: &str, arguments: Value) -> Reply {
-        let bench = self.bench(session);
-        let tool = tool.to_owned();
-        let first_call = !self.shared.swept.swap(true, Ordering::SeqCst);
-        let captures = self.shared.captures.clone();
-        tokio::task::spawn_blocking(move || {
-            if first_call {
-                sweep::sweep(&captures, session, SystemTime::now());
-            }
-            handle::handle(&bench, &tool, &arguments)
+        self.answer(Asked {
+            session,
+            tool: tool.to_owned(),
+            arguments,
+            tool_use: None,
         })
         .await
-        .unwrap_or_else(|_| Reply::refused(STOPPED))
+    }
+
+    pub async fn answer(&self, asked: Asked) -> Reply {
+        let toolbox = self.clone();
+        tokio::task::spawn_blocking(move || toolbox.answer_now(&asked))
+            .await
+            .unwrap_or_else(|_| Reply::refused(STOPPED))
+    }
+
+    pub fn answer_now(&self, asked: &Asked) -> Reply {
+        let bench = self.bench(asked.session);
+        if !self.shared.swept.swap(true, Ordering::SeqCst) {
+            sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
+        }
+        handle::handle(&bench, asked)
     }
 
     pub fn viewport(&self, session: SessionId) -> Viewport {
@@ -149,13 +163,16 @@ impl Toolbox {
 }
 
 impl Tools for Toolbox {
-    fn call(&self, session: SessionId, tool: String, arguments: Value) -> Answering {
+    fn call(&self, asked: Asked) -> Answering {
         let toolbox = self.clone();
         Box::pin(async move {
-            let reply = Toolbox::call(&toolbox, session, &tool, arguments).await;
-            serde_json::to_value(reply)
+            serde_json::to_value(toolbox.answer(asked).await)
                 .unwrap_or_else(|_| json!({ "text": STOPPED, "failed": true }))
         })
+    }
+
+    fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
+        self.bench(session).acts.heard(tool_use, by);
     }
 }
 
@@ -176,7 +193,10 @@ impl Viewport {
         self.bench
             .screens()
             .into_iter()
-            .map(|screen| ScreenView { screen })
+            .map(|screen| ScreenView {
+                screen,
+                bench: Arc::clone(&self.bench),
+            })
             .collect()
     }
 
@@ -212,6 +232,7 @@ impl Lineup {
 #[derive(Clone)]
 pub struct ScreenView {
     screen: Arc<screen::Screen>,
+    bench: Arc<Bench>,
 }
 
 impl ScreenView {
@@ -229,6 +250,10 @@ impl ScreenView {
 
     pub fn open(&self) -> bool {
         self.screen.is_open()
+    }
+
+    pub fn news(&self) -> broadcast::Receiver<News> {
+        self.bench.acts.news()
     }
 
     pub fn live(&self) -> &Live {

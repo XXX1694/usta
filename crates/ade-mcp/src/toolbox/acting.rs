@@ -1,0 +1,144 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_bridge::Asked;
+use ade_devices::{Device, DeviceError, Target};
+use serde_json::Value;
+
+use super::acts::{Deed, Draft};
+use super::bench::Bench;
+use super::handle::{advice, word};
+use super::screen::Screen;
+use crate::gatekeeper::Signal;
+use crate::reply::Reply;
+
+const PATIENCE: Duration = Duration::from_secs(4);
+const HELD: &str = "The person is using this device now. Wait a little, then read the screen \
+                    again with get_accessibility_tree before you go on.";
+const CHANGED: &str = "The person used this device after you last read the screen. Read it again \
+                       with get_accessibility_tree before you go on.";
+const CRASHED: &str = " The page crashed: start the device again with device_start.";
+
+pub(super) struct Used<T> {
+    pub value: T,
+    pub platform: &'static str,
+    crashed: bool,
+}
+
+impl<T> Used<T> {
+    pub(super) fn into<U>(self, change: impl FnOnce(T) -> U) -> Used<U> {
+        Used {
+            value: change(self.value),
+            platform: self.platform,
+            crashed: self.crashed,
+        }
+    }
+
+    pub(super) fn reply(&self, text: impl Into<String>) -> Reply {
+        let mut text = text.into();
+        if self.crashed {
+            text.push_str(CRASHED);
+        }
+        Reply::ok(text)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Manners {
+    OnlyLooks,
+    BeginsAnew,
+    GoesOnFromTheTree,
+}
+
+pub(super) enum Aim {
+    Nowhere(Deed),
+    At(Deed, Target),
+    Across((i32, i32), (i32, i32)),
+}
+
+pub(super) struct Plan {
+    pub aim: Aim,
+    pub words: String,
+}
+
+pub(super) fn pick(bench: &Bench, arguments: &Value) -> Result<Arc<Screen>, String> {
+    let work = bench.work();
+    work.chosen(word(arguments, "device"))
+        .map(Arc::clone)
+        .map_err(advice)
+}
+
+pub(super) fn let_through(screen: &Screen, manners: Manners) -> Result<(), String> {
+    if manners == Manners::OnlyLooks {
+        return Ok(());
+    }
+    if !screen.live.hold().wait_until_free(PATIENCE) {
+        return Err(HELD.to_owned());
+    }
+    if manners == Manners::GoesOnFromTheTree && screen.was_touched_since_the_look() {
+        return Err(CHANGED.to_owned());
+    }
+    Ok(())
+}
+
+pub(super) fn act<T>(
+    bench: &Bench,
+    asked: &Asked,
+    manners: Manners,
+    plan: impl FnOnce(&Screen) -> Plan,
+    run: impl FnOnce(&mut dyn Device) -> Result<T, DeviceError>,
+) -> Result<Used<T>, String> {
+    let screen = pick(bench, &asked.arguments)?;
+    let_through(&screen, manners)?;
+    let Plan { aim, words } = plan(&screen);
+    let (done, crashed) = {
+        let mut device = screen.device();
+        let place = |device: &dyn Device, (x, y): (i32, i32)| {
+            let area = device.place_of(&Target::Point { x, y });
+            area.map(|area| area.center())
+        };
+        let (deed, target) = match aim {
+            Aim::Nowhere(deed) => (deed, None),
+            Aim::At(deed, target) => (deed, Some(target)),
+            Aim::Across(from, to) => {
+                let ends = place(device.as_ref(), from).zip(place(device.as_ref(), to));
+                (Deed::Swipe { ends }, None)
+            }
+        };
+        let area = target.as_ref().and_then(|at| device.place_of(at));
+        let begun = bench.acts.begin(
+            asked.tool_use.as_deref(),
+            Draft {
+                screen: screen.id.clone(),
+                deed,
+                area,
+                words,
+            },
+        );
+        let done = run(device.as_mut()).map_err(|error| error.to_string());
+        match &done {
+            Ok(_) => {
+                let found = target.filter(|_| area.is_none());
+                begun.landed(found.and_then(|at| device.place_of(&at)));
+            }
+            Err(why) => begun.failed(why.clone()),
+        }
+        (done, device.crashed())
+    };
+    let value = done?;
+    let signal = if manners == Manners::OnlyLooks {
+        Signal::Look
+    } else {
+        Signal::Act
+    };
+    let mut work = bench.work();
+    let _ = work.gate.signal(signal);
+    if crashed {
+        let _ = work.gate.signal(Signal::Crash);
+    }
+    Ok(Used {
+        value,
+        platform: screen.platform,
+        crashed,
+    })
+}

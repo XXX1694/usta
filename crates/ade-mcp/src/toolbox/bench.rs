@@ -8,6 +8,7 @@ use ade_core::{EventBus, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
 use ade_devices::{Device, DeviceError, Frame};
 use tokio::sync::watch;
 
+use super::acts::Acts;
 use super::machine::Machine;
 use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
@@ -63,6 +64,7 @@ pub(crate) enum Choice {
 pub(crate) struct Bench {
     pub session: SessionId,
     pub machine: Arc<dyn Machine>,
+    pub acts: Acts,
     bus: EventBus,
     captures: PathBuf,
     started: Arc<AtomicUsize>,
@@ -82,6 +84,7 @@ impl Bench {
         Arc::new(Self {
             session,
             machine,
+            acts: Acts::default(),
             bus,
             captures,
             started,

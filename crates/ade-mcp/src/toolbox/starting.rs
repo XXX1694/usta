@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ade_devices::Device;
 
+use super::acting::{Manners, let_through};
 use super::bench::{Bench, Choice, Work};
 use super::handle::advice;
 use super::machine::WEB;
@@ -123,12 +124,14 @@ fn is_the_same(attached: &dyn Device, wanted: &dyn Device) -> bool {
 }
 
 pub(super) fn stop(bench: &Bench, wanted: Option<&str>) -> Result<Reply, String> {
-    let mut work = bench.work();
-    let screen = match work.chosen(wanted) {
-        Ok(screen) => Arc::clone(screen),
+    let chosen = bench.work().chosen(wanted).map(Arc::clone);
+    let screen = match chosen {
+        Ok(screen) => screen,
         Err(Choice::Nothing) => return Ok(Reply::ok("No device was started.")),
         Err(choice) => return Err(advice(choice)),
     };
+    let_through(&screen, Manners::BeginsAnew)?;
+    let mut work = bench.work();
     let was_active = work.active.as_deref() == Some(screen.id.as_str());
     let run_dropped = was_active && drop_run(&mut work);
     bench
