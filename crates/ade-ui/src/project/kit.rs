@@ -1,5 +1,5 @@
 use ade_core::ProjectId;
-use ade_project::{Draft, KitItem, KitKind};
+use ade_project::{Draft, KitItem, KitKind, choose_model, model_in};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
@@ -81,6 +81,41 @@ impl KitFields {
     }
 }
 
+const MODELS: [(&str, &str); 3] = [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus")];
+const SAME_MODEL: &str = "The session's";
+
+fn model_word(model: &str) -> String {
+    let known = MODELS.iter().find(|(id, _)| *id == model);
+    known.map_or_else(|| model.to_owned(), |(_, word)| (*word).to_owned())
+}
+
+pub(super) fn model_choice(extra: &[String], cx: &Context<ProjectView>) -> impl IntoElement {
+    let view = cx.weak_entity();
+    let chosen = model_in(extra);
+    let label = chosen.as_deref().map_or(SAME_MODEL.to_owned(), model_word);
+    Button::new(ids::KIT_MODEL)
+        .label(label)
+        .word(cx.theme().foreground, cx)
+        .ml(-press::PAD)
+        .opens(cx)
+        .dropdown_menu(move |menu, _, _| {
+            let offered = MODELS.iter().map(|(id, word)| (Some(*id), *word));
+            let all = [(None, SAME_MODEL)].into_iter().chain(offered);
+            all.fold(menu, |menu, (id, word)| {
+                let view = view.clone();
+                let is_chosen = chosen.as_deref() == id;
+                menu.item(
+                    PopupMenuItem::new(word)
+                        .checked(is_chosen)
+                        .on_click(move |_, _, cx| {
+                            view.update(cx, |this, cx| this.choose_kit_model(id, cx))
+                                .ok();
+                        }),
+                )
+            })
+        })
+}
+
 pub(super) fn kind_title(kind: KitKind) -> &'static str {
     match kind {
         KitKind::Agent => "Agent",
@@ -89,6 +124,13 @@ pub(super) fn kind_title(kind: KitKind) -> &'static str {
 }
 
 impl ProjectView {
+    pub fn choose_kit_model(&mut self, model: Option<&str>, cx: &mut Context<Self>) {
+        if let Mode::Edit { extra, .. } = &mut self.forms.kit.mode {
+            choose_model(extra, model);
+            cx.notify();
+        }
+    }
+
     pub fn add_from_library(
         &mut self,
         project: ProjectId,
@@ -230,10 +272,20 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> St
         .flex_1()
         .min_w_0()
         .child(
-            div()
+            h_flex()
+                .gap(space::S3)
                 .type_body()
-                .truncate()
-                .child(SharedString::from(item.name.clone())),
+                .child(
+                    div()
+                        .truncate()
+                        .child(SharedString::from(item.name.clone())),
+                )
+                .children(item.model.as_deref().map(|model| {
+                    div()
+                        .flex_none()
+                        .text_color(quiet)
+                        .child(SharedString::from(model_word(model)))
+                })),
         )
         .child(page::hint(item.description.clone(), cx).truncate());
     page::entry(ids::kit_row(kind.label(), &item.name))
