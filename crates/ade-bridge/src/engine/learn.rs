@@ -1,0 +1,114 @@
+use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
+
+use super::{Live, MODE_GRACE};
+use crate::agent::Agent;
+use crate::event::Common;
+
+impl Live {
+    pub(super) fn absorb(&mut self, common: &Common) -> Option<String> {
+        if let Agent::Sub(id) = Agent::of(common) {
+            self.crew.meet(&id, common.agent_type.as_deref());
+            return None;
+        }
+        if !common.session_id.is_empty() {
+            self.session.agent_session = Some(common.session_id.clone());
+        }
+        if let Some(transcript) = &common.transcript_path {
+            self.session.transcript = Some(transcript.clone());
+        }
+        if let Some(model) = common.model.as_deref().filter(|model| self.is_news(model)) {
+            self.session.model = Some(model.to_owned());
+        }
+        self.session.effort = common.effort.or(self.session.effort);
+        if let Some(size) = common
+            .context_window
+            .and_then(|window| window.context_window_size)
+            .filter(|size| *size > 0)
+        {
+            self.window = Some(size);
+        }
+        let mode = match common.permission_mode.as_deref() {
+            Some("default" | "manual") => Some(PermissionMode::Default),
+            Some("acceptEdits") => Some(PermissionMode::AcceptEdits),
+            Some("plan") => Some(PermissionMode::Plan),
+            Some("auto") => Some(PermissionMode::Auto),
+            _ => None,
+        };
+        let mode = mode?;
+        if self
+            .asked_at
+            .is_some_and(|asked| asked.elapsed() < MODE_GRACE)
+        {
+            return None;
+        }
+        self.asked_at = None;
+        self.session.permission_mode = mode;
+        self.session.agent_mode = Some(mode);
+        let asked = self.asked_mode.take().filter(|asked| *asked != mode)?;
+        Some(format!(
+            "Claude Code is in {} mode, not {}",
+            mode.label(),
+            asked.label()
+        ))
+    }
+
+    fn is_news(&self, model: &str) -> bool {
+        self.session.model.as_deref().is_none_or(|known| {
+            ModelChoice::named(model)
+                .is_some_and(|choice| ModelChoice::named(known) != Some(choice))
+        })
+    }
+
+    pub(super) fn learn(&mut self, heard: &TaskSession, bus: &EventBus) {
+        let late = heard.updated_at <= self.session.updated_at;
+        let ends = heard.agent_status.is_ended() && !self.session.agent_status.is_ended();
+        if late && !ends {
+            return;
+        }
+        if heard.agent_status.is_ended() {
+            self.drop_checks(bus);
+        }
+        let mut merged = heard.clone();
+        let ours = &self.session;
+        if !heard.agent_status.is_ended() && !ours.agent_status.is_ended() {
+            merged.agent_status = ours.agent_status;
+            merged.activity.clone_from(&ours.activity);
+            merged.attention.clone_from(&ours.attention);
+        }
+        merged.agent_mode = ours.agent_mode;
+        merged.heard_at = ours.heard_at;
+        merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
+        merged.turn_started_at = ours.turn_started_at;
+        merged.waits_for_subagents = ours.waits_for_subagents;
+        merged.gate_status = ours.gate_status;
+        merged.tasks.clone_from(&ours.tasks);
+        if heard.branch.is_none() {
+            merged.diff = ours.diff;
+        } else if !ours.prompt.is_empty() {
+            merged.agent_status = match merged.agent_status {
+                AgentStatus::Idle if merged.diff.files > 0 => AgentStatus::ReadyForReview,
+                AgentStatus::ReadyForReview if merged.diff.files == 0 => AgentStatus::Idle,
+                kept => kept,
+            };
+        }
+        merged.context = ours.context.or(heard.context);
+        merged.plan = ours.plan.or(heard.plan);
+        merged.model = ours.model.clone().or_else(|| heard.model.clone());
+        merged.effort = heard.effort.or(ours.effort);
+        merged.agent_session = ours
+            .agent_session
+            .clone()
+            .or_else(|| heard.agent_session.clone());
+        merged.transcript = ours.transcript.clone().or_else(|| heard.transcript.clone());
+        if !ours.prompt.is_empty() {
+            merged.prompt.clone_from(&ours.prompt);
+            merged.title.clone_from(&ours.title);
+        }
+        let differs = late || merged != *heard;
+        self.session = merged;
+        if differs {
+            self.session.touch();
+            bus.publish_session(self.session.clone());
+        }
+    }
+}
