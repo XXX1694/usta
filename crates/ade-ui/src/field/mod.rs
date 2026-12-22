@@ -3,10 +3,8 @@ mod zones;
 
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
-use std::sync::OnceLock;
 use std::time::Instant;
 
-use ade_core::EventId;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -143,40 +141,6 @@ pub fn corner(
     )
     .absolute()
     .inset_0()
-}
-
-pub fn chapter(of: EventId, live: bool, cx: &App) -> AnyElement {
-    static EPOCH: OnceLock<Instant> = OnceLock::new();
-    let epoch = *EPOCH.get_or_init(|| now(cx));
-    let mut scene = set(Vec::new(), live, epoch, cx);
-    scene.strength = field::CHAPTER;
-    if scene.live {
-        scene.muted = scene.accent;
-    }
-    let ticking = scene.live;
-    let line = canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
-            let frame = scene.frame(bounds, window);
-            let zone = Zone::across(bounds.size.width);
-            let cells = (f32::from(bounds.size.width) / frame.cell) as usize;
-            let at = Row {
-                line: 0,
-                zone,
-                top: (f32::from(bounds.size.height - field::LINE) * HALF).round(),
-            };
-            scene.paint_row(&rows::chapter(of, cells), &at, &frame, window, cx);
-        },
-    )
-    .size_full();
-    let layer = div().size_full().child(line);
-    if ticking {
-        layer
-            .with_animation(ids::chapter(of), ticker(field::PERIOD), |layer, _| layer)
-            .into_any_element()
-    } else {
-        layer.into_any_element()
-    }
 }
 
 pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {

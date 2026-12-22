@@ -171,10 +171,6 @@ pub fn question_mark(id: EventId) -> ElementId {
     scoped("question-mark", id.to_string())
 }
 
-pub fn chapter(id: EventId) -> ElementId {
-    scoped("chapter", id.to_string())
-}
-
 pub fn emblem(id: EventId) -> ElementId {
     scoped("emblem", id.to_string())
 }

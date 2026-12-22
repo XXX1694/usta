@@ -178,7 +178,6 @@ pub mod motion {
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
     pub const ROOM: Duration = Duration::from_millis(300);
-    pub const REST: Duration = Duration::from_millis(140);
     pub const DEVELOP: Duration = Duration::from_millis(420);
     pub const TURN: Duration = Duration::from_millis(240);
     pub const STAGGER: Duration = Duration::from_millis(70);
@@ -361,7 +360,6 @@ pub mod field {
     pub const RADIUS: Pixels = px(150.);
     pub const DENSITY: f32 = 0.35;
     pub const OPACITY: f32 = 0.34;
-    pub const CHAPTER: f32 = 0.5;
     pub const PULSE: f32 = 0.7;
     pub const PERIOD: Duration = Duration::from_secs(4);
     pub const TRAIL: Duration = Duration::from_millis(600);

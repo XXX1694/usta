@@ -27,17 +27,6 @@ impl Zone {
         })
     }
 
-    pub(super) fn across(width: Pixels) -> Self {
-        Self {
-            side: Side::Left,
-            from: 0.,
-            to: f32::from(width),
-            above: 0.,
-            dawn: 0.,
-            fade: f32::from(width),
-        }
-    }
-
     pub(super) fn ink(&self, at: f32) -> f32 {
         let depth = match self.side {
             Side::Left => self.to - at,

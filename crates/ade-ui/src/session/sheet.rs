@@ -48,6 +48,15 @@ impl Sheet {
         }
     }
 
+    pub(crate) fn measure(self, room: Pixels) -> Pixels {
+        let free = match self {
+            Sheet::Annotated => room - sheet::EDGE * 2. - sheet::MARGIN - sheet::GAP,
+            Sheet::Plain => room - space::S8 - sheet::EDGE,
+            Sheet::Inner => room,
+        };
+        free.min(sheet::MEASURE)
+    }
+
     pub(crate) fn row(self, note: Option<AnyElement>, body: impl IntoElement) -> Div {
         match self {
             Sheet::Inner => div().w_full().child(body),
