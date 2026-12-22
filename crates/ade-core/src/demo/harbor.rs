@@ -1,5 +1,6 @@
 use super::harbor_fixes::{CURRENCY_PICKER, TRIP_TOTALS};
 use super::script::{Job, ProjectSpec, Step, Track};
+use crate::asked::AskedKind;
 use crate::project::Surface;
 use crate::session::AgentKind;
 
@@ -227,6 +228,10 @@ const BIOMETRIC_UNLOCK: Job = Job {
     ],
 };
 
+const DRAFTS_PLAN: &str = "## Offline queue for expense drafts\n\n1. Keep drafts in a local `DraftQueue`\n2. Flush it in order when the connection returns\n3. Cover both paths with tests";
+
+const REPOSITORY_CHANGE: &str = "-    return _api.create(draft);\n+    if (!await _connectivity.online) {\n+      await _queue.enqueue(draft);\n+      return ExpenseResult.queued(draft.id);\n+    }\n+    return _api.create(draft);";
+
 const OFFLINE_DRAFTS: Job = Job {
     title: "Offline queue for expense drafts",
     prompt: "Queue expense drafts while offline and flush them when the connection returns.",
@@ -250,6 +255,14 @@ const OFFLINE_DRAFTS: Job = Job {
             tokens: 1_260,
         },
         Step::End("split the task into 2 parts"),
+        Step::Review {
+            tool: "ExitPlanMode",
+            detail: "Offline queue for expense drafts",
+            kind: AskedKind::Plan,
+            path: "~/.claude/plans/offline-drafts.md",
+            text: DRAFTS_PLAN,
+            wait_millis: 30_000,
+        },
         Step::TaskStart(0),
         Step::Begin {
             role: "Implementer",
@@ -264,6 +277,14 @@ const OFFLINE_DRAFTS: Job = Job {
         Step::End("finished DraftQueue (1 file)"),
         Step::TaskDone(0),
         Step::TaskStart(1),
+        Step::Review {
+            tool: "Edit",
+            detail: "lib/expenses/expense_repository.dart",
+            kind: AskedKind::Change,
+            path: "lib/expenses/expense_repository.dart",
+            text: REPOSITORY_CHANGE,
+            wait_millis: 30_000,
+        },
         Step::Begin {
             role: "Implementer",
             text: "working on the reconnect flush",

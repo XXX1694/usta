@@ -4,29 +4,46 @@ use tokio::time::{Instant, sleep_until};
 
 use super::Runner;
 use crate::activity::ActivityState;
+use crate::asked::{Asked, AskedKind};
 use crate::bus::{BusEvent, BusRecv};
 use crate::reply::UserReply;
 use crate::session::AgentStatus;
 use crate::trace::{PermissionDecision, QuestionAnswer, TraceKind, TracePayload};
 
+const PLAN_READY: &str = "Plan ready for review";
+
 impl Runner {
-    pub(super) async fn ask(&mut self, tool: &'static str, detail: &'static str, wait_millis: u64) {
+    pub(super) async fn ask(
+        &mut self,
+        tool: &'static str,
+        detail: &'static str,
+        asked: Option<Asked>,
+        wait_millis: u64,
+    ) {
         let request_id = format!("{tool}:{detail}");
-        let payload = |decision| TracePayload::Permission {
+        let payload = |decision: Option<PermissionDecision>| TracePayload::Permission {
             request_id: request_id.clone(),
             tool: tool.to_owned(),
             detail: detail.to_owned(),
-            asked: None,
+            asked: decision.is_none().then(|| asked.clone()).flatten(),
             decision,
         };
-        let request = self
-            .raw(
-                TraceKind::Permission,
+        let plan = asked
+            .as_ref()
+            .is_some_and(|asked| asked.kind == AskedKind::Plan);
+        let (summary, attention) = if plan {
+            (PLAN_READY.to_owned(), PLAN_READY.to_owned())
+        } else {
+            (
                 format!("{tool} wants to run {detail}"),
+                format!("Allow {tool}: {detail}"),
             )
+        };
+        let request = self
+            .raw(TraceKind::Permission, summary)
             .with_payload(payload(None));
         self.bus.publish_trace(request.clone());
-        self.wait_for_user(format!("Allow {tool}: {detail}"));
+        self.wait_for_user(attention);
         let decision = self
             .await_reply(Duration::from_millis(wait_millis), |reply| match reply {
                 UserReply::Permission {
@@ -46,10 +63,12 @@ impl Runner {
             PermissionDecision::Deny | PermissionDecision::Cancelled
         ) {
             self.denied = Some(detail);
-            self.note(
-                TraceKind::Message,
-                "Understood. I'll continue without running that command.",
-            );
+            let answer = if plan {
+                "Understood. I'll keep planning."
+            } else {
+                "Understood. I'll continue without running that command."
+            };
+            self.note(TraceKind::Message, answer);
         }
     }
 
