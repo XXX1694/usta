@@ -6,15 +6,19 @@ use super::SessionView;
 
 pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stateful<Div> {
     frame
-        .capture_action(cx.listener(|view, _: &MoveUp, _, cx| {
+        .capture_action(cx.listener(|view, _: &MoveUp, window, cx| {
             if view.slash_open(cx) {
                 view.slash_move(-1, cx);
                 cx.stop_propagation();
+            } else if view.recall_older(window, cx) {
+                cx.stop_propagation();
             }
         }))
-        .capture_action(cx.listener(|view, _: &MoveDown, _, cx| {
+        .capture_action(cx.listener(|view, _: &MoveDown, window, cx| {
             if view.slash_open(cx) {
                 view.slash_move(1, cx);
+                cx.stop_propagation();
+            } else if view.recall_newer(window, cx) {
                 cx.stop_propagation();
             }
         }))

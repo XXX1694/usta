@@ -17,6 +17,7 @@ mod input;
 mod items;
 mod keys;
 pub(crate) mod queue;
+mod recall;
 mod run;
 mod said;
 pub(crate) mod slash;
@@ -74,6 +75,7 @@ pub struct SessionView {
     goal: GoalState,
     queue: QueueState,
     drafts: drafts::Drafts,
+    recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
     _subscriptions: [Subscription; 4],
 }
@@ -111,6 +113,7 @@ impl SessionView {
                             secondary,
                         } => this.send(*secondary, window, cx),
                         InputEvent::Change => {
+                            this.recall = None;
                             this.slash.restart();
                             cx.notify();
                         }
@@ -142,6 +145,7 @@ impl SessionView {
             goal: GoalState::default(),
             queue: QueueState::default(),
             drafts: drafts::Drafts::default(),
+            recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             _subscriptions: subscriptions,
         }

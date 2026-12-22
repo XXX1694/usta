@@ -16,6 +16,7 @@ impl SessionView {
         let selected = self.cockpit.read(cx).selected();
         if selected != self.shown {
             self.keep_draft(cx);
+            self.recall = None;
             self.shown = selected;
             self.expanded.clear();
             self.choices.clear();
