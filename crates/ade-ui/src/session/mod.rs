@@ -31,6 +31,7 @@ pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 pub(crate) mod usage;
+mod walk;
 
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
@@ -56,6 +57,7 @@ use gpui_kit::{
 
 use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
+use crate::focus::Walk;
 use crate::ids;
 use crate::motion::{self, Reveal, Toggles};
 use crate::theme::layout;
@@ -87,6 +89,8 @@ pub struct SessionView {
     goal: GoalState,
     queue: QueueState,
     cards: cards::HeldCards,
+    walk: Walk<EventId>,
+    walking: bool,
     drafts: drafts::Drafts,
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
@@ -161,6 +165,8 @@ impl SessionView {
             goal: GoalState::default(),
             queue: QueueState::default(),
             cards: cards::HeldCards::default(),
+            walk: Walk::new(cx),
+            walking: false,
             drafts: drafts::Drafts::default(),
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
@@ -316,6 +322,7 @@ impl Render for SessionView {
         if self.folds.moving(cx) {
             self.list.pause_following_tail();
         }
+        self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
         self.short = window.viewport_size().height < layout::SHORT_WINDOW;
@@ -340,6 +347,7 @@ impl Render for SessionView {
                     .relative()
                     .flex_1()
                     .min_h_0()
+                    .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .child(column_head::fade(cx))
                     .child(jump::fade_out(cx))

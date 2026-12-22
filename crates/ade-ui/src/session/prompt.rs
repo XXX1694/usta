@@ -20,7 +20,7 @@ use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, inner_ring, radius, size, space};
 use crate::widgets::{inline_icon, row_icon};
 
 const YOU: &str = "You";
@@ -159,10 +159,12 @@ fn more(
     open: bool,
     text: &str,
     paged: Option<&Paste>,
+    keys: (bool, Option<impl IntoElement>),
     cx: &Context<SessionView>,
 ) -> Div {
     let theme = cx.theme();
     let hover = fill::hover(cx);
+    let (ringed, sight) = keys;
     let (label, icon) = if open {
         (LESS.to_owned(), IconName::ChevronDown)
     } else {
@@ -189,7 +191,10 @@ fn more(
         .aria_label(label.clone())
         .aria_expanded(open)
         .cursor_pointer()
+        .relative()
         .hover(move |style| style.bg(hover))
+        .when(ringed, |fold| fold.shadow(inner_ring(theme.ring)))
+        .children(sight)
         .on_click(cx.listener(move |view, _, _, cx| view.toggle(key, ix, cx)))
         .child(SharedString::from(label))
         .child(inline_icon(icon))
@@ -250,7 +255,8 @@ pub(super) fn prompt(
                 .type_prose()
                 .child(said)
                 .when(long, |bubble| {
-                    bubble.child(more(key, ix, open, text, paste, cx))
+                    let keys = (view.rings(key, window), view.sighted(key));
+                    bubble.child(more(key, ix, open, text, paste, keys, cx))
                 })
                 .test_support(),
         )

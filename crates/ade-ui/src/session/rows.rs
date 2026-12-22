@@ -6,18 +6,20 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, ElementId, Hsla, SharedString, TestSupportExt, Window, div, relative,
+    AnyElement, App, Context, ElementId, Hsla, Role, SharedString, TestSupportExt, Window, div,
+    relative,
 };
 
 use super::SessionView;
+use super::walk::opens;
 use crate::code::{code_block, lang_of};
-use crate::detail::{event_detail, has_detail, last_line};
+use crate::detail::{event_detail, last_line};
 use crate::fill;
 use crate::ids;
 use crate::marks::tool_icon;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, inner_ring, radius, size, space, width};
 use crate::widgets::{ROW_GROUP, diff_stat, glyph, inline_icon, mono, row_icon};
 
 const CHECK: &str = "Check";
@@ -26,6 +28,7 @@ pub(super) struct Toggle {
     pub key: EventId,
     pub ix: usize,
     pub open: bool,
+    pub ringed: bool,
 }
 
 pub(super) struct Line {
@@ -40,6 +43,7 @@ pub(super) struct Line {
 pub(super) fn line(line: Line, cx: &Context<SessionView>) -> AnyElement {
     let theme = cx.theme();
     let hover = fill::hover(cx);
+    let ring = theme.ring;
     let Line {
         id,
         icon,
@@ -87,9 +91,17 @@ pub(super) fn line(line: Line, cx: &Context<SessionView>) -> AnyElement {
                 .child(SharedString::from(format!("· {note}")))
         }))
         .when_some(toggle, |row, toggle| {
-            let Toggle { key, ix, open } = toggle;
+            let Toggle {
+                key,
+                ix,
+                open,
+                ringed,
+            } = toggle;
             row.cursor_pointer()
+                .role(Role::Button)
+                .aria_expanded(open)
                 .hover(move |style| style.bg(hover))
+                .when(ringed, |row| row.shadow(inner_ring(ring)))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
                 .child(inline_icon(if open {
                     IconName::ChevronDown
@@ -110,20 +122,31 @@ fn folded(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
+    let expandable = opens(events);
     let merged = events.len() > 1;
     let Some(key) = events.first().map(|event| event.id) else {
         return div().into_any_element();
     };
-    let expandable = merged || events.iter().any(|event| has_detail(event));
     let open = view.is_expanded(key);
     let reveal = view.reveal(key, window, cx);
     let row = Line {
-        toggle: expandable.then_some(Toggle { key, ix, open }),
+        toggle: expandable.then_some(Toggle {
+            key,
+            ix,
+            open,
+            ringed: view.rings(key, window),
+        }),
         ..row
     };
     v_flex()
         .w_full()
-        .child(line(row, cx))
+        .child(
+            div()
+                .relative()
+                .w_full()
+                .child(line(row, cx))
+                .children(view.sighted(key)),
+        )
         .when(expandable && reveal.shown(), |body| {
             body.child(reveal.wrap(detail(key, kind, events, merged, cx)))
         })

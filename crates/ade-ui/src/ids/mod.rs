@@ -34,6 +34,7 @@ pub const HOME_KEYS: &str = "home-keys";
 pub const HOME_SCROLL: &str = "home-scroll";
 pub const HOME_PROJECTS: &str = "home-projects";
 pub const SESSION_PIN: &str = "session-pin";
+pub const FEED_KEYS: &str = "feed-keys";
 pub const SESSION_TIMELINE: &str = "session-timeline";
 pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
 pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";

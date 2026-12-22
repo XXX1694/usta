@@ -6,7 +6,7 @@ use ade_core::Subagent;
 use chrono::Utc;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
 use super::items::{Place, Shape, step};
 use super::{SessionView, composer};
@@ -14,7 +14,7 @@ use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, space};
+use crate::tokens::{Type, inner_ring, radius, space};
 use face::STARTING;
 
 const NO_STEPS: &str = "No steps were seen";
@@ -42,13 +42,20 @@ pub(super) fn block(
     let (first, last) = (!joins(place.before), !joins(place.after));
     let corner = radius::LG - layout::HAIRLINE;
     let closed = !reveal.shown();
+    let ring = inner_ring(cx.theme().ring);
     stacked(first, last, cx)
         .child(
             header(ids::subagent(key), &glance, cx)
+                .relative()
+                .role(Role::Button)
+                .aria_label(subagent.task().unwrap_or(subagent.kind()).to_owned())
+                .aria_expanded(glance.open)
                 .when(first, |head| head.rounded_t(corner))
                 .when(last && closed, |head| head.rounded_b(corner))
                 .hover(move |style| style.bg(hover))
+                .when(view.rings(key, window), |head| head.shadow(ring))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
+                .children(view.sighted(key))
                 .test_support(),
         )
         .when(reveal.shown(), |frame| {
