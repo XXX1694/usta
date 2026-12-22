@@ -206,6 +206,7 @@ fn connect(
     }
     let leaving = Rc::new(RefCell::new((recorder, running, closing)));
     cx.on_app_quit(move |cx| {
+        ade_project::gates::stop_all();
         let (recorder, bridge, toolbox) = leaving.take();
         let flushed = recorder.map(|recorder| recorder.flush());
         let retired = cx.background_spawn(async move {

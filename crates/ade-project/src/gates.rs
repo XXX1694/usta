@@ -1,3 +1,5 @@
+mod running;
+
 use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -6,6 +8,8 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 use crate::config::{Check, Gates};
+pub use running::stop_all;
+use running::{Group, stopped};
 
 const KEPT_OUTPUT: usize = 64 * 1024;
 const TOLD_PER_CHECK: usize = 12 * 1024;
@@ -113,6 +117,9 @@ pub async fn run(
             progress(Progress::Started(check.clone()));
             one(shell, folder, check, deadline).await
         };
+        if stopped() {
+            std::future::pending::<()>().await;
+        }
         out_of_time |= checked.outcome == Outcome::TimedOut;
         progress(Progress::Finished(checked.clone()));
         report.checked.push(checked);
@@ -142,11 +149,13 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
         .kill_on_drop(true);
     #[cfg(unix)]
     own_session(&mut command);
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => return done(Outcome::Unstartable(error.to_string()), String::new()),
+    let (mut child, group) = match Group::spawn(&mut command) {
+        Some(Ok(spawned)) => spawned,
+        Some(Err(error)) => {
+            return done(Outcome::Unstartable(error.to_string()), String::new());
+        }
+        None => return done(Outcome::Skipped, String::new()),
     };
-    let group = Group(child.id());
     let Some(mut stdout) = child.stdout.take() else {
         return done(
             Outcome::Unstartable("the shell gave no output to read".to_owned()),
@@ -198,20 +207,6 @@ fn through_sh() -> String {
     format!(
         "exec /bin/sh -c 'printf \"\\n%s\\n\" {MARKER}; exec 2>&1; eval \"${COMMAND_VARIABLE}\"'"
     )
-}
-
-struct Group(Option<u32>);
-
-impl Drop for Group {
-    fn drop(&mut self) {
-        let Some(leader) = self.0 else { return };
-        let _ = std::process::Command::new("/bin/kill")
-            .args(["-KILL", &format!("-{leader}")])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
 }
 
 #[derive(Default)]
