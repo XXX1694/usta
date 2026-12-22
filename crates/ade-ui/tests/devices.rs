@@ -49,7 +49,7 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
     let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
     cockpit.update(cx, |cockpit, cx| {
         cockpit.use_tools(toolbox.clone(), None, cx);
-        cockpit.show_panel(PanelTab::Preview, cx);
+        cockpit.show_panel(PanelTab::Changes, cx);
     });
     frame(cx);
     assert_eq!(
@@ -74,7 +74,12 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
     assert_eq!(notes.frames(), looked, "nobody watches, so nothing is shot");
     cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_FRAME).is_none()));
 
-    cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
+    cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit.active_surface()),
+        Some(Surface::Web),
+        "the preview is where the agent is"
+    );
     wait_until(cx, "the live frame", |cx| {
         panel.read_with(cx, |panel, cx| panel.has_frame(running.id, cx))
     });

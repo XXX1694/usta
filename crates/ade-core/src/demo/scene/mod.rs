@@ -9,6 +9,7 @@ mod moves;
 mod offline;
 mod others;
 mod pair;
+mod phones;
 mod player;
 mod sign_in;
 mod splits;
@@ -45,6 +46,7 @@ pub enum Scene {
     Board,
     BoardReport,
     Drawings,
+    Phones,
 }
 
 pub struct Staged {
@@ -56,7 +58,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 14] = [
+    pub const ALL: [Scene; 15] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -71,6 +73,7 @@ impl Scene {
         Scene::Board,
         Scene::BoardReport,
         Scene::Drawings,
+        Scene::Phones,
     ];
 
     pub fn name(self) -> &'static str {
@@ -89,6 +92,7 @@ impl Scene {
             Scene::Board => "board",
             Scene::BoardReport => "board-report",
             Scene::Drawings => "drawings",
+            Scene::Phones => "phones",
         }
     }
 
@@ -97,7 +101,7 @@ impl Scene {
     }
 
     pub fn has_a_phone(self) -> bool {
-        matches!(self, Scene::Preview | Scene::PreviewPair)
+        matches!(self, Scene::Preview | Scene::PreviewPair | Scene::Phones)
     }
 
     pub fn has_a_board(self) -> bool {
@@ -124,6 +128,7 @@ impl Scene {
             Scene::Board => &board::GOING,
             Scene::BoardReport => &board::OVER,
             Scene::Drawings => &drawings::ROLE,
+            Scene::Phones => &phones::ROLE,
         }
     }
 

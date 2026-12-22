@@ -67,8 +67,10 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         async {}
     })
     .detach();
-    if let Some(Err(error)) = phone.map(|phone| toolbox.hand_over(phone, phones::PHONE)) {
-        tracing::warn!(%error, "the demo phone was not handed over");
+    for device in phones::lent_in(scene) {
+        if let Some(Err(error)) = phone.map(|phone| toolbox.hand_over(phone, device)) {
+            tracing::warn!(%error, "the demo phone was not handed over");
+        }
     }
     cockpit.update(cx, |cockpit, cx| {
         cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
@@ -80,7 +82,8 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if let Some(shown) = shown {
             cockpit.open_session(shown, cx);
         }
-        if phone.is_some() {
+        if let Some(phone) = phone {
+            cockpit.watch_devices(phone, cx);
             cockpit.show_panel(PanelTab::Preview, cx);
         }
     });
@@ -172,7 +175,7 @@ impl Stage {
     fn has_its_phone(&self, cx: &App) -> bool {
         self.phone.is_none_or(|phone| {
             let screens = self.panel.read(cx).screens(phone);
-            screens.first().is_some_and(|screen| {
+            screens.iter().any(|screen| {
                 let screen = screen.read(cx);
                 screen.is_filled() && screen.is_settled()
             })

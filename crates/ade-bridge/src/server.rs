@@ -152,8 +152,9 @@ async fn notify(
         Err(status) => return status,
     };
     match event(&name, &body) {
-        Ok(event) => {
+        Ok(mut event) => {
             tell_who_calls(&shared, session, &event);
+            name_what_it_is_about(&shared, session, &mut event).await;
             let _ = shared.incoming.send(Incoming::Event { session, event });
             StatusCode::NO_CONTENT
         }
@@ -176,6 +177,24 @@ fn tell_who_calls(shared: &Shared, session: SessionId, event: &HookEvent) {
     let agent = said(&event.common.agent_id);
     let kind = said(&event.common.agent_type).filter(|_| agent.is_some());
     tools.heard(session, id, Caller { agent, kind });
+}
+
+async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut HookEvent) {
+    let HookKind::PreToolUse(call) = &mut event.kind else {
+        return;
+    };
+    let ours = call.tool_name.strip_prefix(OUR_TOOLS).map(str::to_owned);
+    let Some((tool, tools)) = ours.zip(shared.tools.clone()) else {
+        return;
+    };
+    let asked = Asked {
+        session,
+        tool,
+        arguments: call.tool_input.clone(),
+        tool_use: call.tool_use_id.clone(),
+    };
+    let look = move || tools.names(&asked);
+    call.named = within(LONGEST_LOOK, look).await.flatten();
 }
 
 async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookEvent) -> bool {

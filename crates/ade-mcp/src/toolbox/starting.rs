@@ -3,6 +3,7 @@ use std::sync::{Arc, MutexGuard};
 use super::acting::{Manners, let_through};
 use super::bench::{Bench, Choice, Work};
 use super::handle::advice;
+use super::machine::WEB;
 use super::screen::Screen;
 use crate::gatekeeper::{Gatekeeper, Phase};
 use crate::reply::Reply;
@@ -13,12 +14,9 @@ const RUN_DROPPED: &str = " The verification run was dropped because the tools n
 const CLOSED: &str = "This session was closed while the device started.";
 
 pub(super) fn list(bench: &Bench) -> Reply {
-    let mut lines: Vec<String> = bench
-        .machine
-        .list()
-        .iter()
-        .map(|listed| listed.line())
-        .collect();
+    let listed = bench.machine.list();
+    bench.names.learn(&listed);
+    let mut lines: Vec<String> = listed.iter().map(|listed| listed.line()).collect();
     let work = bench.work();
     let active = work.active.as_deref().filter(|_| work.screens.len() > 1);
     let started: Vec<String> = work
@@ -58,15 +56,23 @@ pub(super) fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
         bench.send_away(&screen);
         return Ok(Reply::ok(said(already(id), run_dropped)));
     }
-    let platform = screen.platform;
+    let (platform, name) = (screen.platform, spoken(&screen));
     let run_dropped = work.active.is_some() && drop_run(&mut work);
     bench.attach(&mut work, screen);
     drop(work);
-    bench.step(platform, "device_start", id, None);
+    bench.step(platform, "device_start", &name, None);
     let text = format!(
         "Started {id}. Open something with open_app, then read it with get_accessibility_tree."
     );
     Ok(Reply::ok(said(text, run_dropped)))
+}
+
+fn spoken(screen: &Screen) -> String {
+    if screen.platform == WEB {
+        WEB.to_owned()
+    } else {
+        screen.name()
+    }
 }
 
 fn beside<'a>(bench: &'a Bench, newcomer: &Screen) -> (MutexGuard<'a, Work>, Option<String>) {
@@ -154,7 +160,7 @@ pub(super) fn stop(bench: &Bench, wanted: Option<&str>) -> Result<Reply, String>
     if let Some(gone) = gone {
         gone.stop().map_err(|error| error.to_string())?;
     }
-    bench.step(screen.platform, "device_stop", &screen.id, None);
+    bench.step(screen.platform, "device_stop", &spoken(&screen), None);
     let text = match left {
         Some(left) if was_active => format!("Stopped. The tools act on {left} now."),
         _ => "Stopped.".to_owned(),

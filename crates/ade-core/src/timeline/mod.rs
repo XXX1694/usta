@@ -44,9 +44,13 @@ pub struct FileChange {
     pub hunks: Vec<String>,
 }
 
+const MOST_STEPS: usize = 200;
+
 #[derive(Clone, Debug, Default)]
 pub struct Timeline {
     rows: Rows,
+    steps: Vec<Arc<TraceEvent>>,
+    tells_its_calls: bool,
     outputs_revision: u64,
 }
 
@@ -80,7 +84,12 @@ impl Timeline {
     }
 
     pub fn event(&self, id: EventId) -> Option<&Arc<TraceEvent>> {
-        self.rows.event(id)
+        let step = || self.steps.iter().rev().find(|step| step.id == id);
+        self.rows.event(id).or_else(step)
+    }
+
+    pub fn device_steps(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
+        self.steps.iter()
     }
 
     fn events(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
@@ -111,7 +120,7 @@ impl Timeline {
             .into_iter()
             .map(|event| (place(&event), Arc::new(event)))
             .collect();
-        for known in self.events() {
+        for known in self.events().chain(&self.steps) {
             let stored = events.get(&place(known));
             if stored.is_none_or(|stored| known.is_settled() || !stored.is_settled()) {
                 events.insert(place(known), Arc::clone(known));
@@ -124,13 +133,34 @@ impl Timeline {
     }
 
     pub fn apply(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
-        let output = event.kind == TraceKind::GateCheck
-            || matches!(RowKind::of(&event), Some(RowKind::Edit | RowKind::Device));
+        let kind = RowKind::of(&event);
+        if kind == Some(RowKind::Device) {
+            if event.kind == TraceKind::DeviceAction {
+                self.step(&event);
+                if self.tells_its_calls {
+                    return None;
+                }
+            } else {
+                self.tells_its_calls = true;
+            }
+        }
+        let output = event.kind == TraceKind::GateCheck || kind == Some(RowKind::Edit);
         let change = self.place(event)?;
         if output {
             self.outputs_revision += 1;
         }
         Some(change)
+    }
+
+    fn step(&mut self, event: &Arc<TraceEvent>) {
+        match self.steps.iter_mut().find(|known| known.id == event.id) {
+            Some(known) => *known = Arc::clone(event),
+            None => self.steps.push(Arc::clone(event)),
+        }
+        if self.steps.len() > MOST_STEPS {
+            self.steps.remove(0);
+        }
+        self.outputs_revision += 1;
     }
 
     fn place(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {

@@ -12,6 +12,7 @@ use super::agents::{Errand, errands};
 use crate::offscreen;
 
 pub(super) const PHONE: &str = ade_devices::DEMO_PHONE;
+const BOTH: [&str; 2] = ["ios:harbor-17-pro", "android:harbor-pixel"];
 const PROJECT: &str = "harbor_app";
 const FOLDER: &str = "usta-demo";
 const MOST: usize = 4;
@@ -80,8 +81,16 @@ pub fn scene_toolbox() -> Toolbox {
     demo_toolbox(&EventBus::new(UNHEARD))
 }
 
+pub(super) fn lent_in(scene: Scene) -> &'static [&'static str] {
+    match scene {
+        Scene::Phones => &BOTH,
+        _ => &[PHONE],
+    }
+}
+
 pub fn toolbox_for(scene: Scene) -> Toolbox {
     let beats = match scene {
+        Scene::Phones => beats().clone(),
         Scene::Board => beats().clone().with_looks_of(A_LOOK),
         Scene::BoardReport => Beats::default()
             .with_acts_of(A_QUICK_ACT)

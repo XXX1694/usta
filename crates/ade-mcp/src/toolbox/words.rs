@@ -1,3 +1,4 @@
+use ade_core::deeds;
 use ade_devices::{Key, Node};
 
 const MOST_WORDS: usize = 5;
@@ -92,14 +93,8 @@ pub(super) fn open(target: &str) -> String {
     short("Open", bare)
 }
 
-pub(super) fn swipe(from: (i32, i32), to: (i32, i32)) -> &'static str {
-    let (across, down) = (to.0 - from.0, to.1 - from.1);
-    match (across.abs() > down.abs(), across > 0, down > 0) {
-        (true, true, _) => "Swipe right",
-        (true, false, _) => "Swipe left",
-        (false, _, true) => "Swipe down",
-        (false, _, false) => "Swipe up",
-    }
+pub(super) fn swipe(from: (i32, i32), to: (i32, i32)) -> String {
+    format!("Swipe {}", deeds::direction(from, to))
 }
 
 pub(super) fn done(words: &str) -> String {

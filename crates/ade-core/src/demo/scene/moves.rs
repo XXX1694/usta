@@ -2,6 +2,7 @@ use serde_json::json;
 
 use super::beat::{Move, Who};
 use super::teller::Teller;
+use crate::deeds::{self, Tense};
 use crate::demo::script::Step;
 use crate::session::{AgentStatus, GateStatus};
 use crate::trace::{ToolStatus, TraceKind, TracePayload};
@@ -43,6 +44,14 @@ fn spoken(kind: TraceKind, text: &str) -> Shown {
     }
 }
 
+fn said(tool: &str, target: &str, done: bool) -> String {
+    let tense = if done { Tense::Done } else { Tense::Running };
+    match deeds::of(tool) {
+        Some(deed) => deed.say(tense, Some(target)),
+        None => format!("{tool} {target}"),
+    }
+}
+
 pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
     Some(match step {
         Step::Think(text) => spoken(TraceKind::Thought, text),
@@ -54,10 +63,13 @@ pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
             ..
         } => Shown {
             kind: TraceKind::ToolCall,
-            summary: format!("{tool} {target}"),
+            summary: said(tool, target, done),
             payload: TracePayload::Tool {
                 tool: (*tool).to_owned(),
-                input: json!({ "target": target }),
+                input: match target.is_empty() || deeds::of(tool).is_some() {
+                    true => json!({}),
+                    false => json!({ "target": target }),
+                },
                 output: done.then(|| (*output).to_owned()),
                 status: if done {
                     ToolStatus::Completed

@@ -39,6 +39,10 @@ pub trait Tools: Send + Sync + 'static {
         None
     }
 
+    fn names(&self, _asked: &Asked) -> Option<String> {
+        None
+    }
+
     fn types_a_password(&self, _session: SessionId, _arguments: &Value) -> bool {
         false
     }

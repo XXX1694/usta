@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use ade_core::deeds::{self, Tense};
 use ade_core::{EventId, ToolStatus, TraceEvent, TracePayload};
 use serde_json::Value;
 
@@ -137,5 +138,15 @@ pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
         },
         other => other,
     };
+    let mut row = row;
+    if let TracePayload::Tool { tool, input, .. } = &payload
+        && deeds::of(tool).is_some()
+    {
+        let tense = match done {
+            ToolStatus::Failed => Tense::Asked,
+            _ => Tense::Done,
+        };
+        row.summary = deeds::retold(tool, &row.summary, input, tense);
+    }
     row.with_payload(payload).finished()
 }

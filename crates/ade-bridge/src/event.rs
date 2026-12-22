@@ -44,6 +44,8 @@ pub struct ToolCall {
     pub tool_input: Value,
     #[serde(default)]
     pub tool_use_id: Option<String>,
+    #[serde(skip)]
+    pub named: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

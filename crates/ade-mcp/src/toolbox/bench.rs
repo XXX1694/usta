@@ -4,13 +4,15 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use ade_core::deeds;
 use ade_core::{EventBus, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
 use ade_devices::{DeviceError, Frame};
 use tokio::sync::watch;
 
 use super::acts::Acts;
 use super::board::Tape;
-use super::machine::Machine;
+use super::machine::{Machine, WEB};
+use super::naming::{Calls, Names};
 use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
 
@@ -69,6 +71,8 @@ pub(crate) struct Bench {
     pub machine: Arc<dyn Machine>,
     pub acts: Acts,
     pub tape: Tape,
+    pub names: Arc<Names>,
+    pub calls: Calls,
     most: usize,
     bus: EventBus,
     captures: PathBuf,
@@ -85,8 +89,17 @@ impl Bench {
         bus: EventBus,
         captures: PathBuf,
         started: Arc<AtomicUsize>,
+        names: Arc<Names>,
     ) -> Arc<Self> {
-        Self::holding(MOST_DEVICES, session, machine, bus, captures, started)
+        Self::holding(
+            MOST_DEVICES,
+            session,
+            machine,
+            bus,
+            captures,
+            started,
+            names,
+        )
     }
 
     pub(crate) fn holding(
@@ -96,12 +109,15 @@ impl Bench {
         bus: EventBus,
         captures: PathBuf,
         started: Arc<AtomicUsize>,
+        names: Arc<Names>,
     ) -> Arc<Self> {
         Arc::new(Self {
             session,
             machine,
             acts: Acts::default(),
             tape: Tape::default(),
+            names,
+            calls: Calls::default(),
             most,
             bus,
             captures,
@@ -149,17 +165,12 @@ impl Bench {
     }
 
     pub(crate) fn step(&self, platform: &str, action: &str, detail: &str, capture: Option<String>) {
-        let summary = if detail.is_empty() {
-            action.replace('_', " ")
-        } else {
-            format!("{} · {detail}", action.replace('_', " "))
-        };
         let event = TraceEvent::new(
             self.session,
             Stage::Direct,
             AGENT,
             TraceKind::DeviceAction,
-            summary,
+            deeds::told_step(action, detail),
         )
         .with_payload(TracePayload::Device {
             platform: platform.to_owned(),
@@ -221,7 +232,16 @@ impl Bench {
             self.release();
             error.to_string()
         })?;
-        Ok(Screen::start(id, started))
+        let screen = Screen::start(id, started);
+        if screen.platform != WEB {
+            if self.names.of(id).is_none() {
+                self.names.learn(&self.machine.list());
+            }
+            if let Some(name) = self.names.of(id) {
+                screen.call_it(name);
+            }
+        }
+        Ok(screen)
     }
 
     pub(crate) fn send_away(&self, screen: &Screen) {

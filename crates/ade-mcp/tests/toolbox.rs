@@ -77,13 +77,13 @@ async fn a_session_drives_its_own_device_and_every_step_is_told() {
         [
             told("device_start", "web"),
             told("open_app", "localhost:5173/cart"),
-            told("read_screen", "2 elements"),
-            told("read_screen", "2 elements"),
-            told("tap", "e7"),
-            told("tap", "10, 20"),
+            told("read_screen", ""),
+            told("read_screen", ""),
+            told("tap", "Pay"),
+            told("tap", ""),
             told("type", "text"),
-            told("key", "enter"),
-            told("swipe", "1, 2 to 3, 4"),
+            told("key", "Enter"),
+            told("swipe", "down"),
         ]
     );
 

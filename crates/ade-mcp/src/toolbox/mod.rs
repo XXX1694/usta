@@ -12,6 +12,7 @@ mod lent;
 mod listed;
 mod looking;
 mod machine;
+mod naming;
 mod picture;
 mod registry;
 mod screen;
@@ -42,6 +43,7 @@ use crate::catalog::SCENARIO_RUN;
 use crate::reply::Reply;
 use bench::Bench;
 use board::Boards;
+use naming::Names;
 use registry::Registry;
 
 const CAPTURES: &str = "captures";
@@ -57,6 +59,7 @@ struct Shared {
     folders: Mutex<HashMap<SessionId, PathBuf>>,
     boards: Boards,
     drawn: draw::Drawn,
+    names: Arc<Names>,
 }
 
 impl Shared {
@@ -108,6 +111,7 @@ impl Toolbox {
                 folders: Mutex::default(),
                 boards,
                 drawn: draw::Drawn::default(),
+                names: Arc::default(),
             }),
         }
     }
@@ -121,6 +125,7 @@ impl Toolbox {
                 shared.bus.clone(),
                 shared.captures.clone(),
                 Arc::clone(&shared.started),
+                Arc::clone(&shared.names),
             )
         }))
     }
@@ -153,6 +158,7 @@ impl Toolbox {
             return reply;
         }
         let bench = self.bench(asked.session);
+        naming::begins(&bench, asked);
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
@@ -229,6 +235,10 @@ impl Tools for Toolbox {
         (tool == SCENARIO_RUN).then(|| board::plan_of(self, session, arguments))
     }
 
+    fn names(&self, asked: &Asked) -> Option<String> {
+        naming::told(&self.bench(asked.session), asked)
+    }
+
     fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {
         let known = self.shared.benches().get(&session).cloned();
         known.is_some_and(|bench| handle::types_a_password(&bench, arguments))
@@ -261,6 +271,10 @@ impl Viewport {
 
     pub fn platform(&self) -> Option<&'static str> {
         self.bench.screens().first().map(|screen| screen.platform)
+    }
+
+    pub fn news(&self) -> broadcast::Receiver<News> {
+        self.bench.acts.news()
     }
 
     pub fn lineup(&self) -> Lineup {
@@ -305,6 +319,10 @@ impl ScreenView {
 
     pub fn label(&self) -> &str {
         &self.screen.label
+    }
+
+    pub fn name(&self) -> String {
+        self.screen.name()
     }
 
     pub fn open(&self) -> bool {

@@ -21,6 +21,7 @@ mod stand_in;
 mod state;
 mod trouble;
 mod undo;
+mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -230,8 +231,10 @@ impl Cockpit {
             .selected
             .map(|id| self.device_surfaces(id))
             .unwrap_or_default();
-        self.surface
-            .filter(|surface| project.has_surface(*surface) || devices.contains(surface))
+        [self.surface_of_the_agent(), self.surface]
+            .into_iter()
+            .flatten()
+            .find(|surface| project.has_surface(*surface) || devices.contains(surface))
             .or_else(|| project.surfaces.first().copied())
             .or_else(|| devices.first().copied())
     }
@@ -282,7 +285,7 @@ impl Cockpit {
             }
             cx.emit(*change);
         }
-        self.follow_devices(&batch);
+        self.follow_devices(&batch, cx);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
         }
@@ -360,10 +363,9 @@ impl Cockpit {
     }
 
     pub fn show_surface(&mut self, surface: Surface, cx: &mut Context<Self>) {
-        if self.surface != Some(surface) {
-            self.surface = Some(surface);
-            cx.notify();
-        }
+        self.surface = Some(surface);
+        self.stay_on(surface);
+        cx.notify();
     }
 
     pub fn reply(&self, reply: UserReply) -> bool {

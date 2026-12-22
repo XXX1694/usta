@@ -1,18 +1,34 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
-use ade_core::{BusEvent, BusRecv, SessionId, Surface, TaskSession, TracePayload};
-use ade_mcp::{Listed, ThisMac, Toolbox, Viewport};
+use ade_core::{
+    AgentStatus, BusEvent, BusRecv, SessionId, Surface, TaskSession, TraceKind, TracePayload,
+};
+use ade_mcp::{Listed, News, ThisMac, Toolbox, Viewport};
 use gpui_kit::{AppContext as _, Context, Task};
+use tokio::sync::broadcast::error::RecvError;
 
 use super::Cockpit;
+use super::whereabouts::Whereabouts;
+use crate::motion;
 use crate::terminals::ToolServer;
+
+const SOONEST: Duration = Duration::from_millis(1);
 
 #[derive(Default)]
 pub(super) struct Devices {
     toolbox: Option<Toolbox>,
     surfaces: HashMap<SessionId, Vec<Surface>>,
     listed: Vec<Listed>,
+    places: HashMap<SessionId, Place>,
     _listing: Option<Task<()>>,
+}
+
+#[derive(Default)]
+struct Place {
+    agents: Whereabouts,
+    _news: Option<Task<()>>,
+    _wake: Option<Task<()>>,
 }
 
 pub fn surface_of(platform: &str) -> Option<Surface> {
@@ -118,8 +134,8 @@ impl Cockpit {
         missing
     }
 
-    pub(super) fn follow_devices(&mut self, batch: &[BusRecv]) {
-        let mut moved: Vec<SessionId> = Vec::new();
+    pub(super) fn follow_devices(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
+        let mut moved: Vec<(SessionId, Surface)> = Vec::new();
         for message in batch {
             if let BusRecv::Event(BusEvent::Session(session)) = message
                 && let Some(toolbox) = &self.devices.toolbox
@@ -129,21 +145,141 @@ impl Cockpit {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
             };
+            if event.kind == TraceKind::Prompt
+                && let Some(place) = self.devices.places.get_mut(&event.session_id)
+            {
+                place.agents.a_turn_begins();
+            }
             let TracePayload::Device { platform, .. } = &event.payload else {
                 continue;
             };
-            if surface_of(platform).is_some() && !moved.contains(&event.session_id) {
-                moved.push(event.session_id);
+            let Some(surface) = surface_of(platform) else {
+                continue;
+            };
+            if !moved.contains(&(event.session_id, surface)) {
+                moved.push((event.session_id, surface));
             }
         }
-        for session in moved {
+        for (session, surface) in moved {
             let started = self.started_surfaces(session);
             if started.is_empty() {
                 self.devices.surfaces.remove(&session);
-            } else {
-                self.devices.surfaces.insert(session, started);
+                continue;
+            }
+            let is_new = !self.device_surfaces(session).contains(&surface);
+            let is_started = started.contains(&surface);
+            self.devices.surfaces.insert(session, started);
+            self.hear_the_acts(session, cx);
+            if is_new && is_started {
+                let now = motion::now(cx);
+                let place = self.devices.places.entry(session).or_default();
+                place.agents.opens(surface, now);
             }
         }
+    }
+
+    pub fn watch_devices(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let started = self.started_surfaces(session);
+        if !started.is_empty() {
+            self.devices.surfaces.insert(session, started);
+            self.hear_the_acts(session, cx);
+        }
+    }
+
+    fn hear_the_acts(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let is_heard = |place: &Place| place._news.is_some();
+        if self.devices.places.get(&session).is_some_and(is_heard) {
+            return;
+        }
+        let Some(mut news) = self.viewport(session).map(|viewport| viewport.news()) else {
+            return;
+        };
+        let told = cx.spawn(async move |this, cx| {
+            loop {
+                let heard = match news.recv().await {
+                    Ok(news) => this.update(cx, |this, cx| this.hear_an_act(session, news, cx)),
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return,
+                };
+                if heard.is_err() {
+                    return;
+                }
+            }
+        });
+        self.devices.places.entry(session).or_default()._news = Some(told);
+    }
+
+    fn hear_an_act(&mut self, session: SessionId, news: News, cx: &mut Context<Self>) {
+        match news {
+            News::Began(act) => {
+                let platform = act.screen.split(':').next().unwrap_or_default();
+                if let Some(surface) = surface_of(platform) {
+                    let agent = act.by.agent.clone();
+                    self.agent_acts(session, agent, surface, Some(act.id), cx);
+                }
+            }
+            News::By { act, by } => {
+                if let Some(place) = self.devices.places.get_mut(&session) {
+                    place.agents.belongs_to(act, by.agent);
+                    self.look_where_they_are(session, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn agent_acts(
+        &mut self,
+        session: SessionId,
+        agent: Option<String>,
+        surface: Surface,
+        act: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
+        let now = motion::now(cx);
+        let place = self.devices.places.entry(session).or_default();
+        place.agents.acts(agent, surface, act, now);
+        self.look_where_they_are(session, cx);
+    }
+
+    fn look_where_they_are(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let now = motion::now(cx);
+        let Some(place) = self.devices.places.get_mut(&session) else {
+            return;
+        };
+        place.agents.look(now);
+        place._wake = place.agents.next_change().map(|at| {
+            let wait = at.saturating_duration_since(now).max(SOONEST);
+            let timer = cx.background_executor().timer(wait);
+            cx.spawn(async move |this, cx| {
+                timer.await;
+                let _ = this.update(cx, |this, cx| this.look_where_they_are(session, cx));
+            })
+        });
+        if self.selected == Some(session) {
+            cx.notify();
+        }
+    }
+
+    pub(super) fn surface_of_the_agent(&self) -> Option<Surface> {
+        let place = self.devices.places.get(&self.selected?)?;
+        place.agents.surface()
+    }
+
+    pub(super) fn stay_on(&mut self, surface: Surface) {
+        if let Some(session) = self.selected {
+            let place = self.devices.places.entry(session).or_default();
+            place.agents.choose(surface);
+        }
+    }
+
+    pub fn agents_on(&self, session: &TaskSession, surface: Surface) -> Vec<Option<String>> {
+        let place = self.devices.places.get(&session.id);
+        let is_at_work = session.agent_status == AgentStatus::Working;
+        place
+            .filter(|_| is_at_work)
+            .map(|place| place.agents.agents_on(surface))
+            .unwrap_or_default()
     }
 
     fn started_surfaces(&self, session: SessionId) -> Vec<Surface> {
@@ -163,6 +299,7 @@ impl Cockpit {
 
     pub(super) fn release_device(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.devices.surfaces.remove(&session);
+        self.devices.places.remove(&session);
         if let Some(toolbox) = self.devices.toolbox.clone() {
             cx.background_spawn(async move { toolbox.close(session) })
                 .detach();

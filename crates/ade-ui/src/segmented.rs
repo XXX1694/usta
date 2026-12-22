@@ -3,14 +3,18 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Hsla, SharedString, Window, div};
 
+use crate::agent_look::Sign;
 use crate::fill;
 use crate::theme::layout;
 use crate::tokens::{Type, inner_ring, radius, size, space, toc::HOVERED};
+
+const AT_WORK: &str = "an agent works here";
 
 pub struct Segment {
     label: SharedString,
     count: Option<(usize, Hsla)>,
     missing: Option<&'static str>,
+    signs: Vec<Sign>,
 }
 
 impl Segment {
@@ -19,11 +23,17 @@ impl Segment {
             label: label.into(),
             count: None,
             missing: None,
+            signs: Vec::new(),
         }
     }
 
     pub fn counted(mut self, count: usize, color: Hsla) -> Self {
         self.count = (count > 0).then_some((count, color));
+        self
+    }
+
+    pub fn worked_on_by(mut self, signs: Vec<Sign>) -> Self {
+        self.signs = signs;
         self
     }
 
@@ -35,7 +45,8 @@ impl Segment {
     fn spoken(&self) -> SharedString {
         match self.missing {
             Some(why) => format!("{}, {why}", self.label).into(),
-            None => self.label.clone(),
+            None if self.signs.is_empty() => self.label.clone(),
+            None => format!("{}, {AT_WORK}", self.label).into(),
         }
     }
 }
@@ -120,6 +131,7 @@ fn track(
                         .whitespace_nowrap()
                         .when(chosen, |word| word.font_semibold())
                         .child(segment.label)
+                        .children(segment.signs.into_iter().map(|sign| sign.mark(size::DOT)))
                         .children(segment.count.map(|(count, color)| {
                             div()
                                 .font_normal()

@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod asked;
 pub mod bus;
+pub mod deeds;
 pub mod demo;
 pub mod error;
 pub mod handoff;

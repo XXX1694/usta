@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{TraceEvent, TracePayload};
+use ade_core::{TraceEvent, TracePayload, deeds};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -47,17 +47,21 @@ fn run_result(steps: &[Arc<TraceEvent>]) -> Option<(usize, usize)> {
     Some((counted(CHECK_PASSED), counted(CHECK_FAILED)))
 }
 
-fn words(text: &str) -> SharedString {
-    SharedString::from(text.replace('_', " "))
+fn told(action: &str, detail: &str) -> SharedString {
+    match action {
+        CHECK_PASSED | CHECK_FAILED => SharedString::from(detail.to_owned()),
+        _ => SharedString::from(deeds::told_step(action, detail)),
+    }
 }
 
 fn line(step: &TraceEvent, cx: &App) -> Div {
     let theme = cx.theme();
     let (action, detail, capture) = step_of(step);
+    let said = told(action, detail);
     let (word, ink) = match action {
         CHECK_PASSED => (SharedString::from(PASSED), theme.success),
         CHECK_FAILED => (SharedString::from(FAILED), theme.danger),
-        other => (words(other), theme.muted_foreground),
+        _ => (said.clone(), theme.muted_foreground),
     };
     let checked = matches!(action, CHECK_PASSED | CHECK_FAILED);
     let sign = emblem(
@@ -67,7 +71,7 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
         size::TITLE_LINE,
         ink,
     );
-    let told = v_flex()
+    let line = v_flex()
         .flex_1()
         .min_w_0()
         .pb(space::S1)
@@ -77,12 +81,7 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
         } else {
             theme.muted_foreground
         })
-        .child(
-            div()
-                .text_ellipsis()
-                .line_clamp(phone::LINES)
-                .child(words(detail)),
-        )
+        .child(div().text_ellipsis().line_clamp(phone::LINES).child(said))
         .children(capture.map(|capture| {
             div()
                 .id(ids::qa_capture(step.id))
@@ -103,7 +102,7 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
         .items_start()
         .gap(space::S3)
         .child(sign)
-        .child(told)
+        .child(line)
 }
 
 pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {

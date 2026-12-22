@@ -77,6 +77,7 @@ fn late_tool(live: &mut Live, bus: &EventBus) {
         tool_name: "Bash".to_owned(),
         tool_input: serde_json::json!({ "command": "ls" }),
         tool_use_id: Some("toolu_late".to_owned()),
+        ..ToolCall::default()
     };
     live.tool_started(&Agent::Main, &call, bus);
 }
