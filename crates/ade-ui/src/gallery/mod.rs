@@ -49,27 +49,27 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
     ),
     (
         "Heights",
-        "Every row, bar and head takes one of these. ROW_TWO is an active session in the sidebar, ROW_INBOX a row on Home, HEAD the line that the three columns share.",
+        "Every row, bar and head takes one of these. ROW_TWO is an active session in the sidebar, leaf::HEIGHT a row on Home, HEAD the line that the three columns share.",
         look::heights,
     ),
     (
         "Radius",
-        "Controls take MD, cards LG, dialogs XL. Inner corners follow the outer corner minus the gap.",
+        "Buttons and rows take MD, code, cards and whatever floats LG, a device XL. Inner corners follow the outer corner minus the gap.",
         foundations::radii,
     ),
     (
         "Elevation",
-        "The window is flat: solid fills, one-pixel lines and space. Only menus, dialogs and toasts have a shadow, because they float.",
+        "The window is flat: solid fills, one-pixel lines and space. What floats has a lighter ground and a line, no shadow.",
         foundations::elevation,
     ),
     (
         "Buttons",
-        "Primary only for the commit that Enter runs. Ghost for toolbars, outline for a quiet boundary.",
+        "One solid turquoise block commits; with nothing to commit it rests in grey. An answer that waits is a neutral block with amber words. Everything else is a word with room around it.",
         components::buttons,
     ),
     (
         "Segmented",
-        "A sunk track with a raised choice, as tall as the buttons beside it. A count sits after its label; amber counts what waits for you. In a form it fills its lane, and a choice that cannot be made says why.",
+        "The chosen word is bright and underlined, the others are quiet. A count sits after its word; amber counts what waits for you. A choice that cannot be made says why.",
         look::segments,
     ),
     (
@@ -79,12 +79,12 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
     ),
     (
         "Effort",
-        "The chip shows five notches (four for a model without xhigh) and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
+        "A word and a quiet chevron in the composer. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
         composer::effort,
     ),
     (
         "Context",
-        "How full the conversation is, in quiet tokens in the composer's row of controls; a narrow composer shows the share alone. It turns amber from 70 %, when Compact appears; in the narrowest one Compact carries the share.",
+        "How full the conversation is, in quiet figures in the composer's row; a narrow composer shows the share alone. From 70 % the figure turns bright and Compact appears beside it; in the narrowest one Compact carries the share.",
         composer::context,
     ),
     (
@@ -94,22 +94,22 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
     ),
     (
         "Queue",
-        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Each queued message goes in order when the agent finishes, X takes it out, and after a Stop the queue waits for Send now.",
+        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Quiet lines, no box: each goes in order when the agent finishes, X takes it out, and after a Stop the queue waits for Send now.",
         composer::queue,
     ),
     (
         "Goal",
-        "Goal mode rings the whole composer and swaps Send for Start goal. The card shows only what Usta knows: the condition, how long it has run, Status and Stop.",
+        "Goal mode turns the composer's line turquoise and swaps Send for Start goal. An active goal is one entry under the tasks: its target in the margin, the condition, how long it has run, Status and Stop goal.",
         composer::goal,
     ),
     (
         "Task steps",
-        "A session's tasks as steps on a rail: done steps lit, the current one ringed and saying what the agent does now, the rest quiet. The meter counts done tasks. On Home it folds into the card; in a session it is the Tasks block.",
+        "A session's tasks as steps on a rail: done steps lit, the current one ringed and saying what the agent does now, the rest quiet. On Home the rail unfolds inside the row; in a session the tasks are one count in the margin with the current and the next beside it.",
         steps::steps,
     ),
     (
         "Subagents",
-        "One row per subagent: its task, its type, how many steps and how long, and a mark for its state. The line under the task says what it does now, then what it reported, after what was denied. Neighbours join into one stack; a click unfolds the steps and the whole report.",
+        "One entry per subagent: the icon of its role in the margin, its task, a tally of its steps and how long. The line under the task says what it does now, then what it reported. Neighbours touch; a click unfolds the steps and the whole report.",
         subagents::subagents,
     ),
     (
@@ -119,7 +119,7 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
     ),
     (
         "Cards",
-        "Every card is one call: hairline, card surface, LG and CARD padding. What waits for the person takes the amber line instead.",
+        "A lighter ground means one thing in the chat: an agent waits for an answer. An amber rule stands beside it.",
         components::cards,
     ),
     (

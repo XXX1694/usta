@@ -76,7 +76,12 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
         } else {
             theme.muted_foreground
         })
-        .child(div().line_clamp(phone::LINES).child(words(detail)))
+        .child(
+            div()
+                .text_ellipsis()
+                .line_clamp(phone::LINES)
+                .child(words(detail)),
+        )
         .children(capture.map(|capture| {
             div()
                 .id(ids::qa_capture(step.id))

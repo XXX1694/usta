@@ -57,7 +57,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
-    Pixels, Subscription, Task, TestSupportExt, Window, div, list,
+    Pixels, Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
@@ -96,7 +96,6 @@ pub struct SessionView {
     drafts: drafts::Drafts,
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
-    clock: Option<Task<()>>,
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
@@ -179,7 +178,6 @@ impl SessionView {
             drafts: drafts::Drafts::default(),
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
-            clock: None,
             room: Rc::new(Cell::new(paper::ANNOTATED)),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
@@ -309,7 +307,6 @@ impl Render for SessionView {
         self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
-        self.keep_the_clock(since.is_some(), cx);
         self.short = window.viewport_size().height < layout::SHORT_WINDOW;
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(

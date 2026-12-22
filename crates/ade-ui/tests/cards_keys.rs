@@ -183,9 +183,9 @@ fn arrows_walk_the_options_and_tab_leaves_them_as_one_stop(cx: &mut TestAppConte
     assert!(has_focus(cx, ids::question_option(id, 2)));
 
     press(cx, "tab");
-    assert!(has_focus(cx, ids::question_action(id, "skip")));
-    press(cx, "tab");
     assert!(has_focus(cx, ids::question_action(id, "continue")));
+    press(cx, "tab");
+    assert!(has_focus(cx, ids::question_action(id, "skip")));
     press(cx, "shift-tab");
     press(cx, "shift-tab");
     assert!(has_focus(cx, ids::question_option(id, 2)));

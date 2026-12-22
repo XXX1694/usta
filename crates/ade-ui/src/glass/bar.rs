@@ -13,6 +13,7 @@ use crate::ids;
 use crate::surface::Card;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, row_icon};
+use crate::words::Words as _;
 
 const LIVE: &str = "Live";
 const STILL: &str = "Still";
@@ -213,8 +214,8 @@ impl Screen {
         };
         let restart = again.then(|| {
             Button::new(ids::live_restart(&self.key))
-                .outline()
                 .label("Restart")
+                .offered(cx.theme().foreground, cx)
                 .on_click(cx.listener(|this, _, _, _| this.live().restart()))
         });
         let card = v_flex()

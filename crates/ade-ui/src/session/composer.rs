@@ -122,16 +122,19 @@ pub(super) fn composer(
                 .child(whole(controls.model(cx)))
                 .child(whole(effort::chip(view, &controls, cx)))
         });
-    let ready = can_send && !written.trim().is_empty();
+    let empty = written.trim().is_empty();
     let send = if goal_mode {
         start_goal()
-            .commit(!can_send || written.trim().is_empty() || too_long, cx)
+            .commit(!can_send || empty || too_long, cx)
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
         Button::new(ids::COMPOSER_SEND)
             .label(SEND)
-            .commit(!ready, cx)
+            .map(|send| match can_send && empty {
+                true => send.at_rest(cx),
+                false => send.commit(!can_send, cx),
+            })
             .tooltip(hint(SEND_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };

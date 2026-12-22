@@ -16,6 +16,7 @@ const OFFERED: f32 = 0.11;
 pub trait Words: Sized {
     fn word(self, ink: Hsla, cx: &App) -> Self;
     fn commit(self, disabled: bool, cx: &App) -> Self;
+    fn at_rest(self, cx: &App) -> Self;
     fn receding(self, near: f32, cx: &App) -> Self;
     fn offered(self, ink: Hsla, cx: &App) -> Self;
     fn opens(self, cx: &App) -> Self;
@@ -40,19 +41,22 @@ impl Words for Button {
 
     fn commit(self, disabled: bool, cx: &App) -> Self {
         if disabled {
-            let ink = fill::idle(cx);
-            let resting = ButtonCustomVariant::new(cx)
+            return self.at_rest(cx).idle(cx, true);
+        }
+        self.primary().font_weight(FontWeight::SEMIBOLD)
+    }
+
+    fn at_rest(self, cx: &App) -> Self {
+        let ink = fill::idle(cx);
+        self.custom(
+            ButtonCustomVariant::new(cx)
                 .color(ground(RESTING, cx))
                 .foreground(ink)
                 .hover_foreground(ink)
                 .hover(fill::hover(cx))
-                .active(fill::hover(cx));
-            return self
-                .custom(resting)
-                .idle(cx, true)
-                .font_weight(FontWeight::MEDIUM);
-        }
-        self.primary().font_weight(FontWeight::SEMIBOLD)
+                .active(fill::hover(cx)),
+        )
+        .font_weight(FontWeight::MEDIUM)
     }
 
     fn receding(self, near: f32, cx: &App) -> Self {

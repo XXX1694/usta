@@ -154,7 +154,7 @@ pub mod layout {
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
-    pub const TERMINAL_PADDING: Pixels = px(12.);
+    pub const TERMINAL_PADDING: Pixels = px(20.);
     pub const TERMINAL_LINE_HEIGHT: f32 = 1.4;
     pub const TERMINAL_CELL_ASPECT: f32 = 0.6;
     pub const WHEEL_BURST: u32 = 12;

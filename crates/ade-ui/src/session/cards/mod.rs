@@ -41,7 +41,7 @@ fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn slip(cx: &App) -> Div {
+pub(crate) fn slip(cx: &App) -> Div {
     v_flex()
         .relative()
         .ml(-sheet::SLIP)
@@ -58,7 +58,7 @@ fn title_line(title: impl Into<SharedString>) -> Div {
     div().w_full().type_title().child(title.into())
 }
 
-fn waits(waiting: bool, cx: &App) -> Div {
+pub(crate) fn waits(waiting: bool, cx: &App) -> Div {
     rule(if waiting {
         fill::waiting(cx)
     } else {

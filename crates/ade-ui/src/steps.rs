@@ -2,13 +2,11 @@ use ade_core::{SessionTask, TaskProgress, TaskState};
 use gpui_kit::base::{Transition, transition};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, Div, ElementId, Hsla, Pixels, SharedString, Window, div, relative, transparent_black,
-};
+use gpui_kit::{App, Div, ElementId, Hsla, Pixels, SharedString, Window, div, transparent_black};
 
 use crate::fill;
 use crate::theme::layout;
-use crate::tokens::{TRACK_MIX, Type, mix, motion, size, space, width};
+use crate::tokens::{TRACK_MIX, Type, mix, motion, size, space};
 use crate::widgets::ROW_GROUP;
 
 pub fn share(progress: TaskProgress) -> f32 {
@@ -26,34 +24,6 @@ pub fn glide(id: ElementId, progress: TaskProgress, window: &mut Window, cx: &mu
         window,
         cx,
     )
-}
-
-pub fn meter(shown: f32, progress: TaskProgress, cx: &App) -> Div {
-    let theme = cx.theme();
-    h_flex()
-        .flex_none()
-        .gap(space::S2)
-        .type_meta()
-        .text_color(theme.muted_foreground)
-        .child(
-            div()
-                .w(width::METER)
-                .h(size::TRACK)
-                .rounded(size::TRACK)
-                .bg(groove(cx))
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative(shown.clamp(0.0, 1.0)))
-                        .rounded(size::TRACK)
-                        .bg(theme.primary),
-                ),
-        )
-        .child(figures(progress))
-}
-
-pub fn figures(progress: TaskProgress) -> SharedString {
-    SharedString::from(format!("{} / {}", progress.done, progress.total))
 }
 
 pub fn rail(tasks: &[SessionTask], activity: Option<&str>, cx: &App) -> Div {

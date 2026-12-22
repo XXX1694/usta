@@ -14,6 +14,7 @@ use crate::tokens::{Type, mix, motion, size, space};
 use crate::widgets::agent_mark;
 
 const BRIGHT_TINT: f32 = 0.3;
+const STILL: &str = "Working";
 
 impl SessionView {
     pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
@@ -34,20 +35,6 @@ impl SessionView {
             return None;
         }
         Some(*self.working.entry(session.id).or_insert_with(|| now(cx)))
-    }
-
-    pub(super) fn keep_the_clock(&mut self, working: bool, cx: &mut Context<Self>) {
-        if !working || !cx.reduce_motion() || self.clock.is_some() {
-            return;
-        }
-        self.clock = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(motion::SECOND).await;
-            this.update(cx, |this, cx| {
-                this.clock = None;
-                cx.notify();
-            })
-            .ok();
-        }));
     }
 }
 
@@ -70,7 +57,8 @@ pub(super) fn thinking_bar(
         .clone()
         .filter(|_| session.waits_for_subagents);
     let doing = session.activity.clone().filter(|_| crew.is_none());
-    let word = SharedString::from(crew.unwrap_or_else(|| format!("{}…", verb(elapsed))));
+    let at_work = if calm { STILL } else { verb(elapsed) };
+    let word = SharedString::from(crew.unwrap_or_else(|| format!("{at_work}…")));
     let base = theme.muted_foreground;
     let bright = mix(theme.foreground, theme.ring, BRIGHT_TINT);
     let said = div().flex_none().font_medium();

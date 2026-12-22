@@ -36,25 +36,28 @@ impl Held {
     }
 
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
-        self.room = room(plan, window);
+        self.room = whole_lines(room(plan, window), plan);
     }
 
     fn fit_beside(&mut self, asked: Option<&Asked>, plan: bool, feed: Pixels, window: &Window) {
         let warned = asked.map_or(0, |asked| asked.notes.len() + usize::from(asked.hidden > 0));
         let around = size::AROUND_ASKED + size::ROW_TWO * warned as f32;
         let room = room(plan, window).min((feed - around).max(size::ASKED_LEAST));
-        let lines = ((room - space::S2) / size::CODE_LINE).floor();
-        self.room = if plan {
-            room
-        } else {
-            space::S2 + size::CODE_LINE * lines
-        };
+        self.room = whole_lines(room, plan);
     }
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (!words.is_empty()).then_some(words)
     }
+}
+
+fn whole_lines(room: Pixels, prose: bool) -> Pixels {
+    if prose {
+        return room;
+    }
+    let lines = ((room - space::S2) / size::CODE_LINE).floor();
+    space::S2 + size::CODE_LINE * lines
 }
 
 pub(crate) fn room(prose: bool, window: &Window) -> Pixels {

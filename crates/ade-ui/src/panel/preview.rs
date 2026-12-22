@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent};
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, div};
+use gpui_kit::{AnyElement, App, Context, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
@@ -13,6 +13,7 @@ use crate::ids;
 use crate::segmented::{Segment, segmented};
 use crate::tokens::{size, space};
 use crate::widgets::empty_state;
+use crate::words::Words as _;
 
 const NO_ADDRESS: &str = "No preview address";
 const NO_ADDRESS_NOTE: &str = "Say in the project settings where the running app answers.";
@@ -37,11 +38,11 @@ impl Stage {
     }
 }
 
-fn open_settings(panel: &Panel, session: SessionId) -> AnyElement {
+fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
     let cockpit = panel.cockpit.clone();
     Button::new(ids::PREVIEW_SETTINGS)
-        .outline()
         .label("Open project settings")
+        .offered(cx.theme().foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
         })
@@ -58,18 +59,18 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
         None => (
             NO_ADDRESS.to_owned(),
             NO_ADDRESS_NOTE,
-            open_settings(panel, session),
+            open_settings(panel, session, cx),
         ),
         Some(address) if !is_web_address(&address) => (
             BAD_ADDRESS.to_owned(),
             BAD_ADDRESS_NOTE,
-            open_settings(panel, session),
+            open_settings(panel, session, cx),
         ),
         Some(address) => {
             let opened = address.clone();
             let open = Button::new(ids::PREVIEW_OPEN)
-                .outline()
                 .label("Open in the browser")
+                .offered(cx.theme().foreground, cx)
                 .on_click(move |_, _, cx| cx.open_url(&opened));
             (address, NOT_OPENED, open.into_any_element())
         }
@@ -89,7 +90,7 @@ pub(super) fn preview(
         return empty_state(NO_PROJECT, None, None, cx).into_any_element();
     }
     let Some(active) = view.active_surface() else {
-        let action = open_settings(panel, session.id);
+        let action = open_settings(panel, session.id, cx);
         let note = Some(NO_SURFACE_NOTE.into());
         return empty_state(NO_SURFACE, note, Some(action), cx).into_any_element();
     };

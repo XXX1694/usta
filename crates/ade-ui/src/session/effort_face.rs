@@ -1,10 +1,10 @@
 use ade_core::Effort;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, FontWeight, Hsla, Pixels, div, relative};
+use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
 
 use super::slash::{Scale, effort_hint};
-use crate::tokens::{DIM_ALPHA, TRACK_MIX, Type, mix, size, space, width};
+use crate::tokens::{TRACK_MIX, Type, mix, size, space, width};
 use crate::widgets::dot;
 
 pub const LABEL: &str = "Effort";
@@ -12,22 +12,6 @@ const KEYS: &str = "← → to choose · Enter to apply";
 const UNSENT: &str = "Not applied yet";
 const UNKNOWN: &str = "Not known";
 const UNKNOWN_HINT: &str = "Choose a level to apply it";
-
-pub fn notches(position: Option<f32>, scale: Scale, lit: Hsla, cx: &App) -> Div {
-    let theme = cx.theme();
-    let empty = theme.muted_foreground.opacity(DIM_ALPHA);
-    h_flex()
-        .items_end()
-        .gap(space::S0_5)
-        .children(scale.levels().iter().enumerate().map(|(index, _)| {
-            let share = position.map_or(0.0, |at| (at + 1.0 - index as f32).clamp(0.0, 1.0));
-            div()
-                .w(size::NOTCH)
-                .h(size::NOTCH_LOW + size::NOTCH_RISE * index as f32)
-                .rounded(size::NOTCH)
-                .bg(mix(empty, lit, share))
-        }))
-}
 
 pub fn face(
     at: Option<f32>,

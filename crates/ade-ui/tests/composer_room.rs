@@ -11,6 +11,7 @@ use support::agent::{ready, settle};
 use support::pointer::bounds;
 use support::{agent_says, feed, open, use_fake_agent};
 
+const HANGING_PLUS: f32 = 9.4;
 const LEFT: [&str; 4] = [
     ids::COMPOSER_PLUS,
     ids::COMPOSER_MODE,
@@ -35,7 +36,7 @@ const ALWAYS: [&str; 6] = [
 
 fn assert_in_a_row(told: &str, cx: &mut VisualTestContext) {
     let composer = bounds(cx, ids::COMPOSER).unwrap();
-    let mut edge: Pixels = composer.left();
+    let mut edge: Pixels = composer.left() - px(HANGING_PLUS);
     for id in LEFT.into_iter().chain(RIGHT) {
         let Some(control) = bounds(cx, id) else {
             assert!(!ALWAYS.contains(&id), "{told}: {id} is gone");

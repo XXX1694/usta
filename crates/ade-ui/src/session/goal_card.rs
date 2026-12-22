@@ -197,6 +197,7 @@ pub fn face(
                         .min_w_0()
                         .type_body()
                         .line_height(sheet::ENTRY)
+                        .text_ellipsis()
                         .line_clamp(layout::GOAL_LINES)
                         .child(SharedString::from(condition.to_owned())),
                 )

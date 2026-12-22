@@ -1,6 +1,6 @@
 use ade_devices::live::Live;
 use ade_mcp::News;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, div};
@@ -15,6 +15,7 @@ use crate::role::Role;
 use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
 use crate::widgets::dot;
+use crate::words::Words as _;
 
 const YOU: &str = "You";
 const AGENT: &str = "Agent";
@@ -132,9 +133,9 @@ impl Screen {
                 }
             }));
         Some(if held {
-            button.outline()
+            button.offered(cx.theme().foreground, cx)
         } else {
-            button.ghost()
+            button.word(cx.theme().foreground, cx)
         })
     }
 }

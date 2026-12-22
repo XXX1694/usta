@@ -20,7 +20,7 @@ use crate::motion::hover_fill;
 use crate::signal::Flag;
 use crate::status::status_label;
 use crate::steps::{glide, share};
-use crate::tokens::{Type, face, leaf as paper, radius, size, space};
+use crate::tokens::{Type, face, leaf as paper, radius, size, space, width};
 use crate::widgets::{ROW_GROUP, diff_stat, list_mark};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -296,9 +296,13 @@ fn whole_row(
         .gap(space::S4)
         .child(living(session, place.filter(|_| !leaf.annotated()), cx).flex_1())
         .children(toggle)
-        .when(diff.files > 0, |facts| {
-            facts.child(diff_stat(diff.added, diff.removed, false, cx))
-        });
+        .child(
+            h_flex()
+                .flex_none()
+                .w(width::LANE_DIFF)
+                .justify_end()
+                .children((diff.files > 0).then(|| diff_stat(diff.added, diff.removed, false, cx))),
+        );
     let more = more_lane(cockpit, Some(id), PLACE, keys.acts(spot, window, cx));
     let ink = section_ink(entry.section, cx);
     let frame = entry_frame(ids::home_card(id), keys, spot, window, cx)

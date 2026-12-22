@@ -59,9 +59,6 @@ pub mod size {
     pub const TILE: Pixels = px(40.);
     pub const THUMB: Pixels = px(16.);
     pub const TRACK: Pixels = px(4.);
-    pub const NOTCH: Pixels = px(3.);
-    pub const NOTCH_LOW: Pixels = px(4.);
-    pub const NOTCH_RISE: Pixels = px(2.);
 }
 
 pub mod device {
@@ -194,7 +191,6 @@ pub mod motion {
     pub const VERB: Duration = Duration::from_millis(3_200);
     pub const FRESH: Duration = Duration::from_millis(600);
     pub const CALM: Duration = Duration::from_millis(120);
-    pub const SECOND: Duration = Duration::from_secs(1);
     pub const AGES: Duration = Duration::from_secs(20);
 }
 
@@ -334,7 +330,6 @@ pub mod width {
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const METER: Pixels = px(64.);
     pub const LANE_DIFF: Pixels = px(96.);
     pub const LANE_ACTION: Pixels = px(72.);
     pub const LANE_STATE: Pixels = px(116.);
