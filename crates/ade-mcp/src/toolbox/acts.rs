@@ -6,6 +6,8 @@ use ade_bridge::Caller;
 use ade_devices::live::{Area, Place};
 use tokio::sync::broadcast;
 
+use super::words;
+
 const KEPT_NEWS: usize = 256;
 const KEPT_CALLS: usize = 256;
 const CUT_SHORT: &str = "It was cut short.";
@@ -30,6 +32,7 @@ pub struct Act {
     pub deed: Deed,
     pub area: Option<Area>,
     pub words: String,
+    pub done: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +122,7 @@ impl Acts {
             proven,
             deed: draft.deed,
             area: draft.area,
+            done: words::done(&draft.words),
             words: draft.words,
         })));
         drop(calls);

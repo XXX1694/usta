@@ -162,11 +162,14 @@ impl Track {
         }
         let settled = self.journey.arrives().unwrap_or(now).max(now);
         for drawn in self.drawn.iter_mut().filter(|drawn| drawn.act == act.id) {
-            if let Mark::Frame { failed: broken, .. } = &mut drawn.mark {
-                *broken = failed.is_some();
-            }
-            if !matches!(drawn.mark, Mark::Press { .. }) {
-                drawn.fades = Some(settled + time::LINGER);
+            match &mut drawn.mark {
+                Mark::Frame { .. } if failed.is_none() => drawn.fades = Some(now - time::FADE),
+                Mark::Frame { failed: broken, .. } => {
+                    *broken = true;
+                    drawn.fades = Some(settled + time::LINGER);
+                }
+                Mark::Trail { .. } => drawn.fades = Some(settled + time::LINGER),
+                Mark::Press { .. } => {}
             }
         }
         if let Some(said) = &mut self.said {
@@ -177,6 +180,8 @@ impl Track {
                 said.words = reason(why);
                 said.tone = Tone::Bad;
                 said.typed_from = None;
+            } else if said.tone == Tone::Plain {
+                said.words.clone_from(&act.done);
             }
             let stays = if said.tone == Tone::Plain {
                 time::SAID
@@ -185,6 +190,11 @@ impl Track {
             };
             said.until = Some(settled + stays);
         }
+    }
+
+    pub(super) fn unframe(&mut self, act: u64) {
+        self.drawn
+            .retain(|drawn| drawn.act != act || !matches!(drawn.mark, Mark::Frame { .. }));
     }
 
     fn reach(&mut self, act: u64, area: Area, types: bool, now: Instant, calm: bool) {

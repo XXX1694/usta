@@ -102,6 +102,20 @@ pub(super) fn swipe(from: (i32, i32), to: (i32, i32)) -> &'static str {
     }
 }
 
+pub(super) fn done(words: &str) -> String {
+    let (verb, rest) = words.split_at(words.find(' ').unwrap_or(words.len()));
+    let done = match verb {
+        "Tap" => "Tapped",
+        "Type" => "Typed",
+        "Press" => "Pressed",
+        "Open" => "Opened",
+        "Swipe" => "Swiped",
+        "Take" => "Took",
+        other => other,
+    };
+    format!("{done}{rest}")
+}
+
 pub(super) fn check(name: &str) -> String {
     short("", name)
 }
@@ -184,6 +198,10 @@ mod tests {
         assert_eq!(open("https://usta.dev/"), "Open usta.dev");
         assert_eq!(swipe((10, 500), (12, 100)), "Swipe up");
         assert_eq!(swipe((10, 500), (300, 480)), "Swipe right");
+        assert_eq!(done("Tap Use Face ID"), "Tapped Use Face ID");
+        assert_eq!(done("Type password ••••"), "Typed password ••••");
+        assert_eq!(done("Tap"), "Tapped");
+        assert_eq!(done("Read the screen"), "Read the screen");
         let long = short("Open", "a.very.long.bundle.identifier.of.an.app");
         assert_eq!(long.chars().count(), MOST_LETTERS + 1);
     }

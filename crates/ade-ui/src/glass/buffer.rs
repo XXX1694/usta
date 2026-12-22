@@ -4,14 +4,20 @@ use anyhow::{Context as _, Result, ensure};
 use gpui_kit::{Bounds, Pixels, Window};
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 use objc2_core_video::{
-    CVPixelBuffer, CVPixelBufferGetPixelFormatType, CVPixelBufferPool, kCVPixelBufferHeightKey,
-    kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey,
-    kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferPoolAllocationThresholdKey,
-    kCVPixelBufferWidthKey, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+    CVPixelBuffer, CVPixelBufferGetBaseAddressOfPlane, CVPixelBufferGetBytesPerRowOfPlane,
+    CVPixelBufferGetHeightOfPlane, CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidthOfPlane,
+    CVPixelBufferLockBaseAddress, CVPixelBufferLockFlags, CVPixelBufferPool,
+    CVPixelBufferUnlockBaseAddress, kCVPixelBufferHeightKey, kCVPixelBufferIOSurfacePropertiesKey,
+    kCVPixelBufferMetalCompatibilityKey, kCVPixelBufferPixelFormatTypeKey,
+    kCVPixelBufferPoolAllocationThresholdKey, kCVPixelBufferWidthKey,
+    kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
 };
+
+use super::glance::Glance;
 
 const PAINTABLE: u32 = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
 const MOST: i32 = 6;
+const LUMA: usize = 0;
 
 #[derive(Clone)]
 pub(super) struct Buffer(CFRetained<CVPixelBuffer>);
@@ -26,6 +32,23 @@ impl Buffer {
 
     pub(super) fn raw(&self) -> &CVPixelBuffer {
         &self.0
+    }
+
+    pub(super) fn glance(&self) -> Option<Glance> {
+        let only_reads = CVPixelBufferLockFlags::ReadOnly;
+        if unsafe { CVPixelBufferLockBaseAddress(&self.0, only_reads) } != 0 {
+            return None;
+        }
+        let size = (
+            CVPixelBufferGetWidthOfPlane(&self.0, LUMA),
+            CVPixelBufferGetHeightOfPlane(&self.0, LUMA),
+        );
+        let row = CVPixelBufferGetBytesPerRowOfPlane(&self.0, LUMA);
+        let start = CVPixelBufferGetBaseAddressOfPlane(&self.0, LUMA).cast::<u8>();
+        let seen = (!start.is_null() && size.0 > 0 && size.1 > 0 && row >= size.0)
+            .then(|| Glance::of(size, |x, y| unsafe { start.add(y * row + x).read() }));
+        unsafe { CVPixelBufferUnlockBaseAddress(&self.0, only_reads) };
+        seen
     }
 
     pub(super) fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window) {

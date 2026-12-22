@@ -7,6 +7,7 @@ mod draw;
 mod ears;
 #[cfg(target_os = "macos")]
 mod filter;
+mod glance;
 mod holder;
 mod input;
 #[cfg(target_os = "macos")]
@@ -32,6 +33,7 @@ use tokio::sync::watch;
 
 pub use body::Family;
 pub use cursor::Cursors;
+use glance::Glance;
 use painter::Painter;
 pub use screen::Screen;
 pub use touches::Touches;
@@ -147,6 +149,22 @@ impl Shown {
             Painted::Image(image) => Some(Arc::clone(image)),
             #[cfg(target_os = "macos")]
             Painted::Buffer(_) => None,
+        }
+    }
+
+    fn glance(&self) -> Option<Glance> {
+        match &self.painted {
+            #[cfg(target_os = "macos")]
+            Painted::Buffer(buffer) => buffer.glance(),
+            Painted::Image(image) => {
+                let size = image.size(0);
+                let sides = (size.width.0 as usize, size.height.0 as usize);
+                let bytes = image.as_bytes(0)?;
+                let green = |x: usize, y: usize| bytes.get((y * sides.0 + x) * 4 + 1);
+                Some(Glance::of(sides, |x, y| {
+                    green(x, y).copied().unwrap_or_default()
+                }))
+            }
         }
     }
 

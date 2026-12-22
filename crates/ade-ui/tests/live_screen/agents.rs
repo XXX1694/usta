@@ -1,14 +1,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_devices::live::{AFTER_A_TOUCH, Area};
+use ade_devices::live::{AFTER_A_TOUCH, Area, Source};
 use ade_mcp::{Act, Caller, Deed, News};
+use ade_ui::glass::Way;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Modifiers, TestAppContext};
 use tokio::sync::broadcast::{Sender, channel};
 
-use crate::desk::{KEY, Set, phone};
+use crate::desk::{KEY, PHONE, Set, bright, grip, phone, picture, set};
 
 const FRAME: Duration = Duration::from_millis(16);
 const SCREEN: &str = "ios:phone";
@@ -37,6 +38,7 @@ fn tap(id: u64, screen: &str, agent: Option<&str>) -> News {
             height: 0.06,
         }),
         words: format!("Tap {id}"),
+        done: format!("Tapped {id}"),
     }))
 }
 
@@ -87,11 +89,40 @@ fn a_screen_shows_the_acts_that_happen_on_it_and_comes_to_rest(cx: &mut TestAppC
     set.frames(60);
     assert_eq!(set.frames(30), 0, "a long call is waited for in peace");
     told.send(News::Landed { act: 2 }).unwrap();
+    assert_eq!(set.words(), ["Tapped 2"]);
     set.frames(200);
     assert!(set.words().is_empty());
     set.frames(400);
     assert_eq!(set.frames(30), 0, "no frame is asked for at rest");
     assert_eq!(set.dots(), 0, "the person's dots stay the person's");
+}
+
+fn a_new_screen_ends_the_frame(cx: &mut TestAppContext, way: Way) {
+    let mut set = set(cx, Source::best("A stream", grip()), way);
+    set.show(picture(PHONE));
+    let told = told(&mut set, 16);
+    told.send(tap(1, SCREEN, None)).unwrap();
+    let is_framing = |set: &mut Set<'_>| {
+        set.draw();
+        set.screen
+            .read_with(set.cx, |screen, cx| screen.cursors().read(cx).is_framing())
+    };
+    assert!(is_framing(&mut set));
+    set.show(picture(PHONE));
+    assert!(is_framing(&mut set), "the same screen again");
+    set.show(bright(PHONE));
+    assert!(!is_framing(&mut set), "the element is not there any more");
+    assert_eq!(set.words(), ["Tap 1"], "the call still runs");
+}
+
+#[gpui_kit::test]
+fn an_element_is_framed_only_while_its_screen_is_shown(cx: &mut TestAppContext) {
+    a_new_screen_ends_the_frame(cx, Way::Best);
+}
+
+#[gpui_kit::test]
+fn the_same_holds_without_metal(cx: &mut TestAppContext) {
+    a_new_screen_ends_the_frame(cx, Way::Plain);
 }
 
 #[gpui_kit::test]

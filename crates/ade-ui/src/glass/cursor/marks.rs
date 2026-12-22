@@ -6,7 +6,6 @@ use super::pace::Next;
 use crate::agent_look::time;
 
 const WHOLE_TYPING: Duration = Duration::from_millis(420);
-const TYPE: &str = "Type ";
 const REASON: usize = 34;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +55,8 @@ impl Said {
             return Some((self.words.clone(), self.tone));
         };
         let letters = self.words.chars().count();
-        let begun = TYPE.chars().count().min(letters);
+        let verb = self.words.chars().take_while(|letter| *letter != ' ');
+        let begun = (verb.count() + 1).min(letters);
         let typed = u32::try_from(letters - begun).unwrap_or(u32::MAX).max(1);
         let each = time::LETTER.min(WHOLE_TYPING / typed);
         let shown = now.saturating_duration_since(from).as_secs_f32() / each.as_secs_f32();

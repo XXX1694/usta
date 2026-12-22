@@ -85,7 +85,7 @@ impl Screen {
             place: 0,
             narrow: false,
             touches: cx.new(|_| Touches::over(laid.clone())),
-            cursors: cx.new(|_| Cursors::over(laid.clone())),
+            cursors: cx.new(|_| Cursors::over(laid.clone(), pane.shown())),
             live,
             laid,
             focus,
@@ -142,6 +142,10 @@ impl Screen {
     pub(super) fn arrived(&mut self, cx: &mut Context<Self>) {
         self.arrived = Some(motion::now(cx));
         self.still = false;
+        if self.cursors.read(cx).is_framing() {
+            self.cursors
+                .update(cx, |cursors, cx| cursors.look_again(cx));
+        }
         if self.settling.is_none() {
             self.settling = Some(cx.spawn(async move |this, cx| {
                 let mut left = device::STILL_AFTER;

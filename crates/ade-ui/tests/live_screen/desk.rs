@@ -39,6 +39,13 @@ pub fn picture(size: (u32, u32)) -> Picture {
     Picture::rgba(Arc::new(memory), size, stride).unwrap()
 }
 
+pub fn bright(size: (u32, u32)) -> Picture {
+    let stride = size.0 as usize * 4;
+    let mut memory = Memory::blank(stride * size.1 as usize).unwrap();
+    memory.bytes_mut().fill(u8::MAX);
+    Picture::rgba(Arc::new(memory), size, stride).unwrap()
+}
+
 pub fn set(cx: &mut TestAppContext, source: Source, way: Way) -> Set<'_> {
     cx.executor().allow_parking();
     cx.update(|cx| {

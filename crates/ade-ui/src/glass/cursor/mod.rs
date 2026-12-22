@@ -9,33 +9,50 @@ mod paint;
 mod tests;
 mod track;
 
+use std::sync::Arc;
 use std::time::Instant;
 
+use ade_devices::live::Area;
 use ade_mcp::{Caller, News};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, EventEmitter, Task, Window, canvas};
+use tokio::sync::watch;
 
 use self::crew::Crew;
 use self::pace::Next;
 use self::paint::{Easel, Inks};
+use super::Shown;
 use super::draw::Shared;
+use super::glance::Glance;
 use crate::motion;
 
 pub(super) struct SomebodyElse;
 
 impl EventEmitter<SomebodyElse> for Cursors {}
 
+type Pictures = watch::Receiver<Option<Arc<Shown>>>;
+
+struct Framed {
+    act: u64,
+    area: Area,
+    before: Glance,
+}
+
 pub struct Cursors {
     screen: String,
     laid: Shared,
     crew: Crew,
+    pictures: Pictures,
+    framed: Vec<Framed>,
     known: Option<Caller>,
     wakes: Option<(Instant, Task<()>)>,
 }
 
 impl Cursors {
-    pub(super) fn over(laid: Shared) -> Self {
+    pub(super) fn over(laid: Shared, pictures: Pictures) -> Self {
         Self {
+            pictures,
+            framed: Vec::new(),
             screen: String::new(),
             laid,
             crew: Crew::default(),
@@ -52,13 +69,52 @@ impl Cursors {
         if matches!(&news, News::Began(act) if act.screen != self.screen) {
             return;
         }
+        match &news {
+            News::Began(act) => self.frame(act.id, act.area),
+            News::At { act, area } => self.frame(*act, Some(*area)),
+            News::Landed { act } | News::Failed { act, .. } => {
+                self.framed.retain(|framed| framed.act != *act);
+            }
+            News::By { .. } => {}
+        }
         self.crew.hear(news, motion::now(cx), cx.reduce_motion());
         self.tell_who(cx);
         cx.notify();
     }
 
+    fn frame(&mut self, act: u64, area: Option<Area>) {
+        let before = self.pictures.borrow().as_ref().and_then(|it| it.glance());
+        self.framed.extend(
+            area.zip(before)
+                .map(|(area, before)| Framed { act, area, before }),
+        );
+    }
+
+    pub fn is_framing(&self) -> bool {
+        !self.framed.is_empty()
+    }
+
+    pub(super) fn look_again(&mut self, cx: &mut Context<Self>) {
+        let Some(now) = self.pictures.borrow().as_ref().and_then(|it| it.glance()) else {
+            return;
+        };
+        let crew = &mut self.crew;
+        let known = self.framed.len();
+        self.framed.retain(|framed| {
+            let another = framed.before.is_another(&now, framed.area);
+            if another {
+                crew.unframe(framed.act);
+            }
+            !another
+        });
+        if self.framed.len() < known {
+            cx.notify();
+        }
+    }
+
     pub(super) fn forget(&mut self, cx: &mut Context<Self>) {
         self.crew.forget();
+        self.framed.clear();
         self.tell_who(cx);
         cx.notify();
     }

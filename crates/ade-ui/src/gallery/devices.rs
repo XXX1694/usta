@@ -110,6 +110,7 @@ fn at_work() -> [AgentAct; 2] {
             height: 0.06,
         }),
         words: words.to_owned(),
+        done: String::new(),
     };
     [
         act(1, "qa", Deed::Type, 0.502, "Type anya@harbor.example"),

@@ -47,6 +47,12 @@ impl Crew {
         }
     }
 
+    pub(super) fn unframe(&mut self, act: u64) {
+        for track in &mut self.tracks {
+            track.unframe(act);
+        }
+    }
+
     pub(super) fn forget(&mut self) {
         self.tracks.clear();
         self.unproven.clear();

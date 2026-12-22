@@ -66,6 +66,7 @@ impl Play {
             deed,
             area,
             words: words.to_owned(),
+            done: format!("Did {words}"),
         })));
         self.next
     }
@@ -117,6 +118,16 @@ fn a_tap_travels_lights_the_element_and_presses_it() {
     assert!(near(there.tip, button.center()));
     assert_eq!(presses(&there), 1);
     play.hear(News::Landed { act });
+    let landed = play.after(Duration::ZERO).remove(0);
+    assert_eq!(
+        landed.said.map(|(words, _)| words).as_deref(),
+        Some("Did Tap Sign in")
+    );
+    let frames = |(mark, _): &(Mark, f32)| matches!(mark, Mark::Frame { .. });
+    assert!(
+        !landed.marks.iter().any(frames),
+        "nothing is framed any more"
+    );
     let rested = play.after(Duration::from_secs(2)).remove(0);
     assert!(rested.said.is_none() && rested.marks.is_empty());
     assert!(near(rested.tip, button.center()), "it rests where it was");
@@ -124,6 +135,17 @@ fn a_tap_travels_lights_the_element_and_presses_it() {
         play.after(time::LEAVES).is_empty(),
         "and leaves after a while"
     );
+}
+
+#[test]
+fn an_element_that_is_no_longer_there_is_not_framed() {
+    let mut play = Play::new(false);
+    let act = play.act(None, Deed::Tap, Some(area(0.5, 0.3)), "Tap");
+    assert_eq!(play.after(time::FAR).remove(0).marks.len(), 2);
+    play.crew.unframe(act);
+    let shown = play.after(MS).remove(0);
+    assert!(matches!(shown.marks[..], [(Mark::Press { .. }, _)]));
+    assert!(shown.said.is_some(), "the words stay with the cursor");
 }
 
 #[test]
