@@ -27,6 +27,7 @@ mod marks;
 mod motion;
 pub mod new_session;
 pub mod notify;
+mod offscreen;
 mod outbox;
 mod page;
 mod panel;

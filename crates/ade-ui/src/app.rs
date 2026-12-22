@@ -16,6 +16,7 @@ use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::instance;
 use crate::launch::Launch;
+use crate::offscreen;
 use crate::shell::Shell;
 use crate::storage::Stored;
 use crate::terminals::ToolServer;
@@ -48,6 +49,7 @@ pub fn run(launch: Launch) -> Result<()> {
     if let Some(proxying) = &launch.proxy {
         return tools::serve(proxying);
     }
+    offscreen::check()?;
     init_tracing();
     let claimed = match launch.bridge_home() {
         Some(home) => match instance::claim(&home) {

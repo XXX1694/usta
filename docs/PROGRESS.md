@@ -31,7 +31,7 @@ Working notes for whoever resumes:
 - `cargo` is not on `PATH` inside agent shells; start every command with `. "$HOME/.cargo/env"`.
 - First full build of GPUI Kit took 1m 15s and `target/` is about 2 GiB.
 - Verified GPUI Kit facts are collected in `.ade/docs/api-notes.md`; read it before any UI code.
-- Look at the app without taking focus: build with `--features driver`, then `GPUI_KIT_DRIVER=stdin GPUI_KIT_DRIVER_SIZE=1440x900 target/debug/ade-ui < script.txt` with `wait <ms>`, `click <x> <y>` or `click id:<element id>`, `type <text>`, `screenshot <file.png>`, `quit`. Element ids are in `crates/ade-ui/src/ids/`.
+- Look at the app without taking focus: build with `--features driver`, then `GPUI_KIT_DRIVER=stdin GPUI_KIT_DRIVER_SIZE=1440x900 target/debug/ade-ui < script.txt` with `wait <ms>`, `click <x> <y>` or `click id:<element id>`, `type <text>`, `screenshot <file.png>`, `quit`. Element ids are in `crates/ade-ui/src/ids/`. Every `cargo test` or `cargo build` without the feature replaces that binary; a build without the driver refuses to start when `GPUI_KIT_DRIVER` is set (`offscreen.rs`), so a script never opens a real window.
 - `ade-ui` is a library plus a thin binary so that window tests can build the real `Shell`. Shared window-test helpers are in `crates/ade-ui/tests/support/mod.rs`.
 - Verified `alacritty_terminal` 0.26.0 and GPUI painting / key / IME / mouse facts are in the two Terminal sections of `.ade/docs/api-notes.md`.
 - The driver also takes `key <keystroke>`; `type` goes through the input handler, so it reaches a focused terminal exactly like typing.
