@@ -20,6 +20,21 @@ pub struct Holding {
 struct State {
     holding: Holding,
     touches: u64,
+    finger_down: bool,
+}
+
+impl State {
+    fn time_left(&self, now: Instant) -> Option<Duration> {
+        let quiet = self.holding.until.map(|until| {
+            let left = until.saturating_duration_since(now);
+            if self.finger_down {
+                left.max(AFTER_A_TOUCH)
+            } else {
+                left
+            }
+        });
+        quiet.filter(|left| !left.is_zero())
+    }
 }
 
 struct Shared {
@@ -51,9 +66,7 @@ impl Hold {
     }
 
     pub fn time_left(&self) -> Option<Duration> {
-        let until = self.state().holding.until?;
-        let left = until.saturating_duration_since(self.shared.clock.now());
-        (!left.is_zero()).then_some(left)
+        self.state().time_left(self.shared.clock.now())
     }
 
     pub fn is_held(&self) -> bool {
@@ -73,9 +86,20 @@ impl Hold {
         self.keep(AFTER_A_TOUCH);
     }
 
+    pub(super) fn finger(&self, down: bool) {
+        let lifted = {
+            let mut state = self.state();
+            std::mem::replace(&mut state.finger_down, down) && !down
+        };
+        if lifted {
+            self.keep(AFTER_A_TOUCH);
+        }
+    }
+
     pub fn give_back(&self) {
         let mut state = self.state();
         state.holding.until = None;
+        state.finger_down = false;
         self.tell(&state);
         drop(state);
         self.shared.freed.notify_all();
@@ -90,7 +114,7 @@ impl Hold {
         let mut state = self.state();
         let free = loop {
             let now = self.shared.clock.now();
-            let Some(until) = state.holding.until.filter(|until| *until > now) else {
+            let Some(left) = state.time_left(now) else {
                 break true;
             };
             if gives_up <= now {
@@ -99,7 +123,7 @@ impl Hold {
             let pause = if self.shared.clock.is_by_hand() {
                 LOOK_AGAIN
             } else {
-                until.min(gives_up) - now
+                left.min(gives_up - now)
             };
             state = self
                 .shared
@@ -172,6 +196,23 @@ mod tests {
         clock.advance(Duration::from_millis(1));
         assert!(!hold.is_held());
         assert_eq!(hold.touches(), 2);
+    }
+
+    #[test]
+    fn a_finger_that_rests_on_the_glass_keeps_the_screen() {
+        let clock = Clock::by_hand();
+        let hold = Hold::by(clock.clone());
+        hold.finger(false);
+        assert!(!hold.is_held(), "nothing was pressed");
+        hold.finger(true);
+        hold.touched();
+        clock.advance(AFTER_A_TOUCH * 3);
+        assert!(hold.is_held());
+        hold.finger(false);
+        clock.advance(AFTER_A_TOUCH - Duration::from_millis(1));
+        assert!(hold.is_held(), "the quiet time begins with the lift");
+        clock.advance(Duration::from_millis(1));
+        assert!(!hold.is_held());
     }
 
     #[test]

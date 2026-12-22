@@ -253,6 +253,10 @@ impl Hand {
     }
 
     pub fn send(&self, act: Act) {
+        if let Act::Touch(touch) = &act {
+            let down = matches!(touch.phase, Phase::Down | Phase::Move);
+            self.hold.finger(down);
+        }
         if act.takes_the_screen() {
             self.hold.touched();
         }

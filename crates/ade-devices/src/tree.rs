@@ -67,9 +67,13 @@ impl Node {
         self.children.iter().find_map(|child| child.find(reference))
     }
 
+    pub fn is_field(&self) -> bool {
+        FIELDS.contains(&self.role.as_str())
+    }
+
     pub fn focused_field(&self) -> Option<&Node> {
         let focused = self.states.iter().any(|state| state == FOCUSED);
-        if focused && FIELDS.contains(&self.role.as_str()) {
+        if focused && self.is_field() {
             return Some(self);
         }
         self.children.iter().find_map(Node::focused_field)
