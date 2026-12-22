@@ -168,10 +168,9 @@ impl SessionView {
             "\n"
         };
         let text = format!("{written}{glue}{}", drafts.join("\n"));
-        self.composer.update(cx, |composer, cx| {
-            composer.set_value(text, window, cx);
-            composer.focus(window, cx);
-        });
+        self.write(text, window, cx);
+        self.composer
+            .update(cx, |composer, cx| composer.focus(window, cx));
     }
 
     pub fn mention(
@@ -185,10 +184,9 @@ impl SessionView {
             return;
         }
         let text = mentioned(&self.composer.read(cx).value(), paths, root);
-        self.composer.update(cx, |composer, cx| {
-            composer.set_value(text, window, cx);
-            composer.focus(window, cx);
-        });
+        self.write(text, window, cx);
+        self.composer
+            .update(cx, |composer, cx| composer.focus(window, cx));
     }
 }
 
