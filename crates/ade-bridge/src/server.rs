@@ -20,18 +20,21 @@ use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
 use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
 use crate::patience::Patience;
-use crate::private::{OUR_TOOLS, types_into_a_field};
+use crate::private::{OUR_TOOLS, plays_what_a_file_says, types_into_a_field};
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 
+const LONGEST_PLAN: Duration = Duration::from_secs(3);
+const NO_PLAN: &str = "Usta could not read the steps of this scenario";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Looked {
     pub(crate) replaces: bool,
     pub(crate) is_password: bool,
+    pub(crate) plan: Option<String>,
 }
 
 #[derive(Debug)]
@@ -193,7 +196,24 @@ async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookE
     };
     let arguments = tool_input.clone();
     let look = move || tools.types_a_password(session, &arguments);
-    within(LONGEST_LOOK, look).await
+    within(LONGEST_LOOK, look).await == Some(true)
+}
+
+async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Option<String> {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return None;
+    };
+    let tool = plays_what_a_file_says(tool_name)?.to_owned();
+    let tools = shared.tools.clone()?;
+    let arguments = tool_input.clone();
+    let look = move || tools.plan_of(session, &tool, &arguments);
+    let plan = within(LONGEST_PLAN, look).await;
+    Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
 }
 
 struct Waiting {
@@ -253,6 +273,7 @@ async fn ask(
     let looked = Looked {
         replaces: replaces_a_file(&event).await,
         is_password: goes_into_a_password(&shared, session, &event).await,
+        plan: plan_of(&shared, session, &event).await,
     };
     let ask = shared.asks.fetch_add(1, Ordering::Relaxed);
     let (answer, decided) = oneshot::channel();

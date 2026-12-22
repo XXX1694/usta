@@ -82,7 +82,7 @@ async fn the_catalogue_is_offered_and_calls_are_passed_on_with_their_arguments()
         .map(|entry| entry.name.to_owned())
         .collect();
     assert_eq!(offered, catalogue);
-    assert_eq!(offered.len(), 20);
+    assert_eq!(offered.len(), 21);
     assert!(offered.contains(&"report_progress".to_owned()));
     for entry in catalog::entries() {
         assert_eq!(entry.input["type"], "object", "{}", entry.name);
@@ -157,7 +157,7 @@ async fn a_call_travels_from_the_agent_through_the_bridge_to_the_device() {
     let opened = ask(
         &client,
         "open_app",
-        json!({ "target": "http://localhost:5173" }),
+        json!({ "target": "http://localhost:5173", "look": false }),
     )
     .await;
     assert_eq!(opened.is_error, Some(false), "{}", text_of(&opened));

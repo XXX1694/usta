@@ -1,3 +1,5 @@
+mod settings;
+
 use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -5,55 +7,19 @@ use std::time::{Duration, Instant};
 use ade_devices::live::Clock;
 use ade_devices::{Before, Frame, Node};
 
-use crate::aim::{Aim, Found, names_on, short};
+use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
-use crate::hidden::{hide, hide_in};
+use crate::hidden::{as_the_page_is_read, hide, hide_in};
+use crate::outcome::{Done, Outcome, Played};
+use crate::patience::{Patience, Stillness};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
 use crate::seat::{Doing, Seat, Stop};
+use crate::stroke::{self, Spot};
 use crate::variant::Variant;
 
-type Spot = (i32, i32);
-
-const MIDDLE: f32 = 0.5;
-const EDGE: f32 = 0.08;
 const MOST_NAMES: usize = 200;
 const STOPPED: &str = "stopped";
 const CRASHED: &str = "the app or the page crashed";
-
-#[derive(Clone, Copy, Debug)]
-pub struct Patience {
-    pub find: Duration,
-    pub check: Duration,
-    pub quiet: Duration,
-    pub pause: Duration,
-}
-
-impl Default for Patience {
-    fn default() -> Self {
-        Self {
-            find: Duration::from_secs(12),
-            check: Duration::from_secs(6),
-            quiet: Duration::from_secs(8),
-            pause: Duration::from_millis(250),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Outcome {
-    Passed,
-    NotChecked,
-    Failed(String),
-    Stopped,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Done {
-    pub outcome: Outcome,
-    pub took: Duration,
-    pub seen: Option<Seen>,
-    pub on_screen: Vec<String>,
-}
 
 pub struct Script<'a> {
     pub scenario: &'a Scenario,
@@ -69,7 +35,10 @@ pub struct Player<'a> {
     seat: &'a mut dyn Seat,
     stop: &'a Stop,
     page: Option<Node>,
+    next: Option<(Aim, Purpose)>,
     changed: Vec<Before>,
+    has_filled: bool,
+    has_shown: bool,
 }
 
 impl<'a> Player<'a> {
@@ -79,71 +48,88 @@ impl<'a> Player<'a> {
             seat,
             stop,
             page: None,
+            next: None,
             changed: Vec::new(),
+            has_filled: false,
+            has_shown: false,
         }
     }
 
-    fn app(&self) -> Result<&'a str, String> {
+    pub fn plays(&mut self, steps: &[Step], mut tell: impl FnMut(&Step, &Done)) -> Played {
+        for (at, step) in steps.iter().enumerate() {
+            self.comes_next(steps.get(at + 1));
+            let done = self.play(step);
+            tell(step, &done);
+            if matches!(done.outcome, Outcome::Failed(_) | Outcome::Stopped) {
+                return Played {
+                    all: false,
+                    at,
+                    last: done,
+                };
+            }
+            if at + 1 == steps.len() {
+                return Played {
+                    all: true,
+                    at,
+                    last: done,
+                };
+            }
+        }
+        Played {
+            all: true,
+            at: 0,
+            last: Done {
+                outcome: Outcome::Passed,
+                took: Duration::ZERO,
+                seen: None,
+                on_screen: Vec::new(),
+            },
+        }
+    }
+
+    pub fn comes_next(&mut self, step: Option<&Step>) {
         let platform = self.script.platform;
-        let app = self.script.scenario.apps.get(&platform);
-        app.map(String::as_str).ok_or_else(|| {
-            format!(
-                "the scenario names no app for {0}: add {0} under [apps]",
-                platform.word()
-            )
-        })
+        let target = |step: &Step, aim: &Aim| step.aim_on(platform, aim).clone();
+        let step = step.map(|step| as_the_page_is_read(step, self.script.values));
+        self.next = step.as_deref().and_then(|step| match &step.act {
+            Act::Tap(aim) => Some((target(step, aim), Purpose::Press)),
+            Act::Type {
+                into: Some(aim), ..
+            } => Some((target(step, aim), Purpose::Type)),
+            _ => None,
+        });
     }
 
-    pub fn prepare(&mut self) -> Result<(), String> {
-        let app = self.app()?;
-        self.seat.quit_app(app)?;
-        for setting in self.script.variant.before_the_app() {
-            self.stopped()?;
-            let before = self
-                .seat
-                .set(&setting, app)
-                .map_err(|why| format!("the {} could not be set: {why}", setting.name()))?;
-            self.changed.push(before);
+    fn says_where_it_goes(&mut self, before: &Node) {
+        let next = self.next.as_ref();
+        let found = next.and_then(|(aim, purpose)| aim.find_to(*purpose, before));
+        if let Some(Found::Element(node)) = found {
+            self.seat.heads_for(&node);
         }
-        self.stopped()?;
-        self.seat.act(&Doing::Open(app))?;
-        self.settle()?;
-        if let Some(setting) = self.script.variant.after_the_app() {
-            let before = self
-                .seat
-                .set(&setting, app)
-                .map_err(|why| format!("the {} could not be set: {why}", setting.name()))?;
-            self.changed.push(before);
-            self.settle()?;
+    }
+
+    pub fn page(&self) -> Option<&Node> {
+        self.page.as_ref()
+    }
+
+    pub fn shows_a_value(&mut self) -> bool {
+        if self.has_filled && !self.has_shown {
+            self.page = None;
+            if let Err(why) = self.look() {
+                tracing::debug!(why, "the screen of a failed step could not be read");
+            }
         }
-        Ok(())
+        self.has_shown
     }
 
     pub fn still(&mut self) -> Result<Frame, String> {
         self.seat.still()
     }
 
-    pub fn put_back(&mut self) -> Vec<String> {
-        let mut left = Vec::new();
-        while let Some(before) = self.changed.pop() {
-            if let Err(why) = self.seat.put_back(&before) {
-                let was = if before.was().is_empty() {
-                    "it was not set before".to_owned()
-                } else {
-                    format!("it was {}", before.was())
-                };
-                left.push(format!(
-                    "The {} could not be put back ({why}), {was}.",
-                    before.setting
-                ));
-            }
-        }
-        left
-    }
-
     pub fn play(&mut self, step: &Step) -> Done {
         let begun = self.script.clock.now();
         let mut seen = None;
+        let step = &*as_the_page_is_read(step, self.script.values);
         let outcome = match self.doing(step, &mut seen) {
             Ok(outcome) => outcome,
             Err(_) if self.stop.is_wanted() => Outcome::Stopped,
@@ -171,7 +157,7 @@ impl<'a> Player<'a> {
         match &step.act {
             Act::Open(target) => self.act(&Doing::Open(target))?,
             Act::Tap(aim) => {
-                let found = self.found(step.aim_on(platform, aim))?;
+                let found = self.found(step.aim_on(platform, aim), Purpose::Press)?;
                 *seen = found.node().map(seen_in);
                 self.act(&Doing::Tap {
                     target: found.target(),
@@ -180,7 +166,7 @@ impl<'a> Player<'a> {
             }
             Act::Type { text, into } => {
                 let field = match into {
-                    Some(aim) => Some(self.found(step.aim_on(platform, aim))?),
+                    Some(aim) => Some(self.found(step.aim_on(platform, aim), Purpose::Type)?),
                     None => None,
                 };
                 let node = field.as_ref().and_then(Found::node);
@@ -188,6 +174,8 @@ impl<'a> Player<'a> {
                 let typed = filled(text, self.script.values)
                     .map_err(|name| format!("there is no value for {{{name}}}"))?;
                 let secret = typed != *text && filled(text, &BTreeMap::new()).is_err();
+                self.has_filled |= secret;
+                self.has_shown |= secret && node.is_none_or(|node| !node.secret);
                 self.act(&Doing::Type {
                     text: &typed,
                     shown: text,
@@ -198,7 +186,7 @@ impl<'a> Player<'a> {
             Act::Press(key) => self.act(&Doing::Press(*key))?,
             Act::Swipe { way, by, on } => {
                 let within = match on {
-                    Some(aim) => Some(self.found(step.aim_on(platform, aim))?),
+                    Some(aim) => Some(self.found(step.aim_on(platform, aim), Purpose::Look)?),
                     None => None,
                 };
                 let (from, to) = self.ends(*way, *by, within.as_ref())?;
@@ -209,7 +197,7 @@ impl<'a> Player<'a> {
                 self.page = None;
             }
             Act::WaitFor(aim) => {
-                let found = self.found(step.aim_on(platform, aim))?;
+                let found = self.found(step.aim_on(platform, aim), Purpose::Look)?;
                 *seen = found.node().map(seen_in);
             }
             Act::Check { of, expect, .. } => {
@@ -222,8 +210,11 @@ impl<'a> Player<'a> {
 
     fn act(&mut self, doing: &Doing<'_>) -> Result<(), String> {
         self.stopped()?;
-        self.page = None;
+        let before = self.page.take();
         self.seat.act(doing)?;
+        if let Some(before) = before.filter(|_| !matches!(doing, Doing::Open(_))) {
+            self.says_where_it_goes(&before);
+        }
         self.settle()
     }
 
@@ -249,11 +240,17 @@ impl<'a> Player<'a> {
     fn look(&mut self) -> Result<&Node, String> {
         self.stopped()?;
         let mut page = self.seat.look()?;
-        hide_in(&mut page, self.script.values);
+        self.has_shown |= hide_in(&mut page, self.script.values);
         Ok(self.page.insert(page))
     }
 
     fn settle(&mut self) -> Result<(), String> {
+        self.stopped()?;
+        if let Some(Ok(mut page)) = self.seat.settled() {
+            self.has_shown |= hide_in(&mut page, self.script.values);
+            self.page = Some(page);
+            return Ok(());
+        }
         let gives_up = Instant::now() + self.script.patience.quiet;
         let mut last = None;
         loop {
@@ -284,6 +281,7 @@ impl<'a> Player<'a> {
         mut ready: impl FnMut(&Node) -> Result<T, String>,
     ) -> Result<T, String> {
         let gives_up = Instant::now() + patience;
+        let mut stillness = Stillness::default();
         loop {
             let tried = match &self.page {
                 Some(page) => ready(page),
@@ -292,7 +290,15 @@ impl<'a> Player<'a> {
             match tried {
                 Ok(value) => return Ok(value),
                 Err(why) if Instant::now() >= gives_up => return Err(why),
-                Err(_) => {
+                Err(why) => {
+                    let still = self.page.as_ref().map(|page| stillness.lasts(page));
+                    let enough = self.script.patience.still;
+                    if still
+                        .zip(enough)
+                        .is_some_and(|(still, enough)| still >= enough)
+                    {
+                        return Err(why);
+                    }
                     self.sleep(self.script.patience.pause)?;
                     self.page = None;
                 }
@@ -300,10 +306,21 @@ impl<'a> Player<'a> {
         }
     }
 
-    fn found(&mut self, aim: &Aim) -> Result<Found, String> {
-        self.until(self.script.patience.find, |page| {
-            aim.find(page).ok_or_else(|| aim.missed(page))
-        })
+    fn found(&mut self, aim: &Aim, purpose: Purpose) -> Result<Found, String> {
+        let find = |page: &Node| aim.find_to(purpose, page).ok_or_else(|| aim.missed(page));
+        let at_once = match &self.page {
+            Some(page) => find(page).ok(),
+            None => None,
+        };
+        if let Some(found) = at_once {
+            return Ok(found);
+        }
+        let came = self.until(self.script.patience.find, find)?;
+        if purpose == Purpose::Look {
+            return Ok(came);
+        }
+        self.settle()?;
+        self.until(self.script.patience.find, find)
     }
 
     fn check(
@@ -327,33 +344,8 @@ impl<'a> Player<'a> {
             None => self.look()?,
         };
         let whole = page.extent().or(self.usual_size());
-        let (width, height) = whole.ok_or("the size of the screen is not known")?;
-        let place = within.and_then(|found| match found {
-            Found::Element(node) => node.bounds.map(|bounds| bounds.center()),
-            Found::Place(place) => Some(*place),
-        });
-        let middle = place.unwrap_or((
-            (width as f32 * MIDDLE) as i32,
-            (height as f32 * MIDDLE) as i32,
-        ));
-        let along = |middle: i32, side: i32, forward: bool| {
-            let half = side as f32 * by / 2.0;
-            let sign = if forward { 1.0 } else { -1.0 };
-            let kept = |at: f32| at.clamp(side as f32 * EDGE, side as f32 * (1.0 - EDGE)) as i32;
-            let middle = middle as f32;
-            (kept(middle - sign * half), kept(middle + sign * half))
-        };
-        let (x, y) = middle;
-        Ok(match way {
-            Way::Left | Way::Right => {
-                let (from, to) = along(x, width, way == Way::Right);
-                ((from, y), (to, y))
-            }
-            Way::Up | Way::Down => {
-                let (from, to) = along(y, height, way == Way::Down);
-                ((x, from), (x, to))
-            }
-        })
+        let whole = whole.ok_or("the size of the screen is not known")?;
+        Ok(stroke::ends(whole, way, by, within))
     }
 
     fn usual_size(&self) -> Option<(i32, i32)> {

@@ -3,6 +3,7 @@
 pub mod emulator;
 pub mod peer;
 pub mod proto;
+pub mod stream;
 pub mod watching;
 
 use std::fs;

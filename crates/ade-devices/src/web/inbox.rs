@@ -36,6 +36,8 @@ pub(crate) struct Inbox {
     pub crashed: bool,
     pub closed: bool,
     pub loads: u64,
+    pub leaving: bool,
+    whole: String,
     pub dialog: Option<Dialog>,
     requests: HashMap<String, String>,
     unimportant: HashSet<String>,
@@ -50,9 +52,13 @@ impl Inbox {
             "Network.requestWillBeSent" => self.request(params),
             "Network.responseReceived" => self.response(params),
             "Network.loadingFailed" => self.failure(params),
-            "Page.loadEventFired" => self.loads += 1,
-            "Page.frameNavigated" if text(&params["type"]) == "BackForwardCacheRestore" => {
-                self.loads += 1;
+            "Page.loadEventFired" => self.loaded(),
+            "Page.frameNavigated" => self.navigated(params),
+            "Page.frameRequestedNavigation" | "Page.frameStartedLoading" => {
+                self.leaving |= text(&params["frameId"]) == self.whole && !self.whole.is_empty();
+            }
+            "Page.frameStoppedLoading" if text(&params["frameId"]) == self.whole => {
+                self.leaving = false;
             }
             "Page.javascriptDialogOpening" => {
                 let leaving = text(&params["type"]) == "beforeunload";
@@ -64,6 +70,21 @@ impl Inbox {
                 self.note("the page crashed".to_owned());
             }
             _ => {}
+        }
+    }
+
+    fn loaded(&mut self) {
+        self.loads += 1;
+        self.leaving = false;
+    }
+
+    fn navigated(&mut self, params: &Value) {
+        let frame = &params["frame"];
+        if frame["parentId"].is_null() {
+            self.whole = text(&frame["id"]).to_owned();
+        }
+        if text(&params["type"]) == "BackForwardCacheRestore" {
+            self.loaded();
         }
     }
 

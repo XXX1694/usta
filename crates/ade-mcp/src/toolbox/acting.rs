@@ -2,12 +2,14 @@ use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
 use ade_bridge::Asked;
-use ade_devices::{Device, DeviceError, Target};
+use ade_devices::live::Calm;
+use ade_devices::{Device, DeviceError, Node, Target};
 use serde_json::Value;
 
 use super::acts::{Deed, Draft};
 use super::bench::Bench;
 use super::handle::{advice, word};
+use super::machine::WEB;
 use super::screen::{Focus, Screen};
 use crate::gatekeeper::Signal;
 use crate::reply::Reply;
@@ -17,8 +19,6 @@ pub(super) const HELD: &str = "The person is using this device now. Wait a littl
                     again with get_accessibility_tree before you go on.";
 const CHANGED: &str = "The person used this device after you last read the screen. Read it again \
                        with get_accessibility_tree before you go on.";
-const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
-                    with scenario_stop.";
 const NOT_TYPED: &str = "It could not be typed. Read the screen again with \
                          get_accessibility_tree, then try once more.";
 const CRASHED: &str = " The page crashed: start the device again with device_start.";
@@ -31,13 +31,8 @@ pub(super) struct Used<T> {
 }
 
 impl<T> Used<T> {
-    pub(super) fn into<U>(self, change: impl FnOnce(T) -> U) -> Used<U> {
-        Used {
-            value: change(self.value),
-            platform: self.platform,
-            screen: self.screen,
-            crashed: self.crashed,
-        }
+    pub(super) fn has_crashed(&self) -> bool {
+        self.crashed
     }
 
     pub(super) fn reply(&self, text: impl Into<String>) -> Reply {
@@ -91,8 +86,8 @@ pub(super) fn let_through(screen: &Screen, manners: Manners) -> Result<(), Strin
     if manners == Manners::OnlyLooks {
         return Ok(());
     }
-    if screen.is_lent_to_a_run() {
-        return Err(LENT.to_owned());
+    if let Some(why) = screen.lent_to_a_run() {
+        return Err(why.to_owned());
     }
     if !screen.live.hold().wait_until_free(PATIENCE) {
         return Err(HELD.to_owned());
@@ -121,6 +116,26 @@ fn told(why: String, hides: Option<&str>) -> String {
     }
 }
 
+pub(super) fn looks_afterwards(asked: &Asked) -> bool {
+    asked.arguments["look"].as_bool() != Some(false)
+}
+
+fn look_where_it_is_now(screen: &Screen) -> Result<(), String> {
+    if screen.platform != WEB && screen.owed_calm().is_some() {
+        let_through(screen, Manners::GoesOnFromTheTree)?;
+        seen_after_all(screen)?;
+    }
+    Ok(())
+}
+
+pub(super) fn seen_after_all(screen: &Screen) -> Result<Option<Arc<Node>>, String> {
+    let Some(calm) = screen.owed_calm().filter(|_| screen.platform != WEB) else {
+        return Ok(None);
+    };
+    let settled = screen.settled(calm).map_err(|error| error.to_string())?;
+    Ok(Some(settled.tree))
+}
+
 pub(super) fn act<T>(
     bench: &Bench,
     asked: &Asked,
@@ -129,6 +144,9 @@ pub(super) fn act<T>(
     run: impl FnOnce(&mut dyn Device) -> Result<T, DeviceError>,
 ) -> Result<Used<T>, String> {
     let screen = pick(bench, &asked.arguments)?;
+    if manners == Manners::GoesOnFromTheTree && word(&asked.arguments, "ref").is_some() {
+        look_where_it_is_now(&screen)?;
+    }
     let (done, crashed) = {
         let mut device = admitted(&screen, manners)?;
         let Plan {
@@ -149,7 +167,7 @@ pub(super) fn act<T>(
                 (Deed::Swipe { ends }, None)
             }
         };
-        let area = target.as_ref().and_then(|at| device.place_of(at));
+        let area = target.as_ref().and_then(|at| device.locate(at));
         let begun = bench.acts.begin(
             asked.tool_use.as_deref(),
             Draft {
@@ -162,6 +180,10 @@ pub(super) fn act<T>(
         let moves = manners != Manners::OnlyLooks;
         if moves {
             screen.move_focus(Focus::Unknown);
+            screen.eyes.open(&screen.live);
+            if !looks_afterwards(asked) {
+                screen.acted_unseen(Calm::default());
+            }
         }
         let done = run(device.as_mut()).map_err(|error| told(error.to_string(), hides.as_deref()));
         match &done {

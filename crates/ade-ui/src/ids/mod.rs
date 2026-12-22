@@ -266,6 +266,7 @@ pub const KIT_EMPTY: &str = "kit-empty";
 pub const KIT_NAME: &str = "kit-name";
 pub const KIT_DESCRIPTION: &str = "kit-description";
 pub const KIT_BODY: &str = "kit-body";
+pub const KIT_MODEL: &str = "kit-model";
 pub const KIT_KEEP: &str = "kit-keep";
 pub const KIT_SAVE: &str = "kit-save";
 pub const KIT_CANCEL: &str = "kit-cancel";

@@ -7,6 +7,7 @@ use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_devices::Loans;
 use ade_devices::ios::{Boots, Simctl};
 use support::{Fake, Stage, Turn, fails, says, stalls};
 
@@ -15,6 +16,7 @@ const LIST: &str = "simctl list devices --json";
 const OURS: &str = "2026-12-22T12:21:40Z";
 const LATER: &str = "2026-12-22T15:02:11Z";
 const ALREADY_BOOTED: &str = "Unable to boot device in current state: Booted\n";
+const BOOTING: &str = "Unable to boot device in current state: Booting\n";
 const GENEROUS: Duration = Duration::from_secs(20);
 
 fn listing(state: &str, booted_at: &str) -> Turn {
@@ -27,11 +29,16 @@ fn listing(state: &str, booted_at: &str) -> Turn {
 
 struct Mac {
     xcrun: Fake,
+    ps: Fake,
     notes: PathBuf,
     _stage: Stage,
 }
 
 fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
+    mac_running("/sbin/launchd\n", boot, bootstatus, listed)
+}
+
+fn mac_running(commands: &str, boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
     let stage = Stage::open();
     let xcrun = stage
         .fake("xcrun")
@@ -40,8 +47,13 @@ fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
         .on(&format!("simctl bootstatus {UDID}"), bootstatus)
         .on(&format!("simctl shutdown {UDID}"), says(""))
         .build();
+    let ps = stage
+        .fake("ps")
+        .on("-axww -o command=", says(commands))
+        .build();
     Mac {
         xcrun,
+        ps,
         notes: stage.path().join("simulators.json"),
         _stage: stage,
     }
@@ -50,7 +62,9 @@ fn mac(boot: Turn, bootstatus: Turn, listed: &[Turn]) -> Mac {
 impl Mac {
     fn usta(&self) -> Simctl {
         let xcrun = self.xcrun.program().with(&["simctl"]);
-        Simctl::with(xcrun, None).noting(Boots::noted_in(&self.notes))
+        Simctl::with(xcrun, None)
+            .noting(Boots::noted_in(&self.notes))
+            .seeing_processes_by(self.ps.program())
     }
 
     fn shutdowns(&self) -> usize {
@@ -79,6 +93,20 @@ fn what_a_killed_usta_left_on_is_shut_down_at_the_next_start() {
     let calls = mac.xcrun.calls().len();
     mac.usta().end_what_was_left_on();
     assert_eq!(mac.xcrun.calls().len(), calls, "the note was not removed");
+}
+
+#[test]
+fn what_the_person_still_looks_at_is_left_on_for_good() {
+    let window = "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app/Contents/\
+                  MacOS/Simulator\n";
+    let listed = [listing("Booted", OURS)];
+    let mac = mac_running(window, says(""), says(""), &listed);
+    mac.usta().boot(UDID, GENEROUS).unwrap();
+
+    mac.usta().end_what_was_left_on();
+
+    assert_eq!(mac.shutdowns(), 0);
+    assert!(!mentions(&mac.notes), "it would be looked at again");
 }
 
 #[test]
@@ -152,4 +180,49 @@ fn quitting_during_a_boot_ends_the_boot_for_good() {
             .count(),
         1
     );
+}
+
+#[test]
+fn a_simulator_that_somebody_is_just_booting_is_waited_for_and_stays_theirs() {
+    let mac = mac(fails(BOOTING), says(""), &[listing("Booted", LATER)]);
+    let loan = mac.usta().boot(UDID, GENEROUS).unwrap();
+    assert!(loan.is_none(), "it was taken for a boot of Usta");
+    let waits = format!("simctl bootstatus {UDID}");
+    assert!(mac.xcrun.calls().contains(&waits));
+    assert_eq!(mac.shutdowns(), 0);
+    assert!(!mentions(&mac.notes));
+}
+
+#[test]
+fn quitting_while_somebody_elses_boot_is_waited_for_leaves_it_on() {
+    let mac = mac(fails(BOOTING), stalls(30), &[listing("Booting", LATER)]);
+    let loans = Loans::default();
+    let usta = mac.usta().lending(loans.clone());
+    let waiting = thread::spawn(move || usta.boot(UDID, GENEROUS).map(drop));
+    let waits = format!("simctl bootstatus {UDID}");
+    let started = Instant::now();
+    while !mac.xcrun.calls().contains(&waits) {
+        assert!(started.elapsed() < GENEROUS, "{:?}", mac.xcrun.calls());
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let asked = Instant::now();
+    loans.call_in();
+
+    assert!(waiting.join().unwrap().is_err());
+    assert!(asked.elapsed() < Duration::from_secs(5), "it still waited");
+    assert_eq!(mac.shutdowns(), 0);
+}
+
+#[test]
+fn a_refused_boot_shuts_nothing_down_and_a_broken_one_does() {
+    let full = fails("Unable to boot device: the disk is full\n");
+    let refused = mac(full, says(""), &[listing("Shutdown", LATER)]);
+    assert!(refused.usta().boot(UDID, GENEROUS).is_err());
+    assert_eq!(refused.shutdowns(), 0);
+
+    let broken = mac(says(""), fails("it died\n"), &[listing("Booted", OURS)]);
+    assert!(broken.usta().boot(UDID, GENEROUS).is_err());
+    assert_eq!(broken.shutdowns(), 1);
+    assert!(!mentions(&broken.notes));
 }

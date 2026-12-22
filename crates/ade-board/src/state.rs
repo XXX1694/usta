@@ -90,6 +90,7 @@ pub struct LaneState {
     pub left_changed: Vec<String>,
     pub still: Option<PathBuf>,
     pub film: Option<PathBuf>,
+    pub unseen: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
