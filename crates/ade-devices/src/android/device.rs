@@ -29,7 +29,7 @@ pub struct AndroidDevice {
     laid: Turn,
     size: Option<(i32, i32)>,
     live: OnceLock<Live>,
-    avd: OnceLock<Option<String>>,
+    avd: OnceLock<String>,
     pages: PageWatch,
     steady: Steady,
     reader: Reader,
@@ -133,7 +133,10 @@ impl Device for AndroidDevice {
     }
 
     fn lasting_name(&self) -> Option<String> {
-        self.avd.get_or_init(|| self.link.avd_name()).clone()
+        if self.avd.get().is_none() {
+            let _ = self.avd.set(self.link.avd_name()?);
+        }
+        self.avd.get().cloned()
     }
 
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {

@@ -28,23 +28,25 @@ fn showing_the_login_screen(stage: &Stage) -> Script {
 }
 
 #[test]
-fn an_emulator_is_known_by_its_avd_and_asked_for_it_once() {
+fn an_emulator_is_known_by_its_avd_and_asked_until_it_has_said_it() {
     let stage = Stage::open();
     let adb = stage
         .fake("adb")
-        .on(
+        .in_turns(
             "-s emulator-5554 emu avd name",
-            says("Work_API35\r\nOK\r\n"),
+            &[fails("no answer"), says("Work_API35\r\nOK\r\n")],
         )
         .build();
     let device = Sdk::with(adb.program(), None)
         .attach("emulator-5554")
         .unwrap();
-    for _ in 0..2 {
-        assert_eq!(device.lasting_name().as_deref(), Some("Work_API35"));
-    }
+    let named = [(); 3].map(|()| device.lasting_name());
+    assert_eq!(
+        named.each_ref().map(Option::as_deref),
+        [None, Some("Work_API35"), Some("Work_API35")]
+    );
     assert_eq!(device.label(), "emulator-5554");
-    assert_eq!(adb.calls().len(), 1);
+    assert_eq!(adb.calls().len(), 2);
 }
 
 #[test]
