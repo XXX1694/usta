@@ -4,8 +4,9 @@ use std::time::Duration;
 use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreError, TaskSession, TraceEvent};
 use gpui_kit::{AppContext as _, Context};
 
-use super::Cockpit;
+use super::{Cockpit, Trouble};
 
+const UNREAD: &str = "The session history could not be read";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 
 impl Cockpit {
@@ -33,7 +34,15 @@ impl Cockpit {
                 this.update(cx, |this, cx| this.show_history(id, events, cx))
                     .ok();
             }
-            Err(error) => tracing::warn!(%error, "the session history could not be read"),
+            Err(error) => {
+                tracing::warn!(%error, "the session history could not be read");
+                this.update(cx, |this, cx| {
+                    this.loaded.remove(&id);
+                    let why = format!("Open the session again to retry. {error}");
+                    this.report(Trouble::new("history", UNREAD, why), cx);
+                })
+                .ok();
+            }
         })
         .detach();
     }
@@ -77,7 +86,11 @@ impl Cockpit {
                 this.resyncing = false;
                 match read {
                     Ok((sessions, traces)) => this.repair(sessions, traces, cx),
-                    Err(error) => tracing::warn!(%error, "the store could not be read after a lag"),
+                    Err(error) => {
+                        tracing::warn!(%error, "the store could not be read after a lag");
+                        let why = format!("Restart Usta if the list looks wrong. {error}");
+                        this.report(Trouble::new("history", UNREAD, why), cx);
+                    }
                 }
             })
             .ok();
