@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind};
+use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -15,8 +15,8 @@ use crate::surface::row_frame;
 use crate::syntax::Lang;
 use crate::tokens::{Type, inner_ring, radius, size, space, width};
 use crate::widgets::{
-    Idle as _, agent_mark, diff_stat, empty_state, gate_chip, mono, row_icon, section_label,
-    status_chip,
+    Idle as _, agent_mark, brand_mark, diff_stat, empty_state, gate_chip, mono, row_icon,
+    section_label, status_chip, still_mark, toiling_mark,
 };
 use crate::words::Words as _;
 
@@ -179,24 +179,49 @@ pub fn statuses(cx: &App) -> AnyElement {
 }
 
 pub fn agents(cx: &App) -> AnyElement {
-    let mark = |name: &str, agent, status, lit| {
+    let at_rest = |name: &str, agent, lit| {
         labelled(
             name.to_owned(),
-            agent_mark(agent, status, lit, gallery_id("agent", name), cx),
+            agent_mark(agent, AgentStatus::Idle, lit, gallery_id("agent", name), cx),
+            cx,
+        )
+    };
+    let at_work = |name: &str, toil| {
+        let id = gallery_id("agent", name);
+        labelled(
+            name.to_owned(),
+            toiling_mark(AgentKind::Claude, toil, size::MARK, id, cx),
+            cx,
+        )
+    };
+    let settled = |name: &str, status| {
+        labelled(
+            name.to_owned(),
+            still_mark(AgentKind::Claude, status, 1.0, cx),
             cx,
         )
     };
     row([
-        mark("idle", AgentKind::Claude, AgentStatus::Idle, false),
-        mark("idle · lit", AgentKind::Claude, AgentStatus::Done, true),
-        mark("working", AgentKind::Claude, AgentStatus::Working, true),
-        mark("needs you", AgentKind::Codex, AgentStatus::NeedsYou, true),
-        mark("shell", AgentKind::Shell, AgentStatus::Idle, false),
-        mark(
+        labelled("the mark", brand_mark(size::TILE, cx), cx),
+        at_rest("idle", AgentKind::Claude, false),
+        at_rest("idle · lit", AgentKind::Claude, true),
+        at_work("thinks", Toil::Thinks),
+        at_work("reads", Toil::Reads),
+        at_work("writes", Toil::Writes),
+        settled("still", AgentStatus::Working),
+        settled("needs you", AgentStatus::NeedsYou),
+        settled("ready", AgentStatus::ReadyForReview),
+        at_rest("shell", AgentKind::Shell, false),
+        labelled(
             "shell · working",
-            AgentKind::Shell,
-            AgentStatus::Working,
-            true,
+            agent_mark(
+                AgentKind::Shell,
+                AgentStatus::Working,
+                true,
+                gallery_id("agent", "shell-working"),
+                cx,
+            ),
+            cx,
         ),
     ])
     .into_any_element()

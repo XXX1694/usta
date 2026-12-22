@@ -16,6 +16,7 @@ pub mod store;
 pub mod telemetry;
 pub mod time;
 pub mod timeline;
+pub mod toil;
 pub mod trace;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
@@ -40,6 +41,7 @@ pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
     ToolRow,
 };
+pub use toil::Toil;
 pub use trace::{
     BOARD, PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
     TracePayload, board_platform, refused_by_claude,

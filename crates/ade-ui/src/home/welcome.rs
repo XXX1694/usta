@@ -1,12 +1,12 @@
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, v_flex};
+use gpui_kit::component::{StyledExt, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
-use crate::embers::embers;
 use crate::shortcuts::AddProject;
 use crate::tokens::{Type, size, space};
+use crate::widgets::brand_mark;
 use crate::words::Words as _;
 use crate::{ids, projects};
 
@@ -14,7 +14,6 @@ const TITLE: &str = "No projects yet";
 const ADD: &str = "Add project";
 
 pub(super) fn welcome(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
-    let theme = cx.theme();
     let adder = cockpit.clone();
     v_flex()
         .id(ids::HOME_WELCOME)
@@ -23,7 +22,7 @@ pub(super) fn welcome(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
         .justify_center()
         .p(space::S6)
         .pb(size::HEAD + space::S6)
-        .child(embers(size::TILE, theme.primary, None, 0))
+        .child(brand_mark(size::TILE, cx))
         .child(
             div()
                 .pt(space::S5)

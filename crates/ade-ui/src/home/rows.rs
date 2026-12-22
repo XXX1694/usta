@@ -279,14 +279,7 @@ fn whole_row(
         .h(size::HEADLINE)
         .gap(space::S3)
         .child(headed(&session.title))
-        .children(working.then(|| {
-            still_mark(
-                session.agent,
-                session.agent_status,
-                ids::pulse(PLACE, id),
-                cx,
-            )
-        }))
+        .children(working.then(|| still_mark(session.agent, session.agent_status, 0.0, cx)))
         .child(
             div()
                 .flex_none()

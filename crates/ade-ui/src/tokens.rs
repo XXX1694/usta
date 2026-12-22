@@ -25,6 +25,7 @@ pub mod size {
 
     pub const ICON: Pixels = px(16.);
     pub const ICON_SM: Pixels = px(14.);
+    pub const MARK: Pixels = px(20.);
     pub const DOT: Pixels = px(8.);
     pub const ROW_SM: Pixels = px(28.);
     pub const NOW_LINE: Pixels = px(18.);
@@ -184,7 +185,8 @@ pub mod motion {
     pub const WORDS: Duration = Duration::from_millis(420);
     pub const WORD_STEP: Duration = Duration::from_millis(28);
     pub const STEP: Duration = Duration::from_millis(40);
-    pub const EMBERS: Duration = Duration::from_millis(2_400);
+    pub const MARK: Duration = Duration::from_millis(2_400);
+    pub const PRIDE: Duration = Duration::from_millis(1_400);
     pub const SHIMMER: Duration = Duration::from_millis(2_400);
     pub const VERB: Duration = Duration::from_millis(3_200);
     pub const FRESH: Duration = Duration::from_millis(600);
