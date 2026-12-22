@@ -11,6 +11,8 @@ use gpui_kit::{Context, Role, TestAppContext, VisualTestContext, px, size};
 use support::agent::settle;
 use support::{cockpit, command, feed, open, open_session, project, session, world};
 
+type Go = fn(&mut Cockpit, ProjectId, &mut Context<Cockpit>);
+
 fn nameless(cx: &mut VisualTestContext) -> Vec<String> {
     settle(cx);
     cx.update(|window, _| {
@@ -46,7 +48,7 @@ fn every_button_says_what_it_does(cx: &mut TestAppContext) {
     }
 
     let id: ProjectId = harbor.id;
-    let places: [(&str, fn(&mut Cockpit, ProjectId, &mut Context<Cockpit>)); 2] = [
+    let places: [(&str, Go); 2] = [
         ("the project", |view, id, cx| view.open_project(id, cx)),
         ("Settings", |view, _, cx| view.show_settings(cx)),
     ];
