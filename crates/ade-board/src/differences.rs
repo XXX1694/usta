@@ -66,6 +66,14 @@ fn results(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
         .collect()
 }
 
+fn the_rest(lanes: usize) -> &'static str {
+    if lanes == 2 {
+        "the other"
+    } else {
+        "the others"
+    }
+}
+
 fn shown_by(seen: &Seen) -> String {
     let (name, value) = (seen.name.as_str(), seen.value.as_str());
     if is_an_input(&seen.role) {
@@ -100,9 +108,10 @@ fn texts(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
                 }
             };
             let words = format!(
-                "{} shows {}, the others {}.",
+                "{} shows {}, {} {}.",
                 lane.name,
                 shows(text),
+                the_rest(shown.len()),
                 shows(&usual)
             );
             said(step, lane, DifferenceIs::Text, words)
@@ -157,7 +166,15 @@ fn missing(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
             String::new()
         };
         let shown = lacking[..lacking.len().min(MOST_MISSING)].join(", ");
-        let words = format!("{} does not show {shown}{rest}, the others do.", lane.name);
+        let words = format!(
+            "{} does not show {shown}{rest}, {}.",
+            lane.name,
+            if lanes.len() == 2 {
+                "the other does"
+            } else {
+                "the others do"
+            }
+        );
         found.push(said(step, lane, DifferenceIs::Missing, words));
     }
     found
@@ -178,9 +195,10 @@ fn times(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
         let slow = done.took.as_secs_f64() > usual.as_secs_f64() * TIMES_SLOWER;
         if slow && done.took.saturating_sub(usual) >= WORTH_SAYING {
             let words = format!(
-                "{} took {:.0} s, the others about {:.0} s.",
+                "{} took {:.0} s, {} about {:.0} s.",
                 lane.name,
                 done.took.as_secs_f32(),
+                the_rest(others.len() + 1),
                 usual.as_secs_f32()
             );
             found.push(said(step, lane, DifferenceIs::Time, words));
