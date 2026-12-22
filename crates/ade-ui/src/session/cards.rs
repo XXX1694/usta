@@ -18,7 +18,7 @@ use crate::fill;
 use crate::ids;
 use crate::status::agent_name;
 use crate::syntax::Lang;
-use crate::tokens::{radius, size, space};
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::{lit_primary, mono, row_icon};
 
 const SHELL_TOOL: &str = "Bash";
@@ -30,6 +30,27 @@ fn decision_word(decision: PermissionDecision) -> &'static str {
         PermissionDecision::AllowAlways => "Always allowed",
         PermissionDecision::Deny => "Denied",
         PermissionDecision::Cancelled => "Cancelled",
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Asker {
+    name: String,
+    task: Option<String>,
+}
+
+impl Asker {
+    fn of(event: &TraceEvent, main: &str, launch: Option<&TraceEvent>) -> Self {
+        match event.subagent() {
+            Some(kind) => Self {
+                name: format!("Subagent {kind}"),
+                task: launch.map(|launch| launch.summary.clone()),
+            },
+            None => Self {
+                name: main.to_owned(),
+                task: None,
+            },
+        }
     }
 }
 
@@ -65,7 +86,8 @@ pub(super) fn permission(
                 text: decision_word(*decision).to_owned(),
                 code: Some(detail.clone()),
                 note: None,
-            },
+            }
+            .signed(event.subagent()),
             None,
             None,
             cx,
@@ -74,12 +96,14 @@ pub(super) fn permission(
     let theme = cx.theme();
     let session_id = event.session_id;
     let sent = view.has_replied(id);
-    let agent = view
-        .cockpit
-        .read(cx)
-        .state()
+    let state = view.cockpit.read(cx).state();
+    let main = state
         .session(session_id)
         .map_or("The agent", |session| agent_name(session.agent));
+    let launch = event
+        .parent_id
+        .and_then(|launch| state.timeline(session_id)?.event(launch));
+    let Asker { name, task } = Asker::of(event, main, launch.map(Arc::as_ref));
     let decide = |decision: PermissionDecision| {
         let request_id = request_id.clone();
         cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -107,10 +131,22 @@ pub(super) fn permission(
                 .gap(space::S2)
                 .child(row_icon(IconName::Shield).text_color(theme.muted_foreground))
                 .child(
-                    div()
+                    v_flex()
                         .min_w_0()
-                        .font_medium()
-                        .child(SharedString::from(format!("{agent} wants to use {tool}"))),
+                        .child(
+                            div()
+                                .font_medium()
+                                .child(SharedString::from(format!("{name} wants to use {tool}"))),
+                        )
+                        .children(task.map(|task| {
+                            div()
+                                .id(ids::permission_action(id, "task"))
+                                .truncate()
+                                .type_meta()
+                                .text_color(theme.muted_foreground)
+                                .child(SharedString::from(task))
+                                .test_support()
+                        })),
                 ),
         )
         .child(code_block(
@@ -312,4 +348,38 @@ pub(super) fn question(
         )
         .test_support()
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ade_core::{EventId, SessionId, Stage, TraceKind};
+
+    #[test]
+    fn a_card_says_which_subagent_asks() {
+        let session = SessionId::new();
+        let row = |agent: &str, kind, summary: &str| {
+            TraceEvent::new(session, Stage::Direct, agent, kind, summary)
+        };
+        let launch = row("claude", TraceKind::Subagent, "Add the sub function");
+        let own = row("claude", TraceKind::Permission, "Bash");
+        let theirs = row("Explore", TraceKind::Permission, "Bash").with_parent(launch.id);
+        let lost = row("Explore", TraceKind::Permission, "Bash").with_parent(EventId::new());
+        let asker = |event: &TraceEvent, launch| {
+            let Asker { name, task } = Asker::of(event, "Claude Code", launch);
+            (name, task.unwrap_or_default())
+        };
+        assert_eq!(asker(&own, None), ("Claude Code".to_owned(), String::new()));
+        assert_eq!(
+            asker(&theirs, Some(&launch)),
+            (
+                "Subagent Explore".to_owned(),
+                "Add the sub function".to_owned()
+            )
+        );
+        assert_eq!(
+            asker(&lost, None),
+            ("Subagent Explore".to_owned(), String::new())
+        );
+    }
 }

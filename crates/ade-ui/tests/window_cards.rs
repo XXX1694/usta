@@ -200,3 +200,25 @@ fn skipping_a_question_sends_a_skip(cx: &mut TestAppContext) {
         }
     );
 }
+
+#[gpui_kit::test]
+fn a_card_of_a_subagent_shows_what_it_was_sent_to_do(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, mut events) = world();
+    let launch = trace(&running, TraceKind::Subagent, "Add the sub function");
+    let mut theirs =
+        permission(trace(&running, TraceKind::Permission, "Bash"), None).with_parent(launch.id);
+    theirs.agent = "general-purpose".to_owned();
+    let own = permission(trace(&running, TraceKind::Permission, "Bash"), None);
+    let (card, main) = (theirs.id, own.id);
+    for event in [launch, own, theirs] {
+        events.push(BusEvent::Trace(Arc::new(event)));
+    }
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    cx.update(|window, _| {
+        assert!(window.find(ids::permission_action(card, "task")).visible());
+        let of_main = ids::permission_action(main, "task");
+        assert!(window.try_find(of_main).is_none());
+    });
+}
