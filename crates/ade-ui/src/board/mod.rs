@@ -11,6 +11,7 @@ mod past;
 mod pictures;
 mod saved;
 mod table;
+mod tip;
 mod variants;
 mod words;
 

@@ -3,7 +3,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::InteractiveElementExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -12,6 +11,7 @@ use gpui_kit::{
 
 use super::measure::Grid;
 use super::page::{BoardPage, LaneView};
+use super::tip::tip;
 use super::words::{Sign, lane_says};
 use crate::glass::{Print, Screen, flat};
 use crate::theme::layout;
@@ -191,7 +191,7 @@ fn head(
                 })
                 .type_meta()
                 .child(SharedString::from(name_of(lane).to_owned()))
-                .tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx)),
+                .tooltip(tip(full)),
         )
         .children(screen.map(|screen| hold(at, screen, cx)))
         .children(stop);

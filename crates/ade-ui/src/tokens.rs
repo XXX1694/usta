@@ -299,6 +299,7 @@ pub mod board {
     pub const PICTURE_SHARE: f32 = 0.42;
     pub const SAYS: Pixels = px(36.);
     pub const NUMBER: Pixels = px(18.);
+    pub const TIP: Pixels = px(440.);
     pub const EARLIER: usize = 6;
 }
 

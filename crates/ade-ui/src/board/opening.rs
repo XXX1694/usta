@@ -2,13 +2,13 @@ use ade_board::{RunIs, RunState};
 use ade_core::SessionId;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Entity, Role, SharedString, TestSupportExt, div};
 
 use super::desk::Place;
 use super::page::BoardPage;
+use super::tip::tip;
 use super::words::{for_the_agent, headline, queue, queue_note, seconds, the_rest_of};
 use crate::cockpit::Cockpit;
 use crate::tokens::{Type, leaf, press, size, space};
@@ -127,7 +127,7 @@ pub(super) fn opening(
                         .role(Role::Label)
                         .aria_label(says.clone())
                         .child(SharedString::from(says))
-                        .tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
+                        .tooltip(tip(note))
                         .test_support(),
                 )
                 .into_any_element()

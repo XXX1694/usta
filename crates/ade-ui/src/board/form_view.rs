@@ -2,7 +2,6 @@ use ade_board::Scenario;
 use ade_mcp::Listed;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -12,6 +11,7 @@ use gpui_kit::{
 
 use super::form::{Home, StartForm, name_of, offered, platform_of};
 use super::past::{self, EARLIER};
+use super::tip::tip;
 use super::variants::capital;
 use super::words::{lanes, listed, platform};
 use crate::choice::{Hang, Options, choice};
@@ -36,6 +36,7 @@ const OFF: &str = "off. It is started for the run and shut down again";
 const ON: &str = "on";
 const A_PAGE: &str = "A page of its own for every variant";
 const START: &str = "Run";
+const AT_ONCE: &str = "Nothing has to wait";
 const SECRET_NOTE: &str = "Used for this run only, never written down";
 
 pub(super) fn about(scenario: &Scenario) -> String {
@@ -180,7 +181,7 @@ impl StartForm {
         let lacks = self.lacks(cx);
         let words = match (&lacks, count) {
             (Some(lacks), _) => lacks.clone(),
-            (None, count) if count <= together => lanes(count),
+            (None, count) if count <= together => AT_ONCE.to_owned(),
             (None, count) => format!(
                 "{}, {together} at once on this Mac, the rest waits its turn",
                 lanes(count)
@@ -210,7 +211,7 @@ impl StartForm {
                     .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(words))
-                    .tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
+                    .tooltip(tip(note))
                     .test_support(),
             );
         let body = v_flex()

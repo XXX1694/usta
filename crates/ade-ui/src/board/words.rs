@@ -54,6 +54,7 @@ pub fn result(run: &RunState) -> String {
         (RunIs::Failed, 1) => "failed".to_owned(),
         (RunIs::Stopped, _) if passed == 0 => "stopped".to_owned(),
         (RunIs::Stopped, _) => format!("stopped, {passed} of {all} lanes passed"),
+        (RunIs::Passed, 2) if passed == all => "both lanes passed".to_owned(),
         (RunIs::Passed, _) if passed == all => format!("all {all} lanes passed"),
         _ => format!("{passed} of {all} lanes passed"),
     }
@@ -297,7 +298,7 @@ mod tests {
         );
         assert_eq!(
             told(RunIs::Passed, &[Passed, Passed]),
-            "Buy a ticket, all 2 lanes passed"
+            "Buy a ticket, both lanes passed"
         );
         assert_eq!(told(RunIs::Passed, &[Passed]), "Buy a ticket, passed");
         assert_eq!(
