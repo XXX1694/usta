@@ -1,95 +1,15 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::sync::Arc;
+mod common;
 
-use ade_core::timeline::event_label;
 use ade_core::{
-    EventId, PermissionDecision, RowKind, SUBAGENT_WROTE, SessionId, Stage, Subagent,
-    SubagentState, Timeline, TimelineChange, TimelineItem, ToolStatus, TraceEvent, TraceKind,
-    TracePayload, refused_by_claude,
+    EventId, PermissionDecision, SUBAGENT_WROTE, SubagentState, TimelineChange, TimelineItem,
+    ToolStatus, TraceEvent, TraceKind, TracePayload, refused_by_claude,
 };
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::TimeDelta;
 use serde_json::json;
 
-const APART: &str = r#"{"isAsync":true,"status":"async_launched","agentId":"a1"}"#;
-
-struct Turn {
-    session: SessionId,
-    clock: DateTime<Utc>,
-    timeline: Timeline,
-}
-
-impl Turn {
-    fn new() -> Self {
-        Self {
-            session: SessionId::new(),
-            clock: DateTime::from_timestamp(1_800_000_000, 0).unwrap(),
-            timeline: Timeline::default(),
-        }
-    }
-
-    fn event(&mut self, kind: TraceKind, summary: &str) -> TraceEvent {
-        self.clock += TimeDelta::seconds(1);
-        TraceEvent::new(self.session, Stage::Direct, "claude", kind, summary)
-            .with_timestamps(self.clock, Some(self.clock))
-    }
-
-    fn read(&mut self, target: &str) -> TraceEvent {
-        self.event(TraceKind::ToolCall, "Read")
-            .with_payload(TracePayload::Tool {
-                tool: "Read".to_owned(),
-                input: json!({ "file_path": target }),
-                output: Some("…".to_owned()),
-                status: ToolStatus::Completed,
-            })
-    }
-
-    fn launch(&mut self, task: &str, status: ToolStatus, output: Option<&str>) -> TraceEvent {
-        let mut launch = self
-            .event(TraceKind::Subagent, task)
-            .with_payload(TracePayload::Tool {
-                tool: "Agent".to_owned(),
-                input: json!({ "description": task, "subagent_type": "Explore" }),
-                output: output.map(str::to_owned),
-                status,
-            });
-        if status == ToolStatus::Running {
-            launch.finished_at = None;
-        }
-        launch
-    }
-
-    fn apart(&mut self, task: &str) -> TraceEvent {
-        self.launch(task, ToolStatus::Completed, Some(APART))
-    }
-
-    fn report(&mut self, of: EventId, summary: &str, text: &str) -> TraceEvent {
-        by(
-            of,
-            self.event(TraceKind::Subagent, summary)
-                .with_payload(TracePayload::Text {
-                    text: text.to_owned(),
-                }),
-        )
-    }
-
-    fn push(&mut self, event: TraceEvent) -> Option<TimelineChange> {
-        self.timeline.apply(Arc::new(event))
-    }
-
-    fn subagent(&self, at: usize) -> &Subagent {
-        match &self.timeline.items()[at] {
-            TimelineItem::Subagent(subagent) => subagent,
-            other => panic!("expected a subagent, got {other:?}"),
-        }
-    }
-}
-
-fn by(agent: EventId, event: TraceEvent) -> TraceEvent {
-    let mut event = event.with_parent(agent);
-    event.agent = "Explore".to_owned();
-    event
-}
+use common::turn::{Turn, by};
 
 fn permission(event: TraceEvent, id: &str, decision: Option<PermissionDecision>) -> TraceEvent {
     let mut event = event.with_payload(TracePayload::Permission {
@@ -368,55 +288,4 @@ fn trimming_keeps_a_working_subagent_and_all_its_edits() {
     let changes = turn.timeline.file_changes();
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].hunks, ["1", "2", "3"], "in the order they came");
-}
-
-#[test]
-fn a_row_names_the_subagent_it_belongs_to() {
-    let mut turn = Turn::new();
-    let ran = turn
-        .event(TraceKind::Command, "cargo test")
-        .with_payload(TracePayload::Command {
-            command: "cargo test".to_owned(),
-            exit_code: Some(1),
-            output: "2 failed".to_owned(),
-        });
-    let label = |event: &TraceEvent| {
-        event_label(RowKind::Command, event)
-            .signed(event.subagent())
-            .note
-    };
-    assert_eq!(label(&ran).as_deref(), Some("2 failed"));
-    let theirs = by(EventId::new(), ran);
-    assert_eq!(label(&theirs).as_deref(), Some("Explore · 2 failed"));
-    let silent = turn.read("lib/a.dart").with_parent(EventId::new());
-    let label = event_label(RowKind::Read, &silent).signed(silent.subagent());
-    assert_eq!(label.note.as_deref(), Some("claude"));
-}
-
-#[test]
-fn a_refused_edit_never_reads_as_a_done_one() {
-    let mut turn = Turn::new();
-    let refused = |turn: &mut Turn| {
-        turn.event(TraceKind::ToolCall, "Edit calc.py")
-            .with_payload(TracePayload::Tool {
-                tool: "Edit".to_owned(),
-                input: json!({ "file_path": "/work/calc.py" }),
-                output: Some("Not allowed".to_owned()),
-                status: ToolStatus::Failed,
-            })
-    };
-    let edit = refused(&mut turn);
-    turn.push(edit);
-    let label = |turn: &Turn| match &turn.timeline.items()[0] {
-        TimelineItem::Row(row) => row.label(),
-        other => panic!("expected a row, got {other:?}"),
-    };
-    let alone = label(&turn);
-    assert_eq!(alone.text, "Edit");
-    assert_eq!(alone.code.as_deref(), Some("calc.py"));
-    assert_eq!(alone.note.as_deref(), Some("Not allowed"));
-
-    let read = turn.read("calc.py");
-    turn.push(read);
-    assert_eq!(label(&turn).text, "Tried to edit 1 file, read 1 file");
 }
