@@ -64,11 +64,26 @@ pub fn list_row(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
+    pointed_row(id, selected, |_| (), window, cx)
+}
+
+pub fn pointed_row(
+    id: impl Into<ElementId>,
+    selected: bool,
+    pointed: impl Fn(&mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
     let id = id.into();
     let (shown, track) = hover_fill(&id, fill::hover(cx).opacity(toc::HOVERED), window, cx);
     row_frame()
         .id(id)
         .cursor_pointer()
         .bg(if selected { fill::hover(cx) } else { shown })
-        .on_hover(track)
+        .on_hover(move |on, window, cx| {
+            track(on, window, cx);
+            if *on {
+                pointed(cx);
+            }
+        })
 }

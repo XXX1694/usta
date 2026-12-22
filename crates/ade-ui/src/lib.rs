@@ -27,6 +27,7 @@ pub mod instance;
 mod key_caps;
 mod launch;
 pub mod layout_memory;
+mod lazy;
 mod marks;
 mod motion;
 pub mod new_session;

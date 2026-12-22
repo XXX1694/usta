@@ -60,7 +60,7 @@ impl Sidebar {
         let more = !sessions.is_empty() && sessions.len() < count;
         let mut lines: Vec<AnyElement> = sessions
             .iter()
-            .map(|session| self.session_row(session, shown == Some(session.id), now, window, cx))
+            .map(|session| self.late_row(session, shown == Some(session.id), now, cx))
             .collect();
         if more {
             let spot = Spot::More(project, archived);

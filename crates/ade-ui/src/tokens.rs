@@ -282,6 +282,7 @@ pub mod leaf {
     pub const REACH: Pixels = px(24.);
     pub const ANNOTATED: Pixels = px(760.);
     pub const ENTRY: Pixels = px(14.);
+    pub const HEIGHT: Pixels = px(77.);
     pub const HOVER: f32 = 0.6;
 }
 

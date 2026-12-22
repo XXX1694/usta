@@ -6,7 +6,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
 
 use super::keys::{Keys, Spot};
 use super::leaf::{Leaf, progress_rule};
@@ -38,7 +38,7 @@ pub(super) fn rows(
     now: DateTime<Utc>,
     window: &mut Window,
     cx: &mut App,
-) -> Vec<Div> {
+) -> Vec<AnyElement> {
     let quiet: Vec<(Arc<Project>, Option<Arc<TaskSession>>)> = cockpit
         .read(cx)
         .state()
@@ -56,7 +56,7 @@ pub(super) fn rows(
                 last: last.as_ref(),
                 title,
             };
-            project_row(cockpit, keys, row, leaf, now, window, cx)
+            project_row(cockpit, keys, row, leaf, now, window, cx).into_any_element()
         })
         .collect()
 }
@@ -105,7 +105,7 @@ fn project_row(
         ));
     let (resume, begin) = (cockpit.clone(), cockpit.clone());
     let spot = Spot::Project(id);
-    let (here, near) = (keys.is_here(spot, cx), keys.is_near(spot, window, cx));
+    let here = keys.is_here(spot, cx);
     let shown = last.map(|last| last.id);
     let inner = match shown {
         Some(last) => {
@@ -152,8 +152,7 @@ fn project_row(
                     ),
                 ),
             )
-        })
-        .child(more_lane(cockpit, shown, PLACE, near));
+        });
     let second = h_flex()
         .w_full()
         .gap(space::S4)
@@ -168,9 +167,15 @@ fn project_row(
         .py(paper::ENTRY)
         .child(first)
         .child(second)
+        .children(more_lane(
+            cockpit,
+            shown,
+            PLACE,
+            keys.acts(spot, window, cx),
+        ))
         .test_support();
     let menu = cockpit.clone();
-    let frame = entry_frame(ids::home_project(id), window, cx)
+    let frame = entry_frame(ids::home_project(id), keys, spot, window, cx)
         .when(shown.is_some(), |row| row.cursor_pointer())
         .map(|row| match last {
             Some(last) => row.child(

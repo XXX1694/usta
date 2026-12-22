@@ -33,6 +33,15 @@ impl Steps {
         Self { state, fold }
     }
 
+    pub(super) fn unfolded(&self, session: &TaskSession, window: &Window, cx: &App) -> bool {
+        self.reveal(session, window, cx).shown()
+    }
+
+    fn reveal(&self, session: &TaskSession, window: &Window, cx: &App) -> Reveal {
+        let id = ids::home_steps(session.id);
+        Reveal::new(&id, self.fold.open, self.fold.since, window, cx)
+    }
+
     pub(super) fn toggle(&self, session: &TaskSession, stop: bool, cx: &App) -> AnyElement {
         let progress = session.task_progress();
         let state = self.state.clone();
@@ -82,13 +91,7 @@ impl Steps {
         window: &Window,
         cx: &App,
     ) -> Option<AnyElement> {
-        let reveal = Reveal::new(
-            &ids::home_steps(session.id),
-            self.fold.open,
-            self.fold.since,
-            window,
-            cx,
-        );
+        let reveal = self.reveal(session, window, cx);
         reveal.shown().then(|| {
             reveal.wrap(
                 div()

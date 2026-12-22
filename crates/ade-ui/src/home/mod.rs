@@ -28,6 +28,7 @@ pub use crate::tokens::leaf::PAGE;
 const NOTHING_WAITS: &str = "Nothing is waiting for you";
 const SHOW_ALL: &str = "Show all sessions";
 
+#[derive(Clone)]
 struct Entry {
     session: Arc<TaskSession>,
     project: Option<Arc<Project>>,
@@ -59,12 +60,13 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let groups: Vec<AnyElement> = sections
         .into_iter()
         .map(|(key, entries)| {
-            let rows: Vec<Div> = entries
+            let rows: Vec<AnyElement> = entries
                 .iter()
                 .enumerate()
                 .map(|(at, entry)| {
                     let title = (at == 0).then(|| key.title());
                     session_row(cockpit, entry, title, &keys, leaf, now, window, cx)
+                        .into_any_element()
                 })
                 .collect();
             let ink = section_ink(key, cx);
@@ -130,7 +132,7 @@ fn group(
     id: impl Into<gpui_kit::ElementId>,
     title: &'static str,
     ink: Hsla,
-    rows: Vec<Div>,
+    rows: Vec<AnyElement>,
     leaf: Leaf,
 ) -> AnyElement {
     v_flex()

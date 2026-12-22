@@ -9,12 +9,13 @@ use gpui_kit::{
 };
 
 use super::fold::Steps;
-use super::keys::{Keys, Spot};
+use super::keys::{Acts, Keys, Spot};
 use super::leaf::{Leaf, note, progress_rule};
 use super::{Entry, section_ink};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::format::age;
+use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
 use crate::signal::Flag;
 use crate::status::status_label;
@@ -33,18 +34,20 @@ pub(super) fn more_lane(
     cockpit: &Entity<Cockpit>,
     id: Option<SessionId>,
     place: &'static str,
-    near: bool,
-) -> Div {
-    h_flex()
+    acts: Acts,
+) -> Option<Div> {
+    let near = acts == Acts::Shown;
+    let id = id.filter(|_| acts != Acts::Unasked)?;
+    let lane = h_flex()
         .absolute()
+        .top(paper::ENTRY)
         .right(-paper::REACH + space::S0_5)
         .h(size::HEADLINE)
-        .children(id.map(|id| {
-            session_menu::more(cockpit, id, place).when(!near, |more| {
-                more.invisible()
-                    .group_hover(ROW_GROUP, |more| more.visible())
-            })
-        }))
+        .child(session_menu::more(cockpit, id, place).when(!near, |more| {
+            more.invisible()
+                .group_hover(ROW_GROUP, |more| more.visible())
+        }));
+    Some(lane)
 }
 
 pub(super) fn quiet_text(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -178,10 +181,13 @@ fn action(
 
 pub(super) fn entry_frame(
     id: ElementId,
+    keys: &Keys,
+    spot: Spot,
     window: &mut Window,
     cx: &mut App,
 ) -> gpui_kit::Stateful<Div> {
     let (shown, track) = hover_fill(&id, fill::hover(cx).opacity(paper::HOVER), window, cx);
+    let keys = keys.clone();
     v_flex()
         .id(id)
         .group(ROW_GROUP)
@@ -191,7 +197,12 @@ pub(super) fn entry_frame(
         .pr(paper::REACH)
         .rounded(radius::LG)
         .bg(shown)
-        .on_hover(track)
+        .on_hover(move |on, window, cx| {
+            track(on, window, cx);
+            if *on {
+                keys.point_at(spot, cx);
+            }
+        })
 }
 
 pub(super) fn session_row(
@@ -203,12 +214,45 @@ pub(super) fn session_row(
     now: DateTime<Utc>,
     window: &mut Window,
     cx: &mut App,
+) -> Lazy {
+    let steps = Steps::of(&entry.session, window, cx);
+    let height = (!steps.unfolded(&entry.session, window, cx)).then(|| paper::HEIGHT);
+    let here = keys.is_here(Spot::Session(entry.session.id), cx);
+    let (cockpit, entry, keys) = (cockpit.clone(), entry.clone(), keys.clone());
+    lazy(height, here, move |window, cx| {
+        let row = Row {
+            entry: &entry,
+            section,
+            steps: &steps,
+        };
+        whole_row(&cockpit, row, &keys, leaf, now, window, cx).into_any_element()
+    })
+}
+
+struct Row<'a> {
+    entry: &'a Entry,
+    section: Option<&'static str>,
+    steps: &'a Steps,
+}
+
+fn whole_row(
+    cockpit: &Entity<Cockpit>,
+    row: Row<'_>,
+    keys: &Keys,
+    leaf: Leaf,
+    now: DateTime<Utc>,
+    window: &mut Window,
+    cx: &mut App,
 ) -> Div {
+    let Row {
+        entry,
+        section,
+        steps,
+    } = row;
     let session = &entry.session;
     let id = session.id;
     let spot = Spot::Session(id);
-    let (here, near) = (keys.is_here(spot, cx), keys.is_near(spot, window, cx));
-    let steps = Steps::of(session, window, cx);
+    let here = keys.is_here(spot, cx);
     let progress = session.task_progress();
     let shown = (progress.total > 0)
         .then(|| glide(ids::task_meter(id), progress, window, cx))
@@ -243,8 +287,7 @@ pub(super) fn session_row(
             div()
                 .flex_none()
                 .child(action(cockpit, session, here, now, cx)),
-        )
-        .child(more_lane(cockpit, Some(id), "home", near));
+        );
     let facts = h_flex()
         .w_full()
         .gap(space::S4)
@@ -253,8 +296,9 @@ pub(super) fn session_row(
         .when(diff.files > 0, |facts| {
             facts.child(diff_stat(diff.added, diff.removed, false, cx))
         });
+    let more = more_lane(cockpit, Some(id), PLACE, keys.acts(spot, window, cx));
     let ink = section_ink(entry.section, cx);
-    let frame = entry_frame(ids::home_card(id), window, cx)
+    let frame = entry_frame(ids::home_card(id), keys, spot, window, cx)
         .cursor_pointer()
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
@@ -262,12 +306,14 @@ pub(super) fn session_row(
                 .py(paper::ENTRY)
                 .child(title)
                 .child(facts)
+                .children(more)
                 .test_support()
                 .map(|line| keys.stop(spot, line, cx))
                 .context_menu(session_menu::menu(cockpit, id))
                 .occlude(true),
         )
-        .children(rail);
+        .children(rail)
+        .test_support();
     let notes = beside(section.map(|title| (title, ink)), place, cx).pt(paper::ENTRY);
     leaf.row(
         Some(notes),

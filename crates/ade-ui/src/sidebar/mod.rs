@@ -9,7 +9,7 @@ mod row;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, TaskSession, time};
+use ade_core::{Project, ProjectId, SessionId, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -40,6 +40,7 @@ pub struct Sidebar {
     folds: Toggles<GroupKey>,
     walk: Walk<Spot>,
     scroll: ScrollHandle,
+    pointed: Option<SessionId>,
     _ages: Task<()>,
     _subscriptions: [Subscription; 3],
 }
@@ -73,6 +74,7 @@ impl Sidebar {
             folds: Toggles::default(),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
+            pointed: None,
             _ages: Self::keep_ages(cx),
             _subscriptions: subscriptions,
         }
@@ -228,7 +230,7 @@ impl Sidebar {
     fn rows(
         &self,
         group: &Group,
-        shown: Option<ade_core::SessionId>,
+        shown: Option<SessionId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -251,7 +253,7 @@ impl Sidebar {
         let body: Vec<AnyElement> = group
             .sessions
             .iter()
-            .map(|session| self.session_row(session, shown == Some(session.id), now, window, cx))
+            .map(|session| self.late_row(session, shown == Some(session.id), now, cx))
             .collect();
         Some(reveal.clip(v_flex().w_full().children(body), natural))
     }
