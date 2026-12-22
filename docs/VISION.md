@@ -29,10 +29,10 @@ The look is called «Лист», the sheet: a black page, one column of text, an
 - **Text first.** The chat reads like a page. What the person said opens a chapter in larger type, the agent answers in prose, and what it did stands between them in quiet single lines. Nothing in the text has a box, except code and the card of an agent that waits for an answer.
 - **The margin.** Times, counts, signs and who did it hang left of the text, so everything that is read starts on one line.
 - **Two colours with a meaning.** Turquoise is the agent at work and the one primary action of a screen. Amber is what waits for the person, and nothing else is amber. Red and green only say failed and passed, removed and added. A state is never told by colour alone.
-- **Icons where a word would repeat.** The role of a subagent (planner, implementer, reviewer, tester), an action and a state are outline icons from one set, with the word in a tooltip and for the screen reader. A project shows the colour logo of its stack. The agent is Usta's own mark, seven embers, never the logo of a vendor.
+- **Icons where a word would repeat.** The role of a subagent (planner, implementer, reviewer, tester), an action and a state are outline icons from one set, with the word in a tooltip and for the screen reader. A project shows the colour logo of its stack. The agent is Usta's own mark, the head of an eagle, never the logo of a vendor.
 - **Few words.** The window does not explain itself. A command is a noun or a verb, a setting is a name, an empty place is one short line with one action. What stays exact, whatever it costs, is anything about losing work, permissions, secrets and what leaves this Mac.
 - **One line by default.** Details unfold where they stand, on a click. Work of one kind joins into one line.
-- **Movement means work.** The embers breathe while an agent works, new words pour in once, a row unfolds. Faint code beside the page is lit near the pointer and moves only while an agent works. A window where nothing happens draws no frames, and Reduce motion stills the rest.
+- **Movement means work.** The mark shows what an agent does: it reads, writes or thinks. When the work is ready its eye lights up. New words pour in once, a row unfolds. Faint code beside the page is lit near the pointer and moves only while an agent works. A window where nothing happens draws no frames, and Reduce motion stills the rest.
 - **The text stands still under the reader.** A card that comes or goes never moves the line that is being read.
 
 ## Layout

@@ -244,6 +244,7 @@ Not measured: frames as the display shows them (that needs the real window in fr
 
 ## Decisions
 
+- 2026-12-22. **The mark is an eagle.** The owner chose the head of a berkut over an anvil made of lines of code and the Kazakh letter Ұ, and turned down a flying one: the falconer sends the bird out and it comes back with the catch, as a person sends an agent. Three animations stand for three kinds of work, `Toil::{Reads, Writes, Thinks}`; `Toil::of` reads the first word of the activity that `ade-bridge/src/describe.rs` writes, so nothing new is stored. The mark is one canvas of paths under content masks (`ade-ui/src/berkut`), without a clip or a picture. It takes the place of the embers of 2026-12-20.
 - 2026-12-22. **The direction is «Лист».** The owner chose it out of three that were drawn as working windows (a flat canvas, the sheet, a console), because the chat reads as a page and nothing competes with the text.
 - 2026-12-22. **Black, without a tint.** The owner's words: black, "not dirty". Every grey has equal red, green and blue, because a warm or cold tint over black looks like dirt.
 - 2026-12-22. **Flat.** The first direction had raised plates and keys, and the owner turned it down as a look of the nineties. So there are no shadows, bevels, gradients or glows, and the phone is a flat drawing.

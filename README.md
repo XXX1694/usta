@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon/usta-dark.png" width="128" alt="Usta icon: seven turquoise embers">
+  <img src="assets/icon/usta-alive.svg" width="200" alt="The mark of Usta: an eagle's head that is typed line by line, then its eye lights up">
 </p>
 
 <h1 align="center">Usta</h1>
