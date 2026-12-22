@@ -1,4 +1,5 @@
 mod boots;
+mod camera;
 #[cfg(target_os = "macos")]
 mod clipboard;
 mod device;

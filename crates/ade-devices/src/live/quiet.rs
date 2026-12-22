@@ -2,6 +2,7 @@ use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
 use std::task::{Context, Waker};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
@@ -161,6 +162,14 @@ impl Attention {
             self.bell
                 .wait_at_most(until.saturating_duration_since(Instant::now()));
         }
+    }
+
+    pub fn until_it_reacts(&mut self, least: Duration, most: Duration) {
+        let begun = Instant::now();
+        while begun.elapsed() < most && self.change(false) == Change::None {
+            self.next_picture(begun + most);
+        }
+        thread::sleep(least.saturating_sub(begun.elapsed()));
     }
 
     pub fn until_quiet(&mut self, calm: Calm) -> Rest {

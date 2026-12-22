@@ -1,13 +1,9 @@
-use std::env;
 use std::fmt;
-use std::fs;
-use std::path::PathBuf;
-use std::process;
 #[cfg(target_os = "macos")]
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
@@ -16,6 +12,7 @@ use crate::program::Program;
 use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::tree::{Bounds, Node};
 
+use super::camera::Camera;
 #[cfg(target_os = "macos")]
 use super::clipboard::Clipboard;
 use super::hollow::look_into;
@@ -25,16 +22,13 @@ use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
 use super::ui::{parse_ui, read_page, tree_of};
 use super::web_page::read_the_web_page;
-use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe, settings};
+use super::{AXE_HINT, QUICK, SLOW, Simctl, input, settings};
 #[cfg(target_os = "macos")]
 use crate::live::Live;
 
-const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const OFF: &str = "is not booted";
 const SAFARI_SPEAKS: &str =
     "a page in Safari takes the simulator's own language, only an app can be started in another";
-
-static SHOTS: AtomicU64 = AtomicU64::new(0);
 
 pub struct IosDevice {
     simctl: Program,
@@ -47,7 +41,7 @@ pub struct IosDevice {
     live: OnceLock<Live>,
     udid: String,
     snapshot: Option<Node>,
-    shoots_to_stdout: Option<bool>,
+    camera: Camera,
     speaks: Option<String>,
 }
 
@@ -64,6 +58,7 @@ impl IosDevice {
     pub(super) fn over(tools: Simctl, udid: String) -> Self {
         Self {
             simctl: tools.simctl.clone(),
+            camera: Camera::of(tools.simctl.clone(), &udid),
             axe: tools.axe.clone(),
             #[cfg(target_os = "macos")]
             clipboard: tools.clipboard_of(&udid),
@@ -73,7 +68,6 @@ impl IosDevice {
             tools,
             udid,
             snapshot: None,
-            shoots_to_stdout: None,
             speaks: None,
         }
     }
@@ -97,6 +91,10 @@ impl IosDevice {
             .chain(["--udid", self.udid.as_str()])
             .collect();
         self.axe_program()?.text(&args, patience)
+    }
+
+    fn hand(&self) -> ByHand<'_> {
+        ByHand(self.live.get())
     }
 
     fn point_of(&self, target: &Target) -> Result<(i32, i32), DeviceError> {
@@ -156,58 +154,6 @@ impl IosDevice {
         self.simctl
             .text(&["get_app_container", &self.udid, bundle], QUICK)
             .is_err_and(|error| input::has_no_container(&error))
-    }
-
-    fn shoots_to_stdout(&mut self) -> bool {
-        *self
-            .shoots_to_stdout
-            .get_or_insert_with(|| probe::screenshot_reaches_stdout(&self.simctl))
-    }
-
-    fn shot(&self, destination: &str) -> Result<Vec<u8>, DeviceError> {
-        self.simctl.output(
-            &["io", &self.udid, "screenshot", "--type=png", destination],
-            PICTURE,
-        )
-    }
-
-    fn shot_through_file(&self) -> Result<Vec<u8>, DeviceError> {
-        let file = scratch_file();
-        let taken = self.shot(&file.to_string_lossy());
-        let read = taken.and_then(|_| Ok(fs::read(&file)?));
-        let _ = fs::remove_file(&file);
-        read
-    }
-
-    fn taken(&mut self) -> Result<Vec<u8>, DeviceError> {
-        if self.shoots_to_stdout() {
-            match self.shot("-") {
-                Ok(bytes) if is_png(&bytes) => return Ok(bytes),
-                Ok(_) => {
-                    tracing::debug!(
-                        "simctl did not print a PNG, taking screenshots through a file"
-                    );
-                }
-                Err(silent @ DeviceError::TimedOut(_)) => return Err(silent),
-                Err(refused) => {
-                    let saved = self.shot_through_file().ok().filter(|bytes| is_png(bytes));
-                    let Some(bytes) = saved else {
-                        return Err(refused);
-                    };
-                    tracing::debug!(%refused, "simctl could not print a screenshot, using a file");
-                    self.shoots_to_stdout = Some(false);
-                    return Ok(bytes);
-                }
-            }
-            self.shoots_to_stdout = Some(false);
-        }
-        let bytes = self.shot_through_file()?;
-        if !is_png(&bytes) {
-            return Err(DeviceError::Parse(
-                "simctl did not save a PNG image".to_owned(),
-            ));
-        }
-        Ok(bytes)
     }
 }
 
@@ -269,6 +215,9 @@ impl Device for IosDevice {
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
         self.axe_program()?;
         let (x, y) = self.point_of(target)?;
+        if self.hand().taps(self.place_of(target))? {
+            return Ok(());
+        }
         self.axe(&["tap", "-x", &x.to_string(), "-y", &y.to_string()], QUICK)
             .map(drop)
     }
@@ -276,9 +225,13 @@ impl Device for IosDevice {
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
         self.axe_program()?;
         if let Some(reference) = into {
-            self.tap(&Target::Element(reference.to_owned()))?;
+            let field = Target::Element(reference.to_owned());
+            self.point_of(&field)?;
+            if !self.hand().taps_a_field(self.place_of(&field))? {
+                self.tap(&field)?;
+            }
         }
-        if text.is_empty() {
+        if text.is_empty() || self.hand().types(text)? {
             return Ok(());
         }
         let typed = match self.keyed(text) {
@@ -290,10 +243,17 @@ impl Device for IosDevice {
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
         let words = input::keystroke(key)?;
+        if self.hand().presses(key)? {
+            return Ok(());
+        }
         self.axe(&words, QUICK).map(drop)
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
+        let place = |(x, y): (i32, i32)| self.place_of(&Target::Point { x, y });
+        if self.hand().swipes(place(from), place(to))? {
+            return Ok(());
+        }
         let ends = [from.0, from.1, to.0, to.1].map(|number| number.to_string());
         let [x1, y1, x2, y2] = &ends;
         let words = [
@@ -312,7 +272,7 @@ impl Device for IosDevice {
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
         let rotation = self.rotation()?;
-        let taken = self.taken()?;
+        let taken = self.camera.taken()?;
         upright(taken, rotation).map(Frame::png)
     }
 
@@ -378,13 +338,4 @@ impl Device for IosDevice {
 
 fn is_off(error: &DeviceError) -> bool {
     matches!(error, DeviceError::Failed { detail, .. } if detail.contains(OFF))
-}
-
-fn is_png(bytes: &[u8]) -> bool {
-    bytes.starts_with(&PNG_SIGNATURE)
-}
-
-fn scratch_file() -> PathBuf {
-    let shot = SHOTS.fetch_add(1, Ordering::Relaxed);
-    env::temp_dir().join(format!("usta-screenshot-{}-{shot}.png", process::id()))
 }

@@ -279,7 +279,6 @@ impl Device for WebDevice {
             Target::Point { x, y } => (f64::from(*x), f64::from(*y)),
         };
         self.click(across, down)?;
-        thread::sleep(SETTLE);
         Ok(())
     }
 
@@ -304,7 +303,6 @@ impl Device for WebDevice {
         };
         self.ask("Input.dispatchKeyEvent", stroke.down())?;
         self.ask("Input.dispatchKeyEvent", stroke.up())?;
-        thread::sleep(SETTLE);
         Ok(())
     }
 
@@ -318,8 +316,11 @@ impl Device for WebDevice {
             "deltaY": from.1 - to.1,
         });
         self.ask("Input.dispatchMouseEvent", wheel)?;
-        thread::sleep(SETTLE);
         Ok(())
+    }
+
+    fn is_loading(&mut self) -> bool {
+        self.wire.inbox().leaving
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {

@@ -1,4 +1,5 @@
 pub mod android;
+mod by_hand;
 mod demo;
 mod device;
 mod error;

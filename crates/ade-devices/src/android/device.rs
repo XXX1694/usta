@@ -1,6 +1,7 @@
 use std::fmt;
 use std::sync::OnceLock;
 
+use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
@@ -79,6 +80,10 @@ impl AndroidDevice {
         )))
     }
 
+    fn hand(&self) -> ByHand<'_> {
+        ByHand(self.live.get())
+    }
+
     fn point_of(&self, target: &Target) -> Result<(i32, i32), DeviceError> {
         let reference = match target {
             Target::Point { x, y } => return Ok((*x, *y)),
@@ -143,22 +148,40 @@ impl Device for AndroidDevice {
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
         let (x, y) = self.point_of(target)?;
+        if self.hand().taps(self.place_of(target))? {
+            return Ok(());
+        }
         self.link.input(&["tap", &x.to_string(), &y.to_string()])
     }
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        input::typed(text)?;
         if let Some(reference) = into {
-            self.tap(&Target::Element(reference.to_owned()))?;
+            let field = Target::Element(reference.to_owned());
+            self.point_of(&field)?;
+            if !self.hand().taps_a_field(self.place_of(&field))? {
+                input::typed(text)?;
+                self.tap(&field)?;
+            }
         }
+        if self.hand().types(text)? {
+            return Ok(());
+        }
+        input::typed(text)?;
         self.link.type_in(text)
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
+        if self.hand().presses(key)? {
+            return Ok(());
+        }
         self.link.input(&["keyevent", input::keycode(key)])
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
+        let place = |(x, y): (i32, i32)| self.place_of(&Target::Point { x, y });
+        if self.hand().swipes(place(from), place(to))? {
+            return Ok(());
+        }
         let ends = [from.0, from.1, to.0, to.1].map(|number| number.to_string());
         let [x1, y1, x2, y2] = &ends;
         self.link

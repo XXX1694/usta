@@ -99,6 +99,10 @@ pub trait Device: Send {
         Ok(())
     }
 
+    fn is_loading(&mut self) -> bool {
+        false
+    }
+
     fn problems(&mut self) -> Vec<String> {
         Vec::new()
     }

@@ -1,14 +1,29 @@
 use std::thread;
 use std::time::Duration;
 
-use super::hand::{Act, Phase, Touch};
-use super::place::Place;
+use super::hand::{Act, Button, Phase, Touch};
+use super::keys::{Key, Press};
+use super::place::{Area, Place};
 use super::{Live, Pace, State};
+use crate::device;
 use crate::error::DeviceError;
 
+const FIELD_TAKES: Duration = Duration::from_millis(60);
+const FIELD_TAKES_AT_MOST: Duration = Duration::from_millis(300);
 const PRESSED: Duration = Duration::from_millis(40);
 const STROKE_STEPS: u16 = 30;
 const STROKE_STEP: Duration = Duration::from_millis(10);
+
+fn asked_by(key: device::Key) -> Act {
+    match key {
+        device::Key::Enter => Act::Press(Press::plain(Key::Enter)),
+        device::Key::Tab => Act::Press(Press::plain(Key::Tab)),
+        device::Key::Escape => Act::Press(Press::plain(Key::Escape)),
+        device::Key::Backspace => Act::Press(Press::plain(Key::Backspace)),
+        device::Key::Back => Act::Button(Button::Back),
+        device::Key::Home => Act::Button(Button::Home),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[must_use]
@@ -51,6 +66,29 @@ impl Live {
         }
         thread::sleep(PRESSED);
         self.lift(Ok(()), at)
+    }
+
+    pub fn tap_a_field_for_usta(&self, area: Area) -> Result<Handed, DeviceError> {
+        let mut attention = self.attend();
+        attention.before_the_act();
+        let handed = self.tap_for_usta(area.center())?;
+        if handed == Handed::Done {
+            attention.until_it_reacts(FIELD_TAKES, FIELD_TAKES_AT_MOST);
+        }
+        Ok(handed)
+    }
+
+    pub fn key_for_usta(&self, key: device::Key) -> Result<Handed, DeviceError> {
+        let act = asked_by(key);
+        let grip = self.view.reins.feed.source().grip;
+        let has_it = match &act {
+            Act::Button(button) => grip.buttons.contains(button),
+            _ => grip.types,
+        };
+        if !self.has_a_hand() || !has_it {
+            return Ok(Handed::NotNow);
+        }
+        self.carried(act).map(|()| Handed::Done)
     }
 
     pub fn swipe_for_usta(&self, from: Place, to: Place) -> Result<Handed, DeviceError> {
