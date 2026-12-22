@@ -99,7 +99,6 @@ impl Platform for Unseen {
         fn app_path() -> Result<PathBuf>;
         fn path_for_auxiliary_executable(name: &str) -> Result<PathBuf>;
         fn is_cursor_visible() -> bool;
-        fn should_auto_hide_scrollbars() -> bool;
         fn keyboard_layout() -> Box<dyn PlatformKeyboardLayout>;
         fn keyboard_mapper() -> Rc<dyn PlatformKeyboardMapper>;
         fn on_keyboard_layout_change(callback: Box<dyn FnMut()>);
@@ -168,6 +167,10 @@ impl Platform for Unseen {
     fn set_cursor_style(&self, _: CursorStyle) {}
 
     fn hide_cursor_until_mouse_moves(&self) {}
+
+    fn should_auto_hide_scrollbars(&self) -> bool {
+        true
+    }
 
     fn read_from_clipboard(&self) -> Option<ClipboardItem> {
         self.clipboard.borrow().clone()

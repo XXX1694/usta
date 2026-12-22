@@ -18,6 +18,10 @@ const STANDARD_INPUT: &str = "-";
 const PUMP: &str = "frame 1";
 const ASIDE: &str = "move 1 1";
 const RESIZE: &str = "resize ";
+const PICTURE: &str = "screenshot ";
+const BARS_REST: Duration = Duration::from_millis(2_100);
+const BARS_FADE: Duration = Duration::from_millis(700);
+const BARS_FRAME: Duration = Duration::from_millis(16);
 const COARSE: Duration = Duration::from_millis(50);
 const LOOK: Duration = Duration::from_millis(1);
 const CALM: usize = 2;
@@ -185,6 +189,7 @@ impl Operator {
                 if self.film.is_some() {
                     bail!("a recording is already running");
                 }
+                self.let_the_bars_fade(cx).await;
                 said["file"] = json!(film.file());
                 self.film = Some((film, self.clock.passed()));
             }
@@ -192,7 +197,12 @@ impl Operator {
                 let frames = self.stop()?;
                 said["frames"] = json!(frames);
             }
-            Order::Kit(line) => return self.kit_line(&line, cx).await,
+            Order::Kit(line) => {
+                if line.starts_with(PICTURE) && self.film.is_none() {
+                    self.let_the_bars_fade(cx).await;
+                }
+                return self.kit_line(&line, cx).await;
+            }
             Order::Quit => {}
         }
         Ok(said.to_string())
@@ -274,6 +284,18 @@ impl Operator {
             self.real.timer(LOOK).await;
             calm = if self.clock.is_idle() { calm + 1 } else { 0 };
         }
+    }
+
+    async fn let_the_bars_fade(&mut self, cx: &mut AsyncApp) {
+        self.settle().await;
+        self.kit(PUMP, cx);
+        self.real.timer(BARS_REST).await;
+        let began = Instant::now();
+        while began.elapsed() < BARS_FADE {
+            self.kit(PUMP, cx);
+            self.real.timer(BARS_FRAME).await;
+        }
+        self.settle().await;
     }
 
     fn kit(&mut self, line: &str, cx: &mut AsyncApp) -> Option<String> {

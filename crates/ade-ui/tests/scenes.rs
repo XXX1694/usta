@@ -5,7 +5,7 @@ mod support;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, EventBus, Scene, SessionId, TimelineItem, time};
-use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
+use ade_ui::cockpit::{CenterView, Cockpit, PanelTab, Review};
 use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -113,6 +113,12 @@ fn the_chat_stands_still_until_it_is_told_to_move(cx: &mut TestAppContext) {
 fn a_message_goes_into_the_chat_and_the_agent_carries_on(cx: &mut TestAppContext) {
     let mut set = set(Scene::ChatStart, cx);
     assert!(set.sees(ids::SESSION_BLANK));
+    let id = set.shown();
+    let review = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let session = cockpit.state().session(id).unwrap();
+        cockpit.git_of(session).unwrap().review()
+    });
+    assert_eq!(review, Review::Clean, "nothing was done yet");
     set.cx.update(|window, cx| {
         window.click(ids::COMPOSER, cx);
         window.input("Add a dark theme to the trips list", cx);
