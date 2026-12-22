@@ -20,8 +20,14 @@ pub(super) fn set(simctl: &Program, udid: &str, setting: &Setting) -> Result<Bef
     if was.is_empty() || UNKNOWN.contains(&was) {
         return Err(DeviceError::Unsupported(setting.name()));
     }
-    simctl.text(&["ui", udid, key, value], QUICK)?;
-    Ok(Before::new(setting.name(), "", was))
+    let before = Before::new(setting.name(), "", was);
+    if let Err(error) = simctl.text(&["ui", udid, key, value], QUICK) {
+        if let Err(also) = put_back(simctl, udid, &before) {
+            tracing::warn!(%also, setting = before.setting, "a half set setting stayed");
+        }
+        return Err(error);
+    }
+    Ok(before)
 }
 
 pub(super) fn put_back(simctl: &Program, udid: &str, before: &Before) -> Result<(), DeviceError> {

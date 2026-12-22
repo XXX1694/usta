@@ -184,10 +184,13 @@ impl Device for AndroidDevice {
     }
 
     fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
-        match self.live().filter(|_| before.setting == "orientation") {
-            Some(live) => turn_back(&live, before),
-            None => settings::put_back(&self.link, before),
+        if before.setting != "orientation" {
+            return settings::put_back(&self.link, before);
         }
+        let live = self
+            .live()
+            .ok_or(DeviceError::Unsupported(before.setting))?;
+        turn_back(&live, before)
     }
 
     fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {

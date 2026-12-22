@@ -355,12 +355,17 @@ impl Device for IosDevice {
     }
 
     fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
-        match (before.setting, self.live()) {
-            ("language", _) => {
+        match before.setting {
+            "language" => {
                 self.speaks = Some(before.was().to_owned()).filter(|was| !was.is_empty());
                 self.quit_app(&before.app)
             }
-            ("orientation", Some(live)) => turn_back(&live, before),
+            "orientation" => {
+                let live = self
+                    .live()
+                    .ok_or(DeviceError::Unsupported(before.setting))?;
+                turn_back(&live, before)
+            }
             _ => settings::put_back(&self.simctl, &self.udid, before),
         }
     }

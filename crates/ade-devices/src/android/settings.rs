@@ -20,14 +20,14 @@ pub(super) fn set(link: &Link, setting: &Setting, app: &str) -> Result<Before, D
                 .map(str::trim)
                 .ok_or(DeviceError::Unsupported(name))?;
             let night = if *theme == Theme::Dark { "yes" } else { "no" };
-            link.shell(&["cmd", "uimode", "night", night], QUICK)?;
-            Ok(Before::new(name, "", was))
+            let set = link.shell(&["cmd", "uimode", "night", night], QUICK);
+            kept(link, Before::new(name, "", was), set.map(drop))
         }
         Setting::TextSize(size) => {
             let [program, space, key] = SCALE;
             let was = link.shell(&[program, "get", space, key], QUICK)?;
-            link.shell(&[program, "put", space, key, scale_of(*size)], QUICK)?;
-            Ok(Before::new(name, "", was.trim()))
+            let set = link.shell(&[program, "put", space, key, scale_of(*size)], QUICK);
+            kept(link, Before::new(name, "", was.trim()), set.map(drop))
         }
         Setting::Language(language) => {
             let package = package_of(app).ok_or(DeviceError::Refused(NO_APP.to_owned()))?;
@@ -37,11 +37,21 @@ pub(super) fn set(link: &Link, setting: &Setting, app: &str) -> Result<Before, D
                 .and_then(|(_, locales)| locales.split_once(']'))
                 .map(|(locales, _)| locales.trim())
                 .ok_or(DeviceError::Unsupported(name))?;
-            speak(link, package, language)?;
-            Ok(Before::new(name, package, was))
+            let set = speak(link, package, language);
+            kept(link, Before::new(name, package, was), set)
         }
         Setting::Orientation(_) => Err(DeviceError::Unsupported(name)),
     }
+}
+
+fn kept(link: &Link, before: Before, set: Result<(), DeviceError>) -> Result<Before, DeviceError> {
+    if let Err(error) = set {
+        if let Err(also) = put_back(link, &before) {
+            tracing::warn!(%also, setting = before.setting, "a half set setting stayed");
+        }
+        return Err(error);
+    }
+    Ok(before)
 }
 
 pub(super) fn put_back(link: &Link, before: &Before) -> Result<(), DeviceError> {

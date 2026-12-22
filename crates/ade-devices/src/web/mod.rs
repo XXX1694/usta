@@ -1,3 +1,4 @@
+mod area;
 mod axtree;
 mod chrome;
 mod inbox;
@@ -25,6 +26,7 @@ use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
 use crate::setting::{Before, Setting};
 use crate::tree::Node;
+use area::{area_of, whole_view};
 use chrome::Chrome;
 use wire::Wire;
 
@@ -209,23 +211,6 @@ impl WebDevice {
     }
 }
 
-fn area_of(corners: &[f64]) -> Area {
-    let side = |from: usize, whole: u32| {
-        let along = corners.iter().skip(from).step_by(2);
-        let least = along.clone().copied().fold(f64::INFINITY, f64::min);
-        let most = along.copied().fold(f64::NEG_INFINITY, f64::max);
-        let whole = f64::from(whole);
-        ((least / whole) as f32, ((most - least) / whole) as f32)
-    };
-    let ((left, width), (top, height)) = (side(0, VIEWPORT.0), side(1, VIEWPORT.1));
-    Area {
-        left,
-        top,
-        width,
-        height,
-    }
-}
-
 fn stale(error: DeviceError, reference: &str) -> DeviceError {
     match error {
         DeviceError::Protocol(_) => DeviceError::NoSuchElement(reference.to_owned()),
@@ -282,7 +267,9 @@ impl Device for WebDevice {
         self.dismiss_dialog();
         let answer = self.ask("Accessibility.getFullAXTree", json!({}))?;
         let nodes = answer["nodes"].as_array().cloned().unwrap_or_default();
-        Ok(axtree::convert(&nodes))
+        let mut page = axtree::convert(&nodes);
+        page.bounds = page.bounds.or_else(whole_view);
+        Ok(page)
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
