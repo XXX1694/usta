@@ -38,6 +38,7 @@ turn() {
   echo $((count + 1)) > "$here/$1.count"
   [ "$count" -lt "$2" ] || count=$(($2 - 1))
   step="$here/$1.$count"
+  [ -n "$4" ] && cat >> "$here/heard"
   [ -f "$step.wait" ] && sleep "$(cat "$step.wait")"
   if [ -n "$3" ]; then cat "$step.out" > "$3"; else cat "$step.out"; fi
   cat "$step.err" >&2
@@ -78,6 +79,12 @@ pub struct Turn {
     err: String,
     status: i32,
     wait: Option<u32>,
+}
+
+impl Turn {
+    pub fn failing(self) -> Turn {
+        Turn { status: 1, ..self }
+    }
 }
 
 pub fn says(text: &str) -> Turn {
@@ -122,6 +129,7 @@ struct Rule {
     pattern: String,
     open_ended: bool,
     saves: bool,
+    listens: bool,
     turns: Vec<Turn>,
 }
 
@@ -140,6 +148,7 @@ impl Script {
             pattern: line.to_owned(),
             open_ended: false,
             saves: false,
+            listens: false,
             turns: turns.to_vec(),
         });
         self
@@ -150,7 +159,19 @@ impl Script {
             pattern: line_start.to_owned(),
             open_ended: true,
             saves: true,
+            listens: false,
             turns: vec![prints(bytes)],
+        });
+        self
+    }
+
+    pub fn hearing(mut self, line: &str, turn: Turn) -> Script {
+        self.rules.push(Rule {
+            pattern: line.to_owned(),
+            open_ended: false,
+            saves: false,
+            listens: true,
+            turns: vec![turn],
         });
         self
     }
@@ -169,6 +190,7 @@ impl Script {
         symlink(launcher(), &self.program).expect("the fake program");
         Fake {
             log: home.join("log"),
+            heard: home.join("heard"),
             program: self.program,
         }
     }
@@ -186,9 +208,10 @@ impl Rule {
             }
         }
         let tail = if self.open_ended { "*" } else { "" };
-        let target = if self.saves { " \"$last\"" } else { "" };
+        let target = if self.saves { "\"$last\"" } else { "''" };
+        let ear = if self.listens { "heard" } else { "''" };
         format!(
-            "  {}{tail}) turn {number} {}{target} ;;",
+            "  {}{tail}) turn {number} {} {target} {ear} ;;",
             sh_quoted(&self.pattern),
             self.turns.len()
         )
@@ -198,6 +221,7 @@ impl Rule {
 pub struct Fake {
     program: PathBuf,
     log: PathBuf,
+    heard: PathBuf,
 }
 
 impl Fake {
@@ -211,6 +235,10 @@ impl Fake {
             .lines()
             .map(str::to_owned)
             .collect()
+    }
+
+    pub fn heard(&self) -> String {
+        fs::read_to_string(&self.heard).unwrap_or_default()
     }
 
     pub fn calls_once_there_are(&self, wanted: usize) -> Vec<String> {

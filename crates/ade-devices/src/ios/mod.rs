@@ -1,7 +1,10 @@
 mod device;
 mod devices;
+mod hollow;
 mod input;
+mod panel;
 mod probe;
+mod tidy;
 mod ui;
 
 use std::process::Stdio;
@@ -14,6 +17,7 @@ pub use device::IosDevice;
 pub use devices::{Simulator, parse_devices};
 pub use ui::parse_ui;
 
+const PICTURE: Duration = Duration::from_secs(8);
 const QUICK: Duration = Duration::from_secs(15);
 const SLOW: Duration = Duration::from_secs(30);
 const LONGEST_BOOT: Duration = Duration::from_secs(3600);
