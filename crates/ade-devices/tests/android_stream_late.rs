@@ -10,8 +10,10 @@ use std::time::Duration;
 use ade_devices::live::{Pace, Phase, State};
 use image::{ImageFormat, Rgb, RgbImage};
 use support::emulator::{Emulator, until};
-use support::stream::{Rig, STARTED, attached, attached_through, finger, shade, sideways, state};
-use support::{Stage, Turn, prints, says};
+use support::stream::{
+    DISCOVERY, Rig, STARTED, attached, attached_through, finger, shade, sideways, state,
+};
+use support::{Stage, Turn, fails, prints, says};
 
 const PAGE: &str = include_str!("fixtures/login_dump.xml");
 const SHOT: &str = "-s emulator-5554 exec-out screencap -p";
@@ -99,6 +101,17 @@ fn nobody_looks_so_nobody_asks_and_the_first_look_brings_the_live_picture() {
 
     rig.live.pace(Pace::Low);
     until("the live picture", || name(&rig) == "Emulator stream");
+}
+
+#[test]
+fn an_emulator_that_does_not_answer_is_not_explained_with_a_command() {
+    let stage = Stage::open();
+    let adb = stage.fake("adb").on(DISCOVERY, fails("error: closed"));
+    let rig = attached_through(&Emulator::start(), PAGE, adb, stage);
+    assert_eq!(
+        why(&rig),
+        "This emulator does not answer, screenshots for now"
+    );
 }
 
 #[test]

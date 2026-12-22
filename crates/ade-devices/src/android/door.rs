@@ -12,6 +12,7 @@ use super::link::Link;
 const FILE_START: &str = "pid_";
 const FILE_END: &str = ".ini";
 const NO_DOOR: &str = "This emulator offers no live stream";
+const SILENT: &str = "This emulator does not answer";
 const SIGNED_ONLY: &str = "This emulator takes signed requests only";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -59,7 +60,10 @@ impl Door {
     pub(super) fn of(link: &Link) -> Result<Self, Shut> {
         let said = link
             .text(&["emu", "avd", "discoverypath"], QUICK)
-            .map_err(|error| Shut::for_now(format!("{NO_DOOR} ({error})")))?;
+            .map_err(|error| {
+                tracing::debug!(%error, "an emulator does not say where its stream is");
+                Shut::for_now(SILENT)
+            })?;
         let path = said.lines().next().map(str::trim).unwrap_or_default();
         Self::described_in(Path::new(path))
     }
