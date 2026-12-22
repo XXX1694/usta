@@ -6,11 +6,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnimationExt, AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
-use super::sheet::{Sheet, note};
+use super::sheet::Sheet;
 use crate::craft::{clock, shimmer, verb};
 use crate::ids;
 use crate::motion::{now, ticker};
-use crate::tokens::{Type, face, mix, motion, size, space};
+use crate::tokens::{Type, mix, motion, size, space};
 use crate::widgets::agent_mark;
 
 const BRIGHT_TINT: f32 = 0.3;
@@ -64,15 +64,12 @@ pub(super) fn thinking_bar(
         )
         .into_any_element()
     };
-    let mark = beside_mark(session, cx);
     let clock = SharedString::from(clock(elapsed));
-    let beside = h_flex()
+    let mark = h_flex()
         .h(size::ROW)
-        .gap(space::S2)
-        .when(!calm && sheet.annotated(), |beside| {
-            beside.child(note(clock.clone(), face::BODY, size::ROW, base))
-        })
-        .child(mark);
+        .child(beside_mark(session, cx))
+        .into_any_element();
+    let (beside, inline) = sheet.placed(mark);
     let line = h_flex()
         .id(ids::SESSION_THINKING)
         .w_full()
@@ -80,11 +77,9 @@ pub(super) fn thinking_bar(
         .gap(space::S3)
         .type_body()
         .text_color(base)
-        .when(!sheet.annotated(), |line| {
-            line.child(beside_mark(session, cx))
-        })
+        .children(inline)
         .child(said)
-        .when(!calm && !sheet.annotated(), |line| {
+        .when(!calm, |line| {
             line.child(div().flex_none().type_note().child(clock))
         })
         .children(doing.map(|doing| {
@@ -95,11 +90,7 @@ pub(super) fn thinking_bar(
                 .child(SharedString::from(doing))
         }))
         .test_support();
-    Some(
-        sheet
-            .row(Some(beside.into_any_element()), line)
-            .into_any_element(),
-    )
+    Some(sheet.row(beside, line).into_any_element())
 }
 
 fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {

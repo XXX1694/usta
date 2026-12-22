@@ -67,7 +67,9 @@ pub(super) fn item(
         TimelineItem::Prompt(event) => prompt(view, ix, event, window, cx),
         TimelineItem::Subagent(crew) => subagent::block(view, ix, crew, window, cx),
         TimelineItem::Text(event) => {
-            let lead = place.lead.map(|agent| speaker(item.key(), agent, cx));
+            let lead = place
+                .lead
+                .map(|agent| speaker(item.key(), agent, size::PROSE_LINE, cx));
             text(event, view.sheet(), lead, view.pours(event.id), cx)
         }
         other => step(view, ix, other, view.sheet(), window, cx),
@@ -108,13 +110,13 @@ pub(super) fn body_of(event: &TraceEvent) -> &str {
     }
 }
 
-fn speaker(key: EventId, agent: AgentKind, cx: &App) -> AnyElement {
+pub(super) fn speaker(key: EventId, agent: AgentKind, line: Pixels, cx: &App) -> AnyElement {
     div()
         .id(ids::speaker(key))
         .flex()
         .flex_none()
         .items_center()
-        .h(size::PROSE_LINE)
+        .h(line)
         .child(agent_mark(
             agent,
             AgentStatus::Idle,

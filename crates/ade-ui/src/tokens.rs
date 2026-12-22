@@ -257,11 +257,10 @@ pub mod toc {
 pub mod sheet {
     use gpui_kit::{Pixels, px};
 
-    pub const MEASURE: Pixels = px(544.);
+    pub const MEASURE: Pixels = px(600.);
     pub const EDGE: Pixels = px(24.);
     pub const GAP: Pixels = px(20.);
-    pub const MARGIN: Pixels = px(92.);
-    pub const MARGIN_WIDE: Pixels = px(128.);
+    pub const MARGIN: Pixels = px(48.);
     pub const SLIP: Pixels = px(20.);
     pub const SLIP_END: Pixels = px(12.);
     pub const RULE: Pixels = px(2.);
@@ -270,7 +269,6 @@ pub mod sheet {
     pub const ENTRY: Pixels = px(26.);
     pub const CHAPTER: Pixels = px(48.);
     pub const ANNOTATED: Pixels = px(620.);
-    pub const WIDE: Pixels = px(800.);
 }
 
 pub mod leaf {
@@ -291,7 +289,6 @@ pub mod phone {
     use gpui_kit::{Pixels, px};
 
     pub const ROOM: Pixels = px(14.);
-    pub const MARGIN: Pixels = px(76.);
     pub const LINES: usize = 2;
 }
 
@@ -307,6 +304,7 @@ pub mod entry {
     pub const OVER: Pixels = px(2.);
     pub const UNDER: Pixels = px(2.);
     pub const APART: Pixels = px(6.);
+    pub const SIGN: Pixels = px(7.);
 }
 
 pub mod tally {

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -12,7 +13,8 @@ use gpui_kit::{
 use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
-use super::{beside, moved, slip, title_line, waits};
+use super::{WAITS, beside, moved, slip, title_line, waits};
+use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
@@ -21,6 +23,7 @@ use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
 const ASKED: &str = "Asked";
+const ASKS: IconName = IconName::MessageCircleQuestionMark;
 
 pub(in super::super) fn question(
     view: &SessionView,
@@ -47,12 +50,7 @@ pub(in super::super) fn question(
             QuestionAnswer::Skipped => "Skipped".to_owned(),
         };
         let theme = cx.theme();
-        let told = if sheet.annotated() {
-            question.clone()
-        } else {
-            format!("{ASKED} {question}")
-        };
-        let text = SharedString::from(format!("{told}  {chosen}"));
+        let text = SharedString::from(format!("{question}  {chosen}"));
         let answer = HighlightStyle {
             color: Some(theme.foreground),
             font_weight: Some(FontWeight::MEDIUM),
@@ -61,7 +59,7 @@ pub(in super::super) fn question(
         let from = text.len() - chosen.len();
         let whole = from..text.len();
         let body = div().child(StyledText::new(text).with_highlights([(whole, answer)]));
-        return entry::answered(ids::question_card(id), ASKED, None, body, sheet, cx);
+        return entry::answered(ids::question_card(id), id, ASKS, ASKED, body, sheet, cx);
     }
     let Some(keys) = view.cards.options(id) else {
         return div().into_any_element();
@@ -153,7 +151,17 @@ pub(in super::super) fn question(
         }))
         .test_support()
         .track_focus(&keys.card);
-    sheet.row(beside(event, sheet, cx), card).into_any_element()
+    let sign = emblem(
+        ids::emblem(id),
+        ASKS,
+        WAITS,
+        size::HEADLINE,
+        fill::waiting(cx),
+    );
+    let sign = sign.into_any_element();
+    sheet
+        .row(beside(event, sign, sheet, cx), card)
+        .into_any_element()
 }
 
 pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {

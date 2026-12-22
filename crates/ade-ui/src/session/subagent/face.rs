@@ -14,11 +14,14 @@ use super::super::controls::Room;
 use super::super::reader::{Reading, reader};
 use super::super::said::{first_words, said};
 use super::tally::{fits, tally};
+use crate::agent_look::Sign;
 use crate::cockpit::rests;
 use crate::craft::clock;
+use crate::emblem::emblem;
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
+use crate::role::Role;
 use crate::theme::layout;
 use crate::tokens::{Type, entry, radius, sheet, size, space, width};
 use crate::widgets::{ROW_GROUP, inline_icon, list_mark, mono};
@@ -40,6 +43,7 @@ pub(crate) struct Glance<'a> {
     pub named_beside: bool,
     pub room: Room,
     pub now: DateTime<Utc>,
+    pub sign: Option<Sign>,
 }
 
 impl Glance<'_> {
@@ -192,14 +196,33 @@ fn lane(width: Pixels, text: String) -> Div {
         .child(SharedString::from(text))
 }
 
+pub(crate) fn who(subagent: &Subagent, sign: Option<Sign>, line: Pixels, cx: &App) -> Div {
+    let theme = cx.theme();
+    let kind = subagent.kind();
+    let ink = if subagent.is_open() {
+        fill::soft(cx)
+    } else {
+        theme.muted_foreground
+    };
+    h_flex()
+        .flex_none()
+        .gap(space::S1)
+        .children(sign.map(|sign| sign.mark(entry::SIGN)))
+        .child(emblem(
+            ids::emblem(subagent.key()),
+            Role::of(kind).icon(),
+            kind.to_owned(),
+            line,
+            ink,
+        ))
+}
+
 pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let subagent = glance.subagent;
     let live = glance.live();
-    let kind = subagent.task().map(|_| subagent.kind());
     let title = subagent.task().unwrap_or(subagent.kind());
-    let named = kind.filter(|_| !glance.named_beside && glance.room > Room::Tight);
-    let quiet = theme.muted_foreground;
+    let inline = (!glance.named_beside).then(|| who(subagent, glance.sign, size::HEADLINE, cx));
     let two_lines = live || !glance.named_beside;
     let folded = if two_lines { 0.0 } else { glance.turned };
     let left = 1.0 - glance.told_below();
@@ -219,6 +242,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
         .w_full()
         .h(size::HEADLINE)
         .gap(space::S3)
+        .children(inline)
         .child(
             div()
                 .map(|title| match two_lines {
@@ -256,14 +280,6 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                     .w_full()
                     .min_w_0()
                     .opacity(left)
-                    .children(named.map(|kind| {
-                        div()
-                            .flex_none()
-                            .pr(space::S2)
-                            .text_color(fill::idle(cx))
-                            .group_hover(ROW_GROUP, move |kind| kind.text_color(quiet))
-                            .child(SharedString::from(kind.to_owned()))
-                    }))
                     .children(denied(subagent))
                     .child(
                         second_line(glance, cx)

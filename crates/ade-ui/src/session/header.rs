@@ -4,11 +4,12 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
+use crate::emblem::emblem;
 use crate::ids;
 use crate::status::{Tone, status_label};
 use crate::theme::layout;
@@ -78,9 +79,9 @@ impl SessionView {
                 .items_end()
                 .child(h_flex().h(size::KEY).child(match status {
                     AgentStatus::Working => mark(),
-                    _ => status_word(status, cx).into_any_element(),
+                    _ => status_dot(status, cx).into_any_element(),
                 }))
-                .children(checks_word(session.gate_status, cx));
+                .children(checks_sign(session.gate_status, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
                 .child(notes)
@@ -167,33 +168,29 @@ fn checks(status: GateStatus, room: Room, cx: &App) -> Option<impl IntoElement +
     })
 }
 
-fn status_word(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
-    div()
+fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
+    let label = status_label(status);
+    h_flex()
         .id(ids::SESSION_STATUS)
-        .type_note()
-        .text_color(match Tone::from(status) {
-            Tone::Neutral | Tone::Active => cx.theme().muted_foreground,
-            tone => tone.color(cx),
-        })
-        .child(status_label(status))
+        .size(size::ICON)
+        .justify_center()
+        .role(Role::Image)
+        .aria_label(label)
+        .child(dot(Tone::from(status).color(cx)))
+        .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
 }
 
-fn checks_word(status: GateStatus, cx: &App) -> Option<impl IntoElement + use<>> {
-    let failed = status == GateStatus::Failed;
-    (status != GateStatus::NotRun).then(|| {
-        div()
-            .id(ids::SESSION_CHECKS)
-            .type_note()
-            .line_height(size::CAPTION_LINE)
-            .text_color(if failed {
-                cx.theme().danger
-            } else {
-                cx.theme().muted_foreground
-            })
-            .child(gate_label(status))
-            .test_support()
-    })
+fn checks_sign(status: GateStatus, cx: &App) -> Option<impl IntoElement + use<>> {
+    let theme = cx.theme();
+    let (icon, ink) = match status {
+        GateStatus::NotRun => return None,
+        GateStatus::Running => (IconName::CircleDashed, theme.muted_foreground),
+        GateStatus::Passed => (IconName::CircleCheck, theme.muted_foreground),
+        GateStatus::Failed => (IconName::CircleX, theme.danger),
+    };
+    let id = ids::SESSION_CHECKS.into();
+    Some(emblem(id, icon, gate_label(status), size::CAPTION_LINE, ink).test_support())
 }
 
 fn standing(status: AgentStatus, room: Room, cx: &App) -> Option<AnyElement> {
@@ -203,10 +200,5 @@ fn standing(status: AgentStatus, room: Room, cx: &App) -> Option<AnyElement> {
     if room > Room::Tight {
         return Some(status_chip(status, cx).into_any_element());
     }
-    let mark = div()
-        .id(ids::SESSION_STATUS)
-        .child(dot(Tone::from(status).color(cx)))
-        .tooltip(move |window, cx| Tooltip::new(status_label(status)).build(window, cx))
-        .test_support();
-    Some(mark.into_any_element())
+    Some(status_dot(status, cx).into_any_element())
 }

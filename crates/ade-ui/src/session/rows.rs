@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ade_core::timeline::event_label;
 use ade_core::{EventId, GateStatus, RowKind, RowLabel, ToolRow, TraceEvent, TracePayload};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Window, div};
@@ -12,6 +13,7 @@ use super::sheet::Sheet;
 use super::walk::opens;
 use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, last_line};
+use crate::emblem::deed_icon;
 use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::theme::layout;
@@ -70,6 +72,21 @@ fn failed(count: usize, danger: Hsla) -> AnyElement {
         .into_any_element()
 }
 
+fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
+    let named = match kind {
+        RowKind::Read | RowKind::Edit | RowKind::Command | RowKind::Search | RowKind::Git => {
+            let (verb, rest) = label.text.split_once(' ').unwrap_or((&label.text, ""));
+            let (verb, text) = (verb.to_owned(), rest.to_owned());
+            return (verb, RowLabel { text, ..label });
+        }
+        RowKind::Subagent => "Subagent",
+        RowKind::Device => "Device",
+        RowKind::Tool => "Tool",
+        RowKind::Work => "Work",
+    };
+    (named.to_owned(), label)
+}
+
 pub(super) fn tools(
     view: &SessionView,
     ix: usize,
@@ -94,15 +111,21 @@ pub(super) fn tools(
             })
             .into_any_element()
     });
+    let (kind, events) = (row.kind(), row.events());
+    let (named, label) = said_by_the_sign(kind, row.label());
     let line = Line {
         id: ids::timeline_row(row.key()),
+        key: row.key(),
+        icon: deed_icon(kind, events),
+        named,
+        at_work: events.last().is_some_and(|event| event.is_running()),
         tint: (alone && failures > 0).then_some(danger),
-        label: row.label(),
+        label,
         extra,
         said: None,
         toggle: None,
     };
-    folded(view, ix, line, row.kind(), row.events(), sheet, window, cx)
+    folded(view, ix, line, kind, events, sheet, window, cx)
 }
 
 fn detail(
@@ -168,7 +191,7 @@ pub(super) fn check(
                 .child(gate_word(*status))
                 .into_any_element();
             let label = RowLabel {
-                text: CHECK.to_owned(),
+                text: String::new(),
                 code: Some(check.clone()),
                 note: last_line(output),
             };
@@ -184,6 +207,10 @@ pub(super) fn check(
     };
     let line = Line {
         id: ids::timeline_row(event.id),
+        key: event.id,
+        icon: IconName::ClipboardCheck,
+        named: CHECK.to_owned(),
+        at_work: event.is_running(),
         tint: None,
         label,
         extra,
@@ -204,16 +231,41 @@ pub(super) fn error(
 ) -> AnyElement {
     let line = Line {
         id: ids::timeline_row(event.id),
+        key: event.id,
+        icon: IconName::TriangleAlert,
+        named: PROBLEM.to_owned(),
+        at_work: false,
         tint: Some(cx.theme().danger),
-        label: RowLabel {
-            text: PROBLEM.to_owned(),
-            code: None,
-            note: None,
-        },
+        label: RowLabel::default(),
         extra: None,
         said: Some(event.summary.clone()),
         toggle: None,
     };
     let events = std::slice::from_ref(event);
     folded(view, ix, line, RowKind::Tool, events, sheet, window, cx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_sign_takes_the_verb_and_leaves_the_facts() {
+        let label = |text: &str| RowLabel {
+            text: text.to_owned(),
+            ..RowLabel::default()
+        };
+        let told = |kind, text: &str| {
+            let (named, label) = said_by_the_sign(kind, label(text));
+            (named, label.text)
+        };
+        let pair = |named: &str, text: &str| (named.to_owned(), text.to_owned());
+        assert_eq!(told(RowKind::Read, "Reading"), pair("Reading", ""));
+        assert_eq!(told(RowKind::Read, "Read 3 files"), pair("Read", "3 files"));
+        assert_eq!(told(RowKind::Tool, "WebFetch"), pair("Tool", "WebFetch"));
+        assert_eq!(
+            told(RowKind::Work, "Edited 2 files, ran 1 command"),
+            pair("Work", "Edited 2 files, ran 1 command")
+        );
+    }
 }

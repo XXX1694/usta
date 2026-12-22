@@ -10,47 +10,38 @@ use crate::tokens::{Type, drop_to_baseline, face, sheet, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Sheet {
-    Annotated(Margin),
+    Annotated,
     Plain,
     Inner,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Margin {
-    Narrow,
-    Wide,
-}
-
-impl Margin {
-    fn width(self) -> Pixels {
-        match self {
-            Margin::Narrow => sheet::MARGIN,
-            Margin::Wide => sheet::MARGIN_WIDE,
-        }
-    }
-}
-
 impl Sheet {
     pub(crate) fn of(room: Pixels) -> Self {
-        if room >= sheet::WIDE {
-            Sheet::Annotated(Margin::Wide)
-        } else if room >= sheet::ANNOTATED {
-            Sheet::Annotated(Margin::Narrow)
+        if room >= sheet::ANNOTATED {
+            Sheet::Annotated
         } else {
             Sheet::Plain
         }
     }
 
     pub(crate) fn annotated(self) -> bool {
-        matches!(self, Sheet::Annotated(_))
+        self == Sheet::Annotated
+    }
+
+    pub(crate) fn placed(self, sign: AnyElement) -> (Option<AnyElement>, Option<AnyElement>) {
+        if self.annotated() {
+            (Some(sign), None)
+        } else {
+            (None, Some(sign))
+        }
     }
 
     pub(crate) fn text_left(self, room: Pixels) -> Pixels {
         match self {
-            Sheet::Annotated(margin) => {
-                let block = margin.width() + sheet::GAP + sheet::MEASURE;
+            Sheet::Annotated => {
+                let block = sheet::MARGIN + sheet::GAP + sheet::MEASURE;
                 let free = (room - sheet::EDGE * 2. - block).max(px(0.));
-                sheet::EDGE + free / 2. + margin.width() + sheet::GAP
+                sheet::EDGE + free / 2. + sheet::MARGIN + sheet::GAP
             }
             Sheet::Plain => space::S8,
             Sheet::Inner => px(0.),
@@ -65,17 +56,17 @@ impl Sheet {
                 .pl(space::S8)
                 .pr(sheet::EDGE)
                 .child(div().w_full().max_w(sheet::MEASURE).child(body)),
-            Sheet::Annotated(margin) => div().w_full().px(sheet::EDGE).child(
+            Sheet::Annotated => div().w_full().px(sheet::EDGE).child(
                 h_flex()
                     .w_full()
-                    .max_w(margin.width() + sheet::GAP + sheet::MEASURE)
+                    .max_w(sheet::MARGIN + sheet::GAP + sheet::MEASURE)
                     .mx_auto()
                     .items_start()
                     .gap(sheet::GAP)
                     .child(
                         h_flex()
                             .flex_none()
-                            .w(margin.width())
+                            .w(sheet::MARGIN)
                             .justify_end()
                             .children(note),
                     )
@@ -133,8 +124,8 @@ mod tests {
 
     #[test]
     fn the_margin_goes_when_the_text_would_get_too_narrow() {
-        assert_eq!(Sheet::of(px(1176.)), Sheet::Annotated(Margin::Wide));
-        assert_eq!(Sheet::of(px(696.)), Sheet::Annotated(Margin::Narrow));
+        assert_eq!(Sheet::of(px(1176.)), Sheet::Annotated);
+        assert_eq!(Sheet::of(px(696.)), Sheet::Annotated);
         assert_eq!(Sheet::of(px(520.)), Sheet::Plain);
         assert!(!Sheet::Inner.annotated());
     }

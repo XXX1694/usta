@@ -1,8 +1,11 @@
 use ade_core::TraceEvent;
 
+const SUBAGENT: &str = "A subagent";
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Asker {
     pub(super) name: String,
+    pub(super) kind: Option<String>,
     pub(super) task: Option<String>,
 }
 
@@ -10,11 +13,13 @@ impl Asker {
     pub(super) fn of(event: &TraceEvent, main: &str, launch: Option<&TraceEvent>) -> Self {
         match event.subagent() {
             Some(kind) => Self {
-                name: format!("Subagent {kind}"),
+                name: SUBAGENT.to_owned(),
+                kind: Some(kind.to_owned()),
                 task: launch.map(|launch| launch.summary.clone()),
             },
             None => Self {
                 name: main.to_owned(),
+                kind: None,
                 task: None,
             },
         }
@@ -37,20 +42,14 @@ mod tests {
         let theirs = row("Explore", TraceKind::Permission, "Bash").with_parent(launch.id);
         let lost = row("Explore", TraceKind::Permission, "Bash").with_parent(EventId::new());
         let asker = |event: &TraceEvent, launch| {
-            let Asker { name, task } = Asker::of(event, "Claude Code", launch);
-            (name, task.unwrap_or_default())
+            let Asker { name, kind, task } = Asker::of(event, "Claude Code", launch);
+            [Some(name), kind, task].map(Option::unwrap_or_default)
         };
-        assert_eq!(asker(&own, None), ("Claude Code".to_owned(), String::new()));
+        assert_eq!(asker(&own, None), ["Claude Code", "", ""]);
         assert_eq!(
             asker(&theirs, Some(&launch)),
-            (
-                "Subagent Explore".to_owned(),
-                "Add the sub function".to_owned()
-            )
+            ["A subagent", "Explore", "Add the sub function"]
         );
-        assert_eq!(
-            asker(&lost, None),
-            ("Subagent Explore".to_owned(), String::new())
-        );
+        assert_eq!(asker(&lost, None), ["A subagent", "Explore", ""]);
     }
 }

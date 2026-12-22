@@ -1,23 +1,42 @@
 mod face;
 mod tally;
 
-pub(crate) use face::{Glance, header, nested, report, state_of};
+pub(crate) use face::{Glance, header, nested, report, state_of, who};
 
-use ade_core::{Subagent, time};
+use ade_core::{Subagent, TimelineItem, time};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
+};
 
 use super::items::{Shape, step};
-use super::sheet::{Sheet, note};
+use super::sheet::Sheet;
 use super::{SessionView, composer};
+use crate::agent_look::{Sign, sign_of};
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
-use crate::tokens::{Type, face as letter, inner_ring, size, space};
+use crate::role::Role;
+use crate::tokens::{Type, entry, inner_ring, size, space};
 use face::STARTING;
 
 const NO_STEPS: &str = "No steps were seen";
+
+impl SessionView {
+    fn sign_of_a_twin(&self, subagent: &Subagent, cx: &App) -> Option<Sign> {
+        let own = subagent.agent_id().filter(|_| subagent.is_open())?;
+        let timeline = self.cockpit.read(cx).state().timeline(self.shown?)?;
+        let role = Role::of(subagent.kind());
+        let twin = timeline.items().iter().any(|item| match item {
+            TimelineItem::Subagent(other) => {
+                other.is_open() && other.key() != subagent.key() && Role::of(other.kind()) == role
+            }
+            _ => false,
+        });
+        twin.then(|| sign_of(Some(own)))
+    }
+}
 
 pub(super) fn block(
     view: &SessionView,
@@ -38,21 +57,16 @@ pub(super) fn block(
         named_beside: sheet.annotated(),
         room: composer::room(view.composer_width.get()),
         now: time::now(),
+        sign: view.sign_of_a_twin(subagent, cx),
     };
     let hover = fill::hover(cx);
     let ring = inner_ring(cx.theme().ring);
-    let quiet = cx.theme().muted_foreground;
-    let who = (sheet.annotated() && subagent.task().is_some()).then(|| {
-        note(
-            subagent.kind().to_owned(),
-            letter::BODY,
-            size::ROW_SM,
-            quiet,
-        )
-        .into_any_element()
+    let who = glance.named_beside.then(|| {
+        let line = size::HEADLINE + entry::OVER * 2.;
+        who(subagent, glance.sign, line, cx).into_any_element()
     });
-    let entry = header(ids::subagent(key), &glance, cx)
-        .role(Role::Button)
+    let row = header(ids::subagent(key), &glance, cx)
+        .role(Aria::Button)
         .aria_label(subagent.task().unwrap_or(subagent.kind()).to_owned())
         .aria_expanded(glance.open)
         .hover(move |style| style.bg(hover))
@@ -62,7 +76,7 @@ pub(super) fn block(
         .test_support();
     v_flex()
         .w_full()
-        .child(sheet.row(who, entry))
+        .child(sheet.row(who, row))
         .when(reveal.shown(), |frame| {
             frame.child(sheet.row(None, reveal.wrap(inside(view, ix, subagent, window, cx))))
         })

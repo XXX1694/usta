@@ -6,10 +6,11 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, div, img, px};
 
+use crate::emblem::{device_icon, emblem};
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, drop_to_baseline, face, phone, radius, sheet, size, space};
+use crate::tokens::{Type, phone, radius, size, space};
 
 const TITLE: &str = "Verification";
 const PASSED: &str = "Passed";
@@ -58,16 +59,13 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
         other => (words(other), theme.muted_foreground),
     };
     let checked = matches!(action, CHECK_PASSED | CHECK_FAILED);
-    let beside = div()
-        .flex_none()
-        .w(phone::MARGIN)
-        .text_right()
-        .truncate()
-        .type_note()
-        .line_height(size::TITLE_LINE)
-        .top(drop_to_baseline(face::NOTE, face::BODY))
-        .text_color(ink)
-        .child(word);
+    let sign = emblem(
+        ids::emblem(step.id),
+        device_icon(action),
+        word,
+        size::TITLE_LINE,
+        ink,
+    );
     let told = v_flex()
         .flex_1()
         .min_w_0()
@@ -93,8 +91,8 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
     h_flex()
         .w_full()
         .items_start()
-        .gap(sheet::GAP)
-        .child(beside)
+        .gap(space::S3)
+        .child(sign)
         .child(told)
 }
 

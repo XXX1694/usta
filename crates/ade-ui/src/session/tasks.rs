@@ -1,5 +1,6 @@
 use ade_core::{SessionTask, TaskSession, TaskState};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -32,7 +33,12 @@ pub(super) fn checklist(
         return None;
     }
     let progress = session.task_progress();
-    let title = SharedString::from(format!("{TITLE} {} of {}", progress.done, progress.total));
+    let (done, total) = (progress.done, progress.total);
+    let whole = SharedString::from(format!("{TITLE} {done} of {total}"));
+    let title = match sheet.annotated() {
+        true => format!("{done}/{total}").into(),
+        false => whole.clone(),
+    };
     let (quiet, bright) = (cx.theme().muted_foreground, cx.theme().foreground);
     let toggle = h_flex()
         .id(ids::TASKS_TOGGLE)
@@ -64,6 +70,7 @@ pub(super) fn checklist(
                 .top(drop_to_baseline(face::NOTE, face::BODY))
                 .child(title),
         )
+        .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
         .test_support()
         .into_any_element();
     let doing = session

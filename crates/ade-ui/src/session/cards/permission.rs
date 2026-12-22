@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use ade_core::{PermissionDecision, TraceEvent, TracePayload, UserReply};
+use ade_core::{AgentKind, PermissionDecision, TraceEvent, TracePayload, UserReply};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -8,13 +9,17 @@ use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
 
 use super::super::SessionView;
 use super::super::entry;
+use super::super::items::speaker;
 use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
 use super::face::{Face, actions, face, is_plan};
+use crate::emblem::emblem;
+use crate::fill;
 use crate::ids;
+use crate::role::Role;
 use crate::status::agent_name;
-use crate::tokens::space;
+use crate::tokens::{size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
@@ -40,13 +45,15 @@ fn answered(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let word = decision_word(decision, is_plan(tool));
-    let (verb, rest) = word.split_once(", ").unwrap_or((word, ""));
+    let rest = word.split_once(", ").map_or("", |(_, rest)| rest);
+    let icon = match decision {
+        PermissionDecision::Deny => IconName::Ban,
+        PermissionDecision::Cancelled => IconName::X,
+        _ => IconName::Check,
+    };
     let detail = ade_core::asked::revealed(detail).into_owned();
     let body = h_flex()
         .gap(space::S2)
-        .when(!sheet.annotated(), |line| {
-            line.child(div().flex_none().child(verb.to_owned()))
-        })
         .child(
             mono(detail, cx)
                 .min_w_0()
@@ -56,7 +63,23 @@ fn answered(
         .when(!rest.is_empty(), |line| {
             line.child(div().flex_none().child(rest.to_owned()))
         });
-    entry::answered(ids::permission_card(event.id), verb, None, body, sheet, cx)
+    entry::answered(
+        ids::permission_card(event.id),
+        event.id,
+        icon,
+        word,
+        body,
+        sheet,
+        cx,
+    )
+}
+
+fn own_mark(view: &SessionView, event: &TraceEvent, cx: &Context<SessionView>) -> AnyElement {
+    let state = view.cockpit.read(cx).state();
+    let agent = state
+        .session(event.session_id)
+        .map_or(AgentKind::Claude, |session| session.agent);
+    speaker(event.id, agent, size::HEADLINE, cx)
 }
 
 pub(in super::super) fn permission(
@@ -130,10 +153,20 @@ pub(in super::super) fn permission(
     } else {
         (answers.collect(), terminal)
     };
+    let sign = match &asker.kind {
+        Some(kind) => {
+            let ink = fill::waiting(cx);
+            let icon = Role::of(kind).icon();
+            emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink).into_any_element()
+        }
+        None => own_mark(view, event, cx),
+    };
+    let (beside_it, inline) = sheet.placed(sign);
     let card = held.card.clone();
     let shown = Face {
         id,
         agent: &asker.name,
+        sign: inline,
         task: asker.task.as_deref(),
         tool,
         asked: asked.as_ref(),
@@ -144,5 +177,6 @@ pub(in super::super) fn permission(
     let slip = face(shown, footer, terminal, cx)
         .test_support()
         .track_focus(&card);
-    sheet.row(beside(event, sheet, cx), slip).into_any_element()
+    let note = beside_it.and_then(|sign| beside(event, sign, sheet, cx));
+    sheet.row(note, slip).into_any_element()
 }

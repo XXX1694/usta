@@ -11,7 +11,6 @@ use crate::surface::Card as _;
 use crate::tokens::{sheet as paper, space};
 use crate::words::Words as _;
 
-const LATEST: &str = "Latest";
 const HINT: &str = "Jump to the latest";
 
 impl SessionView {
@@ -40,7 +39,7 @@ pub fn lifted(button: Button, cx: &App) -> Div {
 fn floating(sheet: Sheet, button: Button, cx: &App) -> Div {
     let foot = div().absolute().bottom(space::S2).left_0().right_0();
     if sheet.annotated() {
-        let note = lifted(button.label(LATEST), cx).mr(-space::S2);
+        let note = lifted(button, cx).mr(-space::S2);
         return foot.child(sheet.row(Some(note.into_any_element()), div()));
     }
     foot.flex()

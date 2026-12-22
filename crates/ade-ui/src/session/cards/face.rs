@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::body;
 use super::{Held, moved, quiet, slip, title_line, waits};
@@ -35,6 +35,7 @@ pub(super) fn is_plan(tool: &str) -> bool {
 pub(crate) struct Face<'a> {
     pub id: EventId,
     pub agent: &'a str,
+    pub sign: Option<AnyElement>,
     pub task: Option<&'a str>,
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
@@ -111,6 +112,7 @@ pub(crate) fn face(
     let Face {
         id,
         agent,
+        sign,
         task,
         tool,
         asked,
@@ -174,7 +176,14 @@ pub(crate) fn face(
         .child(
             v_flex()
                 .w_full()
-                .child(title_line(title))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_start()
+                        .gap(space::S2)
+                        .children(sign)
+                        .child(title_line(title).flex_1().min_w_0()),
+                )
                 .children(task.map(|task| {
                     beneath(revealed(task).into_owned(), cx)
                         .id(ids::permission_action(id, "task"))

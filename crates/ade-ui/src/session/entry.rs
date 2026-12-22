@@ -7,10 +7,12 @@ use gpui_kit::{
 };
 
 use super::SessionView;
-use super::sheet::{Sheet, note};
+use super::sheet::Sheet;
+use crate::emblem::emblem;
 use crate::fill;
+use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, face, inner_ring, radius, sheet, space, width};
+use crate::tokens::{Type, inner_ring, radius, sheet, space, width};
 use crate::widgets::{ROW_GROUP, inline_icon, mono};
 
 pub(super) struct Toggle {
@@ -22,6 +24,10 @@ pub(super) struct Toggle {
 
 pub(super) struct Line {
     pub id: ElementId,
+    pub key: EventId,
+    pub icon: IconName,
+    pub named: String,
+    pub at_work: bool,
     pub tint: Option<Hsla>,
     pub label: RowLabel,
     pub extra: Option<AnyElement>,
@@ -32,23 +38,19 @@ pub(super) struct Line {
 fn spoken(line: &Line) -> SharedString {
     let label = &line.label;
     let parts = [
+        Some(&line.named),
         Some(&label.text),
         label.code.as_ref(),
         line.said.as_ref(),
         label.note.as_ref(),
     ];
-    let parts: Vec<&str> = parts.into_iter().flatten().map(String::as_str).collect();
+    let parts: Vec<&str> = parts
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .filter(|part| !part.is_empty())
+        .collect();
     parts.join(" ").into()
-}
-
-fn across_the_gutter(text: &str, alone: bool) -> (Option<&str>, Option<&str>) {
-    if !alone {
-        return (Some(text), None);
-    }
-    match text.split_once(' ') {
-        Some((verb, rest)) if verb.chars().all(char::is_alphabetic) => (Some(verb), Some(rest)),
-        _ => (None, Some(text)),
-    }
 }
 
 fn quiet_part(text: String) -> Div {
@@ -62,6 +64,10 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
     let name = spoken(&line);
     let Line {
         id,
+        key,
+        icon,
+        named,
+        at_work,
         tint,
         label,
         extra,
@@ -69,25 +75,18 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         toggle,
     } = line;
     let coded = label.code.is_some();
-    let ink = tint.unwrap_or(quiet);
-    let (verb, rest) = if sheet.annotated() {
-        across_the_gutter(&label.text, !coded && said.is_none())
-    } else {
-        (None, Some(label.text.as_str()))
-    };
-    let verb = verb.map(|verb| {
-        note(verb.to_owned(), face::META, sheet::ENTRY, ink)
-            .group_hover(ROW_GROUP, move |verb| {
-                verb.text_color(if tint.is_some() { ink } else { bright })
-            })
-            .into_any_element()
-    });
-    let rest = rest.map(|rest| {
-        quiet_part(rest.to_owned())
-            .when(coded || said.is_some(), |rest| {
-                rest.flex_none().max_w(width::NAME)
-            })
-            .when(!sheet.annotated(), |rest| rest.text_color(ink))
+    let ink = tint.unwrap_or(if at_work { theme.primary } else { quiet });
+    let lit = tint.is_some() || at_work;
+    let sign = emblem(ids::emblem(key), icon, named, sheet::ENTRY, ink)
+        .group_hover(ROW_GROUP, move |sign| {
+            sign.text_color(if lit { ink } else { bright })
+        })
+        .into_any_element();
+    let (beside, inline) = sheet.placed(sign);
+    let rest = (!label.text.is_empty()).then(|| {
+        quiet_part(label.text.clone()).when(coded || said.is_some(), |rest| {
+            rest.flex_none().max_w(width::NAME)
+        })
     });
     let body = h_flex()
         .id(id)
@@ -98,6 +97,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         .rounded(radius::MD)
         .type_meta()
         .text_color(quiet)
+        .children(inline)
         .children(rest)
         .children(said.map(|said| quiet_part(said).text_color(bright)))
         .children(label.code.map(|code| {
@@ -116,7 +116,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
                 .group_hover(ROW_GROUP, move |note| note.text_color(quiet))
         }));
     let row = match toggle {
-        None => sheet.row(verb, body.test_support()),
+        None => sheet.row(beside, body.test_support()),
         Some(toggle) => {
             let Toggle {
                 key,
@@ -130,7 +130,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
                 IconName::ChevronRight
             });
             sheet.row(
-                verb,
+                beside,
                 body.cursor_pointer()
                     .role(Role::Button)
                     .aria_label(name)
@@ -157,42 +157,27 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
 
 pub(super) fn answered(
     id: ElementId,
+    key: EventId,
+    icon: IconName,
     word: &'static str,
-    ink: Option<Hsla>,
     body: Div,
     sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let quiet = cx.theme().muted_foreground;
-    let ink = ink.unwrap_or(quiet);
     let line = sheet::ENTRY;
-    let verb = sheet
-        .annotated()
-        .then(|| note(word, face::META, line, ink).into_any_element());
-    let body = body
+    let sign = emblem(ids::emblem(key), icon, word, line, quiet).into_any_element();
+    let (beside, inline) = sheet.placed(sign);
+    let body = h_flex()
         .id(id)
         .w_full()
         .min_h(line)
+        .items_start()
+        .gap(space::S2)
         .type_meta()
         .line_height(line)
-        .text_color(quiet);
-    sheet.row(verb, body.test_support()).into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::across_the_gutter;
-
-    #[test]
-    fn a_sentence_is_split_after_its_verb() {
-        assert_eq!(
-            across_the_gutter("Edited 2 files, ran 1 command", true),
-            (Some("Edited"), Some("2 files, ran 1 command"))
-        );
-        assert_eq!(
-            across_the_gutter("3 tool calls", true),
-            (None, Some("3 tool calls"))
-        );
-        assert_eq!(across_the_gutter("Read", false), (Some("Read"), None));
-    }
+        .text_color(quiet)
+        .children(inline)
+        .child(body.flex_1().min_w_0());
+    sheet.row(beside, body.test_support()).into_any_element()
 }

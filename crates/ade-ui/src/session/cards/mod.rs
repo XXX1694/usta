@@ -18,7 +18,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
 use super::items::hour;
-use super::sheet::{Sheet, note, rule};
+use super::sheet::{Sheet, rule};
 use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, face as letter, sheet, size, space};
@@ -69,14 +69,18 @@ fn waits(waiting: bool, cx: &App) -> Div {
     .left(sheet::SLIP - sheet::RULE_HANG)
 }
 
-pub(super) fn beside(event: &TraceEvent, sheet: Sheet, cx: &App) -> Option<AnyElement> {
-    let line = size::HEADLINE;
+pub(super) fn beside(
+    event: &TraceEvent,
+    sign: AnyElement,
+    sheet: Sheet,
+    cx: &App,
+) -> Option<AnyElement> {
     sheet.annotated().then(|| {
         v_flex()
             .pt(space::S4)
-            .pr(sheet::SLIP - sheet::GAP + space::S4)
+            .pr(space::S3)
             .items_end()
-            .child(note(WAITS, letter::TITLE, line, fill::waiting(cx)))
+            .child(sign)
             .child(hour(event, size::META_LINE, letter::NOTE, cx))
             .into_any_element()
     })

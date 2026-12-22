@@ -36,6 +36,7 @@ struct Ending {
 pub struct Subagent {
     key: EventId,
     kind: String,
+    agent_id: Option<String>,
     launch: Option<Arc<TraceEvent>>,
     report: Option<Arc<TraceEvent>>,
     rows: Rows,
@@ -87,6 +88,7 @@ impl Subagent {
         Self {
             key,
             kind,
+            agent_id: None,
             launch: None,
             report: None,
             rows: Rows::default(),
@@ -105,6 +107,10 @@ impl Subagent {
 
     pub fn kind(&self) -> &str {
         &self.kind
+    }
+
+    pub fn agent_id(&self) -> Option<&str> {
+        self.agent_id.as_deref()
     }
 
     pub fn task(&self) -> Option<&str> {
@@ -199,6 +205,9 @@ impl Subagent {
     pub(super) fn hear(&mut self, event: Arc<TraceEvent>) {
         let at = event.finished_at.unwrap_or(event.started_at);
         self.heard_at = self.heard_at.max(at);
+        if self.agent_id.is_none() {
+            self.agent_id.clone_from(&event.agent_id);
+        }
         if event.id == self.key {
             self.ending = launch_ending(&event).or(self.ending);
             self.launch = Some(event);
