@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use ade_board::{Order, Platform, Variant};
 use ade_bridge::Asked;
-use ade_core::SessionId;
+use ade_core::{SessionId, board_platform};
 use ade_devices::{Orientation, TextSize, Theme};
 use serde_json::Value;
 
@@ -163,6 +163,7 @@ fn run(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<Strin
         .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
         .collect();
     let view = toolbox.board();
+    let name = scenario.name.clone();
     let id = view.board.start(Order {
         scenario,
         owner: session.to_string(),
@@ -172,6 +173,12 @@ fn run(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<Strin
     })?;
     let state = view.state().borrow().clone();
     let lanes = state.run(&id).map_or(0, |run| run.lanes.len());
+    let on = format!(
+        "{name} on {lanes} {}",
+        if lanes == 1 { "lane" } else { "lanes" }
+    );
+    let bench = toolbox.bench(session);
+    bench.step(&board_platform(&id), catalog::SCENARIO_RUN, &on, None);
     Ok(format!(
         "Started run {id} with {lanes} {}. It goes on without you: call scenario_result with this \
          id after a while. {}",

@@ -1,4 +1,5 @@
 mod beat;
+mod board;
 mod cast;
 mod crew;
 mod invoices;
@@ -40,6 +41,8 @@ pub enum Scene {
     PreviewPair,
     Asking,
     Long,
+    Board,
+    BoardReport,
 }
 
 pub struct Staged {
@@ -51,7 +54,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 11] = [
+    pub const ALL: [Scene; 13] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -63,6 +66,8 @@ impl Scene {
         Scene::PreviewPair,
         Scene::Asking,
         Scene::Long,
+        Scene::Board,
+        Scene::BoardReport,
     ];
 
     pub fn name(self) -> &'static str {
@@ -78,6 +83,8 @@ impl Scene {
             Scene::PreviewPair => "preview-pair",
             Scene::Asking => "asking",
             Scene::Long => "long",
+            Scene::Board => "board",
+            Scene::BoardReport => "board-report",
         }
     }
 
@@ -87,6 +94,10 @@ impl Scene {
 
     pub fn has_a_phone(self) -> bool {
         matches!(self, Scene::Preview | Scene::PreviewPair)
+    }
+
+    pub fn has_a_board(self) -> bool {
+        matches!(self, Scene::Board | Scene::BoardReport)
     }
 
     pub fn held_at() -> DateTime<Utc> {
@@ -106,6 +117,8 @@ impl Scene {
             Scene::PreviewPair => &pair::ROLE,
             Scene::Asking => &invoices::BEFORE_ASKING,
             Scene::Long => &long::ROLE,
+            Scene::Board => &board::GOING,
+            Scene::BoardReport => &board::OVER,
         }
     }
 

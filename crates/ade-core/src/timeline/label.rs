@@ -31,7 +31,7 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         RowKind::Edit if distinct == 1 => "Edited".to_owned(),
         RowKind::Edit => format!("Edited {distinct} files"),
         RowKind::Search => format!("Ran {} searches", events.len()),
-        RowKind::Device => format!("{} device actions", events.len()),
+        RowKind::Device | RowKind::Board => format!("{} device actions", events.len()),
         RowKind::Command | RowKind::Git => format!("Ran {} commands", events.len()),
         RowKind::Subagent => format!("{} subagents", events.len()),
         RowKind::Tool | RowKind::Work => format!("{} tool calls", events.len()),
@@ -149,6 +149,14 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
         },
         RowKind::Subagent => RowLabel {
             text: event.summary.clone(),
+            code: None,
+            note: None,
+        },
+        RowKind::Board => RowLabel {
+            text: match &event.payload {
+                TracePayload::Device { detail, .. } => detail.clone(),
+                _ => event.summary.clone(),
+            },
             code: None,
             note: None,
         },

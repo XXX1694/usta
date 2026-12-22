@@ -192,7 +192,21 @@ pub struct TraceEvent {
     pub finished_at: Option<DateTime<Utc>>,
 }
 
+pub const BOARD: &str = "board";
+
+pub fn board_platform(run: &str) -> String {
+    format!("{BOARD}:{run}")
+}
+
 impl TraceEvent {
+    pub fn board_run(&self) -> Option<&str> {
+        let TracePayload::Device { platform, .. } = &self.payload else {
+            return None;
+        };
+        let (place, run) = platform.split_once(':')?;
+        (place == BOARD && !run.is_empty()).then_some(run)
+    }
+
     pub fn new(
         session_id: SessionId,
         stage: Stage,
