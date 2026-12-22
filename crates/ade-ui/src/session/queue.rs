@@ -42,9 +42,15 @@ fn flush_after_settle(cx: &mut Context<SessionView>) {
     .detach();
 }
 
+struct Queued {
+    id: u64,
+    text: String,
+}
+
 #[derive(Default)]
 pub(super) struct QueueState {
-    pending: HashMap<SessionId, VecDeque<String>>,
+    pending: HashMap<SessionId, VecDeque<Queued>>,
+    next: u64,
     awaiting: HashMap<SessionId, Instant>,
     held: HashSet<SessionId>,
 }
@@ -72,11 +78,16 @@ impl SessionView {
             }
             return sent;
         }
+        let queued = Queued {
+            id: self.queue.next,
+            text: text.trim().to_owned(),
+        };
+        self.queue.next += 1;
         self.queue
             .pending
             .entry(session)
             .or_default()
-            .push_back(text.trim().to_owned());
+            .push_back(queued);
         cx.notify();
         true
     }
@@ -85,13 +96,13 @@ impl SessionView {
         self.queue
             .pending
             .get(&session)
-            .map(|pending| pending.iter().cloned().collect())
+            .map(|pending| pending.iter().map(|queued| queued.text.clone()).collect())
             .unwrap_or_default()
     }
 
-    fn unqueue(&mut self, session: SessionId, at: usize, cx: &mut Context<Self>) {
+    fn unqueue(&mut self, session: SessionId, id: u64, cx: &mut Context<Self>) {
         if let Some(pending) = self.queue.pending.get_mut(&session) {
-            pending.remove(at);
+            pending.retain(|queued| queued.id != id);
         }
         self.drop_emptied();
         cx.notify();
@@ -126,7 +137,7 @@ impl SessionView {
     }
 
     fn send_next(&mut self, session: SessionId, cx: &mut Context<Self>) -> bool {
-        let Some(text) = self
+        let Some(queued) = self
             .queue
             .pending
             .get_mut(&session)
@@ -134,16 +145,16 @@ impl SessionView {
         else {
             return false;
         };
-        let sent = self
-            .cockpit
-            .update(cx, |cockpit, cx| cockpit.send_prompt_to(session, &text, cx));
+        let sent = self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.send_prompt_to(session, &queued.text, cx)
+        });
         if sent {
             self.queue.awaiting.insert(session, motion::now(cx));
             flush_after_settle(cx);
-            self.note_sent(session, &text, cx);
+            self.note_sent(session, &queued.text, cx);
             self.drop_emptied();
         } else if let Some(pending) = self.queue.pending.get_mut(&session) {
-            pending.push_front(text);
+            pending.push_front(queued);
         }
         sent
     }
@@ -237,10 +248,11 @@ pub(super) fn queued_rows(
         .pending
         .get(&session)
         .filter(|pending| !pending.is_empty())?;
-    let rows = pending.iter().enumerate().map(|(at, text)| {
-        let remove = Button::new(ids::queued_remove(session, at))
-            .on_click(cx.listener(move |view, _, _, cx| view.unqueue(session, at, cx)));
-        queue_row(ids::queued(session, at), text, remove, cx)
+    let rows = pending.iter().map(|queued| {
+        let id = queued.id;
+        let remove = Button::new(ids::queued_remove(session, id))
+            .on_click(cx.listener(move |view, _, _, cx| view.unqueue(session, id, cx)));
+        queue_row(ids::queued(session, id), &queued.text, remove, cx)
             .test_support()
             .into_any_element()
     });

@@ -13,10 +13,10 @@ pub const COMPOSER_GOAL: &str = "composer-goal";
 pub const QUEUE: &str = "composer-queue";
 pub const QUEUE_SEND: &str = "composer-queue-send";
 
-pub fn queued(session: SessionId, at: usize) -> ElementId {
-    ElementId::Name(SharedString::from(format!("queued-{session}-{at}")))
+pub fn queued(session: SessionId, id: u64) -> ElementId {
+    ElementId::Name(SharedString::from(format!("queued-{session}-{id}")))
 }
 
-pub fn queued_remove(session: SessionId, at: usize) -> ElementId {
-    ElementId::Name(SharedString::from(format!("queued-remove-{session}-{at}")))
+pub fn queued_remove(session: SessionId, id: u64) -> ElementId {
+    ElementId::Name(SharedString::from(format!("queued-remove-{session}-{id}")))
 }

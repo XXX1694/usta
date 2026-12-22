@@ -61,3 +61,26 @@ fn a_queue_goes_on_after_a_command_that_starts_no_turn(cx: &mut TestAppContext) 
     drain(cx);
     assert!(agent_screen(&shell, id, cx).contains("then add tests"));
 }
+
+#[gpui_kit::test]
+fn a_queued_message_keeps_its_id_when_the_one_before_it_is_sent(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "then add tests", "enter");
+    write(cx, "then push", "enter");
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::queued(id, 0)).is_some());
+        assert!(window.try_find(ids::queued(id, 1)).is_some());
+    });
+
+    status(&shell, id, AgentStatus::Idle, cx);
+    settle(cx);
+
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::queued(id, 0)).is_none());
+        assert!(window.try_find(ids::queued(id, 1)).is_some());
+    });
+}
