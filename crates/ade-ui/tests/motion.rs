@@ -58,10 +58,10 @@ fn a_working_agent_breathes_until_motion_is_reduced(cx: &mut TestAppContext) {
 
     open_session(&shell, cx, busy.id);
     cx.update(|window, _| assert!(shows(window, ids::SESSION_THINKING)));
-    assert_eq!(
-        wakeups_over(WATCHED, &shell, cx),
-        0,
-        "the session header and the thinking dots stand still"
+    let woken = wakeups_over(WATCHED * 3, &shell, cx);
+    assert!(
+        (2..=3).contains(&woken),
+        "in three seconds only the seconds of the turn move, not the header or the dots: {woken}"
     );
 
     reduce_motion(false, cx);
