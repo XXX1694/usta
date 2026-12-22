@@ -5,10 +5,10 @@ mod support;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, PlanUsage, Project, SessionId, TaskSession, ToolStatus, TraceKind,
-    TracePayload,
+    AgentStatus, BusEvent, GateStatus, PlanUsage, Project, SessionId, TaskSession, ToolStatus,
+    TraceKind, TracePayload,
 };
-use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, home_sections, sidebar_groups};
+use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, home_sections, is_moving, sidebar_groups};
 use ade_ui::ids;
 use chrono::TimeDelta;
 use gpui_kit::test::TestWindowExt;
@@ -235,4 +235,48 @@ fn reads_in_one_turn_merge_and_a_new_turn_starts_fresh(cx: &mut TestAppContext) 
             "prompt, three reads as one row, prompt, one read"
         );
     });
+}
+
+#[test]
+fn failed_checks_are_told_the_same_way_everywhere() {
+    let harbor = project("harbor_app");
+    let checked =
+        |title: &str, status| session(&harbor, title, status).with_gate_status(GateStatus::Failed);
+    let sessions = [
+        checked("Resting", AgentStatus::Idle),
+        checked("To review", AgentStatus::ReadyForReview),
+        checked("Fixing", AgentStatus::Working),
+        session(&harbor, "Quiet", AgentStatus::Idle),
+    ];
+    let state = state_of(&harbor, &sessions);
+    let failing = [sessions[0].id, sessions[1].id];
+    let ids = |sessions: Vec<&Arc<TaskSession>>| -> Vec<SessionId> {
+        sessions.into_iter().map(|session| session.id).collect()
+    };
+
+    let home = home_sections(&state, true).remove(0);
+    assert_eq!(
+        (home.key, ids(home.sessions)),
+        (HomeKey::NeedsYou, failing.to_vec())
+    );
+    assert_eq!(state.needs_you_count(), 2);
+    assert_eq!(ids(state.pending()), failing);
+    let active = sidebar_groups(&state, &[], "").remove(0);
+    assert_eq!(active.key, GroupKey::Active);
+    assert_eq!(
+        ids(active.sessions),
+        [failing[0], failing[1], sessions[2].id]
+    );
+}
+
+#[test]
+fn an_ended_session_is_never_drawn_as_an_active_one() {
+    let harbor = project("harbor_app");
+    for status in [AgentStatus::Done, AgentStatus::Failed] {
+        let ended = session(&harbor, "Old task", status).with_gate_status(GateStatus::Failed);
+        assert!(!is_moving(&ended), "{status:?}");
+        let groups_of = state_of(&harbor, &[ended]);
+        let groups = sidebar_groups(&groups_of, &[], "");
+        assert!(groups.iter().all(|group| group.key != GroupKey::Active));
+    }
 }

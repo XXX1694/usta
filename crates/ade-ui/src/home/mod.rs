@@ -148,7 +148,7 @@ fn header(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Div {
     let within = |key: HomeKey| {
         state
             .active_sessions()
-            .filter(|session| HomeKey::of(session.agent_status) == key)
+            .filter(|session| HomeKey::of(session) == key)
             .count()
     };
     let (needing, ready) = (state.needs_you_count(), within(HomeKey::Review));

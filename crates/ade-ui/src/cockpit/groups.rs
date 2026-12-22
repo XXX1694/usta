@@ -44,10 +44,8 @@ pub struct SidebarGroup<'a> {
 }
 
 pub fn is_moving(session: &TaskSession) -> bool {
-    matches!(
-        session.agent_status,
-        AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::GateFailed
-    ) || session.gate_status == GateStatus::Failed
+    let key = HomeKey::of(session);
+    session.is_active() && matches!(key, HomeKey::Working | HomeKey::NeedsYou)
 }
 
 pub fn sidebar_groups<'a>(
@@ -142,18 +140,20 @@ impl HomeKey {
         }
     }
 
-    pub fn of(status: AgentStatus) -> Self {
-        match status {
+    pub fn of(session: &TaskSession) -> Self {
+        let checks_failed = session.is_active() && session.gate_status == GateStatus::Failed;
+        match session.agent_status {
             AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed => {
                 HomeKey::NeedsYou
             }
             AgentStatus::Working => HomeKey::Working,
+            _ if checks_failed => HomeKey::NeedsYou,
             AgentStatus::ReadyForReview => HomeKey::Review,
             AgentStatus::Idle | AgentStatus::Done => HomeKey::Idle,
         }
     }
 
-    fn waits_for_you(self) -> bool {
+    pub(super) fn waits_for_you(self) -> bool {
         matches!(self, HomeKey::NeedsYou | HomeKey::Review)
     }
 }
@@ -174,7 +174,7 @@ pub fn home_sections(state: &CockpitState, pending_only: bool) -> Vec<HomeSectio
             sessions: sessions
                 .iter()
                 .copied()
-                .filter(|session| HomeKey::of(session.agent_status) == key)
+                .filter(|session| HomeKey::of(session) == key)
                 .collect(),
         })
         .filter(|section| !section.sessions.is_empty())

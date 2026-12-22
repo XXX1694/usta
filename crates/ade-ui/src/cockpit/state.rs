@@ -89,14 +89,14 @@ impl CockpitState {
     pub fn pending(&self) -> Vec<&Arc<TaskSession>> {
         self.by_project()
             .into_iter()
-            .filter(|session| is_pending(session.agent_status))
+            .filter(|session| HomeKey::of(session).waits_for_you())
             .collect()
     }
 
     pub fn in_progress(&self) -> Vec<&Arc<TaskSession>> {
         self.by_project()
             .into_iter()
-            .filter(|session| !is_pending(session.agent_status))
+            .filter(|session| !HomeKey::of(session).waits_for_you())
             .collect()
     }
 
@@ -128,7 +128,7 @@ impl CockpitState {
 
     pub fn needs_you_count(&self) -> usize {
         self.active_sessions()
-            .filter(|session| HomeKey::of(session.agent_status) == HomeKey::NeedsYou)
+            .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
             .count()
     }
 
@@ -297,15 +297,5 @@ pub fn rests(status: AgentStatus) -> bool {
     !matches!(
         status,
         AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::GateFailed
-    )
-}
-
-pub fn is_pending(status: AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::NeedsYou
-            | AgentStatus::GateFailed
-            | AgentStatus::ReadyForReview
-            | AgentStatus::Failed
     )
 }
