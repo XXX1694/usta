@@ -7,9 +7,12 @@ use super::SessionView;
 use crate::status::agent_name;
 
 const GOAL_PLACEHOLDER: &str = "Describe what done means…";
+pub(super) const CARD_OPEN: &str = "Answer the card above first";
 
-pub(super) fn placeholder(agent: AgentKind, goal: bool) -> String {
-    if goal {
+pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
+    if card {
+        CARD_OPEN.to_owned()
+    } else if goal {
         GOAL_PLACEHOLDER.to_owned()
     } else {
         format!("Reply to {}…", agent_name(agent))
@@ -43,11 +46,15 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.placeholder_for != agent {
-            self.placeholder_for = agent;
-            let goal = self.goal.mode;
+        let card = self
+            .shown
+            .and_then(|session| self.cockpit.read(cx).state().timeline(session))
+            .is_some_and(|timeline| timeline.awaiting_user().is_some());
+        let text = placeholder(agent, self.goal.mode, card);
+        if self.placeholder != text {
+            self.placeholder.clone_from(&text);
             self.composer.update(cx, |composer, cx| {
-                composer.set_placeholder(placeholder(agent, goal), window, cx);
+                composer.set_placeholder(text, window, cx);
             });
         }
     }

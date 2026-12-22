@@ -177,7 +177,6 @@ pub mod width {
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const CONTEXT_BAR: Pixels = px(64.);
     pub const METER: Pixels = px(64.);
     pub const LANE_STEPS: Pixels = px(132.);
     pub const LANE_COUNT: Pixels = px(64.);

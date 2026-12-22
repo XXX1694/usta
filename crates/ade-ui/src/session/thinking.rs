@@ -26,7 +26,12 @@ pub(super) fn thinking_bar(
     let elapsed = since
         .map(|since| now(cx).saturating_duration_since(since))
         .unwrap_or_default();
-    let word = SharedString::from(format!("{}…", verb(elapsed)));
+    let crew = session
+        .activity
+        .clone()
+        .filter(|_| session.waits_for_subagents);
+    let doing = session.activity.clone().filter(|_| crew.is_none());
+    let word = SharedString::from(crew.unwrap_or_else(|| format!("{}…", verb(elapsed))));
     let base = theme.muted_foreground;
     let bright = mix(theme.foreground, theme.ring, BRIGHT_TINT);
     let said = div().flex_none().font_medium();
@@ -40,29 +45,39 @@ pub(super) fn thinking_bar(
         )
         .into_any_element()
     };
+    let mark = agent_mark(
+        session.agent,
+        AgentStatus::Working,
+        true,
+        ids::thinking(session.id),
+        cx,
+    );
     Some(
         h_flex()
             .id(ids::SESSION_THINKING)
-            .px(space::S2)
+            .relative()
+            .w_full()
             .gap(space::S2)
             .type_meta()
             .text_color(base)
-            .child(agent_mark(
-                session.agent,
-                AgentStatus::Working,
-                true,
-                ids::thinking(session.id),
-                cx,
-            ))
+            .child(
+                h_flex()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(-space::HANG)
+                    .child(mark),
+            )
             .child(said)
             .when(!calm, |bar| {
                 bar.child(div().flex_none().child(SharedString::from(clock(elapsed))))
             })
-            .children(session.activity.clone().map(|activity| {
+            .children(doing.map(|doing| {
                 div()
                     .min_w_0()
+                    .pl(space::S2)
                     .truncate()
-                    .child(SharedString::from(format!("· {activity}")))
+                    .child(SharedString::from(doing))
             }))
             .test_support()
             .into_any_element(),

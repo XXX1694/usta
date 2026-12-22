@@ -11,11 +11,10 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::goal::{self, Goal, GoalSignal};
-use super::input;
 use crate::ids;
 use crate::motion;
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, size, space};
 use crate::widgets::row_icon;
 
 const TITLE: &str = "Goal";
@@ -100,7 +99,7 @@ impl SessionView {
 
     pub fn toggle_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.goal.mode {
-            self.leave_goal_mode(window, cx);
+            self.leave_goal_mode(cx);
         } else {
             self.enter_goal_mode(window, cx);
         }
@@ -108,15 +107,13 @@ impl SessionView {
 
     pub(super) fn enter_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.goal.mode = true;
-        self.refresh_placeholder(window, cx);
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
         cx.notify();
     }
 
-    pub(super) fn leave_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn leave_goal_mode(&mut self, cx: &mut Context<Self>) {
         self.goal.mode = false;
-        self.refresh_placeholder(window, cx);
         cx.notify();
     }
 
@@ -131,15 +128,8 @@ impl SessionView {
         if self.submit(&command, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
-            self.leave_goal_mode(window, cx);
+            self.leave_goal_mode(cx);
         }
-    }
-
-    pub(super) fn refresh_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = input::placeholder(self.placeholder_for, self.goal.mode);
-        self.composer.update(cx, |composer, cx| {
-            composer.set_placeholder(text, window, cx)
-        });
     }
 }
 
@@ -182,9 +172,9 @@ pub fn face(condition: &str, spent: &str, actions: [Button; 2], cx: &App) -> Div
     let theme = cx.theme();
     v_flex()
         .w_full()
-        .gap(space::CARD_GAP)
         .relative()
         .card(cx)
+        .py(space::S2)
         .child(
             h_flex()
                 .gap(space::S2)
@@ -197,19 +187,21 @@ pub fn face(condition: &str, spent: &str, actions: [Button; 2], cx: &App) -> Div
                 )
                 .child(
                     h_flex()
-                        .gap(space::S1)
+                        .gap(space::S2)
                         .type_meta()
                         .text_color(theme.muted_foreground)
-                        .child("·")
                         .child(div().text_color(theme.primary).child(ACTIVE))
-                        .child(SharedString::from(format!("· {spent}"))),
+                        .child(SharedString::from(spent.to_owned())),
                 )
                 .child(div().flex_1())
                 .children(actions),
         )
         .child(
             div()
+                .pl(size::ICON + space::S2)
+                .pb(space::S1)
                 .type_body()
+                .text_color(theme.muted_foreground)
                 .line_clamp(layout::GOAL_LINES)
                 .child(SharedString::from(condition.to_owned())),
         )

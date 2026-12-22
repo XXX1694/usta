@@ -13,7 +13,8 @@ use gpui_kit::{
 use super::SessionView;
 use crate::ids;
 use crate::motion;
-use crate::tokens::{Type, space};
+use crate::surface::Card as _;
+use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, row_icon};
 
 const SETTLE: Duration = Duration::from_secs(3);
@@ -211,8 +212,8 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
     h_flex()
         .id(id)
         .w_full()
+        .h(size::ROW)
         .gap(space::S2)
-        .px(space::S2)
         .type_meta()
         .child(row_icon(IconName::Clock).text_color(cx.theme().muted_foreground))
         .child(
@@ -222,7 +223,12 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
                 .truncate()
                 .child(SharedString::from(text.replace('\n', " "))),
         )
-        .child(remove.ghost().icon(IconName::X).tooltip(REMOVE))
+        .child(
+            div()
+                .flex_none()
+                .mr(-space::ICON_EDGE)
+                .child(remove.ghost().icon(IconName::X).tooltip(REMOVE)),
+        )
 }
 
 pub fn queue_list(
@@ -232,13 +238,14 @@ pub fn queue_list(
 ) -> Div {
     v_flex()
         .w_full()
-        .gap(space::S0_5)
+        .card(cx)
+        .py(space::S1)
         .child(
             h_flex()
                 .w_full()
-                .px(space::S2)
+                .min_h(size::ROW)
                 .gap(space::S2)
-                .type_caption()
+                .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .child(
                     div()

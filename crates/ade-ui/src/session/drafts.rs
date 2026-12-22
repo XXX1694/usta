@@ -47,7 +47,6 @@ impl SessionView {
             .and_then(|session| self.drafts.0.remove(&session))
             .unwrap_or_default();
         self.goal.mode = draft.goal;
-        self.refresh_placeholder(window, cx);
         self.write(draft.text, window, cx);
     }
 

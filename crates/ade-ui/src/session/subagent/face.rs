@@ -7,15 +7,12 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, Pixels, SharedString, Stateful, TestSupportExt,
-    Window, div,
+    AnyElement, App, Div, ElementId, Pixels, SharedString, Stateful, TestSupportExt, div,
 };
 
-use super::controls::Room;
-use super::items::{Place, Shape, step};
-use super::reader::{Reading, reader};
-use super::said::{first_words, said};
-use super::{SessionView, composer};
+use super::super::controls::Room;
+use super::super::reader::{Reading, reader};
+use super::super::said::{first_words, said};
 use crate::cockpit::rests;
 use crate::craft::clock;
 use crate::fill;
@@ -25,22 +22,31 @@ use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{ROW_GROUP, dot, glyph, inline_icon, list_mark, mono, row_icon};
 
-const STARTING: &str = "Starting";
+pub(super) const STARTING: &str = "Starting";
 const WAITS: &str = "Waits for your answer";
-const NO_STEPS: &str = "No steps were seen";
 const DONE: &str = "Done";
 const NO_REPORT: &str = "Ended without a report";
 const NO_REASON: &str = "Stopped without saying why";
 const SHORT_REPORT: usize = 280;
 const SHORT_LINES: usize = 3;
-const ONE_LINE: usize = 48;
 
 pub(crate) struct Glance<'a> {
     pub subagent: &'a Subagent,
     pub state: SubagentState,
     pub open: bool,
+    pub unfolded: f32,
     pub room: Room,
     pub now: DateTime<Utc>,
+}
+
+impl Glance<'_> {
+    fn told_below(&self) -> f32 {
+        match self.state {
+            SubagentState::Working | SubagentState::Waiting => 0.0,
+            _ if self.subagent.report().is_none() => 0.0,
+            _ => self.unfolded,
+        }
+    }
 }
 
 pub(crate) fn state_of(subagent: &Subagent, status: AgentStatus) -> SubagentState {
@@ -103,6 +109,9 @@ fn spent(glance: &Glance<'_>, cx: &App) -> Option<String> {
 }
 
 fn described(label: RowLabel, cx: &App) -> Div {
+    if let (None, Some(note)) = (&label.code, &label.note) {
+        return plain(format!("{} · {note}", label.text));
+    }
     h_flex()
         .min_w_0()
         .gap(space::S1)
@@ -155,6 +164,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
         None => (subagent.kind(), None),
     };
     let roomy = glance.room > Room::Tight;
+    let left = 1.0 - glance.told_below();
     h_flex()
         .id(id.clone())
         .group(ROW_GROUP)
@@ -198,7 +208,9 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 )
                 .child(
                     h_flex()
-                        .h(size::META_LINE)
+                        .h(size::META_LINE * left)
+                        .overflow_hidden()
+                        .opacity(left)
                         .type_meta()
                         .text_color(match glance.state {
                             SubagentState::Waiting => fill::waiting(cx),
@@ -251,8 +263,8 @@ pub(crate) fn nested(cx: &App) -> Div {
     h_flex()
         .w_full()
         .items_stretch()
-        .pl(space::CARD)
-        .pr(space::CARD)
+        .px(space::CARD)
+        .pt(space::S1)
         .pb(space::S3)
         .gap(space::S2)
         .child(
@@ -272,9 +284,6 @@ pub(crate) fn report(
     cx: &App,
 ) -> Option<AnyElement> {
     let (id, text) = subagent.report()?;
-    if text.lines().count() == 1 && text.chars().count() <= ONE_LINE {
-        return None;
-    }
     let short = text.chars().count() <= SHORT_REPORT && text.lines().count() <= SHORT_LINES;
     let body = div()
         .id(ids::subagent_report(subagent.key()))
@@ -289,101 +298,4 @@ pub(crate) fn report(
     let canvas = cx.theme().background;
     let key = ids::subagent_page(subagent.key());
     Some(reader(key, reading, room, canvas, page, cx).into_any_element())
-}
-
-pub(super) fn block(
-    view: &SessionView,
-    ix: usize,
-    subagent: &Subagent,
-    place: Place,
-    window: &Window,
-    cx: &Context<SessionView>,
-) -> AnyElement {
-    let key = subagent.key();
-    let joins = |shape: Option<Shape>| shape == Some(Shape::Block);
-    let glance = Glance {
-        subagent,
-        state: state_of(subagent, view.shown_status(cx)),
-        open: view.is_expanded(key),
-        room: composer::room(view.composer_width.get()),
-        now: Utc::now(),
-    };
-    let reveal = view.reveal(key, window, cx);
-    let hover = fill::hover(cx);
-    let (first, last) = (!joins(place.before), !joins(place.after));
-    let corner = radius::LG - layout::HAIRLINE;
-    let closed = !reveal.shown();
-    stacked(first, last, cx)
-        .child(
-            header(ids::subagent(key), &glance, cx)
-                .when(first, |head| head.rounded_t(corner))
-                .when(last && closed, |head| head.rounded_b(corner))
-                .hover(move |style| style.bg(hover))
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
-                .test_support(),
-        )
-        .when(reveal.shown(), |frame| {
-            frame.child(reveal.wrap(inside(view, ix, subagent, window, cx)))
-        })
-        .into_any_element()
-}
-
-fn inside(
-    view: &SessionView,
-    ix: usize,
-    subagent: &Subagent,
-    window: &Window,
-    cx: &Context<SessionView>,
-) -> Div {
-    let key = subagent.key();
-    let trimmed = usize::try_from(subagent.trimmed()).unwrap_or(usize::MAX);
-    let mut before = None;
-    let steps: Vec<AnyElement> = subagent
-        .items()
-        .iter()
-        .map(|item| {
-            let shape = Shape::of(item);
-            let gap = before.map(|_| shape.gap_after(before));
-            before = Some(shape);
-            div()
-                .w_full()
-                .type_body()
-                .when_some(gap, |row, gap| row.pt(gap))
-                .child(step(view, ix, item, window, cx))
-                .into_any_element()
-        })
-        .collect();
-    let written = report(subagent, view.readings.get(&key), view.page_room, cx);
-    let empty = steps.is_empty() && written.is_none();
-    let nothing = if subagent.is_open() {
-        STARTING
-    } else {
-        NO_STEPS
-    };
-    nested(cx).child(
-        v_flex()
-            .id(ids::subagent_steps(key))
-            .flex_1()
-            .min_w_0()
-            .gap(space::S2)
-            .when(trimmed > 0, |list| {
-                list.child(hint(
-                    format!("{} not kept", counted(trimmed, "earlier row")),
-                    cx,
-                ))
-            })
-            .when(!steps.is_empty(), |list| {
-                list.child(v_flex().w_full().children(steps))
-            })
-            .children(written)
-            .when(empty, |list| list.child(hint(nothing.to_owned(), cx)))
-            .test_support(),
-    )
-}
-
-fn hint(text: String, cx: &App) -> Div {
-    div()
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(text))
 }

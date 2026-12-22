@@ -4,6 +4,7 @@ mod composer;
 mod foundations;
 mod look;
 mod steps;
+mod subagents;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -21,7 +22,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 26] = [
+const SECTIONS: [(&str, &str, Sample); 27] = [
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -74,7 +75,7 @@ const SECTIONS: [(&str, &str, Sample); 26] = [
     ),
     (
         "Context",
-        "How full the conversation is, as a bar and in tokens, at the right of the line above the composer. The bar turns amber from 70 %, when Compact appears.",
+        "How full the conversation is, in quiet tokens in the composer's row of controls; a narrow composer shows the share alone. It turns amber from 70 %, when Compact appears.",
         composer::context,
     ),
     (
@@ -89,7 +90,7 @@ const SECTIONS: [(&str, &str, Sample); 26] = [
     ),
     (
         "Goal",
-        "Goal mode lights the whole composer and swaps Send for Start goal. The card shows only what Usta knows: the condition, how long it has run, Status and Stop.",
+        "Goal mode rings the whole composer and swaps Send for Start goal. The card shows only what Usta knows: the condition, how long it has run, Status and Stop.",
         composer::goal,
     ),
     (
@@ -98,8 +99,13 @@ const SECTIONS: [(&str, &str, Sample); 26] = [
         steps::steps,
     ),
     (
+        "Subagents",
+        "One row per subagent: its task, its type, how many steps and how long, and a mark for its state. The line under the task says what it does now, then what it reported. Neighbours join into one stack; a click unfolds the steps and the whole report.",
+        subagents::subagents,
+    ),
+    (
         "Toasts",
-        "A column with a gap, newest first, three at most. Under the session header in a session, in the bottom corner on Home. A problem stays until it is closed; a passing note leaves by itself.",
+        "At the top centre of the middle column, under the head, newest first, three at most. A passing note leaves after 6 s, a note about a session after 10 s, a problem stays until it is closed.",
         composer::toasts,
     ),
     (
@@ -109,7 +115,7 @@ const SECTIONS: [(&str, &str, Sample); 26] = [
     ),
     (
         "Asking",
-        "What the agent wants to do, whole: a command, a change or a plan scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
+        "One frame for everything that waits: XL corners, the amber ring and the only glow in the window. A command, a change or a plan is shown whole and scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
         asking::asking,
     ),
     (

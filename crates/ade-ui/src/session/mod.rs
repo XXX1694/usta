@@ -46,11 +46,11 @@ use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, Timeline
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
-    Subscription, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Div, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
+    Pixels, Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
@@ -79,7 +79,7 @@ pub struct SessionView {
     tasks_open: Option<bool>,
     short: bool,
     composer: Entity<TextareaState>,
-    placeholder_for: AgentKind,
+    placeholder: String,
     effort: EffortState,
     slash: SlashState,
     goal: GoalState,
@@ -93,11 +93,11 @@ pub struct SessionView {
 
 impl SessionView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder_for = AgentKind::Claude;
+        let placeholder = input::placeholder(AgentKind::Claude, false, false);
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
-                .placeholder(input::placeholder(placeholder_for, false))
+                .placeholder(placeholder.clone())
                 .submit_on_enter(true)
         });
         let effort_slider = cx.new(|_| effort::slider_state());
@@ -152,7 +152,7 @@ impl SessionView {
             tasks_open: None,
             short: false,
             composer,
-            placeholder_for,
+            placeholder,
             effort: EffortState::new(effort_slider, cx.focus_handle()),
             slash: SlashState::default(),
             goal: GoalState::default(),
@@ -179,6 +179,10 @@ impl SessionView {
 
     pub fn row_count(&self) -> usize {
         self.list.item_count()
+    }
+
+    pub fn placeholder(&self) -> &str {
+        &self.placeholder
     }
 
     pub fn composer(&self) -> &Entity<TextareaState> {
@@ -260,6 +264,14 @@ impl SessionView {
         )
     }
 
+    fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &App) -> Div {
+        let quiet = self.list.item_count() == 0;
+        let line = thinking::thinking_bar(session, since, cx)
+            .or_else(|| blank::resume_bar(&self.cockpit, session, cx).filter(|_| !quiet))
+            .or_else(|| blank::silent_bar(&self.cockpit, session, cx).filter(|_| !quiet));
+        h_flex().w_full().min_h(size::ROW).children(line)
+    }
+
     fn render_item(
         &mut self,
         ix: usize,
@@ -320,6 +332,7 @@ impl Render for SessionView {
                     .min_h_0()
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .child(column_head::fade(cx))
+                    .child(jump::fade_out(cx))
                     .test_support()
                     .vertical_scrollbar(&self.list)
                     .children(jump::watched(self, cx))
@@ -330,30 +343,11 @@ impl Render for SessionView {
                     v_flex()
                         .w_full()
                         .gap(space::S1)
-                        .children(
-                            (self.list.item_count() > 0)
-                                .then(|| blank::resume_bar(&self.cockpit, &session, cx))
-                                .flatten(),
-                        )
-                        .children(
-                            (self.list.item_count() > 0)
-                                .then(|| blank::silent_bar(&self.cockpit, &session, cx))
-                                .flatten(),
-                        )
                         .children(queue::queued_rows(self, session.id, cx))
-                        .children(usage::status_line(
-                            thinking::thinking_bar(&session, since, cx),
-                            usage::usage_line(
-                                &session,
-                                block.is_none(),
-                                composer::room(self.composer_width.get()),
-                                cx,
-                            ),
-                        ))
+                        .child(self.status(&session, since, cx))
                         .child(composer::composer(self, &session, window, cx)),
                 )
                 .flex_none()
-                .pt(space::S2)
                 .pb(space::S4),
             )
             .into_any_element()

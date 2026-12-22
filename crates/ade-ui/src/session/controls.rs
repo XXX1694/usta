@@ -168,16 +168,12 @@ impl Controls<'_> {
     }
 
     pub fn goal(&self, on: bool, cx: &Context<SessionView>) -> AnyElement {
-        let ring = cx.theme().ring;
         let button = Button::new(ids::COMPOSER_GOAL)
-            .outline()
+            .ghost()
             .icon(IconName::Target)
             .selected(on)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(GOAL_HINT))
-            .when(self.enabled, |button| {
-                button.border_color(crate::fill::ring(cx)).text_color(ring)
-            })
             .on_click(cx.listener(|view, _, window, cx| view.toggle_goal_mode(window, cx)));
         if self.room == Room::Roomy {
             button.label(GOAL_LABEL).into_any_element()

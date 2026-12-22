@@ -111,6 +111,10 @@ impl Reveal {
         }
     }
 
+    pub fn progress(&self) -> f32 {
+        self.progress
+    }
+
     pub fn shown(&self) -> bool {
         self.open || self.progress > 0.0
     }

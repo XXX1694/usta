@@ -6,18 +6,19 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
 use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal, stop_button};
+use crate::session::controls::Room;
 use crate::session::controls::command_row;
 use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
 use crate::session::queue::{queue_list, queue_row};
 use crate::session::slash::{COMMANDS, Pick, Scale, effort_command, picks};
 use crate::session::slash_list;
-use crate::session::usage::context_bar;
+use crate::session::usage::{compact_button, context_figure};
 use crate::session::{jump_button, lifted};
 use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{Idle as _, glyph, lit_primary};
+use crate::widgets::{Idle as _, glyph};
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
 const PLACEHOLDER: &str = "Describe what done means…";
@@ -41,6 +42,7 @@ fn popover(content: impl IntoElement, cx: &App) -> Div {
 }
 
 fn chips(cx: &App) -> Div {
+    let lit = cx.theme().foreground;
     h_flex().flex_wrap().gap(space::S6).children(
         Effort::ALL
             .iter()
@@ -51,16 +53,17 @@ fn chips(cx: &App) -> Div {
                     .child(notches(
                         Some(Scale::FULL.position(*effort)),
                         Scale::FULL,
+                        lit,
                         cx,
                     ))
                     .child(effort.label());
                 labelled(effort_command(*effort), chip, cx)
             })
             .chain([
-                labelled("not chosen yet", notches(None, Scale::FULL, cx), cx),
+                labelled("not chosen yet", notches(None, Scale::FULL, lit, cx), cx),
                 labelled(
                     "without xhigh",
-                    notches(Some(2.0), Scale::WITHOUT_XHIGH, cx),
+                    notches(Some(2.0), Scale::WITHOUT_XHIGH, lit, cx),
                     cx,
                 ),
             ]),
@@ -191,7 +194,8 @@ pub fn goal(cx: &App) -> AnyElement {
         .child(goal_strip(goal_cancel(), cx))
         .child(
             div()
-                .px(space::S1)
+                .px(space::S2)
+                .py(space::S2)
                 .type_body()
                 .text_color(theme.muted_foreground)
                 .child(PLACEHOLDER),
@@ -222,7 +226,7 @@ pub fn goal(cx: &App) -> AnyElement {
     let written = shell(true, true, cx)
         .w(width::COMPOSER_ROOMY)
         .child(goal_strip(goal_cancel(), cx))
-        .child(div().px(space::S1).type_body().child(GOAL_SAMPLE))
+        .child(div().p(space::S2).type_body().child(GOAL_SAMPLE))
         .child(
             h_flex()
                 .gap(space::S1)
@@ -232,7 +236,7 @@ pub fn goal(cx: &App) -> AnyElement {
                         .icon(IconName::Plus),
                 )
                 .child(div().flex_1())
-                .child(lit_primary(start_goal(), true, cx)),
+                .child(start_goal()),
         );
     v_flex()
         .gap(space::S6)
@@ -269,45 +273,31 @@ pub fn toasts(cx: &App) -> AnyElement {
 }
 
 pub fn context(cx: &App) -> AnyElement {
-    let bar = |used: u64, full: bool| {
-        context_bar(
-            ContextUsage {
-                used_tokens: used,
-                window_tokens: 200_000,
-            },
-            full,
-            true,
-            None,
-            cx,
-        )
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
+    let figure = |used_tokens: u64, room: Room| {
+        let context = ContextUsage {
+            used_tokens,
+            window_tokens: 200_000,
+        };
+        context_figure(context, room, cx)
+    };
+    let full = |room: Room| {
+        h_flex()
+            .gap(space::S1)
+            .child(compact_button(room))
+            .child(figure(151_000, room))
     };
     h_flex()
         .flex_wrap()
+        .items_end()
         .gap(space::S6)
-        .child(labelled("calm", bar(28_400, false), cx))
+        .child(labelled("calm", figure(28_400, Room::Roomy), cx))
+        .child(labelled("from 70 %", full(Room::Roomy), cx))
         .child(labelled(
-            "from 70 %, with Compact beside it",
-            bar(151_000, true),
+            "in a narrow composer",
+            figure(28_400, Room::Tight),
             cx,
         ))
-        .child(labelled(
-            "in a tight composer, plan usage in the tooltip",
-            context_bar(
-                ContextUsage {
-                    used_tokens: 28_400,
-                    window_tokens: 200_000,
-                },
-                false,
-                false,
-                Some("5h 41% · Week 18%".to_owned()),
-                cx,
-            )
-            .type_meta()
-            .text_color(cx.theme().muted_foreground),
-            cx,
-        ))
+        .child(labelled("narrow, from 70 %", full(Room::Tight), cx))
         .into_any_element()
 }
 

@@ -2,7 +2,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonRounded};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, FollowMode, canvas, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, FollowMode, canvas, div, linear_color_stop, linear_gradient,
+};
 
 use super::SessionView;
 use crate::ids;
@@ -32,6 +34,21 @@ pub fn lifted(button: Button, cx: &App) -> Div {
         .rounded(size::ROW)
         .bg(cx.theme().popover)
         .child(button)
+}
+
+pub(super) fn fade_out(cx: &App) -> Div {
+    let canvas = cx.theme().background;
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right(space::S4)
+        .h(space::S4)
+        .bg(linear_gradient(
+            0.,
+            linear_color_stop(canvas, 0.),
+            linear_color_stop(canvas.opacity(0.), 1.),
+        ))
 }
 
 fn floating() -> Div {

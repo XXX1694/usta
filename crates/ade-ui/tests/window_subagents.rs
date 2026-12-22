@@ -62,10 +62,10 @@ fn tell(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<TraceEven
     frame(cx);
 }
 
-fn start<'a>(
-    cx: &'a mut TestAppContext,
+fn start(
+    cx: &mut TestAppContext,
     status: AgentStatus,
-) -> (Entity<Shell>, TaskSession, &'a mut VisualTestContext) {
+) -> (Entity<Shell>, TaskSession, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
     let (_, mut running, _, mut events) = world();
     running.agent_status = status;

@@ -115,7 +115,7 @@ pub fn panel(rows: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> Div 
         .child(
             div()
                 .px(space::S3)
-                .pt(space::S1)
+                .py(space::S1)
                 .type_caption()
                 .text_color(theme.muted_foreground)
                 .child(KEYS),
@@ -136,7 +136,7 @@ pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
         .w_full()
         .h(size::ROW_LG)
         .px(space::S3)
-        .gap(space::S3)
+        .gap(space::S2)
         .rounded(radius::MD)
         .when(chosen, |row| row.bg(fill::selected(cx)))
         .hover(|row| row.bg(fill::hover(cx)))

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ade_core::{AgentKind, AgentStatus, EventId, TimelineItem, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Pixels, TestSupportExt, Window, div, px, relative};
 
@@ -93,8 +93,11 @@ pub(super) fn item(
         other => step(view, ix, other, window, cx),
     };
     let lead = place.lead.map(|agent| {
-        hanging(shape.first_line())
+        h_flex()
+            .absolute()
+            .top_0()
             .left(-space::HANG)
+            .h(shape.first_line())
             .child(speaker(item.key(), agent, cx))
     });
     column(
@@ -132,10 +135,6 @@ fn body_of(event: &TraceEvent) -> &str {
     }
 }
 
-fn hanging(line: Pixels) -> Div {
-    h_flex().absolute().top_0().h(line).w(size::ICON)
-}
-
 fn speaker(key: EventId, agent: AgentKind, cx: &App) -> impl IntoElement {
     div()
         .id(ids::speaker(key))
@@ -151,33 +150,28 @@ fn speaker(key: EventId, agent: AgentKind, cx: &App) -> impl IntoElement {
 }
 
 fn prompt(event: &TraceEvent, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    v_flex()
+    let you = h_flex()
+        .id(ids::speaker(event.id))
+        .flex_none()
+        .h(size::PROSE_LINE + space::S2 * 2.)
+        .child(row_icon(IconName::CircleUserRound).text_color(cx.theme().muted_foreground))
+        .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx));
+    h_flex()
         .w_full()
-        .items_end()
+        .items_start()
+        .justify_end()
+        .gap(space::S2)
+        .child(you)
         .child(
             div()
-                .relative()
+                .min_w_0()
                 .max_w(relative(layout::BUBBLE_SHARE))
                 .px(space::S4)
                 .py(space::S2)
                 .rounded(radius::XL)
                 .bg(fill::bubble(cx))
                 .type_prose()
-                .child(paragraphs(body_of(event)))
-                .child(
-                    hanging(size::PROSE_LINE + space::S2 * 2.)
-                        .right(-space::HANG)
-                        .child(
-                            div()
-                                .id(ids::speaker(event.id))
-                                .child(
-                                    row_icon(IconName::CircleUserRound)
-                                        .text_color(theme.muted_foreground),
-                                )
-                                .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx)),
-                        ),
-                ),
+                .child(paragraphs(body_of(event))),
         )
         .into_any_element()
 }
