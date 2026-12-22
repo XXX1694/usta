@@ -8,6 +8,7 @@ mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
 mod drafts;
+mod edge;
 pub(crate) mod effort;
 pub(crate) mod effort_face;
 mod entry;
@@ -98,6 +99,7 @@ pub struct SessionView {
     clock: Option<Task<()>>,
     room: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
+    texts: edge::Texts,
     _subscriptions: [Subscription; 7],
 }
 
@@ -179,6 +181,7 @@ impl SessionView {
             clock: None,
             room: Rc::new(Cell::new(paper::ANNOTATED)),
             arrivals: arrivals::Arrivals::default(),
+            texts: edge::Texts::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -303,6 +306,7 @@ impl SessionView {
             self.page_room = cards::room(true, window);
         }
         self.pour(&item, window, cx);
+        self.keep_text(&item, cx);
         self.note_turn(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
         self.placed(&item, place, body, window, cx)
@@ -319,6 +323,7 @@ impl Render for SessionView {
         if self.folds.moving(cx) {
             self.list.pause_following_tail();
         }
+        self.texts.turn();
         self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
@@ -338,7 +343,13 @@ impl Render for SessionView {
                 view.drop_files(dropped, window, cx);
             }))
             .child(self.header(&session, project.as_deref(), window, cx))
-            .children(tasks::checklist(&session, self.tasks_open(), sheet, cx))
+            .children(tasks::checklist(
+                &session,
+                self.tasks_open(),
+                self.short,
+                sheet,
+                cx,
+            ))
             .children(
                 goal_card::card(self, &session, block.is_none(), cx)
                     .map(|card| sheet.row(None, card)),
@@ -353,6 +364,7 @@ impl Render for SessionView {
                     .min_h_0()
                     .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
+                    .child(edge::clean_start(sheet, cx))
                     .when(self.scrolled_under(&session), |feed| {
                         feed.child(column_head::edge(cx).top_0())
                     })

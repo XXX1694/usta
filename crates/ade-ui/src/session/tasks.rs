@@ -26,6 +26,7 @@ const ALL_DONE: &str = "All of them are done";
 pub(super) fn checklist(
     session: &TaskSession,
     open: bool,
+    short: bool,
     sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
@@ -35,10 +36,7 @@ pub(super) fn checklist(
     let progress = session.task_progress();
     let (done, total) = (progress.done, progress.total);
     let whole = SharedString::from(format!("{TITLE} {done} of {total}"));
-    let title = match sheet.annotated() {
-        true => format!("{done}/{total}").into(),
-        false => whole.clone(),
-    };
+    let title = SharedString::from(format!("{done}/{total}"));
     let (quiet, bright) = (cx.theme().muted_foreground, cx.theme().foreground);
     let toggle = h_flex()
         .id(ids::TASKS_TOGGLE)
@@ -82,34 +80,23 @@ pub(super) fn checklist(
             .tasks
             .iter()
             .filter(|task| task.state != TaskState::Done)
-            .map(|task| line(task, doing, cx));
+            .map(|task| line(task, doing, None, cx));
         done_in_one(&session.tasks, cx)
             .into_iter()
             .chain(left)
             .collect()
     } else {
-        vec![
-            session
-                .tasks
-                .iter()
-                .find(|task| task.state == TaskState::InProgress)
-                .or_else(|| {
-                    let pending = |task: &&SessionTask| task.state == TaskState::Pending;
-                    session.tasks.iter().find(pending)
-                })
-                .map_or_else(
-                    || said(ALL_DONE).text_color(quiet),
-                    |task| line(task, doing, cx),
-                ),
-        ]
+        now_and_next(session, doing, short, cx)
     };
-    let list = v_flex().id(ids::TASKS_LIST).w_full().children(shown);
+    let list = v_flex().w_full().children(shown).map(|list| match open {
+        true => list.id(ids::TASKS_LIST).test_support().into_any_element(),
+        false => list.into_any_element(),
+    });
     let ruled = div()
         .w_full()
         .mt(space::S3)
         .h(layout::HAIRLINE)
         .bg(cx.theme().border);
-    let body = v_flex().w_full().child(list.test_support()).child(ruled);
     Some(
         v_flex()
             .w_full()
@@ -117,15 +104,50 @@ pub(super) fn checklist(
             .pt(space::S2)
             .map(|block| {
                 if sheet.annotated() {
-                    return block.child(sheet.row(Some(toggle), body));
+                    return block.child(sheet.row(Some(toggle), list));
                 }
-                let title = h_flex().ml(-size::ICON_SM - space::S1).child(toggle);
-                block
-                    .child(sheet.row(None, title))
-                    .child(sheet.row(None, body))
+                let row = h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap(space::S3)
+                    .child(
+                        div()
+                            .flex_none()
+                            .ml(-size::ICON_SM - space::S1)
+                            .child(toggle),
+                    )
+                    .child(div().flex_1().min_w_0().child(list));
+                block.child(sheet.row(None, row))
             })
+            .child(sheet.row(None, ruled))
             .into_any_element(),
     )
+}
+
+fn now_and_next(session: &TaskSession, doing: Option<&str>, short: bool, cx: &App) -> Vec<Div> {
+    let left: Vec<&SessionTask> = session
+        .tasks
+        .iter()
+        .filter(|task| task.state != TaskState::Done)
+        .collect();
+    let at = left
+        .iter()
+        .position(|task| task.state == TaskState::InProgress)
+        .unwrap_or_default();
+    let Some(now) = left.get(at) else {
+        let quiet = cx.theme().muted_foreground;
+        return vec![said(ALL_DONE).text_color(quiet)];
+    };
+    let shown = if short { 1 } else { 2 };
+    let more = left.len().saturating_sub(shown);
+    let next = left.iter().enumerate().find(|(index, _)| *index != at);
+    let next = next.filter(|_| !short).map(|(_, task)| {
+        let more = (more > 0).then(|| format!("and {more} more"));
+        line(task, None, more, cx)
+    });
+    std::iter::once(line(now, doing, None, cx))
+        .chain(next)
+        .collect()
 }
 
 fn said(text: impl Into<SharedString>) -> Div {
@@ -163,7 +185,7 @@ fn done_in_one(tasks: &[SessionTask], cx: &App) -> Option<Div> {
     })
 }
 
-fn line(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
+fn line(task: &SessionTask, doing: Option<&str>, more: Option<String>, cx: &App) -> Div {
     let theme = cx.theme();
     let ink = match task.state {
         TaskState::Done => theme.muted_foreground,
@@ -187,6 +209,13 @@ fn line(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
                 .when(at_work, |title| title.font_medium())
                 .child(SharedString::from(task.title.clone())),
         )
+        .children(more.map(|more| {
+            div()
+                .flex_none()
+                .type_meta()
+                .text_color(fill::idle(cx))
+                .child(SharedString::from(more))
+        }))
         .children(doing.filter(|_| at_work).map(|doing| {
             div()
                 .min_w_0()

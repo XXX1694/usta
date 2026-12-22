@@ -283,6 +283,7 @@ pub mod leaf {
     pub const ANNOTATED: Pixels = px(760.);
     pub const ENTRY: Pixels = px(14.);
     pub const HEIGHT: Pixels = px(77.);
+    pub const ACTION: Pixels = px(76.);
     pub const HOVER: f32 = 0.6;
 }
 
@@ -297,6 +298,8 @@ pub mod press {
     use gpui_kit::{Pixels, px};
 
     pub const PAD: Pixels = px(9.4);
+    pub const NEARER: Pixels = px(3.);
+    pub const SIGNS: Pixels = px(42.);
 }
 
 pub mod entry {
@@ -359,7 +362,8 @@ pub mod field {
     pub const NOTES_SHARE: f32 = 0.5;
     pub const RADIUS: Pixels = px(150.);
     pub const DENSITY: f32 = 0.35;
-    pub const OPACITY: f32 = 0.20;
+    pub const OPACITY: f32 = 0.34;
+    pub const CHAPTER: f32 = 0.5;
     pub const PULSE: f32 = 0.7;
     pub const PERIOD: Duration = Duration::from_secs(4);
     pub const TRAIL: Duration = Duration::from_millis(600);

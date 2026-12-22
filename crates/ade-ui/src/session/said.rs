@@ -11,8 +11,11 @@ use crate::ids;
 const NO_PICTURES: &str = "pictures in agent text are not loaded";
 
 pub fn said(id: EventId, text: &str, cx: &App) -> TextView {
-    TextView::markdown(ids::agent_text(id), text.to_owned())
-        .style(setting(cx))
+    dressed(TextView::markdown(ids::agent_text(id), text.to_owned()), cx)
+}
+
+pub fn dressed(text: TextView, cx: &App) -> TextView {
+    text.style(setting(cx))
         .motion(arriving(cx.reduce_motion()))
         .markdown_extensions(MarkdownExtensions::default().raw_html(false))
         .link(|link, _| is_web_address(&link.url).then(|| link.clone()))

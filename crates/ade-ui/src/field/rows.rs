@@ -65,6 +65,14 @@ pub fn row(line: usize, side: Side, cells: usize) -> Vec<Glyph> {
     let indent = index(hash((seed, 1)), INDENT_STEPS) * INDENT_WIDTH;
     let share = MIN_LENGTH + (1.0 - MIN_LENGTH) * unit(hash((seed, 2)));
     let end = cells.min(indent + (share * cells as f32) as usize);
+    written(seed, indent, end, cells)
+}
+
+pub fn chapter(of: impl Hash, cells: usize) -> Vec<Glyph> {
+    written(hash((SALT, of)), 0, cells, cells)
+}
+
+fn written(seed: u64, indent: usize, end: usize, cells: usize) -> Vec<Glyph> {
     let mut glyphs = Vec::new();
     let mut at = indent;
     let mut word = 0_usize;

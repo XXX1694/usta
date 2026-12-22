@@ -20,7 +20,7 @@ use crate::motion::hover_fill;
 use crate::signal::Flag;
 use crate::status::status_label;
 use crate::steps::{glide, share};
-use crate::tokens::{Type, face, leaf as paper, press, radius, size, space};
+use crate::tokens::{Type, face, leaf as paper, radius, size, space};
 use crate::widgets::{ROW_GROUP, diff_stat, list_mark};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -151,21 +151,21 @@ fn action(
     let button = match Flag::of(session) {
         Some(Flag::NeedsYou) => Button::new(ids::home_answer(id))
             .label(ANSWER)
-            .word(fill::waiting(cx), cx)
+            .offered(fill::waiting(cx), cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 open(cx);
             }),
         Some(Flag::Ready) => Button::new(ids::home_review(id))
             .label(REVIEW)
-            .word(ink, cx)
+            .offered(ink, cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 reviewer.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
             }),
         Some(Flag::ChecksFailed | Flag::Stopped) => Button::new(ids::home_answer(id))
             .label(OPEN)
-            .word(ink, cx)
+            .offered(ink, cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 open(cx);
@@ -176,7 +176,10 @@ fn action(
                 .into_any_element();
         }
     };
-    button.tab_stop(stop).mr(-press::PAD).into_any_element()
+    button
+        .tab_stop(stop)
+        .min_w(paper::ACTION)
+        .into_any_element()
 }
 
 pub(super) fn entry_frame(

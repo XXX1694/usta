@@ -11,6 +11,7 @@ pub struct Zone {
     pub to: f32,
     pub above: f32,
     pub dawn: f32,
+    pub fade: f32,
 }
 
 impl Zone {
@@ -22,7 +23,19 @@ impl Zone {
             to,
             above: 0.,
             dawn: 0.,
+            fade: f32::from(field::FADE),
         })
+    }
+
+    pub(super) fn across(width: Pixels) -> Self {
+        Self {
+            side: Side::Left,
+            from: 0.,
+            to: f32::from(width),
+            above: 0.,
+            dawn: 0.,
+            fade: f32::from(width),
+        }
     }
 
     pub(super) fn ink(&self, at: f32) -> f32 {
@@ -30,7 +43,7 @@ impl Zone {
             Side::Left => self.to - at,
             Side::Right => at - self.from,
         };
-        let fade = (self.to - self.from).min(f32::from(field::FADE)).max(1.0);
+        let fade = (self.to - self.from).min(self.fade).max(1.0);
         (depth / fade).clamp(0.0, 1.0)
     }
 
@@ -117,6 +130,7 @@ mod tests {
             to: 100.,
             above: 0.,
             dawn: 50.,
+            fade: 100.,
         };
         assert!(zone.rise(10.) < zone.rise(40.));
         assert!(zone.ink(10.) > zone.ink(80.));

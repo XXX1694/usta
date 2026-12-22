@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{AgentKind, AgentStatus, EventId, TimelineItem, TraceEvent, TracePayload};
+use gpui_kit::base::TextView;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
@@ -10,6 +11,7 @@ use super::prompt::prompt;
 use super::said::said;
 use super::sheet::{Sheet, note};
 use super::{SessionView, cards, rows, subagent};
+use crate::field;
 use crate::ids;
 use crate::status::agent_name;
 use crate::tokens::{Type, sheet, size, space};
@@ -70,13 +72,23 @@ pub(super) fn item(
             let lead = place
                 .lead
                 .map(|agent| speaker(item.key(), agent, size::PROSE_LINE, cx));
-            text(event, view.sheet(), lead, view.pours(event.id), cx)
+            let kept = view.kept_text(event.id, cx);
+            text(event, view.sheet(), lead, kept, cx)
         }
         other => step(view, ix, other, view.sheet(), window, cx),
     };
+    let opens = Shape::of(item) == Shape::Prompt && place.before.is_some();
+    let line = opens.then(|| {
+        let line = field::chapter(item.key(), view.works_on(item.key(), cx), cx);
+        view.sheet()
+            .row(None, div().w_full().h(sheet::CHAPTER).child(line))
+    });
     div()
         .w_full()
-        .pt(gap)
+        .map(|row| match line {
+            Some(line) => row.child(line),
+            None => row.pt(gap),
+        })
         .when(place.after.is_none(), |last| last.pb(space::S6))
         .child(body)
         .into_any_element()
@@ -92,7 +104,7 @@ pub(super) fn step(
 ) -> AnyElement {
     match item {
         TimelineItem::Prompt(event) | TimelineItem::Text(event) => {
-            text(event, sheet, None, false, cx)
+            text(event, sheet, None, None, cx)
         }
         TimelineItem::Row(row) => rows::tools(view, ix, row, sheet, window, cx),
         TimelineItem::Gate(event) => rows::check(view, ix, event, sheet, window, cx),
@@ -139,7 +151,25 @@ pub(super) fn hour(event: &TraceEvent, line: Pixels, beside: Pixels, cx: &App) -
     .into_any_element()
 }
 
-fn first_word(text: &str) -> &str {
+impl SessionView {
+    fn works_on(&self, prompt: EventId, cx: &App) -> bool {
+        let state = self.cockpit.read(cx).state();
+        let session = self.shown.and_then(|id| state.session(id));
+        if session.is_none_or(|session| session.agent_status != AgentStatus::Working) {
+            return false;
+        }
+        let timeline = self.shown.and_then(|id| state.timeline(id));
+        let last = timeline.and_then(|timeline| {
+            timeline.items().iter().rev().find_map(|item| match item {
+                TimelineItem::Prompt(event) => Some(event.id),
+                _ => None,
+            })
+        });
+        last == Some(prompt)
+    }
+}
+
+pub(super) fn first_word(text: &str) -> &str {
     let end = text.find(char::is_whitespace).unwrap_or(text.len());
     &text[..end]
 }
@@ -148,22 +178,21 @@ fn text(
     event: &Arc<TraceEvent>,
     sheet: Sheet,
     lead: Option<AnyElement>,
-    pours: bool,
+    kept: Option<TextView>,
     cx: &App,
 ) -> AnyElement {
-    let whole = body_of(event);
-    let written = if pours { first_word(whole) } else { whole };
+    let written = kept.unwrap_or_else(|| said(event.id, body_of(event), cx));
     sheet
         .row(
             lead,
             div()
                 .id(ids::timeline_event(event.id))
                 .w_full()
-                .map(|said| match sheet {
-                    Sheet::Inner => said.type_body(),
-                    _ => said.type_prose(),
+                .map(|text| match sheet {
+                    Sheet::Inner => text.type_body(),
+                    _ => text.type_prose(),
                 })
-                .child(said(event.id, written, cx))
+                .child(written)
                 .test_support(),
         )
         .into_any_element()

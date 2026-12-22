@@ -3,8 +3,10 @@ mod zones;
 
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
+use std::sync::OnceLock;
 use std::time::Instant;
 
+use ade_core::EventId;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -74,6 +76,7 @@ struct Scene {
     muted: Hsla,
     accent: Hsla,
     face: Font,
+    strength: f32,
 }
 
 struct Row {
@@ -100,6 +103,7 @@ fn set(zones: Vec<Zone>, live: bool, epoch: Instant, cx: &App) -> Scene {
         muted: theme.muted_foreground,
         accent: theme.ring,
         face,
+        strength: field::OPACITY,
     }
 }
 
@@ -132,12 +136,47 @@ pub fn corner(
                 to: f32::from(bounds.size.width) - margin,
                 above,
                 dawn: f32::from(field::DAWN),
+                fade: f32::from(field::FADE),
             });
             scene.paint(bounds, window, cx);
         },
     )
     .absolute()
     .inset_0()
+}
+
+pub fn chapter(of: EventId, live: bool, cx: &App) -> AnyElement {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    let epoch = *EPOCH.get_or_init(|| now(cx));
+    let mut scene = set(Vec::new(), live, epoch, cx);
+    scene.strength = field::CHAPTER;
+    if scene.live {
+        scene.muted = scene.accent;
+    }
+    let ticking = scene.live;
+    let line = canvas(
+        |_, _, _| (),
+        move |bounds, (), window, cx| {
+            let frame = scene.frame(bounds, window);
+            let zone = Zone::across(bounds.size.width);
+            let cells = (f32::from(bounds.size.width) / frame.cell) as usize;
+            let at = Row {
+                line: 0,
+                zone,
+                top: (f32::from(bounds.size.height - field::LINE) * HALF).round(),
+            };
+            scene.paint_row(&rows::chapter(of, cells), &at, &frame, window, cx);
+        },
+    )
+    .size_full();
+    let layer = div().size_full().child(line);
+    if ticking {
+        layer
+            .with_animation(ids::chapter(of), ticker(field::PERIOD), |layer, _| layer)
+            .into_any_element()
+    } else {
+        layer.into_any_element()
+    }
 }
 
 pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -205,15 +244,19 @@ fn listen(bounds: Bounds<Pixels>, zones: Vec<Zone>, trail: Entity<Trail>, window
 }
 
 impl Scene {
-    fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        let text = window.text_system().clone();
+    fn frame(&self, bounds: Bounds<Pixels>, window: &Window) -> Frame {
+        let text = window.text_system();
         let cell = text
             .advance(text.resolve_font(&self.face), field::FONT, 'm')
             .map_or(field::FONT * CELL_ASPECT, |advance| advance.width);
-        let frame = Frame {
+        Frame {
             origin: bounds.origin,
             cell: f32::from(cell).max(1.0),
-        };
+        }
+    }
+
+    fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let frame = self.frame(bounds, window);
         let line = f32::from(field::LINE);
         let lines = (f32::from(bounds.size.height) / line).max(0.0) as usize;
         for index in 0..lines {
@@ -293,7 +336,7 @@ impl Scene {
             1.0 - field::PULSE * HALF
         };
         let alpha =
-            (field::OPACITY * glyph.base * wave + heat * field::GLOW).min(field::CEILING) * fade;
+            (self.strength * glyph.base * wave + heat * field::GLOW).min(field::CEILING) * fade;
         if alpha < VISIBLE {
             return (glyph.ch, transparent_black());
         }

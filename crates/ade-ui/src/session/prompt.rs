@@ -262,7 +262,7 @@ pub(super) fn prompt(
         .into_any_element()
 }
 
-fn opens_a_chapter(text: &str) -> bool {
+pub(super) fn opens_a_chapter(text: &str) -> bool {
     written(text).count() == 1 && text.chars().take(CHAPTER_CHARS + 1).count() <= CHAPTER_CHARS
 }
 

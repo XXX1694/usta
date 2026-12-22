@@ -1,8 +1,9 @@
 use std::panic::Location;
 
+use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
-    InspectorElementId, LayoutId, Length, Pixels, Style, Window, relative, size,
+    InspectorElementId, LayoutId, Length, Pixels, Style, Window, div, relative, size,
 };
 
 type Build = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
@@ -80,7 +81,8 @@ impl Element for Lazy {
         }
         let room = bounds.size.map(AvailableSpace::Definite);
         self.row = self.build.take().map(|build| {
-            let mut row = build(window, cx);
+            let row = div().size_full().child(build(window, cx));
+            let mut row = row.into_any_element();
             row.prepaint_as_root(bounds.origin, room, window, cx);
             row
         });

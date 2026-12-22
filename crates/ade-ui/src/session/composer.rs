@@ -55,7 +55,7 @@ fn taken(session: &TaskSession, can_stop: bool) -> Pixels {
         .label()
         .len()
         .saturating_sub(shortest);
-    let mut taken = width::LETTER * longer as f32;
+    let mut taken = width::LETTER * longer as f32 + press::SIGNS;
     if can_stop {
         taken += size::ROW_TWO;
     }
@@ -187,12 +187,7 @@ pub(super) fn composer(
                         view.stop_agent(cx);
                     })))
                 })
-                .child(
-                    div()
-                        .flex_none()
-                        .when(!ready, |send| send.mr(-press::PAD))
-                        .child(send),
-                ),
+                .child(div().flex_none().pl(space::S1).child(send)),
         )
         .test_support();
     div()
