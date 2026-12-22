@@ -3,7 +3,6 @@ use std::fmt;
 use std::fs;
 use std::path::PathBuf;
 use std::process;
-#[cfg(target_os = "macos")]
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -11,7 +10,7 @@ use std::time::Duration;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
-use crate::live::Area;
+use crate::live::{Area, Live};
 use crate::program::Program;
 use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::tree::{Bounds, Node};
@@ -19,6 +18,7 @@ use crate::tree::{Bounds, Node};
 #[cfg(target_os = "macos")]
 use super::clipboard::Clipboard;
 use super::eyes::{Eyes, Spot};
+use super::glimpse::Glimpse;
 use super::hollow::look_into;
 #[cfg(target_os = "macos")]
 use super::live;
@@ -27,8 +27,6 @@ use super::tidy::tidy;
 use super::ui::tree_of;
 use super::web_page::read_the_web_page;
 use super::{AXE_HINT, PICTURE, QUICK, SLOW, Simctl, input, probe, settings};
-#[cfg(target_os = "macos")]
-use crate::live::Live;
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const OFF: &str = "is not booted";
@@ -44,7 +42,6 @@ pub struct IosDevice {
     tools: Simctl,
     #[cfg(target_os = "macos")]
     clipboard: Clipboard,
-    #[cfg(target_os = "macos")]
     live: OnceLock<Live>,
     udid: String,
     snapshot: Option<Node>,
@@ -70,7 +67,6 @@ impl IosDevice {
             axe: tools.axe.clone(),
             #[cfg(target_os = "macos")]
             clipboard: tools.clipboard_of(&udid),
-            #[cfg(target_os = "macos")]
             live: OnceLock::new(),
             #[cfg(target_os = "macos")]
             tools,
@@ -247,7 +243,8 @@ impl Device for IosDevice {
         let mut page = self.eyes.page()?;
         let ask = |spots: &[Spot]| self.eyes.at(spots);
         look_into(&mut page, ask);
-        read_the_web_page(&mut page, ask);
+        let glimpse = |screen| Glimpse::of_the(self.live.get()?, screen);
+        read_the_web_page(&mut page, glimpse, ask);
         let tree = tree_of(&page)?;
         self.snapshot = Some(tree.clone());
         Ok(tidy(tree.compact()))

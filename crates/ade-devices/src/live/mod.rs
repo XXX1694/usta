@@ -187,6 +187,10 @@ impl Live {
         self.view.reins.hand.hold()
     }
 
+    pub fn is_watched(&self) -> bool {
+        self.view.reins.feed.wish().pace == Pace::Full
+    }
+
     pub fn pace(&self, pace: Pace) {
         self.view.pace(pace);
     }

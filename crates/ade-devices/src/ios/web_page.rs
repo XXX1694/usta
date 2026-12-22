@@ -1,12 +1,15 @@
 use serde_json::Value;
 
 use super::eyes::Spot;
+use super::glimpse::Glimpse;
 use super::ui::{IDENTIFIER, NAMES, VALUES, bounds_of, first_said, is_group, said};
 use crate::error::DeviceError;
 use crate::tree::Bounds;
 
 const WEB_VIEW: &str = "WebView";
 const EDGE: i32 = 6;
+const WORTH_ASKING: i32 = 12;
+const MOST_ROUNDS: usize = 4;
 
 struct Sweep {
     across: &'static [i32],
@@ -31,7 +34,9 @@ struct Mark {
 }
 
 struct WebPage {
+    screen: (i32, i32),
     view: Bounds,
+    covers: Vec<Bounds>,
     known: Vec<Mark>,
     found: Vec<(Bounds, Value)>,
 }
@@ -76,25 +81,70 @@ fn web_view_in(element: &mut Value) -> Option<&mut Value> {
 
 pub(super) fn read_the_web_page(
     page: &mut Value,
+    glimpse: impl FnOnce((i32, i32)) -> Option<Glimpse>,
     ask: impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
 ) {
     let Some(mut web) = WebPage::shown_in(page) else {
         return;
     };
-    for sweep in &SWEEPS {
-        let asked = web.questions(sweep);
-        if asked.is_empty() {
-            continue;
-        }
-        match ask(&asked) {
-            Ok(answers) => web.hear(answers),
-            Err(error) => {
-                tracing::debug!(%error, "axe could not read the web page");
-                break;
-            }
-        }
+    let read = match glimpse(web.screen) {
+        Some(glimpse) => web.read_where_something_is_drawn(&glimpse, &ask),
+        None => web.read_by_sweeping(&ask),
+    };
+    if let Err(error) = read {
+        tracing::debug!(%error, "axe could not read the web page");
     }
     web.put_into(page);
+}
+
+fn contains(bounds: &Bounds, (x, y): Spot) -> bool {
+    (bounds.x..bounds.x + bounds.width).contains(&x)
+        && (bounds.y..bounds.y + bounds.height).contains(&y)
+}
+
+fn left_over(thing: Bounds, answered: Bounds) -> impl Iterator<Item = Bounds> {
+    let (right, bottom) = (thing.x + thing.width, thing.y + thing.height);
+    let (answered_right, answered_bottom) =
+        (answered.x + answered.width, answered.y + answered.height);
+    let pieces = [
+        Bounds {
+            width: answered.x - thing.x,
+            ..thing
+        },
+        Bounds {
+            x: answered_right,
+            width: right - answered_right,
+            ..thing
+        },
+        Bounds {
+            height: answered.y - thing.y,
+            ..thing
+        },
+        Bounds {
+            y: answered_bottom,
+            height: bottom - answered_bottom,
+            ..thing
+        },
+    ];
+    pieces
+        .into_iter()
+        .filter(|piece| piece.width >= WORTH_ASKING && piece.height >= WORTH_ASKING)
+}
+
+fn covers_in(element: &Value, covers: &mut Vec<Bounds>) {
+    if is_web_view(element) {
+        return;
+    }
+    let is_control = element.as_object().is_some_and(|fields| !is_group(fields));
+    if children(element).is_empty()
+        && is_control
+        && let Some(mark) = marked(element)
+    {
+        covers.push(mark.bounds);
+    }
+    for child in children(element) {
+        covers_in(child, covers);
+    }
 }
 
 impl WebPage {
@@ -103,8 +153,10 @@ impl WebPage {
             Value::Array(roots) => roots.as_slice(),
             single => std::slice::from_ref(single),
         };
-        let (mut view, mut known) = (None, Vec::new());
+        let screen = roots.first()?.get("frame").and_then(bounds_of)?;
+        let (mut view, mut known, mut covers) = (None, Vec::new(), Vec::new());
         for root in roots {
+            covers_in(root, &mut covers);
             walk(root, &mut |element| {
                 if is_web_view(element) {
                     view = view.or_else(|| element.get("frame").and_then(bounds_of));
@@ -113,17 +165,60 @@ impl WebPage {
             });
         }
         Some(Self {
+            screen: (screen.width, screen.height),
+            covers,
             view: view.filter(|view| !view.is_empty())?,
             known,
             found: Vec::new(),
         })
     }
 
-    fn is_known(&self, (x, y): (i32, i32)) -> bool {
-        self.found.iter().any(|(bounds, _)| {
-            (bounds.x..bounds.x + bounds.width).contains(&x)
-                && (bounds.y..bounds.y + bounds.height).contains(&y)
-        })
+    fn is_known(&self, spot: Spot) -> bool {
+        self.found.iter().any(|(bounds, _)| contains(bounds, spot))
+    }
+
+    fn read_by_sweeping(
+        &mut self,
+        ask: &impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
+    ) -> Result<(), DeviceError> {
+        for sweep in &SWEEPS {
+            let spots = self.questions(sweep);
+            if !spots.is_empty() {
+                self.hear(ask(&spots)?);
+            }
+        }
+        Ok(())
+    }
+
+    fn read_where_something_is_drawn(
+        &mut self,
+        glimpse: &Glimpse,
+        ask: &impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
+    ) -> Result<(), DeviceError> {
+        let mut things = glimpse.things_in(self.view);
+        for _ in 0..MOST_ROUNDS {
+            things.retain(|thing| {
+                let middle = thing.center();
+                !self.is_known(middle) && !self.covers.iter().any(|it| contains(it, middle))
+            });
+            if things.is_empty() {
+                break;
+            }
+            let spots: Vec<Spot> = things.iter().map(|thing| thing.center()).collect();
+            let answers = ask(&spots)?;
+            things = things
+                .into_iter()
+                .zip(&answers)
+                .filter_map(|(thing, answer)| {
+                    let frame = answer.get("frame").and_then(bounds_of)?;
+                    let is_it = frame != self.view && contains(&frame, thing.center());
+                    is_it.then(|| left_over(thing, frame))
+                })
+                .flatten()
+                .collect();
+            self.hear(answers);
+        }
+        Ok(())
     }
 
     fn questions(&self, sweep: &Sweep) -> Vec<Spot> {
@@ -138,8 +233,9 @@ impl WebPage {
             let across = x + width * share / 100;
             let mut down = y + EDGE;
             while down < y + height {
-                if !self.is_known((across, down)) {
-                    asked.push((across, down));
+                let spot = (across, down);
+                if !self.is_known(spot) && !self.covers.iter().any(|it| contains(it, spot)) {
+                    asked.push(spot);
                 }
                 down += sweep.down;
             }
@@ -169,5 +265,87 @@ impl WebPage {
         if let Some(Value::Array(inside)) = inside {
             inside.extend(self.found.into_iter().map(|(_, element)| element));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use image::{Rgb, RgbImage};
+    use serde_json::json;
+
+    use super::*;
+
+    fn element(kind: &str, name: &str, [x, y, width, height]: [i32; 4]) -> Value {
+        json!({
+            "type": kind,
+            "AXLabel": name,
+            "frame": { "x": x, "y": y, "width": width, "height": height },
+            "children": [],
+        })
+    }
+
+    fn safari() -> Value {
+        let mut view = element("Group", "", [0, 0, 200, 300]);
+        view["AXUniqueId"] = json!(WEB_VIEW);
+        let bar = element("Button", "Back", [10, 260, 40, 30]);
+        let mut app = element("Application", "Safari", [0, 0, 200, 300]);
+        app["children"] = json!([view, bar]);
+        json!([app])
+    }
+
+    #[test]
+    fn only_what_is_drawn_is_asked_about_and_neighbours_are_found_too() {
+        let label: [i32; 4] = [10, 20, 60, 14];
+        let field = [74, 18, 100, 18];
+        let button = [10, 60, 80, 20];
+        let mut picture = RgbImage::from_pixel(200, 300, Rgb([255; 3]));
+        for [x, y, width, height] in [label, field, button, [12, 264, 30, 20]] {
+            for (across, down) in (y..y + height).flat_map(|y| (x..x + width).map(move |x| (x, y)))
+            {
+                let shade = if (across + down) % 3 == 0 { 40 } else { 200 };
+                picture.put_pixel(
+                    across.cast_unsigned(),
+                    down.cast_unsigned(),
+                    Rgb([shade; 3]),
+                );
+            }
+        }
+        let on_the_page = [
+            element("StaticText", "Passenger", label),
+            element("TextField", "Name", field),
+            element("Button", "Add a ticket", button),
+        ];
+        let asked = RefCell::new(Vec::new());
+        let ask = |spots: &[Spot]| {
+            asked.borrow_mut().extend_from_slice(spots);
+            let answer = |spot: &Spot| {
+                let there = on_the_page.iter().find(|element| {
+                    let frame = element.get("frame").and_then(bounds_of);
+                    frame.is_some_and(|frame| contains(&frame, *spot))
+                });
+                there
+                    .cloned()
+                    .unwrap_or(element("Group", "", [0, 0, 200, 300]))
+            };
+            Ok(spots.iter().map(answer).collect())
+        };
+        let mut page = safari();
+
+        read_the_web_page(&mut page, |_| Some(Glimpse::of(&picture)), ask);
+
+        let inside = &page[0]["children"][0]["children"];
+        let names: Vec<&str> = children(&page[0]["children"][0])
+            .iter()
+            .filter_map(|element| element["AXLabel"].as_str())
+            .collect();
+        assert_eq!(names, ["Name", "Passenger", "Add a ticket"], "{inside}");
+        let asked = asked.into_inner();
+        assert_eq!(
+            asked.len(),
+            3,
+            "the toolbar and the blank are left out: {asked:?}"
+        );
     }
 }
