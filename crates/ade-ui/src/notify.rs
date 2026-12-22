@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use ade_core::{AgentStatus, SessionId, TaskSession};
 
 const NEEDS_YOU: &str = "Needs you";
-const GATE_FAILED: &str = "A gate failed";
+const GATE_FAILED: &str = "Checks failed";
 const READY: &str = "Ready for review";
 const FINISHED: &str = "Finished";
 const FAILED: &str = "The agent stopped";

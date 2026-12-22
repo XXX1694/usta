@@ -50,7 +50,7 @@ impl From<GateStatus> for Tone {
 
 pub fn status_label(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::Working => "Running",
+        AgentStatus::GateFailed => "Checks failed",
         other => other.label(),
     }
 }
@@ -97,7 +97,8 @@ mod tests {
 
     #[test]
     fn statuses_use_the_inbox_wording() {
-        assert_eq!(status_label(AgentStatus::Working), "Running");
+        assert_eq!(status_label(AgentStatus::Working), "Working");
+        assert_eq!(status_label(AgentStatus::GateFailed), "Checks failed");
         assert_eq!(status_label(AgentStatus::NeedsYou), "Needs you");
         assert_eq!(
             status_label(AgentStatus::ReadyForReview),

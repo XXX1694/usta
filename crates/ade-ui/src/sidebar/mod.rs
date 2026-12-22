@@ -30,7 +30,7 @@ use crate::{ids, new_session};
 use keys::Spot;
 use nav::{hint, nav_row};
 
-const NOTHING_FOUND: &str = "No session matches";
+const NOTHING_FOUND: &str = "No matches";
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,

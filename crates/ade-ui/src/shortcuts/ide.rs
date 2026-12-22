@@ -26,33 +26,33 @@ actions!(
 pub(super) fn commands() -> Vec<Command> {
     vec![
         Command {
-            label: "Search the sessions",
+            label: "Search sessions",
             icon: IconName::Search,
             keywords: &["find", "filter", "sidebar"],
             action: || Box::new(SearchSessions),
         },
         Command {
-            label: "Go to the first session",
+            label: "First session",
             icon: IconName::ArrowUpToLine,
-            keywords: &["jump", "tab", "number"],
+            keywords: &["go", "jump", "tab", "number"],
             action: || Box::new(GoToSession1),
         },
         Command {
-            label: "Run the project",
+            label: "Run project",
             icon: IconName::Play,
             keywords: &["start", "dev", "server", "preview"],
             action: || Box::new(RunProject),
         },
         Command {
-            label: "Stop the project",
+            label: "Stop project",
             icon: IconName::Square,
             keywords: &["kill", "dev", "server"],
             action: || Box::new(StopProject),
         },
         Command {
-            label: "New terminal tab",
+            label: "New terminal",
             icon: IconName::SquareTerminal,
-            keywords: &["shell", "console"],
+            keywords: &["shell", "console", "tab"],
             action: || Box::new(NewTerminal),
         },
     ]

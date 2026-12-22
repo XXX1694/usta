@@ -53,7 +53,7 @@ fn open(folder: &Path) -> io::Result<File> {
 
 pub fn taken_message(folder: &Path) -> String {
     format!(
-        "Another Usta is using {}. Use its window, or quit it and open Usta again.",
+        "It uses {}. Go to its window, or quit it and open Usta again.",
         home_path(folder)
     )
 }

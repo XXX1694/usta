@@ -6,7 +6,6 @@ use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, div};
 
 use super::leaf::{Leaf, note};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::format::counted;
 use crate::segmented::{Segment, segmented};
 use crate::tokens::{Type, face, size, space};
 use crate::words::Words as _;
@@ -26,38 +25,29 @@ fn spelled(count: usize) -> String {
         .map_or_else(|| count.to_string(), |word| (*word).to_owned())
 }
 
-fn sessions(count: usize) -> String {
-    let noun = if count == 1 { "session" } else { "sessions" };
-    format!("{} {noun}", spelled(count))
-}
-
-fn be(count: usize) -> &'static str {
-    if count == 1 { "is" } else { "are" }
-}
-
 fn first_sentence(needing: usize, ready: usize) -> String {
     match (needing, ready) {
         (0, 0) => "Nothing needs you.".to_owned(),
-        (0, ready) => format!("{} {} ready for review.", sessions(ready), be(ready)),
-        (1, _) => "One session needs you.".to_owned(),
-        (many, _) => format!("{} need you.", sessions(many)),
+        (0, ready) => format!("{} ready for review.", spelled(ready)),
+        (1, _) => "One needs you.".to_owned(),
+        (many, _) => format!("{} need you.", spelled(many)),
     }
 }
 
 fn second_sentence(needing: usize, working: usize, ready: usize) -> String {
     let mut parts = Vec::new();
     if working > 0 {
-        parts.push(format!("{} {} at work", spelled(working), be(working)));
+        parts.push(format!("{} working", spelled(working)));
     }
     if needing > 0 && ready > 0 {
-        parts.push(format!("{} {} ready for review", spelled(ready), be(ready)));
+        parts.push(format!("{} ready", spelled(ready)));
     }
     match parts.as_slice() {
-        [] => "No agent is at work.".to_owned(),
-        [only] => format!("{only}."),
+        [] => String::new(),
+        [only] => format!(" {only}."),
         [first, rest @ ..] => {
             let rest: Vec<String> = rest.iter().map(|part| part.to_lowercase()).collect();
-            format!("{first}, {}.", rest.join(", "))
+            format!(" {first}, {}.", rest.join(", "))
         }
     }
 }
@@ -75,7 +65,7 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
     let first = first_sentence(needing, ready);
     let second = second_sentence(needing, within(HomeKey::Working), ready);
     let from = first.len();
-    let whole = SharedString::from(format!("{first} {second}"));
+    let whole = SharedString::from(format!("{first}{second}"));
     let quiet = HighlightStyle {
         color: Some(theme.muted_foreground),
         ..HighlightStyle::default()
@@ -86,21 +76,12 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
         .with_timezone(&chrono::Local)
         .format(TODAY)
         .to_string();
-    let projects = counted(state.projects().len(), "project");
-    let notes = v_flex()
-        .items_end()
-        .child(note(
-            today.clone(),
-            face::DISPLAY,
-            size::DISPLAY_LINE,
-            theme.muted_foreground,
-        ))
-        .child(note(
-            projects.clone(),
-            face::NOTE,
-            size::META_LINE,
-            theme.muted_foreground,
-        ));
+    let date = note(
+        today.clone(),
+        face::DISPLAY,
+        size::DISPLAY_LINE,
+        theme.muted_foreground,
+    );
     let filter = cockpit.clone();
     let launcher = cockpit.clone();
     let choose = segmented(
@@ -127,7 +108,7 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
                 div()
                     .type_note()
                     .text_color(theme.muted_foreground)
-                    .child(SharedString::from(format!("{today} · {projects}"))),
+                    .child(SharedString::from(today)),
             )
         })
         .child(div().w_full().type_display().child(sentence))
@@ -138,7 +119,7 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
                 .child(begin)
                 .child(choose),
         );
-    leaf.row(Some(notes), body)
+    leaf.row(Some(date), body)
 }
 
 #[cfg(test)]
@@ -148,19 +129,16 @@ mod tests {
     #[test]
     fn the_first_sentence_answers_whether_anything_needs_the_person() {
         assert_eq!(first_sentence(0, 0), "Nothing needs you.");
-        assert_eq!(first_sentence(0, 1), "One session is ready for review.");
-        assert_eq!(first_sentence(0, 2), "Two sessions are ready for review.");
-        assert_eq!(first_sentence(1, 2), "One session needs you.");
-        assert_eq!(first_sentence(12, 0), "12 sessions need you.");
+        assert_eq!(first_sentence(0, 1), "One ready for review.");
+        assert_eq!(first_sentence(0, 2), "Two ready for review.");
+        assert_eq!(first_sentence(1, 2), "One needs you.");
+        assert_eq!(first_sentence(12, 0), "12 need you.");
     }
 
     #[test]
     fn the_second_sentence_never_repeats_the_first() {
-        assert_eq!(
-            second_sentence(2, 3, 1),
-            "Three are at work, one is ready for review."
-        );
-        assert_eq!(second_sentence(0, 3, 1), "Three are at work.");
-        assert_eq!(second_sentence(0, 0, 0), "No agent is at work.");
+        assert_eq!(second_sentence(2, 3, 1), " Three working, one ready.");
+        assert_eq!(second_sentence(0, 3, 1), " Three working.");
+        assert_eq!(second_sentence(0, 0, 0), "");
     }
 }
