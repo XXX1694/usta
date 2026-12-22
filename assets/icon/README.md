@@ -11,7 +11,7 @@ The mark of Usta, the head of an eagle, as a macOS app icon in a dark and a ligh
 | `usta-dark.png`, `usta-light.png` | 1024 px renders |
 | `usta-dark.icns`, `usta-light.icns` | Every macOS size, 16 to 1024 px |
 
-The outline is the one the app draws (`crates/ade-ui/src/berkut/shape.rs`), in the turquoise accent `#2ddcc8` on black, or black on turquoise.
+The outline stands in `build.py`: turquoise `#2ddcc8` on black, or black on turquoise.
 
 `build.py` writes all of these. It needs `rsvg-convert` (`brew install librsvg`) and `iconutil`, which ships with macOS:
 
