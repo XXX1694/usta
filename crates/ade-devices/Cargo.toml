@@ -30,3 +30,7 @@ objc2.workspace = true
 objc2-core-foundation.workspace = true
 objc2-foundation.workspace = true
 objc2-io-surface.workspace = true
+
+[[test]]
+name = "ios_stream_live"
+harness = false
