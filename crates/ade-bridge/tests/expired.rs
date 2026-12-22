@@ -14,8 +14,8 @@ use support::{Answered, Rig, bash, by, rig, rig_waiting, subagent};
 const A: &str = "a0000000000000001";
 const B: &str = "a0000000000000002";
 const PATIENCE: Duration = Duration::from_millis(700);
-const PERMISSION_WAITS: &str = "The request is waiting in the terminal";
-const QUESTION_WAITS: &str = "The question is waiting in the terminal";
+const PERMISSION_WAITS: &str = "Waiting in the terminal";
+const QUESTION_WAITS: &str = "Waiting in the terminal";
 
 fn asking(command: &str) -> Value {
     json!({ "tool_name": "Bash", "tool_input": { "command": command } })

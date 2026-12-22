@@ -209,7 +209,7 @@ pub(super) const ROLE: Role = Role {
 
 pub(super) const BEFORE_ASKING: Role = Role {
     status: AgentStatus::Working,
-    activity: Some("2 subagents are working"),
+    activity: Some("2 subagents working"),
     attention: None,
     beats: &[
         Beat::Prompt(ROLE.prompt),

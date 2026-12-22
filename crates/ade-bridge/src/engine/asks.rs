@@ -17,7 +17,7 @@ const DENIED: &str = "Denied in Usta";
 const REPLACES: &str = "Replaces the existing file";
 
 pub(super) const NOT_ALLOWED: &str = "Not allowed";
-pub(super) const NEEDS_THE_TERMINAL: &str = "The request is waiting in the terminal";
+pub(super) const NEEDS_THE_TERMINAL: &str = "Waiting in the terminal";
 
 pub(super) type Answer = oneshot::Sender<Option<Value>>;
 

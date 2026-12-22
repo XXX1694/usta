@@ -7,7 +7,7 @@ pub(super) use crate::ios::devices::Power;
 use crate::error::DeviceError;
 use crate::live::{Act, Feed, Grip, Pace, Phase, Touch, Turn, Wish};
 
-const NOT_NOW: &str = "The screen is not connected right now.";
+const NOT_NOW: &str = "The screen is not connected.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Way {

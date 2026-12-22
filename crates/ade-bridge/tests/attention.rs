@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use support::{Rig, rig};
 
-const WAITING: &str = "The question is waiting in the terminal";
+const WAITING: &str = "Waiting in the terminal";
 
 fn payload(event: &str, extra: Value) -> String {
     let mut body = json!({

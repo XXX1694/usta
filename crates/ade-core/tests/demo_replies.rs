@@ -97,7 +97,7 @@ async fn two_subagents_of_one_turn_work_side_by_side() {
         .into_iter()
         .filter(|state| state.id == session && state.waits_for_subagents)
         .map(|state| state.activity.clone().unwrap_or_default())
-        .any(|line| line == "2 subagents are working");
+        .any(|line| line == "2 subagents working");
     assert!(waited);
 }
 

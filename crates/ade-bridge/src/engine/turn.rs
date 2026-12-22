@@ -10,9 +10,9 @@ use crate::event::BackgroundTask;
 
 const REPORTED: &str = "A subagent reported back";
 const WENT_QUIET: &str = "The subagents went quiet";
-const NOTHING_HEARD: &str = "Nothing more was heard from the agent";
-const COMPACTING: &str = "Compacting the conversation";
-const COMPACTED: &str = "Compacted the conversation";
+const NOTHING_HEARD: &str = "The agent went quiet";
+const COMPACTING: &str = "Compacting context";
+const COMPACTED: &str = "Context compacted";
 const CONTINUING: &str = "Continuing after compacting";
 const INTERRUPTED: &str = "Interrupted";
 const UNFINISHED: &str = "Did not finish";

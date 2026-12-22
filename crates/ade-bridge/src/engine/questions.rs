@@ -6,7 +6,7 @@ use super::asks::{Answer, Ask, Question, answered, asked_as};
 use crate::agent::Agent;
 use crate::describe::shorten;
 
-pub(super) const QUESTION_IN_TERMINAL: &str = "The question is waiting in the terminal";
+pub(super) const QUESTION_IN_TERMINAL: &str = "Waiting in the terminal";
 
 impl Live {
     pub(super) fn questions(

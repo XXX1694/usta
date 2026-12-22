@@ -168,7 +168,7 @@ impl Kit {
         let path = self.path(kind, &document.name)?;
         if document.description.trim().is_empty() {
             return Err(ProjectError::Invalid(format!(
-                "the {} {} needs a description: Claude Code uses it to decide when to load it",
+                "the {} {} needs a description",
                 kind.label(),
                 document.name
             )));

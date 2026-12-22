@@ -72,15 +72,15 @@ async fn while_subagents_work_nothing_is_checked_and_the_session_stays_working()
     assert_eq!(stopped.gate_status, GateStatus::NotRun);
     assert_eq!(stopped.agent_status, AgentStatus::Working);
     assert!(!stopped.main_agent_works());
-    assert_eq!(stopped.activity.as_deref(), Some("2 subagents are working"));
+    assert_eq!(stopped.activity.as_deref(), Some("2 subagents working"));
 
     let moved = rig
         .told("PreToolUse", by(A, bash("toolu_a", "make all")))
         .await;
-    assert_eq!(moved.activity.as_deref(), Some("2 subagents are working"));
+    assert_eq!(moved.activity.as_deref(), Some("2 subagents working"));
 
     let left = rig.told("SubagentStop", by(A, json!({}))).await;
-    assert_eq!(left.activity.as_deref(), Some("1 subagent is working"));
+    assert_eq!(left.activity.as_deref(), Some("1 subagent working"));
     let reading = rig.told("UserPromptSubmit", report(A)).await;
     assert!(reading.main_agent_works());
     let (status, _) = rig.stops("One is back.", &[subagent(B)]).await;
@@ -210,10 +210,7 @@ async fn a_conversation_closed_over_working_subagents_rests() {
     assert_eq!(closed.agent_status, AgentStatus::Idle);
     assert!(!closed.waits_for_subagents);
     let fresh = rig.told("SessionStart", json!({ "source": "clear" })).await;
-    assert_eq!(
-        fresh.activity.as_deref(),
-        Some("Started over with a clean conversation")
-    );
+    assert_eq!(fresh.activity.as_deref(), Some("Conversation cleared"));
 }
 
 fn of_kind(kind: &str, status: &str) -> Value {

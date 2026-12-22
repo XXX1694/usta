@@ -28,10 +28,7 @@ async fn a_rested_session_rests_again_after_compacting() {
         let mut rig = rested().await;
         let during = rig.told("PreCompact", json!({ "trigger": trigger })).await;
         assert_eq!(during.agent_status, AgentStatus::Working);
-        assert_eq!(
-            during.activity.as_deref(),
-            Some("Compacting the conversation")
-        );
+        assert_eq!(during.activity.as_deref(), Some("Compacting context"));
         let after = rig.told("PostCompact", json!({ "trigger": trigger })).await;
         assert_eq!(after.agent_status, AgentStatus::Idle, "{trigger}");
         assert_eq!(after.activity.as_deref(), Some("Renamed."));
@@ -92,5 +89,5 @@ async fn compacting_in_the_middle_of_a_turn_goes_on_working() {
     rig.told("PreCompact", auto.clone()).await;
     let after = rig.told("PostCompact", auto).await;
     assert_eq!(after.agent_status, AgentStatus::Working);
-    assert_eq!(after.activity.as_deref(), Some("1 subagent is working"));
+    assert_eq!(after.activity.as_deref(), Some("1 subagent working"));
 }

@@ -4,8 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ade_devices::live::{Live, polled};
 use ade_devices::{Device, DeviceError, Node};
 
-pub(super) const NO_STREAM: &str =
-    "This device has no live stream yet, so Usta takes one screenshot after another.";
+pub(super) const NO_STREAM: &str = "No live stream from this device, screenshots instead";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Focus {
