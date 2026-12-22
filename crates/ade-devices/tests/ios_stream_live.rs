@@ -4,6 +4,9 @@
 #[path = "support/eye.rs"]
 mod eye;
 #[cfg(target_os = "macos")]
+#[path = "support/gestures.rs"]
+mod gestures;
+#[cfg(target_os = "macos")]
 #[path = "support/simulated.rs"]
 mod simulated;
 

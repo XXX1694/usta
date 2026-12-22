@@ -1,0 +1,85 @@
+use std::thread::sleep;
+use std::time::Duration;
+
+use ade_devices::Device;
+use ade_devices::live::{Act, Pace, Phase, Place, Touch};
+
+use super::simulated::{Bench, SAFARI, SETTINGS, SETTLE};
+
+const SECOND: Duration = Duration::from_secs(1);
+const FRAME: Duration = Duration::from_millis(16);
+
+impl Bench {
+    pub fn gestures(&mut self) {
+        self.takes_a_touch_back();
+        self.pinches();
+        self.goes_slower_and_rests();
+    }
+
+    fn takes_a_touch_back(&mut self) {
+        self.device.open(SETTINGS).unwrap();
+        sleep(SETTLE);
+        let (name, row) = self.a_row_in_the_middle();
+        self.touch(Phase::Down, row);
+        sleep(Duration::from_millis(60));
+        self.touch(Phase::Cancel, row);
+        sleep(SETTLE);
+        let outline = self.outline();
+        assert!(
+            !outline.contains(&format!("heading \"{name}\"")),
+            "{outline}"
+        );
+        println!("--- a cancelled touch pressed nothing");
+    }
+
+    fn pinches(&mut self) {
+        self.device.open(SAFARI).unwrap();
+        sleep(SETTLE);
+        let fingers = |reach: f32| {
+            let first = Place::new(0.5 - reach, 0.45 - reach / 2.0);
+            (first, Place::new(0.5 + reach, 0.45 + reach / 2.0))
+        };
+        for step in 0..=30_u8 {
+            let phase = if step == 0 { Phase::Down } else { Phase::Move };
+            let (first, second) = fingers(0.3 - 0.27 * f32::from(step) / 30.0);
+            self.act(Act::Touch(Touch::two(phase, first, second)));
+            sleep(FRAME);
+        }
+        let (first, second) = fingers(0.03);
+        self.act(Act::Touch(Touch::two(Phase::Up, first, second)));
+        sleep(SETTLE);
+        let done = self.place("button \"Done\"");
+        println!("--- two fingers closed the page into the overview");
+        self.tap(done);
+    }
+
+    fn goes_slower_and_rests(&mut self) {
+        self.device.open(SETTINGS).unwrap();
+        sleep(SETTLE);
+        for (pace, most) in [(Pace::Low, 8), (Pace::Paused, 1)] {
+            self.live.pace(pace);
+            sleep(Duration::from_millis(300));
+            self.eye.forget();
+            self.drag_for(SECOND);
+            let shown = self.eye.shown();
+            println!("=== {pace:?}: {shown} pictures in a second of dragging");
+            assert!(shown <= most, "{shown}");
+            assert!(shown > 0 || pace == Pace::Paused);
+        }
+        self.eye.forget();
+        self.live.pace(Pace::Full);
+        self.eye
+            .wait("a picture after the rest", 5, |eye| eye.shown() > 0);
+    }
+
+    fn drag_for(&self, time: Duration) {
+        let steps = (time.as_millis() / FRAME.as_millis()) as u16;
+        let at = |step: u16| Place::new(0.5, 0.7 - 0.2 * f32::from(step) / f32::from(steps));
+        self.touch(Phase::Down, at(0));
+        for step in 1..=steps {
+            self.touch(Phase::Move, at(step));
+            sleep(FRAME);
+        }
+        self.touch(Phase::Cancel, at(steps));
+    }
+}

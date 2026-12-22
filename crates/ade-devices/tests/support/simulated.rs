@@ -10,19 +10,19 @@ use ade_devices::{Device, Target};
 use super::eye::{Eye, told};
 
 const PATIENCE: Duration = Duration::from_secs(300);
-const SETTLE: Duration = Duration::from_millis(1500);
-const SETTINGS: &str = "com.apple.Preferences";
-const SAFARI: &str = "com.apple.mobilesafari";
+pub const SETTLE: Duration = Duration::from_millis(1500);
+pub const SETTINGS: &str = "com.apple.Preferences";
+pub const SAFARI: &str = "com.apple.mobilesafari";
 const FROM: f32 = 0.7;
 const OLD_CLIP: &str = "an old clip";
 const ROWS: [&str; 4] = ["Accessibility", "Camera", "StandBy", "Screen Time"];
 const TYPED: &str = "Привет — мир";
 
-struct Bench {
-    udid: String,
-    device: IosDevice,
-    live: Live,
-    eye: Eye,
+pub struct Bench {
+    pub udid: String,
+    pub device: IosDevice,
+    pub live: Live,
+    pub eye: Eye,
 }
 
 pub fn hold(udid: &str) {
@@ -77,6 +77,7 @@ fn drive(simctl: &Simctl, udid: &str) {
     bench.types();
     bench.turns();
     bench.presses();
+    bench.gestures();
     bench.survives_a_killed_helper();
     bench.falls_back_and_returns();
     bench.survives_a_shutdown(simctl);
@@ -90,22 +91,26 @@ impl Bench {
         })
     }
 
-    fn touch(&self, phase: Phase, at: Place) {
-        self.live.hand().send(Act::Touch(Touch::one(phase, at)));
+    pub fn touch(&self, phase: Phase, at: Place) {
+        self.act(Act::Touch(Touch::one(phase, at)));
     }
 
-    fn tap(&self, at: Place) {
+    pub fn act(&self, act: Act) {
+        self.live.hand().send(act);
+    }
+
+    pub fn tap(&self, at: Place) {
         self.touch(Phase::Down, at);
         sleep(Duration::from_millis(60));
         self.touch(Phase::Up, at);
         sleep(SETTLE);
     }
 
-    fn outline(&mut self) -> String {
+    pub fn outline(&mut self) -> String {
         self.device.tree().unwrap().outline()
     }
 
-    fn place(&mut self, line_with: &str) -> Place {
+    pub fn place(&mut self, line_with: &str) -> Place {
         self.place_of_one(&[line_with])
     }
 
@@ -201,8 +206,8 @@ impl Bench {
         self.clip(Some(OLD_CLIP));
         let field = self.place("textbox");
         self.tap(field);
-        self.live.hand().send(Act::Text("ok ".to_owned()));
-        self.live.hand().send(Act::Text(TYPED.to_owned()));
+        self.act(Act::Text("ok ".to_owned()));
+        self.act(Act::Text(TYPED.to_owned()));
         sleep(Duration::from_secs(1));
         self.sees(TYPED);
         sleep(Duration::from_secs(2));
@@ -235,7 +240,7 @@ impl Bench {
             (Side::Left, Turn::Quarter),
             (Side::Left, Turn::ThreeQuarters),
         ] {
-            self.live.hand().send(Act::Turn(side));
+            self.act(Act::Turn(side));
             self.eye
                 .wait("a turn", 10, |eye| eye.picture().turn == turn);
             sleep(SETTLE);
@@ -246,21 +251,21 @@ impl Bench {
             let cancel = self.place("button \"Cancel\"");
             self.tap(cancel);
         }
-        self.live.hand().send(Act::Turn(Side::Left));
+        self.act(Act::Turn(Side::Left));
         self.eye
             .wait("upright", 10, |eye| eye.picture().turn == Turn::Upright);
     }
 
     fn presses(&mut self) {
-        self.live.hand().send(Act::Button(Button::Home));
+        self.act(Act::Button(Button::Home));
         sleep(SETTLE);
         self.sees("button \"Safari\"");
-        self.live.hand().send(Act::Button(Button::Lock));
+        self.act(Act::Button(Button::Lock));
         sleep(SETTLE);
         self.sees("Swipe up to unlock");
-        self.live.hand().send(Act::Button(Button::Home));
+        self.act(Act::Button(Button::Home));
         sleep(SETTLE);
-        self.live.hand().send(Act::Button(Button::Home));
+        self.act(Act::Button(Button::Home));
         sleep(SETTLE);
         self.sees("button \"Safari\"");
     }
@@ -293,9 +298,12 @@ impl Bench {
         self.sees(&format!("heading \"{name}\""));
     }
 
-    fn a_row_in_the_middle(&mut self) -> (&'static str, Place) {
+    pub fn a_row_in_the_middle(&mut self) -> (&'static str, Place) {
+        let outline = self.outline();
+        let line = |name: &str| format!("button \"{name}\"");
         ROWS.into_iter()
-            .map(|name| (name, self.place(&format!("button \"{name}\""))))
+            .filter(|name| outline.contains(&line(name)))
+            .map(|name| (name, self.place(&line(name))))
             .find(|(_, place)| (0.25..0.8).contains(&place.y))
             .expect("a row in the middle")
     }
@@ -315,7 +323,7 @@ impl Bench {
         self.eye.forget();
         self.tap(back);
         println!("=== fallback: {} pictures after a tap", self.eye.shown());
-        self.sees("button \"General\"");
+        self.sees("heading \"Settings\"");
         self.live.restart();
         self.eye.wait("the best way again", 20, |eye| {
             status.borrow().source.not_the_best.is_none() && eye.state() == State::Live
