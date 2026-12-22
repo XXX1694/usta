@@ -1,0 +1,105 @@
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ade_bridge::Asked;
+use ade_devices::live::{Calm, Rest};
+use ade_devices::{DeviceError, Node};
+
+use super::acting::Used;
+use super::bench::Bench;
+use super::changes::{Changes, changes, hidden};
+use super::screen::Screen;
+use crate::gatekeeper::Signal;
+use crate::reply::Reply;
+
+const LONGEST: Duration = Duration::from_secs(4);
+const BLIND_WAIT: Duration = Duration::from_millis(300);
+const LOADING: Duration = Duration::from_millis(30);
+const MOST_READINGS: usize = 3;
+const MOVING: &str = " It is still moving: read it again if something is missing.";
+
+pub(crate) const AFTER_OPENING: Calm = Calm {
+    react: Duration::from_millis(1200),
+    quiet: Duration::from_millis(300),
+    most: Duration::from_secs(6),
+};
+
+pub(crate) struct Settled {
+    pub tree: Arc<Node>,
+    pub is_moving: bool,
+}
+
+impl Screen {
+    pub(crate) fn settled(&self, calm: Calm) -> Result<Settled, DeviceError> {
+        let until = Instant::now() + LONGEST.max(calm.most);
+        for reading in 1.. {
+            let rest = self.eyes.until_quiet(calm);
+            if rest == Rest::Blind {
+                thread::sleep(BLIND_WAIT);
+            }
+            let mut device = self.device();
+            let has_time = Instant::now() < until;
+            let is_loading = device.is_loading();
+            if is_loading && has_time {
+                drop(device);
+                thread::sleep(LOADING);
+                continue;
+            }
+            let touches = self.live.hold().touches();
+            let tree = Arc::new(device.tree()?);
+            drop(device);
+            let is_moving = rest == Rest::Moving || is_loading;
+            if !is_moving && has_time && reading < MOST_READINGS && self.eyes.has_stirred() {
+                continue;
+            }
+            self.looked_after_an_act(Arc::clone(&tree), touches);
+            return Ok(Settled { tree, is_moving });
+        }
+        Err(DeviceError::TimedOut("reading the screen".to_owned()))
+    }
+
+    pub(crate) fn shown(&self, tree: &Node) -> Node {
+        hidden(tree.clone(), &self.secrets())
+    }
+}
+
+fn told(screen: &Screen, before: Option<&Node>, now: &Settled) -> String {
+    let shown = screen.shown(&now.tree);
+    let moving = if now.is_moving { MOVING } else { "" };
+    let told = before.map(|before| changes(&screen.shown(before), &shown));
+    match told {
+        Some(Changes::Nothing) => format!(" Nothing on the screen changed.{moving}"),
+        Some(Changes::Few { lines, kept }) => format!(
+            " What changed ({kept} other elements are as before, their references still \
+             hold):{moving}\n{}",
+            lines.join("\n")
+        ),
+        Some(Changes::AnotherScreen) | None => {
+            format!(" The screen now:{moving}\n{}", shown.outline().trim_end())
+        }
+    }
+}
+
+pub(super) fn answered(
+    bench: &Bench,
+    asked: &Asked,
+    used: &Used<()>,
+    said: String,
+    calm: Calm,
+) -> Reply {
+    if used.has_crashed() || asked.arguments["look"].as_bool() == Some(false) {
+        return used.reply(said);
+    }
+    let screen = &used.screen;
+    let before = screen.tree();
+    match screen.settled(calm) {
+        Ok(now) => {
+            let _ = bench.work().gate.signal(Signal::Look);
+            used.reply(said + &told(screen, before.as_deref(), &now))
+        }
+        Err(error) => used.reply(format!(
+            "{said} The screen could not be read ({error}): try get_accessibility_tree."
+        )),
+    }
+}

@@ -4,8 +4,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use ade_devices::live::{Live, polled};
 use ade_devices::{Device, DeviceError, Node};
 
+use super::eyes::Eyes;
+
 pub(super) const NO_STREAM: &str =
     "This device has no live stream yet, so Usta takes one screenshot after another.";
+
+const SHORTEST_SECRET: usize = 3;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Focus {
@@ -20,6 +24,7 @@ struct Look {
     tree: Option<Arc<Node>>,
     touches: u64,
     focus: Focus,
+    secrets: Vec<String>,
 }
 
 pub(crate) struct Screen {
@@ -27,6 +32,7 @@ pub(crate) struct Screen {
     pub platform: &'static str,
     pub label: String,
     pub live: Live,
+    pub eyes: Eyes,
     device: Arc<Mutex<Box<dyn Device>>>,
     look: Mutex<Look>,
     lent: AtomicBool,
@@ -43,6 +49,7 @@ impl Screen {
             label,
             live: given.unwrap_or_else(|| polled(Arc::clone(&device), "", NO_STREAM)),
             device,
+            eyes: Eyes::default(),
             look: Mutex::default(),
             lent: AtomicBool::new(false),
             open: AtomicBool::new(true),
@@ -54,11 +61,33 @@ impl Screen {
     }
 
     pub(crate) fn looked(&self, tree: Arc<Node>, touches: u64) {
-        *self.look() = Look {
-            tree: Some(tree),
-            touches,
-            focus: Focus::AsSeen,
+        let mut look = self.look();
+        look.tree = Some(tree);
+        look.touches = touches;
+        look.focus = Focus::AsSeen;
+    }
+
+    pub(crate) fn looked_after_an_act(&self, tree: Arc<Node>, touches: u64) {
+        let kept = match self.focus() {
+            Focus::On(field) if tree.focused_field().is_none() && tree.find(&field).is_some() => {
+                Focus::On(field)
+            }
+            _ => Focus::AsSeen,
         };
+        self.looked(tree, touches);
+        self.move_focus(kept);
+    }
+
+    pub(crate) fn keeps_secret(&self, text: &str) {
+        let is_worth_it = text.chars().count() >= SHORTEST_SECRET;
+        let mut look = self.look();
+        if is_worth_it && !look.secrets.iter().any(|known| known == text) {
+            look.secrets.push(text.to_owned());
+        }
+    }
+
+    pub(crate) fn secrets(&self) -> Vec<String> {
+        self.look().secrets.clone()
     }
 
     pub(crate) fn tree(&self) -> Option<Arc<Node>> {
@@ -115,6 +144,7 @@ impl Screen {
 
     pub(crate) fn stop(&self) -> Result<(), DeviceError> {
         self.open.store(false, Ordering::SeqCst);
+        self.eyes.close();
         self.live.close();
         self.device().stop()
     }

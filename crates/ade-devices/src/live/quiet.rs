@@ -10,6 +10,7 @@ use tokio::sync::watch;
 use super::bell::Bell;
 use super::picture::{Picture, Pixels};
 use super::{Live, Pace, State};
+use crate::frame::Frame;
 
 const LONGEST: u32 = 96;
 const WEAK: u8 = 8;
@@ -58,6 +59,7 @@ pub struct Attention {
     pictures: watch::Receiver<Option<Arc<Picture>>>,
     sketch: Option<Sketch>,
     number: u64,
+    frame: Option<Arc<Frame>>,
     bell: Arc<Bell>,
 }
 
@@ -71,13 +73,17 @@ impl Live {
             view,
             sketch: None,
             number: 0,
+            frame: None,
             bell: Arc::default(),
         }
     }
 }
 
-fn is_encoded(picture: &Picture) -> bool {
-    matches!(picture.pixels, Pixels::Encoded(_))
+fn frame_of(picture: &Picture) -> Option<Arc<Frame>> {
+    match &picture.pixels {
+        Pixels::Encoded(frame) => Some(Arc::clone(frame)),
+        _ => None,
+    }
 }
 
 impl Sketch {
@@ -129,8 +135,9 @@ impl Attention {
         self.wakes();
         let newest = self.pictures.borrow_and_update().clone();
         self.number = newest.as_ref().map_or(0, |picture| picture.number);
+        self.frame = newest.as_deref().and_then(frame_of);
         self.sketch = newest
-            .filter(|picture| !is_encoded(picture))
+            .filter(|_| self.frame.is_none())
             .and_then(|picture| Sketch::of(&picture));
     }
 
@@ -140,8 +147,15 @@ impl Attention {
             return Change::None;
         };
         self.number = picture.number;
-        if is_encoded(&picture) && !looks_inside {
-            return Change::Strong;
+        let frame = frame_of(&picture);
+        let known = std::mem::replace(&mut self.frame, frame.clone());
+        if let Some(frame) = frame {
+            if known.is_some_and(|known| known.bytes == frame.bytes) {
+                return Change::None;
+            }
+            if !looks_inside {
+                return Change::Strong;
+            }
         }
         let Some(newer) = Sketch::of(&picture) else {
             return Change::Weak;
@@ -162,6 +176,10 @@ impl Attention {
             self.bell
                 .wait_at_most(until.saturating_duration_since(Instant::now()));
         }
+    }
+
+    pub fn has_stirred(&mut self) -> bool {
+        self.change(false) == Change::Strong
     }
 
     pub fn until_it_reacts(&mut self, least: Duration, most: Duration) {

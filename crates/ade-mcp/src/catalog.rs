@@ -9,9 +9,11 @@ boot, flutter emulators --launch): Usta refuses such commands. Install your own 
 started device with adb -s <serial> install or xcrun simctl install <udid>. If list_devices says \
 a platform is missing, tell the user what to install instead of opening a window. Several \
 devices can run at once and show side by side: start each with device_start and pass device to \
-a tool to say which one it acts on. Read the screen with \
-get_accessibility_tree and act on an element by the reference in square brackets. Do not \
-navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
+a tool to say which one it acts on. Act on an element by \
+the reference in square brackets. Every press (device_tap, device_type, device_key, device_swipe, \
+open_app) waits until the screen is quiet and answers with what changed on it, or with the whole \
+new screen: go on from that answer, do not call get_accessibility_tree after a press. References \
+of elements that are still there keep working. Do not navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
 failure_capture) and once after verify_finish when every check passed (reason \
 final_design_review). A verification run is verify_begin, then verify_check for each thing you \
 checked, then verify_finish. A finished run can be kept with scenario_save and repeated on several \
@@ -65,6 +67,8 @@ const ON_DEVICE: [&str; 10] = [
     WEB_CONSOLE,
     VERIFY_BEGIN,
 ];
+const ANSWERS: [&str; 5] = [OPEN_APP, DEVICE_TAP, DEVICE_TYPE, DEVICE_KEY, DEVICE_SWIPE];
+const LOOK: &str = "false: answer at once, without the new screen. Default: true.";
 const WHICH: &str = "Which started device: its id from device_start, or web, android or ios when \
                      only one of that kind is started. Default: the device started or chosen \
                      last.";
@@ -76,6 +80,9 @@ pub fn entries() -> Vec<Entry> {
         .filter(|entry| ON_DEVICE.contains(&entry.name))
     {
         entry.input["properties"]["device"] = json!({ "type": "string", "description": WHICH });
+        if ANSWERS.contains(&entry.name) {
+            entry.input["properties"]["look"] = json!({ "type": "boolean", "description": LOOK });
+        }
     }
     entries
 }

@@ -40,6 +40,10 @@ impl<T> Used<T> {
         }
     }
 
+    pub(super) fn has_crashed(&self) -> bool {
+        self.crashed
+    }
+
     pub(super) fn reply(&self, text: impl Into<String>) -> Reply {
         let mut text = text.into();
         if self.crashed {
@@ -162,6 +166,7 @@ pub(super) fn act<T>(
         let moves = manners != Manners::OnlyLooks;
         if moves {
             screen.move_focus(Focus::Unknown);
+            screen.eyes.open(&screen.live);
         }
         let done = run(device.as_mut()).map_err(|error| told(error.to_string(), hides.as_deref()));
         match &done {

@@ -157,7 +157,7 @@ async fn a_call_travels_from_the_agent_through_the_bridge_to_the_device() {
     let opened = ask(
         &client,
         "open_app",
-        json!({ "target": "http://localhost:5173" }),
+        json!({ "target": "http://localhost:5173", "look": false }),
     )
     .await;
     assert_eq!(opened.is_error, Some(false), "{}", text_of(&opened));

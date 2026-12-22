@@ -1,6 +1,7 @@
+use std::cell::Cell;
 use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -34,6 +35,7 @@ pub(super) struct Ask {
 pub(super) struct Carrier {
     pub(super) asks: UnboundedSender<Ask>,
     pub(super) keys: Keys,
+    pub(super) typed: Cell<Option<Instant>>,
 }
 
 impl Carrier {
@@ -56,6 +58,7 @@ impl Carrier {
 
     fn text(&self, text: &str) -> Result<(), DeviceError> {
         if !can_be_typed(text) {
+            self.wait_for_the_keys_before();
             self.ask(Want::Borrow(text.to_owned()))?;
             match &self.keys {
                 Keys::Wired => self.ask(Want::Events(controller::paste()))?,
@@ -73,7 +76,14 @@ impl Carrier {
             self.ask(Want::Events(vec![controller::typed(&piece)]))?;
             thread::sleep(BETWEEN_PIECES);
         }
+        self.typed.set(Some(Instant::now()));
         Ok(())
+    }
+
+    fn wait_for_the_keys_before(&self) {
+        if let Some(typed) = self.typed.take() {
+            thread::sleep(READ_BY_THE_APP.saturating_sub(typed.elapsed()));
+        }
     }
 
     fn ask(&self, want: Want) -> Result<(), DeviceError> {

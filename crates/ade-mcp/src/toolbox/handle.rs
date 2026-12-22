@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_bridge::Asked;
+use ade_devices::live::Calm;
 use ade_devices::web::web_address;
 use ade_devices::{Key, Node, Target};
 use serde_json::Value;
@@ -8,6 +9,7 @@ use serde_json::Value;
 use super::acting::{Aim, Manners, Plan, act, pick};
 use super::acts::Deed;
 use super::bench::{Bench, Choice};
+use super::looking::{AFTER_OPENING, answered};
 use super::machine::WEB;
 use super::screen::{Focus, Screen};
 use super::starting::{list, start, stop};
@@ -114,9 +116,8 @@ fn open(bench: &Arc<Bench>, asked: &Asked, target: &str) -> Result<Reply, String
     })?;
     bench.step(used.platform, "open_app", target, None);
     bench.tape.opened(&used.screen, target);
-    Ok(used.reply(format!(
-        "Opened {target}. Read it with get_accessibility_tree."
-    )))
+    let said = format!("Opened {target}.");
+    Ok(answered(bench, asked, &used, said, AFTER_OPENING))
 }
 
 fn looking(words: &'static str) -> impl FnOnce(&Screen) -> Plan {
@@ -143,10 +144,11 @@ fn tree(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         &format!("{elements} elements"),
         None,
     );
+    let shown = screen.shown(&used.value);
     let text = if as_json {
-        serde_json::to_string(used.value.as_ref()).map_err(|error| error.to_string())?
+        serde_json::to_string(&shown).map_err(|error| error.to_string())?
     } else {
-        used.value.outline()
+        shown.outline()
     };
     Ok(used.reply(text))
 }
@@ -180,7 +182,8 @@ fn tap(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         Target::Element(_) => (0, 0),
     };
     bench.tape.tapped(&used.screen, reference, at);
-    Ok(used.reply(format!("Tapped {said}.")))
+    let said = format!("Tapped {said}.");
+    Ok(answered(bench, asked, &used, said, Calm::default()))
 }
 
 struct Typing {
@@ -245,7 +248,11 @@ fn type_text(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     })?;
     bench.step(used.platform, "type", &told, None);
     bench.tape.typed(&used.screen, text, place.as_deref(), kind);
-    Ok(used.reply("Typed."))
+    if kind == Field::Secret {
+        used.screen.keeps_secret(text);
+    }
+    let said = "Typed.".to_owned();
+    Ok(answered(bench, asked, &used, said, Calm::default()))
 }
 
 fn key(bench: &Bench, asked: &Asked, name: &str) -> Result<Reply, String> {
@@ -265,7 +272,8 @@ fn key(bench: &Bench, asked: &Asked, name: &str) -> Result<Reply, String> {
     })?;
     bench.step(used.platform, "key", key.name(), None);
     bench.tape.pressed(&used.screen, key);
-    Ok(used.reply(format!("Pressed {}.", key.name())))
+    let said = format!("Pressed {}.", key.name());
+    Ok(answered(bench, asked, &used, said, Calm::default()))
 }
 
 fn swipe(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
@@ -281,7 +289,8 @@ fn swipe(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let said = format!("{}, {} to {}, {}", from.0, from.1, to.0, to.1);
     bench.step(used.platform, "swipe", &said, None);
     bench.tape.swiped(&used.screen, from, to);
-    Ok(used.reply("Swiped."))
+    let said = "Swiped.".to_owned();
+    Ok(answered(bench, asked, &used, said, Calm::default()))
 }
 
 fn console(bench: &Bench, asked: &Asked) -> Result<Reply, String> {

@@ -3,6 +3,7 @@ mod glass;
 mod hand;
 mod source;
 
+use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -97,6 +98,7 @@ fn stream(link: &Link, door: Door, held: Turn, avd: &Avd) -> Live {
         } else {
             Keys::Missing(link.clone())
         },
+        typed: Cell::default(),
     };
     let (live, feed) = Live::open(&avd.model, Source::best(NAME, grip), move |act, _| {
         carrier.carry(act)

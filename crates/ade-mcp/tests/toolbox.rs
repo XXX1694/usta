@@ -94,7 +94,7 @@ async fn a_session_drives_its_own_device_and_every_step_is_told() {
         .await;
     assert!(elsewhere.failed);
     desk.toolbox.close(desk.session);
-    assert_eq!(desk.notes.taken(), ["stop"]);
+    assert_eq!(desk.notes.taken(), ["rest", "stop"]);
 }
 
 #[tokio::test]
