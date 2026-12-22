@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
-use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal};
+use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal, stop_button};
 use crate::session::controls::command_row;
 use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
@@ -13,6 +13,7 @@ use crate::session::queue::{queue_list, queue_row};
 use crate::session::slash::{COMMANDS, Effort, Pick, Scale, picks};
 use crate::session::slash_list;
 use crate::session::usage::context_bar;
+use crate::session::{jump_button, lifted};
 use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, size, space, width};
@@ -310,23 +311,49 @@ pub fn context(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn queue(cx: &App) -> AnyElement {
-    let rows = [
+fn queued_samples(state: &str, cx: &App) -> Vec<AnyElement> {
+    [
         "Then add a test for the empty cart",
         "Run the checks again and push",
     ]
     .into_iter()
     .map(|text| {
+        let name = format!("{state}-{text}");
         queue_row(
-            gallery_id("queued", text),
+            gallery_id("queued", &name),
             text,
-            Button::new(gallery_id("queued-remove", text)),
+            Button::new(gallery_id("queued-remove", &name)),
             cx,
         )
         .into_any_element()
-    });
-    div()
+    })
+    .collect()
+}
+
+pub fn queue(cx: &App) -> AnyElement {
+    let send_now = Button::new(gallery_id("queued-send", "waiting"));
+    let buttons = h_flex()
+        .gap(space::S1)
+        .child(stop_button())
+        .child(
+            Button::new(gallery_id("send", "working"))
+                .primary()
+                .icon(IconName::ArrowUp),
+        )
+        .child(lifted(jump_button(), cx));
+    v_flex()
         .w(width::COMPOSER_ROOMY)
-        .child(queue_list(rows, None, cx))
+        .gap(space::S6)
+        .child(queue_list(queued_samples("working", cx), None, cx))
+        .child(queue_list(
+            queued_samples("waiting", cx),
+            Some(send_now),
+            cx,
+        ))
+        .child(labelled(
+            "Stop beside Send while the agent works · Jump to the latest",
+            buttons,
+            cx,
+        ))
         .into_any_element()
 }

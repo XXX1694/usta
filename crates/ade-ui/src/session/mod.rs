@@ -29,6 +29,7 @@ mod thinking;
 pub(crate) mod usage;
 
 use composer_state::{EffortState, GoalState, SlashState};
+pub(crate) use jump::{jump_button, lifted};
 use queue::QueueState;
 
 use std::cell::Cell;

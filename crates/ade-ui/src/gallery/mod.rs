@@ -67,7 +67,7 @@ const SECTIONS: [(&str, &str, Sample); 21] = [
     ),
     (
         "Queue",
-        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Each queued message goes in order when the agent stops, and X takes it out.",
+        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Each queued message goes in order when the agent finishes, X takes it out, and after a Stop the queue waits for Send now.",
         composer::queue,
     ),
     (

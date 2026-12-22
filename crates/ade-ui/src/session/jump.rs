@@ -1,6 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::button::{Button, ButtonRounded, ButtonVariants};
+use gpui_kit::component::button::{Button, ButtonRounded};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, FollowMode, canvas, div};
 
@@ -18,13 +18,20 @@ impl SessionView {
     }
 }
 
-pub fn jump_button(cx: &App) -> Button {
+pub fn jump_button() -> Button {
     Button::new(ids::JUMP_TO_LATEST)
         .outline()
         .rounded(ButtonRounded::Size(size::ROW))
-        .bg(cx.theme().popover)
         .icon(IconName::ArrowDown)
         .tooltip(HINT)
+}
+
+pub fn lifted(button: Button, cx: &App) -> Div {
+    div()
+        .flex_none()
+        .rounded(size::ROW)
+        .bg(cx.theme().popover)
+        .child(button)
 }
 
 fn floating() -> Div {
@@ -56,7 +63,10 @@ pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> [AnyElem
         div().into_any_element()
     } else {
         floating()
-            .child(jump_button(cx).on_click(cx.listener(|view, _, _, cx| view.jump_to_latest(cx))))
+            .child(lifted(
+                jump_button().on_click(cx.listener(|view, _, _, cx| view.jump_to_latest(cx))),
+                cx,
+            ))
             .into_any_element()
     };
     [watch, button]
