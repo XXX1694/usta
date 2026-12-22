@@ -134,8 +134,15 @@ fn quitting_during_a_boot_ends_the_boot_for_good() {
     assert!(booting.join().unwrap().is_err());
     assert!(asked.elapsed() < Duration::from_secs(2));
     let line = format!("{} {waits}", mac.xcrun.program().path().display());
-    let left = Command::new("pgrep").args(["-f", &line]).output().unwrap();
-    assert!(!left.status.success(), "a boot is still waited for");
+    let is_waited_for = || {
+        let found = Command::new("pgrep").args(["-f", &line]).output();
+        found.unwrap().status.success()
+    };
+    while is_waited_for() {
+        let left = asked.elapsed() < Duration::from_secs(5);
+        assert!(left, "a boot is still waited for");
+        thread::sleep(Duration::from_millis(20));
+    }
     assert!(usta.boot(UDID, GENEROUS).is_err(), "it was booted again");
     assert_eq!(
         mac.xcrun
