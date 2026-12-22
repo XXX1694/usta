@@ -9,7 +9,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, FontWeight, ListAlignment, ListState, Pixels, Role, SharedString,
-    TestSupportExt, TextRun, Window, div, list, px,
+    TestSupportExt, TextRun, Window, div, list,
 };
 
 use super::SessionView;
@@ -20,7 +20,7 @@ use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, face, inner_ring, radius, size, space};
+use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};
 use crate::widgets::inline_icon;
 
 const LESS: &str = "Show less";
@@ -32,7 +32,6 @@ const PAGE_SHARE: f32 = 0.5;
 const CHAPTER_CHARS: usize = 180;
 const MOST_LINES: f32 = 4.;
 const LEAST_OF_THE_LAST: f32 = 0.4;
-const LONG_WORD: Pixels = px(110.);
 
 pub(super) struct Paste {
     lines: Rc<[SharedString]>,
@@ -276,7 +275,7 @@ fn balanced(whole: Pixels, column: Pixels) -> Option<Pixels> {
     if !(2. ..=MOST_LINES).contains(&lines) || last > LEAST_OF_THE_LAST {
         return None;
     }
-    Some(((whole + LONG_WORD * (lines - 1.)) / lines).min(column))
+    Some(((whole + sheet::LONG_WORD * (lines - 1.)) / lines).min(column))
 }
 
 fn measure_of(text: &str, column: Pixels, window: &Window) -> Option<Pixels> {
@@ -303,6 +302,8 @@ pub(super) fn opens_a_chapter(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use gpui_kit::px;
+
     use super::*;
 
     #[test]

@@ -270,6 +270,10 @@ pub mod sheet {
     pub const LANE: Pixels = px(34.);
     pub const LANE_GAP: Pixels = px(18.);
     pub const LANE_EDGE: Pixels = px(4.);
+    pub const INSIDE: Pixels = px(1.);
+    pub const AIR_OVER_LETTERS: Pixels = px(6.);
+    pub const ONE_OR_TWO_LINES: Pixels = px(64.);
+    pub const LONG_WORD: Pixels = px(110.);
 }
 
 pub mod leaf {
