@@ -2,6 +2,7 @@ use serde_json::Value;
 
 use super::eyes::Spot;
 use super::glimpse::Glimpse;
+use super::memory::{Memory, answered};
 use super::ui::{IDENTIFIER, NAMES, VALUES, bounds_of, first_said, is_group, said};
 use crate::error::DeviceError;
 use crate::tree::Bounds;
@@ -81,6 +82,7 @@ fn web_view_in(element: &mut Value) -> Option<&mut Value> {
 
 pub(super) fn read_the_web_page(
     page: &mut Value,
+    memory: &mut Memory,
     glimpse: impl FnOnce((i32, i32)) -> Option<Glimpse>,
     ask: impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
 ) {
@@ -88,7 +90,7 @@ pub(super) fn read_the_web_page(
         return;
     };
     let read = match glimpse(web.screen) {
-        Some(glimpse) => web.read_where_something_is_drawn(&glimpse, &ask),
+        Some(glimpse) => web.read_where_something_is_drawn(glimpse, memory, &ask),
         None => web.read_by_sweeping(&ask),
     };
     if let Err(error) = read {
@@ -192,10 +194,12 @@ impl WebPage {
 
     fn read_where_something_is_drawn(
         &mut self,
-        glimpse: &Glimpse,
+        glimpse: Glimpse,
+        memory: &mut Memory,
         ask: &impl Fn(&[Spot]) -> Result<Vec<Value>, DeviceError>,
     ) -> Result<(), DeviceError> {
         let mut things = glimpse.things_in(self.view);
+        let mut heard = Vec::new();
         for _ in 0..MOST_ROUNDS {
             things.retain(|thing| {
                 let middle = thing.center();
@@ -204,20 +208,20 @@ impl WebPage {
             if things.is_empty() {
                 break;
             }
-            let spots: Vec<Spot> = things.iter().map(|thing| thing.center()).collect();
-            let answers = ask(&spots)?;
-            things = things
-                .into_iter()
-                .zip(&answers)
-                .filter_map(|(thing, answer)| {
-                    let frame = answer.get("frame").and_then(bounds_of)?;
-                    let is_it = frame != self.view && contains(&frame, thing.center());
-                    is_it.then(|| left_over(thing, frame))
+            let round = answered(&things, memory, &glimpse, ask)?;
+            things = round
+                .iter()
+                .filter_map(|asked| {
+                    let frame = asked.answer.get("frame").and_then(bounds_of)?;
+                    let is_it = frame != self.view && contains(&frame, asked.thing.center());
+                    is_it.then(|| left_over(asked.thing, frame))
                 })
                 .flatten()
                 .collect();
-            self.hear(answers);
+            self.hear(round.iter().map(|asked| asked.answer.clone()).collect());
+            heard.extend(round);
         }
+        *memory = Memory::of(glimpse, heard);
         Ok(())
     }
 
@@ -331,21 +335,26 @@ mod tests {
             };
             Ok(spots.iter().map(answer).collect())
         };
-        let mut page = safari();
+        let mut memory = Memory::default();
+        let mut read = |picture: &RgbImage| {
+            let mut page = safari();
+            let glimpse = Glimpse::of(picture.clone());
+            read_the_web_page(&mut page, &mut memory, |_| Some(glimpse), ask);
+            let names = children(&page[0]["children"][0]).iter();
+            let names = names.filter_map(|element| element["AXLabel"].as_str().map(str::to_owned));
+            (names.collect::<Vec<_>>(), asked.take().len())
+        };
+        let all = ["Name", "Passenger", "Add a ticket"]
+            .map(str::to_owned)
+            .to_vec();
 
-        read_the_web_page(&mut page, |_| Some(Glimpse::of(&picture)), ask);
-
-        let inside = &page[0]["children"][0]["children"];
-        let names: Vec<&str> = children(&page[0]["children"][0])
-            .iter()
-            .filter_map(|element| element["AXLabel"].as_str())
-            .collect();
-        assert_eq!(names, ["Name", "Passenger", "Add a ticket"], "{inside}");
-        let asked = asked.into_inner();
         assert_eq!(
-            asked.len(),
-            3,
-            "the toolbar and the blank are left out: {asked:?}"
+            read(&picture),
+            (all.clone(), 3),
+            "neither the toolbar nor the blank"
         );
+        assert_eq!(read(&picture), (all.clone(), 0), "nothing has changed");
+        picture.put_pixel(30, 66, Rgb([0, 0, 255]));
+        assert_eq!(read(&picture), (all, 1), "only the button looks different");
     }
 }
