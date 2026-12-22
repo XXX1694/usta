@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_bridge::Bridge;
-use ade_core::{BusSubscription, DemoFeed, EventBus};
+use ade_core::{BusSubscription, DemoFeed, EventBus, Layout};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -22,7 +22,10 @@ use crate::storage::Stored;
 use crate::terminals::ToolServer;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
-use crate::{assets, gallery, prefs, projects, shortcuts, smoke, storage, terminal, theme, tools};
+use crate::{
+    assets, gallery, layout_memory, prefs, projects, shortcuts, smoke, storage, terminal, theme,
+    tools,
+};
 
 const APP_ID: &str = "dev.usta.app";
 const APP_NAME: &str = "Usta";
@@ -96,9 +99,16 @@ pub fn run(launch: Launch) -> Result<()> {
         tooling,
     };
     let chosen = prefs::Loaded::read(launch.prefs_file());
+    let layout_file = launch.layout_file();
+    let kept = layout_file
+        .as_deref()
+        .map_or_else(Layout::default, Layout::load);
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
-        .run(move |cx| start(launch, feeds, chosen, cx));
+        .run(move |cx| {
+            layout_memory::install(layout_file, kept, cx);
+            start(launch, feeds, chosen, cx);
+        });
     if let Some(demo) = demo {
         demo.abort();
     }
@@ -233,8 +243,14 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         bridge,
         tooling,
     } = feeds;
-    let bounds = Bounds::centered(None, size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT), cx);
+    let usual = || {
+        let size = size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
+        (None, Bounds::centered(None, size, cx))
+    };
+    let (display_id, bounds) = layout_memory::restored(layout_memory::current(cx).window, cx)
+        .map_or_else(usual, |(display, bounds)| (Some(display), bounds));
     let options = WindowOptions {
+        display_id,
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(layout::WINDOW_MIN_WIDTH, layout::WINDOW_MIN_HEIGHT)),
         focus: !launch.smoke,

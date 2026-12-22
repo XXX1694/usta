@@ -80,6 +80,20 @@ impl Sidebar {
         self.collapsed.contains(&key)
     }
 
+    pub fn folded(&self) -> Vec<String> {
+        let mut folded: Vec<String> = self.collapsed.iter().map(|key| key.name()).collect();
+        folded.sort_unstable();
+        folded
+    }
+
+    pub fn restore_folded(&mut self, names: &[String], cx: &mut Context<Self>) {
+        self.collapsed = names
+            .iter()
+            .filter_map(|name| GroupKey::named(name))
+            .collect();
+        cx.notify();
+    }
+
     fn toggle(&mut self, key: GroupKey, cx: &mut Context<Self>) {
         if !self.collapsed.remove(&key) {
             self.collapsed.insert(key);

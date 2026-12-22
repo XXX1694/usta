@@ -94,6 +94,24 @@ impl Cockpit {
         self.frame.widths
     }
 
+    pub fn sidebar_hidden(&self) -> bool {
+        self.frame.sidebar_hidden
+    }
+
+    pub fn restore_frame(
+        &mut self,
+        sidebar: Pixels,
+        panel: Pixels,
+        sidebar_hidden: bool,
+        panel_hidden: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.frame.sidebar_hidden = sidebar_hidden;
+        self.panel_collapsed = panel_hidden;
+        self.set_column_widths(sidebar, panel, cx);
+        cx.notify();
+    }
+
     pub fn sidebar_shown(&self) -> bool {
         self.fit().sidebar
     }
