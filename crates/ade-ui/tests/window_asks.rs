@@ -233,7 +233,9 @@ fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut Test
     frame(cx);
     press(cx, "enter");
     assert!(replies.try_recv().is_none());
-    press(cx, "tab");
+    for _ in 0..2 {
+        press(cx, "tab");
+    }
     press(cx, "enter");
 
     assert_eq!(

@@ -18,6 +18,7 @@ use crate::tokens::motion as timing;
 use crate::tokens::sheet as paper;
 
 const INK_AFTER: f32 = 0.35;
+const AT_ONCE: usize = 8;
 
 #[derive(Default)]
 pub(super) struct Arrivals {
@@ -52,6 +53,10 @@ impl SessionView {
         self.arrivals
             .fresh
             .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
+        if self.arrivals.fresh.len() >= AT_ONCE && !item.awaits_user() {
+            self.arrivals.fresh.clear();
+            return;
+        }
         let begins = if item.is_subagent() {
             let after = self.arrivals.crew.map(|last| last + timing::STAGGER);
             let begins = after.map_or(now, |after| after.max(now));

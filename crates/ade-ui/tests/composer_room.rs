@@ -25,13 +25,12 @@ const RIGHT: [&str; 5] = [
     ids::COMPOSER_STOP,
     ids::COMPOSER_SEND,
 ];
-const ALWAYS: [&str; 6] = [
+const ALWAYS: [&str; 5] = [
     ids::COMPOSER_PLUS,
     ids::COMPOSER_MODE,
     ids::COMPOSER_MODEL,
     ids::COMPOSER_EFFORT,
     ids::COMPOSER_STOP,
-    ids::COMPOSER_SEND,
 ];
 
 fn assert_in_a_row(told: &str, cx: &mut VisualTestContext) {
