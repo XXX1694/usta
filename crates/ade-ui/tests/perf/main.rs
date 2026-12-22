@@ -5,6 +5,8 @@ mod support;
 
 mod idle;
 mod live;
+#[cfg(target_os = "macos")]
+mod simulator;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

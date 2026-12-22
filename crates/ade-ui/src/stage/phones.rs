@@ -3,8 +3,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, ProjectId, SessionId, TaskSession};
-use ade_devices::Beats;
-use ade_mcp::{DemoMachine, Toolbox};
+use ade_devices::{Beats, Device, DeviceError};
+use ade_mcp::{DemoMachine, Listed, Machine, ThisMac, Toolbox};
 
 use crate::offscreen;
 
@@ -12,11 +12,42 @@ pub(super) const PHONE: &str = ade_devices::DEMO_PHONE;
 const PROJECT: &str = "harbor_app";
 const FOLDER: &str = "usta-demo";
 const MOST: usize = 4;
+const REAL_DEVICE: &str = "USTA_STAGE_DEVICE";
 
 pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     let home = std::env::temp_dir().join(FOLDER);
-    let machine = DemoMachine::keeping_time_with(beats().clone());
-    Toolbox::on(bus.clone(), &home, Arc::new(machine))
+    let machine: Arc<dyn Machine> = match real_device() {
+        Some(real) => Arc::new(real),
+        None => Arc::new(DemoMachine::keeping_time_with(beats().clone())),
+    };
+    Toolbox::on(bus.clone(), &home, machine)
+}
+
+fn real_device() -> Option<RealDevice> {
+    let id = std::env::var(REAL_DEVICE).ok()?;
+    (offscreen::is_driven() && !id.is_empty()).then(|| RealDevice {
+        mac: ThisMac::default(),
+        id,
+    })
+}
+
+struct RealDevice {
+    mac: ThisMac,
+    id: String,
+}
+
+impl Machine for RealDevice {
+    fn list(&self) -> Vec<Listed> {
+        self.mac.list()
+    }
+
+    fn start(&self, _: &str) -> Result<Box<dyn Device>, DeviceError> {
+        self.mac.start(&self.id)
+    }
+
+    fn abandon(&self) {
+        self.mac.abandon();
+    }
 }
 
 pub fn pass(time: Duration) {
