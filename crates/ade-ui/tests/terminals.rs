@@ -5,7 +5,8 @@ mod support;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, PermissionMode, Project, SessionId, TaskSession,
+    AgentKind, AgentStatus, BusEvent, BusRecv, GateStatus, PermissionMode, Project, SessionId,
+    TaskSession,
 };
 use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
 use ade_ui::terminals::Preset;
@@ -13,7 +14,7 @@ use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
-use support::{cockpit, frame, open, use_plain_shell, wait_until};
+use support::{cockpit, feed, frame, open, use_plain_shell, wait_until};
 
 fn start_shell(
     cockpit: &Entity<Cockpit>,
@@ -320,4 +321,68 @@ fn hiding_the_terminal_by_key_gives_the_keyboard_to_the_message_box(cx: &mut Tes
         shell.session().read(cx).composer().read(cx).value()
     });
     assert_eq!(written, "one two ");
+}
+
+#[gpui_kit::test]
+fn a_new_tab_takes_the_first_free_number(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_plain_shell(&shell, cx);
+    let cockpit = cockpit(&shell, cx);
+    let session = start_shell(&cockpit, folder.path(), cx);
+    let open_tab = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.new_terminal(window, cx));
+        });
+    };
+    open_tab(cx);
+    open_tab(cx);
+    let terminals = cockpit.read_with(cx, |cockpit, _| cockpit.terminals().clone());
+    terminals.update(cx, |terminals, cx| {
+        let second = terminals.tabs(session)[1].id;
+        terminals.close(session, second, cx);
+    });
+    open_tab(cx);
+    open_tab(cx);
+    terminals.read_with(cx, |terminals, _| {
+        let names: Vec<&str> = terminals
+            .tabs(session)
+            .iter()
+            .map(|tab| tab.name.as_str())
+            .collect();
+        assert_eq!(names, ["Shell", "Shell 3", "Shell 2", "Shell 4"]);
+    });
+}
+
+#[gpui_kit::test]
+fn a_session_that_ends_during_its_checks_shows_none_running(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_plain_shell(&shell, cx);
+    let cockpit = cockpit(&shell, cx);
+    let id = start_shell(&cockpit, folder.path(), cx);
+    wait_until(cx, "the shell to start", |cx| {
+        cockpit.read_with(cx, |cockpit, cx| {
+            cockpit.terminals().read(cx).running_agent(id, cx).is_some()
+        })
+    });
+    let known = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
+        })
+    };
+    let mut checking = known(cx).with_gate_status(GateStatus::Running);
+    checking.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(checking))]);
+
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+        window.input("exit", cx);
+        window.press("enter", cx);
+    });
+    wait_until(cx, "the session to end", |cx| {
+        known(cx).agent_status == AgentStatus::Done
+    });
+
+    assert_eq!(known(cx).gate_status, GateStatus::NotRun);
 }

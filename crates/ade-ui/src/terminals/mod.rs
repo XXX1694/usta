@@ -315,16 +315,7 @@ impl Terminals {
             view.focus_handle(cx).focus(window, cx);
         }
         let dock = self.docks.entry(session).or_default();
-        let twins = dock
-            .tabs
-            .iter()
-            .filter(|tab| tab.name == base || tab.name.starts_with(&format!("{base} ")))
-            .count();
-        let name = if twins == 0 {
-            base.to_owned()
-        } else {
-            format!("{base} {}", twins + 1)
-        };
+        let name = free_name(base, &dock.tabs);
         dock.tabs.push(TerminalTab {
             id,
             name,
@@ -385,4 +376,15 @@ impl Terminals {
         }
         cx.notify();
     }
+}
+
+fn free_name(base: &str, tabs: &[TerminalTab]) -> String {
+    let taken = |name: &str| tabs.iter().any(|tab| tab.name == name);
+    let mut name = base.to_owned();
+    let mut number = 1;
+    while taken(&name) {
+        number += 1;
+        name = format!("{base} {number}");
+    }
+    name
 }
