@@ -105,7 +105,6 @@ pub mod face {
     pub const PROSE: Pixels = px(16.);
     pub const TITLE: Pixels = px(17.);
     pub const CHAPTER: Pixels = px(20.);
-    pub const DISPLAY: Pixels = px(34.);
 }
 
 pub trait Type: Styled + Sized {
@@ -240,7 +239,8 @@ pub mod markdown {
     pub const HEADINGS: [(Pixels, Pixels); 3] =
         [(px(24.), px(32.)), (px(20.), px(28.)), (px(17.), px(27.))];
     pub const INLINE_CODE: Pixels = px(14.4);
-    pub const CELL: Pixels = px(5.);
+    pub const CELL: Pixels = px(6.);
+    pub const CELL_TEXT: Pixels = px(15.);
 }
 
 pub mod toc {

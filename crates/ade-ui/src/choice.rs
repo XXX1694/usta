@@ -28,6 +28,7 @@ pub struct Options<T> {
     current: T,
     shown: SharedString,
     all: Vec<(T, SharedString)>,
+    unset: bool,
 }
 
 impl<T: Copy + PartialEq> Options<T> {
@@ -39,7 +40,13 @@ impl<T: Copy + PartialEq> Options<T> {
                 .iter()
                 .map(|option| (*option, label(*option).into()))
                 .collect(),
+            unset: false,
         }
+    }
+
+    pub fn unset(mut self, unset: bool) -> Self {
+        self.unset = unset;
+        self
     }
 
     pub fn known(current: T, all: &[T], label: fn(T) -> &'static str) -> Self {
@@ -55,9 +62,14 @@ pub fn choice<T: Copy + PartialEq + 'static>(
     cx: &App,
 ) -> impl IntoElement {
     let pick = Rc::new(pick);
+    let ink = if options.unset {
+        cx.theme().muted_foreground
+    } else {
+        cx.theme().foreground
+    };
     Button::new(id)
         .label(options.shown.clone())
-        .word(cx.theme().foreground, cx)
+        .word(ink, cx)
         .opens(cx)
         .map(|button| match hang {
             Hang::Start => button.ml(-press::PAD),

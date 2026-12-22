@@ -17,8 +17,6 @@ use crate::tokens::{Type, board, leaf as paper, press, size};
 use crate::words::Words as _;
 
 const RUN: &str = "Run";
-const INTRO: &str =
-    "Steps that an agent walked through once. Usta repeats them on several devices without it.";
 
 fn row(cockpit: &Entity<Cockpit>, project: ProjectId, kept: &Kept, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
@@ -121,10 +119,6 @@ pub(crate) fn saved(
         .map(|past| past::row(cockpit, past, today, cx).min_h(size::ROW_TWO))
         .collect();
     frame
-        .child(
-            leaf.row(None, page::hint(INTRO, cx).type_body())
-                .pt(paper::SECTION),
-        )
         .child(page::section(leaf, "Scenarios", rows, cx))
         .when(!earlier.is_empty(), |frame| {
             frame.child(page::section(leaf, EARLIER, earlier, cx))

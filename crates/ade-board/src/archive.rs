@@ -6,8 +6,8 @@ use crate::state::RunState;
 
 const MOST: usize = 60;
 const LONGEST: u64 = 8 * 1024 * 1024;
-const OLDER: &str = "Another version of Usta wrote this report, so it cannot be shown here.";
-const BROKEN: &str = "This report cannot be read.";
+const OLDER: &str = "Written by another version of Usta";
+const BROKEN: &str = "Cannot be read";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Archived {

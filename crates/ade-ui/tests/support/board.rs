@@ -96,7 +96,7 @@ pub fn going(owner: Option<SessionId>) -> RunState {
             waits(
                 "iPhone 17 Pro, dark",
                 "ios",
-                "Waits: iPhone 17 Pro runs another lane.",
+                "Waits: its device runs another lane.",
             ),
         ],
         differences: vec![Difference {

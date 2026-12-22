@@ -74,6 +74,9 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
         .with_table_cell(
             StyleRefinement::default()
                 .border_color(clear)
+                .justify_start()
+                .text_size(markdown::CELL_TEXT)
+                .line_height(size::TITLE_LINE)
                 .pl(px(0.))
                 .pr(space::S5)
                 .py(markdown::CELL),

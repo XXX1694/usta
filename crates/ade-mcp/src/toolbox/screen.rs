@@ -6,8 +6,7 @@ use ade_devices::{Device, DeviceError, Node};
 
 use super::eyes::Eyes;
 
-pub(super) const NO_STREAM: &str =
-    "This device has no live stream yet, so Usta takes one screenshot after another.";
+pub(super) const NO_STREAM: &str = "No live stream from this device, screenshots instead";
 
 const SHORTEST_SECRET: usize = 3;
 

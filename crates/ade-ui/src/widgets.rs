@@ -149,12 +149,7 @@ pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         )
 }
 
-pub fn empty_state(
-    title: impl Into<SharedString>,
-    note: Option<SharedString>,
-    action: Option<AnyElement>,
-    cx: &App,
-) -> Div {
+pub fn empty_state(title: impl Into<SharedString>, action: Option<AnyElement>, cx: &App) -> Div {
     v_flex()
         .size_full()
         .items_center()
@@ -166,18 +161,10 @@ pub fn empty_state(
             div()
                 .w_full()
                 .max_w(width::NOTE)
-                .font_medium()
+                .text_color(cx.theme().muted_foreground)
                 .child(title.into()),
         )
-        .children(note.map(|note| {
-            div()
-                .w_full()
-                .max_w(width::NOTE)
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
-                .child(note)
-        }))
-        .children(action.map(|action| div().pt(space::S3).child(action)))
+        .children(action.map(|action| div().pt(space::S2).child(action)))
 }
 
 pub fn section_label(text: impl Into<SharedString>, cx: &App) -> Div {

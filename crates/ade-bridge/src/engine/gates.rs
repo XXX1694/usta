@@ -21,7 +21,7 @@ const SHOWN_OUTPUT: usize = 16 * 1024;
 const SUMMARY: usize = 120;
 const FINISHED: &str = "Finished";
 const FIXING: &str = "Fixing what the checks found";
-const STOPPED: &str = "The checks were stopped";
+const STOPPED: &str = "Checks stopped";
 
 #[derive(Debug)]
 pub(crate) enum Step {
@@ -277,7 +277,7 @@ fn could_not_run(report: &Report) -> String {
         .map(|checked| format!("{} {}", checked.check.name, checked.outcome.label()))
         .collect::<Vec<_>>()
         .join("; ");
-    format!("The checks could not run: {reasons}")
+    format!("Checks could not run: {reasons}")
 }
 
 fn still_failing(report: &Report, tries: u32) -> String {
@@ -287,8 +287,8 @@ fn still_failing(report: &Report, tries: u32) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     match tries {
-        0 => format!("The checks failed: {names}"),
-        1 => format!("The checks still fail after one more try: {names}"),
-        tries => format!("The checks still fail after {tries} more tries: {names}"),
+        0 => format!("{names} failed"),
+        1 => format!("{names} failed again after 1 retry"),
+        tries => format!("{names} failed again after {tries} retries"),
     }
 }

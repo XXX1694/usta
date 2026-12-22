@@ -19,7 +19,6 @@ use crate::scenario::Scenario;
 use crate::seat::{Seats, Stop};
 use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState, StepState};
 use crate::variant::{Place, Variant, lane_name};
-use crate::words::conclude;
 use crate::{differences, words};
 
 const MOST_LANES: usize = 24;
@@ -72,7 +71,11 @@ fn locked<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Board {
     pub fn new(seats: Arc<dyn Seats>, reports: &Path) -> Self {
-        Self::with(seats, reports, Limit::of_this_mac(), Patience::default())
+        let mut board = Self::with(seats, reports, Limit::of_this_mac(), Patience::default());
+        if let Some(shared) = Arc::get_mut(&mut board.shared) {
+            shared.room = Room::of(shared.limit);
+        }
+        board
     }
 
     pub fn with(seats: Arc<dyn Seats>, reports: &Path, limit: Limit, patience: Patience) -> Self {
@@ -83,7 +86,7 @@ impl Board {
         Self {
             shared: Arc::new(Shared {
                 seats,
-                room: Room::of(limit),
+                room: Room::of_its_own(limit),
                 patience,
                 clock: Clock::default(),
                 limit,
@@ -358,7 +361,7 @@ impl Shared {
             let is = report::result_is(run, going.stop.is_wanted());
             let mut told = run.clone();
             told.is = is;
-            told.conclusion = conclude(&told);
+            told.conclusion = words::conclude(&told);
             finished = Some(told);
         });
         let Some(mut run) = finished else { return };

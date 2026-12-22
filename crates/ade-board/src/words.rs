@@ -51,8 +51,7 @@ fn where_to_look(run: &RunState, failures: &[Failure<'_>]) -> Option<String> {
     }
     if failures.len() == run.lanes.len() {
         return Some(
-            "Every lane stops at this step, so look at the app or the scenario first, not at a \
-             device."
+            "Every lane stops at this step: look at the app or the scenario, not at a device."
                 .to_owned(),
         );
     }
@@ -62,17 +61,13 @@ fn where_to_look(run: &RunState, failures: &[Failure<'_>]) -> Option<String> {
     };
     if only(&|lane| lane.device == first.device) {
         return Some(if failures.len() == 1 {
-            "Only this device fails, so it is about it.".to_owned()
+            "Only this device fails.".to_owned()
         } else {
-            "It fails in every variant on this device and on no other, so it is about the device."
-                .to_owned()
+            "It fails in every variant on this device and on no other.".to_owned()
         });
     }
     if !first.variant.is_empty() && only(&|lane| lane.variant == first.variant) {
-        return Some(format!(
-            "It fails only in the variant {}, so it is about that setting.",
-            first.variant
-        ));
+        return Some(format!("It fails only in the variant {}.", first.variant));
     }
     let others = failures.len() - 1;
     (others > 0).then(|| {
@@ -285,7 +280,7 @@ mod tests {
         assert_eq!(
             one,
             "Sign in passed on 2 of 3 lanes. B failed at step 2 (Tap \"Sign in\"): looked for x, \
-             the screen shows y. Only this device fails, so it is about it."
+             the screen shows y. Only this device fails."
         );
         let both = |a, b, c, d| {
             told(&[

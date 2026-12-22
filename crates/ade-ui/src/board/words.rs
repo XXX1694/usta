@@ -7,7 +7,7 @@ use crate::format::counted;
 
 const WAITS: &str = "Waits: ";
 const BEGUN: &str = "%Y-%m-%d %H:%M";
-const FIX_IT: &str = "Please find the cause and fix it.";
+const FIX_IT: &str = "Find the cause and fix it.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sign {
@@ -49,7 +49,7 @@ fn passed(run: &RunState) -> usize {
 pub fn result(run: &RunState) -> String {
     let (all, passed) = (run.lanes.len(), passed(run));
     match (run.is, all) {
-        (RunIs::Going, _) if passed == 0 => "running".to_owned(),
+        (RunIs::Going, _) if passed == 0 => format!("running on {}", lanes(all)),
         (RunIs::Passed, 1) => "passed".to_owned(),
         (RunIs::Failed, 1) => "failed".to_owned(),
         (RunIs::Stopped, _) if passed == 0 => "stopped".to_owned(),
@@ -80,9 +80,10 @@ pub fn queue(run: &RunState) -> Option<String> {
         (0, 0) if run.is == RunIs::Going => Some("Writes the report".to_owned()),
         (0, 0) => None,
         (1, 0) => Some("The last lane runs".to_owned()),
-        (going, 0) => Some(format!("{going} at once on this Mac")),
-        (0, waiting) => Some(format!("{waiting} {wait} for a place on this Mac")),
-        (going, waiting) => Some(format!("{going} at once on this Mac, {waiting} {wait}")),
+        (going, 0) => Some(format!("{going} at once")),
+        (0, waiting) => Some(format!("{waiting} {wait} for a place")),
+        (1, waiting) => Some(format!("1 runs, {waiting} {wait}")),
+        (going, waiting) => Some(format!("{going} at once, {waiting} {wait}")),
     }
 }
 
@@ -95,6 +96,10 @@ fn why_it_waits(why: &str) -> String {
         Some(first) if !is_a_name => first.to_uppercase().chain(letters).collect(),
         _ => bare.to_owned(),
     }
+}
+
+fn in_short(why: &str) -> &str {
+    why.split_once(": ").map_or(why, |(short, _)| short)
 }
 
 pub fn queue_note(run: &RunState, limit: Limit) -> String {
@@ -125,8 +130,8 @@ pub fn lane_says(run: &RunState, lane: &LaneState, is_yours: bool) -> (Sign, Str
         return (Sign::Yours, "Yours, the lane waits".to_owned());
     }
     match &lane.state {
-        LaneIs::New => (Sign::Rests, "Has not begun".to_owned()),
-        LaneIs::Waiting { why } => (Sign::Rests, why_it_waits(why)),
+        LaneIs::New => (Sign::Rests, "Not begun".to_owned()),
+        LaneIs::Waiting { why } => (Sign::Rests, in_short(&why_it_waits(why)).to_owned()),
         LaneIs::Preparing => (Sign::Works, "Gets ready".to_owned()),
         LaneIs::Playing { step } => {
             let words = run.steps.get(*step).cloned().unwrap_or_default();
@@ -173,7 +178,7 @@ pub fn cell_says(run: &RunState, lane: usize, step: usize) -> String {
         Cell::Now => "at it now".to_owned(),
         Cell::Passed if time.is_empty() => "passed".to_owned(),
         Cell::Passed => format!("passed in {time}"),
-        Cell::NotCompared => "done, there was nothing to compare with".to_owned(),
+        Cell::NotCompared => "done, nothing to compare with".to_owned(),
         Cell::NotReached => "not reached".to_owned(),
         Cell::Failed => format!("failed, {}", state.why.unwrap_or_default()),
         Cell::Differs => {
@@ -251,16 +256,8 @@ pub fn platform(name: &str) -> &str {
     match name {
         "ios" => "iOS",
         "android" => "Android",
-        "web" => "the web",
+        "web" => "web",
         other => other,
-    }
-}
-
-pub fn listed(names: &[&str]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => (*one).to_owned(),
-        [first @ .., last] => format!("{} and {last}", first.join(", ")),
     }
 }
 
@@ -317,17 +314,14 @@ mod tests {
             RunIs::Going,
             &[
                 LaneIs::Preparing,
-                waits("Waits: iPhone 17 Pro runs another lane."),
+                waits("Waits: its device runs another lane."),
                 waits("Waits for a place: 3 devices run."),
             ],
         );
-        assert_eq!(
-            queue(&run).as_deref(),
-            Some("1 at once on this Mac, 2 wait")
-        );
+        assert_eq!(queue(&run).as_deref(), Some("1 runs, 2 wait"));
         let note = queue_note(&run, Limit::of_this_mac());
-        assert!(note.starts_with("This Mac ("), "{note}");
-        assert!(note.contains("iPhone 17 Pro: iPhone 17 Pro runs another lane."));
+        assert!(note.starts_with("This Mac runs about "), "{note}");
+        assert!(note.contains("iPhone 17 Pro: Its device runs another lane."));
         assert!(note.contains("Waits for a place: 3 devices run."));
     }
 
@@ -335,10 +329,7 @@ mod tests {
     fn a_run_that_goes_always_says_something_under_its_name() {
         let told = |states: &[LaneIs]| queue(&run(RunIs::Going, states)).unwrap_or_default();
         let (passed, playing) = (LaneIs::Passed, LaneIs::Playing { step: 0 });
-        assert_eq!(
-            told(&[playing.clone(), playing.clone()]),
-            "2 at once on this Mac"
-        );
+        assert_eq!(told(&[playing.clone(), playing.clone()]), "2 at once");
         assert_eq!(told(&[passed.clone(), playing]), "The last lane runs");
         assert_eq!(told(&[passed]), "Writes the report");
     }
@@ -364,9 +355,5 @@ mod tests {
         assert_eq!(told("long ago"), "");
         assert_eq!(seconds(Duration::from_millis(400)), "0.4 s");
         assert_eq!(seconds(Duration::from_secs(66)), "1 min 6 s");
-        assert_eq!(
-            listed(&["iOS", "Android", "the web"]),
-            "iOS, Android and the web"
-        );
     }
 }

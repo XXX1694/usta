@@ -20,7 +20,6 @@ use crate::widgets::{dot, empty_state, mono};
 
 const RECENT_REQUESTS: usize = 6;
 const NOT_RUNNING: &str = "Nothing is running";
-const NOT_RUNNING_NOTE: &str = "The dev command starts the app and shows its output here.";
 
 pub(super) fn run_view(
     panel: &Panel,
@@ -133,7 +132,7 @@ pub(super) fn runtime(
         .child(div().flex_1().min_h_0().child(stage))
         .when(!recent.is_empty(), |body| {
             body.child(
-                block("Recent requests", cx)
+                block("Requests", cx)
                     .id(ids::RUNTIME_REQUESTS)
                     .children(recent.iter().map(|request| request_row(request, cx)))
                     .test_support(),
@@ -152,10 +151,6 @@ pub(super) fn runtime(
 }
 
 fn idle(control: &RunControl, runs_here: bool, cx: &App) -> Div {
-    let note = match control.command() {
-        Some(command) => format!("Run starts {command} and shows its output here."),
-        None => NOT_RUNNING_NOTE.to_owned(),
-    };
     let action = runs_here.then(|| control.button(cx));
-    empty_state(NOT_RUNNING, Some(note.into()), action, cx)
+    empty_state(NOT_RUNNING, action, cx)
 }

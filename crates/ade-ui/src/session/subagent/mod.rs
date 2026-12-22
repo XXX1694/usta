@@ -21,7 +21,7 @@ use crate::role::Role;
 use crate::tokens::{Type, entry, inner_ring, size, space};
 use face::STARTING;
 
-const NO_STEPS: &str = "No steps were seen";
+const NO_STEPS: &str = "No steps seen";
 
 impl SessionView {
     fn sign_of_a_twin(&self, subagent: &Subagent, cx: &App) -> Option<Sign> {

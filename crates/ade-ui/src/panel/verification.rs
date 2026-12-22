@@ -7,7 +7,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, div, img, px};
 
 use crate::emblem::{device_icon, emblem};
-use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, phone, radius, size, space};
@@ -106,7 +105,6 @@ pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     let hidden = steps.len().saturating_sub(layout::QA_STEPS);
     let quiet = theme.muted_foreground;
     let result = run_result(steps).map(|(passed, failed)| {
-        let ink = if failed > 0 { theme.danger } else { quiet };
         h_flex()
             .id(ids::QA_RESULT)
             .flex_none()
@@ -115,25 +113,18 @@ pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
             .tabular()
             .text_color(quiet)
             .child(SharedString::from(format!("{passed} passed")))
-            .child(
+            .children((failed > 0).then(|| {
                 div()
-                    .text_color(ink)
-                    .child(SharedString::from(format!("{failed} failed"))),
-            )
+                    .text_color(theme.danger)
+                    .child(SharedString::from(format!("{failed} failed")))
+            }))
             .test_support()
     });
     let title = h_flex()
         .w_full()
-        .gap(space::S3)
+        .justify_between()
         .pb(space::S2)
         .child(div().type_running_head().child(TITLE))
-        .child(
-            div()
-                .flex_1()
-                .type_meta()
-                .text_color(quiet)
-                .child(SharedString::from(counted(steps.len(), "step"))),
-        )
         .children(result);
     v_flex()
         .id(ids::QA_CARD)

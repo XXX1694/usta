@@ -14,11 +14,9 @@ use crate::ids;
 use crate::tokens::{Type, phone, space, width};
 use crate::widgets::empty_state;
 
-const NO_SIMULATOR: &str = "No simulator is running";
-const NO_EMULATOR: &str = "No emulator is running";
+const NO_SIMULATOR: &str = "No simulator running";
+const NO_EMULATOR: &str = "No emulator running";
 const SIDE_BY_SIDE: usize = 2;
-const WAITING: &str =
-    "Its screen shows here, live, when the agent starts it with Usta's device tools.";
 
 pub(super) struct Live {
     session: SessionId,
@@ -238,7 +236,6 @@ pub(super) fn waiting(
         .missing_device(surface)
         .map(str::to_owned);
     let runs_here = !run.is_running() && missing.is_none();
-    let note = missing.is_none().then(|| WAITING.into());
     let help = match missing {
         Some(missing) => Some(
             div()
@@ -253,7 +250,7 @@ pub(super) fn waiting(
         None => runs_here.then(|| run.button(cx)),
     };
     Stage {
-        body: empty_state(title, note, help, cx).into_any_element(),
+        body: empty_state(title, help, cx).into_any_element(),
         runs_here,
     }
 }

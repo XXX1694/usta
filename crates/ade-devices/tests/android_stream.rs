@@ -374,7 +374,7 @@ fn without_a_stream_the_screenshots_say_why() {
     };
     assert_eq!(
         why(&Emulator::refusing("16")),
-        "This emulator does not let Usta in, so Usta takes one screenshot after another."
+        "This emulator does not let Usta in, screenshots instead"
     );
     assert!(why(&Emulator::refusing("12")).starts_with("This emulator is too old"));
     let gone = Emulator::start();

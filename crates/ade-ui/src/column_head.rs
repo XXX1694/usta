@@ -17,7 +17,7 @@ use crate::words::Words as _;
 
 const HIDE_SIDEBAR: &str = "Hide sidebar";
 const SHOW_SIDEBAR: &str = "Show sidebar";
-const NEXT_WAITING: &str = "Go to the next session that needs you";
+const NEXT_WAITING: &str = "Next that needs you";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {

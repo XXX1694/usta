@@ -7,11 +7,10 @@ use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt
 
 use super::{NewSessionForm, Place, TITLE};
 use crate::folio::{blank, labelled, measure, parted};
-use crate::format::home_path;
 use crate::ids;
 use crate::page::hint;
 use crate::terminals::agent_program;
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
 
@@ -29,23 +28,11 @@ impl NewSessionForm {
             .map(|program| format!("{program} was not found in your login shell"))
     }
 
-    fn whereabouts(&self, project: &Project, place: Place, cx: &App) -> Div {
-        let quiet = cx.theme().muted_foreground;
-        match place {
-            Place::Folder => mono(home_path(&project.root), cx)
-                .truncate()
-                .text_ellipsis_middle()
-                .text_color(quiet),
-            Place::Worktree => {
-                let base = self
-                    .cockpit
-                    .read(cx)
-                    .worktrees(project.id)
-                    .and_then(|known| known.base.clone())
-                    .unwrap_or_else(|| "the current branch".to_owned());
-                hint(format!("Its own copy, branched from {base}"), cx).truncate()
-            }
-        }
+    fn base(&self, cx: &App) -> String {
+        self.project
+            .and_then(|project| self.cockpit.read(cx).worktrees(project))
+            .and_then(|known| known.base.clone())
+            .unwrap_or_else(|| "the current branch".to_owned())
     }
 
     fn problem(&self, cx: &App) -> Option<String> {
@@ -56,18 +43,21 @@ impl NewSessionForm {
     }
 
     fn worktree_rows(&self, cx: &Context<Self>) -> Vec<Div> {
-        let branch = labelled(
-            "Branch",
-            blank(ids::NEW_SESSION_BRANCH, &self.branch)
-                .named("Branch")
-                .code(),
-            cx,
-        );
+        let name = blank(ids::NEW_SESSION_BRANCH, &self.branch)
+            .named("Branch")
+            .code();
+        let base = hint(format!("from {}", self.base(cx)), cx);
+        let branch = h_flex()
+            .w_full()
+            .gap(space::S3)
+            .child(div().flex_1().min_w_0().child(name))
+            .child(base.flex_none().max_w(width::NAME).truncate());
+        let branch = labelled("Branch", branch, cx);
         let setup = self.setup_command(cx).map(|command| {
             let tick = Checkbox::new(ids::NEW_SESSION_SETUP)
                 .small()
                 .flex_none()
-                .label("Run first")
+                .accessibility_label("Run the setup first")
                 .checked(self.setup)
                 .on_click(cx.listener(|form, checked: &bool, _, cx| {
                     form.set_setup(*checked, cx);
@@ -88,24 +78,13 @@ impl NewSessionForm {
         [branch].into_iter().chain(setup).collect()
     }
 
-    fn place_rows(&self, chosen: Option<&Project>, place: Place, cx: &Context<Self>) -> Vec<Div> {
-        let Some(project) = chosen else {
+    fn place_rows(&self, place: Place, cx: &Context<Self>) -> Vec<Div> {
+        if !self.offers_worktree(cx) {
             return Vec::new();
-        };
-        let tabs = self
-            .offers_worktree(cx)
-            .then(|| h_flex().w_full().child(self.place_field(place, cx)));
-        let whereabouts = h_flex()
-            .w_full()
-            .min_h(size::ROW_SM)
-            .child(self.whereabouts(project, place, cx));
-        let first = labelled(
-            "Runs in",
-            v_flex().w_full().children(tabs).child(whereabouts),
-            cx,
-        );
+        }
+        let tabs = h_flex().w_full().child(self.place_field(place, cx));
         let below = (place == Place::Worktree).then(|| self.worktree_rows(cx));
-        [first]
+        [labelled("Runs in", tabs, cx)]
             .into_iter()
             .chain(below.into_iter().flatten())
             .collect()
@@ -180,7 +159,7 @@ impl Render for NewSessionForm {
             .w_full()
             .gap(space::S1)
             .child(labelled("Project", project, cx))
-            .children(self.place_rows(chosen.as_ref(), place, cx))
+            .children(self.place_rows(place, cx))
             .child(self.agent_row(cx))
             .children(self.claude_rows(cx))
             .child(

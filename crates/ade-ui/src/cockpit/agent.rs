@@ -16,7 +16,7 @@ const PRESS_ENTER: &str =
 const NOT_INSTALLED: &str = "Claude Code hooks were not installed";
 const NOT_REMOVED: &str = "Claude Code hooks were not removed";
 const HOOK_FILE: &str = ".claude/settings.local.json";
-const RESUMING: &str = "Picking up the conversation";
+const RESUMING: &str = "Resuming";
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {

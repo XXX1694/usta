@@ -20,17 +20,17 @@ pub enum GitError {
     NothingToCommit,
     #[error("the file changed since this diff was taken")]
     Stale,
-    #[error("{0} is staged with other edits of these lines, take it out of the next commit first")]
+    #[error("{0} is staged with other edits of these lines, unstage it first")]
     PartlyStaged(String),
     #[error("{0} has merge conflicts, resolve them first")]
     Conflicted(String),
     #[error("the repository has no remote named origin")]
     NoRemote,
-    #[error("HEAD is detached, there is no branch to work with")]
+    #[error("HEAD is detached, check out a branch first")]
     Detached,
     #[error("every slot of the pool is in use")]
     PoolFull,
-    #[error("the slot has uncommitted changes")]
+    #[error("the worktree has uncommitted changes")]
     SlotDirty,
     #[error("the main worktree is not ready: {0}")]
     MainNotReady(String),

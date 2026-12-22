@@ -6,12 +6,11 @@ use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 use crate::cockpit::Cockpit;
 use crate::embers::embers;
 use crate::shortcuts::AddProject;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 use crate::{ids, projects};
 
-const TITLE: &str = "Add your first project";
-const NOTE: &str = "Pick a folder. Usta finds its stack, and Claude Code works in it while you watch every session from here.";
+const TITLE: &str = "No projects yet";
 const ADD: &str = "Add project";
 
 pub(super) fn welcome(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
@@ -28,19 +27,10 @@ pub(super) fn welcome(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
         .child(
             div()
                 .pt(space::S5)
+                .pb(space::S6)
                 .type_heading()
                 .font_semibold()
                 .child(TITLE),
-        )
-        .child(
-            div()
-                .pt(space::S2)
-                .pb(space::S6)
-                .w_full()
-                .max_w(width::TOAST)
-                .text_center()
-                .text_color(theme.muted_foreground)
-                .child(NOTE),
         )
         .child(
             Button::new(ids::HOME_START)

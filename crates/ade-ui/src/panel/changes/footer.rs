@@ -7,19 +7,18 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
 
 use crate::cockpit::{GitView, Review};
-use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, diff_stat, dot, inline_icon};
 use crate::words::Words as _;
 
-const NO_REMOTE_BRANCH: &str = "Switch to a branch of your own to open a pull request";
-const ON_BASE: &str = "This is the base branch: a pull request needs a branch of its own";
-const PUSHES: &str = "Push this branch and open a pull request";
-const NO_ORIGIN: &str = "This repository has no remote named origin to push to";
-const NO_BASE: &str = "The base branch of this repository is not known";
-const NO_REPOSITORY: &str = "Not a git repository, nothing to commit to";
+const NO_REMOTE_BRANCH: &str = "A pull request needs a branch";
+const ON_BASE: &str = "This is the base branch: a pull request needs its own";
+const PUSHES: &str = "Push and open a pull request";
+const NO_ORIGIN: &str = "No remote named origin";
+const NO_BASE: &str = "The base branch is not known";
+const NO_REPOSITORY: &str = "Not a git repository";
 
 fn frame(cx: &App) -> Div {
     v_flex()
@@ -37,28 +36,24 @@ fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         .child(text.into())
 }
 
-fn files(stat: DiffStat, viewed: usize) -> String {
-    let count = stat.files as usize;
-    match viewed {
-        0 => counted(count, "file"),
-        seen => format!("{seen} of {count} viewed"),
-    }
+fn viewed(stat: DiffStat, seen: usize) -> Option<String> {
+    (seen > 0).then(|| format!("{seen} of {} viewed", stat.files))
 }
 
-fn summary(stat: DiffStat, viewed: usize, cx: &App) -> Div {
+fn summary(stat: DiffStat, seen: usize, cx: &App) -> Div {
     h_flex()
         .h(size::SUBBAR)
         .gap(space::S3)
         .when(stat.files > 0, |row| {
-            row.child(quiet(files(stat, viewed), cx).flex_none())
+            row.children(viewed(stat, seen).map(|said| quiet(said, cx).flex_none()))
                 .child(diff_stat(stat.added, stat.removed, true, cx))
         })
 }
 
-pub(super) fn without_git(stat: DiffStat, viewed: usize, known: bool, cx: &App) -> AnyElement {
+pub(super) fn without_git(stat: DiffStat, seen: usize, known: bool, cx: &App) -> AnyElement {
     frame(cx)
         .child(
-            summary(stat, viewed, cx)
+            summary(stat, seen, cx)
                 .child(div().flex_1())
                 .when(known, |row| {
                     row.child(quiet(NO_REPOSITORY, cx).min_w_0().truncate())
@@ -86,9 +81,9 @@ fn standing(review: Review, cx: &App) -> impl IntoElement {
 
 fn layout_button(split: bool, cx: &Context<Panel>) -> Button {
     let (icon, hint) = if split {
-        (IconName::Rows2, "Show one column")
+        (IconName::Rows2, "One column")
     } else {
-        (IconName::Columns2, "Show old and new side by side")
+        (IconName::Columns2, "Side by side")
     };
     Button::new(ids::CHANGES_VIEW)
         .ghost()
@@ -149,7 +144,7 @@ fn actions(
                 Button::new(ids::CHANGES_MERGE_SLOT)
                     .label("Merge")
                     .word(ink, cx)
-                    .tooltip(format!("Merge this worktree into {base}"))
+                    .tooltip(format!("Merge into {base}"))
                     .idle(cx, busy || !mergeable)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.confirm_merge(id, question.clone(), window, cx);

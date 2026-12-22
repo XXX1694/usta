@@ -14,14 +14,13 @@ use crate::cockpit::CenterView;
 use crate::folio::{blank, measure, parted};
 use crate::format::counted;
 use crate::ids;
-use crate::page::{self, Leaf};
+use crate::page::Leaf;
 use crate::tokens::{Type, leaf as paper, press, space};
 use crate::words::Words as _;
 
 const TITLE: &str = "Import prompts as skills";
-const ABOUT: &str = "Each file becomes a skill. Claude Code picks a skill by its one-line description, so check them.";
 const NAME_RULE: &str = "use lowercase letters, digits and dashes.";
-const NOTHING_FOUND: &str = "That folder has no prompt files: .md, .markdown, .txt or .prompt.";
+const NOTHING_FOUND: &str = "No prompts in that folder: .md, .markdown, .txt or .prompt.";
 
 fn file_name(draft: &Draft) -> String {
     draft
@@ -221,11 +220,7 @@ pub(super) fn import(
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
-    let head = v_flex()
-        .w_full()
-        .gap(space::S1)
-        .child(div().type_title().child(TITLE))
-        .child(page::hint(ABOUT, cx));
+    let head = div().type_title().child(TITLE);
     v_flex()
         .w_full()
         .child(leaf.row(None, head).pt(paper::SECTION))

@@ -13,6 +13,7 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, radius, space};
 use crate::words::Words as _;
 
+pub const MERGE_NOTE: &str = "In the project folder. On a conflict nothing changes.";
 const GRAVE: f32 = 0.16;
 const GRAVE_NEAR: f32 = 0.24;
 

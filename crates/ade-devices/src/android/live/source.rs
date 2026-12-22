@@ -14,8 +14,8 @@ use crate::android::grpc::{Channel, Fault};
 use crate::error::DeviceError;
 use crate::live::{Feed, Pace, Picture, State, Turn, Wish};
 
-const OPENING: &str = "Opening the emulator's screen";
-const JUST_BOOTED: &str = "Android has just started, its first seconds are slow";
+const OPENING: &str = "Opening the screen";
+const JUST_BOOTED: &str = "Android just started, slow at first";
 const SILENT: &str = "The emulator stopped answering.";
 const GONE: &str = "The emulator has closed.";
 const SLOW_FOR: Duration = Duration::from_secs(20);

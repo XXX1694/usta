@@ -25,8 +25,8 @@ use crate::{ids, page};
 
 pub use crate::tokens::leaf::PAGE;
 
-const NOTHING_WAITS: &str = "Nothing is waiting for you";
-const SHOW_ALL: &str = "Show all sessions";
+const NOTHING_WAITS: &str = "Nothing is waiting";
+const SHOW_ALL: &str = "Show all";
 
 #[derive(Clone)]
 struct Entry {

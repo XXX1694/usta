@@ -18,17 +18,16 @@ use crate::words::Words as _;
 const LIVE: &str = "Live";
 const STILL: &str = "Still";
 const STILL_NOTE: &str = "Nothing changes on the screen";
-const SLOW: &str = "Just started, slow at first";
-const SLOW_SHORT: &str = "Just started";
-const SLOW_NOTE: &str = "The first seconds after a start are slow. You can use it already.";
+const SLOW: &str = "Just started";
+const SLOW_NOTE: &str = "Its first seconds are slow";
 const AGAIN: &str = "Try the live stream again";
 const KEYS: &str = "Keys";
-const TYPING: &str = "Keys go to the screen, Esc leaves it";
+const TYPING: &str = "Keys go here, Esc leaves";
 const UNPAINTED: &str = "Not drawn";
-const LOST: &str = "The live picture is lost";
-const RETRYING: &str = "The live picture is lost, trying again";
+const LOST: &str = "The picture is lost";
+const RETRYING: &str = "The picture is lost, trying again";
 const TURN: &str = "Turn";
-const MORE: &str = "Buttons of the device";
+const MORE: &str = "Device buttons";
 const CLOSED: &str = "The screen is closed";
 
 struct Said {
@@ -80,7 +79,7 @@ impl Screen {
             },
             State::Live if self.status().time_slow().is_some() => Said {
                 note: Some(SLOW_NOTE.into()),
-                ..quiet(if self.is_narrow() { SLOW_SHORT } else { SLOW }.into())
+                ..quiet(SLOW.into())
             },
             State::Live if self.is_still() => Said {
                 note: Some(STILL_NOTE.into()),

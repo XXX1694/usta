@@ -21,12 +21,11 @@ use crate::theme::layout;
 use crate::tokens::space;
 use crate::widgets::Idle as _;
 
-const TOP_OF_FILE: &str = "Top of the file";
-const BINARY: &str = "Binary file, not shown";
-const TOO_LARGE: &str = "Over 1 MB, too large to show";
-const TYPE_CHANGED: &str = "The type of the file changed";
+const BINARY: &str = "Binary file";
+const TOO_LARGE: &str = "Over 1 MB, not shown";
+const TYPE_CHANGED: &str = "File type changed";
 const EMPTY_NEW: &str = "New file, empty";
-const EMPTY_DELETED: &str = "Deleted file, it was empty";
+const EMPTY_DELETED: &str = "Deleted file, empty";
 const CONFLICT: &str = "Conflict: choose what stays, then stage the file";
 
 fn story(file: &FileDiff) -> Option<String> {
@@ -185,7 +184,7 @@ fn hunks(
                 .filter(|_| lang.is_some_and(Lang::has_sections)),
             shown_to,
         };
-        let title = place.title().unwrap_or_else(|| TOP_OF_FILE.to_owned());
+        let title = place.title().unwrap_or_default();
         shown_to = hunk.lines.iter().rev().find_map(|line| line.new_line);
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
@@ -247,7 +246,7 @@ fn undo(
         .tooltip(if whole_file {
             "Discard this file"
         } else {
-            "Undo this change in the file"
+            "Discard this change"
         })
         .idle(cx, busy || file.binary)
         .on_click(cx.listener(move |this, _, window, cx| {

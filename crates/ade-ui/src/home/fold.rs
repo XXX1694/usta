@@ -12,8 +12,8 @@ use crate::motion::{self, Reveal};
 use crate::steps::list;
 use crate::tokens::{Type, radius, space};
 
-const SHOW: &str = "Show the steps";
-const HIDE: &str = "Hide the steps";
+const SHOW: &str = "Show tasks";
+const HIDE: &str = "Hide tasks";
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Fold {
@@ -79,7 +79,7 @@ impl Steps {
                 });
             })
             .child(SharedString::from(format!(
-                "{} of {} tasks",
+                "{}/{}",
                 progress.done, progress.total
             )))
             .test_support()

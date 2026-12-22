@@ -206,11 +206,11 @@ pub fn activity(tool: &str, input: &Value) -> String {
         "Bash" => text(input, "description")
             .or_else(|| text(input, "command"))
             .map(|command| format!("Running {}", first_line(command, 72))),
-        "WebFetch" | "WebSearch" => Some("Looking something up on the web".to_owned()),
+        "WebFetch" | "WebSearch" => Some("Searching the web".to_owned()),
         "Agent" | "Task" => text(input, "description").map(|what| format!("Subagent: {what}")),
         "AskUserQuestion" => Some("Asking you a question".to_owned()),
         PLAN_TOOL => Some(PLAN_READY.to_owned()),
-        "TodoWrite" | "TaskCreate" | "TaskUpdate" => Some("Updating the task list".to_owned()),
+        "TodoWrite" | "TaskCreate" | "TaskUpdate" => Some("Updating tasks".to_owned()),
         _ => None,
     };
     shorten(

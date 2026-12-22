@@ -307,7 +307,7 @@ impl Render for SessionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("Pick a session from the sidebar.", cx).into_any_element();
+            return quiet("No session open", cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
         if self.folds.moving(cx) {

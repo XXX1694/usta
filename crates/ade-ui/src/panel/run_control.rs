@@ -49,18 +49,23 @@ impl RunControl {
         match &self.state {
             RunState::NoCommand | RunState::Unreviewed => button
                 .label(if self.state == RunState::NoCommand {
-                    "Set a dev command"
+                    "Set dev command"
                 } else {
-                    "Review the command"
+                    "Review command"
                 })
                 .on_click(move |_, _, cx| {
                     cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
                 }),
-            RunState::Idle(_) => button.label("Run").on_click(move |_, window, cx| {
-                cockpit.update(cx, |cockpit, cx| {
-                    cockpit.run_dev(session, window, cx);
-                });
-            }),
+            RunState::Idle(command) => {
+                button
+                    .label("Run")
+                    .tooltip(command.clone())
+                    .on_click(move |_, window, cx| {
+                        cockpit.update(cx, |cockpit, cx| {
+                            cockpit.run_dev(session, window, cx);
+                        });
+                    })
+            }
             RunState::Running(_) => button.label("Stop").on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
             }),
@@ -77,7 +82,7 @@ impl RunControl {
                 .flex_none()
                 .icon(IconName::Blocks)
                 .text_color(cx.theme().muted_foreground)
-                .tooltip(format!("Run the setup command: {setup}"))
+                .tooltip(format!("Run setup: {setup}"))
                 .on_click(move |_, window, cx| {
                     cockpit.update(cx, |cockpit, cx| {
                         cockpit.run_setup(session, window, cx);

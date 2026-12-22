@@ -145,7 +145,7 @@ impl Render for Panel {
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session is open.", cx).into_any_element();
+            return quiet("No session open", cx).into_any_element();
         };
         let tab = view.panel_tab();
         let selected = PanelTab::ALL

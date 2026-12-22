@@ -58,7 +58,7 @@ fn the_board_goes_on_real_time_with_three_devices_at_once(cx: &mut TestAppContex
             filled.count() == 3
         })
     });
-    assert!(says(cx, "3 at once on this Mac, 3 wait"));
+    assert!(says(cx, "3 at once, 3 wait"));
 }
 
 #[gpui_kit::test]

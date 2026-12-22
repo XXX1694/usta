@@ -131,7 +131,8 @@ fn the_composer_types_into_the_agent_and_the_terminal_knows_its_session(cx: &mut
     agent_says(&shell, cx, session, PermissionMode::Default);
     cx.update(|window, _| {
         assert_ne!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
-        assert!(window.find(ids::SESSION_OPEN_TERMINAL).visible());
+        assert!(window.find(ids::SESSION_BLANK).visible());
+        assert!(window.try_find(ids::SESSION_OPEN_TERMINAL).is_none());
     });
 
     cx.update(|window, cx| {

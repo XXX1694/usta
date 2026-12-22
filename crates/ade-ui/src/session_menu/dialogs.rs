@@ -12,8 +12,7 @@ const RENAME: &str = "Rename";
 const END: &str = "End session";
 const DELETE: &str = "Delete";
 const STILL_WORKING: &str = "The agent is still working.";
-const FORGOTTEN: &str = "Usta forgets this session and its history. \
-     The conversation file of Claude Code is not touched.";
+const FORGOTTEN: &str = "Its history in Usta is deleted. Claude Code's own transcript stays.";
 
 fn named(session: &TaskSession, verb: &str) -> String {
     format!("{verb} “{}”?", session.title)
