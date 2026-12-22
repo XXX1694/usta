@@ -159,6 +159,7 @@ impl Terminals {
     pub fn open_agent(
         &mut self,
         session: &TaskSession,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> TabId {
@@ -168,7 +169,7 @@ impl Terminals {
                 .find(|preset| preset.agent() == session.agent)
                 .map_or("Agent", Preset::tab_name),
             agent: true,
-            front: true,
+            front,
             command: agent_command(&self.shell, session, self.offer(cx)),
             directory: session.project_root.clone(),
         };
@@ -179,6 +180,7 @@ impl Terminals {
         &mut self,
         session: &TaskSession,
         conversation: &str,
+        front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
@@ -188,7 +190,7 @@ impl Terminals {
             let start = Start {
                 name: Preset::Claude.tab_name(),
                 agent: true,
-                front: true,
+                front,
                 command,
                 directory: session.project_root.clone(),
             };
@@ -313,16 +315,7 @@ impl Terminals {
             view.focus_handle(cx).focus(window, cx);
         }
         let dock = self.docks.entry(session).or_default();
-        let twins = dock
-            .tabs
-            .iter()
-            .filter(|tab| tab.name == base || tab.name.starts_with(&format!("{base} ")))
-            .count();
-        let name = if twins == 0 {
-            base.to_owned()
-        } else {
-            format!("{base} {}", twins + 1)
-        };
+        let name = free_name(base, &dock.tabs);
         dock.tabs.push(TerminalTab {
             id,
             name,
@@ -383,4 +376,15 @@ impl Terminals {
         }
         cx.notify();
     }
+}
+
+fn free_name(base: &str, tabs: &[TerminalTab]) -> String {
+    let taken = |name: &str| tabs.iter().any(|tab| tab.name == name);
+    let mut name = base.to_owned();
+    let mut number = 1;
+    while taken(&name) {
+        number += 1;
+        name = format!("{base} {number}");
+    }
+    name
 }

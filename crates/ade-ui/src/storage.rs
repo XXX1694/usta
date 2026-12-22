@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, EventBus, Recorder, Store, spawn_recorder};
+use ade_core::{AgentStatus, EventBus, GateStatus, Recorder, Store, spawn_recorder};
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
@@ -71,6 +71,9 @@ pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
             session.agent_status = AgentStatus::Done;
             session.activity = Some(ENDED_WITH_USTA.to_owned());
             session.attention = None;
+        }
+        if session.gate_status == GateStatus::Running {
+            session.gate_status = GateStatus::NotRun;
         }
         bus.publish_session(session);
     }

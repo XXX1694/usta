@@ -1,6 +1,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
+use ade_core::SessionId;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -120,12 +121,32 @@ pub fn push(toast: Toast, window: &mut Window, cx: &mut App) {
 }
 
 pub fn dismiss(id: u64, cx: &mut App) {
-    if let Some(toasts) = cx.try_global::<Toasts>()
-        && toasts.items.iter().any(|(kept, _)| *kept == id)
-    {
+    drop_where(|kept, _| kept == id, cx);
+}
+
+pub fn dismiss_key(key: &str, cx: &mut App) {
+    drop_where(|_, toast| toast.key.as_deref() == Some(key), cx);
+}
+
+pub fn dismiss_sticky(key: &str, cx: &mut App) {
+    drop_where(
+        |_, toast| !toast.lingers && toast.key.as_deref() == Some(key),
+        cx,
+    );
+}
+
+pub fn of_session(session: SessionId) -> String {
+    format!("session-{session}")
+}
+
+fn drop_where(gone: impl Fn(u64, &Toast) -> bool, cx: &mut App) {
+    let known = cx
+        .try_global::<Toasts>()
+        .is_some_and(|toasts| toasts.items.iter().any(|(id, toast)| gone(*id, toast)));
+    if known {
         cx.global_mut::<Toasts>()
             .items
-            .retain(|(kept, _)| *kept != id);
+            .retain(|(id, toast)| !gone(*id, toast));
         cx.refresh_windows();
     }
 }

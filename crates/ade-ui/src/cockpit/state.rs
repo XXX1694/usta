@@ -21,6 +21,7 @@ pub enum Change {
     },
     TimelineTrimmed(SessionId),
     Draft(SessionId),
+    Committed(SessionId),
 }
 
 #[derive(Debug, Default)]

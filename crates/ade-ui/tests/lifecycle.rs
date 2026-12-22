@@ -2,6 +2,8 @@
 
 mod support;
 
+use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +15,7 @@ use ade_ui::cockpit::{CenterView, PanelTab};
 use ade_ui::{ids, quit, shortcuts};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{SystemNotificationResponse, TestAppContext};
+use gpui_kit::{SystemNotificationResponse, TestAppContext, VisualTestContext};
 
 use support::{
     agent_screen, cockpit, feed, frame, next_reply, open, open_session, project, session, trace,
@@ -172,11 +174,30 @@ fn quitting_asks_first_while_a_terminal_is_running(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("cmd-q");
     frame(cx);
-    cx.update(|window, cx| {
-        assert!(window.has_active_dialog(cx));
-        window.close_all_dialogs(cx);
-    });
+    cx.simulate_keystrokes("cmd-q");
     frame(cx);
+    cx.update(|window, cx| assert!(window.has_active_dialog(cx)));
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(!window.has_active_dialog(cx), "one question, asked once");
+    });
+
+    cx.simulate_keystrokes("cmd-n");
+    frame(cx);
+    cx.simulate_keystrokes("cmd-q");
+    frame(cx);
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.update(|window, cx| {
+        assert!(
+            window.has_active_dialog(cx),
+            "it is asked over a dialog too"
+        );
+    });
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
 
     let collapsed = cockpit.read_with(cx, |cockpit, _| cockpit.panel_collapsed());
     cx.simulate_keystrokes("ctrl-`");
@@ -308,4 +329,56 @@ fn a_question_can_be_left_to_the_terminal_while_the_agent_runs(cx: &mut TestAppC
         assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
         assert!(!cockpit.panel_collapsed());
     });
+}
+
+fn in_the_file(store: &Path, statement: &str) {
+    let done = Command::new("/usr/bin/sqlite3")
+        .arg(store)
+        .arg(statement)
+        .status()
+        .unwrap();
+    assert!(done.success());
+}
+
+#[gpui_kit::test]
+fn a_history_that_could_not_be_read_is_read_the_next_time(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("usta.db");
+    let harbor = project("harbor_app");
+    let first = session(&harbor, "Biometric unlock", AgentStatus::Done);
+    let other = session(&harbor, "Currency picker", AgentStatus::Idle);
+    let said = trace(&first, TraceKind::Message, "Added the button").finished();
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(first.clone())),
+        BusEvent::Session(Arc::new(other.clone())),
+    ];
+    let store = Arc::new(Store::open(&path).unwrap());
+    store.record(&events).unwrap();
+    store
+        .record(&[BusEvent::Trace(Arc::new(said.clone()))])
+        .unwrap();
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.use_store(store, cx));
+    feed(&shell, cx, events);
+    let shown = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .state()
+                .timeline(first.id)
+                .is_some_and(|rows| rows.event(said.id).is_some())
+        })
+    };
+
+    in_the_file(&path, "ALTER TABLE trace_events RENAME TO away");
+    open_session(&shell, cx, first.id);
+    frame(cx);
+    assert!(!shown(cx));
+    in_the_file(&path, "ALTER TABLE away RENAME TO trace_events");
+
+    open_session(&shell, cx, other.id);
+    open_session(&shell, cx, first.id);
+    frame(cx);
+    assert!(shown(cx));
 }

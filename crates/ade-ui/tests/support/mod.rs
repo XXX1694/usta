@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod device;
 pub mod repo;
+pub mod review;
 pub mod scripted;
 pub mod settings;
 pub mod wakeups;

@@ -215,6 +215,21 @@ fn in_cockpit<A: Action>(
     });
 }
 
+fn toggle_beside_the_chat(
+    shell: &Entity<Shell>,
+    window: &mut Window,
+    cx: &mut App,
+    toggle: impl FnOnce(&mut Cockpit, &mut Window, &mut Context<Cockpit>),
+) {
+    let cockpit = shell.read(cx).cockpit().clone();
+    let typed_in_a_terminal = cockpit.read(cx).types_in_a_terminal(window, cx);
+    cockpit.update(cx, |cockpit, cx| toggle(cockpit, window, cx));
+    if typed_in_a_terminal && !cockpit.read(cx).panel_shown() {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.focus_composer(window, cx));
+    }
+}
+
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
     ide::bind(shell, handle, cx);
@@ -264,15 +279,15 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.stop_agent(cx));
     });
-    in_cockpit::<ToggleTerminal>(shell, handle, cx, |cockpit, window, cx| {
-        cockpit.toggle_terminal(window, cx);
+    on::<ToggleTerminal>(shell, handle, cx, |shell, window, cx| {
+        toggle_beside_the_chat(shell, window, cx, Cockpit::toggle_terminal);
     });
     in_cockpit::<OpenSettings>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_settings(cx);
     });
     in_cockpit::<GoHome>(shell, handle, cx, |cockpit, _, cx| cockpit.show_home(cx));
-    in_cockpit::<TogglePanel>(shell, handle, cx, |cockpit, _, cx| {
-        cockpit.toggle_panel(cx);
+    on::<TogglePanel>(shell, handle, cx, |shell, window, cx| {
+        toggle_beside_the_chat(shell, window, cx, |cockpit, _, cx| cockpit.toggle_panel(cx));
     });
     in_cockpit::<ToggleSidebar>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.toggle_sidebar(cx);

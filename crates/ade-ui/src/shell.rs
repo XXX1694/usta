@@ -1,4 +1,4 @@
-use ade_core::{BusSubscription, EventBus, SessionId};
+use ade_core::{AgentStatus, BusSubscription, EventBus, SessionId};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -45,6 +45,13 @@ const PANEL_COLUMN: usize = 2;
 
 struct SessionNote;
 
+fn waits(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed
+    )
+}
+
 impl Shell {
     pub fn new(
         subscription: Option<BusSubscription>,
@@ -61,7 +68,10 @@ impl Shell {
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
         let subscriptions = [
-            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&cockpit, |this, _, cx| {
+                this.drop_toasts_of_the_open_session(cx);
+                cx.notify();
+            }),
             cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                 this.announce(*change, window, cx);
             }),
@@ -120,16 +130,22 @@ impl Shell {
     fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
         let id = match change {
             Change::Session(id) => id,
-            Change::SessionRemoved(id) => return self.notifier.forget(id),
+            Change::SessionRemoved(id) => {
+                toasts::dismiss_key(&toasts::of_session(id), cx);
+                return self.notifier.forget(id);
+            }
             _ => return,
         };
         let view = self.cockpit.read(cx);
         let Some(session) = view.state().session(id).cloned() else {
             return;
         };
-        let active = window.is_window_active();
-        let watching = active && view.view() == CenterView::Session && view.selected() == Some(id);
+        let open = view.shown_session() == Some(id);
+        let watching = open && window.is_window_active();
         let listed = view.view() == CenterView::Home;
+        if !waits(session.agent_status) {
+            toasts::dismiss_sticky(&toasts::of_session(id), cx);
+        }
         let Some(note) = self.notifier.session(&session) else {
             return;
         };
@@ -137,7 +153,7 @@ impl Shell {
             return;
         }
         let cockpit = self.cockpit.clone();
-        if !listed {
+        if !listed && !open {
             self.toast(&note, id, window, cx);
         }
         if prefs::current(cx).system_notifications {
@@ -152,6 +168,12 @@ impl Shell {
         }
     }
 
+    fn drop_toasts_of_the_open_session(&self, cx: &mut Context<Self>) {
+        if let Some(open) = self.cockpit.read(cx).shown_session() {
+            toasts::dismiss_key(&toasts::of_session(open), cx);
+        }
+    }
+
     fn toast(&self, note: &Note, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
         let opener = self.cockpit.clone();
         let toast = if note.urgent {
@@ -161,7 +183,7 @@ impl Shell {
         };
         toasts::push(
             toast
-                .key(format!("session-{id}"))
+                .key(toasts::of_session(id))
                 .title(note.title.clone())
                 .on_click(move |_, cx| {
                     opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));

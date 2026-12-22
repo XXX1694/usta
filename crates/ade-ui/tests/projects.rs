@@ -13,7 +13,11 @@ use ade_ui::{ids, projects};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
-use support::{cockpit, feed, frame, open, open_on, session, use_plain_shell};
+use support::settings::click;
+use support::{
+    cockpit, feed, frame, open, open_on, project, session, use_fake_agent, use_plain_shell,
+    wait_until,
+};
 
 fn names(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<String> {
     cockpit.read_with(cx, |cockpit, _| {
@@ -201,4 +205,54 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     cx.update(|window, cx| window.click(ids::SESSION_OPEN_TERMINAL, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, _| assert!(cockpit.terminal_maximized()));
+}
+
+#[gpui_kit::test]
+fn an_ended_session_is_read_from_home_and_resumed_only_by_its_button(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let harbor = Project::new("harbor", folder.path());
+    let empty = project("empty");
+    let mut ended = session(&harbor, "Biometric unlock", AgentStatus::Done);
+    ended.agent_session = Some("6020c294-1a2b-4c3d-8e9f-001122334455".to_owned());
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(Arc::new(harbor.clone())),
+            BusEvent::Project(Arc::new(empty.clone())),
+            BusEvent::Session(Arc::new(ended.clone())),
+        ],
+    );
+    let running = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, cx| {
+            cockpit
+                .terminals()
+                .read(cx)
+                .running_agent(ended.id, cx)
+                .is_some()
+        })
+    };
+
+    click(ids::home_project(empty.id), cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.view(), CenterView::Home);
+    });
+    click(ids::home_project(harbor.id), cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.view(), CenterView::Session);
+        assert_eq!(cockpit.selected(), Some(ended.id));
+    });
+    assert!(!running(cx));
+    cockpit.read_with(cx, |cockpit, _| {
+        let session = cockpit.selected_session().unwrap();
+        assert_eq!(session.agent_status, AgentStatus::Done);
+    });
+
+    cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
+    frame(cx);
+    click(ids::home_resume(ended.id), cx);
+    wait_until(cx, "the conversation to be picked up", running);
 }

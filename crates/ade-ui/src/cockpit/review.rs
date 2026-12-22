@@ -30,6 +30,7 @@ struct Done {
     note: Option<String>,
     open: Option<String>,
     undo: Option<Reverted>,
+    committed: bool,
 }
 
 #[derive(Default)]
@@ -72,8 +73,8 @@ fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, G
             "Undone. The old text is kept in {}",
             shown_in(root, &reverted.backup)
         )),
-        open: None,
         undo: Some(reverted),
+        ..Done::default()
     };
     match action {
         GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet),
@@ -82,8 +83,8 @@ fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, G
         GitAction::Discard(file) => ade_git::discard_file(root, &file).map(kept),
         GitAction::Commit(message) => ade_git::commit(root, &message).map(|commit| Done {
             note: Some(format!("Committed as {commit}")),
-            open: None,
-            undo: None,
+            committed: true,
+            ..Done::default()
         }),
         GitAction::OpenPr => {
             ade_git::push(root)?;
@@ -95,7 +96,7 @@ fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, G
             Ok(Done {
                 note: Some(note.to_owned()),
                 open: url,
-                undo: None,
+                ..Done::default()
             })
         }
     }
@@ -153,7 +154,7 @@ impl Cockpit {
         let job = cx.background_spawn(async move { perform(&folder, action, base.as_deref()) });
         cx.spawn(async move |this, cx| {
             let done = job.await;
-            this.update(cx, |this, cx| this.git_done(&root, done, cx))
+            this.update(cx, |this, cx| this.git_done(session, &root, done, cx))
                 .ok();
         })
         .detach();
@@ -161,9 +162,18 @@ impl Cockpit {
         true
     }
 
-    fn git_done(&mut self, root: &Path, done: Result<Done, GitError>, cx: &mut Context<Self>) {
+    fn git_done(
+        &mut self,
+        session: SessionId,
+        root: &Path,
+        done: Result<Done, GitError>,
+        cx: &mut Context<Self>,
+    ) {
         let note = match done {
             Ok(done) => {
+                if done.committed {
+                    cx.emit(Change::Committed(session));
+                }
                 if let Some(url) = &done.open {
                     cx.open_url(url);
                 }

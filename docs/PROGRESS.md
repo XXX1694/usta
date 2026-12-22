@@ -377,7 +377,7 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - The transcript's goal record (checked again 2026-12-21: the hooks page still does not describe `goal_status`). The `claude` 2.1.353 binary holds an attachment type `goal_status` and the strings "Goal set: ", "Goal achieved", "Goal couldn't be achieved", "Goal cleared: " and "Goal paused" (read with `strings`, not run). Its format is not documented, so the goal card does not read it; once it is, the card can show the verdict.
 
 - The thinking line counts the seconds of a turn from the moment its session was opened in the window, not from the prompt, because sessions keep no start time of a turn; switching sessions starts it again.
-- Design pass leftovers: a hover fade is on sidebar sessions and Home cards only, other rows change their hover colour at once; diff lines are highlighted one by one, so a block comment or a long string that spans lines is coloured only on its first line; an expanded timeline detail is laid out twice while it is open (`MotionReveal`); a notification toast covers the panel tabs and the session header actions for a few seconds (it was so before the pass).
+- Design pass leftovers: a hover fade is on sidebar sessions and Home cards only, other rows change their hover colour at once; diff lines are highlighted one by one, so a block comment or a long string that spans lines is coloured only on its first line; an expanded timeline detail is laid out twice while it is open (`MotionReveal`).
 - The iOS driver has never met the real AXe or a booted simulator: the `axe` subcommands, their flags and the JSON of `describe-ui` come from AXe's documentation, and the text simctl prints for an already booted simulator is from memory.
 - In the dock each of Usta's tools asks for permission the first time (Decisions); `Allow always` in the card allows one tool at a time, and the setting in Settings allows all of them for new agents.
 - A release build ignores the offscreen driver (`GPUI_KIT_DRIVER`) and opens a real window. Look at the app offscreen with a debug build only. This is how a real window with demo data was open for about two and a half minutes on 2026-12-20 during the memory measurement.
@@ -403,6 +403,8 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - `Stop` in the Preview header closes the Run tab together with its output.
 - Runtime reads requests from the visible screen of the Run terminal only, in the common `METHOD /path status` forms; there is no proxy.
 - The session header Play button shows the dev command in its tooltip only; the full text is in Project settings, where it was approved.
+- A repository made with `git init` during a session is noticed at the next event of that session, not at once.
+- The branch and the diff of a session are frozen when it ends; an edit made in its last moment may be missing from them.
 - Usta notices a change of `.ade/config.toml` made outside it when the project's settings are opened or refreshed, not at once; until then Run and the checks keep using the approved text, which is the safe side.
 - The import screen for prompts was not looked at under the driver (it starts with the system folder picker); its behaviour is covered by a window test.
 - The Shift-Tab cycle of Claude Code depends on the account and its settings. Usta knows two cycles (with and without `Auto`) and learns which one applies from the first mode Claude Code reports after a pick; between a wrong pick and that report (the next prompt or tool call) Claude Code can be in another mode than the picker shows. A cycle with a fifth mode (`Bypass`) is not handled: the picker follows what Claude Code reports and the chat says so.
@@ -414,12 +416,13 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - A second tab with the `Claude Code` preset in the same session carries the same `USTA_SESSION`, so both agents write into one timeline.
 - A question with several selectable answers is not answered from the card; `Answer in terminal` hands it to Claude Code's own dialog.
 - Right after `Resume` the terminal shows the restored conversation laid out for 80 columns for a moment, until Claude Code redraws it for the real width.
-- An ended session leaves the sidebar and is reached from Home (`Resume`, or the project row once it is running again); only the most recent ended session of a project is kept in the window.
+- An ended session leaves the sidebar and is reached from Home: a click on the project row opens it to read, `Resume` picks the conversation up; only the most recent ended session of a project is kept in the window.
 - `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
 - `Commit` and `Stage` take the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
-- A commit has no time limit (a hook that waits for input would hang it); a push gives up after two minutes.
+- A commit is stopped after ten minutes and a push after two, with everything their hooks started: first an interrupt, so a hook can put back what it moved away, and five seconds later a kill. A commit cannot be cancelled by hand before that.
 - A file watch that fails to start is logged only; the panel then refreshes on session events and on `Refresh`.
-- A comment on a file whose path has a space is written as `@path with space:line`, which Claude Code does not resolve as a file mention.
+- A comment on a file whose path has a space is written as `"path with space":line`, not as a mention; whether Claude Code opens the file from that was not checked.
+- A half-written comment on a diff line follows the next line that is clicked. When its line or its file leaves the diff, the box moves under the file or above the commit message and names the place it was written for; the line number can be out of date by then.
 - Ids of diff lines use the line's place inside its hunk, so a click that lands while the diff is being replaced can hit the neighbouring line.
 - Patches in `.git/usta/reverted/` are pruned on the next revert: older than 30 days, or past the newest 200. A repository nobody reverts in again keeps its old patches.
 - The Changes list follows files by their place in the list: when a file appears or goes away above the ones in view, the view shifts by that file's height. A click still acts on the file that was drawn.

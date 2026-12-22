@@ -1,13 +1,19 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
     #[error("{0} is not inside a git repository with a worktree")]
     NotARepository(PathBuf),
-    #[error("git {} failed: {stderr}", args.join(" "))]
+    #[error("git {} failed{}", args.join(" "), reason(stderr))]
     Command { args: Vec<String>, stderr: String },
     #[error("git did not finish `{0}` in time")]
     TimedOut(String),
+    #[error(
+        "nothing was committed: a git hook or the signing did not finish in {}, so it was stopped",
+        minutes(*.0)
+    )]
+    CommitStopped(Duration),
     #[error("the commit message is empty")]
     EmptyMessage,
     #[error("there is nothing to commit")]
@@ -51,5 +57,20 @@ pub enum GitError {
 impl From<gix::Error> for GitError {
     fn from(error: gix::Error) -> Self {
         GitError::Read(Box::new(error))
+    }
+}
+
+fn reason(stderr: &str) -> String {
+    if stderr.is_empty() {
+        String::new()
+    } else {
+        format!(": {stderr}")
+    }
+}
+
+fn minutes(limit: Duration) -> String {
+    match limit.as_secs().div_ceil(60) {
+        0 | 1 => "a minute".to_owned(),
+        many => format!("{many} minutes"),
     }
 }

@@ -468,6 +468,7 @@ fn a_card_that_still_waits_for_the_user_is_never_dropped() {
             request_id: "toolu_1".to_owned(),
             tool: "Bash".to_owned(),
             detail: "./deploy.sh".to_owned(),
+            asked: None,
             decision: None,
         },
     );

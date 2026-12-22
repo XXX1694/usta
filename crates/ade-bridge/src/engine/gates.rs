@@ -188,12 +188,14 @@ impl Live {
     pub(super) fn checks_abandoned(&mut self, ask: u64, bus: &EventBus) {
         if self.gate.as_ref().is_some_and(|run| run.ask == ask) {
             self.drop_checks(bus);
-            self.session.gate_status = GateStatus::NotRun;
             self.rest(STOPPED);
         }
     }
 
     pub(super) fn drop_checks(&mut self, bus: &EventBus) {
+        if self.session.gate_status == GateStatus::Running {
+            self.session.gate_status = GateStatus::NotRun;
+        }
         let Some(mut run) = self.gate.take() else {
             return;
         };

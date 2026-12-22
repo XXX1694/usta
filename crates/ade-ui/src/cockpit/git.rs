@@ -103,6 +103,7 @@ struct Tracked {
     watch: Option<Watch>,
     loading: bool,
     stale: bool,
+    missing: bool,
     _listener: Task<()>,
 }
 
@@ -182,8 +183,19 @@ impl Cockpit {
             .map(|session| session.project_root.clone())
             .collect();
         for root in touched {
-            self.publish_git(&root, cx);
+            if self.is_missing(&root) {
+                self.track(root, cx);
+            } else {
+                self.publish_git(&root, cx);
+            }
         }
+    }
+
+    fn is_missing(&self, root: &Path) -> bool {
+        self.gits
+            .roots
+            .get(root)
+            .is_some_and(|tracked| tracked.missing)
     }
 
     fn shows_git_of(&self, session: &TaskSession) -> bool {
@@ -208,6 +220,12 @@ impl Cockpit {
         let watched = root.clone();
         let listener = cx.spawn(async move |this, cx| {
             let Some(watch) = opened.await else {
+                this.update(cx, |this, _| {
+                    if let Some(tracked) = this.gits.roots.get_mut(&watched) {
+                        tracked.missing = true;
+                    }
+                })
+                .ok();
                 return;
             };
             let kept = this.update(cx, |this, cx| {
@@ -234,6 +252,7 @@ impl Cockpit {
                 watch: None,
                 loading: false,
                 stale: false,
+                missing: false,
                 _listener: listener,
             },
         );
@@ -302,7 +321,8 @@ impl Cockpit {
             .state
             .sessions()
             .iter()
-            .filter(|session| session.project_root == root && self.shows_git_of(session))
+            .filter(|session| session.project_root == root && session.is_active())
+            .filter(|session| !self.left_its_worktree(session))
             .filter(|session| {
                 session.branch.as_deref() != Some(branch.as_str()) || session.diff != stat
             })

@@ -1,0 +1,115 @@
+use std::io::{self, ErrorKind, Read};
+use std::os::unix::process::CommandExt;
+use std::process::{Child, ChildStderr, Command, ExitStatus, Output, Stdio};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+const POLL: Duration = Duration::from_millis(40);
+const GRACE: Duration = Duration::from_secs(5);
+const DRAIN: Duration = Duration::from_secs(1);
+const PROBE: i32 = 0;
+
+pub(crate) fn output_within(command: &mut Command, limit: Duration) -> io::Result<Option<Output>> {
+    lead_a_session(command);
+    let mut child = command
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let complaints = child.stderr.take().map(Complaints::gather);
+    let Some(status) = ended_before(&mut child, Instant::now() + limit)? else {
+        stop(&mut child)?;
+        return Ok(None);
+    };
+    let stderr = complaints
+        .filter(|_| !status.success())
+        .map(Complaints::so_far)
+        .unwrap_or_default();
+    Ok(Some(Output {
+        status,
+        stdout: Vec::new(),
+        stderr,
+    }))
+}
+
+fn ended_before(child: &mut Child, deadline: Instant) -> io::Result<Option<ExitStatus>> {
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        if Instant::now() >= deadline {
+            return Ok(None);
+        }
+        thread::sleep(POLL);
+    }
+}
+
+fn lead_a_session(command: &mut Command) {
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+
+fn stop(child: &mut Child) -> io::Result<()> {
+    let group = child.id();
+    signal(group, libc::SIGINT);
+    let deadline = Instant::now() + GRACE;
+    while Instant::now() < deadline {
+        let reaped = child.try_wait()?.is_some();
+        if reaped && !signal(group, PROBE) {
+            return Ok(());
+        }
+        thread::sleep(POLL);
+    }
+    signal(group, libc::SIGKILL);
+    child.kill()?;
+    child.wait().map(|_| ())
+}
+
+fn signal(group: u32, signal: i32) -> bool {
+    i32::try_from(group)
+        .ok()
+        .filter(|group| *group > 1)
+        .is_some_and(|group| unsafe { libc::killpg(group, signal) } == 0)
+}
+
+struct Complaints {
+    text: Arc<Mutex<Vec<u8>>>,
+    reader: JoinHandle<()>,
+}
+
+impl Complaints {
+    fn gather(mut stderr: ChildStderr) -> Self {
+        let text = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&text);
+        let reader = thread::spawn(move || {
+            let mut chunk = [0_u8; 4096];
+            loop {
+                match stderr.read(&mut chunk) {
+                    Ok(0) => return,
+                    Ok(count) => locked(&kept).extend_from_slice(&chunk[..count]),
+                    Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                    Err(_) => return,
+                }
+            }
+        });
+        Self { text, reader }
+    }
+
+    fn so_far(self) -> Vec<u8> {
+        let deadline = Instant::now() + DRAIN;
+        while !self.reader.is_finished() && Instant::now() < deadline {
+            thread::sleep(POLL);
+        }
+        std::mem::take(&mut *locked(&self.text))
+    }
+}
+
+fn locked(text: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
+    text.lock().unwrap_or_else(PoisonError::into_inner)
+}

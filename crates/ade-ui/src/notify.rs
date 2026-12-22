@@ -20,6 +20,13 @@ pub struct Notifier {
     seen: HashMap<SessionId, AgentStatus>,
 }
 
+fn was_busy(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::GateFailed
+    )
+}
+
 impl Notifier {
     pub fn session(&mut self, session: &TaskSession) -> Option<Note> {
         let now = session.agent_status;
@@ -43,7 +50,7 @@ impl Notifier {
                 true,
             ),
             AgentStatus::GateFailed => (said(GATE_FAILED), true),
-            AgentStatus::ReadyForReview => (READY.to_owned(), false),
+            AgentStatus::ReadyForReview if was_busy(before) => (READY.to_owned(), false),
             AgentStatus::Idle | AgentStatus::Done if before == AgentStatus::Working => {
                 (said(FINISHED), false)
             }
@@ -113,5 +120,23 @@ mod tests {
 
         notifier.forget(session.id);
         assert_eq!(notifier.session(&waiting), None);
+    }
+
+    #[test]
+    fn an_idle_session_is_not_ready_because_someone_else_edited_its_folder() {
+        let session = TaskSession::new("Biometric unlock", "", "/work/harbor_app");
+        for (before, announced) in [
+            (AgentStatus::Idle, false),
+            (AgentStatus::Done, false),
+            (AgentStatus::Failed, false),
+            (AgentStatus::Working, true),
+            (AgentStatus::NeedsYou, true),
+            (AgentStatus::GateFailed, true),
+        ] {
+            let mut notifier = Notifier::default();
+            notifier.session(&at(&session, before));
+            let note = notifier.session(&at(&session, AgentStatus::ReadyForReview));
+            assert_eq!(note.is_some(), announced, "{before:?}");
+        }
     }
 }

@@ -249,6 +249,7 @@ impl Cockpit {
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
+                self.loaded.remove(&id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
                     self.selected = None;
@@ -286,7 +287,9 @@ impl Cockpit {
         if self.state.session(id).is_none() {
             return;
         }
-        self.selected = Some(id);
+        if self.selected.replace(id) != Some(id) {
+            self.terminal_maximized = false;
+        }
         self.view = CenterView::Session;
         self.load_history(id, cx);
         self.follow_git(&[], cx);
@@ -295,8 +298,7 @@ impl Cockpit {
     }
 
     pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.panel_tab = PanelTab::Changes;
-        self.reveal_panel();
+        self.show_panel(PanelTab::Changes, cx);
         self.open_session(id, cx);
     }
 
@@ -320,7 +322,17 @@ impl Cockpit {
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
         self.panel_tab = tab;
         self.reveal_panel();
+        if tab != PanelTab::Terminal {
+            self.terminal_maximized = false;
+        }
         cx.notify();
+    }
+
+    pub fn show_chat(&mut self, cx: &mut Context<Self>) {
+        if self.terminal_maximized() {
+            self.terminal_maximized = false;
+            cx.notify();
+        }
     }
 
     pub fn show_surface(&mut self, surface: Surface, cx: &mut Context<Self>) {
