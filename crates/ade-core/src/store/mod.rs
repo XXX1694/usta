@@ -4,6 +4,7 @@ mod handoff;
 mod manage;
 mod migrations;
 mod project;
+mod requests;
 mod session;
 mod trace;
 

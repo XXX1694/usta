@@ -167,11 +167,12 @@ fn connect(
     if let Some(home) = home {
         cockpit.update(cx, |cockpit, cx| cockpit.use_home(home, cx));
     }
-    let mut recorder = None;
+    let mut kept = None;
     match stored {
         Some(Ok(stored)) => {
-            cockpit.update(cx, |cockpit, cx| cockpit.use_store(stored.store, cx));
-            recorder = Some(stored.recorder);
+            let store = Arc::clone(&stored.store);
+            cockpit.update(cx, |cockpit, cx| cockpit.use_store(store, cx));
+            kept = Some(stored);
         }
         Some(Err(problem)) => {
             tracing::error!(%problem, "the store is not available");
@@ -207,11 +208,11 @@ fn connect(
         }
         None => {}
     }
-    let leaving = Rc::new(RefCell::new((recorder, running, closing)));
+    let leaving = Rc::new(RefCell::new((kept, running, closing)));
     cx.on_app_quit(move |cx| {
         ade_project::gates::stop_all();
-        let (recorder, bridge, toolbox) = leaving.take();
-        let flushed = recorder.map(|recorder| recorder.flush());
+        let (stored, bridge, toolbox) = leaving.take();
+        let saved = stored.map(|stored| cx.background_spawn(storage::put_away(stored)));
         let retired = cx.background_spawn(async move {
             if let Some(toolbox) = toolbox {
                 toolbox.close_all();
@@ -219,8 +220,8 @@ fn connect(
             drop(bridge);
         });
         async move {
-            if let Some(flushed) = flushed {
-                flushed.await;
+            if let Some(saved) = saved {
+                saved.await;
             }
             retired.await;
         }

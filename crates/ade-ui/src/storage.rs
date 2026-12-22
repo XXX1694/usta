@@ -44,10 +44,26 @@ pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Resul
     let heard = bus.subscribe();
     runtime.spawn_blocking(move || {
         let store = open(&path)?;
+        close_requests(&store);
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         Ok(Stored { store, recorder })
     })
+}
+
+pub async fn put_away(stored: Stored) -> bool {
+    let saved = stored.recorder.flush().await;
+    close_requests(&stored.store) && saved
+}
+
+fn close_requests(store: &Store) -> bool {
+    match store.close_requests() {
+        Ok(_) => true,
+        Err(error) => {
+            tracing::warn!(%error, "requests nobody answered are still in the store");
+            false
+        }
+    }
 }
 
 fn open(path: &Path) -> Result<Arc<Store>> {

@@ -2,7 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, BusEvent, BusRecv, EventBus, GateStatus, Project, Store, TaskSession};
+use ade_core::{
+    AgentStatus, Asked, AskedKind, BusEvent, BusRecv, EventBus, GateStatus, PermissionDecision,
+    Project, SessionId, Stage, Store, TaskSession, TraceEvent, TraceKind, TracePayload,
+};
 use ade_ui::storage;
 use tokio::runtime::Handle;
 
@@ -139,4 +142,69 @@ fn checks_that_ran_when_usta_quit_do_not_run_after_the_restart() {
             GateStatus::Passed,
         ]
     );
+}
+
+fn open_request(session: SessionId) -> TraceEvent {
+    let asked = Asked::new(AskedKind::Input, "TOKEN=sk-very-secret-value");
+    TraceEvent::new(
+        session,
+        Stage::Direct,
+        "claude",
+        TraceKind::Permission,
+        "Write asks",
+    )
+    .with_payload(TracePayload::Permission {
+        request_id: "permission-1".to_owned(),
+        tool: "Write".to_owned(),
+        detail: "/x/.env".to_owned(),
+        asked: Some(asked),
+        decision: None,
+    })
+}
+
+fn is_closed(store: &Store, session: SessionId) -> bool {
+    matches!(
+        store.trace_events(session).unwrap().as_slice(),
+        [TraceEvent {
+            payload: TracePayload::Permission {
+                asked: None,
+                decision: Some(PermissionDecision::Cancelled),
+                ..
+            },
+            ..
+        }]
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_left_open_by_a_crash_is_closed_at_the_next_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("usta.db");
+    let session = TaskSession::new("s", "", "/work");
+    {
+        let store = Store::open(&path).unwrap();
+        store.upsert_session(&session).unwrap();
+        store.upsert_trace_event(&open_request(session.id)).unwrap();
+    }
+    let stored = storage::start(&Handle::current(), EventBus::new(64), path)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(is_closed(&stored.store, session.id));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quit_stores_what_is_left_and_closes_open_requests() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("usta.db");
+    let bus = EventBus::new(64);
+    let stored = storage::start(&Handle::current(), bus.clone(), path.clone())
+        .await
+        .unwrap()
+        .unwrap();
+    let session = TaskSession::new("s", "", "/work");
+    bus.publish_session(session.clone());
+    bus.publish_trace(open_request(session.id));
+    assert!(storage::put_away(stored).await);
+    assert!(is_closed(&Store::open(&path).unwrap(), session.id));
 }
