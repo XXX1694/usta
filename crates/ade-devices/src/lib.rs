@@ -1,4 +1,5 @@
 pub mod android;
+mod demo;
 mod device;
 mod error;
 mod frame;
@@ -8,6 +9,7 @@ mod program;
 mod tree;
 pub mod web;
 
+pub use demo::{DEMO_PHONE, DemoPhone};
 pub use device::{Device, Key, Target};
 pub use error::DeviceError;
 pub use frame::{Frame, FrameFormat};

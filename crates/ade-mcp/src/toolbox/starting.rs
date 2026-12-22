@@ -11,7 +11,7 @@ use crate::reply::Reply;
 const RUN_DROPPED: &str = " The verification run was dropped because the tools now act on \
                            another device: begin again with verify_begin.";
 
-const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with device_stop \
+pub(super) const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with device_stop \
                         in the session that started it.";
 pub(super) fn list(bench: &Bench) -> Reply {
     let mut lines: Vec<String> = bench

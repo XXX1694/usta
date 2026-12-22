@@ -1,4 +1,5 @@
 mod bench;
+mod demo;
 mod handle;
 mod machine;
 mod picture;
@@ -18,10 +19,12 @@ use ade_devices::Frame;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, ThisMac};
 
 use crate::reply::Reply;
 use bench::Bench;
+use starting::TOO_MANY;
 
 const CAPTURES: &str = "captures";
 const STOPPED: &str = "The tool stopped before it could answer.";
@@ -105,6 +108,23 @@ impl Toolbox {
         Viewport {
             bench: self.bench(session),
         }
+    }
+
+    pub fn hand_over(&self, session: SessionId, device: &str) -> Result<(), String> {
+        let bench = self.bench(session);
+        let mut work = bench.work();
+        if work.find(device).is_some() {
+            return Ok(());
+        }
+        let started = bench
+            .machine
+            .start(device)
+            .map_err(|error| error.to_string())?;
+        if !bench.reserve() {
+            return Err(TOO_MANY.to_owned());
+        }
+        bench.attach(&mut work, device, started);
+        Ok(())
     }
 
     pub fn close(&self, session: SessionId) {

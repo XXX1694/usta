@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbor, Face ID</title>
+<link rel="stylesheet" href="harbor.css">
+</head>
+<body>
+<div class="status light"><span>9:41</span><div class="right"><svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="8" width="3.2" height="4" rx="1"/><rect x="5" y="5.6" width="3.2" height="6.4" rx="1"/><rect x="10" y="3" width="3.2" height="9" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.3 4.2a10.4 10.4 0 0 1 14.4 0"/><path d="M4 7.2a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10.2" r="1" fill="currentColor" stroke="none"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2.3" fill="currentColor"/><path d="M25 4.4v4.2c.9-.3 1.5-1.1 1.5-2.1S25.900 4.700 25 4.400Z" fill="currentColor" opacity=".5"/></svg></div></div>
+<style>
+  .sea { position: absolute; top: 0; left: 0; }
+  .form { position: absolute; left: 24px; right: 24px; top: 348px; display: flex; flex-direction: column; gap: 12px; }
+  h1 { font-size: 34px; line-height: 41px; letter-spacing: 0.2px; font-weight: 700; }
+  .lead { margin: 4px 0 14px; }
+  .forgot { text-align: right; color: var(--navy); font-size: 15px; line-height: 20px; font-weight: 500; margin: 0 2px 4px; }
+  .new { position: absolute; bottom: 46px; left: 0; right: 0; text-align: center; font-size: 15px; color: var(--soft); }
+  .new b { color: var(--navy); font-weight: 600; }
+</style>
+<svg class="sea" width="402" height="330" viewBox="0 0 402 330">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17456b"/><stop offset=".55" stop-color="#4c86a8"/><stop offset="1" stop-color="#f7c9a4"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe3c4" stop-opacity=".42"/><stop offset="1" stop-color="#ffe3c4" stop-opacity="0"/></linearGradient>
+    <clipPath id="cut"><path d="M0 0h402v292c-70 26-128 26-201 6S66 276 0 300Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#cut)">
+    <rect width="402" height="330" fill="url(#sky)"/>
+    <circle cx="283" cy="176" r="31" fill="#ffe3c4"/>
+    <path d="M0 214c42-26 76-34 118-20s60 6 98-8 78-8 112 6 50 10 74 2v136H0Z" fill="#2d6a8e" opacity=".55"/>
+    <path d="M0 238h402v92H0Z" fill="#1d567f"/>
+    <path d="M250 238h66l-10 8h-46Z" fill="#ffe3c4" opacity=".5"/><path d="M262 252h42l-7 5h-28Z" fill="#ffe3c4" opacity=".38"/><path d="M270 264h26l-5 4h-16Z" fill="#ffe3c4" opacity=".28"/>
+    <path d="M58 238 66 132h22l8 106Z" fill="#f8fafb"/><path d="M61.500 194h32l1.700 22H59.800ZM64.900 152h24.600l1.600 20H63.300Z" fill="#f0643c"/>
+    <rect x="62" y="122" width="30" height="10" rx="2" fill="#12212e"/><rect x="67" y="106" width="20" height="16" rx="2" fill="#ffe3c4"/><path d="M64 106 77 94l13 12Z" fill="#12212e"/>
+    <path d="M87 110 262 66v62L87 118Z" fill="url(#beam)"/>
+    <path d="M18 238c18-14 38-16 60-16s46 4 62 16Z" fill="#12344f"/>
+    <path d="M178 240h64l-10 16h-44Z" fill="#12212e"/><path d="M207 182v54h-24Z" fill="#fff"/><path d="M212 190v46h22Z" fill="#f0643c"/>
+    <path d="M0 270c34-9 67-9 100 0s67 9 101 0 67-9 101 0 67 9 100 0v60H0Z" fill="#17456b" opacity=".75"/>
+  </g>
+</svg>
+<div class="form">
+  <div><h1>Harbor</h1><p class="sub lead">Trips together, settled to the cent.</p></div>
+  <div class="field"><svg class="stroke" width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.500 8 6 8-6"/></svg>anya@harbor.example</div>
+  <div class="field"><svg class="stroke" width="22" height="22" viewBox="0 0 24 24"><rect x="4.500" y="10.500" width="15" height="10" rx="3"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg><span class="dots">●●●●●●●●●●</span><svg class="stroke end" width="22" height="22" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/></svg></div>
+  <p class="forgot">Forgot password?</p>
+  <div class="button primary">Sign in</div>
+  <div class="button quiet"><svg class="stroke" width="24" height="24" viewBox="0 0 24 24"><path d="M8 3.500H6.500a3 3 0 0 0-3 3V8M16 3.500h1.500a3 3 0 0 1 3 3V8M8 20.500H6.500a3 3 0 0 1-3-3V16M16 20.500h1.500a3 3 0 0 0 3-3V16M8.500 9v1.500M15.500 9v1.500M12.300 9v3.600h-1M9 15.400a4.400 4.400 0 0 0 6 0"/></svg>Use Face ID</div>
+</div>
+<p class="new">New here? <b>Create an account</b></p>
+<style>
+  .home { background: var(--ink); }
+  .ask { height: 372px; padding: 40px 24px 0; text-align: center; background: var(--card); }
+  .scan { position: relative; width: 104px; height: 104px; margin: 0 auto 20px; border-radius: 30px; background: var(--navy-soft); color: var(--navy); display: flex; align-items: center; justify-content: center; }
+  .scan::after { content: ""; position: absolute; left: 18px; right: 18px; top: 58px; height: 2.500px; border-radius: 2px; background: var(--buoy); box-shadow: 0 0 14px 3px rgba(240, 100, 60, .35); }
+  h2 { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.26px; }
+  .ask .sub { margin: 6px 0 24px; }
+</style>
+<div class="dim"></div>
+<div class="sheet ask"><div class="grab"></div>
+  <div class="scan"><svg class="stroke" style="stroke-width:1.500" width="66" height="66" viewBox="0 0 24 24"><path d="M8 3.500H6.500a3 3 0 0 0-3 3V8M16 3.500h1.500a3 3 0 0 1 3 3V8M8 20.500H6.500a3 3 0 0 1-3-3V16M16 20.500h1.500a3 3 0 0 0 3-3V16M8.500 9v1.500M15.500 9v1.500M12.300 9v3.600h-1M9 15.400a4.400 4.400 0 0 0 6 0"/></svg></div>
+  <h2>Unlock Harbor</h2>
+  <p class="sub">Look at your phone to sign in<br>as anya@harbor.example</p>
+  <div class="button quiet">Use password instead</div>
+</div>
+<div class="home"></div>
+</body>
+</html>
