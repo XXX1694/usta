@@ -102,6 +102,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         tab_bar_segmented: "#2a2a30",
         switch: "#73737e",
         progress_bar: "#2fd3c1",
+        scrollbar: "#00000000",
         scrollbar_thumb: "#3e3e46",
         scrollbar_thumb_hover: "#5a5a64",
         skeleton: "#1c1c20",
@@ -146,15 +147,16 @@ pub mod layout {
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
-    pub const TERMINAL_PADDING: Pixels = px(8.);
+    pub const TERMINAL_PADDING: Pixels = px(12.);
     pub const TERMINAL_LINE_HEIGHT: f32 = 1.4;
     pub const TERMINAL_CELL_ASPECT: f32 = 0.6;
     pub const WHEEL_BURST: u32 = 12;
     pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
     pub const HAIRLINE: Pixels = px(1.);
     pub const DIALOG_WIDTH: Pixels = px(520.);
+    pub const ALERT_WIDTH: Pixels = px(420.);
     pub const PALETTE_WIDTH: Pixels = px(640.);
-    pub const PALETTE_HEIGHT: Pixels = px(360.);
+    pub const PALETTE_HEIGHT: Pixels = px(420.);
 }
 
 pub mod ansi {

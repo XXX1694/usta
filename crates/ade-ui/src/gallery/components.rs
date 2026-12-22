@@ -14,8 +14,8 @@ use crate::surface::{Card as _, row_frame};
 use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{
-    Idle as _, agent_mark, diff_stat, gate_chip, lit_primary, mono, row_icon, section_label,
-    status_chip,
+    Idle as _, agent_mark, diff_stat, empty_state, gate_chip, lit_primary, mono, row_icon,
+    section_label, status_chip,
 };
 
 const STACKS: [&str; 30] = [
@@ -339,21 +339,22 @@ pub fn rows(cx: &App) -> AnyElement {
                 )),
         )
         .child(
-            v_flex()
-                .w(width::NOTE)
-                .items_center()
-                .gap(space::S3)
-                .py(space::S6)
+            div()
+                .w(width::LANE)
                 .rounded(radius::LG)
                 .border_1()
                 .border_color(theme.border)
-                .text_color(theme.muted_foreground)
-                .child(div().type_body().child("No sessions yet."))
-                .child(
-                    Button::new(gallery_id("empty", "start"))
-                        .outline()
-                        .label("New session"),
-                ),
+                .child(empty_state(
+                    "No terminal is open",
+                    Some("A shell opens in the folder of this session.".into()),
+                    Some(
+                        Button::new(gallery_id("empty", "start"))
+                            .outline()
+                            .label("Open a shell")
+                            .into_any_element(),
+                    ),
+                    cx,
+                )),
         )
         .into_any_element()
 }

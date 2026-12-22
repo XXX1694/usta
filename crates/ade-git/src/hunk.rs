@@ -5,6 +5,7 @@ use similar::{Algorithm, DiffOp};
 
 const CONTEXT: usize = 3;
 const TIME_LIMIT: Duration = Duration::from_millis(1500);
+const SECTION_CHARS: usize = 160;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LineKind {
@@ -28,6 +29,7 @@ pub struct Hunk {
     pub old_len: u32,
     pub new_start: u32,
     pub new_len: u32,
+    pub section: Option<String>,
     pub lines: Vec<DiffLine>,
 }
 
@@ -91,8 +93,23 @@ fn hunk(group: &[DiffOp], old: &[&str], new: &[&str]) -> Option<Hunk> {
         old_len: number(old_range.len()),
         new_start: start(&new_range),
         new_len: number(new_range.len()),
+        section: section(&old[..old_range.start]),
         lines,
     })
+}
+
+fn section(before: &[&str]) -> Option<String> {
+    before
+        .iter()
+        .rev()
+        .map(|line| line.trim_end())
+        .find(|line| opens_a_section(line))
+        .map(|line| line.chars().take(SECTION_CHARS).collect())
+}
+
+fn opens_a_section(line: &str) -> bool {
+    line.starts_with(|first: char| first.is_alphabetic() || first == '_' || first == '$')
+        && !line.ends_with([';', ','])
 }
 
 fn line(kind: LineKind, old: Option<usize>, new: Option<usize>, raw: &str) -> DiffLine {

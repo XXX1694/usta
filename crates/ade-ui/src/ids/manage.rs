@@ -28,3 +28,7 @@ pub fn earlier_more(project: ProjectId, archived: bool) -> ElementId {
 fn shelf(archived: bool) -> &'static str {
     if archived { "archived" } else { "ended" }
 }
+
+pub fn palette_earlier(id: SessionId) -> ElementId {
+    scoped("palette-earlier", id.to_string())
+}

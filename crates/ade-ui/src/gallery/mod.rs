@@ -22,7 +22,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 27] = [
+const SECTIONS: [(&str, &str, Sample); 28] = [
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -60,7 +60,7 @@ const SECTIONS: [(&str, &str, Sample); 27] = [
     ),
     (
         "Segmented",
-        "A sunk track with a raised choice, as tall as the buttons beside it. A count sits after its label; amber counts what waits for you.",
+        "A sunk track with a raised choice, as tall as the buttons beside it. A count sits after its label; amber counts what waits for you. In a form it fills its lane, and a choice that cannot be made says why.",
         look::segments,
     ),
     (
@@ -119,8 +119,13 @@ const SECTIONS: [(&str, &str, Sample); 27] = [
         look::inbox,
     ),
     (
+        "Setting rows",
+        "Settings and the project page: 48 px rows in a section card, the name over a short hint, the control at the right edge. Every held key has a cap of its own.",
+        look::settings,
+    ),
+    (
         "Rows",
-        "Selected is stronger than hovered. A row never draws a leading bar. An empty state says one sentence and offers one action.",
+        "Selected is stronger than hovered. A row never draws a leading bar. An empty state says what is missing, one line on why, and offers one action.",
         components::rows,
     ),
     (
@@ -140,7 +145,7 @@ const SECTIONS: [(&str, &str, Sample); 27] = [
     ),
     (
         "Stacks",
-        "The logo a project shows for its stack, and its silhouette in the command palette.",
+        "The logo a project shows for its stack, and its silhouette for places with one colour.",
         components::stacks,
     ),
     (
@@ -150,7 +155,7 @@ const SECTIONS: [(&str, &str, Sample); 27] = [
     ),
     (
         "Diffs",
-        "One look in the feed and in Changes: the old and the new line number, a 2 px stripe, a 10 % tint, and long lines wrap.",
+        "One look in the feed, in requests and in Changes: one line number, the sign in a lane of its own, a 2 px stripe and a 10 % tint. A hunk is one quiet line. Long lines wrap between words and hang by two columns.",
         components::diffs,
     ),
     (

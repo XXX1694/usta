@@ -3,59 +3,22 @@ use ade_git::{DiffLine, FileDiff, Hunk, LineKind};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, Hsla, SharedString, Stateful, StyledText, TestSupportExt, div,
-    transparent_black,
+    AnyElement, Context, Div, Pixels, Stateful, TestSupportExt, div, transparent_black,
 };
 
 use super::comment::{comment_box, targeted};
-use crate::code::{DIFF_TINT, Gutter, line_number, line_spans, painted, shifted, text_color};
+use crate::code::{Side, diff_cell, source_text};
+use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
-use crate::syntax::{Lang, Token};
+use crate::syntax::Lang;
 use crate::tokens::size;
 
-const TAB: &str = "    ";
-const SIGN_WIDTH: usize = 2;
-
-fn sides(kind: LineKind, cx: &Context<Panel>) -> (Hsla, Option<Hsla>) {
-    let theme = cx.theme();
+fn side_of(kind: LineKind) -> Side {
     match kind {
-        LineKind::Added => (theme.success, Some(theme.success.opacity(DIFF_TINT))),
-        LineKind::Removed => (theme.danger, Some(theme.danger.opacity(DIFF_TINT))),
-        LineKind::Context => (transparent_black(), None),
-    }
-}
-
-fn number(line: Option<u32>, gutter: Gutter, cx: &Context<Panel>) -> Div {
-    line_number(line, gutter.width, cx)
-}
-
-fn text_of(line: &DiffLine, lang: Option<Lang>) -> StyledText {
-    let (sign, mark) = match line.kind {
-        LineKind::Added => ('+', Some(Token::Added)),
-        LineKind::Removed => ('-', Some(Token::Removed)),
-        LineKind::Context => (' ', None),
-    };
-    painted((lang, sign), &line.text, || {
-        let body = line.text.replace('\t', TAB);
-        let mut spans = shifted(line_spans(lang, &body), SIGN_WIDTH);
-        spans.extend(mark.map(|mark| (0..1, mark)));
-        spans.sort_by_key(|(range, _)| range.start);
-        (SharedString::from(format!("{sign} {body}")), spans)
-    })
-}
-
-fn code(line: Option<&DiffLine>, lang: Option<Lang>, cx: &Context<Panel>) -> Div {
-    let cell = div().flex_1().min_w_0().border_l(size::STRIPE);
-    match line {
-        Some(line) => {
-            let (stripe, tint) = sides(line.kind, cx);
-            cell.border_color(stripe)
-                .when_some(tint, |cell, tint| cell.bg(tint))
-                .text_color(text_color())
-                .child(text_of(line, lang))
-        }
-        None => cell.border_color(transparent_black()).bg(cx.theme().muted),
+        LineKind::Context => Side::Same,
+        LineKind::Added => Side::Added,
+        LineKind::Removed => Side::Removed,
     }
 }
 
@@ -80,7 +43,7 @@ fn commented(
         .any(|line| targeted(panel, session, path, line));
     let picked = lines.iter().rev().flatten().find_map(|line| place_of(line));
     let path = path.to_owned();
-    let hover = crate::fill::hover(cx);
+    let hover = fill::hover(cx);
     let row = row
         .w_full()
         .cursor_pointer()
@@ -107,26 +70,41 @@ pub(super) struct Shown<'a> {
     pub(super) session: SessionId,
     pub(super) file: &'a FileDiff,
     pub(super) hunk: &'a Hunk,
-    pub(super) gutter: Gutter,
+    pub(super) lang: Option<Lang>,
+    pub(super) gutter: Pixels,
 }
 
 impl Shown<'_> {
-    fn lang(&self) -> Option<Lang> {
-        Lang::of_path(&self.file.path)
+    fn cell(&self, line: &DiffLine, number: Option<u32>, cx: &Context<Panel>) -> Div {
+        let text = source_text(&line.text, self.lang);
+        diff_cell(side_of(line.kind), number, Some(self.gutter), text, cx)
     }
 
-    fn row(&self, at: usize) -> Stateful<Div> {
-        h_flex()
-            .id(ids::diff_line(&self.file.path, self.hunk.old_start, at))
-            .items_start()
+    fn half(
+        &self,
+        line: Option<&DiffLine>,
+        number: fn(&DiffLine) -> Option<u32>,
+        cx: &Context<Panel>,
+    ) -> Div {
+        match line {
+            Some(line) => self.cell(line, number(line), cx),
+            None => div()
+                .border_l(size::STRIPE)
+                .border_color(transparent_black())
+                .bg(fill::card(cx)),
+        }
+        .flex_1()
+        .min_w_0()
     }
 
     fn commented(
         &self,
-        row: Stateful<Div>,
+        at: usize,
+        row: Div,
         lines: &[Option<&DiffLine>],
         cx: &Context<Panel>,
     ) -> AnyElement {
+        let row = row.id(ids::diff_line(&self.file.path, self.hunk.old_start, at));
         commented(row, self.panel, self.session, &self.file.path, lines, cx)
     }
 
@@ -136,16 +114,8 @@ impl Shown<'_> {
         line: &DiffLine,
         cx: &Context<Panel>,
     ) -> AnyElement {
-        let row = self
-            .row(at)
-            .when(self.gutter.old, |row| {
-                row.child(number(line.old_line, self.gutter, cx))
-            })
-            .when(self.gutter.new, |row| {
-                row.child(number(line.new_line, self.gutter, cx))
-            })
-            .child(code(Some(line), self.lang(), cx));
-        self.commented(row, &[Some(line)], cx)
+        let row = self.cell(line, line.new_line.or(line.old_line), cx);
+        self.commented(at, row, &[Some(line)], cx)
     }
 
     pub(super) fn split_row(
@@ -155,13 +125,16 @@ impl Shown<'_> {
         new: Option<&DiffLine>,
         cx: &Context<Panel>,
     ) -> AnyElement {
-        let row = self
-            .row(at)
-            .child(number(old.and_then(|line| line.old_line), self.gutter, cx))
-            .child(code(old, self.lang(), cx))
-            .child(number(new.and_then(|line| line.new_line), self.gutter, cx))
-            .child(code(new, self.lang(), cx));
-        self.commented(row, &[old, new], cx)
+        let line = cx.theme().border;
+        let changed = new.is_some_and(|line| line.kind == LineKind::Added);
+        let row = h_flex()
+            .items_stretch()
+            .child(self.half(old, |line| line.old_line, cx))
+            .child(
+                self.half(new, |line| line.new_line, cx)
+                    .when(!changed, |half| half.border_color(line)),
+            );
+        self.commented(at, row, &[old, new], cx)
     }
 }
 

@@ -4,18 +4,21 @@ use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, div};
 
 use super::Panel;
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
-use crate::terminals::{Preset, TerminalTab, Terminals};
-use crate::tokens::{Type, radius, size, space, width};
+use crate::terminals::{Preset, TabId, TerminalTab, Terminals};
+use crate::theme::layout;
+use crate::tokens::{Type, size, space, width};
+use crate::widgets::empty_state;
 
-const NO_TERMINAL: &str = "No terminal is open for this session.";
+const NO_TERMINAL: &str = "No terminal is open";
+const NO_TERMINAL_NOTE: &str = "A shell opens in the folder of this session.";
 
 pub(super) fn terminal(
     panel: &Panel,
@@ -27,9 +30,12 @@ pub(super) fn terminal(
     let dock = terminals.read(cx);
     let tabs = dock.tabs(session.id);
     let active = dock.active(session.id);
+    let stripped = !tabs.is_empty() || cockpit.read(cx).terminal_maximized();
     v_flex()
         .size_full()
-        .child(strip(&cockpit, &terminals, session, tabs, active, cx))
+        .when(stripped, |panel| {
+            panel.child(strip(&cockpit, &terminals, session, tabs, active, cx))
+        })
         .child(match active {
             Some(tab) => div()
                 .flex_1()
@@ -53,48 +59,53 @@ fn strip(
     let theme = cx.theme();
     let maximized = cockpit.read(cx).terminal_maximized();
     let toggle = cockpit.clone();
+    let line = theme.border;
     h_flex()
         .id(ids::TERMINAL_TABS)
         .flex_none()
+        .w_full()
         .min_w_0()
-        .h(size::ROW_XL)
-        .px(space::S2)
-        .gap(space::S0_5)
-        .border_b_1()
-        .border_color(theme.border)
+        .h(size::ROW_LG)
         .children(tabs.iter().map(|tab| {
-            chip(
-                terminals,
-                session.id,
-                tab,
-                active.is_some_and(|active| active.id == tab.id),
-                cx,
-            )
+            let shown = active.is_some_and(|active| active.id == tab.id);
+            terminal_tab(terminals, session.id, tab, shown, cx)
         }))
-        .child(new_tab(terminals, session))
-        .child(div().flex_1())
         .child(
-            Button::new(ids::TERMINAL_MAXIMIZE)
-                .ghost()
-                .icon(if maximized {
-                    IconName::Minimize2
-                } else {
-                    IconName::Maximize2
-                })
-                .tooltip(if maximized {
-                    "Restore the chat"
-                } else {
-                    "Maximize the terminal"
-                })
-                .on_click(move |_, _, cx| {
-                    toggle.update(cx, |cockpit, cx| cockpit.toggle_terminal_maximized(cx));
-                }),
+            h_flex()
+                .flex_1()
+                .h_full()
+                .pl(space::S1)
+                .pr(space::ICON_EDGE)
+                .justify_between()
+                .border_b_1()
+                .border_color(line)
+                .child(new_tab(terminals, session, cx))
+                .child(
+                    Button::new(ids::TERMINAL_MAXIMIZE)
+                        .ghost()
+                        .text_color(theme.muted_foreground)
+                        .icon(if maximized {
+                            IconName::Minimize2
+                        } else {
+                            IconName::Maximize2
+                        })
+                        .tooltip(if maximized {
+                            "Restore the chat"
+                        } else {
+                            "Maximize the terminal"
+                        })
+                        .on_click(move |_, _, cx| {
+                            toggle.update(cx, |cockpit, cx| {
+                                cockpit.toggle_terminal_maximized(cx);
+                            });
+                        }),
+                ),
         )
         .test_support()
         .into_any_element()
 }
 
-fn chip(
+fn terminal_tab(
     terminals: &Entity<Terminals>,
     session: SessionId,
     tab: &TerminalTab,
@@ -104,26 +115,28 @@ fn chip(
     let theme = cx.theme();
     let id = tab.id;
     let ended = tab.view.read(cx).has_ended();
+    let closes = !tab.agent || ended;
     let select = terminals.clone();
-    let close = terminals.clone();
-    let (hover, chosen) = (fill::hover(cx), fill::selected(cx));
+    let bright = theme.foreground;
+    let sunk = fill::inset(cx);
     h_flex()
         .id(ids::terminal_tab(id.value()))
         .min_w_0()
-        .h(size::ROW_SM)
-        .pl(space::S2)
-        .pr(space::S1)
+        .h_full()
+        .pl(space::S3)
+        .pr(if closes { space::S1 } else { space::S3 })
         .gap(space::S1)
-        .rounded(radius::MD)
+        .when(!active, |tab| tab.border_b_1())
+        .border_r_1()
+        .border_color(theme.border)
         .type_meta()
+        .font_medium()
         .cursor_pointer()
-        .text_color(if active {
-            theme.foreground
-        } else {
-            theme.muted_foreground
+        .text_color(theme.muted_foreground)
+        .hover(move |tab| tab.text_color(bright))
+        .when(active, |tab| {
+            tab.pb(layout::HAIRLINE).bg(sunk).text_color(bright)
         })
-        .when(active, |chip| chip.bg(chosen))
-        .hover(move |style| style.bg(hover))
         .on_click(move |_, window, cx| {
             select.update(cx, |terminals, cx| {
                 terminals.select(session, id, cx);
@@ -137,38 +150,51 @@ fn chip(
                 .truncate()
                 .child(SharedString::from(tab.name.clone())),
         )
-        .when(ended, |chip| {
-            chip.child(div().text_color(theme.muted_foreground).child(
-                if tab.view.read(cx).failure().is_some() {
-                    "failed"
-                } else {
-                    "ended"
-                },
-            ))
-        })
-        .when(!tab.agent || ended, |chip| {
-            chip.child(
-                Button::new(ids::terminal_close(id.value()))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::X)
-                    .tooltip("Close the tab")
-                    .on_click(move |_, _, cx| {
-                        close.update(cx, |terminals, cx| terminals.close(session, id, cx));
-                    }),
-            )
-        })
-        .when(tab.agent && !ended, |chip| chip.pr(space::S2))
+        .children(ended.then(|| ending(tab, cx)))
+        .children(closes.then(|| close_button(terminals, session, id, cx)))
         .test_support()
         .into_any_element()
 }
 
-fn new_tab(terminals: &Entity<Terminals>, session: &Arc<TaskSession>) -> impl IntoElement {
+fn ending(tab: &TerminalTab, cx: &App) -> Div {
+    let theme = cx.theme();
+    let (word, tone) = match tab.view.read(cx).failure() {
+        Some(_) => ("failed", theme.danger),
+        None => ("ended", theme.muted_foreground),
+    };
+    div()
+        .flex_none()
+        .type_caption()
+        .font_normal()
+        .text_color(tone)
+        .child(word)
+}
+
+fn close_button(terminals: &Entity<Terminals>, session: SessionId, tab: TabId, cx: &App) -> Button {
+    let close = terminals.clone();
+    Button::new(ids::terminal_close(tab.value()))
+        .ghost()
+        .xsmall()
+        .flex_none()
+        .icon(IconName::X)
+        .text_color(cx.theme().muted_foreground)
+        .tooltip("Close the tab")
+        .on_click(move |_, _, cx| {
+            close.update(cx, |terminals, cx| terminals.close(session, tab, cx));
+        })
+}
+
+fn new_tab(
+    terminals: &Entity<Terminals>,
+    session: &Arc<TaskSession>,
+    cx: &App,
+) -> impl IntoElement {
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     Button::new(ids::TERMINAL_NEW)
         .ghost()
         .icon(IconName::Plus)
+        .text_color(cx.theme().muted_foreground)
         .tooltip("New terminal tab")
         .dropdown_menu(move |menu, _, _| {
             Preset::ALL.into_iter().fold(menu, |menu, preset| {
@@ -188,24 +214,23 @@ fn new_tab(terminals: &Entity<Terminals>, session: &Arc<TaskSession>) -> impl In
 fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) -> AnyElement {
     let terminals = terminals.clone();
     let session = Arc::clone(session);
-    v_flex()
+    let open = Button::new(ids::TERMINAL_OPEN_SHELL)
+        .outline()
+        .label("Open a shell")
+        .on_click(move |_, window, cx| {
+            terminals.update(cx, |terminals, cx| {
+                terminals.open_preset(&session, Preset::Shell, window, cx);
+            });
+        });
+    div()
         .flex_1()
         .min_h_0()
-        .items_center()
-        .justify_center()
-        .gap(space::S3)
-        .text_color(cx.theme().muted_foreground)
-        .child(NO_TERMINAL)
-        .child(
-            Button::new(ids::TERMINAL_OPEN_SHELL)
-                .outline()
-                .label("Open a shell")
-                .on_click(move |_, window, cx| {
-                    terminals.update(cx, |terminals, cx| {
-                        terminals.open_preset(&session, Preset::Shell, window, cx);
-                    });
-                }),
-        )
+        .child(empty_state(
+            NO_TERMINAL,
+            Some(NO_TERMINAL_NOTE.into()),
+            Some(open.into_any_element()),
+            cx,
+        ))
         .into_any_element()
 }
 
@@ -233,7 +258,8 @@ fn ended(
             .id(ids::TERMINAL_ENDED)
             .flex_none()
             .h(size::ROW_XL)
-            .px(space::S3)
+            .pl(space::S3)
+            .pr(space::ICON_EDGE)
             .gap(space::S3)
             .border_t_1()
             .border_color(theme.border)

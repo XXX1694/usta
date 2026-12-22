@@ -1,9 +1,11 @@
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, SharedString, div};
+use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, Stateful, div};
 
+use crate::ids;
+use crate::surface::grouped;
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, size, space};
 
 pub fn column() -> Div {
     v_flex()
@@ -35,6 +37,88 @@ pub fn section(title: impl Into<SharedString>, count: Option<usize>, cx: &App) -
                 .text_color(cx.theme().muted_foreground)
                 .child(SharedString::from(count.to_string()))
         }))
+}
+
+pub fn block(
+    title: impl Into<SharedString>,
+    rows: impl IntoIterator<Item = Stateful<Div>>,
+    cx: &App,
+) -> Div {
+    noted_block(title, None, None, rows, cx)
+}
+
+pub fn noted_block(
+    title: impl Into<SharedString>,
+    note: Option<SharedString>,
+    actions: Option<AnyElement>,
+    rows: impl IntoIterator<Item = Stateful<Div>>,
+    cx: &App,
+) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    v_flex()
+        .w_full()
+        .gap(space::S2)
+        .child(
+            h_flex()
+                .w_full()
+                .gap(space::S6)
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(section(title, None, cx))
+                        .children(note.map(|note| div().type_meta().text_color(quiet).child(note))),
+                )
+                .children(actions.map(|actions| div().flex_none().child(actions))),
+        )
+        .child(grouped(rows, false, cx))
+}
+
+pub fn quiet_row(
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    cx: &App,
+) -> Stateful<Div> {
+    h_flex()
+        .id(id)
+        .w_full()
+        .min_h(size::ROW_TWO)
+        .px(space::CARD)
+        .py(space::S2)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(div().min_w_0().child(text.into()))
+}
+
+pub fn setting(
+    title: &'static str,
+    hint: impl Into<SharedString>,
+    control: impl IntoElement,
+    cx: &App,
+) -> Stateful<Div> {
+    let hint = hint.into();
+    h_flex()
+        .id(ids::setting(title))
+        .w_full()
+        .min_h(size::ROW_TWO)
+        .px(space::CARD)
+        .py(space::S1)
+        .gap(space::S6)
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().type_body().child(title))
+                .when(!hint.is_empty(), |text| {
+                    text.child(
+                        div()
+                            .type_caption()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(hint),
+                    )
+                }),
+        )
+        .child(div().flex_none().child(control))
 }
 
 pub fn subtitle(text: impl Into<SharedString>, cx: &App) -> AnyElement {

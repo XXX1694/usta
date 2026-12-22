@@ -139,6 +139,37 @@ pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         )
 }
 
+pub fn empty_state(
+    title: impl Into<SharedString>,
+    note: Option<SharedString>,
+    action: Option<AnyElement>,
+    cx: &App,
+) -> Div {
+    v_flex()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .p(space::S6)
+        .gap(space::S1)
+        .text_center()
+        .child(
+            div()
+                .w_full()
+                .max_w(width::NOTE)
+                .font_medium()
+                .child(title.into()),
+        )
+        .children(note.map(|note| {
+            div()
+                .w_full()
+                .max_w(width::NOTE)
+                .type_meta()
+                .text_color(cx.theme().muted_foreground)
+                .child(note)
+        }))
+        .children(action.map(|action| div().pt(space::S3).child(action)))
+}
+
 pub fn section_label(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .type_caption()

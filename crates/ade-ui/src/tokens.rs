@@ -36,6 +36,7 @@ pub mod size {
     pub const KEY: Pixels = px(20.);
     pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
+    pub const SIGN: Pixels = px(16.);
     pub const CODE_LINE: Pixels = px(20.);
     pub const TITLE_LINE: Pixels = px(22.);
     pub const ASKED: Pixels = px(320.);
@@ -53,6 +54,7 @@ pub mod size {
 pub mod radius {
     use gpui_kit::{Pixels, px};
 
+    pub const SM: Pixels = px(4.);
     pub const MD: Pixels = px(6.);
     pub const LG: Pixels = px(8.);
     pub const XL: Pixels = px(12.);
@@ -165,7 +167,6 @@ pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
 pub mod width {
     use gpui_kit::{Pixels, px};
 
-    pub const INDEX: Pixels = px(24.);
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
     pub const LABEL: Pixels = px(96.);
@@ -177,8 +178,10 @@ pub mod width {
     pub const LANE_COUNT: Pixels = px(64.);
     pub const LANE_DIFF: Pixels = px(96.);
     pub const LANE_ACTION: Pixels = px(72.);
-    pub const BRANCH: Pixels = px(208.);
+    pub const LANE_STATE: Pixels = px(116.);
+    pub const CHOICE: Pixels = px(128.);
     pub const NOTE: Pixels = px(312.);
+    pub const LANE: Pixels = px(370.);
     pub const SAMPLE: Pixels = px(480.);
     pub const CARD_SAMPLE: Pixels = px(760.);
     pub const POPOVER: Pixels = px(288.);

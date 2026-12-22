@@ -121,6 +121,10 @@ impl Cockpit {
             .and_then(|tracked| tracked.view.as_ref())
     }
 
+    pub fn has_no_repository(&self, session: &TaskSession) -> bool {
+        self.is_missing(&session.project_root)
+    }
+
     pub fn left_its_worktree(&self, session: &TaskSession) -> bool {
         match self.slot_standing(session) {
             Some(Standing::Own | Standing::Free) => false,
@@ -220,9 +224,10 @@ impl Cockpit {
         let watched = root.clone();
         let listener = cx.spawn(async move |this, cx| {
             let Some(watch) = opened.await else {
-                this.update(cx, |this, _| {
+                this.update(cx, |this, cx| {
                     if let Some(tracked) = this.gits.roots.get_mut(&watched) {
                         tracked.missing = true;
+                        cx.notify();
                     }
                 })
                 .ok();

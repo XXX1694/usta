@@ -16,7 +16,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use support::repo::Repo;
 use support::scripted::{AGENT_SESSION, ScriptedAgent, Task, scripted_agent};
-use support::settings::{click, typed};
+use support::settings::{choose, click, typed};
 use support::{cockpit, frame, later, open_on, open_session, use_plain_shell, wait_until};
 
 const FILE: &str = "src/notes.txt";
@@ -288,7 +288,7 @@ fn a_task_goes_from_a_prompt_to_a_commit_and_is_there_after_a_restart(
         changed(&cockpit, session, cx) == [(FILE.to_owned(), false)]
     });
     frame(cx);
-    click(ids::staged(FILE), cx);
+    choose(ids::changed_file_menu(FILE), 1, cx);
     wait_until(cx, "the file to be staged", |cx| {
         changed(&cockpit, session, cx) == [(FILE.to_owned(), true)]
     });

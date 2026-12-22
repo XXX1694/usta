@@ -10,15 +10,18 @@ use gpui_kit::{
 };
 
 use super::Panel;
+use super::preview::Stage;
+use super::run_control::RunControl;
 use super::touch::{self, Gesture};
 use crate::cockpit::{PanelTab, surface_of};
 use crate::ids;
 use crate::tokens::{Type, space, width};
+use crate::widgets::empty_state;
 
-const WAITING_IOS: &str = "The simulator's screen appears here when the agent starts it with \
-                           Usta's device tools.";
-const WAITING_ANDROID: &str = "The emulator's screen appears here when the agent starts it \
-                               with Usta's device tools.";
+const NO_SIMULATOR: &str = "No simulator is running";
+const NO_EMULATOR: &str = "No emulator is running";
+const WAITING: &str =
+    "Its screen shows here, live, when the agent starts it with Usta's device tools.";
 
 pub(super) struct Live {
     session: SessionId,
@@ -339,33 +342,38 @@ pub(super) fn screen(
     )
 }
 
-pub(super) fn waiting(surface: Surface, cx: &Context<Panel>, panel: &Panel) -> AnyElement {
-    let theme = cx.theme();
-    let sentence = match surface {
-        Surface::IosSim => WAITING_IOS,
-        _ => WAITING_ANDROID,
+pub(super) fn waiting(
+    surface: Surface,
+    run: &RunControl,
+    cx: &Context<Panel>,
+    panel: &Panel,
+) -> Stage {
+    let title = match surface {
+        Surface::IosSim => NO_SIMULATOR,
+        _ => NO_EMULATOR,
     };
     let missing = panel
         .cockpit
         .read(cx)
         .missing_device(surface)
         .map(str::to_owned);
-    v_flex()
-        .size_full()
-        .items_center()
-        .justify_center()
-        .gap(space::S2)
-        .p(space::S6)
-        .text_center()
-        .text_color(theme.muted_foreground)
-        .child(div().child(sentence))
-        .children(missing.map(|missing| {
+    let runs_here = !run.is_running() && missing.is_none();
+    let note = missing.is_none().then(|| WAITING.into());
+    let help = match missing {
+        Some(missing) => Some(
             div()
                 .id(ids::PREVIEW_MISSING)
                 .max_w(width::NOTE)
                 .type_meta()
+                .text_color(cx.theme().muted_foreground)
                 .child(missing)
                 .test_support()
-        }))
-        .into_any_element()
+                .into_any_element(),
+        ),
+        None => runs_here.then(|| run.button()),
+    };
+    Stage {
+        body: empty_state(title, note, help, cx).into_any_element(),
+        runs_here,
+    }
 }

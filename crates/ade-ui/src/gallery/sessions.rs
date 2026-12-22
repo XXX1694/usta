@@ -1,3 +1,4 @@
+use ade_core::{AgentKind, AgentStatus};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable as _, v_flex};
@@ -5,10 +6,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, div};
 
 use super::components::gallery_id;
+use crate::fill;
 use crate::surface::row_frame;
 use crate::tokens::{Type, radius, size, space, width};
-use crate::widgets::inline_icon;
-use crate::{embers, fill};
+use crate::widgets::{agent_mark, inline_icon};
 
 fn quiet_line(label: &'static str, chevron: IconName, count: &'static str, cx: &App) -> Div {
     row_frame()
@@ -28,7 +29,13 @@ fn past_row(title: &'static str, trailing: AnyElement, cx: &App) -> Div {
     row_frame()
         .w(width::NAME)
         .text_color(cx.theme().muted_foreground)
-        .child(embers::resting_icon().with_size(size::ICON))
+        .child(agent_mark(
+            AgentKind::Claude,
+            AgentStatus::Done,
+            false,
+            gallery_id("past-mark", title),
+            cx,
+        ))
         .child(div().flex_1().min_w_0().truncate().type_body().child(title))
         .child(trailing)
 }

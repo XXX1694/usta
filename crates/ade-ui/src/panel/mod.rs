@@ -2,9 +2,11 @@ mod changes;
 mod live;
 mod outputs;
 mod preview;
+mod run_control;
 mod runtime;
 mod terminal;
 mod touch;
+mod verification;
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};

@@ -4,13 +4,14 @@ use std::sync::Arc;
 use ade_core::SessionId;
 use ade_git::FileDiff;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, ListAlignment, ListState, div};
+use gpui_kit::{AnyElement, Context, ListAlignment, ListOffset, ListState, div, px};
 
 use super::Target;
 use crate::cockpit::GitView;
 use crate::panel::outputs::FileView;
 use crate::panel::{Panel, content_mark};
 use crate::theme::layout;
+use crate::tokens::size;
 
 #[derive(Clone)]
 pub(in crate::panel) enum Shown {
@@ -60,6 +61,10 @@ pub(super) struct Drawn {
 }
 
 impl Drawn {
+    pub(super) fn is_first(&self) -> bool {
+        self.at == 0
+    }
+
     pub(super) fn file(&self) -> Option<FileDiff> {
         self.view.files.get(self.at).cloned()
     }
@@ -96,6 +101,17 @@ impl Shelf {
             self.contents.clear();
             self.shapes.clear();
             self.rows.reset(0);
+        }
+    }
+
+    pub(super) fn fold_at_the_top(&self, path: &str) {
+        let at = self.rows.logical_scroll_top().item_ix;
+        let shown = self.shown.as_ref().and_then(|(_, shown)| shown.path(at));
+        if shown == Some(path) {
+            self.rows.scroll_to(ListOffset {
+                item_ix: at,
+                offset_in_item: px(0.),
+            });
         }
     }
 
@@ -147,6 +163,53 @@ impl Panel {
         self.review.shelf.follow(session, shown, shape);
     }
 
+    pub(super) fn viewed_files(&self) -> usize {
+        let shelf = &self.review.shelf;
+        let Some((session, shown)) = &shelf.shown else {
+            return 0;
+        };
+        shelf
+            .contents
+            .iter()
+            .enumerate()
+            .filter(|(at, content)| {
+                shown
+                    .path(*at)
+                    .is_some_and(|path| self.is_viewed(*session, path, **content))
+            })
+            .count()
+    }
+
+    pub(super) fn pinned_file(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let shelf = &self.review.shelf;
+        let (session, shown) = shelf.shown.as_ref()?;
+        let top = shelf.rows.logical_scroll_top();
+        if top.offset_in_item <= layout::HAIRLINE {
+            return None;
+        }
+        let at = top.item_ix;
+        let content = *shelf.contents.get(at)?;
+        let room = shelf.rows.viewport_bounds().top() + size::ROW_XL;
+        let shift = shelf
+            .rows
+            .bounds_for_item(at + 1)
+            .map_or(px(0.), |next| (next.top() - room).min(px(0.)));
+        Some(match shown {
+            Shown::Review(view) => {
+                let drawn = Drawn {
+                    view: Arc::clone(view),
+                    at,
+                };
+                let file = view.files.get(at)?;
+                super::file::pinned(self, *session, &drawn, file, content, shift, cx)
+            }
+            Shown::Edits(files) => {
+                let file = files.get(at)?;
+                super::timeline::pinned(self, *session, at, file, content, shift, cx)
+            }
+        })
+    }
+
     pub(super) fn file_row(&mut self, at: usize, cx: &mut Context<Self>) -> AnyElement {
         let Some((session, shown)) = self.review.shelf.shown.clone() else {
             return div().into_any_element();
@@ -165,7 +228,7 @@ impl Panel {
                 None => div().into_any_element(),
             },
             (Shown::Edits(files), Some(content)) => match files.get(at) {
-                Some(file) => super::timeline::file_section(self, session, file, content, cx),
+                Some(file) => super::timeline::file_section(self, session, at, file, content, cx),
                 None => div().into_any_element(),
             },
             (_, None) => div().into_any_element(),

@@ -94,6 +94,32 @@ fn a_modified_file_has_numbered_lines_and_counts() {
 }
 
 #[test]
+fn a_hunk_knows_the_function_it_is_in() {
+    let repo = Repo::new();
+    let body = |name: &str| {
+        let steps: String = (1..=12)
+            .map(|step| format!("    {name}_step_{step}();\n"))
+            .collect();
+        format!("fn {name}() {{\n{steps}}}\n")
+    };
+    let original = format!("use std::fs;\n\n{}\n{}", body("first"), body("second"));
+    repo.write("steps.rs", &original);
+    repo.commit_all("steps");
+    let edited = support::replace_line(&original, 1, "use std::io;");
+    let edited = support::replace_line(&edited, 28, "    changed();");
+    repo.write("steps.rs", &edited);
+
+    let file = only(&repo);
+
+    let sections: Vec<_> = file
+        .hunks
+        .iter()
+        .map(|hunk| hunk.section.as_deref())
+        .collect();
+    assert_eq!(sections, [None, Some("fn second() {")]);
+}
+
+#[test]
 fn single_line_hunks_are_written_the_way_git_writes_them() {
     let repo = Repo::new();
     repo.write("one.txt", "only\n");

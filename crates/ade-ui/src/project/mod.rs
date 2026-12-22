@@ -1,5 +1,7 @@
 mod checks;
+mod checks_tab;
 mod editor;
+mod header;
 mod import;
 mod kit;
 mod limits;
@@ -11,19 +13,21 @@ use std::collections::HashMap;
 use ade_core::ProjectId;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Div, ElementId, Entity, SharedString, Subscription, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, ElementId, Entity, SharedString, Stateful, Subscription,
+    TestSupportExt, Window, div, relative,
 };
 
-use crate::brands::stack_tile;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::ids;
 use crate::page;
 use crate::segmented::{Segment, segmented};
-use crate::tokens::{Type, size, space};
-use crate::widgets::{mono, quiet};
+use crate::tokens::{Type, space};
+use crate::widgets::quiet;
+
+const CONTROL_SHARE: f32 = 0.56;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProjectTab {
@@ -182,17 +186,42 @@ fn command_input(
 }
 
 fn labeled(label: &'static str, hint: &'static str, control: impl IntoElement, cx: &App) -> Div {
-    v_flex()
+    h_flex()
         .w_full()
-        .gap(space::S1)
-        .child(div().font_medium().child(label))
-        .child(control)
+        .items_start()
+        .gap(space::S6)
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .pt(space::S0_5)
+                .child(div().type_body().child(label))
+                .child(
+                    div()
+                        .type_caption()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(hint),
+                ),
+        )
         .child(
             div()
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
-                .child(hint),
+                .w(relative(CONTROL_SHARE))
+                .flex_none()
+                .min_w_0()
+                .child(control),
         )
+}
+
+fn form_row(id: impl Into<ElementId>, row: Div) -> Stateful<Div> {
+    row.id(id).px(space::CARD).py(space::S3)
+}
+
+fn form_end(left: AnyElement, buttons: impl IntoElement) -> Div {
+    h_flex()
+        .w_full()
+        .gap(space::S4)
+        .child(div().flex_1().min_w_0().child(left))
+        .child(h_flex().flex_none().gap(space::S2).child(buttons))
 }
 
 impl Render for ProjectView {
@@ -215,27 +244,12 @@ impl Render for ProjectView {
             .unwrap_or_default();
         let body = match self.tab {
             ProjectTab::Run => run::run_tab(self, id, &setup, cx),
-            ProjectTab::Checks => checks::checks_tab(self, id, &setup, cx),
+            ProjectTab::Checks => checks_tab::checks_tab(self, id, &setup, cx),
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, cx),
             ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, cx),
         };
-        let path = mono(project.root.display().to_string(), cx)
-            .truncate()
-            .text_color(theme.muted_foreground)
-            .into_any_element();
         let column = page::column()
-            .child(
-                h_flex()
-                    .gap(space::S4)
-                    .items_center()
-                    .child(stack_tile(
-                        project.stack.as_deref(),
-                        size::TILE,
-                        size::LOGO,
-                        cx,
-                    ))
-                    .child(page::title(project.name.clone(), Some(path))),
-            )
+            .child(header::header(self, &project, cx))
             .child(h_flex().child(segmented(
                 ids::PROJECT_TABS,
                 ProjectTab::ALL.iter().map(|tab| Segment::new(tab.label())),

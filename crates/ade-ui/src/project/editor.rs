@@ -3,17 +3,19 @@ use ade_project::{Document, KitKind, plain_name, valid_name};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, Div, Stateful, TestSupportExt, Window, div};
 
-use super::kit::{Mode, kind_title};
-use super::{ProjectView, input, labeled, written};
+use super::kit::Mode;
+use super::{ProjectView, form_end, form_row, input, labeled, written};
+use crate::fill;
 use crate::ids;
+use crate::page;
 use crate::tokens::{radius, space};
 
-const NAME_HINT: &str = "Lowercase letters, digits and dashes. It is the file's name.";
-const DESCRIPTION_HINT: &str = "One line. Claude Code reads it to decide when to use this.";
+const NAME_HINT: &str = "Lowercase letters, digits and dashes. It names the file";
+const DESCRIPTION_HINT: &str = "One line. Claude Code reads it to decide when to use this";
 const BAD_NAME: &str = "The name takes lowercase letters, digits and dashes only.";
 const NO_DESCRIPTION: &str = "Add a one-line description so Claude Code knows when to use it.";
 
@@ -184,7 +186,6 @@ pub(super) fn editor(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     let fields = &view.forms.kit;
-    let theme = cx.theme();
     let name = written(&fields.name, cx);
     let in_library = view.cockpit.read(cx).setup(project).is_some_and(|setup| {
         setup
@@ -197,69 +198,76 @@ pub(super) fn editor(
     } else {
         format!("New {}", kind.label())
     };
-    v_flex()
-        .w_full()
-        .gap(space::S5)
-        .child(div().font_medium().child(SharedString::from(title)))
-        .child(labeled(
-            "Name",
-            NAME_HINT,
-            input(ids::KIT_NAME, &fields.name),
-            cx,
-        ))
-        .child(labeled(
-            "Description",
-            DESCRIPTION_HINT,
-            input(ids::KIT_DESCRIPTION, &fields.description),
-            cx,
-        ))
+    let keep = Checkbox::new(ids::KIT_KEEP)
+        .small()
+        .checked(fields.keep)
+        .label(if in_library {
+            "Replace the copy in my library"
+        } else {
+            "Keep a copy in my library"
+        })
+        .on_click(cx.listener(|this, keep: &bool, _, cx| {
+            this.set_keep_in_library(*keep, cx);
+        }));
+    let buttons = h_flex()
+        .gap(space::S2)
         .child(
-            v_flex()
-                .w_full()
-                .gap(space::S1)
-                .child(div().font_medium().child(kind_title(kind)))
-                .child(
-                    div()
-                        .id(ids::KIT_BODY)
-                        .w_full()
-                        .px(space::S2)
-                        .py(space::S1)
-                        .rounded(radius::MD)
-                        .border_1()
-                        .border_color(theme.border)
-                        .child(Textarea::new(&fields.body).appearance(false))
-                        .test_support(),
-                ),
+            Button::new(ids::KIT_CANCEL)
+                .ghost()
+                .label("Cancel")
+                .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx))),
         )
         .child(
-            Checkbox::new(ids::KIT_KEEP)
-                .checked(fields.keep)
-                .label(if in_library {
-                    "Replace the copy in my library"
-                } else {
-                    "Keep a copy in my library"
-                })
-                .on_click(cx.listener(|this, keep: &bool, _, cx| {
-                    this.set_keep_in_library(*keep, cx);
+            Button::new(ids::KIT_SAVE)
+                .primary()
+                .label("Save")
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.save_kit_item(project, cx);
                 })),
-        )
-        .child(
-            h_flex()
-                .gap(space::S2)
-                .child(
-                    Button::new(ids::KIT_SAVE)
-                        .primary()
-                        .label("Save")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.save_kit_item(project, cx);
-                        })),
-                )
-                .child(
-                    Button::new(ids::KIT_CANCEL)
-                        .ghost()
-                        .label("Cancel")
-                        .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx))),
+        );
+    page::block(
+        title,
+        [
+            form_row(
+                ids::setting("Name"),
+                labeled("Name", NAME_HINT, input(ids::KIT_NAME, &fields.name), cx),
+            ),
+            form_row(
+                ids::setting("Description"),
+                labeled(
+                    "Description",
+                    DESCRIPTION_HINT,
+                    input(ids::KIT_DESCRIPTION, &fields.description),
+                    cx,
                 ),
+            ),
+            instructions(view, cx),
+        ],
+        cx,
+    )
+    .child(form_end(keep.into_any_element(), buttons).pt(space::S2))
+    .into_any_element()
+}
+
+fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> Stateful<Div> {
+    v_flex()
+        .id(ids::setting("Instructions"))
+        .w_full()
+        .px(space::CARD)
+        .py(space::S3)
+        .gap(space::S2)
+        .child("Instructions")
+        .child(
+            div()
+                .id(ids::KIT_BODY)
+                .w_full()
+                .px(space::S2)
+                .py(space::S1)
+                .rounded(radius::MD)
+                .border_1()
+                .border_color(cx.theme().input)
+                .bg(fill::inset(cx))
+                .child(Textarea::new(&view.forms.kit.body).appearance(false))
+                .test_support(),
         )
-        .into_any_element()
 }

@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use chrono::{DateTime, Utc};
 
 pub fn age(since: DateTime<Utc>, now: DateTime<Utc>) -> String {
@@ -54,6 +56,22 @@ pub fn is_web_address(address: &str) -> bool {
         .any(|scheme| address.len() > scheme.len() && address.starts_with(scheme))
 }
 
+pub fn home_path(path: &Path) -> String {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    under_home(path, home.as_deref())
+}
+
+fn under_home(path: &Path, home: Option<&Path>) -> String {
+    let inside = home
+        .filter(|home| home.components().count() > 1)
+        .and_then(|home| path.strip_prefix(home).ok());
+    match inside {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
+}
+
 pub fn split_path(path: &str) -> (&str, &str) {
     match path.rfind('/') {
         Some(at) => path.split_at(at + 1),
@@ -86,6 +104,17 @@ mod tests {
         assert_eq!(split_path("pubspec.yaml"), ("", "pubspec.yaml"));
         assert_eq!(counted(1, "file"), "1 file");
         assert_eq!(counted(4, "file"), "4 files");
+    }
+
+    #[test]
+    fn a_path_under_the_home_folder_starts_with_a_tilde() {
+        let home = Some(Path::new("/Users/dev"));
+        let short = |path: &str| under_home(Path::new(path), home);
+        assert_eq!(short("/Users/dev/work/app"), "~/work/app");
+        assert_eq!(short("/Users/dev"), "~");
+        assert_eq!(short("/Users/developer/app"), "/Users/developer/app");
+        assert_eq!(under_home(Path::new("/srv/app"), None), "/srv/app");
+        assert_eq!(under_home(Path::new("/srv"), Some(Path::new("/"))), "/srv");
     }
 
     #[test]

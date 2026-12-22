@@ -7,10 +7,8 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
-use crate::cockpit::{Availability, Choices, Cockpit, SlotStart};
-use crate::prefs;
-use crate::theme::layout;
-use crate::tokens::radius;
+use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart};
+use crate::{dialogs, prefs};
 
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
 
@@ -44,11 +42,7 @@ pub fn open(
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
-        dialog
-            .title("New session")
-            .w(layout::DIALOG_WIDTH)
-            .rounded(radius::XL)
-            .close_button(!form.read(cx).waiting)
+        dialogs::form(dialog, "New session", cx)
             .on_ok(move |_, window, cx| {
                 confirmed.update(cx, |form, cx| form.confirm(window, cx));
                 false
@@ -80,7 +74,12 @@ impl NewSessionForm {
             }),
         ];
         let view = cockpit.read(cx);
+        let opened = match view.view() {
+            CenterView::Project(project) => Some(project),
+            _ => None,
+        };
         let project = project
+            .or(opened)
             .or_else(|| view.selected_project().map(|project| project.id))
             .or_else(|| view.state().projects().first().map(|project| project.id));
         let form = Self {
@@ -129,6 +128,16 @@ impl NewSessionForm {
     pub fn set_place(&mut self, place: Place, cx: &mut Context<Self>) {
         self.place = place;
         cx.notify();
+    }
+
+    fn focus_after_place(&self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        match place {
+            Place::Worktree => self
+                .branch
+                .update(cx, |branch, cx| branch.focus(window, cx)),
+            Place::Folder if window.last_input_was_keyboard() => {}
+            Place::Folder => self.start_focus.focus(window, cx),
+        }
     }
 
     pub fn set_branch(&mut self, branch: &str, window: &mut Window, cx: &mut Context<Self>) {

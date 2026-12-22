@@ -4,20 +4,22 @@ use ade_core::{TaskSession, TraceEvent, TracePayload};
 use ade_project::{Request, requests};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, div};
+use gpui_kit::{App, Context, Div, Entity, SharedString, TestSupportExt, div};
 
 use super::Panel;
+use super::preview::Stage;
+use super::run_control::RunControl;
 use crate::detail::last_line;
 use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::terminal::TerminalView;
 use crate::terminals::RUN_TAB;
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{dot, mono, quiet, section_label};
+use crate::widgets::{dot, empty_state, mono, section_label};
 
 const RECENT_REQUESTS: usize = 6;
-const NOT_RUNNING: &str =
-    "Nothing is running. Run starts the dev command and shows its output here.";
+const NOT_RUNNING: &str = "Nothing is running";
+const NOT_RUNNING_NOTE: &str = "The dev command starts the app and shows its output here.";
 
 pub(super) fn run_view(
     panel: &Panel,
@@ -117,21 +119,24 @@ pub(super) fn runtime(
     panel: &Panel,
     session: &TaskSession,
     checks: &[Arc<TraceEvent>],
+    control: &RunControl,
     cx: &Context<Panel>,
-) -> AnyElement {
+) -> Stage {
     let run = run_view(panel, session, cx);
+    let runs_here = run.is_none() && !control.is_running();
     let seen: Vec<Request> = run
         .as_ref()
         .and_then(|view| view.read(cx).screen_text())
         .map(|text| requests(&text))
         .unwrap_or_default();
     let recent = &seen[seen.len().saturating_sub(RECENT_REQUESTS)..];
-    v_flex()
+    let stage = match run {
+        Some(view) => div().size_full().child(view),
+        None => idle(control, runs_here, cx),
+    };
+    let body = v_flex()
         .size_full()
-        .child(div().flex_1().min_h_0().child(match run {
-            Some(view) => div().size_full().child(view).into_any_element(),
-            None => quiet(NOT_RUNNING, cx).into_any_element(),
-        }))
+        .child(div().flex_1().min_h_0().child(stage))
         .when(!recent.is_empty(), |body| {
             body.child(
                 block("Recent requests", cx)
@@ -148,5 +153,15 @@ pub(super) fn runtime(
                     .test_support(),
             )
         })
-        .into_any_element()
+        .into_any_element();
+    Stage { body, runs_here }
+}
+
+fn idle(control: &RunControl, runs_here: bool, cx: &App) -> Div {
+    let note = match control.command() {
+        Some(command) => format!("Run starts {command} and shows its output here."),
+        None => NOT_RUNNING_NOTE.to_owned(),
+    };
+    let action = runs_here.then(|| control.button());
+    empty_state(NOT_RUNNING, Some(note.into()), action, cx)
 }

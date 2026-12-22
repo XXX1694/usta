@@ -1,23 +1,27 @@
 use ade_core::{AgentKind, AgentStatus};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, div};
 
 use super::components::{gallery_id, labelled};
 use crate::column_head::{Rule, column_head};
 use crate::fill;
+use crate::key_caps::caps;
 use crate::page;
-use crate::segmented::{Segment, segmented};
+use crate::segmented::{Segment, segmented, segmented_lane};
 use crate::surface::grouped;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{diff_stat, dot, list_mark, mono};
 
 const FILTER: &str = "gallery-filter";
 const HEAD: &str = "gallery-head";
+const AGENTS: &str = "gallery-agents";
 
 pub fn segments(cx: &App) -> AnyElement {
     h_flex()
+        .gap(space::S8)
         .child(segmented(
             FILTER,
             [
@@ -28,7 +32,44 @@ pub fn segments(cx: &App) -> AnyElement {
             |_, _, _| {},
             cx,
         ))
+        .child(div().w(width::LANE).child(segmented_lane(
+            AGENTS,
+            [
+                Segment::new("Claude Code"),
+                Segment::new("Codex").missing(Some("not installed")),
+                Segment::new("Shell"),
+            ],
+            0,
+            |_, _, _| {},
+            cx,
+        )))
         .into_any_element()
+}
+
+pub fn settings(cx: &App) -> AnyElement {
+    let switch =
+        |name: &'static str, on: bool| Switch::new(gallery_id("switch", name)).checked(on).small();
+    page::block(
+        "New sessions",
+        [
+            page::setting(
+                "Orchestrator",
+                "Plans and delegates; subagents write the code",
+                switch("on", true),
+                cx,
+            ),
+            page::setting(
+                "Reduce motion",
+                "Stops the animations",
+                switch("off", false),
+                cx,
+            ),
+            page::setting("Search the sessions", "", caps("⇧⌘F", cx), cx),
+        ],
+        cx,
+    )
+    .max_w(width::CARD_SAMPLE)
+    .into_any_element()
 }
 
 pub fn heads(cx: &App) -> AnyElement {

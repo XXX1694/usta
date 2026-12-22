@@ -1,3 +1,10 @@
+use gpui_kit::ElementId;
+
+use super::scoped;
+
+pub const QUESTION_ANSWER: &str = "question-answer";
+pub const QUESTION_CANCEL: &str = "question-cancel";
+
 pub const NEW_SESSION_FORM: &str = "new-session-form";
 pub const NEW_SESSION_PROJECT: &str = "new-session-project";
 pub const NEW_SESSION_AGENT: &str = "new-session-agent";
@@ -14,6 +21,15 @@ pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
 
 pub const SETTINGS: &str = "settings";
+
+pub fn setting(title: &str) -> ElementId {
+    scoped("setting", title.to_owned())
+}
+
+pub fn shortcut_row(at: usize) -> ElementId {
+    ElementId::from(("shortcut-row", at))
+}
+
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_PROBLEM: &str = "settings-problem";
 pub const SETTINGS_MODE: &str = "settings-mode";

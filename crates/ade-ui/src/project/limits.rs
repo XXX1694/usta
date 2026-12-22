@@ -1,14 +1,14 @@
 use ade_core::ProjectId;
 use ade_project::Gates;
-use gpui_kit::Context;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
+use gpui_kit::{Context, Div, Stateful, div};
 
 use super::ProjectView;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::page;
+use crate::tokens::{Type, width};
 
 const RETRY_CHOICES: [u32; 6] = [0, 1, 2, 3, 5, 10];
 const TIME_LIMITS: [u64; 6] = [60, 300, 600, 1_200, 1_800, 3_000];
@@ -32,7 +32,9 @@ pub(super) fn choice<T: Copy + PartialEq + 'static>(
     let view = cx.weak_entity();
     Button::new(id)
         .outline()
-        .label(label)
+        .w(width::CHOICE)
+        .accessibility_label(label.clone())
+        .child(div().type_meta().child(label))
         .dropdown_caret(true)
         .dropdown_menu(move |menu, _, _| {
             choices.iter().fold(menu, |menu, (value, label)| {
@@ -48,44 +50,45 @@ pub(super) fn choice<T: Copy + PartialEq + 'static>(
         })
 }
 
-pub(super) fn limits(
+pub(super) fn limit_rows(
     project: ProjectId,
     gates: &Gates,
     cx: &Context<ProjectView>,
-) -> impl IntoElement {
-    let theme = cx.theme();
+) -> [Stateful<Div>; 2] {
     let tries = |count: u32| match count {
         0 => "No more tries".to_owned(),
         1 => "1 more try".to_owned(),
         many => format!("{many} more tries"),
     };
-    h_flex()
-        .flex_wrap()
-        .gap(space::S2)
-        .type_meta()
-        .text_color(theme.muted_foreground)
-        .child("After a failure the agent gets")
-        .child(choice(
-            ids::CHECKS_RETRIES,
-            tries(gates.retries),
-            RETRY_CHOICES
-                .iter()
-                .map(|count| (*count, tries(*count)))
-                .collect(),
-            gates.retries,
+    let retries = choice(
+        ids::CHECKS_RETRIES,
+        tries(gates.retries),
+        RETRY_CHOICES
+            .iter()
+            .map(|count| (*count, tries(*count)))
+            .collect(),
+        gates.retries,
+        cx,
+        move |this, retries, cx| this.set_retries(project, retries, cx),
+    );
+    let time = choice(
+        ids::CHECKS_TIME_LIMIT,
+        minutes(gates.timeout_seconds),
+        TIME_LIMITS
+            .iter()
+            .map(|limit| (*limit, minutes(*limit)))
+            .collect(),
+        gates.timeout_seconds,
+        cx,
+        move |this, seconds, cx| this.set_time_limit(project, seconds, cx),
+    );
+    [
+        page::setting(
+            "After a failure",
+            "How many times the agent may try again",
+            retries,
             cx,
-            move |this, retries, cx| this.set_retries(project, retries, cx),
-        ))
-        .child("and all checks together may take")
-        .child(choice(
-            ids::CHECKS_TIME_LIMIT,
-            minutes(gates.timeout_seconds),
-            TIME_LIMITS
-                .iter()
-                .map(|limit| (*limit, minutes(*limit)))
-                .collect(),
-            gates.timeout_seconds,
-            cx,
-            move |this, seconds, cx| this.set_time_limit(project, seconds, cx),
-        ))
+        ),
+        page::setting("Time limit", "For all checks together", time, cx),
+    ]
 }

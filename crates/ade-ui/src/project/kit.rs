@@ -1,20 +1,28 @@
 use ade_core::ProjectId;
 use ade_project::{Draft, KitItem, KitKind};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants};
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, Context, Div, Entity, SharedString, Stateful, Task, TestSupportExt, Window, div,
+};
 
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
+use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::page;
+use crate::tokens::{Type, size, space};
+use crate::widgets::row_icon;
 
-const EMPTY: &str = "No agents or skills in this project yet.";
+const REMOVES_AGENT: &str = "Its file is deleted from the project's .claude folder.";
+const REMOVES_SKILL: &str =
+    "Its whole folder, with every file in it, is deleted from the project's .claude folder.";
+const ABOUT: &str = "Claude Code finds them in the .claude folder";
+const EMPTY: &str = "No agents or skills yet";
 
 pub(super) struct DraftRow {
     pub(super) draft: Draft,
@@ -107,29 +115,22 @@ impl ProjectView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let (note, answer) = match kind {
+            KitKind::Agent => (REMOVES_AGENT, "Remove agent"),
+            KitKind::Skill => (REMOVES_SKILL, "Remove skill"),
+        };
+        let question = Question {
+            title: format!("Remove the {} {name}?", kind.label()).into(),
+            note: note.into(),
+            answer,
+            weight: Weight::Destructive,
+        };
         let cockpit = self.cockpit.clone();
-        let title = format!("Remove the {} {name}?", kind.label());
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (cockpit, name) = (cockpit.clone(), name.clone());
-            alert
-                .rounded(radius::XL)
-                .confirm()
-                .title(title.clone())
-                .description(match kind {
-                    KitKind::Agent => "Its file is deleted from the project's .claude folder.",
-                    KitKind::Skill => {
-                        "Its whole folder, with every file in it, is deleted from the project's .claude folder."
-                    }
-                })
-                .ok_text("Remove")
-                .ok_variant(ButtonVariant::Danger)
-                .on_ok(move |_, _, cx| {
-                    let name = name.clone();
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.remove_from_kit(project, kind, name, cx);
-                    });
-                    true
-                })
+        ask(question, window, cx, move |_, cx| {
+            let name = name.clone();
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.remove_from_kit(project, kind, name, cx);
+            });
         });
     }
 }
@@ -206,112 +207,131 @@ fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
         })
 }
 
-fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> impl IntoElement {
-    let theme = cx.theme();
+fn kind_icon(kind: KitKind) -> IconName {
+    match kind {
+        KitKind::Agent => IconName::Bot,
+        KitKind::Skill => IconName::BookOpen,
+    }
+}
+
+fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> Stateful<Div> {
+    let quiet = cx.theme().muted_foreground;
     let kind = item.kind;
     let (edited, removed) = (item.name.clone(), item.name.clone());
     h_flex()
         .id(ids::kit_row(kind.label(), &item.name))
-        .h(size::ROW_XL)
+        .w_full()
+        .min_h(size::ROW_TWO)
+        .pl(space::CARD)
+        .pr(space::S3)
+        .py(space::S1)
         .gap(space::S3)
-        .border_b_1()
-        .border_color(theme.border)
+        .child(row_icon(kind_icon(kind)).flex_none().text_color(quiet))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .type_body()
+                        .truncate()
+                        .child(SharedString::from(item.name.clone())),
+                )
+                .child(
+                    div()
+                        .type_caption()
+                        .truncate()
+                        .text_color(quiet)
+                        .child(SharedString::from(item.description.clone())),
+                ),
+        )
         .child(
             div()
-                .w(width::TAG)
                 .flex_none()
                 .type_meta()
-                .text_color(theme.muted_foreground)
+                .text_color(quiet)
                 .child(kind_title(kind)),
         )
         .child(
-            div()
-                .min_w_0()
-                .max_w(width::NAME)
-                .truncate()
-                .font_medium()
-                .child(SharedString::from(item.name.clone())),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(item.description.clone())),
-        )
-        .child(
-            Button::new(ids::kit_edit(kind.label(), &item.name))
-                .ghost()
-                .icon(IconName::Pencil)
-                .tooltip("Edit")
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.edit_kit_item(project, kind, edited.clone(), window, cx);
-                })),
-        )
-        .child(
-            Button::new(ids::kit_remove(kind.label(), &item.name))
-                .ghost()
-                .icon(IconName::Trash)
-                .tooltip("Remove")
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.confirm_kit_removal(project, kind, removed.clone(), window, cx);
-                })),
-        )
-        .test_support()
-}
-
-fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> AnyElement {
-    let theme = cx.theme();
-    let missing = missing_agents(setup);
-    v_flex()
-        .w_full()
-        .gap(space::S4)
-        .child(
             h_flex()
-                .gap(space::S2)
-                .child(library_menu(project, setup, cx))
-                .child(new_menu(cx))
+                .flex_none()
                 .child(
-                    Button::new(ids::KIT_IMPORT)
-                        .outline()
-                        .label("Import prompts…")
+                    Button::new(ids::kit_edit(kind.label(), &item.name))
+                        .ghost()
+                        .icon(IconName::Pencil)
+                        .text_color(quiet)
+                        .tooltip("Edit")
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.pick_prompts(window, cx);
+                            this.edit_kit_item(project, kind, edited.clone(), window, cx);
+                        })),
+                )
+                .child(
+                    Button::new(ids::kit_remove(kind.label(), &item.name))
+                        .ghost()
+                        .icon(IconName::Trash)
+                        .text_color(quiet)
+                        .tooltip("Remove")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.confirm_kit_removal(project, kind, removed.clone(), window, cx);
                         })),
                 ),
         )
-        .when(setup.kit.is_empty(), |body| {
-            body.child(div().text_color(theme.muted_foreground).child(EMPTY))
-        })
-        .when(!setup.kit.is_empty(), |body| {
-            body.child(
-                v_flex()
-                    .w_full()
-                    .children(setup.kit.iter().map(|item| item_row(project, item, cx))),
-            )
-        })
-        .when(!missing.is_empty(), |body| {
-            body.child(
-                h_flex()
-                    .gap(space::S2)
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(format!(
-                        "Suggested for this project: {}",
-                        missing.join(", ")
-                    )))
-                    .child(
-                        Button::new(ids::suggestion_use("agents"))
-                            .ghost()
-                            .label("Add")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.add_suggested_agents(project, cx);
-                            })),
-                    ),
-            )
-        })
-        .into_any_element()
+}
+
+fn suggestion(
+    project: ProjectId,
+    missing: &[String],
+    cx: &Context<ProjectView>,
+) -> Option<Stateful<Div>> {
+    if missing.is_empty() {
+        return None;
+    }
+    let add = Button::new(ids::suggestion_use("agents"))
+        .outline()
+        .label("Add")
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.add_suggested_agents(project, cx);
+        }));
+    Some(page::setting(
+        "Suggested for this project",
+        missing.join(", "),
+        add,
+        cx,
+    ))
+}
+
+fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> AnyElement {
+    let missing = missing_agents(setup);
+    let actions = h_flex()
+        .gap(space::S2)
+        .child(
+            Button::new(ids::KIT_IMPORT)
+                .ghost()
+                .label("Import prompts…")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.pick_prompts(window, cx);
+                })),
+        )
+        .child(library_menu(project, setup, cx))
+        .child(new_menu(cx));
+    let none = setup
+        .kit
+        .is_empty()
+        .then(|| page::quiet_row(ids::KIT_EMPTY, EMPTY, cx));
+    let rows = setup
+        .kit
+        .iter()
+        .map(|item| item_row(project, item, cx))
+        .chain(none)
+        .chain(suggestion(project, &missing, cx));
+    page::noted_block(
+        "In this project",
+        Some(ABOUT.into()),
+        Some(actions.into_any_element()),
+        rows,
+        cx,
+    )
+    .into_any_element()
 }
 
 pub(super) fn kit_tab(
