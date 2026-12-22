@@ -17,7 +17,7 @@ pub fn hold(at: DateTime<Utc>) {
     HELD.store(at.timestamp_millis(), Ordering::SeqCst);
 }
 
-fn held() -> Option<DateTime<Utc>> {
+pub fn held() -> Option<DateTime<Utc>> {
     match HELD.load(Ordering::SeqCst) {
         RUNNING => None,
         millis => DateTime::from_timestamp_millis(millis),

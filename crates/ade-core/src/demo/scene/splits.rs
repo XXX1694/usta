@@ -121,7 +121,6 @@ const FORM: &[Step] = &[
 
 const LAST_PART: &[Step] = &[
     Step::TaskStart(3),
-    Step::TaskStart(4),
     Step::Say(
         "What is left falls into three parts that never touch the same file, so they run at once. Meanwhile I'm reading `SplitSheet` again with the percent limit in mind.",
     ),

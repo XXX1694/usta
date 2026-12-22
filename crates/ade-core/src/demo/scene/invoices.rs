@@ -30,8 +30,6 @@ const LOOKING: &[Step] = &[
         millis: 6_200,
     },
     Step::Say(include_str!("text/invoices_found.md")),
-    Step::TaskStart(0),
-    Step::TaskStart(1),
 ];
 
 const CREW: &[Helper] = &[
@@ -136,8 +134,8 @@ const CUES: &[Cue] = &[
                 1,
                 "About 30 rows are in the page at a time. One frame takes 6.1 ms with 10,000 invoices.",
             ),
-            Move::Does(Who::Main, &Step::TaskDone(0)),
             Move::Does(Who::Main, &Step::TaskDone(1)),
+            Move::Does(Who::Main, &Step::TaskDone(2)),
         ],
     },
 ];
@@ -155,9 +153,9 @@ pub(super) const ROLE: Role = Role {
     activity: Some("Waiting for an answer"),
     attention: Some("Allow Bash: npm install @tanstack/react-virtual@3.13.12 --save-exact"),
     tasks: &[
-        "Render only the rows in sight",
         "Pin the header, resize the columns",
-        "Keep the widths after a reload",
+        "Render only the rows in sight",
+        "Measure again with 10,000 rows",
     ],
     context: 41_800,
     began: 1_260,
@@ -168,6 +166,7 @@ pub(super) const ROLE: Role = Role {
         ),
         Beat::Play(LOOKING),
         Beat::Crew(CREW),
+        Beat::Play(&[Step::TaskDone(0), Step::TaskStart(1)]),
     ],
     cues: CUES,
     ..Role::CLAUDE

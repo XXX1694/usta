@@ -13,22 +13,29 @@ const CHECKS: &str = "Gate";
 
 impl Teller {
     pub(super) fn send(&mut self, helpers: &'static [Helper]) {
+        let longest = helpers
+            .iter()
+            .filter(|helper| !matches!(helper.ending, Ending::Reported(_)))
+            .map(|helper| helper.seconds)
+            .max();
+        if let Some(longest) = longest {
+            self.at = self.now - TimeDelta::seconds(i64::from(longest));
+        }
+        let began = self.at;
+        let starts = |helper: &Helper, now| match helper.ending {
+            Ending::Reported(_) => began,
+            _ => now - TimeDelta::seconds(i64::from(helper.seconds)),
+        };
         let launched: Vec<EventId> = helpers
             .iter()
             .map(|helper| {
-                if !matches!(helper.ending, Ending::Reported(_)) {
-                    self.at = self.now - TimeDelta::seconds(i64::from(helper.seconds));
-                }
+                self.at = starts(helper, self.now);
                 self.launch(helper.role, helper.task)
             })
             .collect();
-        let began = self.at;
-        let mut latest = self.at;
+        let mut latest = began;
         for (helper, launch) in helpers.iter().zip(launched) {
-            self.at = match helper.ending {
-                Ending::Reported(_) => began,
-                _ => self.now - TimeDelta::seconds(i64::from(helper.seconds)),
-            };
+            self.at = starts(helper, self.now);
             let ends = self.at + TimeDelta::seconds(i64::from(helper.seconds));
             let agent = helper.role.to_lowercase();
             for step in helper.steps {
