@@ -129,6 +129,19 @@ fn a_change_that_comes_late_is_waited_for_when_there_is_a_doubt() {
 }
 
 #[test]
+fn a_scroll_bar_that_fades_at_the_edge_is_no_change_of_the_page() {
+    let Glass { live, feed, .. } = glass(None);
+    let bar = |x: usize| x >= SIDE - 4;
+    show(&feed, move |x, _| if bar(x) { 120 } else { 200 });
+    let mut attention = live.attend();
+    attention.before_the_act();
+    show(&feed, |_, _| 200);
+    assert!(!attention.has_stirred());
+    show(&feed, block(20, 100));
+    assert!(attention.has_stirred());
+}
+
+#[test]
 fn a_video_does_not_make_it_wait_for_ever_and_no_picture_is_said() {
     let Glass { live, feed, .. } = glass(None);
     let mut attention = live.attend();

@@ -16,6 +16,7 @@ const LONGEST: u32 = 96;
 const WEAK: u8 = 8;
 const STRONG: u8 = 16;
 const STRONG_CELLS: usize = 8;
+const SCROLL_BAR: usize = 2;
 const WORTH_A_LOOK_INSIDE: Duration = Duration::from_millis(400);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +65,7 @@ pub enum Rest {
 
 struct Sketch {
     size: (u32, u32),
+    across: usize,
     cells: Vec<u8>,
 }
 
@@ -115,6 +117,7 @@ impl Sketch {
         };
         Some(Self {
             size: picture.size,
+            across: small.width() as usize,
             cells: small.pixels().map(grey).collect(),
         })
     }
@@ -124,9 +127,13 @@ impl Sketch {
             let turned = self.cells.len() == newer.cells.len() && self.size.0 == newer.size.1;
             return if turned { Change::Strong } else { Change::None };
         }
+        let content = SCROLL_BAR..self.across.saturating_sub(SCROLL_BAR);
         let differ = |least: u8| {
-            let pairs = self.cells.iter().zip(&newer.cells);
-            pairs.filter(move |(one, other)| one.abs_diff(**other) > least)
+            let pairs = self.cells.iter().zip(&newer.cells).enumerate();
+            let content = content.clone();
+            pairs.filter(move |(at, (one, other))| {
+                one.abs_diff(**other) > least && content.contains(&(at % self.across))
+            })
         };
         if differ(STRONG).nth(STRONG_CELLS - 1).is_some() {
             Change::Strong

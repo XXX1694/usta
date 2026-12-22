@@ -45,7 +45,8 @@ impl Screen {
         let before = self.tree();
         let mut has_moved = false;
         for reading in 1.. {
-            let rest = self.eyes.until_quiet(calm);
+            let react = if has_moved { calm.quiet } else { calm.react };
+            let rest = self.eyes.until_quiet(Calm { react, ..calm });
             has_moved |= rest == Rest::Quiet { moved: true };
             if rest == Rest::Blind {
                 thread::sleep(BLIND_WAIT);
