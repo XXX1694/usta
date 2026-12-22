@@ -1,0 +1,6 @@
+export const HEAD =
+  "M92 232C92 130 174 54 278 54C388 54 466 132 466 238C466 270 460 296 447 322C440 288 416 266 380 266H318C303 266 295 274 297 288C301 334 320 370 350 400L262 470V404L170 470V398L74 458C88 400 92 330 92 232Z";
+export const EYE = "M250 152L350 176A51 51 0 0 1 250 152Z";
+export const VIEW = "56 48 428 428";
+
+export const mix = (from: number, to: number, share: number) => from + (to - from) * share;

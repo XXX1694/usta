@@ -1,0 +1,4 @@
+wait 1500
+record start e-home.mp4 fps=60
+wait 5200
+record stop

@@ -1,0 +1,16 @@
+wait 1500
+next
+wait 700
+record start a-pair.mp4 fps=60
+wait 500
+next
+wait 1100
+next
+wait 1500
+next
+wait 1500
+next
+wait 4200
+record stop
+screenshot a-end.png
+find id:session-thinking
