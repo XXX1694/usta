@@ -48,14 +48,24 @@ fn with<'a>(tool: &str, input: &'a Value, instead: &str) -> Cow<'a, Value> {
     };
     let mut kept = input.clone();
     if field == STEPS {
-        let steps = kept[STEPS].as_array_mut().into_iter().flatten();
-        for typed in steps.filter_map(|step| step.get_mut(TYPED_IN_A_STEP)) {
-            hide(typed, instead);
-        }
+        hide_in_steps(&mut kept[STEPS], instead);
     } else {
         hide(&mut kept[field], instead);
     }
     Cow::Owned(kept)
+}
+
+fn hide_in_steps(steps: &mut Value, instead: &str) {
+    let Value::Array(steps) = steps else {
+        return hide(steps, instead);
+    };
+    for step in steps {
+        if !step.is_object() {
+            hide(step, instead);
+        } else if let Some(typed) = step.get_mut(TYPED_IN_A_STEP) {
+            hide(typed, instead);
+        }
+    }
 }
 
 fn hide(value: &mut Value, instead: &str) {
@@ -100,9 +110,24 @@ mod tests {
                 { "type": HIDDEN, "into": { "name": "Password" } },
             ] })
         );
-        let broken = json!({ "steps": "hunter2" });
-        assert_eq!(*kept("mcp__usta__device_steps", &broken), broken);
         assert!(types_into_a_field("mcp__usta__device_steps"));
+    }
+
+    #[test]
+    fn a_list_of_steps_that_is_no_list_is_hidden_as_a_whole() {
+        let hidden = |steps: Value| {
+            let broken = json!({ "steps": steps, "device": "web" });
+            kept("mcp__usta__device_steps", &broken)["steps"].clone()
+        };
+        assert_eq!(hidden(json!("[{\"type\": \"hunter2\"}]")), HIDDEN);
+        assert_eq!(
+            hidden(json!({ "type": "hunter2", "into": "Password" })),
+            json!({ "type": HIDDEN, "into": HIDDEN })
+        );
+        assert_eq!(
+            hidden(json!(["type hunter2", { "tap": "Sign in" }])),
+            json!([HIDDEN, { "tap": "Sign in" }])
+        );
     }
 
     #[test]
