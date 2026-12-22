@@ -24,7 +24,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | The look «Лист» | Done, on the same branch | merges `f398819`, `5a35d1d`, `4ba32af` | Every screen on the black sheet, icons for roles, a second round after an independent look at the stills. `docs/DESIGN.md` and the gallery follow it. |
 | Independent review of the devices' code | Done | merge `9927f54` | 6 major and 7 minor findings, 13 of 13 fixed with tests. Two suspicions stay open, see Known issues. |
 | Fewer words | Done, on the same branch | merge `d63830e`, then `bb075ad..c46a41f` | Of 761 texts 192 are shorter, 43 are gone and 13 went into tooltips; Settings went from 179 words to 84. The rules are in `docs/DESIGN.md` → Words. |
-| Drawings in the chat | Done, on `top-tier/draw` | not merged yet | `ade-draw` (the model, Mermaid, SVG cleaning, the layout, charts), three tools for the agent, the view in `ade-ui/src/drawing`. Seen with the real `claude`: a diagram of the crates and a chart in one answer after 32 s. See Decisions. |
+| Drawings in the chat | Done, on the same branch | merge `4154360` | `ade-draw` (the model, Mermaid, SVG cleaning, the layout, charts), three tools for the agent, the view in `ade-ui/src/drawing`. Seen with the real `claude`: a diagram of the crates and a chart in one answer after 32 s. See Decisions. |
 | Quick hands | In progress, on `top-tier/quick` and `top-tier/reader` | not merged | Acting tools answer with the new screen, many steps in one turn (`device_steps`), kept readers of both phones. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
