@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_bridge::Asked;
+use ade_core::deeds;
 use ade_devices::live::Calm;
 use ade_devices::web::web_address;
 use ade_devices::{Key, Node, Target};
@@ -12,6 +13,7 @@ use super::bench::{Bench, Choice};
 use super::board::a_step_types_a_password;
 use super::looking::{after_opening, answered};
 use super::machine::WEB;
+use super::naming;
 use super::screen::{Focus, Screen};
 use super::starting::{list, start, stop};
 use super::verify::{begin, check, finish, screenshot};
@@ -115,7 +117,9 @@ fn open(bench: &Arc<Bench>, asked: &Asked, target: &str) -> Result<Reply, String
     let used = act(bench, asked, Manners::BeginsAnew, plan, |device| {
         device.open(target)
     })?;
-    bench.step(used.platform, "open_app", target, None);
+    used.screen.has_opened(deeds::app(target));
+    let app = deeds::app(target).unwrap_or_default();
+    bench.step(used.platform, "open_app", &app, None);
     bench.tape.opened(&used.screen, target);
     let said = format!("Opened {target}.");
     Ok(answered(
@@ -144,13 +148,7 @@ fn tree(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         |device| seen.map_or_else(|| device.tree().map(Arc::new), Ok),
     )?;
     screen.looked(Arc::clone(&used.value), touches);
-    let elements = used.value.count();
-    bench.step(
-        used.platform,
-        "read_screen",
-        &format!("{elements} elements"),
-        None,
-    );
+    bench.step(used.platform, "read_screen", "", None);
     let shown = screen.shown(&used.value);
     let text = if as_json {
         serde_json::to_string(&shown).map_err(|error| error.to_string())?
@@ -172,9 +170,11 @@ fn tap(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         _ => return Err("Give a ref, or both x and y.".to_owned()),
     };
     let reference = word(arguments, "ref");
+    let mut named = None;
     let plan = |screen: &Screen| {
         let element = reference.and_then(|reference| screen.element(reference));
         let words = words::tap(element.as_ref());
+        named = naming::element(element.as_ref());
         Plan {
             focus: reference.map_or(Focus::Unknown, |on| Focus::On(on.to_owned())),
             ..Plan::new(Aim::At(Deed::Tap, target.clone()), words)
@@ -183,7 +183,8 @@ fn tap(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let used = act(bench, asked, Manners::GoesOnFromTheTree, plan, |device| {
         device.tap(&target)
     })?;
-    bench.step(used.platform, "tap", &said, None);
+    let named = used.screen.covered(named.unwrap_or_default());
+    bench.step(used.platform, "tap", &named, None);
     let at = match target {
         Target::Point { x, y } => (x, y),
         Target::Element(_) => (0, 0),
@@ -281,7 +282,7 @@ fn key(bench: &Bench, asked: &Asked, name: &str) -> Result<Reply, String> {
     let used = act(bench, asked, Manners::GoesOnFromTheTree, plan, |device| {
         device.key(key)
     })?;
-    bench.step(used.platform, "key", key.name(), None);
+    bench.step(used.platform, "key", &deeds::key(key.name()), None);
     bench.tape.pressed(&used.screen, key);
     let said = format!("Pressed {}.", key.name());
     Ok(answered(bench, asked, &used, said, Calm::default()))
@@ -297,8 +298,7 @@ fn swipe(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     let used = act(bench, asked, Manners::GoesOnFromTheTree, plan, |device| {
         device.swipe(from, to)
     })?;
-    let said = format!("{}, {} to {}, {}", from.0, from.1, to.0, to.1);
-    bench.step(used.platform, "swipe", &said, None);
+    bench.step(used.platform, "swipe", deeds::direction(from, to), None);
     bench.tape.swiped(&used.screen, from, to);
     let said = "Swiped.".to_owned();
     Ok(answered(bench, asked, &used, said, Calm::default()))

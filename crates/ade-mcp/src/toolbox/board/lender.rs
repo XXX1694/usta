@@ -45,6 +45,7 @@ impl Lender {
             shared.bus.clone(),
             shared.captures.clone(),
             Arc::new(AtomicUsize::new(0)),
+            Arc::clone(&shared.names),
         );
         Self {
             shared: Arc::downgrade(shared),

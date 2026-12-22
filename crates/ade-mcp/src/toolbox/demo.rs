@@ -65,7 +65,7 @@ impl DemoMachine {
 impl Machine for DemoMachine {
     fn list(&self) -> Vec<Listed> {
         if !self.in_company {
-            return vec![Listed::ready(DEMO_PHONE, ABOUT)];
+            return vec![Listed::ready(DEMO_PHONE, ABOUT).named(DemoKind::HARBOR.label)];
         }
         COMPANY
             .into_iter()

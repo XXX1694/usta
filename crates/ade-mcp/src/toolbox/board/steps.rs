@@ -127,7 +127,11 @@ pub(super) fn play(toolbox: &Toolbox, asked: &Asked, stop: &Stop) -> Result<Repl
     let count = steps.len();
     let done = if played.all { count } else { played.at };
     let summary = format!("{done} of {count} steps");
-    bench.step(screen.platform, "steps", &summary, None);
+    let passed = match screen.app() {
+        Some(app) => format!("{app}, {summary}"),
+        None => summary,
+    };
+    bench.step(screen.platform, "steps", &passed, None);
     let said = match &played.last.outcome {
         Outcome::Failed(why) => screen.covered(failed(&steps, played.at, why)),
         Outcome::Stopped => {

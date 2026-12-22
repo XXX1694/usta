@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Instant;
 
 use ade_devices::live::{Calm, Live, polled};
@@ -27,12 +27,14 @@ struct Look {
     owes: Option<(Calm, Instant)>,
     focus: Focus,
     secrets: Vec<String>,
+    opened: Option<String>,
 }
 
 pub(crate) struct Screen {
     pub id: String,
     pub platform: &'static str,
     pub label: String,
+    name: OnceLock<String>,
     pub live: Live,
     pub eyes: Eyes,
     device: Arc<Mutex<Box<dyn Device>>>,
@@ -59,6 +61,7 @@ impl Screen {
             id: id.to_owned(),
             platform,
             label,
+            name: OnceLock::new(),
             live: given.unwrap_or_else(|| polled(Arc::clone(&device), "", NO_STREAM)),
             device,
             eyes: Eyes::default(),
@@ -66,6 +69,22 @@ impl Screen {
             lent: Mutex::default(),
             open: AtomicBool::new(true),
         })
+    }
+
+    pub(crate) fn call_it(&self, name: String) {
+        let _ = self.name.set(name);
+    }
+
+    pub(super) fn given_name(&self) -> Option<&str> {
+        self.name.get().map(String::as_str)
+    }
+
+    pub(super) fn has_opened(&self, app: Option<String>) {
+        self.look().opened = app;
+    }
+
+    pub(super) fn opened(&self) -> Option<String> {
+        self.look().opened.clone()
     }
 
     pub(crate) fn is_named_like(&self, other: &Screen) -> bool {
