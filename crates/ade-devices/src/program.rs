@@ -6,6 +6,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::{DeviceError, SILENT};
+use crate::leash::Leash;
 
 const POLL: Duration = Duration::from_millis(20);
 const UTF8_LOCALE: &str = "en_US.UTF-8";
@@ -80,7 +81,26 @@ impl Program {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
-        self.outcome(child, args, patience)
+        self.outcome(child, args, patience, &Leash::default())
+    }
+
+    pub(crate) fn text_on(
+        &self,
+        leash: &Leash,
+        args: &[&str],
+        patience: Duration,
+    ) -> Result<String, DeviceError> {
+        if leash.is_cut() {
+            return Err(self.given_up(args));
+        }
+        let child = self
+            .command(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let bytes = self.outcome(child, args, patience, leash)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
     pub fn fed(
@@ -97,7 +117,7 @@ impl Program {
             .stderr(Stdio::piped())
             .spawn()?;
         pour(child.stdin.take(), input.to_owned());
-        let bytes = self.outcome(child, args, patience)?;
+        let bytes = self.outcome(child, args, patience, &Leash::default())?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
@@ -106,15 +126,24 @@ impl Program {
         mut child: Child,
         args: &[&str],
         patience: Duration,
+        leash: &Leash,
     ) -> Result<Vec<u8>, DeviceError> {
+        leash.hold(child.id());
         let printed = drain(child.stdout.take());
         let complained = drain(child.stderr.take());
         let deadline = Instant::now() + patience;
         let status = loop {
+            if leash.is_cut() {
+                child.kill()?;
+                child.wait()?;
+                return Err(self.given_up(args));
+            }
             if let Some(status) = child.try_wait()? {
+                leash.let_go();
                 break status;
             }
             if Instant::now() >= deadline {
+                leash.let_go();
                 child.kill()?;
                 child.wait()?;
                 return Err(DeviceError::TimedOut(self.spoken(args)));
@@ -135,6 +164,10 @@ impl Program {
             program: self.spoken(args),
             detail: last_lines(&String::from_utf8_lossy(&said)),
         })
+    }
+
+    fn given_up(&self, args: &[&str]) -> DeviceError {
+        DeviceError::Refused(format!("{} was given up", self.spoken(args)))
     }
 
     fn spoken(&self, args: &[&str]) -> String {

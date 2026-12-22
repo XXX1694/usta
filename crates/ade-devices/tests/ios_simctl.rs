@@ -121,7 +121,7 @@ fn boot_boots_and_waits_for_the_boot_status() {
         xcrun.calls(),
         lines(&[
             &format!("simctl boot {SHUT_DOWN}"),
-            &format!("simctl bootstatus {SHUT_DOWN} -b"),
+            &format!("simctl bootstatus {SHUT_DOWN}"),
         ])
     );
 }
@@ -139,7 +139,7 @@ fn boot_accepts_a_simulator_that_is_already_booted() {
         xcrun.calls(),
         lines(&[
             &format!("simctl boot {BOOTED}"),
-            &format!("simctl bootstatus {BOOTED} -b"),
+            &format!("simctl bootstatus {BOOTED}"),
         ])
     );
 }
@@ -168,7 +168,7 @@ fn boot_reports_a_boot_status_that_fails() {
     let stage = Stage::open();
     let xcrun = xcrun(&stage)
         .on(
-            &format!("simctl bootstatus {SHUT_DOWN} -b"),
+            &format!("simctl bootstatus {SHUT_DOWN}"),
             fails("Unrecognized subcommand: bootstatus"),
         )
         .build();
@@ -177,9 +177,7 @@ fn boot_reports_a_boot_status_that_fails() {
 
     assert_eq!(
         error.to_string(),
-        format!(
-            "xcrun simctl bootstatus {SHUT_DOWN} -b failed: Unrecognized subcommand: bootstatus"
-        )
+        format!("xcrun simctl bootstatus {SHUT_DOWN} failed: Unrecognized subcommand: bootstatus")
     );
 }
 
@@ -187,7 +185,7 @@ fn boot_reports_a_boot_status_that_fails() {
 fn boot_gives_up_when_the_boot_status_takes_too_long() {
     let stage = Stage::open();
     let xcrun = xcrun(&stage)
-        .on(&format!("simctl bootstatus {SHUT_DOWN} -b"), stalls(5))
+        .on(&format!("simctl bootstatus {SHUT_DOWN}"), stalls(5))
         .build();
     let begun = Instant::now();
 
@@ -198,7 +196,7 @@ fn boot_gives_up_when_the_boot_status_takes_too_long() {
     assert!(matches!(&error, DeviceError::TimedOut(_)), "{error:?}");
     assert_eq!(
         error.to_string(),
-        format!("xcrun simctl bootstatus {SHUT_DOWN} -b did not answer in time")
+        format!("xcrun simctl bootstatus {SHUT_DOWN} did not answer in time")
     );
     assert!(begun.elapsed() < Duration::from_secs(4));
 }

@@ -68,7 +68,7 @@ pub struct Toolbox {
 
 impl Toolbox {
     pub fn new(bus: EventBus, home: &Path) -> Self {
-        Self::on(bus, home, Arc::new(ThisMac::default()))
+        Self::on(bus, home, Arc::new(ThisMac::noting_in(home)))
     }
 
     pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {

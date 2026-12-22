@@ -1,8 +1,10 @@
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
 use std::time::Duration;
 
 use ade_devices::android::{Sdk, is_emulator};
-use ade_devices::ios::Simctl;
+use ade_devices::ios::{Boots, Simctl};
 use ade_devices::live::{Area, Live};
 use ade_devices::web::{self, WebDevice};
 use ade_devices::{Device, DeviceError, Frame, Key, Loan, Loans, Node, Target};
@@ -11,6 +13,7 @@ pub const WEB: &str = "web";
 const ANDROID: &str = "android";
 const IOS: &str = "ios";
 const BOOT_PATIENCE: Duration = Duration::from_secs(240);
+const BOOTED_BY_USTA: &str = "simulators.json";
 const SHOWN_SIMULATORS: usize = 6;
 const NO_AVD: &str = "No Android virtual device exists. Create one in Android Studio's Device \
                       Manager.";
@@ -58,6 +61,7 @@ pub trait Machine: Send + Sync + 'static {
 pub struct ThisMac {
     loans: Loans,
     one_boot: Arc<Mutex<()>>,
+    boots: Boots,
 }
 
 impl Machine for ThisMac {
@@ -92,6 +96,20 @@ impl Machine for ThisMac {
 }
 
 impl ThisMac {
+    pub fn noting_in(home: &Path) -> Self {
+        let mac = Self {
+            boots: Boots::noted_in(home.join(BOOTED_BY_USTA)),
+            ..Self::default()
+        };
+        let boots = mac.boots.clone();
+        thread::spawn(move || {
+            if let Ok(simctl) = Simctl::locate() {
+                simctl.noting(boots).end_what_was_left_on();
+            }
+        });
+        mac
+    }
+
     pub fn lacking() -> Vec<Listed> {
         let mut lacking = Vec::new();
         if let Err(error) = web::locate() {
@@ -194,10 +212,11 @@ impl ThisMac {
     }
 
     fn simulator(&self, udid: &str) -> Result<Box<dyn Device>, DeviceError> {
-        let simctl = Simctl::locate()?;
+        let simctl = Simctl::locate()?.noting(self.boots.clone());
         if !simctl.has_axe() {
             return Err(no_axe());
         }
+        simctl.end_what_was_left_on();
         let known = simctl.simulators()?;
         let wanted = known
             .iter()
