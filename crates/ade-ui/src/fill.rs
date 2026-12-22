@@ -39,3 +39,7 @@ pub fn idle(cx: &App) -> Hsla {
     let theme = cx.theme();
     mix(theme.background, theme.muted_foreground, IDLE_MIX)
 }
+
+pub fn idle_lit(cx: &App) -> Hsla {
+    cx.theme().muted_foreground
+}

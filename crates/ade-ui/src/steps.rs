@@ -9,6 +9,7 @@ use gpui_kit::{
 use crate::fill;
 use crate::theme::layout;
 use crate::tokens::{TRACK_MIX, Type, mix, motion, size, space, width};
+use crate::widgets::ROW_GROUP;
 
 pub fn share(progress: TaskProgress) -> f32 {
     if progress.total == 0 {
@@ -98,6 +99,7 @@ fn label(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
         TaskState::InProgress => theme.foreground,
         TaskState::Pending => fill::idle(cx),
     };
+    let lit = fill::idle_lit(cx);
     v_flex()
         .flex_1()
         .min_w_0()
@@ -106,6 +108,9 @@ fn label(task: &SessionTask, doing: Option<&str>, cx: &App) -> Div {
                 .h(size::ROW_SM)
                 .min_w_0()
                 .text_color(tint)
+                .when(task.state == TaskState::Pending, |title| {
+                    title.group_hover(ROW_GROUP, move |title| title.text_color(lit))
+                })
                 .when(task.state == TaskState::InProgress, |title| {
                     title.font_medium()
                 })
