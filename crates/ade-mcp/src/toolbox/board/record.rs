@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use ade_board::{Aim, Claim, Draft, Privacy, Recorder};
+use ade_board::{Aim, Claim, Draft, Privacy, Recorder, Step};
 use ade_devices::Key;
 use serde_json::Value;
 
 use super::lender::platform_of;
+use super::steps::is_kept_by_the_seat;
 use crate::toolbox::bench::Bench;
 use crate::toolbox::handle::word;
 use crate::toolbox::screen::Screen;
@@ -111,12 +112,24 @@ impl Tape {
         reel.last = draft.or(reel.last.take());
     }
 
+    pub(super) fn played(&self, screen: &Screen, step: &Step) {
+        if !is_kept_by_the_seat(&step.act) {
+            self.on(screen, |recorder| recorder.plays(step));
+        }
+    }
+
+    pub(super) fn can_be_kept(&self, screen: &Screen) {
+        let mut reel = self.reel();
+        let draft = reel.recorders.get(&screen.id).and_then(Recorder::so_far);
+        reel.last = draft.or(reel.last.take());
+    }
+
     pub(super) fn last(&self) -> Option<Draft> {
         self.reel().last.clone()
     }
 }
 
-fn model_of(screen: &Screen) -> &str {
+pub(super) fn model_of(screen: &Screen) -> &str {
     match screen.live.model() {
         "" => &screen.label,
         model => model,

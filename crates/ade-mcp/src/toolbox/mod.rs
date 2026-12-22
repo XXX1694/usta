@@ -2,12 +2,15 @@ mod acting;
 mod acts;
 mod bench;
 mod board;
+mod changes;
 mod common;
 mod demo;
 mod draw;
+mod eyes;
 mod handle;
 mod lent;
 mod listed;
+mod looking;
 mod machine;
 mod picture;
 mod registry;
@@ -23,6 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
+use ade_board::Stop;
 use ade_bridge::{Answering, Asked, Caller, Tools};
 use ade_core::{EventBus, SessionId};
 use ade_devices::live::Live;
@@ -34,6 +38,7 @@ pub use board::{BoardView, SCENARIO};
 pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, Rules, ThisMac};
 
+use crate::catalog::SCENARIO_RUN;
 use crate::reply::Reply;
 use bench::Bench;
 use board::Boards;
@@ -62,11 +67,20 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
-        self.boards.end_all();
+        self.boards.stop_all();
         self.machine.abandon();
+        self.boards.end_all();
         for bench in self.benches().values() {
             bench.close();
         }
+    }
+}
+
+struct WhenDropped(Stop);
+
+impl Drop for WhenDropped {
+    fn drop(&mut self) {
+        self.0.now();
     }
 }
 
@@ -123,12 +137,18 @@ impl Toolbox {
 
     pub async fn answer(&self, asked: Asked) -> Reply {
         let toolbox = self.clone();
-        tokio::task::spawn_blocking(move || toolbox.answer_now(&asked))
+        let stop = Stop::default();
+        let _unless_nobody_waits = WhenDropped(stop.clone());
+        tokio::task::spawn_blocking(move || toolbox.answer_until(&asked, &stop))
             .await
             .unwrap_or_else(|_| Reply::refused(STOPPED))
     }
 
     pub fn answer_now(&self, asked: &Asked) -> Reply {
+        self.answer_until(asked, &Stop::default())
+    }
+
+    fn answer_until(&self, asked: &Asked, stop: &Stop) -> Reply {
         if let Some(reply) = draw::answer(self, asked) {
             return reply;
         }
@@ -136,7 +156,7 @@ impl Toolbox {
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
-        if let Some(reply) = board::answer(self, asked) {
+        if let Some(reply) = board::answer(self, asked, stop) {
             return reply;
         }
         handle::handle(&bench, asked)
@@ -156,10 +176,10 @@ impl Toolbox {
         let started = bench.bring(device)?;
         let mut work = bench.work();
         if work.find(device).is_none() && bench.is_open() {
-            bench.attach(&mut work, device, started);
+            bench.attach(&mut work, started);
         } else {
             drop(work);
-            bench.send_away(started);
+            bench.send_away(&started);
         }
         Ok(())
     }
@@ -172,9 +192,14 @@ impl Toolbox {
         }
     }
 
+    pub fn end_runs(&self) -> bool {
+        self.shared.boards.end_runs()
+    }
+
     pub fn close_all(&self) {
-        self.shared.boards.end_all();
+        self.shared.boards.stop_all();
         self.shared.machine.abandon();
+        self.shared.boards.end_all();
         let benches: Vec<Arc<Bench>> = self
             .shared
             .benches()
@@ -198,6 +223,10 @@ impl Tools for Toolbox {
 
     fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
         self.bench(session).acts.heard(tool_use, by);
+    }
+
+    fn plan_of(&self, session: SessionId, tool: &str, arguments: &Value) -> Option<String> {
+        (tool == SCENARIO_RUN).then(|| board::plan_of(self, session, arguments))
     }
 
     fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {

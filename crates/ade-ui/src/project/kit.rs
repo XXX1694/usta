@@ -8,6 +8,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, Stateful, Task, Window, div};
 
+use super::model::model_word;
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
 use crate::dialogs::{Question, Weight, ask};
@@ -225,10 +226,20 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> St
         .flex_1()
         .min_w_0()
         .child(
-            div()
+            h_flex()
+                .gap(space::S3)
                 .type_body()
-                .truncate()
-                .child(SharedString::from(item.name.clone())),
+                .child(
+                    div()
+                        .truncate()
+                        .child(SharedString::from(item.name.clone())),
+                )
+                .children(item.model.as_deref().map(|model| {
+                    div()
+                        .flex_none()
+                        .text_color(quiet)
+                        .child(SharedString::from(model_word(model)))
+                })),
         )
         .child(page::hint(item.description.clone(), cx).truncate());
     page::entry(ids::kit_row(kind.label(), &item.name))

@@ -67,11 +67,7 @@ impl Sdk {
     }
 
     pub fn avd_behind(&self, serial: &str) -> Option<String> {
-        let said = self
-            .link(serial)
-            .and_then(|link| link.text(&["emu", "avd", "name"], QUICK))
-            .ok()?;
-        said.lines().next().map(|name| name.trim().to_owned())
+        self.link(serial).ok()?.avd_name()
     }
 
     fn awaited(

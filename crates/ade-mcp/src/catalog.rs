@@ -11,9 +11,14 @@ boot, flutter emulators --launch): Usta refuses such commands. Install your own 
 started device with adb -s <serial> install or xcrun simctl install <udid>. If list_devices says \
 a platform is missing, tell the user what to install instead of opening a window. Several \
 devices can run at once and show side by side: start each with device_start and pass device to \
-a tool to say which one it acts on. Read the screen with \
-get_accessibility_tree and act on an element by the reference in square brackets. Do not \
-navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
+a tool to say which one it acts on. Act on an element by \
+the reference in square brackets. Every press (device_tap, device_type, device_key, device_swipe, \
+open_app) waits until the screen is quiet and answers with what changed on it, or with the whole \
+new screen: go on from that answer, do not call get_accessibility_tree after a press. References \
+of elements that are still there keep working. When you know the way \
+through a screen or a form, do not press one by one: send the whole way as one list with \
+device_steps, it is many times faster. Look once, plan, send the list; single presses are for \
+finding out what you do not know yet. Do not navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
 failure_capture) and once after verify_finish when every check passed (reason \
 final_design_review). A verification run is verify_begin, then verify_check for each thing you \
 checked, then verify_finish. A finished run can be kept with scenario_save and repeated on several \
@@ -29,6 +34,7 @@ pub const DEVICE_TAP: &str = "device_tap";
 pub const DEVICE_TYPE: &str = "device_type";
 pub const DEVICE_KEY: &str = "device_key";
 pub const DEVICE_SWIPE: &str = "device_swipe";
+pub const DEVICE_STEPS: &str = "device_steps";
 pub const VERIFY_BEGIN: &str = "verify_begin";
 pub const VERIFY_CHECK: &str = "verify_check";
 pub const VERIFY_FINISH: &str = "verify_finish";
@@ -55,7 +61,8 @@ fn entry(name: &'static str, about: &'static str, properties: Value, required: &
     }
 }
 
-const ON_DEVICE: [&str; 10] = [
+const ON_DEVICE: [&str; 11] = [
+    DEVICE_STEPS,
     DEVICE_STOP,
     OPEN_APP,
     GET_TREE,
@@ -67,6 +74,8 @@ const ON_DEVICE: [&str; 10] = [
     WEB_CONSOLE,
     VERIFY_BEGIN,
 ];
+const ANSWERS: [&str; 5] = [OPEN_APP, DEVICE_TAP, DEVICE_TYPE, DEVICE_KEY, DEVICE_SWIPE];
+const LOOK: &str = "false: answer at once, without the new screen. Default: true.";
 const WHICH: &str = "Which started device: its id from device_start, or web, android or ios when \
                      only one of that kind is started. Default: the device started or chosen \
                      last.";
@@ -78,9 +87,16 @@ pub fn entries() -> Vec<Entry> {
         .filter(|entry| ON_DEVICE.contains(&entry.name))
     {
         entry.input["properties"]["device"] = json!({ "type": "string", "description": WHICH });
+        if ANSWERS.contains(&entry.name) {
+            entry.input["properties"]["look"] = json!({ "type": "boolean", "description": LOOK });
+        }
     }
     entries.extend(drawing::entries());
     entries
+}
+
+fn target() -> Value {
+    json!({ "type": ["string", "object"] })
 }
 
 fn listed() -> Vec<Entry> {
@@ -154,7 +170,7 @@ fn listed() -> Vec<Entry> {
         ),
         entry(
             DEVICE_KEY,
-            "Press one key.",
+            "Press one key. On an iPhone or iPad back is a swipe from the left edge.",
             json!({ "key": {
                 "type": "string",
                 "enum": ["enter", "tab", "escape", "backspace", "back", "home"],
@@ -171,6 +187,52 @@ fn listed() -> Vec<Entry> {
                 "to_y": whole("End, down."),
             }),
             &["from_x", "from_y", "to_x", "to_y"],
+        ),
+        entry(
+            DEVICE_STEPS,
+            "Play a list of up to 25 steps on one device in one call: the fast way to go through \
+             screens, fill a form or test something. Each step waits for its target to appear and \
+             for the screen to be quiet, so no waits are needed between them. It stops at the \
+             first step that fails and says why; the answer has the screen at the end. A target is \
+             the name of an element (\"Sign in\"), a reference (\"e12\") or {\"role\": \
+             \"button\", \"name\": \"Save\", \"nth\": 2}, and may be on a screen that \
+             an earlier step opens. A list that passed can be kept with scenario_save.",
+            json!({ "steps": {
+                "type": "array",
+                "maxItems": 25,
+                "description": "In order. Each step does one thing: {\"open\": \"com.shop\"}, \
+                                {\"tap\": \"Sign in\"}, {\"type\": \"Aigerim\", \"into\": \
+                                \"Name\"}, {\"key\": \"enter\"}, {\"swipe\": \"up\", \"by\": 0.5}, \
+                                {\"wait_for\": \"Orders\"}, {\"check\": \"It is saved\", \
+                                \"there\": \"Saved\"}. A check takes there, gone, enabled or \
+                                disabled with a target, or of with text or value.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "open": text("Address, package, activity or bundle id."),
+                        "tap": target(),
+                        "type": text("What to type."),
+                        "into": target(),
+                        "key": {
+                            "type": "string",
+                            "enum": ["enter", "tab", "escape", "backspace", "back", "home"],
+                        },
+                        "swipe": { "type": "string", "enum": ["up", "down", "left", "right"] },
+                        "by": { "type": "number", "description": "Share of the screen, 0 to 1." },
+                        "on": target(),
+                        "wait_for": target(),
+                        "check": text("What is checked, in words."),
+                        "there": target(),
+                        "gone": target(),
+                        "enabled": target(),
+                        "disabled": target(),
+                        "of": target(),
+                        "text": text("The name that of should have."),
+                        "value": text("The value that of should have."),
+                    },
+                },
+            } }),
+            &["steps"],
         ),
         entry(
             VERIFY_BEGIN,

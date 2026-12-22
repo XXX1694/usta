@@ -3,13 +3,9 @@ use serde_json::{Value, json};
 
 use crate::catalog::Entry;
 
-pub const INSTRUCTIONS: &str = "Drawing: you can draw in the chat, and the user sees it at once in \
-Usta's own look. Use draw_diagram for how something is built, flows or happens step by step, \
-draw_chart for numbers over time or side by side, draw_picture (SVG) only for what these two \
-cannot show. Draw when structure, order or proportion is the point; when one sentence is enough, \
-write the sentence. Say what is connected with what, never coordinates, colours or sizes. To \
-change a drawing call the tool again with the same id. Then add two or three sentences of your \
-own, and never repeat the drawing as a list or as ASCII art.";
+pub const INSTRUCTIONS: &str = "To explain how something is built, flows or compares, draw it in \
+the chat with draw_diagram, draw_chart or draw_picture, never as ASCII art. When one sentence is \
+enough, write the sentence.";
 
 pub fn is_drawing(tool: &str) -> bool {
     TOOLS.contains(&tool)
@@ -46,7 +42,10 @@ pub fn entries() -> Vec<Entry> {
             name: DIAGRAM,
             about: "Draw a diagram in the chat: architecture, flow, sequence, tree, states, \
                     classes or timeline. You say the nodes and what is connected with what, Usta \
-                    lays it out. Keep it to one look: at most about 14 nodes, names of one to \
+                    lays it out in its own look, so never give coordinates, colours or sizes. The \
+                    user sees it at once in the chat; add two or three sentences of your own \
+                    after it and do not repeat it as a list. To change a drawing call the tool \
+                    again with the same id. Keep it to one look: at most about 14 nodes, names of one to \
                     three words, a note only where the name is not enough, labels of one or two \
                     words and only on edges that need them. More than that: group nodes, or make \
                     several drawings, first the whole, then a part. Give nodes that belong \
@@ -132,12 +131,12 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             name: CHART,
-            about: "Draw a chart in the chat from real numbers: line or area over time, bar for \
+            about: "Draw a chart in the chat, in Usta's own look, from real numbers: line or area over time, bar for \
                     comparing (long names lie down by themselves), stacked, scatter, parts of a \
                     whole. Give the numbers in the call, or name a CSV file of the project. At \
                     most four series; give the one that matters as accent, the rest goes grey. \
                     Two measures with different units are two charts. Never invent or smooth \
-                    numbers.",
+                    numbers. The same id changes the chart that stands there.",
             input: json!({
                 "type": "object",
                 "properties": heading(json!({

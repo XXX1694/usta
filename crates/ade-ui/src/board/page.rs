@@ -212,6 +212,7 @@ impl BoardPage {
                 name: lane.name.clone(),
                 still: lane.still.clone(),
                 film: lane.film.clone(),
+                unseen: lane.unseen.clone(),
             };
             let film = cx.new(|cx| Film::of(evidence, cx));
             cx.subscribe(&film, move |this, _, _: &Played, cx| {

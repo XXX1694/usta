@@ -35,6 +35,10 @@ pub trait Tools: Send + Sync + 'static {
 
     fn heard(&self, _session: SessionId, _tool_use: &str, _by: Caller) {}
 
+    fn plan_of(&self, _session: SessionId, _tool: &str, _arguments: &Value) -> Option<String> {
+        None
+    }
+
     fn types_a_password(&self, _session: SessionId, _arguments: &Value) -> bool {
         false
     }

@@ -76,7 +76,8 @@ impl Element for Lazy {
             row.prepaint(window, cx);
             return;
         }
-        if !self.always && !is_near(bounds, window.content_mask().bounds) {
+        let is_wanted = self.always || window.is_a11y_active();
+        if !is_wanted && !is_near(bounds, window.content_mask().bounds) {
             return;
         }
         let room = bounds.size.map(AvailableSpace::Definite);

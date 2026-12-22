@@ -1,11 +1,14 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ade_board::{Limit, Patience};
 use ade_core::{EventBus, SessionId};
-use ade_devices::live::{Area, Live};
+use ade_devices::live::{Area, Clock, Live};
 use ade_devices::{Before, DemoPhone, Device, DeviceError, Frame, Key, Node, Setting, Target};
-use ade_mcp::{Asked, Listed, Machine, Reply, Toolbox};
+use ade_mcp::{Asked, Listed, Machine, Reply, Rules, Toolbox};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -14,11 +17,20 @@ pub const TWO: &str = "ios:two";
 
 pub type Log = Arc<Mutex<Vec<String>>>;
 
+#[derive(Default)]
+pub struct Weather {
+    pub echoes: AtomicBool,
+    pub starting: Mutex<Option<Receiver<()>>>,
+    pub stopping: Mutex<Option<Receiver<()>>>,
+}
+
 struct Named {
     name: String,
     phone: DemoPhone,
     log: Log,
     slowness: Duration,
+    weather: Arc<Weather>,
+    typed: String,
 }
 
 impl Named {
@@ -39,6 +51,10 @@ impl Device for Named {
         self.name.clone()
     }
 
+    fn lasting_name(&self) -> Option<String> {
+        Some(format!("{} for good", self.name))
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         self.note(format!("open {target}"));
         self.phone.open(target)
@@ -46,7 +62,20 @@ impl Device for Named {
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
         std::thread::sleep(self.slowness);
-        self.phone.tree()
+        let mut tree = self.phone.tree()?;
+        if self.weather.echoes.load(Ordering::SeqCst) {
+            let name = format!("You typed {}", self.typed);
+            tree.children.push(Node {
+                name,
+                reference: "echo".to_owned(),
+                ..Node::new("text")
+            });
+        }
+        Ok(tree)
+    }
+
+    fn problems(&mut self) -> Vec<String> {
+        vec![format!("the form got {}", self.typed)]
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
@@ -56,6 +85,7 @@ impl Device for Named {
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
         self.note(format!("type {text}"));
+        text.clone_into(&mut self.typed);
         self.phone.type_text(text, into)
     }
 
@@ -91,6 +121,10 @@ impl Device for Named {
 
     fn stop(&mut self) -> Result<(), DeviceError> {
         self.note("stop");
+        let slowly = self.weather.stopping.lock().unwrap().take();
+        if let Some(slowly) = slowly {
+            let _ = slowly.recv();
+        }
         Ok(())
     }
 }
@@ -98,24 +132,48 @@ impl Device for Named {
 pub struct Harbor {
     pub log: Log,
     pub slowness: Duration,
+    pub weather: Arc<Weather>,
 }
 
 impl Machine for Harbor {
     fn list(&self) -> Vec<Listed> {
         vec![
-            Listed::ready(ONE, "a phone").named("Phone One"),
+            Listed::ready(ONE, "a phone")
+                .named("Phone One")
+                .already_on(),
             Listed::ready(TWO, "a phone").named("Phone Two"),
             Listed::missing("android", "adb is not installed"),
         ]
     }
 
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+        let slowly = self.weather.starting.lock().unwrap().take();
+        if let Some(slowly) = slowly {
+            let _ = slowly.recv();
+        }
         Ok(Box::new(Named {
             name: device.to_owned(),
             phone: DemoPhone::default(),
             log: Arc::clone(&self.log),
             slowness: self.slowness,
+            weather: Arc::clone(&self.weather),
+            typed: String::new(),
         }))
+    }
+
+    fn abandon(&self) {
+        self.log.lock().unwrap().push("machine abandon".to_owned());
+    }
+
+    fn rules(&self) -> Option<Rules> {
+        Some(Rules {
+            limit: Limit {
+                gigabytes: 64.0,
+                cores: 32.0,
+            },
+            patience: Patience::default(),
+            clock: Clock::default(),
+        })
     }
 }
 
@@ -123,6 +181,7 @@ pub struct Pier {
     pub toolbox: Toolbox,
     pub session: SessionId,
     pub log: Log,
+    pub weather: Arc<Weather>,
     pub project: TempDir,
     pub home: TempDir,
 }
@@ -138,9 +197,11 @@ pub fn pier_with(slowness: Duration) -> Pier {
 fn pier_at(slowness: Duration, home: TempDir) -> Pier {
     let project = TempDir::new().unwrap();
     let log = Log::default();
+    let weather = Arc::<Weather>::default();
     let machine = Arc::new(Harbor {
         log: Arc::clone(&log),
         slowness,
+        weather: Arc::clone(&weather),
     });
     let toolbox = Toolbox::on(EventBus::new(4_096), home.path(), machine);
     let session = SessionId::new();
@@ -149,6 +210,7 @@ fn pier_at(slowness: Duration, home: TempDir) -> Pier {
         toolbox,
         session,
         log,
+        weather,
         project,
         home,
     }

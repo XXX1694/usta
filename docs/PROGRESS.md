@@ -34,7 +34,7 @@ Branch `claude/admiring-mirzakhani-4885d3` holds the work of 2026-12-22 on top o
 
 On `c46a41f` (2026-12-22, 19:33): all 84 suites of `ade-ui` green, three of them (`bridge`, `board_start` and `board_scenes`) only on a second run, the first two after timeouts at a load of about 20 and the third after a fix; `ade-core`, `ade-bridge`, `ade-git`, `ade-project`, `ade-devices`, `ade-mcp` and `ade-board` green; clippy with `-D warnings` clean with and without `driver`; `--smoke` prints `SMOKE_OK`. Not run on it: `ade-ui` `perf` and the suites of `ade-terminal`. A live chat with the real `claude` on the same build: Opus as an orchestrator, two subagents at once, 47 s, 8 tests written and passed, the answer with a table.
 
-Left to do: merge the quick hands and write their speed below; `perf` in release, before and after; an agent on iOS and on Android inside Usta, filmed. After that whoever resumes starts from Needs the user and Known issues. The report on the first build, phases 0 to 7, is `## Итог` at the end.
+Left to do: `perf` in release, before and after. The quick hands are on `top-tier/quick`, their speed is in Speed, in short. After that whoever resumes starts from Needs the user and Known issues. The report on the first build, phases 0 to 7, is `## Итог` at the end.
 
 How to run: `cargo run -p ade-ui` opens the real store in `~/Library/Application Support/Usta/usta.db`; `--demo` plays the scripted feed with no store; `--data <file>` uses another store; folders given as arguments are added as projects; `--smoke` never opens the user's store.
 
@@ -339,6 +339,7 @@ Not measured: frames as the display shows them (that needs the real window in fr
 - 2026-12-20. **`libc` for `setsid`.** `std` has no stable way to start a child in its own session (`CommandExt::setsid` is unstable in 1.100), so `ade-project` calls `libc::setsid` in `pre_exec`. It was the only `unsafe` block until Phase 6; `ade-devices` adds the rest: the two pipes Chrome talks over (`pipe`, `fcntl`, `dup2` in `pre_exec`) and `kill` / `killpg` for the browser and a booting emulator when Usta quits. With a plain process group an interactive shell stopped itself whenever Usta had a controlling terminal, and every check ran out of time.
 - 2026-12-20. **Run and Setup.** They run only on a click, in terminal tabs of the session (`Run`, `Setup`), from the approved text. `Run` opens Preview; the web surface opens only `http` / `https` addresses, in the system browser until Phase 6 embeds it. Runtime shows the Run terminal, the last six requests read from its visible screen and the latest result of each check.
 - 2026-12-20. **Agent kit.** Agents are `.claude/agents/<name>.md`, skills `.claude/skills/<name>/SKILL.md`; the personal library is `<data folder>/library` and starts with `planner`, `implementer`, `reviewer`. New names take lowercase letters, digits and dashes; existing files with other names stay readable. Renaming a skill renames its folder, so its other files stay. The importer makes unique names against the project's skills, lets the user edit name and description, turns Cyrillic file names into Latin and drops front matter keys other than `name` and `description`, so an imported prompt cannot bring `allowed-tools` with it.
+- 2026-12-22. **The model of an agent** is the line `model:` in its file; without it the agent runs on the session's model. `qa` comes with `haiku`, because it presses buttons and does not write code. A personal library that already exists gets the new `qa` only when its copy was never edited (`ade-project/library/before`).
 - 2026-12-20. **Phase 5 review (fresh-context reviewer on `8363b4b` and `c8618b3`): six required findings, all fixed.** (1) Checks never ran when Usta had a controlling terminal (`setsid`, test under `script`). (2) Renaming a skill deleted its other files. (3) The importer overwrote project skills of the same name. (4) The setup command had no button. (5) A check could be approved without its full text being visible, and could hide a second line. (6) This file. From its optional list: the same approval for run commands, unknown front matter dropped on import, leftover processes of a check killed, `Checks failed` no longer stays after the approval is dropped, approved-but-removed checks listed, the editor keeps the listed file name, the name rule matches its hint, YAML keywords quoted, Cyrillic slugs, an honest label when the library copy is replaced.
 
 - 2026-12-20. **Phase 4: where the worktree numbers live.** Disk usage, the holder and the state of each worktree are in the Worktrees tab of Project settings, not in the left rail as `docs/VISION.md` C words it: the rail stays one line per session, and a number per slot there would be the only figure in it that is not about a session. A session in a worktree shows `worktree N` after its branch in the header.
@@ -443,9 +444,38 @@ Measured on an M4 Pro (14 cores, 48 GB). The sources and the ways of measuring a
 
 After a SIGKILL of Usta an emulator it started ends by itself after 108 s, and a simulator it booted goes off at Usta's next start.
 
-**The agent's hands.** Before the work on quick hands, one tap and the reading of the new screen took, median of 20: 2164 ms on Android (2122 of them for reading), 620 ms on iOS (503) and 132 ms on a web page.
+**The agent's hands.** From a call to its answer, median and p95 of 20, on 2026-12-22 (`cargo test --release -p ade-mcp --test quick_live -- --ignored`, with `USTA_SIMULATOR` and `USTA_AVD`; no model in it):
 
-> **GAP, to be filled: the speed of the agent's hands after `top-tier/quick` and `top-tier/reader` are merged.** Median and p95 per platform for one tap with the new screen, steps a second for a list, and the time between two presses in a real `claude` run. Being measured on 2026-12-22.
+| | Web page | iOS simulator | Android emulator |
+| - | - | - | - |
+| Before: a tap, then a reading in a second call | 132 and 143 ms | 620 and 1000 ms | 2164 and 2376 ms |
+| Now: a tap answered with the new screen | 184 and 186 ms | Settings 965 and 1180 ms, Safari 789 and 946 ms | Settings 710 and 751 ms, Chrome 414 and 421 ms |
+| Now: text into a field, answered with the new screen | 179 and 184 ms | Safari 811 and 848 ms | Chrome 517 and 521 ms |
+| Now: a form of five steps in one `device_steps` call | 865 ms, 5.8 steps a second | Safari 2796 ms, 1.8 a second | Chrome 1717 ms, 2.9 a second |
+
+The rows do not compare one to one. "Before" was a debug build on a busy Mac, did not wait for the end of a transition, so the reading could show half of two screens, and left out the model's turn between the two calls. "Now" waits until the picture is quiet: a page of Settings slides in for about 0.55 s on iOS, and that is most of the time that is left.
+
+With the real `claude` 2.1.355 on the small model, attached to a session of Usta (debug build), eight runs, 0.031 USD in all:
+
+| Task | Way | Model turns | First press to last answer |
+| - | - | - | - |
+| Fill in a form, web | a list | 3 | 1.3 s |
+| the same | single presses, `auto` mode | 4 | 6.2 s |
+| the same | single presses, `default` mode | 6 | 2.8 s |
+| the same, iPhone | a list | 3 | 6.3 s |
+| the same, iPhone | single presses, `auto` mode | 15 | 41.4 s |
+| the same, Android | a list | 3 | 4.6 s |
+| Two pages of Settings and one value, iPhone | lists, the model's choice | 7 | 28.3 s, about 17 s of it waiting for two things that were not there |
+| the same, Android | lists, the model's choice | 6 | 16.1 s |
+
+All eight ended with the right answer. The run on the iPhone's single presses pressed a wrong field on the way, and the one in Settings found that `back` did nothing on iOS; both faults and the long waits were fixed afterwards and not run again with a model.
+
+How it works, and why:
+- **An answer carries the new screen** (what changed when little did, else the outline), so no second call and no model turn is needed. `look: false` leaves it out; then the next reading or the next reference waits for the quiet that is still owed (`Screen::owed_calm`).
+- **Quiet comes from the picture** (`live/quiet.rs`): 150 ms after the last strong change. A scroll bar that fades at the edge is no change. When the tree is ahead of its picture, the answer waits for the picture, because Android swallows a press while a window opens.
+- **`device_steps`** plays up to 25 steps in the words of a scenario with the board's runner, stops at the first that fails and says what is there instead. A search gives up when the screen stood still for 2 s and nothing loads.
+- **On Android the agent presses through `adb shell input tap`,** not through the emulator's own channel (23 ms instead of 14): the panel of an emulator says it is a finger or a pen, and a pen near a text field writes. "Send" under a field did nothing, five times out of five. The person's touches in Preview still go through the panel.
+- **`back` on an iPhone** is a swipe from the left edge.
 
 ## The agent's cursor (2026-12-22)
 
@@ -459,7 +489,7 @@ What a person sees of a password: `password ••••`, in the label and in t
 
 The person has the screen (`Live::hold`) after any touch, key, wheel or button for 6 s, after Take over for 60 s. An act waits up to 4 s for it and is then refused; after a touch of the person the agent has to read the screen again, because its references are old. An act that already runs is finished; one that stands in line for the device waits too.
 
-Seen on film with the cursor over it: the demo phone (`cursor-*.mp4`) and the real simulator in Settings, driven through Usta's own tools (`ios-cursor*.mp4`, all in `.ade/runtime/top-tier/live`). Not seen: a real Claude Code session doing it, and the cursor over the emulator or a web page. On a phone drawn narrower than about 100 points the label is cut to a word.
+Seen on film with the cursor over it: the demo phone (`cursor-*.mp4`) and the real simulator in Settings, driven through Usta's own tools (`ios-cursor*.mp4`, all in `.ade/runtime/top-tier/live`). Later that day with a real `claude`, attached with `--mcp-config` to a session: over the emulator, the simulator and a web page (`hands-*.mp4` in the same folder; the one of the web page was filmed again without a model, after the cursor had stood still there during a list). Not seen: an agent that runs in the dock itself. On a phone drawn narrower than about 100 points the label is cut to a word.
 
 ## The device board, the view (2026-12-22)
 
@@ -490,8 +520,12 @@ Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pix
 - **An old database may hold, in clear, text that an agent typed on a device,** passwords too. Since `c4505d9` such text is never written down. Rows from before are left as they are, because Usta does not rewrite the owner's data by itself; deleting a session deletes its rows, though SQLite may keep the bytes in free pages for a while.
 - **Never proven with live devices:** an iPad; any Xcode but 26.4.1; any iOS but 26.4; any Android but API 35; several real devices of one kind at once (the limit of the board for two and more simulators or emulators and for 9 to 12 pages is computed, not measured); a display of 120 Hz; a run of hours; a physical phone, which Usta does not offer.
 - **The simulator's picture and touch use private frameworks of Xcode.** A new Xcode can change them. Usta checks what it finds, says what is missing and falls back to AXe, then to screenshots.
-- **On the board** a step in Safari takes 5 to 9 s and in Chrome on Android 4 to 10 s (before the quick hands). Text size does not enlarge a page in the phones' browsers, a language for such a page is refused in words, and a setting changed by a run that a crash cut short stays until the device is started through Usta again.
+- **On the board** a step in Safari takes 5 to 9 s and in Chrome on Android 4 to 10 s (before the quick hands; the same runner now takes 0.3 to 0.6 s a step in a list, the board itself was not measured again). Text size does not enlarge a page in the phones' browsers, a language for such a page is refused in words, and a setting changed by a run that a crash cut short stays until the device is started through Usta again.
 - **`composer_queue` hung once** under a heavy parallel run (`a_queue_goes_on_after_a_command_that_starts_no_turn`); 60 repeats under load passed. The queue has no loop of its own, so the test's real terminal is the first suspect.
+
+- **Claude Code holds back single presses in `auto` mode.** `device_tap`, `device_type` and `device_key` reached Usta 1.7 to 4 s after the model had asked for them, median 3 s; in `default` mode it is 0.18 s with the answer. `open_app`, readings and `device_steps` are not held back. Most likely the safety check of that mode; Usta neither causes it nor changes it. It is very likely where the 2.3 s for a tap on a web page came from, and one more reason for lists.
+- **A touch of the person on a text field of an emulator** (API 35) counts as a pen: Android may show its bar for handwriting over the app. The same happens in Android Studio.
+- **A list in Safari stays below two steps a second** (1.8).
 
 ### Open questions from design pass 2
 
@@ -512,7 +546,7 @@ Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pix
 - The screenshot budget is counted per verification run, and the agent opens runs and reports failed checks itself, so it stops careless screenshots, not a determined agent. Captures under `<data folder>/captures/<session>/` are removed by age only (30 days without a new capture, swept on the first tool call after a start), not at once with their session.
 - The two pipes to Chrome become close-on-exec one call after they are made; a process started by another thread in between inherits them, and the browser's end would then not be seen closing.
 - Preview does not switch to a device's tab by itself; the tab appears, and the frames start when it is opened.
-- The agent's typing on Android goes through `adb shell input text`, which takes ASCII only; other text is refused with that reason. The person's typing in Preview takes any script. The quick hands change the agent's way.
+- The agent's typing on Android goes through `adb shell input text` for ASCII and through the clipboard for everything else, which needs the live screen; without it other text is refused with that reason. Letters typed one by one in mixed scripts kept their order in 20 texts of 20 on the real emulator (Russian, Kazakh, English, digits).
 - An unnamed Android button is listed as `button [eN]` with its texts as children; tapping the text works.
 - Failed requests for a page's favicon are left out of `web_console`.
 - Option acts as Meta in a terminal by default, so characters that need Option on some keyboard layouts cannot be typed there until `Settings`, `Option is Meta` is turned off.

@@ -20,7 +20,9 @@
 - The agent's cursor on that screen: it goes to the element, frames it, presses, swipes and types, says in a few words what it does and shows the result of a check. Several agents at once have a colour and a shape each. Passwords are never shown.
 - Take over: touch the screen, type into it or press Take over, and the agent waits. Give back, or a quiet moment, lets it go on. The line under the screen always says who has it.
 - Scenarios: a way through the app that the agent checked once is kept as a readable file in the project and repeated without a model. Passwords are never written into it.
+- The agent tests in lists: up to 25 steps in one call, played without a model in between, about six a second on a web page, three on Android and two on an iPhone. The `qa` agent of the kit works that way and runs on a fast model; the model of an agent stands beside its name and is chosen in its editor.
 - The device board (`⌘⇧D`): one scenario on several simulators, emulators and web pages at once, in light and dark, with large text, in another language or turned. Every lane shows its live screen and its step, and the row where devices part stands out. The report shows the failed step, its picture and the seconds before it, and can go to the agent as a draft. The agent can start a run too.
+- At speed the agent's cursor walks ahead to the next place, shows whole words and leaves its last three places as a quiet trail.
 - The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
 
 ### Changed
@@ -30,6 +32,7 @@
 - Roles of subagents, actions and states are icons; the word is in the tooltip.
 - Far fewer words: settings are names, commands are nouns, an empty place is one short line. What is lost, allowed or secret is still said in full.
 - The interface uses the system font; the terminal keeps JetBrains Mono.
+- A press of the agent is answered with the new screen, so it no longer has to read it in a second step: under a second on phones, under 0.2 s on a web page. On Android this took more than two seconds before.
 - Tables in an agent's text are set tighter, and the cells of a row begin on one line.
 - The text you read stays where it is when a card comes or goes or a turn ends.
 - Changes puts the file name first, shows one line number, wraps between words, drops the raw `@@` lines and goes side by side only where two columns fit.
@@ -56,6 +59,8 @@
 - The feed shows the newest rows after a moment of heavy load; quitting waits for the history to be stored.
 - A web dialog no longer blocks the page for the agent, and a rotated Android screen takes touches where you see them.
 - Devices that Usta started are ended with it. When Usta was killed, an emulator ends within about two minutes and a simulator at the next start. An emulator you started yourself is left alone.
+- On an Android emulator a button near a text field no longer ignores the agent, and letters of different scripts no longer change places.
+- `back` works on an iPhone: a swipe from the left edge.
 - Two sessions on one device share it: taking over holds back both agents, and only the last session switches it off.
 - What an agent types on a device is no longer stored. Sessions from before may still hold such text, passwords too, until you delete them.
 

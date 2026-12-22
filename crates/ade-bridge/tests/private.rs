@@ -177,6 +177,12 @@ impl Tools for Fields {
         Box::pin(async { json!({}) })
     }
 
+    fn plan_of(&self, _: SessionId, tool: &str, arguments: &Value) -> Option<String> {
+        assert_eq!(tool, "scenario_run");
+        let name = arguments["name"].as_str().filter(|name| *name == "Pay")?;
+        Some(format!("Scenario {name}\n1. Tap the button \"Buy\""))
+    }
+
     fn types_a_password(&self, _: SessionId, arguments: &Value) -> bool {
         arguments["ref"] == "e3"
     }
@@ -194,4 +200,28 @@ async fn a_password_is_shown_as_one_even_while_the_card_waits() {
     open["tool_input"]["ref"] = "e4".into();
     let (_waits, card) = rig.asks(open).await;
     assert!(shown(&card).contains(SECRET));
+}
+
+fn a_run_of(id: &str, name: &str) -> Value {
+    json!({
+        "tool_name": RUN,
+        "tool_use_id": id,
+        "tool_input": { "name": name, "devices": ["web"], "values": { "code": SECRET } },
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_card_of_a_run_begins_with_its_steps_and_a_run_without_steps_says_so() {
+    let mut rig = rig_serving(Arc::new(Fields)).await;
+    let (_waits, card) = rig.asks(a_run_of("toolu_1", "Pay")).await;
+    let text = shown(&card);
+    assert!(
+        text.starts_with("Scenario Pay\n1. Tap the button \"Buy\"\n\n{"),
+        "{text}"
+    );
+    assert!(text.contains(SECRET), "the person sees the values");
+    assert!(!serde_json::to_string(&card).unwrap().contains(SECRET));
+
+    let (_waits, card) = rig.asks(a_run_of("toolu_2", "Unknown")).await;
+    assert!(shown(&card).starts_with("Usta could not read the steps"));
 }

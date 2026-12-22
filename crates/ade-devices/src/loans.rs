@@ -15,6 +15,7 @@ pub struct Loans {
     book: Arc<Mutex<Book>>,
 }
 
+#[derive(Debug)]
 pub struct Loan {
     loans: Loans,
     entry: Option<u64>,

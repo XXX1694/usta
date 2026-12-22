@@ -111,4 +111,4 @@ The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and 
 
 Usta is licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option. Unless you state otherwise, any contribution you intentionally submit for inclusion in Usta, as defined in the Apache-2.0 license, is dual licensed as above, without any additional terms or conditions.
 
-The bundled Manrope and JetBrains Mono fonts are under the SIL Open Font License 1.1 (`crates/ade-ui/assets/fonts`). The stack logos come from devicon (MIT License) and simple-icons (CC0 1.0) and remain trademarks of their owners (`crates/ade-ui/assets/brands/NOTICE.md`).
+The bundled JetBrains Mono font (`crates/ade-ui/assets/fonts`) and Manrope, used only in the link preview (`assets/social/fonts`), are under the SIL Open Font License 1.1. The stack logos come from devicon (MIT License) and simple-icons (CC0 1.0) and remain trademarks of their owners (`crates/ade-ui/assets/brands/NOTICE.md`).

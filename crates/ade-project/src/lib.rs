@@ -18,7 +18,7 @@ pub use config::{
 };
 pub use detect::{Detection, detect, profile, stack_labels};
 pub use error::ProjectError;
-pub use frontmatter::Document;
+pub use frontmatter::{Document, choose_model, model_in};
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};

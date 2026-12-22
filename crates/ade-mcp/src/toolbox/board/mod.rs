@@ -3,6 +3,8 @@ mod lender;
 mod orders;
 mod record;
 mod seat;
+mod shown;
+mod steps;
 mod tools;
 
 use std::path::{Path, PathBuf};
@@ -15,12 +17,15 @@ use tokio::sync::watch;
 
 pub(super) use record::{Tape, claim_in};
 pub use seat::SCENARIO;
+pub(super) use shown::plan_of;
+pub(super) use steps::types_a_password as a_step_types_a_password;
 pub(super) use tools::answer;
 
 use super::machine::Machine;
 use super::{ScreenView, Shared, Toolbox};
 use ledger::{Honest, Ledger};
 use lender::Lender;
+use shown::Shown;
 
 const REPORTS: &str = "reports";
 const TIME_TO_PUT_BACK: Duration = Duration::from_secs(15);
@@ -30,6 +35,7 @@ pub(super) struct Boards {
     lender: OnceLock<Arc<Lender>>,
     reports: PathBuf,
     ledger: Arc<Ledger>,
+    shown: Shown,
 }
 
 impl Boards {
@@ -40,6 +46,7 @@ impl Boards {
             lender: OnceLock::new(),
             ledger: Ledger::at(&reports),
             reports,
+            shown: Shown::default(),
         }
     }
 
@@ -57,23 +64,35 @@ impl Boards {
             let seats: Arc<dyn Seats> = Arc::clone(self.lender(shared)) as Arc<dyn Seats>;
             match shared.machine.rules() {
                 Some(rules) => Board::with(seats, &self.reports, rules.limit, rules.patience)
-                    .keeping_time_with(rules.clock),
+                    .keeping_time_with(rules.clock)
+                    .told_of_short_memory_by(|| false),
                 None => Board::new(seats, &self.reports),
             }
         })
     }
 
     pub(super) fn end_for(&self, session: SessionId) {
+        self.shown.forget(session);
         self.end(Some(&session.to_string()));
     }
 
-    fn end(&self, owner: Option<&str>) {
-        let Some(board) = self.board.get() else {
-            return;
-        };
-        if !board.end(owner, TIME_TO_PUT_BACK) {
+    pub(super) fn stop_all(&self) {
+        if let Some(board) = self.board.get() {
+            board.end(None, Duration::ZERO);
+        }
+    }
+
+    pub(super) fn end_runs(&self) -> bool {
+        self.end(None)
+    }
+
+    fn end(&self, owner: Option<&str>) -> bool {
+        let board = self.board.get();
+        let is_over = board.is_none_or(|board| board.end(owner, TIME_TO_PUT_BACK));
+        if !is_over {
             tracing::warn!("a run did not end in time, a device may keep its settings");
         }
+        is_over
     }
 
     pub(super) fn end_all(&self) {

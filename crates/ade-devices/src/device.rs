@@ -53,6 +53,10 @@ pub trait Device: Send {
 
     fn label(&self) -> String;
 
+    fn lasting_name(&self) -> Option<String> {
+        Some(self.label())
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError>;
 
     fn tree(&mut self) -> Result<Node, DeviceError>;
@@ -81,6 +85,10 @@ pub trait Device: Send {
         None
     }
 
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        self.place_of(target)
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         Err(DeviceError::Refused(
             "this device does not take touches from the preview".to_owned(),
@@ -97,6 +105,10 @@ pub trait Device: Send {
 
     fn quit_app(&mut self, _app: &str) -> Result<(), DeviceError> {
         Ok(())
+    }
+
+    fn is_loading(&mut self) -> bool {
+        false
     }
 
     fn problems(&mut self) -> Vec<String> {

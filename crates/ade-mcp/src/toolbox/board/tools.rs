@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
-use ade_board::{Order, Platform, Variant};
+use ade_board::{Order, Platform, Stop, Variant};
 use ade_bridge::Asked;
 use ade_core::{SessionId, board_platform};
 use ade_devices::{Orientation, TextSize, Theme};
 use serde_json::Value;
 
+use super::steps::play;
 use crate::catalog;
 use crate::reply::Reply;
 use crate::toolbox::Toolbox;
@@ -13,9 +14,13 @@ use crate::toolbox::handle::{needed, word};
 
 const NO_RUN: &str = "There is no finished verification run in this session. Open the app, act \
                       between verify_begin and verify_finish, then save it.";
+const NOT_ITS_OWN: &str = "There is no such run in this session. Start one with scenario_run.";
 const MOST_REMARKS: usize = 5;
 
-pub(crate) fn answer(toolbox: &Toolbox, asked: &Asked) -> Option<Reply> {
+pub(crate) fn answer(toolbox: &Toolbox, asked: &Asked, until: &Stop) -> Option<Reply> {
+    if asked.tool == catalog::DEVICE_STEPS {
+        return Some(play(toolbox, asked, until).unwrap_or_else(Reply::refused));
+    }
     let session = asked.session;
     let arguments = &asked.arguments;
     let answer = match asked.tool.as_str() {
@@ -143,7 +148,10 @@ fn variant(given: &Value) -> Result<Variant, String> {
 }
 
 fn run(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<String, String> {
-    let scenario = toolbox.shelf(session)?.get(needed(arguments, "name")?)?;
+    let name = needed(arguments, "name")?;
+    let scenario = toolbox.shelf(session)?.get(name)?;
+    let shown = &toolbox.shared.boards.shown;
+    shown.agrees(session, name, &scenario)?;
     let devices = arguments["devices"].as_array();
     let devices: Vec<String> = devices
         .into_iter()
@@ -187,15 +195,24 @@ fn run(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<Strin
     ))
 }
 
+fn is_its_own(toolbox: &Toolbox, session: SessionId, run: &str) -> bool {
+    let state = toolbox.board().state().borrow().clone();
+    let owner = state.run(run).map(|run| run.owner.as_str());
+    owner == Some(session.to_string().as_str())
+}
+
 fn result(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<String, String> {
     let view = toolbox.board();
+    if word(arguments, "run").is_some_and(|run| !is_its_own(toolbox, session, run)) {
+        return Err(NOT_ITS_OWN.to_owned());
+    }
     view.board
         .result(word(arguments, "run"), &session.to_string())
 }
 
-fn stop(toolbox: &Toolbox, _: SessionId, arguments: &Value) -> Result<String, String> {
+fn stop(toolbox: &Toolbox, session: SessionId, arguments: &Value) -> Result<String, String> {
     let run = needed(arguments, "run")?;
-    if toolbox.board().stop(run) {
+    if is_its_own(toolbox, session, run) && toolbox.board().stop(run) {
         Ok("Stopping. The settings are put back first.".to_owned())
     } else {
         Err(format!("The run {run} is not going on."))

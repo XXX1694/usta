@@ -9,12 +9,13 @@ use ade_devices::live::Clock;
 use chrono::Local;
 use tokio::sync::watch;
 
-use crate::crew::{self, Group, Job};
-use crate::lane::{Done, Patience};
+use crate::crew::{self, Group, grouped};
 use crate::limit::Limit;
+use crate::outcome::Done;
+use crate::patience::Patience;
 use crate::report;
 use crate::room::Room;
-use crate::scenario::{Platform, Scenario};
+use crate::scenario::Scenario;
 use crate::seat::{Seats, Stop};
 use crate::state::{BoardState, LaneIs, LaneState, RunIs, RunState, StepState};
 use crate::variant::{Place, Variant, lane_name};
@@ -102,6 +103,14 @@ impl Board {
     pub fn keeping_time_with(mut self, clock: Clock) -> Self {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
             shared.clock = clock;
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn told_of_short_memory_by(mut self, is_short: fn() -> bool) -> Self {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.room = Room::checked_by(shared.limit, is_short);
         }
         self
     }
@@ -269,39 +278,6 @@ fn asked_for_values(scenario: &Scenario, values: &BTreeMap<String, String>) -> R
          not have it, then pass it in values.",
         missing.join(", ")
     ))
-}
-
-fn grouped(places: &[Place], variants: &[Variant], pages: &AtomicUsize) -> Vec<Group> {
-    let mut lanes = 0;
-    let mut job = |variant: &Variant| {
-        lanes += 1;
-        Job {
-            lane: lanes - 1,
-            variant: variant.clone(),
-        }
-    };
-    let mut groups = Vec::new();
-    for place in places {
-        if place.platform == Platform::Web {
-            for variant in variants {
-                let page = pages.fetch_add(1, Ordering::Relaxed) + 1;
-                let device = format!("{}#{page}", place.device);
-                groups.push(Group {
-                    place: Place {
-                        device,
-                        ..place.clone()
-                    },
-                    jobs: vec![job(variant)],
-                });
-            }
-        } else {
-            groups.push(Group {
-                place: place.clone(),
-                jobs: variants.iter().map(&mut job).collect(),
-            });
-        }
-    }
-    groups
 }
 
 impl Shared {

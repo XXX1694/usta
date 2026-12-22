@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use crate::aim::is_an_input;
 use crate::compare::Seen;
-use crate::lane::{Done, Outcome};
+use crate::outcome::{Done, Outcome};
 use crate::state::{Difference, DifferenceIs, RunState};
 
 const MOST_MISSING: usize = 3;

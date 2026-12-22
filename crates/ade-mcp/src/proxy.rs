@@ -17,6 +17,7 @@ use crate::{catalog, drawing};
 
 const PATIENCE: Duration = Duration::from_secs(330);
 const TOOL_USE: &str = "claudecode/toolUseId";
+const CANCELLED: &str = "The call was cancelled.";
 const NOT_RUNNING: &str = "Usta is not running, so its device tools cannot answer. Open Usta \
                            and start the session there.";
 
@@ -96,7 +97,11 @@ impl<F: Forward> ServerHandler for Proxy<F> {
         let arguments = Value::Object(request.arguments.unwrap_or_default());
         let tool_use = context.meta.0.get(TOOL_USE).and_then(Value::as_str);
         let tool_use = tool_use.map(str::to_owned);
-        let reply = self.forward.forward(name, arguments, tool_use).await;
+        let forwarded = self.forward.forward(name, arguments, tool_use);
+        let reply = tokio::select! {
+            reply = forwarded => reply,
+            () = context.ct.cancelled() => Reply::refused(CANCELLED),
+        };
         let mut content = vec![ContentBlock::text(reply.text)];
         if let Some(picture) = reply.picture {
             content.push(ContentBlock::image(picture.data, picture.mime));
