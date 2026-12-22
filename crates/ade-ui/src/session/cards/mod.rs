@@ -5,6 +5,7 @@ mod held;
 mod keys;
 mod permission;
 mod question;
+mod rest;
 
 pub(crate) use face::{Face, actions, face};
 pub(crate) use held::Held;

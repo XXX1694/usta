@@ -139,7 +139,7 @@ pub(in super::super) fn permission(
         .into_iter()
         .map(|(decision, button)| {
             let request_id = request_id.clone();
-            button.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
                 let reason = (decision == PermissionDecision::Deny)
                     .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
                     .flatten();
@@ -149,7 +149,7 @@ pub(in super::super) fn permission(
                     decision,
                     reason,
                 };
-                this.reply(id, reply, window, cx);
+                this.reply_if_meant(id, Some(click), reply, window, cx);
             }))
         });
     let (footer, terminal) = if moved {
@@ -177,10 +177,12 @@ pub(in super::super) fn permission(
         detail,
         held,
         sent,
+        ready: view.ready_share(id, cx),
     };
     let open = Button::new(ids::permission_action(id, "whole"))
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
-    let slip = face(shown, footer, terminal, open, cx)
+    let slip = view
+        .guarded(id, face(shown, footer, terminal, open, cx))
         .test_support()
         .track_focus(&card);
     let note = beside_it.and_then(|sign| beside(event, sign, sheet, cx));

@@ -13,6 +13,7 @@ use gpui_kit::{
 use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
+use super::rest::not_yet;
 use super::{WAITS, beside, moved, slip, title_line, waits};
 use crate::emblem::emblem;
 use crate::fill;
@@ -73,16 +74,15 @@ pub(in super::super) fn question(
     let in_terminal = view.cockpit.read(cx).has_agent(session_id, cx);
     let skip = {
         let request_id = request_id.clone();
-        cx.listener(move |this, _: &ClickEvent, window, cx| {
+        cx.listener(move |this, click: &ClickEvent, window, cx| {
             let skipped = UserReply::Question {
                 session_id,
                 request_id: request_id.clone(),
                 answer: QuestionAnswer::Skipped,
             };
-            if !(elsewhere && in_terminal) {
-                this.reply(id, skipped, window, cx);
-            }
-            if in_terminal {
+            let told = (elsewhere && in_terminal)
+                || this.reply_if_meant(id, Some(click), skipped, window, cx);
+            if in_terminal && told {
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }
@@ -100,21 +100,23 @@ pub(in super::super) fn question(
     let card = slip(cx)
         .child(waits(!sent, cx))
         .id(ids::question_card(id))
+        .map(|slip| view.guarded(id, slip))
         .child(title_line(question.clone()))
         .child(
             v_flex()
                 .id(ids::question_options(id))
                 .mx(-space::S2)
-                .role(Role::RadioGroup)
+                .role(Role::Group)
+                .opacity(not_yet(view.ready_share(id, cx)))
                 .aria_label(question.clone())
                 .children(options.iter().zip(&keys.options).enumerate().map(
                     |(index, (label, focus))| {
                         let stop = index == choice.unwrap_or_default();
                         option(label, index, choice == Some(index), cx)
                             .id(ids::question_option(id, index))
-                            .role(Role::RadioButton)
+                            .role(Role::Button)
                             .aria_label(label.clone())
-                            .aria_toggled((choice == Some(index)).into())
+                            .aria_selected(choice == Some(index))
                             .aria_position_in_set(index + 1)
                             .aria_size_of_set(options.len())
                             .cursor_pointer()
@@ -124,7 +126,7 @@ pub(in super::super) fn question(
                             .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
                                 this.point_at(id, index, window, cx);
                                 if !click.is_keyboard() {
-                                    this.answer(id, window, cx);
+                                    this.answer(id, Some(click), window, cx);
                                 }
                             }))
                             .test_support()

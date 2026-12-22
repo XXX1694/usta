@@ -120,6 +120,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             detail: "",
             held,
             sent: false,
+            ready: 1.0,
         },
         footer,
         terminal,

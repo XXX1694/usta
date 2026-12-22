@@ -94,6 +94,7 @@ pub struct SessionView {
     goal: GoalState,
     queue: QueueState,
     cards: cards::HeldCards,
+    cards_in_sight: bool,
     walk: Walk<EventId>,
     walking: bool,
     drafts: drafts::Drafts,
@@ -179,6 +180,7 @@ impl SessionView {
             goal: GoalState::default(),
             queue: QueueState::default(),
             cards: cards::HeldCards::default(),
+            cards_in_sight: false,
             walk: Walk::new(cx),
             walking: false,
             drafts: drafts::Drafts::default(),
@@ -195,18 +197,6 @@ impl SessionView {
 
     pub fn is_expanded(&self, key: EventId) -> bool {
         self.expanded.contains(&key)
-    }
-
-    pub fn choice(&self, question: EventId) -> Option<usize> {
-        self.choices.get(&question).copied()
-    }
-
-    pub fn has_replied(&self, card: EventId) -> bool {
-        self.replied.contains(&card)
-    }
-
-    pub fn waiting_cards(&self) -> usize {
-        self.cards.len()
     }
 
     pub fn row_count(&self) -> usize {
@@ -284,6 +274,7 @@ impl SessionView {
         };
         let key = item.key();
         self.hold(&item, window, cx);
+        self.wake_until_ready(key, window, cx);
         if let TimelineItem::Prompt(event) = &item {
             self.keep_paste(event);
         }

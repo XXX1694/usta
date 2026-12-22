@@ -12,6 +12,7 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
+use support::wakeups::let_cards_rest;
 use support::{feed, frame, next_reply, open, open_session, trace, world};
 
 const REQUEST: &str = "Bash:flutter pub add local_auth";
@@ -37,6 +38,7 @@ fn a_permission_card_sends_the_decision_the_user_clicked(cx: &mut TestAppContext
     events.push(BusEvent::Trace(Arc::new(request.clone())));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
 
     cx.update(|window, cx| {
         assert!(window.find(ids::permission_card(card)).visible());
@@ -75,6 +77,7 @@ fn a_permission_card_takes_one_decision_only(cx: &mut TestAppContext) {
     events.push(BusEvent::Trace(Arc::new(request)));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
 
     cx.update(|window, cx| window.click(ids::permission_action(card, "deny"), cx));
     frame(cx);
@@ -108,6 +111,7 @@ fn a_card_without_a_bus_stays_answerable(cx: &mut TestAppContext) {
     events.push(BusEvent::Trace(Arc::new(request)));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
 
     cx.update(|window, cx| window.click(ids::permission_action(card, "allow"), cx));
     frame(cx);
@@ -141,6 +145,7 @@ fn one_click_on_an_option_answers_a_question_and_only_once(cx: &mut TestAppConte
     events.push(BusEvent::Trace(Arc::new(question)));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
 
     assert!(subscription.try_recv().is_none());
     cx.update(|window, cx| {
@@ -190,6 +195,7 @@ fn skipping_a_question_sends_a_skip(cx: &mut TestAppContext) {
     events.push(BusEvent::Trace(Arc::new(question)));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
 
     cx.update(|window, cx| window.click(ids::question_action(card, "skip"), cx));
     assert_eq!(
@@ -217,6 +223,7 @@ fn a_card_of_a_subagent_shows_what_it_was_sent_to_do(cx: &mut TestAppContext) {
     }
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
     cx.update(|window, _| {
         assert!(window.find(ids::permission_action(card, "task")).visible());
         let of_main = ids::permission_action(main, "task");

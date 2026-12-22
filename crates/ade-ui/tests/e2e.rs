@@ -17,6 +17,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use support::repo::Repo;
 use support::scripted::{AGENT_SESSION, ScriptedAgent, Task, scripted_agent};
 use support::settings::{choose, click, typed};
+use support::wakeups::let_cards_rest;
 use support::{cockpit, frame, later, open_on, open_session, use_plain_shell, wait_until};
 
 const FILE: &str = "src/notes.txt";
@@ -261,6 +262,7 @@ fn a_task_goes_from_a_prompt_to_a_commit_and_is_there_after_a_restart(
     let (shell, cx) = open_on(cx, &bus);
     let (run, card) = asked_before_the_edit(&places, &shell, &bus, cx);
     let (cockpit, session) = (run.cockpit.clone(), run.session);
+    let_cards_rest(cx);
     cx.update(|window, cx| window.click(ids::permission_action(card, "allow"), cx));
 
     wait_until(cx, "the agent to finish its turn", |cx| {
@@ -350,6 +352,7 @@ fn a_denied_edit_never_reaches_the_file(cx: &mut TestAppContext) {
     let (shell, cx) = open_on(cx, &bus);
     let (run, card) = asked_before_the_edit(&places, &shell, &bus, cx);
     let (cockpit, session) = (run.cockpit.clone(), run.session);
+    let_cards_rest(cx);
     cx.update(|window, cx| window.click(ids::permission_action(card, "deny"), cx));
 
     wait_until(cx, "the agent to end its turn", |cx| {

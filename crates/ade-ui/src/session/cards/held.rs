@@ -13,6 +13,7 @@ use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, 
 
 use super::super::SessionView;
 use super::body::markdown;
+use super::rest::Rest;
 use crate::session::reader::Reading;
 use crate::tokens::{size, space};
 
@@ -117,6 +118,7 @@ enum Hands {
 struct Waiting {
     session: SessionId,
     hands: Hands,
+    rest: Rc<Rest>,
 }
 
 #[derive(Default)]
@@ -128,6 +130,14 @@ impl HeldCards {
             Hands::Permission { held, .. } => Some(held),
             Hands::Question(_) => None,
         }
+    }
+
+    pub(super) fn rest(&self, id: EventId) -> Option<&Rc<Rest>> {
+        Some(&self.0.get(&id)?.rest)
+    }
+
+    pub(super) fn rests(&self) -> impl Iterator<Item = &Rc<Rest>> {
+        self.0.values().map(|waiting| &waiting.rest)
     }
 
     pub(super) fn show_whole(&mut self, id: EventId) -> bool {
@@ -175,6 +185,18 @@ impl HeldCards {
 }
 
 impl SessionView {
+    pub fn choice(&self, question: EventId) -> Option<usize> {
+        self.choices.get(&question).copied()
+    }
+
+    pub fn has_replied(&self, card: EventId) -> bool {
+        self.replied.contains(&card)
+    }
+
+    pub fn waiting_cards(&self) -> usize {
+        self.cards.len()
+    }
+
     pub(in super::super) fn hold(
         &mut self,
         item: &TimelineItem,
@@ -197,6 +219,7 @@ impl SessionView {
         self.cards.0.entry(event.id).or_insert_with(|| Waiting {
             session: event.session_id,
             hands: Hands::Question(Options::new(options.len(), cx)),
+            rest: Rc::default(),
         });
     }
 
@@ -240,7 +263,7 @@ impl SessionView {
                     decision: PermissionDecision::Deny,
                     reason: Some(words),
                 };
-                this.reply(id, denied, window, cx);
+                this.reply_if_meant(id, None, denied, window, cx);
             },
         );
         let watched = cx.observe(&held.reason, |_, _, cx| cx.notify());
@@ -252,6 +275,7 @@ impl SessionView {
                     held,
                     _subscriptions: [subscription, watched],
                 },
+                rest: Rc::default(),
             },
         );
     }

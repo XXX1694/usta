@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::{body, noted_card};
+use super::rest::not_yet;
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
 use crate::tokens::{Type, press, size, space};
@@ -44,6 +45,7 @@ pub(crate) struct Face<'a> {
     pub detail: &'a str,
     pub held: &'a Held,
     pub sent: bool,
+    pub ready: f32,
 }
 
 pub(crate) fn actions(
@@ -123,6 +125,7 @@ pub(crate) fn face(
         detail,
         held,
         sent,
+        ready,
     } = face;
     let plan = is_plan(tool);
     let title = if plan {
@@ -166,7 +169,11 @@ pub(crate) fn face(
             )
             .test_support()
     });
-    let decide = h_flex().w_full().gap(space::S2).children(buttons);
+    let decide = h_flex()
+        .w_full()
+        .gap(space::S2)
+        .opacity(not_yet(ready))
+        .children(buttons);
     slip(cx)
         .child(noted_card(held))
         .child(waits(in_terminal || !sent, cx))

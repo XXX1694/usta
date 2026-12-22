@@ -12,6 +12,7 @@ use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
 
+use support::wakeups::let_cards_rest;
 use support::{feed, frame, next_reply, open, open_session, trace, world};
 
 struct Card {
@@ -45,6 +46,7 @@ fn shown<'a>(
     events.push(BusEvent::Trace(Arc::new(request)));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
     let card = Card {
         id,
         session: running.id,
@@ -230,7 +232,7 @@ fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut Test
     frame(cx);
 
     press(cx, "cmd-shift-a");
-    frame(cx);
+    let_cards_rest(cx);
     press(cx, "enter");
     assert!(replies.try_recv().is_none());
     for _ in 0..2 {

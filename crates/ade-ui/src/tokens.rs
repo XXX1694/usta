@@ -175,6 +175,8 @@ pub mod motion {
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
     pub const ROOM: Duration = Duration::from_millis(300);
+    pub const REST: Duration = Duration::from_millis(300);
+    pub const SERIES: Duration = Duration::from_secs(1);
     pub const DEVELOP: Duration = Duration::from_millis(420);
     pub const TURN: Duration = Duration::from_millis(240);
     pub const STAGGER: Duration = Duration::from_millis(70);
@@ -315,6 +317,8 @@ pub mod press {
 
     pub const PAD: Pixels = px(9.4);
     pub const NEARER: Pixels = px(3.);
+    pub const SLACK: Pixels = px(4.);
+    pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Pixels = px(52.);
     pub const ANSWER: Pixels = px(76.);
