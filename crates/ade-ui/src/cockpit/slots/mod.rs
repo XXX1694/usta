@@ -147,6 +147,7 @@ impl Cockpit {
                         this.slots.problems.insert(project, work::explain(&error));
                     }
                 }
+                this.follow_git(&[], cx);
                 cx.notify();
             })
             .ok();
