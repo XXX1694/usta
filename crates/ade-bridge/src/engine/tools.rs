@@ -25,7 +25,7 @@ impl Live {
         }
         self.moves_on(by, call, bus);
         let tool = call.tool_name.as_str();
-        self.busy(by, activity(tool, &call.tool_input));
+        self.uses_a_tool(by, activity(tool, &call.tool_input));
         match tool {
             "TodoWrite" if by.is_main() => self.todos(&call.tool_input),
             "TaskUpdate" if by.is_main() => self.task_update(&call.tool_input),

@@ -165,7 +165,7 @@ impl Live {
                 .with_payload(TracePayload::Text { text });
             bus.publish_trace(row.finished());
         }
-        self.busy(&Agent::Main, "Thinking");
+        self.announce_turn();
     }
 
     fn prompt(&mut self, prompt: &str, bus: &EventBus) {
@@ -190,7 +190,7 @@ impl Live {
             self.session.prompt = prompt;
         }
         self.wake();
-        self.busy(&Agent::Main, "Thinking");
+        self.announce_turn();
     }
 
     fn stopped(&mut self, last: Option<&str>, bus: &EventBus) {

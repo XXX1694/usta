@@ -10,6 +10,7 @@ use crate::event::BackgroundTask;
 
 const REPORTED: &str = "A subagent reported back";
 const WENT_QUIET: &str = "The subagents went quiet";
+const NOTHING_HEARD: &str = "Nothing more was heard from the agent";
 const COMPACTING: &str = "Compacting the conversation";
 const COMPACTED: &str = "Compacted the conversation";
 const CONTINUING: &str = "Continuing after compacting";
@@ -24,6 +25,7 @@ pub(super) enum Turn {
     #[default]
     Over,
     Open,
+    Unannounced,
 }
 
 struct Rest {
@@ -62,8 +64,23 @@ impl Live {
     }
 
     pub(super) fn open_turn(&mut self) {
-        self.turn = Turn::Open;
+        if self.turn == Turn::Over {
+            self.turn = Turn::Open;
+        }
         self.compaction = None;
+    }
+
+    pub(super) fn announce_turn(&mut self) {
+        self.turn = Turn::Open;
+        self.busy(&Agent::Main, "Thinking");
+    }
+
+    pub(super) fn uses_a_tool(&mut self, by: &Agent, activity: String) {
+        let unannounced = by.is_main() && self.turn == Turn::Over;
+        self.busy(by, activity);
+        if unannounced {
+            self.turn = Turn::Unannounced;
+        }
     }
 
     pub(super) fn show_crew(&mut self) {
@@ -80,7 +97,7 @@ impl Live {
     }
 
     pub(super) fn tell(&mut self, line: String) {
-        if self.turn == Turn::Open || self.crew.line().is_none() {
+        if self.turn != Turn::Over || self.crew.line().is_none() {
             self.session.activity = Some(line);
         }
     }
@@ -119,9 +136,9 @@ impl Live {
             return;
         }
         match (self.turn, self.crew.line()) {
-            (Turn::Open, _) => self.working("Working"),
             (Turn::Over, Some(line)) => self.working(line),
             (Turn::Over, None) => self.settle_down(),
+            _ => self.working("Working"),
         }
     }
 
@@ -222,7 +239,7 @@ impl Live {
 
     pub(super) fn compacting(&mut self, trigger: &str) {
         let asked = trigger == ON_COMMAND;
-        if self.turn == Turn::Open && !asked {
+        if self.turn != Turn::Over && !asked {
             self.working(COMPACTING);
             return;
         }
@@ -247,7 +264,7 @@ impl Live {
     pub(super) fn compacted(&mut self) {
         if self.compaction.is_some() {
             self.rest_as_before();
-        } else if self.turn == Turn::Open {
+        } else if self.turn != Turn::Over {
             self.working(CONTINUING);
         }
     }
@@ -271,9 +288,10 @@ impl Live {
 
     pub(super) fn notice_silence(&mut self, now: Instant, bus: &EventBus) {
         let compacting = self.compaction.as_ref().is_some_and(|it| !it.done);
-        let busy = compacting || self.crew.line().is_some();
+        let unannounced = self.turn == Turn::Unannounced;
+        let busy = compacting || unannounced || self.crew.line().is_some();
         let patience = if busy { LONGEST_COMMAND } else { REPORT_DUE };
-        let waits = self.turn == Turn::Over
+        let waits = self.turn != Turn::Open
             && self.gate.is_none()
             && self.session.agent_status == AgentStatus::Working;
         if !waits || now.saturating_duration_since(self.stirred) < patience {
@@ -283,8 +301,14 @@ impl Live {
         for gone in self.crew.dismissed() {
             self.forget_tools_of(&gone, bus);
         }
+        if unannounced {
+            self.turn_is_past(&Agent::Main, bus);
+            self.turn = Turn::Over;
+        }
         if compacting {
             self.rest_as_before();
+        } else if unannounced {
+            self.rest(NOTHING_HEARD);
         } else {
             self.rest(WENT_QUIET);
         }
@@ -293,75 +317,4 @@ impl Live {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const A: &str = "a0000000000000001";
-
-    fn with_a_subagent_at_work() -> (Live, EventBus) {
-        let mut live = Live::new(TaskSession::new("New session", "", "/work/harbor"));
-        live.crew.meet(A, Some("Explore"));
-        live.busy(&Agent::Main, "Thinking");
-        live.busy(&Agent::Sub(A.to_owned()), "Reading");
-        live.end_turn("It is on it.");
-        (live, EventBus::new(64))
-    }
-
-    fn after(live: &mut Live, silence: Duration, bus: &EventBus) -> (AgentStatus, String) {
-        let now = live.stirred + silence;
-        live.notice_silence(now, bus);
-        let activity = live.session.activity.clone().unwrap_or_default();
-        (live.session.agent_status, activity)
-    }
-
-    #[test]
-    fn a_subagent_nobody_hears_again_does_not_keep_the_session_working() {
-        let (mut live, bus) = with_a_subagent_at_work();
-        let almost = LONGEST_COMMAND - Duration::from_secs(1);
-        assert_eq!(
-            after(&mut live, almost, &bus),
-            (AgentStatus::Working, "1 subagent is working".to_owned())
-        );
-        assert_eq!(
-            after(&mut live, LONGEST_COMMAND, &bus),
-            (AgentStatus::Idle, WENT_QUIET.to_owned())
-        );
-    }
-
-    #[test]
-    fn a_report_that_never_comes_is_not_awaited_for_long() {
-        let (mut live, bus) = with_a_subagent_at_work();
-        live.subagent_stopped(&Agent::Sub(A.to_owned()), &bus);
-        assert_eq!(
-            after(&mut live, Duration::from_secs(60), &bus),
-            (AgentStatus::Working, REPORTED.to_owned())
-        );
-        assert_eq!(after(&mut live, REPORT_DUE, &bus).0, AgentStatus::Idle);
-    }
-
-    #[test]
-    fn a_compaction_that_never_ends_gives_the_session_back() {
-        let (mut live, bus) = with_a_subagent_at_work();
-        live.crew.dismissed();
-        live.end_turn("Renamed.");
-        live.compacting(ON_COMMAND);
-        assert_eq!(
-            after(&mut live, REPORT_DUE, &bus),
-            (AgentStatus::Working, COMPACTING.to_owned())
-        );
-        assert_eq!(
-            after(&mut live, LONGEST_COMMAND, &bus),
-            (AgentStatus::Idle, "Renamed.".to_owned())
-        );
-    }
-
-    #[test]
-    fn silence_ends_neither_a_turn_nor_a_question() {
-        let (mut live, bus) = with_a_subagent_at_work();
-        live.needs_you("The turn stopped");
-        let long = LONGEST_COMMAND * 4;
-        assert_eq!(after(&mut live, long, &bus).0, AgentStatus::NeedsYou);
-        live.busy(&Agent::Main, "Thinking");
-        assert_eq!(after(&mut live, long, &bus).0, AgentStatus::Working);
-    }
-}
+mod tests;
