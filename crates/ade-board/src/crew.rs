@@ -16,6 +16,8 @@ use crate::seat::Seat;
 use crate::state::{LaneIs, StepIs};
 use crate::variant::{Place, Variant};
 
+const UNSEEN: &str = "No picture and no film are kept: a value that is never written down may be \
+                      on them.";
 const BROKEN: &str = "the runner itself broke, this is a fault of Usta";
 
 pub(crate) struct Job {
@@ -78,6 +80,7 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
         }
     };
     let screen = seat.screen();
+    let mut has_shown = false;
     for job in &group.jobs {
         if is_stopped(job) {
             shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Stopped);
@@ -87,7 +90,7 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
             lane.state = LaneIs::Preparing;
             lane.screen = Some(screen.clone());
         });
-        run_lane(shared, going, group, job, seat.as_mut());
+        has_shown = run_lane(shared, going, group, job, seat.as_mut(), has_shown);
         shared.lane(&going.id, job.lane, |lane| lane.screen = None);
     }
     if let Err(why) = seat.leave() {
@@ -99,7 +102,14 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
     }
 }
 
-fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut dyn Seat) {
+fn run_lane(
+    shared: &Shared,
+    going: &Going,
+    group: &Group,
+    job: &Job,
+    seat: &mut dyn Seat,
+    has_shown: bool,
+) -> bool {
     let ring = seat.live().map(|live| Ring::around(&live));
     let script = Script {
         scenario: &going.scenario,
@@ -111,19 +121,20 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
     };
     let stop = &going.stops[job.lane];
     let mut evidence = None;
-    let (state, left_changed) = {
+    let (state, left_changed, shows) = {
         let mut player = Player::new(script, seat, stop);
         let state = match player.prepare() {
             Ok(()) => play(shared, going, job, &mut player),
             Err(_) if stop.is_wanted() => LaneIs::Stopped,
             Err(why) => LaneIs::Failed { step: None, why },
         };
-        if matches!(state, LaneIs::Failed { .. }) {
+        let shows = has_shown || player.shows_a_value();
+        if matches!(state, LaneIs::Failed { .. }) && !shows {
             let snaps = ring.as_ref().map(until_now).unwrap_or_default();
             evidence = Some((player.still(), snaps));
         }
         shared.lane(&going.id, job.lane, |lane| lane.state = LaneIs::Tidying);
-        (state, player.put_back())
+        (state, player.put_back(), shows)
     };
     let base = going.folder.join(format!("lane-{}", job.lane + 1));
     let mut still = None;
@@ -146,6 +157,7 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
         lane.left_changed.extend(left_changed);
         lane.still = still;
         lane.film = filmed;
+        lane.unseen = (shows && matches!(state, LaneIs::Failed { .. })).then(|| UNSEEN.to_owned());
         lane.state = state;
         for step in &mut lane.steps {
             if matches!(step.is, StepIs::Ahead | StepIs::Now) {
@@ -156,6 +168,7 @@ fn run_lane(shared: &Shared, going: &Going, group: &Group, job: &Job, seat: &mut
     for step in 0..going.scenario.steps.len() {
         shared.compare(going, step);
     }
+    shows
 }
 
 fn until_now(ring: &Ring) -> Vec<Snap> {

@@ -1,3 +1,5 @@
+mod settings;
+
 use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -7,7 +9,7 @@ use ade_devices::{Before, Frame, Node};
 
 use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
-use crate::hidden::{hide, hide_in};
+use crate::hidden::{as_the_page_is_read, hide, hide_in};
 use crate::outcome::{Done, Outcome, Played};
 use crate::patience::{Patience, Stillness};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
@@ -35,6 +37,8 @@ pub struct Player<'a> {
     page: Option<Node>,
     next: Option<(Aim, Purpose)>,
     changed: Vec<Before>,
+    has_filled: bool,
+    has_shown: bool,
 }
 
 impl<'a> Player<'a> {
@@ -46,43 +50,9 @@ impl<'a> Player<'a> {
             page: None,
             next: None,
             changed: Vec::new(),
+            has_filled: false,
+            has_shown: false,
         }
-    }
-
-    fn app(&self) -> Result<&'a str, String> {
-        let platform = self.script.platform;
-        let app = self.script.scenario.apps.get(&platform);
-        app.map(String::as_str).ok_or_else(|| {
-            format!(
-                "the scenario names no app for {0}: add {0} under [apps]",
-                platform.word()
-            )
-        })
-    }
-
-    pub fn prepare(&mut self) -> Result<(), String> {
-        let app = self.app()?;
-        self.seat.quit_app(app)?;
-        for setting in self.script.variant.before_the_app() {
-            self.stopped()?;
-            let before = self
-                .seat
-                .set(&setting, app)
-                .map_err(|why| format!("the {} could not be set: {why}", setting.name()))?;
-            self.changed.push(before);
-        }
-        self.stopped()?;
-        self.seat.act(&Doing::Open(app))?;
-        self.settle()?;
-        if let Some(setting) = self.script.variant.after_the_app() {
-            let before = self
-                .seat
-                .set(&setting, app)
-                .map_err(|why| format!("the {} could not be set: {why}", setting.name()))?;
-            self.changed.push(before);
-            self.settle()?;
-        }
-        Ok(())
     }
 
     pub fn plays(&mut self, steps: &[Step], mut tell: impl FnMut(&Step, &Done)) -> Played {
@@ -120,7 +90,8 @@ impl<'a> Player<'a> {
     pub fn comes_next(&mut self, step: Option<&Step>) {
         let platform = self.script.platform;
         let target = |step: &Step, aim: &Aim| step.aim_on(platform, aim).clone();
-        self.next = step.and_then(|step| match &step.act {
+        let step = step.map(|step| as_the_page_is_read(step, self.script.values));
+        self.next = step.as_deref().and_then(|step| match &step.act {
             Act::Tap(aim) => Some((target(step, aim), Purpose::Press)),
             Act::Type {
                 into: Some(aim), ..
@@ -141,31 +112,24 @@ impl<'a> Player<'a> {
         self.page.as_ref()
     }
 
-    pub fn still(&mut self) -> Result<Frame, String> {
-        self.seat.still()
-    }
-
-    pub fn put_back(&mut self) -> Vec<String> {
-        let mut left = Vec::new();
-        while let Some(before) = self.changed.pop() {
-            if let Err(why) = self.seat.put_back(&before) {
-                let was = if before.was().is_empty() {
-                    "it was not set before".to_owned()
-                } else {
-                    format!("it was {}", before.said())
-                };
-                left.push(format!(
-                    "The {} could not be put back ({why}), {was}.",
-                    before.setting
-                ));
+    pub fn shows_a_value(&mut self) -> bool {
+        if self.has_filled && !self.has_shown {
+            self.page = None;
+            if let Err(why) = self.look() {
+                tracing::debug!(why, "the screen of a failed step could not be read");
             }
         }
-        left
+        self.has_shown
+    }
+
+    pub fn still(&mut self) -> Result<Frame, String> {
+        self.seat.still()
     }
 
     pub fn play(&mut self, step: &Step) -> Done {
         let begun = self.script.clock.now();
         let mut seen = None;
+        let step = &*as_the_page_is_read(step, self.script.values);
         let outcome = match self.doing(step, &mut seen) {
             Ok(outcome) => outcome,
             Err(_) if self.stop.is_wanted() => Outcome::Stopped,
@@ -210,6 +174,8 @@ impl<'a> Player<'a> {
                 let typed = filled(text, self.script.values)
                     .map_err(|name| format!("there is no value for {{{name}}}"))?;
                 let secret = typed != *text && filled(text, &BTreeMap::new()).is_err();
+                self.has_filled |= secret;
+                self.has_shown |= secret && node.is_none_or(|node| !node.secret);
                 self.act(&Doing::Type {
                     text: &typed,
                     shown: text,
@@ -274,14 +240,14 @@ impl<'a> Player<'a> {
     fn look(&mut self) -> Result<&Node, String> {
         self.stopped()?;
         let mut page = self.seat.look()?;
-        hide_in(&mut page, self.script.values);
+        self.has_shown |= hide_in(&mut page, self.script.values);
         Ok(self.page.insert(page))
     }
 
     fn settle(&mut self) -> Result<(), String> {
         self.stopped()?;
         if let Some(Ok(mut page)) = self.seat.settled() {
-            hide_in(&mut page, self.script.values);
+            self.has_shown |= hide_in(&mut page, self.script.values);
             self.page = Some(page);
             return Ok(());
         }

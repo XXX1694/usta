@@ -39,6 +39,7 @@ pub struct Phone {
     traits: Traits,
     log: Log,
     signed_in: bool,
+    email: String,
     crashed: bool,
     shade: u8,
     live: Live,
@@ -57,6 +58,15 @@ fn part(role: &str, name: &str, reference: &str, row: i32) -> Node {
         }),
         ..Node::new(role)
     }
+}
+
+fn in_fours(text: &str) -> String {
+    let letters: Vec<char> = text.chars().collect();
+    let fours: Vec<String> = letters
+        .chunks(4)
+        .map(|four| four.iter().collect())
+        .collect();
+    fours.join(" ")
 }
 
 impl Phone {
@@ -81,7 +91,10 @@ impl Phone {
             ]
         } else {
             vec![
-                part("textbox", "Email", "e2", 1),
+                Node {
+                    value: self.email.clone(),
+                    ..part("textbox", "Email", "e2", 1)
+                },
                 Node {
                     secret: true,
                     ..part("textbox", "Password", "e3", 2)
@@ -151,7 +164,14 @@ impl Seat for Phone {
                 }
                 self.signed_in |= Some(name.as_str()) == self.traits.sign_in.or(Some("Sign in"));
             }
-            Doing::Type { text, secret, .. } => self.note(format!("type {text} secret {secret}")),
+            Doing::Type {
+                text, secret, into, ..
+            } => {
+                if into.is_some_and(|field| field.name == "Email") {
+                    self.email = in_fours(text);
+                }
+                self.note(format!("type {text} secret {secret}"));
+            }
             Doing::Press(key) => self.note(format!("press {}", key.name())),
             Doing::Swipe { from, to } => self.note(format!("swipe {from:?} {to:?}")),
         }
@@ -229,6 +249,7 @@ impl Seats for Phones {
             traits,
             log: Arc::clone(&self.log),
             signed_in: false,
+            email: String::new(),
             crashed: false,
             shade: 0,
             live,
