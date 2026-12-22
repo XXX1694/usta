@@ -403,6 +403,8 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - `Stop` in the Preview header closes the Run tab together with its output.
 - Runtime reads requests from the visible screen of the Run terminal only, in the common `METHOD /path status` forms; there is no proxy.
 - The session header Play button shows the dev command in its tooltip only; the full text is in Project settings, where it was approved.
+- A repository made with `git init` during a session is noticed at the next event of that session, not at once.
+- The branch and the diff of a session are frozen when it ends; an edit made in its last moment may be missing from them.
 - Usta notices a change of `.ade/config.toml` made outside it when the project's settings are opened or refreshed, not at once; until then Run and the checks keep using the approved text, which is the safe side.
 - The import screen for prompts was not looked at under the driver (it starts with the system folder picker); its behaviour is covered by a window test.
 - The Shift-Tab cycle of Claude Code depends on the account and its settings. Usta knows two cycles (with and without `Auto`) and learns which one applies from the first mode Claude Code reports after a pick; between a wrong pick and that report (the next prompt or tool call) Claude Code can be in another mode than the picker shows. A cycle with a fifth mode (`Bypass`) is not handled: the picker follows what Claude Code reports and the chat says so.
