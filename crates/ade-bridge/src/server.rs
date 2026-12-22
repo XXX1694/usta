@@ -18,6 +18,7 @@ use tokio::task::JoinHandle;
 use crate::engine::Step;
 use crate::event::HookEvent;
 use crate::forwarder::SESSION_HEADER;
+use crate::overwrite::replaces_a_file;
 use crate::patience::Patience;
 use crate::status::StatusLine;
 use crate::tools::Tools;
@@ -36,6 +37,7 @@ pub(crate) enum Incoming {
         session: SessionId,
         ask: u64,
         event: HookEvent,
+        replaces: bool,
         answer: oneshot::Sender<Option<Value>>,
     },
     Abandoned {
@@ -202,12 +204,14 @@ async fn ask(
         Ok(event) => event,
         Err(status) => return status.into_response(),
     };
+    let replaces = replaces_a_file(&event).await;
     let ask = shared.asks.fetch_add(1, Ordering::Relaxed);
     let (answer, decided) = oneshot::channel();
     let sent = shared.incoming.send(Incoming::Ask {
         session,
         ask,
         event,
+        replaces,
         answer,
     });
     if sent.is_err() {

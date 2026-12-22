@@ -13,6 +13,7 @@ use crate::event::{HookEvent, HookKind, ToolCall};
 use crate::{always, orchestrator_guard, window_guard};
 
 const DENIED: &str = "Denied in Usta";
+const REPLACES: &str = "Replaces the existing file";
 
 pub(super) const NOT_ALLOWED: &str = "Not allowed";
 pub(super) const NEEDS_THE_TERMINAL: &str = "The request is waiting in the terminal";
@@ -153,7 +154,14 @@ fn permission_answer(
 }
 
 impl Live {
-    pub(super) fn ask(&mut self, ask: u64, event: HookEvent, answer: Answer, bus: &EventBus) {
+    pub(super) fn ask(
+        &mut self,
+        ask: u64,
+        event: HookEvent,
+        replaces: bool,
+        answer: Answer,
+        bus: &EventBus,
+    ) {
         self.absorb(&event.common);
         let by = Agent::of(&event.common);
         match event.kind {
@@ -165,6 +173,9 @@ impl Live {
                 let tool = tool_label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
                 let mut asked = asked(&tool_name, &tool_input);
+                if replaces {
+                    asked = asked.noting(REPLACES);
+                }
                 if tool_name != PLAN_TOOL {
                     asked.always = always::meaning(&permission_suggestions);
                 }

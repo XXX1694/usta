@@ -350,3 +350,18 @@ async fn the_card_carries_what_allow_always_sends() {
     let held = ask(&mut rig, "ExitPlanMode", json!({ "plan": "Say hello" })).await;
     assert!(held.asked().always.is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_write_over_an_existing_file_says_so() {
+    let mut rig = rig().await;
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::write(folder.path().join("old.txt"), "kept by hand").unwrap();
+    for (name, notes) in [
+        ("old.txt", vec!["Replaces the existing file"]),
+        ("new.txt", vec![]),
+    ] {
+        let input = json!({ "file_path": folder.path().join(name), "content": "one" });
+        let held = ask(&mut rig, "Write", input).await;
+        assert_eq!(held.asked().notes, notes, "{name}");
+    }
+}

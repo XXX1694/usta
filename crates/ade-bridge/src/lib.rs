@@ -10,6 +10,7 @@ mod event;
 mod forwarder;
 mod install;
 mod orchestrator_guard;
+mod overwrite;
 mod paste;
 mod patch;
 mod patience;

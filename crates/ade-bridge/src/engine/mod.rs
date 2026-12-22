@@ -378,8 +378,12 @@ impl Engine {
                 live.follow(fresh);
             }
             Incoming::Ask {
-                ask, event, answer, ..
-            } => live.ask(ask, event, answer, &self.bus),
+                ask,
+                event,
+                replaces,
+                answer,
+                ..
+            } => live.ask(ask, event, replaces, answer, &self.bus),
             Incoming::Abandoned { ask, expired, .. } => {
                 live.abandon(ask, expired, &self.bus);
                 live.checks_abandoned(ask, &self.bus);
