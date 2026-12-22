@@ -143,11 +143,8 @@ impl IosDevice {
     }
 
     fn keyed(&self, text: &str) -> Result<(), DeviceError> {
-        if text.starts_with('-') {
-            let words = ["type", "--udid", self.udid.as_str(), "--", text];
-            return self.axe_program()?.text(&words, SLOW).map(drop);
-        }
-        self.axe(&["type", text], SLOW).map(drop)
+        let words = ["type", "--stdin", "--udid", self.udid.as_str()];
+        self.axe_program()?.fed(&words, text, SLOW).map(drop)
     }
 
     fn pasted(&self, text: &str) -> Result<(), DeviceError> {
@@ -277,10 +274,11 @@ impl Device for IosDevice {
         if text.is_empty() {
             return Ok(());
         }
-        match self.keyed(text) {
+        let typed = match self.keyed(text) {
             Err(error) if input::has_no_key(&error) => self.pasted(text),
             typed => typed,
-        }
+        };
+        typed.map_err(|error| error.without(text))
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {

@@ -42,6 +42,12 @@ impl Link {
         self.text(&args, patience)
     }
 
+    pub(super) fn run(&self, script: &str, patience: Duration) -> Result<(), DeviceError> {
+        self.adb
+            .fed(&self.addressed(&["shell", "sh"]), script, patience)
+            .map(drop)
+    }
+
     pub(super) fn unwaited(&self, args: &[&str]) -> Result<(), DeviceError> {
         self.adb
             .command(&self.addressed(args))

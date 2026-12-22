@@ -21,9 +21,16 @@ impl Link {
     }
 
     pub(super) fn type_in(&self, text: &str) -> Result<(), DeviceError> {
-        input::typed(text)?
+        let script = input::typed(text)?
             .iter()
-            .try_for_each(|piece| self.input(&["text", piece]))
+            .map(|piece| format!("input text {piece}"))
+            .collect::<Vec<_>>()
+            .join(" && ");
+        if script.is_empty() {
+            return Ok(());
+        }
+        self.run(&format!("{script}\n"), QUICK)
+            .map_err(|error| error.without(text))
     }
 
     pub(super) fn paste(&self) -> Result<(), DeviceError> {
