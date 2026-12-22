@@ -123,12 +123,21 @@ impl Cockpit {
     }
 
     pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
-        if self.panel_shown() {
-            self.panel_collapsed = true;
+        if self.panel_in_view() {
+            self.hide_panel();
         } else {
             self.reveal_panel();
         }
         cx.notify();
+    }
+
+    pub(super) fn panel_in_view(&self) -> bool {
+        self.panel_shown() || self.terminal_maximized()
+    }
+
+    pub(super) fn hide_panel(&mut self) {
+        self.panel_collapsed = true;
+        self.terminal_maximized = false;
     }
 
     pub(super) fn reveal_panel(&mut self) {

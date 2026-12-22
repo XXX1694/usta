@@ -8,8 +8,8 @@ use ade_core::{
     AgentKind, AgentStatus, BusEvent, BusRecv, PermissionMode, Project, SessionId, TaskSession,
 };
 use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
-use ade_ui::ids;
 use ade_ui::terminals::Preset;
+use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -290,4 +290,34 @@ fn an_ended_session_stays_while_one_of_its_terminals_is_running(cx: &mut TestApp
         assert!(cockpit.state().session(first).is_none());
         assert!(cockpit.terminals().read(cx).tabs(first).is_empty());
     });
+}
+
+#[gpui_kit::test]
+fn hiding_the_terminal_by_key_gives_the_keyboard_to_the_message_box(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_plain_shell(&shell, cx);
+    let cockpit = cockpit(&shell, cx);
+    start_shell(&cockpit, folder.path(), cx);
+    cx.update(|window, cx| {
+        shortcuts::bind_keys(cx);
+        shortcuts::bind(&shell, window, cx);
+    });
+    frame(cx);
+
+    for (keys, word) in [("ctrl-`", "one "), ("cmd-j", "two ")] {
+        cx.update(|window, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+        });
+        frame(cx);
+        cx.simulate_keystrokes(keys);
+        frame(cx);
+        cockpit.read_with(cx, |cockpit, _| assert!(cockpit.panel_collapsed()));
+        cx.update(|window, cx| window.input(word, cx));
+        frame(cx);
+    }
+    let written = shell.read_with(cx, |shell, cx| {
+        shell.session().read(cx).composer().read(cx).value()
+    });
+    assert_eq!(written, "one two ");
 }

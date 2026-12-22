@@ -46,6 +46,7 @@ impl SessionView {
         if self.cockpit.read(cx).shown_session().is_none() {
             return;
         }
+        self.cockpit.update(cx, |cockpit, cx| cockpit.show_chat(cx));
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
     }

@@ -83,6 +83,8 @@ The window keeps the middle column at least `layout::CENTER_MIN` 440 wide. Which
 - both asked for but they do not fit (under 264 + 440 + 440 = 1144 with the default widths): the column the person opened last stays and the other folds. The panel wins by default, because it holds the work (changes, preview, terminal); opening the sidebar while it is folded keeps the sidebar and folds the panel instead, and opening the panel again swaps back;
 - a folded column comes back by itself when the window is wide enough again. A column the person hid stays hidden at any width.
 
+A maximized terminal belongs to its session and its tab: ⌘L, another session, another panel tab and a new session bring the chat back, and ⌘J and ⌃\` hide it like the panel it is. When one of these two keys hides the terminal that had the keyboard, the message box gets it.
+
 The sidebar is hidden and shown with the ghost button at the left of the title bar (after the traffic lights on the Mac, `PanelLeftClose` / `PanelLeftOpen`) or ⌘B; the panel with the button at the right of the session header or ⌘J. The tooltips say Hide or Show for what the button does now, whether the column was hidden by the person or folded by the window. A panel revealed for the first time opens at `PANEL_WIDTH`, not at its minimum.
 
 Inside the session column the composer's measured width (`composer::room`) also drives the header and the status line, so one width decides all three:

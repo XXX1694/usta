@@ -118,9 +118,7 @@ impl Cockpit {
         if !self.run_named(session, RUN_TAB, line, window, cx) {
             return false;
         }
-        self.panel_tab = PanelTab::Preview;
-        self.reveal_panel();
-        cx.notify();
+        self.show_panel(PanelTab::Preview, cx);
         true
     }
 
