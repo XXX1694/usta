@@ -209,6 +209,9 @@ One command, one key, the same in the palette, the app menu and Settings (`short
 | ⌘L | Write to the agent | Cursor, VS Code chat |
 | ⌘⇧M, ⌘⇧I, ⌘⇧E | Permission mode, model, effort | Claude Code desktop |
 | ⌘N, ⌘O, ⌘,, ⌘⇧H, ⌘Q | New session, add project, Settings, Home, quit | macOS |
+| ⌘H, ⌥⌘H, ⌘M, ⌘W | Hide, hide the others, minimise, close the window (it asks what quitting asks). These are in the menu bar only | macOS |
+
+The menu bar is `shortcuts::menus`: Usta, Edit (the fields' own actions, which the terminal takes too for Copy and Paste), View, Session, Window and Help.
 
 Keys that a terminal program needs (Ctrl+R, F-keys) are left to the terminal.
 

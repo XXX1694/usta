@@ -8,8 +8,7 @@ use ade_core::{BusSubscription, DemoFeed, EventBus, Layout};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
-    App, AppContext as _, Bounds, Entity, Menu, MenuItem, TaskExt as _, Window, WindowBounds,
-    WindowOptions, size,
+    App, AppContext as _, Bounds, Entity, TaskExt as _, Window, WindowBounds, WindowOptions, size,
 };
 use tokio::task::JoinHandle;
 
@@ -139,16 +138,8 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     theme::apply(cx, bundled_fonts);
     terminal::bind_keys(cx);
     shortcuts::bind_keys(cx);
-    cx.set_menus([Menu {
-        name: APP_NAME.into(),
-        items: vec![
-            MenuItem::action("Settings…", shortcuts::OpenSettings),
-            MenuItem::action("Command Palette…", shortcuts::OpenPalette),
-            MenuItem::separator(),
-            MenuItem::action("Quit Usta", shortcuts::Quit),
-        ],
-        disabled: false,
-    }]);
+    shortcuts::bind_application(cx);
+    cx.set_menus(shortcuts::menus());
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {
             cx.quit();
