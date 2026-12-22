@@ -1,4 +1,5 @@
 pub mod activity;
+pub mod asked;
 pub mod bus;
 pub mod demo;
 pub mod error;
@@ -16,6 +17,7 @@ pub mod timeline;
 pub mod trace;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
+pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
 pub use demo::{DemoConfig, DemoFeed};
 pub use error::StoreError;

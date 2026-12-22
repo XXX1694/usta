@@ -8,6 +8,7 @@ use tokio::time::sleep;
 use super::DemoConfig;
 use super::script::{CONTEXT_WINDOW, Job, Step, Track};
 use crate::activity::{ActivityItem, ActivityState};
+use crate::asked::Asked;
 use crate::bus::{BusSubscription, EventBus};
 use crate::project::Project;
 use crate::session::{AgentStatus, GateStatus, Stage, TaskSession};
@@ -182,7 +183,18 @@ impl Runner {
                 tool,
                 detail,
                 wait_millis,
-            } => self.ask(tool, detail, wait_millis).await,
+            } => self.ask(tool, detail, None, wait_millis).await,
+            Step::Review {
+                tool,
+                detail,
+                kind,
+                path,
+                text,
+                wait_millis,
+            } => {
+                let asked = Asked::new(kind, text).at(path);
+                self.ask(tool, detail, Some(asked), wait_millis).await;
+            }
             Step::Question {
                 question,
                 options,

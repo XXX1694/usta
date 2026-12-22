@@ -39,6 +39,7 @@ fn payloads() -> Vec<TracePayload> {
             request_id: "req-1".into(),
             tool: "Bash".into(),
             detail: "rm build/".into(),
+            asked: None,
             decision: Some(PermissionDecision::AllowOnce),
         },
         TracePayload::Usage {
@@ -263,6 +264,7 @@ fn question_payloads_and_user_replies_round_trip() {
             session_id,
             request_id: "Bash:npm install".to_owned(),
             decision: PermissionDecision::AllowAlways,
+            reason: Some("use pnpm".to_owned()),
         },
         ade_core::UserReply::Question {
             session_id,

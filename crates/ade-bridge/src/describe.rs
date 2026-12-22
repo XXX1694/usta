@@ -1,6 +1,12 @@
+use ade_core::asked::revealed;
 use serde_json::Value;
 
+use crate::asked::PLAN_TOOL;
+
 const SUMMARY_LIMIT: usize = 96;
+const DETAIL_LIMIT: usize = 400;
+const LINE_BREAK: &str = " ↵ ";
+pub const PLAN_READY: &str = "Plan ready for review";
 
 pub fn file_name(path: &str) -> &str {
     path.rsplit('/')
@@ -139,10 +145,11 @@ pub fn is_silent(tool: &str) -> bool {
 }
 
 pub fn tool_label(tool: &str) -> String {
+    let tool = revealed(tool);
     let mut parts = tool.split("__");
     match (parts.next(), parts.next(), parts.next()) {
         (Some("mcp"), Some(server), Some(name)) => format!("{server}: {name}"),
-        _ => tool.to_owned(),
+        _ => tool.to_string(),
     }
 }
 
@@ -160,6 +167,7 @@ pub fn summary(tool: &str, input: &Value) -> String {
         "WebSearch" => text(input, "query").map(|query| format!("Search the web for {query}")),
         "Skill" => text(input, "skill").map(|skill| format!("Use the {skill} skill")),
         "Agent" | "Task" => text(input, "description").map(str::to_owned),
+        PLAN_TOOL => Some(PLAN_READY.to_owned()),
         _ => [
             "description",
             "query",
@@ -172,7 +180,10 @@ pub fn summary(tool: &str, input: &Value) -> String {
         .find_map(|key| text(input, key))
         .map(|value| format!("{} {}", tool_label(tool), first_line(value, SUMMARY_LIMIT))),
     };
-    shorten(&line.unwrap_or_else(|| tool_label(tool)), SUMMARY_LIMIT)
+    shorten(
+        &revealed(&line.unwrap_or_else(|| tool_label(tool))),
+        SUMMARY_LIMIT,
+    )
 }
 
 pub fn activity(tool: &str, input: &Value) -> String {
@@ -189,16 +200,21 @@ pub fn activity(tool: &str, input: &Value) -> String {
         "WebFetch" | "WebSearch" => Some("Looking something up on the web".to_owned()),
         "Agent" | "Task" => text(input, "description").map(|what| format!("Subagent: {what}")),
         "AskUserQuestion" => Some("Asking you a question".to_owned()),
+        PLAN_TOOL => Some(PLAN_READY.to_owned()),
         "TodoWrite" | "TaskCreate" | "TaskUpdate" => Some("Updating the task list".to_owned()),
         _ => None,
     };
     shorten(
-        &line.unwrap_or_else(|| format!("Using {}", tool_label(tool))),
+        &revealed(&line.unwrap_or_else(|| format!("Using {}", tool_label(tool)))),
         SUMMARY_LIMIT,
     )
 }
 
 pub fn detail(tool: &str, input: &Value) -> String {
+    if tool == PLAN_TOOL {
+        let title = said_line(text(input, "plan").unwrap_or_default(), SUMMARY_LIMIT);
+        return revealed(&title).into_owned();
+    }
     let found = match tool {
         "Bash" => text(input, "command"),
         "WebFetch" => text(input, "url"),
@@ -215,10 +231,20 @@ pub fn detail(tool: &str, input: &Value) -> String {
         .find_map(|key| text(input, key)),
     };
     match found {
-        Some(found) => shorten(found, 400),
+        Some(found) => one_line(found),
         None if input.is_null() => String::new(),
-        None => shorten(&input.to_string(), 400),
+        None => one_line(&input.to_string()),
     }
+}
+
+fn one_line(whole: &str) -> String {
+    let shown = revealed(whole);
+    let lines: Vec<&str> = shown
+        .split('\n')
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    shorten(&lines.join(LINE_BREAK), DETAIL_LIMIT)
 }
 
 pub fn output(response: &Value, limit: usize) -> String {

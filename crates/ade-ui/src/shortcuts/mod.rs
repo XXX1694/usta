@@ -277,7 +277,12 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     in_cockpit::<PreviousSession>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.step_session(-1, cx);
     });
-    in_cockpit::<NextNeedsYou>(shell, handle, cx, |cockpit, _, cx| {
-        cockpit.open_next_pending(cx);
+    on::<NextNeedsYou>(shell, handle, cx, |shell, window, cx| {
+        let (cockpit, session) = (
+            shell.read(cx).cockpit().clone(),
+            shell.read(cx).session().clone(),
+        );
+        cockpit.update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
+        session.update(cx, |session, cx| session.reach_request(window, cx));
     });
 }

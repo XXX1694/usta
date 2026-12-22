@@ -30,6 +30,7 @@ fn a_restored_session_shows_its_history_with_nothing_left_waiting(cx: &mut TestA
             request_id: "Bash:flutter test".to_owned(),
             tool: "Bash".to_owned(),
             detail: "flutter test".to_owned(),
+            asked: None,
             decision: None,
         });
     let known = vec![

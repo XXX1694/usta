@@ -5,8 +5,11 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::Live;
-use crate::describe::{detail, shorten, tool_label};
+use crate::asked::{PLAN_TOOL, asked};
+use crate::describe::{PLAN_READY, detail, shorten, tool_label};
 use crate::event::{HookEvent, HookKind};
+
+const DENIED: &str = "Denied in Usta";
 
 pub(super) type Answer = oneshot::Sender<Option<Value>>;
 
@@ -63,6 +66,7 @@ fn decided(event: &TraceEvent, decision: PermissionDecision) -> TraceEvent {
             request_id,
             tool,
             detail,
+            asked: None,
             decision: Some(decision),
         },
         other => other,
@@ -88,14 +92,30 @@ pub(super) fn answered(event: &TraceEvent, answer: QuestionAnswer) -> TraceEvent
     event.clone().with_payload(payload).finished()
 }
 
-fn permission_answer(decision: PermissionDecision, suggestions: &[Value]) -> Option<Value> {
+fn permission_answer(
+    decision: PermissionDecision,
+    reason: Option<&str>,
+    suggestions: &[Value],
+) -> Option<Value> {
     let decision = match decision {
         PermissionDecision::AllowOnce => json!({ "behavior": "allow" }),
         PermissionDecision::AllowAlways if suggestions.is_empty() => json!({ "behavior": "allow" }),
         PermissionDecision::AllowAlways => {
             json!({ "behavior": "allow", "updatedPermissions": suggestions })
         }
-        PermissionDecision::Deny => json!({ "behavior": "deny", "message": "Denied in Usta" }),
+        PermissionDecision::AllowAcceptingEdits => json!({
+            "behavior": "allow",
+            "updatedPermissions": [
+                { "type": "setMode", "mode": "acceptEdits", "destination": "session" }
+            ],
+        }),
+        PermissionDecision::Deny => {
+            let message = reason
+                .map(str::trim)
+                .filter(|reason| !reason.is_empty())
+                .unwrap_or(DENIED);
+            json!({ "behavior": "deny", "message": message })
+        }
         PermissionDecision::Cancelled => return None,
     };
     Some(json!({
@@ -114,20 +134,26 @@ impl Live {
             } => {
                 let tool = tool_label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
-                let event = self
-                    .trace(
-                        TraceKind::Permission,
-                        shorten(&format!("{tool} asks to use {what}"), 160),
+                let (summary, attention) = if tool_name == PLAN_TOOL {
+                    (PLAN_READY.to_owned(), PLAN_READY.to_owned())
+                } else {
+                    (
+                        format!("{tool} asks to use {what}"),
+                        format!("Allow {tool}: {what}"),
                     )
+                };
+                let event = self
+                    .trace(TraceKind::Permission, shorten(&summary, 160))
                     .with_payload(TracePayload::Permission {
                         request_id: format!("permission-{ask}"),
                         tool: tool.clone(),
                         detail: what.clone(),
+                        asked: Some(asked(&tool_name, &tool_input)),
                         decision: None,
                     });
                 self.close_message(bus);
                 bus.publish_trace(event.clone());
-                self.needs_you(shorten(&format!("Allow {tool}: {what}"), 160));
+                self.needs_you(shorten(&attention, 160));
                 self.asks.push(Ask::Permission {
                     ask,
                     tool_name,
@@ -157,6 +183,7 @@ impl Live {
             UserReply::Permission {
                 request_id,
                 decision,
+                reason,
                 ..
             } => {
                 let found = self.asks.iter().position(|ask| {
@@ -172,7 +199,11 @@ impl Live {
                     return;
                 };
                 if let Some(answer) = answer {
-                    let _ = answer.send(permission_answer(*decision, &suggestions));
+                    let _ = answer.send(permission_answer(
+                        *decision,
+                        reason.as_deref(),
+                        &suggestions,
+                    ));
                 }
                 bus.publish_trace(decided(&event, *decision));
                 self.resume();
@@ -218,7 +249,7 @@ impl Live {
     ) {
         let found = self.asks.iter().position(|ask| {
             matches!(ask, Ask::Permission { tool_name, tool_input, .. }
-                if tool_name == tool && tool_input == input)
+                if tool_name == tool && (tool_input == input || tool == PLAN_TOOL))
         });
         if let Some(Ask::Permission { event, answer, .. }) = found.map(|at| self.asks.remove(at)) {
             if let Some(answer) = answer {

@@ -1,3 +1,4 @@
+use crate::asked::AskedKind;
 use crate::project::Surface;
 use crate::session::{AgentKind, AgentStatus};
 
@@ -80,6 +81,14 @@ pub(super) enum Step {
     Ask {
         tool: &'static str,
         detail: &'static str,
+        wait_millis: u64,
+    },
+    Review {
+        tool: &'static str,
+        detail: &'static str,
+        kind: AskedKind,
+        path: &'static str,
+        text: &'static str,
         wait_millis: u64,
     },
     Question {

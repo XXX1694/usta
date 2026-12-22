@@ -1,3 +1,4 @@
+mod asking;
 mod components;
 mod composer;
 mod foundations;
@@ -19,7 +20,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 21] = [
+const SECTIONS: [(&str, &str, Sample); 22] = [
     (
         "Colour",
         "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
@@ -89,6 +90,11 @@ const SECTIONS: [(&str, &str, Sample); 21] = [
         "Cards",
         "Every card is one call: hairline, canvas, LG and CARD padding. What waits for the person takes the waiting ring and the glow instead.",
         components::cards,
+    ),
+    (
+        "Asking",
+        "What the agent wants to do, whole: a command, a change or a plan scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
+        asking::asking,
     ),
     (
         "Rows",
