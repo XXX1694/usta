@@ -8,6 +8,7 @@ use gpui_kit::{
 
 use crate::code::text_color;
 use crate::fill;
+use crate::offscreen::stretched;
 use crate::tokens::{motion, radius, sheet, space};
 
 const CODE_SHARE: f32 = 0.9;
@@ -91,6 +92,6 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
 pub(crate) fn arriving(calm: bool) -> TextViewMotion {
     let length = if calm { Duration::ZERO } else { motion::WORDS };
     TextViewMotion::default()
-        .with_stream_fade(length)
-        .with_stream_fade_stagger(motion::WORD_STEP)
+        .with_stream_fade(stretched(length))
+        .with_stream_fade_stagger(stretched(motion::WORD_STEP))
 }

@@ -137,6 +137,11 @@ pub(super) fn hour(event: &TraceEvent, line: Pixels, beside: Pixels, cx: &App) -
     .into_any_element()
 }
 
+fn first_word(text: &str) -> &str {
+    let end = text.find(char::is_whitespace).unwrap_or(text.len());
+    &text[..end]
+}
+
 fn text(
     event: &Arc<TraceEvent>,
     sheet: Sheet,
@@ -144,7 +149,8 @@ fn text(
     pours: bool,
     cx: &App,
 ) -> AnyElement {
-    let written = if pours { "" } else { body_of(event) };
+    let whole = body_of(event);
+    let written = if pours { first_word(whole) } else { whole };
     sheet
         .row(
             lead,
