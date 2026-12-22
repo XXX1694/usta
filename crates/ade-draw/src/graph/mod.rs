@@ -48,7 +48,7 @@ pub struct Link {
     pub from: usize,
     pub to: usize,
     pub label: Option<Extent>,
-    pub kin: u8,
+    pub heads: (bool, bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

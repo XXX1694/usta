@@ -6,6 +6,7 @@ use crate::shape::{Area, Point};
 
 const RADIUS: f32 = 8.0;
 const BEND: f32 = 7.0;
+const NAME_AIR: f32 = 9.0;
 
 pub(super) fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure {
     let is_down = tried.direction == Direction::Down;
@@ -20,6 +21,7 @@ pub(super) fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure
         .filter(|pen| !is_empty(diagram, *pen))
         .collect();
     pens.sort_by_key(|pen| depth(diagram, *pen));
+    let mut shown = Vec::new();
     for pen in pens {
         let area = area(&tried.laid.pens[pen]);
         figure.put(
@@ -32,26 +34,30 @@ pub(super) fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure
                 dashed: false,
             },
         );
-        let at = Point::new(area.x + PAD + 2.0, area.y + TITLE / 2.0 + 1.0);
-        let title = fitted(
-            &diagram.groups[pen].name,
-            Face::Group,
-            area.width - PAD * 2.0,
+        figure.spots.push((Part::Group(pen), area));
+        shown.push((pen, area));
+    }
+    let routes: Vec<Vec<Point>> = tried
+        .laid
+        .routes
+        .iter()
+        .map(|route| route.points.iter().map(point).collect())
+        .collect();
+    for (pen, area) in shown {
+        name(
+            &mut figure,
+            (pen, &diagram.groups[pen].name),
+            area,
+            &routes,
             ruler,
         );
-        figure.write(
-            Part::Group(pen),
-            at,
-            &title,
-            Face::Group,
-            Ink::Quiet,
-            Align::Start,
-        );
-        figure.spots.push((Part::Group(pen), area));
     }
-    for (ix, edge) in diagram.edges.iter().enumerate() {
+    let (last, first): (Vec<usize>, Vec<usize>) =
+        (0..diagram.edges.len()).partition(|ix| diagram.edges[*ix].matters);
+    for ix in first.into_iter().chain(last) {
+        let edge = &diagram.edges[ix];
         let route = &tried.laid.routes[ix];
-        let points: Vec<Point> = route.points.iter().map(point).collect();
+        let points = &routes[ix];
         if points.len() < 2 {
             continue;
         }
@@ -101,8 +107,12 @@ pub(super) fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure
                 figure.write(part, at, text, Face::Label, Ink::Quiet, Align::Middle);
             }
         }
-        figure.ties.push((edge.from, edge.to));
     }
+    let ties = diagram.edges.iter().zip(&routes);
+    figure.ties = ties
+        .filter(|(_, points)| points.len() > 1)
+        .map(|(edge, _)| (edge.from, edge.to))
+        .collect();
     for (ix, node) in diagram.nodes.iter().enumerate() {
         let area = area(&tried.laid.items[ix]);
         node::draw(&mut figure, ix, node, &tried.nodes[ix], area);
@@ -110,6 +120,52 @@ pub(super) fn paint(diagram: &Diagram, tried: &Try, ruler: &dyn Ruler) -> Figure
     }
     debug_assert_eq!(tried.plan.items.len(), diagram.nodes.len());
     figure
+}
+
+fn name(
+    figure: &mut Figure,
+    (pen, name): (usize, &str),
+    area: Area,
+    routes: &[Vec<Point>],
+    ruler: &dyn Ruler,
+) {
+    let row = Area::new(area.x, area.y + 2.0, area.width, TITLE - 4.0);
+    let (start, end) = (area.x + PAD + 2.0, area.right() - PAD + 2.0);
+    let mut crossed: Vec<(f32, f32)> = routes
+        .iter()
+        .flat_map(|points| points.windows(2))
+        .filter(|leg| row.is_cut_by(leg[0], leg[1]))
+        .map(|leg| {
+            let (low, high) = (leg[0].x.min(leg[1].x), leg[0].x.max(leg[1].x));
+            (low - NAME_AIR, high + NAME_AIR)
+        })
+        .collect();
+    crossed.sort_by(|one, other| one.0.total_cmp(&other.0));
+    let mut free = Vec::new();
+    let mut from = start;
+    for (low, high) in crossed {
+        free.push((from, low.min(end)));
+        from = from.max(high);
+    }
+    free.push((from, end));
+    let wide = ruler.width(name, Face::Group);
+    let widest = || {
+        let wider = |one: &&(f32, f32), other: &&(f32, f32)| {
+            (one.1 - one.0).total_cmp(&(other.1 - other.0))
+        };
+        free.iter().max_by(wider)
+    };
+    let fits = |place: &&(f32, f32)| place.1 - place.0 >= wide;
+    let (x, right) = free
+        .iter()
+        .find(fits)
+        .or_else(widest)
+        .copied()
+        .unwrap_or((start, end));
+    let title = fitted(name, Face::Group, right - x, ruler);
+    let at = Point::new(x, area.y + TITLE / 2.0 + 1.0);
+    let part = Part::Group(pen);
+    figure.write(part, at, &title, Face::Group, Ink::Quiet, Align::Start);
 }
 
 fn depth(diagram: &Diagram, pen: usize) -> usize {

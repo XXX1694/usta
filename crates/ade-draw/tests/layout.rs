@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use ade_draw::{
-    Area, Diagram, Direction, Edge, Figure, Frame, Guess, Look, Node, Part, Point, Ruler, Shape,
-    diagram,
+    Area, Diagram, Direction, Edge, Figure, Frame, Guess, Heads, Look, Node, Part, Point, Ruler,
+    Shape, diagram,
 };
 
 struct Dice(u64);
@@ -64,6 +64,11 @@ fn random(seed: u64) -> Diagram {
             from: dice.roll(count),
             to: dice.roll(count),
             label: LABELS[dice.roll(LABELS.len())].to_owned(),
+            heads: match dice.roll(10) {
+                0 | 1 => Heads::Both,
+                2 => Heads::Neither,
+                _ => Heads::End,
+            },
             ..Edge::default()
         })
         .collect();
@@ -90,6 +95,7 @@ struct Seen {
     legs: Vec<(usize, Point, Point)>,
     labels: Vec<(usize, Area)>,
     tips: Vec<(usize, Point)>,
+    names: Vec<(usize, Area)>,
 }
 
 fn seen(figure: &Figure) -> Seen {
@@ -99,6 +105,7 @@ fn seen(figure: &Figure) -> Seen {
         legs: Vec::new(),
         labels: Vec::new(),
         tips: Vec::new(),
+        names: Vec::new(),
     };
     for (part, area) in &figure.spots {
         match part {
@@ -108,6 +115,12 @@ fn seen(figure: &Figure) -> Seen {
         }
     }
     for mark in &figure.marks {
+        if let (Part::Group(ix), Shape::Text { at, text, face, .. }) = (mark.part, &mark.shape) {
+            let wide = Guess.width(text, *face);
+            let middle = Point::new(at.x + wide / 2.0, at.y);
+            let area = Area::around(middle, wide, face.size());
+            seen.names.push((ix, area));
+        }
         let Part::Edge(ix) = mark.part else {
             continue;
         };
@@ -165,9 +178,21 @@ fn faults(diagram: &Diagram, figure: &Figure) -> Vec<String> {
             say(format!("the label of edge {edge} leaves the drawing"));
         }
     }
+    for (group, name) in &seen.names {
+        for (edge, from, to) in &seen.legs {
+            if name.is_cut_by(*from, *to) {
+                say(format!(
+                    "edge {edge} runs through the name of group {group}"
+                ));
+            }
+        }
+    }
     for (edge, tip) in &seen.tips {
-        let target = &seen.nodes[diagram.edges[*edge].to];
-        let on_edge = target.grown(0.6).holds(*tip) && !target.grown(-0.6).holds(*tip);
+        let tied = &diagram.edges[*edge];
+        let on_edge = [tied.from, tied.to].iter().any(|node| {
+            let target = &seen.nodes[*node];
+            target.grown(0.6).holds(*tip) && !target.grown(-0.6).holds(*tip)
+        });
         if !on_edge {
             say(format!("the head of edge {edge} does not meet its node"));
         }

@@ -3,9 +3,9 @@ use serde_json::{Value, json};
 
 use crate::catalog::Entry;
 
-pub const INSTRUCTIONS: &str = "To explain how something is built, flows or compares, draw it in \
-the chat with draw_diagram, draw_chart or draw_picture, never as ASCII art. When one sentence is \
-enough, write the sentence.";
+pub const INSTRUCTIONS: &str = "The user reads Usta's chat; charts of other tools (easel) do not \
+show there. Explain how something is built, flows or compares with draw_diagram, draw_chart or \
+draw_picture, never ASCII art. If a sentence is enough, write it.";
 
 pub fn is_drawing(tool: &str) -> bool {
     TOOLS.contains(&tool)
@@ -41,18 +41,22 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             name: DIAGRAM,
             about: "Draw a diagram in the chat: architecture, flow, sequence, tree, states, \
-                    classes or timeline. You say the nodes and what is connected with what, Usta \
-                    lays it out in its own look, so never give coordinates, colours or sizes. The \
-                    user sees it at once in the chat; add two or three sentences of your own \
-                    after it and do not repeat it as a list. To change a drawing call the tool \
-                    again with the same id. Keep it to one look: at most about 14 nodes, names of one to \
-                    three words, a note only where the name is not enough, labels of one or two \
-                    words and only on edges that need them. More than that: group nodes, or make \
-                    several drawings, first the whole, then a part. Give nodes that belong \
-                    together a group. Draw every edge in the direction in which data or control \
-                    goes. For a sequence the nodes are the actors and the edges are the messages \
-                    in the order of time; for a timeline the nodes are the events with when. \
-                    Take names and paths from the code you have read, never invent them.",
+                    classes or timeline. You say the nodes and what is connected with what, \
+                    Usta lays it out in its own look, so never give coordinates, colours or \
+                    sizes. It has to be read at one look: 5 to 9 nodes are best, 14 are the \
+                    most, with about one edge for each node. Leave out what the question \
+                    does not need, and join two edges between the same nodes into one. Names \
+                    of one to three words, a note only where the name is not enough, a label \
+                    of one or two words only on an edge whose ends do not already say what \
+                    goes there. When there is more to show, draw the whole first and then a \
+                    part of it. Give nodes that belong together a group. Draw every edge in \
+                    the direction in which data or control goes. For a sequence the nodes \
+                    are the actors and the edges are the messages in the order of time; for \
+                    a timeline the nodes are the events with when. Take names and paths from \
+                    the code you have read, never invent them. The user sees the drawing at \
+                    once: after it write at most three sentences with what it cannot show, \
+                    and do not tell it again as text or a list. To change a drawing call the \
+                    tool again with the same id.",
             input: json!({
                 "type": "object",
                 "properties": heading(json!({
@@ -131,12 +135,16 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             name: CHART,
-            about: "Draw a chart in the chat, in Usta's own look, from real numbers: line or area over time, bar for \
-                    comparing (long names lie down by themselves), stacked, scatter, parts of a \
-                    whole. Give the numbers in the call, or name a CSV file of the project. At \
-                    most four series; give the one that matters as accent, the rest goes grey. \
-                    Two measures with different units are two charts. Never invent or smooth \
-                    numbers. The same id changes the chart that stands there.",
+            about: "Draw a chart in the chat, in Usta's own look, from real numbers. Use \
+                    this one and not mcp__easel__chart: the user reads the chat, and a chart \
+                    of another tool does not appear in it. Line or area is for change over \
+                    time, bar for comparing (long names lie down by themselves), then \
+                    stacked, scatter and parts of a whole. Give the numbers in the call, or \
+                    name a CSV file of the project. At most four series; give the one that \
+                    matters as accent, the rest goes grey. Two measures with different units \
+                    are two charts. Never invent or smooth numbers. After it write at most \
+                    three sentences with what the numbers mean. The same id changes the \
+                    chart that stands there.",
             input: json!({
                 "type": "object",
                 "properties": heading(json!({
@@ -213,13 +221,15 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             name: PICTURE,
-            about: "Draw an illustration in the chat as SVG, for what a diagram or a chart cannot \
-                    show: a mechanism, a cross-section, a floor plan, a screen sketch. The page \
-                    is black (#050505): light lines #ededed and #9b9b9b, #2ddcc8 for the one \
-                    thing that matters, flat fills such as #141414, lines of 1 to 2 px, no \
-                    shadows, no frame around the whole. A viewBox about 600 wide that the \
-                    drawing fills to its edges, text of 12 to 14 px that stays clear of the lines. Shapes, paths, text, gradients and clip \
-                    paths are drawn; scripts, images, links, filters and animations are left out.",
+            about: "Draw an illustration in the chat as SVG, for what a diagram or a chart \
+                    cannot show: a mechanism, a cross-section, a floor plan, a screen \
+                    sketch. The page is black (#050505): light lines #ededed and #9b9b9b, \
+                    #2ddcc8 for the one thing that matters, flat fills such as #141414, \
+                    lines of 1 to 2 px, no shadows, no frame around the whole. A viewBox \
+                    about 600 wide that the drawing fills to its edges, text of 12 to 14 px \
+                    that stays clear of the lines. Shapes, paths, text, gradients and clip \
+                    paths are drawn; scripts, images, links, filters and animations are left \
+                    out.",
             input: json!({
                 "type": "object",
                 "properties": heading(json!({

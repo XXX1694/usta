@@ -6,7 +6,7 @@ pub(crate) use paint::head;
 
 use crate::figure::{Face, Figure};
 use crate::graph::{Care, Extent, Gaps, Item, Laid, Link, Pen, Plan, Room, lay};
-use crate::model::{Diagram, Direction, Look};
+use crate::model::{Diagram, Direction, Heads, Look};
 use crate::ruler::{Ruler, wrap};
 use node::{Written, written};
 use paint::paint;
@@ -207,7 +207,10 @@ fn attempt(
                         along: label.len() as f32 * Face::Label.line(),
                     })
                 }),
-                kin: 0,
+                heads: (
+                    matches!(edge.heads, Heads::Start | Heads::Both),
+                    matches!(edge.heads, Heads::End | Heads::Both),
+                ),
             })
             .collect(),
         across: if is_down { room } else { 520.0 },

@@ -24,6 +24,8 @@
 - The device board (`⌘⇧D`): one scenario on several simulators, emulators and web pages at once, in light and dark, with large text, in another language or turned. Every lane shows its live screen and its step, and the row where devices part stands out. The report shows the failed step, its picture and the seconds before it, and can go to the agent as a draft. The agent can start a run too.
 - At speed the agent's cursor walks ahead to the next place, shows whole words and leaves its last three places as a quiet trail.
 - The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
+- Claude can draw in the chat. Ask how something is built, how a request travels or for a chart of some numbers, and a diagram, a chart or an illustration stands in the text, drawn by Usta in its own look, without a browser or a service. Point at a part to see what it is connected with, click it to open it large, copy it as a picture or save it as SVG. "Make the database bigger, add the cache" changes the same drawing.
+- Mermaid and SVG blocks in Claude's text are drawn too: flowcharts, sequences, states, classes, tables, mind maps, timelines and pies.
 
 ### Changed
 

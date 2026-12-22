@@ -36,8 +36,8 @@ pub(super) fn channels(cells: &Cells, slots: &Slots, across: &Across) -> Vec<Cha
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Key {
-    Upper(usize),
-    Lower(usize),
+    Upper(usize, i32),
+    Lower(usize, i32),
     Alone(usize),
 }
 
@@ -81,8 +81,10 @@ fn wired(cells: &Cells, slots: &Slots, across: &Across, channel: usize) -> Chann
     };
     let keys: Vec<Key> = (0..wires.len())
         .map(|ix| match ends[ix] {
-            (Some(upper), _) if shares_top(ix) => Key::Upper(upper),
-            (_, Some(lower)) if shares_bottom(ix) => Key::Lower(lower),
+            (Some(upper), _) if shares_top(ix) => Key::Upper(upper, wires[ix].top.round() as i32),
+            (_, Some(lower)) if shares_bottom(ix) => {
+                Key::Lower(lower, wires[ix].bottom.round() as i32)
+            }
             _ => Key::Alone(ix),
         })
         .collect();

@@ -140,7 +140,7 @@ fn ends(
     is_split: &[bool],
     (item, is_top): (usize, bool),
 ) -> Vec<End> {
-    let mut main: Option<End> = None;
+    let mut shared: [Option<End>; 2] = [None, None];
     let mut ends = Vec::new();
     for (ix, run) in cells.runs.iter().enumerate() {
         let own = if is_top { run.lower } else { run.upper };
@@ -171,7 +171,9 @@ fn ends(
             });
             continue;
         }
-        let main = main.get_or_insert(End {
+        let heads = plan.links[run.link].heads;
+        let is_met = if is_top { heads.1 } else { heads.0 };
+        let main = shared[usize::from(is_met)].get_or_insert(End {
             runs: Vec::new(),
             half: 0.0,
             towards: 0.0,
@@ -181,7 +183,7 @@ fn ends(
         main.half = main.half.max(half);
         main.runs.push(ix);
     }
-    ends.extend(main);
+    ends.extend(shared.into_iter().flatten());
     ends.sort_by(|one, other| one.towards.total_cmp(&other.towards));
     ends
 }

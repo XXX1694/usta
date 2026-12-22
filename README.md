@@ -85,6 +85,7 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 | `ade-mcp` | Built-in MCP server and screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web page: live picture, touch, reading the screen |
 | `ade-board` | Scenarios, the runner of the device board, reports |
+| `ade-draw` | Drawings in the chat without GPUI: the model, Mermaid, SVG cleaning, the layout, charts |
 
 ## Development
 
