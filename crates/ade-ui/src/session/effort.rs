@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
-use super::controls::{Controls, NEAR};
+use super::controls::Controls;
 use super::effort_face::{LABEL, face};
 use super::slash::Scale;
 use crate::ids;
@@ -57,7 +57,7 @@ pub(super) fn chip(
     let target = level(state, session, scale, cx);
     let label = target.map_or(LABEL, |at| scale.at(at).label());
     let trigger = Button::new(ids::COMPOSER_EFFORT)
-        .receding(NEAR, controls.near, cx)
+        .receding(controls.near, cx)
         .idle(cx, !controls.enabled)
         .tooltip(controls.hint(HINT))
         .label(label);

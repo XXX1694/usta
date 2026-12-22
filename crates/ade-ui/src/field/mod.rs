@@ -9,8 +9,8 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnimationExt, AnyElement, App, Bounds, DispatchPhase, Entity, Font, FontFeatures, Hsla,
-    MouseMoveEvent, Pixels, Point, SharedString, TestSupportExt, TextAlign, TextRun, Window,
-    canvas, div, font, point, px, transparent_black,
+    MouseMoveEvent, Pixels, Point, ScrollHandle, SharedString, TestSupportExt, TextAlign, TextRun,
+    Window, canvas, div, font, point, px, transparent_black,
 };
 
 use crate::ids;
@@ -103,7 +103,12 @@ fn set(zones: Vec<Zone>, live: bool, epoch: Instant, cx: &App) -> Scene {
     }
 }
 
-pub fn corner(live: bool, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+pub fn corner(
+    list: ScrollHandle,
+    live: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
     let begun = now(cx);
     let epoch = *window
         .use_keyed_state(ids::FIELD_CORNER, cx, |_, _| begun)
@@ -112,17 +117,27 @@ pub fn corner(live: bool, window: &mut Window, cx: &mut App) -> impl IntoElement
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
+            let Some(listed) = list.bounds_for_item(0) else {
+                return;
+            };
+            let above = f32::from(listed.bottom() - bounds.origin.y);
+            let free = f32::from(bounds.size.height) - above;
+            if free < f32::from(field::LINE) * 2. {
+                return;
+            }
             let margin = f32::from(field::MARGIN);
             scene.zones.push(Zone {
                 side: Side::Left,
                 from: margin,
                 to: f32::from(bounds.size.width) - margin,
+                above,
                 dawn: f32::from(field::DAWN),
             });
             scene.paint(bounds, window, cx);
         },
     )
-    .size_full()
+    .absolute()
+    .inset_0()
 }
 
 pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {

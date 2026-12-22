@@ -9,6 +9,7 @@ pub struct Zone {
     pub side: Side,
     pub from: f32,
     pub to: f32,
+    pub above: f32,
     pub dawn: f32,
 }
 
@@ -19,6 +20,7 @@ impl Zone {
             side,
             from,
             to,
+            above: 0.,
             dawn: 0.,
         })
     }
@@ -36,7 +38,7 @@ impl Zone {
         if self.dawn <= 0. {
             return 1.;
         }
-        (top / self.dawn).clamp(0.0, 1.0)
+        ((top - self.above) / self.dawn).clamp(0.0, 1.0)
     }
 
     pub(super) fn holds(&self, at: f32) -> bool {
@@ -113,6 +115,7 @@ mod tests {
             side: Side::Left,
             from: 0.,
             to: 100.,
+            above: 0.,
             dawn: 50.,
         };
         assert!(zone.rise(10.) < zone.rise(40.));

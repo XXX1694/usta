@@ -6,7 +6,7 @@ use std::time::Instant;
 use ade_core::{EventId, SubagentState, TimelineItem};
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, Window, canvas, div};
+use gpui_kit::{AnyElement, App, Div, Pixels, Window, canvas, div};
 
 use super::SessionView;
 use super::items::{Place, Shape};
@@ -29,6 +29,7 @@ pub(super) struct Arrivals {
     pouring: Option<EventId>,
     tall: Rc<RefCell<HashMap<EventId, Pixels>>>,
     closed: HashMap<EventId, (Instant, Pixels)>,
+    left: Option<(EventId, Instant, Pixels)>,
     turned: HashMap<EventId, (SubagentState, Option<Instant>)>,
 }
 
@@ -112,6 +113,49 @@ impl SessionView {
         }
     }
 
+    pub(super) fn leave_room(&mut self, row: usize, cx: &App) {
+        let now = motion::now(cx);
+        let latest = self
+            .arrivals
+            .closed
+            .values()
+            .filter(|(since, _)| now.saturating_duration_since(*since) < timing::CALM)
+            .max_by_key(|(since, _)| *since)
+            .copied();
+        let before = row
+            .checked_sub(1)
+            .and_then(|row| self.item_at(row, cx))
+            .map(|(item, _)| item.key());
+        self.arrivals.left = before
+            .zip(latest)
+            .map(|(before, (since, tall))| (before, since, tall));
+    }
+
+    fn with_room_below(
+        &self,
+        key: EventId,
+        body: AnyElement,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        let Some((_, since, tall)) = self.arrivals.left.filter(|(before, ..)| *before == key)
+        else {
+            return body;
+        };
+        let share = progress(true, Some(since), timing::ROOM, window, cx);
+        if share >= 1.0 {
+            return body;
+        }
+        let height = tall * (1.0 - share);
+        let ghost = div()
+            .w_full()
+            .h(height)
+            .pt(space::S6)
+            .overflow_hidden()
+            .child(self.sheet().row(None, ghost(height - space::S6, share, cx)));
+        div().w_full().child(body).child(ghost).into_any_element()
+    }
+
     pub(super) fn placed(
         &self,
         item: &TimelineItem,
@@ -124,6 +168,7 @@ impl SessionView {
         if item.awaits_user() {
             return self.opened(key, body, window, cx);
         }
+        let body = self.with_room_below(key, body, window, cx);
         if let Some((since, tall)) = self.arrivals.closed.get(&key).copied() {
             let share = progress(true, Some(since), timing::ROOM, window, cx);
             if share < 1.0 {
@@ -160,6 +205,15 @@ impl SessionView {
     }
 }
 
+fn ghost(height: Pixels, share: f32, cx: &App) -> Div {
+    div()
+        .ml(-paper::SLIP)
+        .mr(-paper::SLIP_END)
+        .h(height.max(Pixels::ZERO))
+        .slip(cx)
+        .opacity(1.0 - share)
+}
+
 fn closing(
     share: f32,
     tall: Pixels,
@@ -176,12 +230,7 @@ fn closing(
     };
     let settled = gap + paper::ENTRY + foot;
     let height = tall + (settled - tall) * share;
-    let ghost = div()
-        .ml(-paper::SLIP)
-        .mr(-paper::SLIP_END)
-        .h((height - gap - foot).max(Pixels::ZERO))
-        .slip(cx)
-        .opacity(1.0 - share);
+    let ghost = ghost(height - gap - foot, share, cx);
     div()
         .relative()
         .w_full()

@@ -50,15 +50,14 @@ struct Hover {
     since: Option<Instant>,
 }
 
-pub fn hover_fill(
+pub fn hovering(
     id: &ElementId,
-    fill: Hsla,
     window: &mut Window,
     cx: &mut App,
-) -> (Hsla, impl Fn(&bool, &mut Window, &mut App) + 'static) {
+) -> (f32, impl Fn(&bool, &mut Window, &mut App) + 'static) {
     let state = window.use_keyed_state(child(id, "hovered"), cx, |_, _| Hover::default());
     let Hover { on, since } = *state.read(cx);
-    let shown = fill.opacity(progress(on, since, motion::FAST, window, cx));
+    let share = progress(on, since, motion::FAST, window, cx);
     let track = move |now_on: &bool, _: &mut Window, cx: &mut App| {
         let at = now(cx);
         state.update(cx, |hover, cx| {
@@ -71,7 +70,17 @@ pub fn hover_fill(
             }
         });
     };
-    (shown, track)
+    (share, track)
+}
+
+pub fn hover_fill(
+    id: &ElementId,
+    fill: Hsla,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Hsla, impl Fn(&bool, &mut Window, &mut App) + 'static) {
+    let (share, track) = hovering(id, window, cx);
+    (fill.opacity(share), track)
 }
 
 pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElement {

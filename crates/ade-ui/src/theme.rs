@@ -45,7 +45,7 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
         background: "#282624",
         foreground: "#ebe8e2",
         border: "#3a3734",
-        input: "#7e7970",
+        input: "#837e75",
         ring: "#36d3c2",
         caret: "#36d3c2",
         selection: "#36d3c240",
@@ -148,7 +148,6 @@ pub mod layout {
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
     pub const TITLE_SHARE: f32 = 0.62;
-    pub const YIELDS_FIRST: f32 = 100.;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;

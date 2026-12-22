@@ -14,12 +14,13 @@ use gpui_kit::{
 };
 
 use super::SessionView;
-use super::controls::{Controls, NEAR, Room};
+use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
 use super::{composer_keys, effort, goal, slash_list, usage};
 use crate::cockpit::SendBlock;
 use crate::fill;
 use crate::ids;
+use crate::motion;
 use crate::status::agent_with_model;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
@@ -85,6 +86,7 @@ pub(super) fn composer(
     cx: &mut Context<SessionView>,
 ) -> AnyElement {
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
+    let (hovered, track) = motion::hovering(&ids::COMPOSER.into(), window, cx);
     let goal_mode = view.goal.mode;
     let theme = cx.theme().clone();
     let border = fill::ring(cx);
@@ -108,7 +110,7 @@ pub(super) fn composer(
         enabled: can_send,
         blocked: hint(""),
         room: room(view.composer_width.get() - taken(session, can_stop)),
-        near: focused,
+        near: if focused { 1.0 } else { hovered },
     };
     let shows_goal = controls.room > Room::Tight || !(can_stop || goal_mode);
     let tools = h_flex()
@@ -136,7 +138,7 @@ pub(super) fn composer(
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
     let frame = composer_keys::bound(shell(focused, goal_mode, cx).id(ids::COMPOSER), cx)
-        .group(NEAR)
+        .on_hover(track)
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|view, _, window, cx| {

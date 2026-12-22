@@ -137,6 +137,7 @@ pub(super) enum Move {
     Begins(Who, &'static Step),
     Ends(Who),
     Reports(usize, &'static str),
+    Asks(usize, &'static Request, &'static str),
     Turns {
         status: AgentStatus,
         activity: &'static str,

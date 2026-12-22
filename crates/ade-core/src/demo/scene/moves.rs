@@ -3,12 +3,13 @@ use serde_json::json;
 use super::beat::{Move, Who};
 use super::teller::Teller;
 use crate::demo::script::Step;
-use crate::session::GateStatus;
+use crate::session::{AgentStatus, GateStatus};
 use crate::trace::{ToolStatus, TraceKind, TracePayload};
 
 const MILLIS: u64 = 1_000;
 const WRITING: i64 = 9;
 const TALKING: i64 = 5;
+const WAITING: &str = "Waiting for an answer";
 
 pub(super) struct Shown {
     pub(super) kind: TraceKind,
@@ -152,6 +153,14 @@ impl Teller {
                 if let Some((launch, agent)) = self.member(*at) {
                     self.report(launch, &agent, text);
                 }
+            }
+            Move::Asks(at, request, attention) => {
+                self.ends(Who::Helper(*at));
+                let author = self.crew.get(*at).cloned();
+                self.request(request, author.as_ref());
+                self.session.agent_status = AgentStatus::NeedsYou;
+                self.session.activity = Some(WAITING.to_owned());
+                self.session.attention = Some((*attention).to_owned());
             }
             Move::Turns { status, activity } => {
                 self.session.agent_status = *status;

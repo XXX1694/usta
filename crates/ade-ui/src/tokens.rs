@@ -161,7 +161,7 @@ pub mod motion {
 
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
-    pub const ROOM: Duration = Duration::from_millis(280);
+    pub const ROOM: Duration = Duration::from_millis(300);
     pub const DEVELOP: Duration = Duration::from_millis(420);
     pub const TURN: Duration = Duration::from_millis(240);
     pub const STAGGER: Duration = Duration::from_millis(70);

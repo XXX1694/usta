@@ -12,6 +12,7 @@ use crate::ids;
 use crate::session::reader::{reader, to_the_end};
 use crate::session::said::said;
 use crate::syntax::Lang;
+use crate::theme::layout;
 use crate::tokens::{Type, size, space};
 
 const SHELL_TOOL: &str = "Bash";
@@ -113,6 +114,7 @@ pub(super) fn body(
     let content = if plan {
         div()
             .flex_none()
+            .ml(-layout::HAIRLINE)
             .type_prose()
             .child(said(id, &markdown(asked), cx))
     } else {

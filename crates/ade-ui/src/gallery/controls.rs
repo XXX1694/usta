@@ -15,7 +15,6 @@ use crate::words::Words as _;
 
 const STATES: [&str; 6] = ["Rest", "Pointer", "Pressed", "Keyboard", "Loading", "Off"];
 const WRITTEN: &str = "Keep the header sticky";
-const COMPOSER: &str = "gallery-composer";
 const HINT: &str = "What to do instead";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -81,7 +80,7 @@ fn receding(state: State, at: usize, cx: &App) -> Button {
     let near = matches!(state, State::Pointer | State::Pressed | State::Keyboard);
     let button = Button::new(gallery_id("receding", at))
         .label("Opus")
-        .receding(COMPOSER, near, cx)
+        .receding(if near { 1.0 } else { 0.0 }, cx)
         .idle(cx, state == State::Off);
     posed(button, state, fill::hover(cx), fill::pressed(cx), cx)
 }

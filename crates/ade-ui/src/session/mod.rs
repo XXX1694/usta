@@ -342,7 +342,7 @@ impl Render for SessionView {
                     .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .child(column_head::fade(cx))
-                    .child(jump::fade_out(cx))
+                    .child(column_head::fade_below(cx))
                     .test_support()
                     .vertical_scrollbar(&self.list)
                     .children(jump::watched(self, cx))

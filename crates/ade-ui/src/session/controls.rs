@@ -37,10 +37,8 @@ pub(super) struct Controls<'a> {
     pub enabled: bool,
     pub blocked: &'static str,
     pub room: Room,
-    pub near: bool,
+    pub near: f32,
 }
-
-pub(super) const NEAR: &str = "composer";
 
 impl Controls<'_> {
     pub fn hint(&self, ready: &'static str) -> &'static str {
@@ -51,7 +49,7 @@ impl Controls<'_> {
         let view = self.view.clone();
         if !commands {
             return Button::new(ids::COMPOSER_PLUS)
-                .receding(NEAR, self.near, cx)
+                .receding(self.near, cx)
                 .icon(IconName::Paperclip)
                 .idle(cx, !self.enabled)
                 .tooltip(self.hint(MENTION_LABEL))
@@ -61,7 +59,7 @@ impl Controls<'_> {
                 .into_any_element();
         }
         Button::new(ids::COMPOSER_PLUS)
-            .receding(NEAR, self.near, cx)
+            .receding(self.near, cx)
             .icon(IconName::Plus)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(PLUS_HINT))
@@ -111,7 +109,7 @@ impl Controls<'_> {
         let current = self.session.permission_mode;
         let session = self.session.id;
         let button = Button::new(ids::COMPOSER_MODE)
-            .receding(NEAR, self.near, cx)
+            .receding(self.near, cx)
             .label(current.label())
             .idle(cx, locked)
             .tooltip(format!("{MODE_HINT}: {}", current.label()))
@@ -141,7 +139,7 @@ impl Controls<'_> {
         let current = self.session.model.as_deref().and_then(ModelChoice::named);
         let label = current.map_or(MODEL_LABEL, ModelChoice::label);
         let button = Button::new(ids::COMPOSER_MODEL)
-            .receding(NEAR, self.near, cx)
+            .receding(self.near, cx)
             .label(label)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
@@ -165,7 +163,7 @@ impl Controls<'_> {
 
     pub fn goal(&self, on: bool, cx: &Context<SessionView>) -> AnyElement {
         let button = Button::new(ids::COMPOSER_GOAL)
-            .receding(NEAR, self.near, cx)
+            .receding(self.near, cx)
             .label(GOAL_LABEL)
             .selected(on)
             .idle(cx, !self.enabled)

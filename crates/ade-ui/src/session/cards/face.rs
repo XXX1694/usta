@@ -133,7 +133,12 @@ pub(crate) fn face(
     let lasting = asked
         .filter(|asked| !in_terminal && !asked.always.is_empty())
         .map(|asked| {
-            let text = format!("Allow always {}", asked.always.join("; "));
+            let lasting = asked.always.join("; ");
+            let text = if plan {
+                capitalized(&lasting)
+            } else {
+                format!("Allow always {lasting}")
+            };
             quiet(ids::permission_action(id, "lasting"), text, cx)
         });
     let mut buttons = buttons;
@@ -208,6 +213,14 @@ pub(crate) fn face(
                 .children(lasting),
         )
         .children(field)
+}
+
+fn capitalized(text: &str) -> String {
+    let mut letters = text.chars();
+    letters
+        .next()
+        .map(|first| first.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 fn beneath(text: String, cx: &App) -> Div {

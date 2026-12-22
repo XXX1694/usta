@@ -199,9 +199,10 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
     let kind = subagent.task().map(|_| subagent.kind());
     let title = subagent.task().unwrap_or(subagent.kind());
     let named = kind.filter(|_| !glance.named_beside && glance.room > Room::Tight);
-    let folded = if live { 0.0 } else { glance.turned };
+    let two_lines = live || !glance.named_beside;
+    let folded = if two_lines { 0.0 } else { glance.turned };
     let left = 1.0 - glance.told_below();
-    let told = (!live).then(|| {
+    let told = (!two_lines).then(|| {
         h_flex()
             .flex_1()
             .min_w_0()
@@ -219,7 +220,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
         .gap(space::S3)
         .child(
             div()
-                .map(|title| match live {
+                .map(|title| match two_lines {
                     true => title.flex_1().min_w_0(),
                     false => title.flex_none().max_w(relative(layout::TITLE_SHARE)),
                 })
@@ -233,13 +234,6 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .when(live, |title| title.font_medium())
                 .child(SharedString::from(title.to_owned())),
         )
-        .children(named.map(|kind| {
-            div()
-                .flex_shrink(layout::YIELDS_FIRST)
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(kind.to_owned()))
-        }))
         .children(told)
         .child(
             h_flex()
@@ -256,10 +250,18 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
             .overflow_hidden()
             .opacity(1.0 - folded)
             .items_start()
-            .children(live.then(|| {
+            .children(two_lines.then(|| {
                 h_flex()
                     .w_full()
                     .min_w_0()
+                    .opacity(left)
+                    .children(named.map(|kind| {
+                        div()
+                            .flex_none()
+                            .pr(space::S2)
+                            .text_color(fill::idle(cx))
+                            .child(SharedString::from(kind.to_owned()))
+                    }))
                     .children(denied(subagent))
                     .child(
                         second_line(glance, cx)

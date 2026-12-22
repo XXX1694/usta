@@ -99,6 +99,21 @@ pub fn fade(cx: &App) -> Div {
         ))
 }
 
+pub fn fade_below(cx: &App) -> Div {
+    let canvas = cx.theme().background;
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right(space::S4)
+        .h(space::S4)
+        .bg(linear_gradient(
+            0.,
+            linear_color_stop(canvas, 0.),
+            linear_color_stop(canvas.opacity(0.), 1.),
+        ))
+}
+
 fn lights_room(window: &Window) -> Pixels {
     if window.is_fullscreen() {
         space::S3
