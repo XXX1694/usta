@@ -1,13 +1,24 @@
+mod canvas;
+mod phone;
+mod world;
+
+use std::sync::Arc;
+
+pub use phone::Beats;
+
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::{Area, Live};
 use crate::tree::{Bounds, Node};
+use phone::Phone;
+use world::Scene;
 
 pub const DEMO_PHONE: &str = "ios:harbor-phone";
 const LABEL: &str = "Harbor phone";
 const POINTS: (i32, i32) = (402, 874);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 enum Screen {
     #[default]
     SignIn,
@@ -39,10 +50,10 @@ impl Screen {
 
     fn picture(self) -> &'static [u8] {
         match self {
-            Screen::SignIn => include_bytes!("../assets/harbor/sign-in.png"),
-            Screen::FaceId => include_bytes!("../assets/harbor/face-id.png"),
-            Screen::Trips => include_bytes!("../assets/harbor/trips.png"),
-            Screen::Currency => include_bytes!("../assets/harbor/currency.png"),
+            Screen::SignIn => include_bytes!("../../assets/harbor/sign-in.png"),
+            Screen::FaceId => include_bytes!("../../assets/harbor/face-id.png"),
+            Screen::Trips => include_bytes!("../../assets/harbor/trips.png"),
+            Screen::Currency => include_bytes!("../../assets/harbor/currency.png"),
         }
     }
 
@@ -80,15 +91,61 @@ impl Screen {
     }
 }
 
-#[derive(Debug, Default)]
 pub struct DemoPhone {
-    screen: Screen,
-    shown: Option<Screen>,
+    phone: Arc<Phone>,
+    live: Live,
 }
 
 impl DemoPhone {
-    fn go(&mut self, screen: Screen) {
-        self.screen = screen;
+    pub fn keeping_time_with(beats: &Beats) -> Self {
+        let (phone, live) = phone::switched_on(beats);
+        Self { phone, live }
+    }
+
+    fn screen(&self) -> Screen {
+        self.phone.scene().screen
+    }
+
+    fn step(&self, by: usize) {
+        self.phone.go(self.screen().stepped(by));
+    }
+
+    fn step_back(&self) {
+        self.phone.go(self.screen().previous());
+    }
+
+    fn page(&self) -> Node {
+        let height = POINTS.1 / 8;
+        let children = (0..)
+            .zip(self.screen().elements())
+            .map(|(row, (role, name))| Node {
+                reference: format!("e{}", row + 1),
+                name: (*name).to_owned(),
+                bounds: Some(Bounds {
+                    x: 0,
+                    y: row * height,
+                    width: POINTS.0,
+                    height,
+                }),
+                ..Node::new(*role)
+            })
+            .collect();
+        Node {
+            bounds: Some(Bounds {
+                x: 0,
+                y: 0,
+                width: POINTS.0,
+                height: POINTS.1,
+            }),
+            children,
+            ..Node::new("screen")
+        }
+    }
+}
+
+impl Default for DemoPhone {
+    fn default() -> Self {
+        Self::keeping_time_with(&Beats::default())
     }
 }
 
@@ -102,34 +159,16 @@ impl Device for DemoPhone {
     }
 
     fn open(&mut self, _: &str) -> Result<(), DeviceError> {
-        self.go(Screen::SignIn);
+        self.phone.go(Screen::SignIn);
         Ok(())
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
-        let height = POINTS.1 / 8;
-        let children = (0..)
-            .zip(self.screen.elements())
-            .map(|(row, (role, name))| Node {
-                reference: format!("e{}", row + 1),
-                name: (*name).to_owned(),
-                bounds: Some(Bounds {
-                    x: 0,
-                    y: row * height,
-                    width: POINTS.0,
-                    height,
-                }),
-                ..Node::new(*role)
-            })
-            .collect();
-        Ok(Node {
-            children,
-            ..Node::new("screen")
-        })
+        Ok(self.page())
     }
 
     fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
-        self.go(self.screen.next());
+        self.step(1);
         Ok(())
     }
 
@@ -139,9 +178,9 @@ impl Device for DemoPhone {
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
         match key {
-            Key::Back | Key::Escape => self.go(self.screen.previous()),
-            Key::Home => self.go(Screen::SignIn),
-            Key::Enter => self.go(self.screen.next()),
+            Key::Back | Key::Escape => self.step_back(),
+            Key::Home => self.phone.go(Screen::SignIn),
+            Key::Enter => self.step(1),
             Key::Tab | Key::Backspace => {}
         }
         Ok(())
@@ -149,33 +188,34 @@ impl Device for DemoPhone {
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
         let (across, down) = (to.0 - from.0, to.1 - from.1);
-        if across.abs() > down.abs() {
-            self.go(if across > 0 {
-                self.screen.previous()
-            } else {
-                self.screen.next()
-            });
+        if across.abs() <= down.abs() {
+            self.phone.scroll_by(-down as f32 / POINTS.1 as f32);
+        } else if across > 0 {
+            self.step_back();
+        } else {
+            self.step(1);
         }
         Ok(())
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
-        Ok(Frame::png(self.screen.picture().to_vec()))
-    }
-
-    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
-        if self.shown == Some(self.screen) {
-            return Ok(None);
+        let scene = self.phone.scene();
+        if scene == Scene::of(scene.screen) {
+            return Ok(Frame::png(scene.screen.picture().to_vec()));
         }
-        self.shown = Some(self.screen);
-        self.screenshot().map(Some)
+        canvas::photograph(scene).map(Frame::png)
     }
 
-    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-        Ok(POINTS)
+    fn live(&self) -> Option<Live> {
+        Some(self.live.clone())
+    }
+
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        self.page().place_of(target)
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {
+        self.live.close();
         Ok(())
     }
 }
@@ -206,20 +246,20 @@ mod tests {
     }
 
     #[test]
-    fn a_tap_goes_on_and_a_screen_is_sent_once() -> Result<(), DeviceError> {
+    fn a_tap_goes_on_and_a_swipe_goes_back() -> Result<(), DeviceError> {
         let mut phone = DemoPhone::default();
-        let first = phone.frame()?;
-        assert!(first.is_some());
-        assert_eq!(phone.frame()?, None);
+        let first = phone.screenshot()?;
         for _ in Screen::ALL {
             let before = phone.screenshot()?;
             phone.tap(&Target::Point { x: 200, y: 690 })?;
-            assert_ne!(phone.frame()?, Some(before));
+            assert_ne!(phone.screenshot()?, before);
         }
-        assert_eq!(Some(phone.screenshot()?), first);
+        assert_eq!(phone.screenshot()?, first);
         phone.swipe((40, 400), (320, 410))?;
-        assert_eq!(phone.screen, Screen::Currency);
+        assert_eq!(phone.screen(), Screen::Currency);
         assert!(phone.tree()?.count() > 3);
+        let second = phone.place_of(&Target::Element("e2".to_owned()));
+        assert!(second.is_some_and(|area| area.top > 0.1 && area.top < 0.2));
         Ok(())
     }
 }

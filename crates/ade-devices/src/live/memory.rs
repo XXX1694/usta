@@ -29,6 +29,20 @@ impl Memory {
         Ok(memory)
     }
 
+    pub fn with_rows(rows: &[u8], row: usize, stride: usize) -> io::Result<Self> {
+        let mut memory = Self::blank(rows.len().div_ceil(row.max(1)) * stride)?;
+        let kept = row.min(stride);
+        for (to, from) in memory
+            .bytes_mut()
+            .chunks_mut(stride)
+            .zip(rows.chunks(row.max(1)))
+        {
+            let kept = kept.min(from.len());
+            to[..kept].copy_from_slice(&from[..kept]);
+        }
+        Ok(memory)
+    }
+
     pub fn start(&self) -> NonNull<u8> {
         self.start
     }
@@ -90,6 +104,13 @@ mod tests {
         let memory = Memory::holding(&[1, 2, 3])?;
         assert_eq!(memory.bytes(), [1, 2, 3]);
         assert_eq!(memory.start().as_ptr() as usize % memory.whole_pages(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn rows_are_laid_out_with_room_between_them() -> io::Result<()> {
+        let memory = Memory::with_rows(&[1, 2, 3, 4, 5, 6], 3, 4)?;
+        assert_eq!(memory.bytes(), [1, 2, 3, 0, 4, 5, 6, 0]);
         Ok(())
     }
 

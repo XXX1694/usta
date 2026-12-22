@@ -134,6 +134,7 @@ impl Act {
 #[derive(Default)]
 struct Waiting {
     acts: VecDeque<Act>,
+    busy: bool,
     over: bool,
 }
 
@@ -177,6 +178,7 @@ impl Queue {
 
     fn next(&self, stepped: Instant, quiet_at: Option<Instant>) -> Next {
         let mut waiting = self.waiting();
+        waiting.busy = false;
         loop {
             let now = Instant::now();
             let step_at = stepped + BEAT;
@@ -185,6 +187,7 @@ impl Queue {
                 && waiting.acts.front().is_some_and(Act::is_a_step)
                 && now < step_at;
             if !too_soon && let Some(act) = waiting.acts.pop_front() {
+                waiting.busy = true;
                 return Next::Act(act);
             }
             if waiting.over {
@@ -242,6 +245,11 @@ impl Hand {
 
     pub fn let_go(&self) {
         self.send(Act::Touch(Touch::one(Phase::Cancel, Place::MIDDLE)));
+    }
+
+    pub fn is_idle(&self) -> bool {
+        let waiting = self.queue.waiting();
+        waiting.acts.is_empty() && !waiting.busy
     }
 
     pub fn trouble(&self) -> watch::Receiver<Option<String>> {
