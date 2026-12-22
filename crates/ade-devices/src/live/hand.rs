@@ -304,7 +304,7 @@ fn work(
                 }
                 (fingers.sorted(act, &grip), false)
             }
-            Next::Quiet => (fingers.rested(), false),
+            Next::Quiet => (fingers.quiet(), false),
             Next::Over => (fingers.lifted(), true),
         };
         for act in acts {

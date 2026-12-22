@@ -7,9 +7,13 @@ use super::place::Place;
 const NOTCH_REST: Duration = Duration::from_millis(90);
 const HELD_REST: Duration = Duration::from_secs(3);
 const EDGE: f32 = 0.06;
+const PAST_THE_SLOP: f32 = 0.014;
+const SLOP_REST: Duration = Duration::from_millis(20);
 
 struct Drag {
     at: Place,
+    owed: Option<(f32, f32)>,
+    rest: Duration,
     quiet_at: Instant,
 }
 
@@ -37,12 +41,24 @@ impl Fingers {
         }
     }
 
+    pub(super) fn quiet(&mut self) -> Vec<Act> {
+        match &mut self.drag {
+            Some(drag) if drag.owed.is_some() => {
+                let paid = drag.pay();
+                drag.quiet_at = Instant::now() + drag.rest;
+                paid.into_iter().collect()
+            }
+            _ => self.rested(),
+        }
+    }
+
     pub(super) fn rested(&mut self) -> Vec<Act> {
-        self.drag
-            .take()
-            .map(|drag| Act::Touch(Touch::one(Phase::Up, drag.at)))
-            .into_iter()
-            .collect()
+        let Some(mut drag) = self.drag.take() else {
+            return Vec::new();
+        };
+        let paid = drag.pay();
+        let up = Act::Touch(Touch::one(Phase::Up, drag.at));
+        paid.into_iter().chain([up]).collect()
     }
 
     pub(super) fn lifted(&mut self) -> Vec<Act> {
@@ -95,25 +111,55 @@ impl Fingers {
         let left_the_screen = self
             .drag
             .as_ref()
-            .is_some_and(|drag| !has_room(drag.at.moved(wheel.by)));
+            .is_some_and(|drag| !has_room(drag.goes_to().moved(wheel.by)));
         if left_the_screen {
             acts.extend(self.rested());
         }
-        let from = match &self.drag {
-            Some(drag) => drag.at,
-            None => {
-                let start = start_of(wheel);
-                acts.push(Act::Touch(Touch::one(Phase::Down, start)));
-                start
-            }
-        };
-        let to = from.moved(wheel.by).inside();
-        acts.push(Act::Touch(Touch::one(Phase::Move, to)));
+        if let Some(drag) = &mut self.drag {
+            let owed = drag.owed.unwrap_or_default();
+            drag.owed = Some((owed.0 + wheel.by.0, owed.1 + wheel.by.1));
+            acts.extend(drag.pay());
+            drag.rest = rest;
+            drag.quiet_at = Instant::now() + rest;
+            return acts;
+        }
+        let start = start_of(wheel);
+        let past = start.moved(past_the_slop(wheel.by));
+        acts.push(Act::Touch(Touch::one(Phase::Down, start)));
+        acts.push(Act::Touch(Touch::one(Phase::Move, past)));
         self.drag = Some(Drag {
-            at: to,
-            quiet_at: Instant::now() + rest,
+            at: past,
+            owed: Some(wheel.by),
+            rest,
+            quiet_at: Instant::now() + SLOP_REST,
         });
         acts
+    }
+}
+
+impl Drag {
+    fn goes_to(&self) -> Place {
+        self.at.moved(self.owed.unwrap_or_default())
+    }
+
+    fn pay(&mut self) -> Option<Act> {
+        self.owed?;
+        self.at = self.goes_to().inside();
+        self.owed = None;
+        Some(Act::Touch(Touch::one(Phase::Move, self.at)))
+    }
+}
+
+fn past_the_slop(by: (f32, f32)) -> (f32, f32) {
+    let step = |by: f32| match by {
+        by if by > 0.0 => PAST_THE_SLOP,
+        by if by < 0.0 => -PAST_THE_SLOP,
+        _ => 0.0,
+    };
+    if by.0.abs() > by.1.abs() {
+        (step(by.0), 0.0)
+    } else {
+        (0.0, step(by.1))
     }
 }
 
@@ -125,7 +171,7 @@ fn has_room(at: Place) -> bool {
 fn start_of(wheel: Wheel) -> Place {
     let along = |at: f32, by: f32| {
         let at = at.clamp(EDGE, 1.0 - EDGE);
-        if has_room(Place::new(0.5, at + by)) {
+        if has_room(Place::new(0.5, at + by + PAST_THE_SLOP.copysign(by))) {
             at
         } else if by > 0.0 {
             2.0 * EDGE
@@ -177,6 +223,7 @@ mod tests {
             [Phase::Move]
         );
         assert!(fingers.quiet_at().is_some());
+        assert_eq!(fingers.drag.as_ref().map(|drag| at_y(drag.at)), Some(614));
         assert_eq!(
             phases(&fingers.sorted(roll(0.0, Roll::LetGo), &phone)),
             [Phase::Up]
@@ -188,6 +235,40 @@ mod tests {
             "the device has its own inertia"
         );
         assert_eq!(fingers.quiet_at(), None);
+    }
+
+    fn at_y(at: Place) -> i32 {
+        (at.y * 1000.0).round() as i32
+    }
+
+    fn ways(acts: &[Act]) -> Vec<(Phase, i32)> {
+        acts.iter()
+            .filter_map(|act| match act {
+                Act::Touch(touch) => Some((touch.phase, at_y(touch.first))),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_lone_notch_first_passes_the_slop_and_then_goes_its_whole_way() {
+        let phone = grip(2, false, false);
+        let mut fingers = Fingers::default();
+        let first = fingers.sorted(roll(-0.1, Roll::Notch), &phone);
+        assert_eq!(ways(&first), [(Phase::Down, 500), (Phase::Move, 486)]);
+        assert_eq!(ways(&fingers.quiet()), [(Phase::Move, 386)]);
+        assert_eq!(ways(&fingers.quiet()), [(Phase::Up, 386)]);
+        assert!(fingers.quiet().is_empty());
+
+        fingers.sorted(roll(-0.1, Roll::Notch), &phone);
+        assert_eq!(
+            ways(&fingers.rested()),
+            [(Phase::Move, 386), (Phase::Up, 386)],
+            "a touch that comes in between loses nothing"
+        );
+        fingers.sorted(roll(-0.1, Roll::Held), &phone);
+        let next = fingers.sorted(roll(-0.05, Roll::Held), &phone);
+        assert_eq!(ways(&next), [(Phase::Move, 336)]);
     }
 
     #[test]
