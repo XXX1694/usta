@@ -20,6 +20,7 @@ pub struct Stage {
     pub plays_a_film: AtomicBool,
     pub breaks: AtomicBool,
     pub comes_late: AtomicBool,
+    pub tree_comes_first: AtomicBool,
     feed: Mutex<Option<Feed>>,
 }
 
@@ -39,8 +40,13 @@ impl Phone {
         if self.stage.comes_late.load(Ordering::SeqCst) {
             let stage = Arc::clone(&self.stage);
             thread::spawn(move || {
-                thread::sleep(Duration::from_millis(500));
+                let tree_first = stage.tree_comes_first.load(Ordering::SeqCst);
+                thread::sleep(Duration::from_millis(if tree_first { 100 } else { 500 }));
                 stage.pages.lock().unwrap().pop_front();
+                if tree_first {
+                    thread::sleep(Duration::from_millis(500));
+                    stage.log.lock().unwrap().push("moves".to_owned());
+                }
                 let feed = stage.feed.lock().unwrap().clone().unwrap();
                 shade(&feed, 180);
             });

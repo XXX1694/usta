@@ -81,7 +81,7 @@ fn a_screen_is_quiet_a_moment_after_its_last_strong_change() {
     let rest = attention.until_quiet(calm());
     let ended = Instant::now();
     let (last, _feed) = moving.join().unwrap();
-    assert_eq!(rest, Rest::Quiet { changed: true });
+    assert_eq!(rest, Rest::Quiet { moved: true });
     let waited = ended.duration_since(last);
     assert!((60..200).contains(&waited.as_millis()), "{waited:?}");
 }
@@ -93,10 +93,7 @@ fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
     let mut attention = live.attend();
     attention.before_the_act();
     let begun = Instant::now();
-    assert_eq!(
-        attention.until_quiet(calm()),
-        Rest::Quiet { changed: false }
-    );
+    assert_eq!(attention.until_quiet(calm()), Rest::Quiet { moved: false });
     assert!((190..320).contains(&begun.elapsed().as_millis()));
 
     attention.before_the_act();
@@ -107,7 +104,7 @@ fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
         }
     });
     let begun = Instant::now();
-    assert_eq!(attention.until_quiet(calm()), Rest::Quiet { changed: true });
+    assert_eq!(attention.until_quiet(calm()), Rest::Quiet { moved: false });
     assert!(begun.elapsed() < Duration::from_millis(320));
     blinking.join().unwrap();
 }
@@ -123,10 +120,7 @@ fn a_change_that_comes_late_is_waited_for_when_there_is_a_doubt() {
         show(&feed, block(20, 100));
         feed
     });
-    assert_eq!(
-        attention.until_quiet(calm()),
-        Rest::Quiet { changed: false }
-    );
+    assert_eq!(attention.until_quiet(calm()), Rest::Quiet { moved: false });
     assert!(attention.stirs_within(calm().doubt));
     let _feed = late.join().unwrap();
     let begun = Instant::now();

@@ -27,6 +27,14 @@ pub struct Calm {
 }
 
 impl Calm {
+    pub fn when_nothing_was_done() -> Self {
+        Self {
+            react: Duration::from_millis(150),
+            doubt: Duration::ZERO,
+            ..Self::default()
+        }
+    }
+
     pub fn after_typing() -> Self {
         Self {
             react: Duration::from_millis(150),
@@ -49,7 +57,7 @@ impl Default for Calm {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rest {
-    Quiet { changed: bool },
+    Quiet { moved: bool },
     Moving,
     Blind,
 }
@@ -218,23 +226,21 @@ impl Attention {
             return Rest::Blind;
         }
         let begun = Instant::now();
-        let (mut stirred, mut changed, mut moved) = (begun, false, false);
+        let (mut stirred, mut moved) = (begun, false);
         loop {
             let looks_inside = begun.elapsed() > WORTH_A_LOOK_INSIDE;
             match self.change(looks_inside) {
                 Change::Strong => {
                     stirred = Instant::now();
-                    changed = true;
                     moved = true;
                 }
-                Change::Weak => changed = true,
-                Change::None => {}
+                Change::Weak | Change::None => {}
             }
             let patience = if moved { calm.quiet } else { calm.react };
             let calm_at = stirred + patience;
             let now = Instant::now();
             if calm_at <= now {
-                return Rest::Quiet { changed };
+                return Rest::Quiet { moved };
             }
             if begun + calm.most <= now {
                 return Rest::Moving;

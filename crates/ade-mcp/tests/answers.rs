@@ -61,6 +61,24 @@ fn a_page_that_opens_late_is_not_answered_with_the_old_one() {
 }
 
 #[test]
+fn a_tree_that_is_ahead_of_its_picture_is_answered_when_the_picture_has_followed() {
+    let buttons = (50..60).map(|at| node("button", &format!("Setting {at}"), &format!("e{at}")));
+    let other = Node {
+        children: buttons.collect(),
+        ..node("page", "Settings", "e49")
+    };
+    let (stage, desk) = staged(vec![page(vec![]), other]);
+    stage.comes_late.store(true, Ordering::SeqCst);
+    stage.tree_comes_first.store(true, Ordering::SeqCst);
+    let reply = desk.call("device_tap", json!({ "ref": "e20", "look": true }));
+    assert!(reply.text.contains("Setting 50"), "{}", reply.text);
+    let log = stage.log.lock().unwrap().clone();
+    let moved = log.iter().position(|line| line == "moves");
+    let last_read = log.iter().rposition(|line| line == "read");
+    assert!(moved.is_some() && moved < last_read, "{log:?}");
+}
+
+#[test]
 fn a_screen_that_never_stops_moving_is_read_all_the_same() {
     let playing = page(vec![node("text", "Playing", "e9")]);
     let (stage, desk) = staged(vec![page(vec![]), playing]);

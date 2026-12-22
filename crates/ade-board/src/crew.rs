@@ -1,6 +1,7 @@
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::PoisonError;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use crate::board::{Going, Shared};
@@ -8,6 +9,7 @@ use crate::film::film;
 use crate::lane::{Outcome, Player, Script};
 use crate::report::keep_still;
 use crate::ring::{Ring, Snap};
+use crate::scenario::Platform;
 use crate::seat::Seat;
 use crate::state::{LaneIs, StepIs};
 use crate::variant::{Place, Variant};
@@ -200,4 +202,37 @@ fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> L
         }
     }
     LaneIs::Passed
+}
+
+pub(crate) fn grouped(places: &[Place], variants: &[Variant], pages: &AtomicUsize) -> Vec<Group> {
+    let mut lanes = 0;
+    let mut job = |variant: &Variant| {
+        lanes += 1;
+        Job {
+            lane: lanes - 1,
+            variant: variant.clone(),
+        }
+    };
+    let mut groups = Vec::new();
+    for place in places {
+        if place.platform == Platform::Web {
+            for variant in variants {
+                let page = pages.fetch_add(1, Ordering::Relaxed) + 1;
+                let device = format!("{}#{page}", place.device);
+                groups.push(Group {
+                    place: Place {
+                        device,
+                        ..place.clone()
+                    },
+                    jobs: vec![job(variant)],
+                });
+            }
+        } else {
+            groups.push(Group {
+                place: place.clone(),
+                jobs: variants.iter().map(&mut job).collect(),
+            });
+        }
+    }
+    groups
 }

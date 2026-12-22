@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 const PRESSES: usize = 20;
 const LISTS: usize = 5;
+const AFTER_A_BOOT: Duration = Duration::from_secs(25);
 
 struct Rows {
     app: &'static str,
@@ -148,6 +149,7 @@ fn main() {
     }
     if let Ok(avd) = std::env::var("USTA_AVD") {
         let phone = Emulator::booted_for_nothing_to_stay(&avd);
+        thread::sleep(AFTER_A_BOOT);
         let there = format!("http://10.0.2.2:{port}/");
         device(&phone.id(), &there, Some(&ANDROID));
     }

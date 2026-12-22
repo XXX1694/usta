@@ -245,6 +245,7 @@ impl Seat for LaneSeat {
     }
 
     fn look(&mut self) -> Result<Node, String> {
+        self.calm = Calm::when_nothing_was_done();
         let touches = self.screen.live.hold().touches();
         let tree = Arc::new(self.device().tree().map_err(said)?);
         self.screen.looked(Arc::clone(&tree), touches);

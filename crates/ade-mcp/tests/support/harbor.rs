@@ -2,10 +2,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ade_board::{Limit, Patience};
 use ade_core::{EventBus, SessionId};
-use ade_devices::live::{Area, Live};
+use ade_devices::live::{Area, Clock, Live};
 use ade_devices::{Before, DemoPhone, Device, DeviceError, Frame, Key, Node, Setting, Target};
-use ade_mcp::{Asked, Listed, Machine, Reply, Toolbox};
+use ade_mcp::{Asked, Listed, Machine, Reply, Rules, Toolbox};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -116,6 +117,17 @@ impl Machine for Harbor {
             log: Arc::clone(&self.log),
             slowness: self.slowness,
         }))
+    }
+
+    fn rules(&self) -> Option<Rules> {
+        Some(Rules {
+            limit: Limit {
+                gigabytes: 64.0,
+                cores: 32.0,
+            },
+            patience: Patience::default(),
+            clock: Clock::default(),
+        })
     }
 }
 

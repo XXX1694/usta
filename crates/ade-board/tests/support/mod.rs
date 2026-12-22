@@ -273,7 +273,8 @@ pub fn desk_with(traits: &[(&'static str, Traits)], limit: Limit) -> Desk {
     };
     let reports = tempfile::tempdir().unwrap();
     Desk {
-        board: Board::with(Arc::new(phones), reports.path(), limit, quick()),
+        board: Board::with(Arc::new(phones), reports.path(), limit, quick())
+            .told_of_short_memory_by(|| false),
         log,
         reports,
     }

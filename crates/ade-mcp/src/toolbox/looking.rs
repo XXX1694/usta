@@ -43,8 +43,10 @@ impl Screen {
         let begun = Instant::now();
         let until = begun + LONGEST.max(calm.most);
         let before = self.tree();
+        let mut has_moved = false;
         for reading in 1.. {
             let rest = self.eyes.until_quiet(calm);
+            has_moved |= rest == Rest::Quiet { moved: true };
             if rest == Rest::Blind {
                 thread::sleep(BLIND_WAIT);
             }
@@ -64,8 +66,13 @@ impl Screen {
                 continue;
             }
             let doubt = calm.doubt.saturating_sub(begun.elapsed());
-            let is_as_before = before.as_ref().is_some_and(|before| **before == *tree);
-            if is_as_before && !is_moving && !doubt.is_zero() && self.eyes.stirs_within(doubt) {
+            let is_in_doubt = !has_moved && !is_moving && !doubt.is_zero();
+            let movement_is_to_come = || match before.as_deref().map(|it| changes(it, &tree)) {
+                Some(Changes::Nothing | Changes::AnotherScreen) => self.eyes.stirs_within(doubt),
+                Some(Changes::Few { .. }) | None => false,
+            };
+            if is_in_doubt && movement_is_to_come() {
+                has_moved = true;
                 continue;
             }
             self.looked_after_an_act(Arc::clone(&tree), touches);
