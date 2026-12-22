@@ -3,6 +3,7 @@
 pub mod emulator;
 pub mod peer;
 pub mod proto;
+pub mod watching;
 
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};

@@ -199,6 +199,30 @@ fn boot_takes_only_the_newcomer_that_runs_its_own_avd() {
 }
 
 #[test]
+fn an_emulator_may_take_the_serial_of_one_that_just_left() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .in_turns("devices", &[says(NEWCOMER_OFFLINE), says(NEWCOMER_ONLINE)])
+        .on(AVD_NAME, says("Tablet_Test_API34\nOK\n"))
+        .in_turns(
+            NEWCOMER_NAME,
+            &[
+                fails("error: could not connect to TCP port 5556"),
+                says("Pixel_Test_API35\nOK\n"),
+            ],
+        )
+        .on(BOOT_COMPLETED, says("1\n"))
+        .build();
+    let emulator = emulator_listing_avds(&stage)
+        .starting(START, stalls(5))
+        .build();
+    let sdk = Sdk::with(adb.program(), Some(emulator.program()));
+
+    assert_eq!(sdk.boot(AVD, GENEROUS).unwrap(), "emulator-5556");
+}
+
+#[test]
 fn a_boot_under_way_is_ended_when_the_loans_are_called_in() {
     let stage = Stage::open();
     let adb = stage
