@@ -2,6 +2,8 @@ use std::io;
 use std::net::TcpListener;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -53,11 +55,12 @@ impl Sdk {
             patience.saturating_sub(begun.elapsed())
         });
         drop(booting);
-        reaped_later(emulator);
+        let gone = reaped_later(emulator);
         match &serial {
             Ok(serial) => {
                 let ours = Started {
                     leader,
+                    gone,
                     _heart: heart,
                 };
                 self.started().insert(serial.clone(), ours);
@@ -136,8 +139,12 @@ fn started(emulator: &Program, avd: &str, port: u16) -> Result<Child, DeviceErro
     Ok(command.spawn()?)
 }
 
-fn reaped_later(mut emulator: Child) {
+fn reaped_later(mut emulator: Child) -> Arc<AtomicBool> {
+    let gone = Arc::new(AtomicBool::new(false));
+    let ended = Arc::clone(&gone);
     thread::spawn(move || {
         let _ = emulator.wait();
+        ended.store(true, Ordering::SeqCst);
     });
+    gone
 }

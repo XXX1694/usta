@@ -170,9 +170,8 @@ impl ThisMac {
             return Ok(Box::new(sdk.attach(name)?));
         }
         let one_boot = self.one_boot.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = sdk.running()?;
         let serial = sdk.boot(name, BOOT_PATIENCE)?;
-        if before.iter().any(|running| running.serial == serial) {
+        if !sdk.has_started(&serial) {
             return Ok(Box::new(sdk.attach(&serial)?));
         }
         let (soon, leaving) = (sdk.clone(), serial.clone());
