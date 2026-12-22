@@ -99,6 +99,9 @@ impl Render for Touches {
                 }
             },
         )
+        .absolute()
+        .top_0()
+        .left_0()
         .size_full()
     }
 }

@@ -24,7 +24,7 @@ fn set(scene: Scene, cx: &mut TestAppContext) -> Set<'_> {
     let (shell, cx) = open_on(cx, &bus);
     cx.executor().allow_parking();
     cx.update(|_, cx| {
-        let toolbox = stage::demo_toolbox(&bus);
+        let toolbox = stage::scene_toolbox();
         stage::set(scene, &shell, toolbox, &bus, cx);
     });
     frame(cx);
@@ -159,7 +159,7 @@ fn a_plan_an_edit_and_a_question_open_on_their_card(cx: &mut TestAppContext) {
         let (told, bus) = (scene.set(), EventBus::new(256));
         let shell = set.shell.clone();
         set.cx.update(|_, cx| {
-            stage::set(scene, &shell, stage::demo_toolbox(&bus), &bus, cx);
+            stage::set(scene, &shell, stage::scene_toolbox(), &bus, cx);
         });
         frame(set.cx);
         assert_eq!(Some(set.shown()), told.shown);

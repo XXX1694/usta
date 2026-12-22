@@ -25,7 +25,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 30] = [
+const SECTIONS: [(&str, &str, Sample); 31] = [
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -170,6 +170,11 @@ const SECTIONS: [(&str, &str, Sample); 30] = [
         "Live screens",
         "The screen of a device or a page, drawn flat: one solid bezel in the real proportions, one outline, the island or the hole. The outline turns turquoise while the keyboard goes to the screen. The line under it says the state, and the source when it is not the best one.",
         devices::devices,
+    ),
+    (
+        "Agents on a screen",
+        "Every agent has a shape and a colour from its id, the same everywhere. Its cursor frames the element, says in at most five words what it does, and leaves when it is quiet. The person's touches are plain white dots.",
+        devices::agents,
     ),
     (
         "Text helpers",

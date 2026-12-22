@@ -2,9 +2,11 @@ mod bar;
 mod body;
 #[cfg(target_os = "macos")]
 mod buffer;
+mod cursor;
 mod draw;
 #[cfg(target_os = "macos")]
 mod filter;
+mod holder;
 mod input;
 #[cfg(target_os = "macos")]
 mod metal;
@@ -27,6 +29,7 @@ use gpui_kit::{App, Bounds, KeyBinding, NoAction, Pixels, RenderImage, Window};
 use tokio::sync::watch;
 
 pub use body::Family;
+pub use cursor::Cursors;
 use painter::Painter;
 pub use screen::Screen;
 pub use touches::Touches;

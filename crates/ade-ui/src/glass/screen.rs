@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 
 use super::body::Family;
+use super::cursor::{Cursors, SomebodyElse};
 use super::draw::{Laid, Paints, Shared, room_in};
 use super::input::Wheels;
 use super::touches::Touches;
@@ -28,6 +29,7 @@ pub struct Screen {
     pub(super) live: Live,
     pub(super) laid: Shared,
     pub(super) touches: Entity<Touches>,
+    pub(super) cursors: Entity<Cursors>,
     pub(super) focus: FocusHandle,
     pub(super) pressed: Option<Touch>,
     pub(super) middle: Place,
@@ -41,7 +43,8 @@ pub struct Screen {
     arrived: Option<Instant>,
     still: bool,
     settling: Option<Task<()>>,
-    _heard: [Task<()>; 3],
+    _heard: [Task<()>; 4],
+    _agents: Option<(Task<()>, Subscription)>,
     _window: [Subscription; 4],
 }
 
@@ -63,6 +66,7 @@ impl Screen {
             Self::hear_pictures(&pane, cx),
             Self::hear_status(&live, cx),
             Self::hear_trouble(&live, window, cx),
+            Self::hear_who_holds(&live, cx),
         ];
         let subscriptions = [
             cx.on_focus(&focus, window, |_, _, cx| cx.notify()),
@@ -84,6 +88,7 @@ impl Screen {
             place: 0,
             narrow: false,
             touches: cx.new(|_| Touches::over(laid.clone())),
+            cursors: cx.new(|_| Cursors::over(laid.clone())),
             live,
             laid,
             focus,
@@ -100,6 +105,7 @@ impl Screen {
             still: false,
             settling: None,
             _heard: heard,
+            _agents: None,
             _window: subscriptions,
         }
     }
@@ -254,6 +260,15 @@ impl Screen {
         &self.live
     }
 
+    pub fn cursors(&self) -> &Entity<Cursors> {
+        &self.cursors
+    }
+
+    pub(super) fn follow_the_agents(&mut self, told: Task<()>, cx: &mut Context<Self>) {
+        let someone = cx.subscribe(&self.cursors, |_, _, _: &SomebodyElse, cx| cx.notify());
+        self._agents = Some((told, someone));
+    }
+
     pub fn touches(&self) -> &Entity<Touches> {
         &self.touches
     }
@@ -366,6 +381,7 @@ impl Render for Screen {
                     .top_0()
                     .left_0()
                     .size_full()
+                    .child(self.cursors.clone())
                     .child(self.touches.clone())
                     .test_support(),
             )

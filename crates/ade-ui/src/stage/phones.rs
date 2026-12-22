@@ -12,11 +12,21 @@ pub(super) const PHONE: &str = ade_devices::DEMO_PHONE;
 const PROJECT: &str = "harbor_app";
 const FOLDER: &str = "usta-demo";
 const MOST: usize = 4;
+const UNHEARD: usize = 16;
+const AN_ACT: Duration = Duration::from_millis(180);
 
 pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     let home = std::env::temp_dir().join(FOLDER);
     let machine = DemoMachine::keeping_time_with(beats().clone());
     Toolbox::on(bus.clone(), &home, Arc::new(machine))
+}
+
+pub fn scene_toolbox() -> Toolbox {
+    demo_toolbox(&EventBus::new(UNHEARD))
+}
+
+pub(super) fn is_waited_for() -> bool {
+    beats().is_waited_for()
 }
 
 pub fn pass(time: Duration) {
@@ -26,11 +36,12 @@ pub fn pass(time: Duration) {
 fn beats() -> &'static Beats {
     static BEATS: OnceLock<Beats> = OnceLock::new();
     BEATS.get_or_init(|| {
-        if offscreen::is_scripted() {
+        let beats = if offscreen::is_scripted() {
             Beats::by_hand()
         } else {
             Beats::default()
-        }
+        };
+        beats.with_acts_of(AN_ACT)
     })
 }
 

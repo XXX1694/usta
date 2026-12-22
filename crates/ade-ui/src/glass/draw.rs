@@ -15,6 +15,7 @@ pub(super) struct Laid {
     pub body: Bounds<Pixels>,
     pub picture: Bounds<Pixels>,
     pub unit: Pixels,
+    pub corner: Pixels,
 }
 
 pub(super) type Shared = Rc<Cell<Option<Laid>>>;
@@ -58,6 +59,7 @@ impl Laid {
             body: placed(fit.body),
             picture: placed(fit.picture),
             unit: px(fit.unit / scale),
+            corner: px(fit.unit / scale * body.corner),
         })
     }
 

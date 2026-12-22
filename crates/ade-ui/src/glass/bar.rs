@@ -56,7 +56,12 @@ impl Screen {
                 ..quiet("Lost".into())
             },
             State::Live if focused => Said {
-                word: if self.is_narrow() { KEYS } else { TYPING }.into(),
+                word: if self.is_narrow() || self.live().hold().is_held() {
+                    KEYS
+                } else {
+                    TYPING
+                }
+                .into(),
                 note: Some(TYPING.into()),
                 color: theme.primary,
             },
@@ -111,7 +116,9 @@ impl Screen {
             .text_color(muted)
             .child(state)
             .children(second)
+            .child(self.holder(cx))
             .child(div().flex_1())
+            .children(self.take_over(cx))
             .children(self.buttons(cx))
             .into_any_element()
     }

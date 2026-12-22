@@ -1,15 +1,24 @@
 use std::sync::Arc;
 
-use ade_devices::live::{Act, Button, Feed, Grip, Live, Memory, Picture, Side, Source, State};
+use ade_devices::live::{
+    Act, Area, Button, Feed, Grip, Live, Memory, Picture, Side, Source, State,
+};
 use ade_devices::{DemoPhone, Device as _};
+use ade_mcp::{Act as AgentAct, Caller, Deed, News};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Global, Window, div};
+use gpui_kit::{AnyElement, App, Entity, Global, SharedString, Window, div};
+use tokio::sync::broadcast::{Sender, channel};
 
+use crate::agent_look::{self, sign_of};
 use crate::glass::{Glass, Screen};
 use crate::tokens::{Type, size, space, width};
 
 const NARROW: &str = "One of four";
+const CURSORS: &str = "Two agents at work";
+const AGENTS: [&str; 8] = [
+    "qa", "design", "explore", "plan", "review", "tests", "docs", "backend",
+];
 const PAPER: [u8; 4] = [241, 244, 247, 255];
 
 type Sample = (&'static str, &'static str, (u32, u32), State);
@@ -17,6 +26,7 @@ type Sample = (&'static str, &'static str, (u32, u32), State);
 struct Samples {
     screens: Vec<(&'static str, Entity<Screen>)>,
     _feeds: Vec<Feed>,
+    _agents: Sender<News>,
 }
 
 impl Global for Samples {}
@@ -83,6 +93,48 @@ fn source(platform: &str) -> Source {
     }
 }
 
+fn at_work() -> [AgentAct; 2] {
+    let act = |id, name: &str, deed, top, words: &str| AgentAct {
+        id,
+        screen: CURSORS.to_owned(),
+        by: Caller {
+            agent: Some(name.to_owned()),
+            kind: Some(name.to_owned()),
+        },
+        proven: true,
+        deed,
+        area: Some(Area {
+            left: 0.06,
+            top,
+            width: 0.88,
+            height: 0.06,
+        }),
+        words: words.to_owned(),
+    };
+    [
+        act(1, "qa", Deed::Type, 0.502, "Type anya@harbor.example"),
+        act(2, "design", Deed::Tap, 0.763, "Tap Use Face ID"),
+    ]
+}
+
+pub(super) fn agents(cx: &App) -> AnyElement {
+    let muted = cx.theme().muted_foreground;
+    let signs = std::iter::once(None).chain(AGENTS.map(Some));
+    let signs = signs.map(|agent| {
+        h_flex()
+            .gap(space::S2)
+            .type_meta()
+            .text_color(muted)
+            .child(sign_of(agent).mark(agent_look::size::SIGN))
+            .child(SharedString::from(agent.unwrap_or("The session's agent")))
+    });
+    h_flex()
+        .flex_wrap()
+        .gap(space::S6)
+        .children(signs)
+        .into_any_element()
+}
+
 pub(super) fn set_up(window: &mut Window, cx: &mut App) {
     let glass = Glass::best();
     let mut show = |title: &'static str, platform: &str, live: Live, cx: &mut App| {
@@ -110,9 +162,19 @@ pub(super) fn set_up(window: &mut Window, cx: &mut App) {
         screens.push(show(title, platform, live, cx));
         feeds.push(feed);
     }
+    let (agents, news) = channel(AGENTS.len());
+    if let Some(phone) = DemoPhone::default().live() {
+        let (title, screen) = show(CURSORS, "ios", phone, cx);
+        screen.update(cx, |screen, cx| screen.hear_agents(CURSORS, news, cx));
+        screens.push((title, screen));
+        for act in at_work() {
+            let _ = agents.send(News::Began(Arc::new(act)));
+        }
+    }
     cx.set_global(Samples {
         screens,
         _feeds: feeds,
+        _agents: agents,
     });
 }
 

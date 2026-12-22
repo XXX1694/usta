@@ -76,7 +76,10 @@ pub fn run(launch: Launch) -> Result<()> {
         .context("starting the background runtime")?;
     let bus = EventBus::new(BUS_CAPACITY);
     let subscription = bus.subscribe();
-    let pretend = launch.demo.then(|| stage::demo_toolbox(&bus));
+    let pretend = launch.demo.then(|| match launch.scene {
+        Some(_) => stage::scene_toolbox(),
+        None => stage::demo_toolbox(&bus),
+    });
     let demo = pretend
         .clone()
         .filter(|_| launch.scene.is_none())

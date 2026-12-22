@@ -1,6 +1,7 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, Rgba, TestAppContext};
 
+use crate::agent_look::sign_of;
 use crate::{fill, theme};
 
 const TEXT: f32 = 4.5;
@@ -155,5 +156,20 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
             "{levels:?}"
         );
         assert_eq!(theme.sidebar, fill::inset(cx));
+    });
+}
+
+#[gpui_kit::test]
+fn the_sign_of_every_agent_is_seen_on_its_label_and_under_the_screen(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        let agents = (0..64).map(|at| Some(format!("agent-{at}")));
+        for agent in agents.chain([None]) {
+            let ink = sign_of(agent.as_deref()).ink();
+            at_least(LARGE_OR_CONTROL, "a sign", ink, "popover", theme.popover);
+            at_least(LARGE_OR_CONTROL, "a sign", ink, "canvas", theme.background);
+        }
     });
 }

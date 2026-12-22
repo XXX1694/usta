@@ -125,12 +125,18 @@ impl Panel {
                     return known.swap_remove(at);
                 }
                 let (key, platform) = (format!("{session}-{}", view.id()), view.platform());
-                let live = view.live().clone();
+                let (live, news) = (view.live().clone(), view.news());
+                let id = view.id().to_owned();
+                let screen = cx.new(|cx| {
+                    let mut screen = Screen::new(key, platform, live, &Glass::best(), window, cx);
+                    screen.hear_agents(&id, news, cx);
+                    screen
+                });
                 LiveScreen {
-                    id: view.id().to_owned(),
+                    id,
                     platform,
                     label: view.label().to_owned(),
-                    view: cx.new(|cx| Screen::new(key, platform, live, &Glass::best(), window, cx)),
+                    view: screen,
                 }
             })
             .collect();

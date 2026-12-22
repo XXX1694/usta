@@ -22,6 +22,9 @@ pub fn live_screen(key: &str) -> ElementId {
 pub fn live_state(key: &str) -> ElementId {
     scoped("live-state", key.to_owned())
 }
+pub fn live_holder(key: &str) -> ElementId {
+    scoped("live-holder", key.to_owned())
+}
 pub fn live_source(key: &str) -> ElementId {
     scoped("live-source", key.to_owned())
 }

@@ -1,0 +1,132 @@
+use ade_devices::live::Live;
+use ade_mcp::News;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, div};
+use tokio::sync::broadcast::Receiver;
+use tokio::sync::broadcast::error::RecvError;
+
+use super::screen::Screen;
+use crate::agent_look::{sign_of, size};
+use crate::ids;
+use crate::tokens::space;
+use crate::widgets::dot;
+
+const YOU: &str = "You";
+const AGENT: &str = "Agent";
+const AGENT_WAITS: &str = "You, the agent waits";
+const TAKE_OVER: &str = "Take over";
+const TAKE_OVER_NOTE: &str = "The agent waits while you use the screen";
+const GIVE_BACK: &str = "Give back";
+const GIVE_BACK_NOTE: &str = "The agent goes on with the screen";
+
+impl Screen {
+    pub(super) fn hear_who_holds(live: &Live, cx: &mut Context<Self>) -> Task<()> {
+        let hold = live.hold().clone();
+        let mut holding = hold.holding();
+        cx.spawn(async move |this, cx| {
+            loop {
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    return;
+                }
+                let changed = match hold.time_left() {
+                    None => holding.changed().await,
+                    Some(left) => {
+                        let quiet = cx.background_executor().timer(left);
+                        tokio::select! {
+                            changed = holding.changed() => changed,
+                            () = quiet => Ok(()),
+                        }
+                    }
+                };
+                if changed.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    pub fn hear_agents(&mut self, id: &str, mut news: Receiver<News>, cx: &mut Context<Self>) {
+        let cursors = self.cursors.downgrade();
+        self.cursors
+            .update(cx, |cursors, _| cursors.belong_to(id.to_owned()));
+        let told = cx.spawn(async move |_, cx| {
+            loop {
+                let heard = match news.recv().await {
+                    Ok(news) => cursors.update(cx, |cursors, cx| cursors.hear(news, cx)),
+                    Err(RecvError::Lagged(_)) => {
+                        cursors.update(cx, |cursors, cx| cursors.forget(cx))
+                    }
+                    Err(RecvError::Closed) => return,
+                };
+                if heard.is_err() {
+                    return;
+                }
+            }
+        });
+        self.follow_the_agents(told, cx);
+    }
+
+    pub fn is_waited_for(&self) -> bool {
+        let hold = self.live().hold();
+        hold.is_held() && hold.holding().borrow().waiting > 0
+    }
+
+    pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
+        let held = self.live().hold().is_held();
+        let (sign, name) = if held {
+            let name = if self.is_waited_for() && !self.is_narrow() {
+                AGENT_WAITS
+            } else {
+                YOU
+            };
+            (dot(cx.theme().foreground).into_any_element(), name.into())
+        } else {
+            let who = self.cursors.read(cx).who();
+            let kind = who.and_then(|who| who.kind.clone());
+            let sign = sign_of(who.and_then(|who| who.agent.as_deref()));
+            (
+                sign.mark(size::SIGN).into_any_element(),
+                kind.map_or(AGENT.into(), SharedString::from),
+            )
+        };
+        h_flex()
+            .id(ids::live_holder(&self.key))
+            .min_w_0()
+            .gap(space::S2)
+            .child(sign)
+            .child(div().min_w_0().truncate().child(name))
+            .test_support()
+            .into_any_element()
+    }
+
+    pub(super) fn take_over(&self, cx: &Context<Self>) -> Option<Button> {
+        if !self.can_be_touched() {
+            return None;
+        }
+        let held = self.live().hold().is_held();
+        let (label, note) = if held {
+            (GIVE_BACK, GIVE_BACK_NOTE)
+        } else {
+            (TAKE_OVER, TAKE_OVER_NOTE)
+        };
+        let button = Button::new(ids::live_button(&self.key, "hold"))
+            .xsmall()
+            .label(label)
+            .tooltip(note)
+            .on_click(cx.listener(move |this, _, _, _| {
+                let hold = this.live().hold();
+                if held {
+                    hold.give_back();
+                } else {
+                    hold.take_over();
+                }
+            }));
+        Some(if held {
+            button.outline()
+        } else {
+            button.ghost()
+        })
+    }
+}

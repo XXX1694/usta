@@ -1,3 +1,4 @@
+mod agents;
 mod git;
 mod phones;
 
@@ -6,7 +7,6 @@ use std::time::Duration;
 use ade_core::{
     BusEvent, BusRecv, BusSubscription, EventBus, Played, Player, Scene, SessionId, Staged,
 };
-use ade_devices::live::{Act, Phase, Place, Touch};
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Task};
@@ -14,18 +14,19 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::bridge;
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::glass::Screen;
 use crate::panel::Panel;
 use crate::shell::Shell;
+use agents::Agents;
 
-pub use phones::{demo_toolbox, hand_out, pass};
+pub use phones::{demo_toolbox, hand_out, pass, scene_toolbox};
 
-const FACE_ID_BUTTON: Place = Place { x: 0.5, y: 0.79 };
 const COMMAND: char = '/';
 
 pub struct Stage {
     cockpit: Entity<Cockpit>,
     panel: Entity<Panel>,
-    toolbox: Toolbox,
+    agents: Agents,
     player: Player,
     phone: Option<SessionId>,
     playing: Option<Task<()>>,
@@ -81,7 +82,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     let stage = cx.new(|cx| Stage {
         cockpit,
         panel,
-        toolbox,
+        agents: Agents::with(toolbox),
         player,
         phone,
         playing: None,
@@ -161,17 +162,22 @@ impl Stage {
     pub fn is_settled(&self, cx: &App) -> bool {
         self.phone.is_none_or(|phone| {
             let screens = self.panel.read(cx).screens(phone);
-            screens.iter().all(|screen| screen.read(cx).is_settled())
+            let held = |screen: &Entity<Screen>| screen.read(cx).is_waited_for();
+            let resting = phones::is_waited_for() || screens.iter().any(held);
+            (self.agents.are_idle() || resting)
+                && screens.iter().all(|screen| screen.read(cx).is_settled())
         })
     }
 
     fn play(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(Played { events, touches }) = self.player.play() else {
+        let Some(Played { events, called }) = self.player.play() else {
             return false;
         };
         self.tell(events, cx);
-        if touches {
-            self.touch();
+        if let Some(phone) = self.phone {
+            for one in called {
+                self.agents.call(phone, one);
+            }
         }
         true
     }
@@ -192,18 +198,6 @@ impl Stage {
                 }
             }
         }));
-    }
-
-    fn touch(&self) {
-        let Some(phone) = self.phone else {
-            return;
-        };
-        for screen in self.toolbox.viewport(phone).screens() {
-            for phase in [Phase::Down, Phase::Up] {
-                let touch = Touch::one(phase, FACE_ID_BUTTON);
-                screen.live().hand().send(Act::Touch(touch));
-            }
-        }
     }
 
     fn tell(&self, events: Vec<BusEvent>, cx: &mut Context<Self>) {
