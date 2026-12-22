@@ -212,6 +212,16 @@ fn session_variables_are_stripped_with_env() {
     assert_eq!(ade_terminal::quote(""), "''");
 }
 
+#[tokio::test]
+async fn a_variable_given_to_a_terminal_reaches_its_program() {
+    let options = sh("printf '%s' \"window:$WINDOWID.\"").with_env("WINDOWID", "7");
+    let (terminal, mut events) = Terminal::spawn(options).unwrap();
+    until(&terminal, &mut events, |snapshot, _| {
+        snapshot.text().contains("window:7.")
+    })
+    .await;
+}
+
 #[test]
 fn a_login_shell_tells_which_programs_it_can_find() {
     let found = ade_terminal::installed("/bin/sh", &["sh", "usta-no-such-program"]).unwrap();

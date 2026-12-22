@@ -12,6 +12,7 @@ use ade_core::{
 };
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::ids;
+use ade_ui::terminals::Preset;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -284,4 +285,34 @@ fn a_session_without_hooks_says_so_and_offers_to_install_them(cx: &mut TestAppCo
         assert!(window.find(ids::SESSION_OPEN_TERMINAL).visible());
     });
     let _ = session;
+}
+
+#[gpui_kit::test]
+fn only_the_agent_tab_carries_the_session(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    let agent = use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let session = start(&cockpit, folder.path(), AgentKind::Claude, cx);
+    wait_until(cx, "the agent to start", |cx| {
+        agent_screen(&shell, session, cx).contains("ready")
+    });
+    assert_eq!(agent.session(), session.to_string());
+
+    let terminals = cockpit.read_with(cx, |cockpit, _| cockpit.terminals().clone());
+    cx.update(|window, cx| {
+        terminals.update(cx, |terminals, cx| {
+            terminals.open_preset(session, folder.path(), Preset::Claude, window, cx)
+        })
+    });
+    wait_until(cx, "the second Claude Code to start", |cx| {
+        frame(cx);
+        agent.arguments().ends_with("exec claude")
+            && terminals.read_with(cx, |terminals, cx| {
+                let tab = terminals.active(session);
+                tab.and_then(|tab| tab.view.read(cx).screen_text())
+                    .is_some_and(|screen| screen.contains("ready"))
+            })
+    });
+    assert_eq!(agent.session(), "");
 }

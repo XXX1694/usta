@@ -237,8 +237,9 @@ impl Terminals {
         let Some(known) = self.tab(session, tab) else {
             return;
         };
-        let (command, directory) = (known.command.clone(), known.directory.clone());
-        let (view, events) = self.start(session, tab, &command, &directory, window, cx);
+        let agent = known.agent;
+        let options = SpawnOptions::new(known.command.clone()).in_directory(&known.directory);
+        let (view, events) = self.start(session, tab, agent, options, window, cx);
         if let Some(known) = self
             .docks
             .get_mut(&session)
@@ -308,7 +309,8 @@ impl Terminals {
         } = start;
         let id = TabId(self.next);
         self.next += 1;
-        let (view, events) = self.start(session, id, &command, &directory, window, cx);
+        let options = SpawnOptions::new(command.clone()).in_directory(&directory);
+        let (view, events) = self.start(session, id, agent, options, window, cx);
         if front {
             view.focus_handle(cx).focus(window, cx);
         }
@@ -343,15 +345,15 @@ impl Terminals {
         &self,
         session: SessionId,
         tab: TabId,
-        command: &Command,
-        directory: &Path,
+        agent: bool,
+        options: SpawnOptions,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<TerminalView>, Subscription) {
-        let mut options = SpawnOptions::new(command.clone())
-            .in_directory(directory)
-            .with_env(ade_bridge::SESSION_VARIABLE, session.to_string())
-            .with_palette(palette(cx));
+        let mut options = options.with_palette(palette(cx));
+        if agent {
+            options = options.with_env(ade_bridge::SESSION_VARIABLE, session.to_string());
+        }
         if let Some(home) = std::env::home_dir().filter(|_| self.shared_caches.contains(&session)) {
             for (name, value) in ade_git::cache_env(&home) {
                 options = options.with_env(name, value);
