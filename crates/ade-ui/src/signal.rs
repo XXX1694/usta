@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, TaskSession};
+use ade_core::{AgentStatus, GateStatus, TaskSession, Toil};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
@@ -9,6 +9,7 @@ use crate::ids;
 use crate::tokens::size;
 use crate::widgets::{dot, list_mark, still_mark};
 
+const SETTLED: f32 = 1.0;
 const NEEDS_YOU: &str = "Needs you";
 const CHECKS_FAILED: &str = "Checks failed";
 const STOPPED: &str = "Failed";
@@ -62,12 +63,12 @@ pub fn mark(
 ) -> AnyElement {
     let Some(flag) = Flag::of(session) else {
         if !moves && session.agent_status == AgentStatus::Working {
-            let id = ids::pulse(place, session.id);
-            return still_mark(session.agent, session.agent_status, id, cx);
+            return still_mark(session.agent, session.agent_status, SETTLED, cx);
         }
         return list_mark(
             session.agent,
             session.agent_status,
+            Toil::of(session.activity.as_deref()),
             lit,
             ids::pulse(place, session.id),
             cx,
@@ -98,7 +99,7 @@ mod tests {
     }
 
     #[test]
-    fn a_question_outranks_failed_checks_and_a_working_agent_keeps_its_embers() {
+    fn a_question_outranks_failed_checks_and_a_working_agent_keeps_its_mark() {
         assert_eq!(
             at(AgentStatus::NeedsYou, GateStatus::Failed),
             Some(Flag::NeedsYou)
