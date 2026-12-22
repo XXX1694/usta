@@ -107,6 +107,9 @@ impl Live {
         let checkable = self.crew.line().is_none();
         let Some(project) = self.session.project_id.filter(|_| checkable) else {
             let _ = answer.send(None);
+            if self.session.gate_status == GateStatus::Passed {
+                self.session.gate_status = GateStatus::NotRun;
+            }
             self.end_turn(said);
             return;
         };

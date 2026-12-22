@@ -19,9 +19,13 @@ const A: &str = "a0000000000000001";
 const B: &str = "a0000000000000002";
 
 async fn with_a_failing_check(rig: &mut Rig, folder: &Path) {
+    with_a_check(rig, folder, "echo no; exit 1").await;
+}
+
+async fn with_a_check(rig: &mut Rig, folder: &Path, command: &str) {
     let project = ProjectId::new();
     Approvals::at(rig.home.path())
-        .approve(project, &Gates::of([Check::new("lint", "echo no; exit 1")]))
+        .approve(project, &Gates::of([Check::new("lint", command)]))
         .unwrap();
     let mut session = TaskSession::clone(&rig.session);
     session.project_id = Some(project);
@@ -261,4 +265,20 @@ async fn what_is_finished_or_idle_does_not_hold_the_session() {
         assert_eq!(answered, 200, "{kind} {status}");
         assert!(checked(&rig), "{kind} {status}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pass_of_an_earlier_turn_is_not_shown_for_one_that_was_not_checked() {
+    let mut rig = rig().await;
+    let folder = tempfile::tempdir().unwrap();
+    with_a_check(&mut rig, folder.path(), "true").await;
+    let (_, passed) = rig.stops("Done.", &[]).await;
+    assert_eq!(passed.gate_status, GateStatus::Passed);
+
+    let next = rig
+        .told("UserPromptSubmit", json!({ "prompt": "Split the work" }))
+        .await;
+    assert_eq!(next.gate_status, GateStatus::Passed);
+    let (_, unchecked) = rig.stops("They are on it.", &[subagent(A)]).await;
+    assert_eq!(unchecked.gate_status, GateStatus::NotRun);
 }
