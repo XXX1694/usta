@@ -11,6 +11,7 @@ mod input;
 mod keyboard;
 #[cfg(target_os = "macos")]
 mod live;
+mod memory;
 mod panel;
 mod probe;
 mod settings;

@@ -13,10 +13,12 @@ const FRAME: i32 = 3;
 const TALL: i32 = 60;
 const DEEPEST: u8 = 12;
 const SMALLEST: i32 = 3;
+const AROUND: i32 = 3;
 const WAKES_WITHIN: Duration = Duration::from_millis(80);
 const GLANCE: Duration = Duration::from_millis(2);
 
 pub(super) struct Glimpse {
+    picture: RgbImage,
     width: i32,
     height: i32,
     drawn: Vec<bool>,
@@ -53,12 +55,12 @@ impl Glimpse {
         }
         let newest = pictures.borrow().clone().filter(|picture| !picture.lasts)?;
         let longest = screen.0.max(screen.1);
-        let glimpse = Self::of(&newest.small(longest.cast_unsigned())?);
+        let glimpse = Self::of(newest.small(longest.cast_unsigned())?);
         let fits = (glimpse.width - screen.0).abs() <= 1 && (glimpse.height - screen.1).abs() <= 1;
         fits.then_some(glimpse)
     }
 
-    pub(super) fn of(picture: &RgbImage) -> Self {
+    pub(super) fn of(picture: RgbImage) -> Self {
         let (width, height) = picture.dimensions();
         let differ = |x: u32, y: u32, other: (u32, u32)| {
             let one = picture.get_pixel_checked(x, y);
@@ -73,10 +75,21 @@ impl Glimpse {
             .map(|(x, y)| differ(x, y, (x + 1, y)) || differ(x, y, (x, y + 1)))
             .collect();
         Self {
+            picture,
             width: width.cast_signed(),
             height: height.cast_signed(),
             drawn,
         }
+    }
+
+    pub(super) fn looks_the_same_in(&self, area: Bounds, before: &Self) -> bool {
+        let one = |glimpse: &Self, x: i32, y: i32| {
+            let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
+            glimpse.picture.get_pixel_checked(x, y).copied()
+        };
+        let rows = area.y - AROUND..area.y + area.height + AROUND;
+        rows.flat_map(|y| (area.x - AROUND..area.x + area.width + AROUND).map(move |x| (x, y)))
+            .all(|(x, y)| one(self, x, y) == one(before, x, y))
     }
 
     pub(super) fn things_in(&self, area: Bounds) -> Vec<Bounds> {
@@ -227,7 +240,7 @@ mod tests {
         write(&mut page, 30, 140, &[6]);
         write(&mut page, 30, 180, &[4, 4]);
 
-        let found = Glimpse::of(&page).things_in(WHOLE);
+        let found = Glimpse::of(page).things_in(WHOLE);
 
         let near = |x: i32, y: i32| {
             let is_there = |it: &&Bounds| {
@@ -247,6 +260,6 @@ mod tests {
 
     #[test]
     fn an_empty_page_has_nothing_to_ask_about() {
-        assert!(Glimpse::of(&blank()).things_in(WHOLE).is_empty());
+        assert!(Glimpse::of(blank()).things_in(WHOLE).is_empty());
     }
 }

@@ -22,6 +22,7 @@ use super::glimpse::Glimpse;
 use super::hollow::look_into;
 #[cfg(target_os = "macos")]
 use super::live;
+use super::memory::Memory;
 use super::panel::{Panel, in_plain_words, parse_panel, upright};
 use super::tidy::tidy;
 use super::ui::tree_of;
@@ -48,6 +49,7 @@ pub struct IosDevice {
     shoots_to_stdout: Option<bool>,
     speaks: Option<String>,
     eyes: Eyes,
+    web: Memory,
 }
 
 impl fmt::Debug for IosDevice {
@@ -63,6 +65,7 @@ impl IosDevice {
     pub(super) fn over(tools: Simctl, udid: String) -> Self {
         Self {
             eyes: Eyes::of(tools.axe.clone(), &udid, tools.keeps_axe),
+            web: Memory::default(),
             simctl: tools.simctl.clone(),
             axe: tools.axe.clone(),
             #[cfg(target_os = "macos")]
@@ -244,7 +247,7 @@ impl Device for IosDevice {
         let ask = |spots: &[Spot]| self.eyes.at(spots);
         look_into(&mut page, ask);
         let glimpse = |screen| Glimpse::of_the(self.live.get()?, screen);
-        read_the_web_page(&mut page, glimpse, ask);
+        read_the_web_page(&mut page, &mut self.web, glimpse, ask);
         let tree = tree_of(&page)?;
         self.snapshot = Some(tree.clone());
         Ok(tidy(tree.compact()))

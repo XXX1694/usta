@@ -10,6 +10,7 @@ use ade_devices::{Device, Target};
 use super::eye::{Eye, told};
 
 const PATIENCE: Duration = Duration::from_secs(300);
+const COMES_WITHIN: Duration = Duration::from_secs(6);
 pub const SETTLE: Duration = Duration::from_millis(1500);
 pub const SETTINGS: &str = "com.apple.Preferences";
 pub const SAFARI: &str = "com.apple.mobilesafari";
@@ -116,11 +117,18 @@ impl Bench {
     }
 
     fn place_of_one(&mut self, lines_with: &[&str]) -> Place {
-        let outline = self.outline();
-        let line = outline
-            .lines()
-            .find(|line| lines_with.iter().any(|words| line.contains(words)))
-            .unwrap_or_else(|| panic!("no {lines_with:?} in\n{outline}"));
+        let begun = Instant::now();
+        let line = loop {
+            let outline = self.outline();
+            let mut lines = outline.lines();
+            let found = lines.find(|line| lines_with.iter().any(|words| line.contains(words)));
+            if let Some(line) = found {
+                break line.to_owned();
+            }
+            let left = begun.elapsed() < COMES_WITHIN;
+            assert!(left, "no {lines_with:?} in\n{outline}");
+            sleep(Duration::from_millis(100));
+        };
         let reference = line[line.rfind('[').unwrap() + 1..line.len() - 1].to_owned();
         let area = self.device.place_of(&Target::Element(reference)).unwrap();
         area.center()
