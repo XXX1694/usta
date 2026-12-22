@@ -109,6 +109,11 @@ impl Desk {
         &self.state
     }
 
+    pub fn scenarios_going(&self) -> Vec<&str> {
+        let going = self.state.runs.iter().filter(|run| run.is == RunIs::Going);
+        going.map(|run| run.scenario.as_str()).collect()
+    }
+
     pub fn limit(&self) -> Limit {
         self.engine
             .as_ref()

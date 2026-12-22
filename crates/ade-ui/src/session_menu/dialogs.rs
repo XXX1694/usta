@@ -38,8 +38,13 @@ pub(super) fn rename(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Wind
 fn ask_to_end(ending: Ending) -> Option<String> {
     let asks = ending.working || ending.queued > 0 || ending.terminals > 1;
     asks.then(|| {
-        quit::warning(usize::from(ending.working), ending.terminals, ending.queued)
-            .unwrap_or_else(|| STILL_WORKING.to_owned())
+        quit::warning(
+            usize::from(ending.working),
+            ending.terminals,
+            ending.queued,
+            &[],
+        )
+        .unwrap_or_else(|| STILL_WORKING.to_owned())
     })
 }
 

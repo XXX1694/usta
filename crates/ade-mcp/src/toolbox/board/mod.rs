@@ -70,13 +70,23 @@ impl Boards {
         self.end(Some(&session.to_string()));
     }
 
-    fn end(&self, owner: Option<&str>) {
-        let Some(board) = self.board.get() else {
-            return;
-        };
-        if !board.end(owner, TIME_TO_PUT_BACK) {
+    pub(super) fn stop_all(&self) {
+        if let Some(board) = self.board.get() {
+            board.end(None, Duration::ZERO);
+        }
+    }
+
+    pub(super) fn end_runs(&self) -> bool {
+        self.end(None)
+    }
+
+    fn end(&self, owner: Option<&str>) -> bool {
+        let board = self.board.get();
+        let is_over = board.is_none_or(|board| board.end(owner, TIME_TO_PUT_BACK));
+        if !is_over {
             tracing::warn!("a run did not end in time, a device may keep its settings");
         }
+        is_over
     }
 
     pub(super) fn end_all(&self) {

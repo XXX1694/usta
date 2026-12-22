@@ -217,6 +217,8 @@ fn connect(
             running = Some(bridge);
             if let Some(Tooling { toolbox, server }) = tooling {
                 closing = Some(toolbox.clone());
+                let playing = toolbox.clone();
+                quit::end_runs_first(move || playing.end_runs(), cx);
                 cockpit.update(cx, |cockpit, cx| {
                     cockpit.use_tools(toolbox, server, cx);
                     cockpit.probe_devices(cx);

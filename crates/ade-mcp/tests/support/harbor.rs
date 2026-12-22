@@ -119,6 +119,10 @@ impl Machine for Harbor {
         }))
     }
 
+    fn abandon(&self) {
+        self.log.lock().unwrap().push("machine abandon".to_owned());
+    }
+
     fn rules(&self) -> Option<Rules> {
         Some(Rules {
             limit: Limit {

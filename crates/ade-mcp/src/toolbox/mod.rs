@@ -64,8 +64,9 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
-        self.boards.end_all();
+        self.boards.stop_all();
         self.machine.abandon();
+        self.boards.end_all();
         for bench in self.benches().values() {
             bench.close();
         }
@@ -184,9 +185,14 @@ impl Toolbox {
         }
     }
 
+    pub fn end_runs(&self) -> bool {
+        self.shared.boards.end_runs()
+    }
+
     pub fn close_all(&self) {
-        self.shared.boards.end_all();
+        self.shared.boards.stop_all();
         self.shared.machine.abandon();
+        self.shared.boards.end_all();
         let benches: Vec<Arc<Bench>> = self
             .shared
             .benches()
