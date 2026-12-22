@@ -1,20 +1,30 @@
+use std::io;
+use std::net::TcpListener;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::DeviceError;
-use crate::loans::kill_group;
 use crate::program::Program;
 
-use super::{QUICK, Running, Sdk};
+use super::door::Door;
+use super::ending::{ask_to_end, end};
+use super::heart::Heart;
+use super::{QUICK, Running, Sdk, Started};
 
 const POLL: Duration = Duration::from_millis(500);
-const HEADLESS: [&str; 4] = [
+const HEADLESS: [&str; 10] = [
     "-no-window",
     "-no-audio",
     "-no-boot-anim",
+    "-no-snapshot-load",
     "-no-snapshot-save",
+    "-gpu",
+    "host",
+    "-grpc-use-token",
+    "-idle-grpc-timeout",
+    "60",
 ];
 
 impl Sdk {
@@ -32,21 +42,27 @@ impl Sdk {
             return Ok(already.serial.clone());
         }
         let begun = Instant::now();
-        let mut emulator = started(self.emulator()?, avd)?;
+        let port = free_port()?;
+        let mut emulator = started(self.emulator()?, avd, port)?;
         let leader = emulator.id();
-        let booting = self.loans.lend(move || kill_group(leader));
+        let heart = Heart::beating_for(Door::file_of(&self.registry, leader), port);
+        let booting = self.loans.lend(move || ask_to_end(leader));
         tracing::info!(avd, "started the Android emulator");
         let serial = self.awaited(&mut emulator, &before, avd, || {
             patience.saturating_sub(begun.elapsed())
         });
-        match &serial {
-            Ok(serial) => {
-                self.started().insert(serial.clone(), leader);
-            }
-            Err(_) => kill_group(leader),
-        }
         drop(booting);
         reaped_later(emulator);
+        match &serial {
+            Ok(serial) => {
+                let ours = Started {
+                    leader,
+                    _heart: heart,
+                };
+                self.started().insert(serial.clone(), ours);
+            }
+            Err(_) => end(leader),
+        }
         serial
     }
 
@@ -104,10 +120,15 @@ impl Sdk {
     }
 }
 
-fn started(emulator: &Program, avd: &str) -> Result<Child, DeviceError> {
+fn free_port() -> io::Result<u16> {
+    Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
+}
+
+fn started(emulator: &Program, avd: &str, port: u16) -> Result<Child, DeviceError> {
     let mut command = emulator.command(&["-avd", avd]);
     command
         .args(HEADLESS)
+        .args(["-grpc", &port.to_string()])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
