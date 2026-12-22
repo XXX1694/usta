@@ -102,14 +102,6 @@ fn follow(agent: &Agent, run: &str) -> Arc<RunState> {
     }
 }
 
-fn with_its_own_field_on_android(file: &Path) {
-    let text = std::fs::read_to_string(file).unwrap();
-    let field = "into = { role = \"textbox\", name = \"Passenger\" }\n";
-    let own = format!("{field}android = {{ role = \"textbox\" }}\n");
-    assert!(text.contains(field), "{text}");
-    std::fs::write(file, text.replacen(field, &own, 1)).unwrap();
-}
-
 pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
     let project = home.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -125,7 +117,6 @@ pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
         &format!("http://10.0.2.2:{port}/?planted-bug"),
     );
     let file = project.join(".ade/scenarios/buy-a-ticket.toml");
-    with_its_own_field_on_android(&file);
     println!(
         "--- {}\n{}",
         file.display(),

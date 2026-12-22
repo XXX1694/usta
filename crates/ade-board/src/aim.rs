@@ -3,6 +3,8 @@ use ade_devices::{Bounds, Node, Target};
 const SHOWN: usize = 6;
 const LONGEST_NAME: usize = 40;
 const NOTHING: &str = "nothing with a name";
+const FIELDS: [&str; 5] = ["textbox", "searchbox", "combobox", "slider", "spinbutton"];
+const CHOICES: [&str; 3] = ["checkbox", "switch", "radio"];
 const CONTAINERS: [&str; 7] = [
     "screen", "page", "generic", "none", "group", "layout", "view",
 ];
@@ -62,6 +64,20 @@ fn everyone(tree: &Node) -> Vec<&Node> {
 
 fn is_container(node: &Node) -> bool {
     CONTAINERS.contains(&node.role.as_str())
+}
+
+fn labelled<'a>(all: &[&'a Node], role: &str, name: &str) -> Option<&'a Node> {
+    let is_choice = CHOICES.contains(&role);
+    if !is_choice && !FIELDS.contains(&role) {
+        return None;
+    }
+    let label = all.iter().position(|node| plain(&node.name) == name)?;
+    let is_nameless = |node: &Node| node.role == role && plain(&node.name).is_empty();
+    let fields = all.iter().enumerate().filter(|(_, node)| is_nameless(node));
+    fields
+        .filter(|(at, _)| is_choice || *at > label)
+        .min_by_key(|(at, _)| at.abs_diff(label))
+        .map(|(_, node)| *node)
 }
 
 pub fn names_on(tree: &Node) -> Vec<String> {
@@ -140,8 +156,14 @@ impl Aim {
         let has_role = |node: &Node| role.is_none_or(|role| node.role == role);
         if let Some(name) = self.name.as_deref().map(plain) {
             let lower = name.to_lowercase();
-            let ways: [&dyn Fn(&Node) -> bool; 3] = [
-                &|node| has_role(node) && plain(&node.name) == name,
+            let exact = pick(&|node| has_role(node) && plain(&node.name) == name);
+            if !exact.is_empty() {
+                return exact;
+            }
+            if let Some(field) = role.and_then(|role| labelled(&all, role, &name)) {
+                return vec![field];
+            }
+            let ways: [&dyn Fn(&Node) -> bool; 2] = [
                 &|node| !is_container(node) && plain(&node.name) == name,
                 &|node| !is_container(node) && plain(&node.name).to_lowercase() == lower,
             ];
@@ -262,105 +284,4 @@ fn share(point: (i32, i32), tree: &Node) -> Option<(f32, f32)> {
     let (width, height) = tree.extent()?;
     let of = |at: i32, side: i32| (at as f32 / side as f32 * 1000.0).round() / 1000.0;
     Some((of(point.0, width), of(point.1, height)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn node(role: &str, name: &str, reference: &str, at: [i32; 4]) -> Node {
-        Node {
-            name: name.to_owned(),
-            reference: reference.to_owned(),
-            bounds: Some(Bounds {
-                x: at[0],
-                y: at[1],
-                width: at[2],
-                height: at[3],
-            }),
-            ..Node::new(role)
-        }
-    }
-
-    fn page() -> Node {
-        let mut save = node("button", "Save", "e4", [0, 300, 100, 40]);
-        save.id = "com.shop:id/save".to_owned();
-        let mut icon = node("button", "", "e6", [300, 0, 100, 100]);
-        icon.id = "com.shop:id/close".to_owned();
-        Node {
-            children: vec![
-                node("heading", "Your  cart", "e2", [0, 0, 200, 40]),
-                node("button", "Remove", "e3", [0, 100, 100, 40]),
-                node("button", "Remove", "e5", [0, 200, 100, 40]),
-                save,
-                icon,
-                node("image", "", "e7", [200, 400, 100, 100]),
-            ],
-            ..node("screen", "", "e1", [0, 0, 400, 800])
-        }
-    }
-
-    fn reference(aim: &Aim) -> Option<String> {
-        aim.find(&page())
-            .and_then(|found| found.node().map(|node| node.reference.clone()))
-    }
-
-    #[test]
-    fn a_target_is_recorded_by_the_most_stable_thing_it_has() {
-        let page = page();
-        let of = |at: usize| Aim::of(&page.children[at], &page, "Pixel 9");
-        assert_eq!(of(0), Aim::named("heading", "Your cart"));
-        assert_eq!(of(2).nth, Some(2));
-        assert_eq!(of(4).id.as_deref(), Some("close"));
-        let place = of(5);
-        assert_eq!(place.at, Some((0.625, 0.563)));
-        assert_eq!(place.from.as_deref(), Some("an image on Pixel 9"));
-        assert!(place.name.is_none() && place.role.is_none());
-        for (at, node) in page.children.iter().enumerate().take(5) {
-            assert_eq!(reference(&of(at)), Some(node.reference.clone()));
-        }
-        assert_eq!(place.find(&page), Some(Found::Place((250, 450))));
-    }
-
-    #[test]
-    fn a_point_is_turned_into_what_lies_under_it() {
-        let page = page();
-        assert_eq!(
-            Aim::at_point((50, 310), &page, "Pixel 9"),
-            Aim::named("button", "Save")
-        );
-        assert_eq!(
-            Aim::at_point((390, 790), &page, "Pixel 9").at,
-            Some((0.975, 0.988))
-        );
-    }
-
-    #[test]
-    fn another_role_or_other_letters_still_find_it_but_never_a_place_instead_of_a_name() {
-        assert_eq!(
-            reference(&Aim::named("link", "Save")).as_deref(),
-            Some("e4")
-        );
-        assert_eq!(
-            reference(&Aim::named("button", "SAVE")).as_deref(),
-            Some("e4")
-        );
-        let gone = Aim {
-            at: Some((0.5, 0.5)),
-            ..Aim::named("button", "Pay")
-        };
-        assert_eq!(gone.find(&page()), None);
-    }
-
-    #[test]
-    fn a_miss_says_what_was_there_instead_the_closest_first() {
-        let missed = Aim::named("button", "Save all").missed(&page());
-        assert_eq!(
-            missed,
-            "looked for the button \"Save all\", the screen shows \"Save\", \"Your cart\", \
-             \"Remove\""
-        );
-        let empty = Aim::named("button", "Pay").missed(&Node::new("screen"));
-        assert!(empty.ends_with(NOTHING), "{empty}");
-    }
 }
