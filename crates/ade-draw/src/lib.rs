@@ -28,7 +28,10 @@ impl Drawing {
             Body::Diagram(diagram) => diagram::figure(diagram, room, ruler),
             Body::Sequence(sequence) => sequence::figure(sequence, room, ruler),
             Body::Timeline(timeline) => timeline::figure(timeline, room, ruler),
-            Body::Chart(chart) => chart::figure(chart, room, ruler),
+            Body::Chart(chart) => {
+                let tongue = chart::Tongue::of(&[&self.title, &self.says]);
+                chart::figure(chart, tongue, room, ruler)
+            }
             Body::Picture(picture) => Figure {
                 width: picture.width,
                 height: picture.height,

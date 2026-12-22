@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_draw::{Body, Figure, Part, Point as Spot};
-use gpui_kit::component::{ActiveTheme, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, Context, ElementId, EventEmitter, HighlightStyle, MouseMoveEvent,
@@ -259,8 +259,8 @@ impl Plate {
         };
         Some(
             div()
-                .w_full()
-                .pt(drawing::CAPTION)
+                .flex_1()
+                .min_w_0()
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .child(StyledText::new(text).with_highlights([(0..title.len(), bright)]))
@@ -280,6 +280,21 @@ impl Render for Plate {
         let drawn = self.drawn(&figure, window, cx);
         let sheet = self.sheet.clone();
         let name = self.sheet.spoken.clone();
+        let more = div()
+            .flex_none()
+            .invisible()
+            .group_hover(ids::DRAWING, |more| more.visible())
+            .child(menu::more(&self.id, &self.sheet));
+        let foot = match self.caption(cx) {
+            Some(caption) => h_flex()
+                .w_full()
+                .items_start()
+                .pt(drawing::CAPTION)
+                .gap(space::S2)
+                .child(caption)
+                .child(more),
+            None => more.absolute().top_0().right_0(),
+        };
         v_flex()
             .id(self.id.clone())
             .relative()
@@ -296,16 +311,7 @@ impl Render for Plate {
             }))
             .on_click(move |_, window, cx| super::open_large(&sheet, window, cx))
             .child(drawn)
-            .children(self.caption(cx))
-            .child(
-                div()
-                    .absolute()
-                    .top(-space::S1)
-                    .right_0()
-                    .invisible()
-                    .group_hover(ids::DRAWING, |more| more.visible())
-                    .child(menu::more(&self.id, &self.sheet)),
-            )
+            .child(foot)
             .test_support()
             .into_any_element()
     }

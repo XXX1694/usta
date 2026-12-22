@@ -190,7 +190,7 @@ fn charts() -> Vec<(&'static str, Chart)> {
 fn every_chart_keeps_its_words_inside_and_apart_at_every_width() {
     for (name, read) in charts() {
         for room in [600.0, 440.0, 320.0] {
-            let figure = chart::figure(&read, room, &Guess);
+            let figure = chart::figure(&read, chart::Tongue::Russian, room, &Guess);
             is_neat(&format!("{name} at {room}"), &figure);
         }
     }
@@ -206,7 +206,7 @@ fn what_matters_is_the_one_bright_thing() {
         ..Chart::default()
     };
     let inks = |read: &Chart| -> Vec<Ink> {
-        chart::figure(read, 600.0, &Guess)
+        chart::figure(read, chart::Tongue::Russian, 600.0, &Guess)
             .marks
             .iter()
             .filter_map(|mark| match mark.shape {
@@ -230,7 +230,7 @@ fn a_gap_in_the_numbers_is_a_gap_in_the_line() {
         }],
         ..Chart::default()
     };
-    let figure = chart::figure(&read, 600.0, &Guess);
+    let figure = chart::figure(&read, chart::Tongue::Russian, 600.0, &Guess);
     let lines = figure.marks.iter().filter(|mark| {
         mark.part == Part::Series(0)
             && matches!(&mark.shape, Shape::Line { width, .. } if *width > 1.0)

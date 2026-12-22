@@ -13,7 +13,7 @@ use crate::tokens::drawing::ROOMS;
 const NO_PICTURES: &str = "pictures in agent text are not loaded";
 
 pub(crate) const AS_IT_IS: Drawn = Drawn {
-    room: ROOMS[0],
+    room: ROOMS.end,
     arrives: false,
 };
 

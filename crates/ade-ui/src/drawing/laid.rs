@@ -6,7 +6,7 @@ use ade_draw::{Body, Drawing, Figure};
 use gpui_kit::{App, AppContext as _, Global, Pixels, SharedString, Task, px};
 
 use super::ruler::{Faces, Measured};
-use crate::tokens::drawing::ROOMS;
+use crate::tokens::drawing::{ROOM_STEP, ROOMS};
 
 const KEPT: usize = 240;
 const QUICK: usize = 14;
@@ -77,12 +77,8 @@ struct Kept {
 impl Global for Kept {}
 
 pub(crate) fn room_for(measure: Pixels) -> f32 {
-    let measure = f32::from(measure);
-    let last = ROOMS[ROOMS.len() - 1];
-    ROOMS
-        .into_iter()
-        .find(|room| *room <= measure)
-        .unwrap_or(last)
+    let steps = (f32::from(measure) / ROOM_STEP).floor();
+    (steps * ROOM_STEP).clamp(ROOMS.start, ROOMS.end)
 }
 
 pub(super) fn known(sheet: &Sheet, room: f32, cx: &App) -> Option<Arc<Figure>> {
@@ -133,9 +129,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_drawing_is_laid_out_for_a_few_widths_only() {
+    fn a_drawing_is_laid_out_in_steps_of_the_width() {
         assert_eq!(room_for(px(600.)), 600.0);
-        assert_eq!(room_for(px(599.)), 520.0);
+        assert_eq!(room_for(px(599.)), 580.0);
+        assert_eq!(room_for(px(368.)), 360.0);
         assert_eq!(room_for(px(1200.)), 600.0);
         assert_eq!(room_for(px(100.)), 320.0);
     }

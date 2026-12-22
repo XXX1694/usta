@@ -11,6 +11,7 @@ use super::plate::Plate;
 use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
 use crate::ids;
+use crate::tokens::drawing::MORE;
 use crate::tokens::{Type, space};
 
 const DRAWN: &str = "drawn";
@@ -104,7 +105,7 @@ fn plate(
     });
     plate.update(cx, |plate, cx| {
         plate.show(sheet.clone(), cx);
-        plate.fit(look.room, cx);
+        plate.fit(look.room - MORE, cx);
     });
     div().w_full().py(space::S2).child(plate).into_any_element()
 }

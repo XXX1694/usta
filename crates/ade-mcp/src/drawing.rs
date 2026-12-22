@@ -217,8 +217,8 @@ pub fn entries() -> Vec<Entry> {
                     show: a mechanism, a cross-section, a floor plan, a screen sketch. The page \
                     is black (#050505): light lines #ededed and #9b9b9b, #2ddcc8 for the one \
                     thing that matters, flat fills such as #141414, lines of 1 to 2 px, no \
-                    shadows, no frame around the whole. A viewBox about 600 wide, text of 12 to \
-                    14 px that stays clear of the lines. Shapes, paths, text, gradients and clip \
+                    shadows, no frame around the whole. A viewBox about 600 wide that the \
+                    drawing fills to its edges, text of 12 to 14 px that stays clear of the lines. Shapes, paths, text, gradients and clip \
                     paths are drawn; scripts, images, links, filters and animations are left out.",
             input: json!({
                 "type": "object",

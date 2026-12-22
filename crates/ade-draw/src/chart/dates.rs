@@ -1,3 +1,5 @@
+use super::Tongue;
+
 fn days(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
@@ -40,18 +42,33 @@ pub(super) fn places(labels: &[String]) -> Option<Vec<f64>> {
     as_days.or_else(as_numbers).and_then(rising)
 }
 
-pub(super) fn shortened(labels: &[String]) -> Vec<String> {
-    let year = |label: &String| day_of(label).map(|_| label[..4].to_owned());
-    let first = labels.first().and_then(year);
-    let same = first.is_some()
-        && labels.len() > 1
-        && labels
-            .iter()
-            .all(|label| label.len() > 7 && year(label) == first);
-    if !same {
+fn month_of(label: &str) -> Option<usize> {
+    label.get(5..7)?.parse::<usize>().ok()?.checked_sub(1)
+}
+
+pub(super) fn shortened(labels: &[String], tongue: Tongue) -> Vec<String> {
+    let is_dated = |label: &String| day_of(label).is_some();
+    if labels.len() < 2 || !labels.iter().all(is_dated) {
         return labels.to_vec();
     }
-    labels.iter().map(|label| label[5..].to_owned()).collect()
+    let in_one_year = labels.iter().all(|label| label[..4] == labels[0][..4]);
+    let told = |label: &String| {
+        let month = tongue.month(month_of(label)?)?;
+        let day = label
+            .get(8..)
+            .and_then(|day| day.parse::<u8>().ok())
+            .map(|day| tongue.day(day, month));
+        Some(match (day, in_one_year) {
+            (Some(day), true) => day,
+            (Some(day), false) => format!("{day} {}", &label[..4]),
+            (None, true) => month.to_owned(),
+            (None, false) => format!("{month} {}", &label[..4]),
+        })
+    };
+    labels
+        .iter()
+        .map(|label| told(label).unwrap_or_else(|| label.clone()))
+        .collect()
 }
 
 #[cfg(test)]
@@ -72,12 +89,18 @@ mod tests {
     }
 
     #[test]
-    fn one_year_is_not_repeated_under_every_day() {
-        let days = owned(&["2026-12-01", "2026-12-02"]);
-        assert_eq!(shortened(&days), ["12-01", "12-02"]);
+    fn a_day_is_told_as_people_say_it() {
+        let days = owned(&["2026-12-01", "2026-12-22"]);
+        assert_eq!(shortened(&days, Tongue::English), ["Dec 1", "Dec 22"]);
+        assert_eq!(shortened(&days, Tongue::Russian), ["1 дек", "22 дек"]);
         let years = owned(&["2025-12-31", "2026-01-01"]);
-        assert_eq!(shortened(&years), years);
+        assert_eq!(
+            shortened(&years, Tongue::English),
+            ["Dec 31 2025", "Jan 1 2026"]
+        );
         let months = owned(&["2026-11", "2026-12"]);
-        assert_eq!(shortened(&months), months);
+        assert_eq!(shortened(&months, Tongue::Russian), ["ноя", "дек"]);
+        let words = owned(&["Mon", "2026-12-01"]);
+        assert_eq!(shortened(&words, Tongue::English), words);
     }
 }

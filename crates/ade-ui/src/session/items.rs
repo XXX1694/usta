@@ -42,6 +42,7 @@ impl Shape {
         match (before, self) {
             (None, _) => space::S6,
             (_, Shape::Prompt) => sheet::CHAPTER,
+            (Some(Shape::Prompt), Shape::Drawing) => drawing::APART,
             (Some(Shape::Prompt), _) => space::S4,
             (_, Shape::Card) | (Some(Shape::Card), _) => space::S6,
             (_, Shape::Drawing) | (Some(Shape::Drawing), _) => drawing::APART,

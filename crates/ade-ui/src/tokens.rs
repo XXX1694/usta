@@ -322,7 +322,9 @@ pub mod drawing {
 
     use gpui_kit::{Pixels, px};
 
-    pub const ROOMS: [f32; 5] = [600., 520., 440., 380., 320.];
+    pub const ROOMS: Range<f32> = 320.0..600.0;
+    pub const ROOM_STEP: f32 = 20.;
+    pub const MORE: f32 = 20.;
     pub const APART: Pixels = px(20.);
     pub const CAPTION: Pixels = px(12.);
     pub const NEAR_LINE: f32 = 6.;

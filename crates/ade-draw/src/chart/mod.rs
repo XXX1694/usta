@@ -4,12 +4,14 @@ mod lines;
 mod lying;
 pub mod scale;
 mod share;
+mod tongue;
 
 use crate::figure::{Align, Face, Figure, Ink, Part, Reading, Shape};
 use crate::model::{Chart, Form};
 use crate::ruler::{Ruler, fitted};
 use crate::shape::{Area, Point};
 use scale::{Scale, exact, with_unit};
+pub use tongue::Tongue;
 
 const PLOT: f32 = 208.0;
 const ROW: f32 = 16.0;
@@ -17,7 +19,7 @@ const AIR: f32 = 8.0;
 const CONTEXT: u8 = 4;
 const PARTS: usize = 5;
 
-pub fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
+pub fn figure(chart: &Chart, tongue: Tongue, room: f32, ruler: &dyn Ruler) -> Figure {
     match chart.form {
         Form::Share if (2..=PARTS).contains(&chart.count()) && share::adds_up(chart) => {
             share::figure(chart, room, ruler)
@@ -30,10 +32,10 @@ pub fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
             if lies {
                 lying::figure(chart, room, ruler)
             } else {
-                bars::figure(chart, room, ruler)
+                bars::figure(chart, tongue, room, ruler)
             }
         }
-        Form::Line | Form::Area | Form::Scatter => lines::figure(chart, room, ruler),
+        Form::Line | Form::Area | Form::Scatter => lines::figure(chart, tongue, room, ruler),
     }
 }
 

@@ -1,7 +1,7 @@
 use super::scale::{Scale, exact};
 use super::{
-    AIR, Keys, PLOT, Plot, ROW, SPOT as DOT, below, dates, foot, head, numbers, reach, reading,
-    series_ink, series_name, spot, stroke, tick_room,
+    AIR, Keys, PLOT, Plot, ROW, SPOT as DOT, Tongue, below, dates, foot, head, numbers, reach,
+    reading, series_ink, series_name, spot, stroke, tick_room,
 };
 use crate::figure::{Align, Face, Figure, Ink, Part, Reading, Shape, Stop};
 use crate::model::{Chart, Form};
@@ -18,7 +18,7 @@ struct Ends {
     room: f32,
 }
 
-pub(super) fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
+pub(super) fn figure(chart: &Chart, tongue: Tongue, room: f32, ruler: &dyn Ruler) -> Figure {
     let is_scatter = chart.form == Form::Scatter;
     let mut figure = Figure {
         width: room,
@@ -59,9 +59,9 @@ pub(super) fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
         }
         tell_ends(&mut figure, chart, &plot, &places, &ends);
         let labels: Vec<String> = (0..chart.count()).map(|ix| chart.label(ix)).collect();
-        let labels = dates::shortened(&labels);
+        let labels = dates::shortened(&labels, tongue);
         below(&mut figure, &labels, &places, bottom + ROW / 2.0, ruler);
-        stops(&mut figure, chart, &plot, &places);
+        stops(&mut figure, chart, &plot, &places, &labels);
     }
     figure.height = foot(&mut figure, chart, bottom + ROW, plot.area.right());
     figure
@@ -233,7 +233,7 @@ fn tell_ends(figure: &mut Figure, chart: &Chart, plot: &Plot, places: &[f32], en
     }
 }
 
-fn stops(figure: &mut Figure, chart: &Chart, plot: &Plot, places: &[f32]) {
+fn stops(figure: &mut Figure, chart: &Chart, plot: &Plot, places: &[f32], labels: &[String]) {
     let area = plot.area;
     for (ix, x) in places.iter().enumerate() {
         let before = ix
@@ -260,7 +260,7 @@ fn stops(figure: &mut Figure, chart: &Chart, plot: &Plot, places: &[f32]) {
             at: Point::new(*x, area.y),
             line: Some((Point::new(*x, area.y), Point::new(*x, area.bottom()))),
             dots,
-            title: chart.label(ix),
+            title: labels[ix].clone(),
             readings,
         });
     }

@@ -1,7 +1,7 @@
 use super::scale::{Scale, exact};
 use super::{
-    AIR, Keys, PLOT, Plot, ROW, bar_ink, below, dates, foot, hairline, head, numbers, reach,
-    reading, tick_room,
+    AIR, Keys, PLOT, Plot, ROW, Tongue, bar_ink, below, dates, foot, hairline, head, numbers,
+    reach, reading, tick_room,
 };
 use crate::figure::{Align, Face, Figure, Ink, Part, Reading, Shape, Side, Stop};
 use crate::model::{Chart, Form};
@@ -62,7 +62,7 @@ pub(super) fn whole_reach(chart: &Chart) -> (f64, f64) {
     reach(ends.chain(limits).chain([0.0]))
 }
 
-pub(super) fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
+pub(super) fn figure(chart: &Chart, tongue: Tongue, room: f32, ruler: &dyn Ruler) -> Figure {
     let mut figure = Figure {
         width: room,
         ..Figure::default()
@@ -108,21 +108,19 @@ pub(super) fn figure(chart: &Chart, room: f32, ruler: &dyn Ruler) -> Figure {
         if is_told {
             tell(&mut figure, chart, &plot, place, middle);
         }
-        stop(&mut figure, chart, &plot, (place, middle, band));
     }
     plot.limits(&mut figure, chart, ruler);
     let centres: Vec<f32> = (0..count)
         .map(|ix| plot.area.x + band * (ix as f32 + 0.5))
         .collect();
     let labels: Vec<String> = (0..count).map(|ix| chart.label(ix)).collect();
+    let labels = dates::shortened(&labels, tongue);
+    for (place, middle) in centres.iter().enumerate() {
+        let at = (place, *middle, band);
+        stop(&mut figure, chart, &plot, at, &labels[place]);
+    }
     let bottom = plot.area.bottom() + sink + 6.0;
-    below(
-        &mut figure,
-        &dates::shortened(&labels),
-        &centres,
-        bottom + ROW / 2.0,
-        ruler,
-    );
+    below(&mut figure, &labels, &centres, bottom + ROW / 2.0, ruler);
     figure.height = foot(&mut figure, chart, bottom + ROW, room);
     figure
 }
@@ -223,7 +221,13 @@ fn tell(figure: &mut Figure, chart: &Chart, plot: &Plot, place: usize, middle: f
     );
 }
 
-fn stop(figure: &mut Figure, chart: &Chart, plot: &Plot, (place, middle, band): (usize, f32, f32)) {
+fn stop(
+    figure: &mut Figure,
+    chart: &Chart,
+    plot: &Plot,
+    (place, middle, band): (usize, f32, f32),
+    label: &str,
+) {
     let mut readings: Vec<Reading> = (0..chart.series.len())
         .filter_map(|ix| reading(chart, ix, place, bar_ink(chart, ix, place)))
         .collect();
@@ -248,7 +252,7 @@ fn stop(figure: &mut Figure, chart: &Chart, plot: &Plot, (place, middle, band): 
         at: Point::new(middle, plot.area.y),
         line: None,
         dots: Vec::new(),
-        title: chart.label(place),
+        title: label.to_owned(),
         readings,
     });
 }
