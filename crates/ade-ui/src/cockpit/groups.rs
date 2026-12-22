@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, ProjectId, SessionId, TaskSession};
+use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession};
 
 use super::state::CockpitState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GroupKey {
     Pinned,
-    Working,
+    Active,
     Project(ProjectId),
     Other,
 }
@@ -17,6 +17,13 @@ pub struct SidebarGroup<'a> {
     pub key: GroupKey,
     pub title: String,
     pub sessions: Vec<&'a Arc<TaskSession>>,
+}
+
+pub fn is_moving(session: &TaskSession) -> bool {
+    matches!(
+        session.agent_status,
+        AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::GateFailed
+    ) || session.gate_status == GateStatus::Failed
 }
 
 pub fn sidebar_groups<'a>(
@@ -39,9 +46,8 @@ pub fn sidebar_groups<'a>(
         .into_iter()
         .filter(|session| !is_pinned(session) && matches(session))
         .collect();
-    let (working, waiting): (Vec<_>, Vec<_>) = free
-        .into_iter()
-        .partition(|session| session.agent_status == AgentStatus::Working);
+    let (active, resting): (Vec<_>, Vec<_>) =
+        free.into_iter().partition(|session| is_moving(session));
 
     let mut groups = Vec::new();
     if !pinned_sessions.is_empty() {
@@ -51,15 +57,15 @@ pub fn sidebar_groups<'a>(
             sessions: pinned_sessions,
         });
     }
-    if !working.is_empty() {
+    if !active.is_empty() {
         groups.push(SidebarGroup {
-            key: GroupKey::Working,
-            title: "Working".to_owned(),
-            sessions: working,
+            key: GroupKey::Active,
+            title: "Active".to_owned(),
+            sessions: active,
         });
     }
     for project in state.projects() {
-        let sessions: Vec<&Arc<TaskSession>> = waiting
+        let sessions: Vec<&Arc<TaskSession>> = resting
             .iter()
             .copied()
             .filter(|session| session.project_id == Some(project.id))
@@ -72,7 +78,7 @@ pub fn sidebar_groups<'a>(
             });
         }
     }
-    let other: Vec<&Arc<TaskSession>> = waiting
+    let other: Vec<&Arc<TaskSession>> = resting
         .iter()
         .copied()
         .filter(|session| state.project_of(session).is_none())

@@ -103,11 +103,6 @@ pub fn status_chip(status: AgentStatus, cx: &App) -> Div {
         .child(status_label(status))
 }
 
-pub fn gate_dot(status: GateStatus, cx: &App) -> Option<Div> {
-    matches!(status, GateStatus::Passed | GateStatus::Failed)
-        .then(|| dot(Tone::from(status).color(cx)))
-}
-
 pub fn gate_chip(status: GateStatus, worded: bool, cx: &App) -> Option<Div> {
     (status != GateStatus::NotRun).then(|| {
         h_flex()

@@ -7,7 +7,7 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
 
 use super::Sidebar;
-use crate::{ids, new_session, projects};
+use crate::{fill, ids, new_session, projects};
 
 impl Sidebar {
     pub(super) fn project_menu(&self, project: ProjectId, cx: &Context<Self>) -> impl IntoElement {
@@ -22,6 +22,7 @@ impl Sidebar {
         Button::new(ids::project_menu(project))
             .ghost()
             .icon(IconName::Ellipsis)
+            .text_color(fill::idle(cx))
             .dropdown_menu(move |menu, _, _| {
                 let (start, up, down, remove, hooks, settings) = (
                     cockpit.clone(),

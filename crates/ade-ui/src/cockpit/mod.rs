@@ -28,7 +28,9 @@ pub use commands::Availability;
 pub use devices::surface_of;
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
-pub use groups::{GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, sidebar_groups};
+pub use groups::{
+    GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
+};
 pub use link::{Link, SendBlock};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;

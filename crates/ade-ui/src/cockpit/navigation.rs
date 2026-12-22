@@ -1,7 +1,7 @@
 use ade_core::SessionId;
 use gpui_kit::Context;
 
-use super::{CenterView, Cockpit, is_pending, sidebar_groups};
+use super::{CenterView, Cockpit, HomeKey, sidebar_groups};
 
 impl Cockpit {
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
@@ -38,15 +38,21 @@ impl Cockpit {
 
     pub fn open_next_pending(&mut self, cx: &mut Context<Self>) {
         let listed = self.listed_sessions();
-        let waiting: Vec<SessionId> = listed
-            .iter()
-            .copied()
-            .filter(|id| {
-                self.state
-                    .session(*id)
-                    .is_some_and(|session| is_pending(session.agent_status))
-            })
-            .collect();
+        let in_group = |key: HomeKey| -> Vec<SessionId> {
+            listed
+                .iter()
+                .copied()
+                .filter(|id| {
+                    self.state
+                        .session(*id)
+                        .is_some_and(|session| HomeKey::of(session.agent_status) == key)
+                })
+                .collect()
+        };
+        let mut waiting = in_group(HomeKey::NeedsYou);
+        if waiting.is_empty() {
+            waiting = in_group(HomeKey::Review);
+        }
         let after = self
             .shown_session()
             .and_then(|shown| listed.iter().position(|id| *id == shown));

@@ -4,9 +4,13 @@ mod support;
 
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Project, TaskSession, ToolStatus, TraceKind, TracePayload};
-use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, home_sections};
+use ade_core::{
+    AgentStatus, BusEvent, PlanUsage, Project, SessionId, TaskSession, ToolStatus, TraceKind,
+    TracePayload,
+};
+use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, home_sections, sidebar_groups};
 use ade_ui::ids;
+use chrono::TimeDelta;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Pixels, TestAppContext, VisualTestContext};
 use support::{feed, open, open_session, project, session, trace};
@@ -80,6 +84,56 @@ fn home_puts_what_needs_you_first() {
     assert_eq!(pending, [HomeKey::NeedsYou, HomeKey::Review]);
 }
 
+#[test]
+fn a_session_keeps_its_place_when_it_asks_or_fails_its_checks() {
+    let (harbor, atlas) = (project("harbor_app"), project("atlas-web"));
+    let header = session(&atlas, "Sticky header", AgentStatus::Working);
+    let unlock = session(&harbor, "Biometric unlock", AgentStatus::Working);
+    let picker = session(&harbor, "Currency picker", AgentStatus::Working);
+    let mut state = state_of(&harbor, &[]);
+    let mut changes = Vec::new();
+    state.apply(&BusEvent::Project(Arc::new(atlas)), &mut changes);
+    for session in [&header, &unlock, &picker] {
+        state.apply(&BusEvent::Session(Arc::new(session.clone())), &mut changes);
+    }
+    let order = [unlock.id, picker.id, header.id];
+    let active = |state: &CockpitState| -> Vec<SessionId> {
+        let groups = sidebar_groups(state, &[], "");
+        assert_eq!(groups[0].key, GroupKey::Active);
+        groups[0]
+            .sessions
+            .iter()
+            .map(|session| session.id)
+            .collect()
+    };
+    assert_eq!(active(&state), order);
+
+    for status in [AgentStatus::NeedsYou, AgentStatus::GateFailed] {
+        let mut moved = unlock.clone();
+        moved.agent_status = status;
+        moved.updated_at += TimeDelta::minutes(5);
+        state.apply(&BusEvent::Session(Arc::new(moved)), &mut changes);
+        assert_eq!(active(&state), order);
+    }
+}
+
+#[test]
+fn plan_usage_comes_from_the_session_heard_last() {
+    let harbor = project("harbor_app");
+    let told = |minutes: i64, percent: u8| {
+        let mut told = session(&harbor, "Biometric unlock", AgentStatus::Working);
+        told.updated_at += TimeDelta::minutes(minutes);
+        told.plan = Some(PlanUsage {
+            five_hour_percent: percent,
+            weekly_percent: 18,
+        });
+        told
+    };
+    assert_eq!(state_of(&harbor, &[]).plan(), None);
+    let state = state_of(&harbor, &[told(9, 41), told(2, 12)]);
+    assert_eq!(state.plan().map(|plan| plan.five_hour_percent), Some(41));
+}
+
 #[gpui_kit::test]
 fn home_draws_its_sections_in_attention_order(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
@@ -109,7 +163,7 @@ fn home_draws_its_sections_in_attention_order(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_sidebar_draws_pinned_then_working_then_projects(cx: &mut TestAppContext) {
+fn the_sidebar_draws_pinned_then_active_then_projects(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let atlas = project("atlas-web");
@@ -133,7 +187,7 @@ fn the_sidebar_draws_pinned_then_working_then_projects(cx: &mut TestAppContext) 
         cx,
         vec![
             ids::sidebar_group(GroupKey::Pinned),
-            ids::sidebar_group(GroupKey::Working),
+            ids::sidebar_group(GroupKey::Active),
             ids::sidebar_group(GroupKey::Project(harbor.id)),
             ids::sidebar_group(GroupKey::Project(atlas.id)),
         ]

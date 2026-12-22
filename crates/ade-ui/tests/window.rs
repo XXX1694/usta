@@ -201,11 +201,11 @@ fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext
                 .try_find(ids::sidebar_group(GroupKey::Pinned))
                 .is_none()
         );
-        window.click(ids::sidebar_group(GroupKey::Working), cx);
+        window.click(ids::sidebar_group(GroupKey::Active), cx);
     });
     pass(UNFOLDED, cx);
     shell.read_with(cx, |shell, cx| {
-        assert!(shell.sidebar().read(cx).is_collapsed(GroupKey::Working));
+        assert!(shell.sidebar().read(cx).is_collapsed(GroupKey::Active));
     });
     cx.update(|window, cx| {
         assert!(window.try_find(ids::sidebar_session(running.id)).is_none());

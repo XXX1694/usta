@@ -34,6 +34,7 @@ mod settings;
 mod shell;
 pub mod shortcuts;
 mod sidebar;
+mod signal;
 mod smoke;
 mod status;
 mod steps;
