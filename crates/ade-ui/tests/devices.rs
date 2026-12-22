@@ -13,8 +13,9 @@ use ade_mcp::{Listed, Toolbox};
 use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use ade_ui::terminals::ToolServer;
+use ade_ui::toasts;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, TestAppContext};
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use serde_json::json;
 
 use support::device::{Notes, OnePage, TwoPhones, picture};
@@ -408,4 +409,37 @@ fn each_phone_shows_on_its_own_tab_and_a_click_reaches_it(cx: &mut TestAppContex
         !notes.starting("tap").is_empty()
     });
     assert_eq!(notes.starting("tap"), ["tap android 450,2000"]);
+
+    notes.stop_taking_taps();
+    cx.simulate_click(shown.center(), Modifiers::default());
+    wait_until(cx, "the lost touch to be said", |cx| {
+        !touch_toasts(cx).is_empty()
+    });
+    assert!(touch_toasts(cx)[0].contains("the device is offline"));
+    cx.update(|_, cx| {
+        for id in 0..8 {
+            toasts::dismiss(id, cx);
+        }
+    });
+    cx.simulate_click(shown.center(), Modifiers::default());
+    wait_until(cx, "the third click to reach the emulator", |_| {
+        notes.starting("tap").len() == 3
+    });
+    for _ in 0..5 {
+        frame(cx);
+    }
+    assert!(
+        touch_toasts(cx).is_empty(),
+        "the same failure is said twice"
+    );
+}
+
+fn touch_toasts(cx: &mut VisualTestContext) -> Vec<String> {
+    cx.update(|_, cx| {
+        toasts::shown(cx)
+            .iter()
+            .map(|toast| toast.message().to_string())
+            .filter(|message| message.contains("touch"))
+            .collect()
+    })
 }

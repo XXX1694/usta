@@ -220,6 +220,7 @@ pub const PREVIEW_OPEN: &str = "preview-open";
 pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const PREVIEW_FRAME: &str = "preview-frame";
 pub const PREVIEW_PICTURE: &str = "preview-picture";
+pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
 pub fn preview_screen(index: usize) -> ElementId {
     if index == 0 {
         ElementId::from(PREVIEW_PICTURE)
