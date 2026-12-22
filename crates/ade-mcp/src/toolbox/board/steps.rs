@@ -97,10 +97,16 @@ pub(super) fn play(toolbox: &Toolbox, asked: &Asked, stop: &Stop) -> Result<Repl
         patience: Patience::of_a_list(),
         clock: &clock,
     };
-    screen.lend_to_a_run(Some(PLAYING));
+    let lease = screen.lend_to_a_run(PLAYING)?;
     let ledger = Arc::clone(&toolbox.shared.boards.ledger);
     let tool_use = asked.tool_use.clone();
-    let mut seat = LaneSeat::for_a_list(Arc::clone(&screen), Arc::clone(&bench), ledger, tool_use);
+    let mut seat = LaneSeat::for_a_list(
+        Arc::clone(&screen),
+        Arc::clone(&bench),
+        ledger,
+        lease,
+        tool_use,
+    );
     let (begun, is_late) = (Instant::now(), Cell::new(false));
     let mut checks = 0;
     let played = {

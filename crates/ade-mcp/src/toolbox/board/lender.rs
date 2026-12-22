@@ -68,9 +68,10 @@ impl Lender {
         Ok(Neighbours { own, others })
     }
 
-    fn borrowed(&self, screen: Arc<Screen>, bench: Arc<Bench>) -> Box<dyn Seat> {
-        screen.lend_to_a_run(Some(LENT));
-        Box::new(LaneSeat::borrowing(screen, bench, Arc::clone(&self.ledger)))
+    fn borrowed(&self, screen: Arc<Screen>, bench: Arc<Bench>) -> Result<Box<dyn Seat>, String> {
+        let lease = screen.lend_to_a_run(LENT)?;
+        let ledger = Arc::clone(&self.ledger);
+        Ok(Box::new(LaneSeat::borrowing(screen, bench, ledger, lease)))
     }
 }
 
@@ -122,7 +123,7 @@ impl Seats for Lender {
         if let Some(bench) = own.as_ref().filter(|_| !is_page) {
             let known = bench.screens().into_iter().find(|screen| screen.id == id);
             if let Some(screen) = known {
-                return Ok(self.borrowed(screen, Arc::clone(bench)));
+                return self.borrowed(screen, Arc::clone(bench));
             }
         }
         let device = self
@@ -138,7 +139,7 @@ impl Seats for Lender {
                     .find(|screen| is_the_same(screen.device().as_ref(), device.as_ref()))
             };
             if let Some((screen, bench)) = own.and_then(|bench| Some((same(&bench)?, bench))) {
-                return Ok(self.borrowed(screen, bench));
+                return self.borrowed(screen, bench);
             }
             if others.iter().any(|bench| same(bench).is_some()) {
                 return Err(BUSY.to_owned());

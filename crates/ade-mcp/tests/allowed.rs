@@ -3,8 +3,11 @@
 mod support;
 
 use std::fs;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use ade_bridge::Tools;
+use ade_mcp::Asked;
 use serde_json::{Value, json};
 use support::harbor::{ONE, Pier, TWO, pier, run_in};
 
@@ -78,4 +81,45 @@ fn a_file_that_could_not_be_shown_does_not_run_once_it_can_be_read() {
     put(&pier, FILE);
     let refused = pier.refused(RUN, call(&[TWO]));
     assert!(refused.contains("not the one whose steps"), "{refused}");
+}
+
+#[test]
+fn a_run_does_not_take_a_device_on_which_a_list_is_played() {
+    let pier = pier();
+    put(&pier, FILE);
+    pier.told("device_start", json!({ "device": ONE }));
+    pier.told("open_app", json!({ "target": "kz.harbor.app" }));
+    let toolbox = pier.toolbox.clone();
+    let session = pier.session;
+    let playing = thread::spawn(move || {
+        let steps = json!({ "steps": [{ "wait": 1.5 }, { "wait": 0.01 }] });
+        toolbox.answer_now(&Asked {
+            session,
+            tool: "device_steps".to_owned(),
+            arguments: steps,
+            tool_use: None,
+        })
+    });
+    let begun = Instant::now();
+    let tap = json!({ "x": 1, "y": 1 });
+    while !pier.ask("device_tap", tap.clone()).failed {
+        assert!(
+            begun.elapsed() < Duration::from_secs(1),
+            "the list never began"
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    let run = run_in(&pier.told(RUN, call(&[ONE])));
+    let text = pier.until_over(&run);
+
+    assert!(
+        text.contains("A list of steps is played on this device"),
+        "{text}"
+    );
+    assert!(!playing.is_finished(), "the list was over before the run");
+    let refused = pier.refused("device_tap", tap);
+    assert!(refused.contains("A list of steps is played"), "{refused}");
+    let played = playing.join().unwrap();
+    assert!(played.text.starts_with("Played 2 steps"), "{}", played.text);
 }

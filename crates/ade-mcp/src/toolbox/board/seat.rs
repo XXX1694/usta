@@ -10,7 +10,7 @@ use super::ledger::Ledger;
 use crate::toolbox::acts::{Begun, Deed, Draft};
 use crate::toolbox::bench::Bench;
 use crate::toolbox::looking::after_opening;
-use crate::toolbox::screen::{Focus, Screen};
+use crate::toolbox::screen::{Focus, Lease, Screen};
 use crate::toolbox::words::{self, Field};
 
 pub const SCENARIO: &str = "scenario";
@@ -33,7 +33,7 @@ pub(super) struct LaneSeat {
     screen: Arc<Screen>,
     bench: Arc<Bench>,
     ledger: Arc<Ledger>,
-    is_borrowed: bool,
+    lease: Option<Lease>,
     who: Who,
     calm: Calm,
 }
@@ -55,18 +55,23 @@ impl LaneSeat {
             screen,
             bench,
             ledger,
-            is_borrowed: false,
+            lease: None,
             who: Who::Scenario,
             calm: Calm::default(),
         }
     }
 
-    pub(super) fn borrowing(screen: Arc<Screen>, bench: Arc<Bench>, ledger: Arc<Ledger>) -> Self {
+    pub(super) fn borrowing(
+        screen: Arc<Screen>,
+        bench: Arc<Bench>,
+        ledger: Arc<Ledger>,
+        lease: Lease,
+    ) -> Self {
         Self {
             screen,
             bench,
             ledger,
-            is_borrowed: true,
+            lease: Some(lease),
             who: Who::Scenario,
             calm: Calm::default(),
         }
@@ -76,10 +81,11 @@ impl LaneSeat {
         screen: Arc<Screen>,
         bench: Arc<Bench>,
         ledger: Arc<Ledger>,
+        lease: Lease,
         tool_use: Option<String>,
     ) -> Self {
         let touches = screen.live.hold().touches();
-        let mut seat = Self::borrowing(screen, bench, ledger);
+        let mut seat = Self::borrowing(screen, bench, ledger, lease);
         seat.who = Who::Agent { tool_use, touches };
         seat
     }
@@ -345,7 +351,7 @@ impl Seat for LaneSeat {
     }
 
     fn leave(self: Box<Self>) -> Result<(), String> {
-        if self.is_borrowed {
+        if self.lease.is_some() {
             return Ok(());
         }
         let mut work = self.bench.work();
@@ -356,8 +362,7 @@ impl Seat for LaneSeat {
 
 impl Drop for LaneSeat {
     fn drop(&mut self) {
-        if self.is_borrowed {
-            self.screen.lend_to_a_run(None);
+        if self.lease.is_some() {
             return;
         }
         let mut work = self.bench.work();

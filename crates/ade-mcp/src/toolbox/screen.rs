@@ -40,6 +40,16 @@ pub(crate) struct Screen {
     open: AtomicBool,
 }
 
+pub(crate) struct Lease {
+    screen: Arc<Screen>,
+}
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        *self.screen.lent() = None;
+    }
+}
+
 impl Screen {
     pub(crate) fn start(id: &str, device: Box<dyn Device>) -> Arc<Self> {
         let (platform, label, given) = (device.platform(), device.label(), device.live());
@@ -96,12 +106,23 @@ impl Screen {
         self.look().tree.clone()
     }
 
-    pub(crate) fn lend_to_a_run(&self, why: Option<&'static str>) {
-        *self.lent.lock().unwrap_or_else(PoisonError::into_inner) = why;
+    fn lent(&self) -> MutexGuard<'_, Option<&'static str>> {
+        self.lent.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn lend_to_a_run(self: &Arc<Self>, why: &'static str) -> Result<Lease, String> {
+        let mut lent = self.lent();
+        if let Some(taken) = *lent {
+            return Err(taken.to_owned());
+        }
+        *lent = Some(why);
+        Ok(Lease {
+            screen: Arc::clone(self),
+        })
     }
 
     pub(crate) fn lent_to_a_run(&self) -> Option<&'static str> {
-        *self.lent.lock().unwrap_or_else(PoisonError::into_inner)
+        *self.lent()
     }
 
     pub(crate) fn acted_unseen(&self, calm: Calm) {
@@ -158,5 +179,26 @@ impl Screen {
         self.eyes.close();
         self.live.close();
         self.device().stop()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_devices::DemoPhone;
+
+    use super::*;
+
+    #[test]
+    fn a_screen_is_lent_once_and_only_its_borrower_gives_it_back() -> Result<(), String> {
+        let screen = Screen::start("ios:one", Box::new(DemoPhone::default()));
+        let list = screen.lend_to_a_run("a list")?;
+        assert_eq!(
+            screen.lend_to_a_run("a run").err().as_deref(),
+            Some("a list")
+        );
+        assert_eq!(screen.lent_to_a_run(), Some("a list"));
+        drop(list);
+        assert_eq!(screen.lent_to_a_run(), None);
+        screen.lend_to_a_run("a run").map(drop)
     }
 }
