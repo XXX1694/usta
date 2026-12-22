@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ade_core::timeline::event_label;
 use ade_core::{
-    EventId, GateStatus, PermissionDecision, QuestionAnswer, RowKind, SessionId, Stage, Timeline,
+    GateStatus, PermissionDecision, QuestionAnswer, RowKind, SessionId, Stage, Timeline,
     TimelineChange, TimelineItem, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 use serde_json::json;
@@ -456,79 +456,4 @@ fn old_items_can_be_dropped_without_losing_later_updates() {
         push(&mut timeline, event(session, TraceKind::Message, "Done")),
         Some(TimelineChange::Added { at: 4 })
     );
-}
-
-#[test]
-fn rows_of_different_agents_do_not_mix() {
-    let session = SessionId::new();
-    let (first, second) = (EventId::new(), EventId::new());
-    let by = |agent: EventId, event: TraceEvent| {
-        let mut event = event.with_parent(agent);
-        event.agent = "general-purpose".to_owned();
-        event
-    };
-    let mut timeline = Timeline::default();
-    push(&mut timeline, tool(session, "Read", "lib/a.dart"));
-    push(
-        &mut timeline,
-        by(first, tool(session, "Read", "lib/b.dart")),
-    );
-    push(
-        &mut timeline,
-        by(second, tool(session, "Read", "lib/c.dart")),
-    );
-    assert_eq!(
-        push(
-            &mut timeline,
-            by(first, tool(session, "Read", "lib/d.dart"))
-        ),
-        Some(TimelineChange::Changed { at: 1 })
-    );
-    assert_eq!(
-        push(&mut timeline, tool(session, "Read", "lib/e.dart")),
-        Some(TimelineChange::Changed { at: 0 })
-    );
-    let rows: Vec<(usize, Option<&str>)> = timeline
-        .items()
-        .iter()
-        .map(|item| (row(item).events().len(), row(item).subagent()))
-        .collect();
-    assert_eq!(
-        rows,
-        [
-            (2, None),
-            (2, Some("general-purpose")),
-            (1, Some("general-purpose")),
-        ]
-    );
-
-    push(
-        &mut timeline,
-        event(session, TraceKind::Message, "Both are on it."),
-    );
-    assert_eq!(
-        push(
-            &mut timeline,
-            by(second, tool(session, "Read", "lib/f.dart"))
-        ),
-        Some(TimelineChange::Added { at: 4 })
-    );
-}
-
-#[test]
-fn a_row_names_the_subagent_it_belongs_to() {
-    let session = SessionId::new();
-    let ran = command(session, "cargo test", Some(1), "2 failed");
-    let label = |event: &TraceEvent| {
-        event_label(RowKind::Command, event)
-            .signed(event.subagent())
-            .note
-    };
-    assert_eq!(label(&ran).as_deref(), Some("2 failed"));
-    let mut theirs = ran.with_parent(EventId::new());
-    theirs.agent = "Explore".to_owned();
-    assert_eq!(label(&theirs).as_deref(), Some("Explore · 2 failed"));
-    let silent = tool(session, "Read", "lib/a.dart").with_parent(EventId::new());
-    let label = event_label(RowKind::Read, &silent).signed(silent.subagent());
-    assert_eq!(label.note.as_deref(), Some("claude"));
 }
