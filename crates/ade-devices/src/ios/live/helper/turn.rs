@@ -1,10 +1,12 @@
 use std::ptr;
 
+use mach2::mach_port::mach_port_deallocate;
 use mach2::message::{
     MACH_MSG_SUCCESS, MACH_MSG_TYPE_COPY_SEND, MACH_SEND_MSG, MACH_SEND_TIMEOUT, mach_msg,
     mach_msg_header_t,
 };
 use mach2::port::MACH_PORT_NULL;
+use mach2::traps::mach_task_self;
 use objc2::msg_send;
 use objc2_foundation::{NSError, NSString};
 
@@ -61,6 +63,7 @@ pub(super) fn to(simulator: &Simulator, way: u32) -> Result<(), Fault> {
             MACH_PORT_NULL,
         )
     };
+    unsafe { mach_port_deallocate(mach_task_self(), port) };
     if sent == MACH_MSG_SUCCESS {
         Ok(())
     } else {
