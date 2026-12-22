@@ -76,8 +76,8 @@ fn nothing_is_typed_into_the_agent_while_a_card_waits(cx: &mut TestAppContext) {
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card.clone()))]);
 
     cx.update(|window, cx| {
-        assert_eq!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
-        assert_eq!(window.find(ids::COMPOSER_MODE).disabled(), Some(true));
+        assert!(window.try_find(ids::COMPOSER_SEND).is_none());
+        assert!(window.try_find(ids::COMPOSER_MODE).is_none());
         window.click(ids::COMPOSER, cx);
         window.input("yes please", cx);
         window.press("enter", cx);

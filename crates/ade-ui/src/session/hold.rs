@@ -9,6 +9,8 @@ use gpui_kit::{AnyElement, App, Div, Pixels, canvas, div, px};
 use super::SessionView;
 use crate::tokens::{size, space};
 
+const MOST_BETWEEN: usize = 200;
+
 #[derive(Clone, Copy)]
 struct Stand {
     key: EventId,
@@ -82,16 +84,20 @@ impl SessionView {
         }
         let anchor = self.hold.anchor?;
         let bottom = self.hold.frame.bottom - self.hold.foot_grows_by();
+        let free = bottom - anchor.top;
         let mut above = px(0.);
         let mut at = (ix, key);
         while at.1 != anchor.key {
+            if above >= free || ix - at.0 >= MOST_BETWEEN {
+                return None;
+            }
             let before = at.0.checked_sub(1)?;
             let (item, _) = self.item_at(before, cx)?;
             at = (before, item.key());
             let measured = self.hold.measured.borrow();
             above += measured.heights.get(&at.1).copied().unwrap_or_default();
         }
-        let height = (bottom - anchor.top - above).max(px(0.));
+        let height = (free - above).max(px(0.));
         self.hold.last.set(Some((key, height)));
         Some(height)
     }
