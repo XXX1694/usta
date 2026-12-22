@@ -66,9 +66,12 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
         cockpit.read_with(cx, |cockpit, _| cockpit.surfaces_of(&running)),
         [Surface::IosSim, Surface::Android, Surface::Web]
     );
+    let rests = |times: usize| notes.starting("rest").len() >= times;
+    wait_until(cx, "the tools to look away", |_| rests(1));
+    let looked = notes.frames();
     std::thread::sleep(Duration::from_millis(400));
     frame(cx);
-    assert_eq!(notes.frames(), 0);
+    assert_eq!(notes.frames(), looked, "nobody watches, so nothing is shot");
     cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_FRAME).is_none()));
 
     cockpit.update(cx, |cockpit, cx| cockpit.show_surface(Surface::Web, cx));
@@ -78,7 +81,7 @@ fn the_preview_shows_the_screen_of_the_device_the_agent_started(cx: &mut TestApp
     cx.update(|window, _| assert!(window.find(ids::PREVIEW_FRAME).visible()));
 
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
-    wait_until(cx, "the stream to rest", |_| notes.has("rest"));
+    wait_until(cx, "the stream to rest", |_| rests(2));
     let streamed = notes.frames();
     std::thread::sleep(Duration::from_millis(400));
     assert_eq!(notes.frames(), streamed);
