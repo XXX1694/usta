@@ -3,14 +3,13 @@ use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use ade_devices::Device;
 use ade_devices::ios::{IosDevice, SCREEN_FLAG, Simctl};
 use ade_devices::live::{Act, Button, Front, Live, Pace, Phase, Place, Side, State, Touch, Turn};
-use ade_devices::{Device, Target};
 
 use super::eye::{Eye, told};
 
 const PATIENCE: Duration = Duration::from_secs(300);
-const COMES_WITHIN: Duration = Duration::from_secs(6);
 pub const SETTLE: Duration = Duration::from_millis(1500);
 pub const SETTINGS: &str = "com.apple.Preferences";
 pub const SAFARI: &str = "com.apple.mobilesafari";
@@ -110,28 +109,6 @@ impl Bench {
 
     pub fn outline(&mut self) -> String {
         self.device.tree().unwrap().outline()
-    }
-
-    pub fn place(&mut self, line_with: &str) -> Place {
-        self.place_of_one(&[line_with])
-    }
-
-    fn place_of_one(&mut self, lines_with: &[&str]) -> Place {
-        let begun = Instant::now();
-        let line = loop {
-            let outline = self.outline();
-            let mut lines = outline.lines();
-            let found = lines.find(|line| lines_with.iter().any(|words| line.contains(words)));
-            if let Some(line) = found {
-                break line.to_owned();
-            }
-            let left = begun.elapsed() < COMES_WITHIN;
-            assert!(left, "no {lines_with:?} in\n{outline}");
-            sleep(Duration::from_millis(100));
-        };
-        let reference = line[line.rfind('[').unwrap() + 1..line.len() - 1].to_owned();
-        let area = self.device.place_of(&Target::Element(reference)).unwrap();
-        area.center()
     }
 
     fn sees(&mut self, words: &str) {

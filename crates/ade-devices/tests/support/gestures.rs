@@ -1,15 +1,38 @@
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use ade_devices::Device;
 use ade_devices::live::{Act, Pace, Phase, Place, Roll, Touch, Wheel};
+use ade_devices::{Device, Target};
 
 use super::simulated::{Bench, SAFARI, SETTINGS, SETTLE};
 
 const SECOND: Duration = Duration::from_secs(1);
 const FRAME: Duration = Duration::from_millis(16);
+const COMES_WITHIN: Duration = Duration::from_secs(6);
 
 impl Bench {
+    pub fn place(&mut self, line_with: &str) -> Place {
+        self.place_of_one(&[line_with])
+    }
+
+    pub fn place_of_one(&mut self, lines_with: &[&str]) -> Place {
+        let begun = Instant::now();
+        let line = loop {
+            let outline = self.outline();
+            let mut lines = outline.lines();
+            let found = lines.find(|line| lines_with.iter().any(|words| line.contains(words)));
+            if let Some(line) = found {
+                break line.to_owned();
+            }
+            let left = begun.elapsed() < COMES_WITHIN;
+            assert!(left, "no {lines_with:?} in\n{outline}");
+            sleep(Duration::from_millis(100));
+        };
+        let reference = line[line.rfind('[').unwrap() + 1..line.len() - 1].to_owned();
+        let area = self.device.place_of(&Target::Element(reference)).unwrap();
+        area.center()
+    }
+
     pub fn gestures(&mut self) {
         self.takes_a_touch_back();
         self.pinches();
