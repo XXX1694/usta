@@ -217,9 +217,9 @@ pub(crate) fn face(
         .child(
             v_flex()
                 .w_full()
-                .gap(space::S1)
-                .child(decide)
-                .children(lasting),
+                .gap(space::S2)
+                .children(lasting)
+                .child(decide),
         )
         .children(field)
 }

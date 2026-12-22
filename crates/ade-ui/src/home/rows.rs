@@ -210,8 +210,7 @@ pub(super) fn entry_frame(
 
 pub(super) fn session_row(
     cockpit: &Entity<Cockpit>,
-    entry: &Entry,
-    section: Option<&'static str>,
+    (entry, section): (&Entry, Option<&'static str>),
     keys: &Keys,
     leaf: Leaf,
     now: DateTime<Utc>,
@@ -219,7 +218,7 @@ pub(super) fn session_row(
     cx: &mut App,
 ) -> Lazy {
     let steps = Steps::of(&entry.session, window, cx);
-    let height = (!steps.unfolded(&entry.session, window, cx)).then(|| paper::HEIGHT);
+    let height = (!steps.unfolded(&entry.session, window, cx)).then_some(paper::HEIGHT);
     let here = keys.is_here(Spot::Session(entry.session.id), cx);
     let (cockpit, entry, keys) = (cockpit.clone(), entry.clone(), keys.clone());
     lazy(height, here, move |window, cx| {

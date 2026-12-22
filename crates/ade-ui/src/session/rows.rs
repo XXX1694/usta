@@ -27,8 +27,7 @@ fn folded(
     view: &SessionView,
     ix: usize,
     row: Line,
-    kind: RowKind,
-    events: &[Arc<TraceEvent>],
+    (kind, events): (RowKind, &[Arc<TraceEvent>]),
     sheet: Sheet,
     window: &Window,
     cx: &Context<SessionView>,
@@ -125,7 +124,7 @@ pub(super) fn tools(
         said: None,
         toggle: None,
     };
-    folded(view, ix, line, kind, events, sheet, window, cx)
+    folded(view, ix, line, (kind, events), sheet, window, cx)
 }
 
 fn detail(
@@ -218,7 +217,15 @@ pub(super) fn check(
         toggle: None,
     };
     let events = std::slice::from_ref(event);
-    folded(view, ix, line, RowKind::Command, events, sheet, window, cx)
+    folded(
+        view,
+        ix,
+        line,
+        (RowKind::Command, events),
+        sheet,
+        window,
+        cx,
+    )
 }
 
 pub(super) fn error(
@@ -242,7 +249,7 @@ pub(super) fn error(
         toggle: None,
     };
     let events = std::slice::from_ref(event);
-    folded(view, ix, line, RowKind::Tool, events, sheet, window, cx)
+    folded(view, ix, line, (RowKind::Tool, events), sheet, window, cx)
 }
 
 #[cfg(test)]

@@ -115,7 +115,7 @@ fn a_wheel_over_the_command_scrolls_it_and_not_the_feed(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn the_primary_action_is_last_at_the_right_edge(cx: &mut TestAppContext) {
+fn the_primary_action_is_first_and_the_refusal_ends_the_line_of_its_words(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
     cx.update(|window, _| {
         let of = |action| {
@@ -123,10 +123,11 @@ fn the_primary_action_is_last_at_the_right_edge(cx: &mut TestAppContext) {
                 .find(ids::permission_action(card.id, action))
                 .bounds()
         };
-        assert!(of("deny").right() < of("always").left());
-        assert!(of("always").right() < of("allow").left());
-        let whole = window.find(ids::permission_card(card.id)).bounds();
-        assert!(whole.right() - of("allow").right() < px(24.));
+        assert!(of("allow").right() < of("always").left());
+        assert!(of("always").bottom() <= of("deny").top());
+        let words = window.find(ids::permission_reason(card.id)).bounds();
+        assert!(words.contains(&of("deny").center()));
+        assert!(of("deny").left() > words.center().x);
     });
 }
 
@@ -180,13 +181,11 @@ fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContex
     assert!(card.replies.try_recv().is_none());
 
     click(cx, ids::permission_reason(card.id));
-    for _ in 0..3 {
-        press(cx, "tab");
-    }
+    press(cx, "tab");
     press(cx, "enter");
     assert_eq!(
         next_reply(&mut card.replies),
-        reply(&card, PermissionDecision::AllowOnce, None)
+        reply(&card, PermissionDecision::Deny, Some("use"))
     );
 }
 
@@ -218,9 +217,7 @@ fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut Test
     frame(cx);
     press(cx, "enter");
     assert!(replies.try_recv().is_none());
-    for _ in 0..4 {
-        press(cx, "tab");
-    }
+    press(cx, "tab");
     press(cx, "enter");
 
     assert_eq!(

@@ -65,7 +65,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
                 .enumerate()
                 .map(|(at, entry)| {
                     let title = (at == 0).then(|| key.title());
-                    session_row(cockpit, entry, title, &keys, leaf, now, window, cx)
+                    session_row(cockpit, (entry, title), &keys, leaf, now, window, cx)
                         .into_any_element()
                 })
                 .collect();
