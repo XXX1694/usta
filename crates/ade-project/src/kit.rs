@@ -211,7 +211,16 @@ impl Kit {
             KitKind::Agent => path,
             KitKind::Skill => path.parent().map(Path::to_path_buf).unwrap_or(path),
         };
-        let linked = fs::symlink_metadata(&target).is_ok_and(|meta| meta.file_type().is_symlink());
+        let Ok(found) = fs::symlink_metadata(&target) else {
+            return Ok(());
+        };
+        if target
+            .parent()
+            .is_none_or(|folder| leads_outside(&self.boundary, folder))
+        {
+            return Err(ProjectError::LeadsOutside { path: target });
+        }
+        let linked = found.file_type().is_symlink();
         let removed = if kind == KitKind::Agent || linked {
             fs::remove_file(&target)
         } else {
