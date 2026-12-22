@@ -27,6 +27,10 @@ pub fn setting(title: &str) -> ElementId {
     scoped("setting", title.to_owned())
 }
 
+pub fn setting_name(title: &str) -> ElementId {
+    scoped("setting-name", title.to_owned())
+}
+
 pub fn shortcut_row(at: usize) -> ElementId {
     ElementId::from(("shortcut-row", at))
 }

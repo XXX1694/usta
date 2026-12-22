@@ -16,10 +16,8 @@ use crate::page::{self, Leaf};
 use crate::tokens::{Type, leaf as paper, press, radius, space};
 use crate::words::Words as _;
 
-const NAME_HINT: &str = "Lowercase letters, digits and dashes. It names the file";
-const DESCRIPTION_HINT: &str = "One line. Claude Code reads it to decide when to use this";
 const BAD_NAME: &str = "The name takes lowercase letters, digits and dashes only.";
-const NO_DESCRIPTION: &str = "Add a one-line description so Claude Code knows when to use it.";
+const NO_DESCRIPTION: &str = "Add a one-line description.";
 
 impl ProjectView {
     fn fill_editor(&mut self, document: &Document, window: &mut Window, cx: &mut Context<Self>) {
@@ -197,7 +195,7 @@ pub(super) fn editor(
             .any(|item| item.kind == kind && item.name == name)
     });
     let title = if existing {
-        format!("Edit the {}", kind.label())
+        format!("Edit {}", kind.label())
     } else {
         format!("New {}", kind.label())
     };
@@ -205,9 +203,9 @@ pub(super) fn editor(
         .small()
         .checked(fields.keep)
         .label(if in_library {
-            "Replace the copy in my library"
+            "Replace the copy in the library"
         } else {
-            "Keep a copy in my library"
+            "Also add to the library"
         })
         .on_click(cx.listener(|this, keep: &bool, _, cx| {
             this.set_keep_in_library(*keep, cx);
@@ -229,7 +227,6 @@ pub(super) fn editor(
         .child(save)
         .child(div().flex_1().min_w_0().child(keep))
         .child(cancel);
-    let hint = |text: &'static str| Some(page::hint(text, cx).into_any_element());
     v_flex()
         .w_full()
         .child(
@@ -240,14 +237,14 @@ pub(super) fn editor(
             leaf,
             "Name",
             blank(ids::KIT_NAME, &fields.name).named("Name"),
-            hint(NAME_HINT),
+            None,
             cx,
         ))
         .child(page::field(
             leaf,
             "Description",
             blank(ids::KIT_DESCRIPTION, &fields.description).named("Description"),
-            hint(DESCRIPTION_HINT),
+            None,
             cx,
         ))
         .child(page::field(
@@ -268,6 +265,10 @@ fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> impl IntoEleme
         .px(space::S2)
         .rounded(radius::LG)
         .bg(fill::inset(cx))
-        .child(Textarea::new(&view.forms.kit.body).appearance(false))
+        .child(
+            Textarea::new(&view.forms.kit.body)
+                .aria_label("Instructions")
+                .appearance(false),
+        )
         .test_support()
 }

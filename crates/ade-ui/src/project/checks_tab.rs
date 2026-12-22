@@ -20,92 +20,88 @@ use crate::words::Words as _;
 
 const NOT_APPROVED: &str = "not approved";
 
-struct Words {
-    label: &'static str,
-    note: &'static str,
-}
-
-fn words(standing: Standing) -> Words {
-    match standing {
-        Standing::NoChecks => Words {
-            label: "No checks",
-            note: "When the agent says it is done, Usta can run your linters and tests and hand the failures back to it.",
-        },
-        Standing::Waiting => Words {
-            label: "Waiting for your approval",
-            note: "These commands come from the project's files. Usta runs them only after you approve them.",
-        },
-        Standing::Approved => Words {
-            label: "Run when the agent finishes",
-            note: "A failing check goes back to the agent with its output, so it keeps working.",
-        },
-        Standing::Changed => Words {
-            label: "Changed since you approved",
-            note: "Usta keeps running the version you approved until you approve this one.",
-        },
-    }
-}
+const RUNS_WHEN: &str = "Run when the agent finishes";
+const WAITING: &str = "Approve these checks";
+const WAITING_NOTE: &str =
+    "They came with the project or changed outside Usta, and run each time the agent finishes.";
+const CHANGED: &str = "Changed since you approved";
+const CHANGED_NOTE: &str = "The version you approved still runs.";
 
 pub(super) fn asks(standing: Standing) -> bool {
     matches!(standing, Standing::Waiting | Standing::Changed)
 }
 
-fn verdict(project: ProjectId, standing: Standing, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
-    let theme = cx.theme();
-    let text = words(standing);
-    let approve = asks(standing);
-    let revoke = matches!(standing, Standing::Approved | Standing::Changed);
-    let title = div()
+fn approve(project: ProjectId, cx: &Context<ProjectView>) -> Button {
+    Button::new(ids::CHECKS_APPROVE)
+        .label("Approve")
+        .commit(false, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.approve_checks(project, cx);
+        }))
+}
+
+fn turn_off(project: ProjectId, cx: &Context<ProjectView>) -> Button {
+    Button::new(ids::CHECKS_REVOKE)
+        .label("Turn off")
+        .word(cx.theme().foreground, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.revoke_checks(project, cx);
+        }))
+}
+
+fn headline(text: &'static str) -> impl IntoElement + use<> {
+    div()
         .id(ids::CHECKS_STANDING)
         .type_title()
-        .child(text.label)
-        .test_support();
+        .child(text)
+        .test_support()
+}
+
+fn asking(project: ProjectId, standing: Standing, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
+    let changed = standing == Standing::Changed;
+    let (title, note) = if changed {
+        (CHANGED, CHANGED_NOTE)
+    } else {
+        (WAITING, WAITING_NOTE)
+    };
     let answers = h_flex()
         .gap(space::S2)
-        .when(approve, |row| {
-            row.child(
-                Button::new(ids::CHECKS_APPROVE)
-                    .label("Approve")
-                    .commit(false, cx)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.approve_checks(project, cx);
-                    })),
-            )
-        })
-        .when(revoke, |row| {
-            row.child(
-                Button::new(ids::CHECKS_REVOKE)
-                    .label("Stop running them")
-                    .word(theme.foreground, cx)
-                    .when(!approve, |stop| stop.ml(-press::PAD))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.revoke_checks(project, cx);
-                    })),
-            )
-        });
-    let note = page::hint(text.note, cx);
-    if approve {
-        let body = slip(cx).child(title).child(note).child(answers);
-        return leaf.row(None, body).pt(paper::SECTION);
-    }
-    let tone = if standing == Standing::Approved {
-        theme.success
-    } else {
-        theme.muted_foreground
-    };
-    let sign = h_flex().h(size::HEADLINE).child(dot(tone));
+        .child(approve(project, cx))
+        .when(changed, |row| row.child(turn_off(project, cx)));
+    let body = slip(cx)
+        .child(headline(title))
+        .child(page::hint(note, cx))
+        .child(answers);
+    leaf.row(None, body).pt(paper::SECTION)
+}
+
+fn running(project: ProjectId, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
+    let sign = h_flex().h(size::ROW).child(dot(cx.theme().success));
     let (beside, within) = if leaf.annotated() {
         (Some(sign), None)
     } else {
         (None, Some(sign))
     };
-    let body = v_flex()
+    let body = h_flex()
         .w_full()
-        .gap(space::S1)
-        .child(h_flex().gap(space::S2).children(within).child(title))
-        .child(note)
-        .when(revoke, |body| body.child(answers));
+        .gap(space::S2)
+        .children(within)
+        .child(div().flex_1().min_w_0().child(headline(RUNS_WHEN)))
+        .child(turn_off(project, cx).mr(-press::PAD));
     leaf.row(beside, body).pt(paper::SECTION)
+}
+
+fn verdict(
+    project: ProjectId,
+    standing: Standing,
+    leaf: Leaf,
+    cx: &Context<ProjectView>,
+) -> Option<Div> {
+    match standing {
+        Standing::NoChecks => None,
+        Standing::Waiting | Standing::Changed => Some(asking(project, standing, leaf, cx)),
+        Standing::Approved => Some(running(project, leaf, cx)),
+    }
 }
 
 fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
@@ -152,7 +148,7 @@ fn check_row(
                 .icon(IconName::X)
                 .text_color(theme.muted_foreground)
                 .mr(-space::ICON_EDGE)
-                .tooltip("Remove this check")
+                .tooltip("Remove")
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.remove_check(project, &name, cx);
                 })),
@@ -171,13 +167,14 @@ fn add_row(view: &ProjectView, project: ProjectId, cx: &Context<ProjectView>) ->
             div()
                 .w(width::FIELD)
                 .flex_none()
-                .child(blank(ids::CHECK_NAME, &fields.name)),
+                .child(blank(ids::CHECK_NAME, &fields.name).named("Name of the check")),
         )
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(blank(ids::CHECK_COMMAND, &fields.command).code()),
+            div().flex_1().min_w_0().child(
+                blank(ids::CHECK_COMMAND, &fields.command)
+                    .named("Command of the check")
+                    .code(),
+            ),
         )
         .child(
             Button::new(ids::CHECK_ADD)
@@ -204,7 +201,7 @@ fn plain_rows<'a>(
 
 fn suggested(project: ProjectId, checks: &[Check], leaf: Leaf, cx: &Context<ProjectView>) -> Div {
     let take = Button::new(ids::CHECKS_USE_SUGGESTED)
-        .label("Use these checks")
+        .label("Use all")
         .word(cx.theme().foreground, cx)
         .ml(-press::PAD)
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -215,7 +212,7 @@ fn suggested(project: ProjectId, checks: &[Check], leaf: Leaf, cx: &Context<Proj
         .w_full()
         .child(rows)
         .child(h_flex().pt(space::S2).child(take));
-    page::chapter(leaf, "Suggested for this project", body, cx)
+    page::chapter(leaf, "Suggested", body, cx)
 }
 
 pub(super) fn checks_tab(
@@ -240,11 +237,6 @@ pub(super) fn checks_tab(
                 .collect()
         })
         .unwrap_or_default();
-    let title = if gates.checks.is_empty() {
-        "Add your own"
-    } else {
-        "Checks"
-    };
     let rows = gates.checks.iter().map(|check| {
         let unapproved =
             changed && approved.is_some_and(|approved| !approved.checks.contains(check));
@@ -256,16 +248,16 @@ pub(super) fn checks_tab(
         .child(add_row(view, project, cx));
     v_flex()
         .w_full()
-        .child(verdict(project, standing, leaf, cx))
+        .children(verdict(project, standing, leaf, cx))
         .when(offer, |body| {
             body.child(suggested(project, &setup.suggestion.checks, leaf, cx))
         })
-        .child(page::chapter(leaf, title, own, cx))
+        .child(page::chapter(leaf, "Checks", own, cx))
         .when(!dropped.is_empty(), |body| {
             body.child(
                 page::section(
                     leaf,
-                    "Approved earlier and still running",
+                    "Still running",
                     plain_rows("dropped", dropped, cx),
                     cx,
                 )

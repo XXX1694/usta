@@ -174,11 +174,11 @@ fn written(state: &Entity<InputState>, cx: &App) -> String {
 impl Render for ProjectView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(id) = self.shown(cx) else {
-            return quiet("No project is open.", cx).into_any_element();
+            return quiet("No project open", cx).into_any_element();
         };
         let view = self.cockpit.read(cx);
         let Some(project) = view.state().project(id).cloned() else {
-            return quiet("This project left Usta.", cx).into_any_element();
+            return quiet("Project removed", cx).into_any_element();
         };
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);

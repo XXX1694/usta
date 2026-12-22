@@ -8,7 +8,8 @@ use gpui_kit::{AnyElement, App, div};
 use super::components::gallery_id;
 use crate::folio::{parted, slip};
 use crate::key_caps::caps;
-use crate::page::{self, Leaf};
+use crate::page::{self, Aside, Leaf};
+use crate::settings::ORCHESTRATES;
 use crate::tokens::{Type, leaf as paper, press, sheet, space, width};
 use crate::words::Words as _;
 
@@ -27,11 +28,11 @@ pub fn rows(cx: &App) -> AnyElement {
             [
                 page::setting(
                     "Orchestrator",
-                    "Plans and delegates; subagents write the code",
+                    Aside::told(ORCHESTRATES),
                     switch("on", true),
                     cx,
                 ),
-                page::setting("Search the sessions", "", caps("⇧⌘F", cx), cx),
+                page::setting("Search sessions", Aside::default(), caps("⇧⌘F", cx), cx),
             ],
             cx,
         )
@@ -43,12 +44,7 @@ pub fn rows(cx: &App) -> AnyElement {
         .child(page::section(
             Leaf::Plain,
             "New sessions",
-            [page::setting(
-                "Model",
-                "Always the latest version of it",
-                model,
-                cx,
-            )],
+            [page::setting("Model", Aside::default(), model, cx)],
             cx,
         ))
         .into_any_element()
@@ -70,12 +66,8 @@ pub fn answers(cx: &App) -> AnyElement {
         .gap(space::S6)
         .child(
             slip(cx)
-                .child(
-                    div()
-                        .type_title()
-                        .child("Approve the commands of this project"),
-                )
-                .child(page::hint("Nothing runs them until you do.", cx))
+                .child(div().type_title().child("Approve these commands"))
+                .child(page::hint("Approval covers exactly this text.", cx))
                 .child(div().flex().child(yes("ready", false))),
         )
         .child(parted(yes("idle", true), Some(no.into_any_element())))

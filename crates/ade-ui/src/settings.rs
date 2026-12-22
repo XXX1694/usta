@@ -14,7 +14,7 @@ use crate::cockpit::Cockpit;
 use crate::folio::measure;
 use crate::ids;
 use crate::key_caps::key_caps;
-use crate::page::{self, Leaf, Opening};
+use crate::page::{self, Aside, Leaf, Opening};
 use crate::prefs;
 use crate::shortcuts::{self, Command};
 use crate::tokens::{Type, size, space, width};
@@ -22,12 +22,21 @@ use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
 
 const FONT_STEP: f32 = 1.;
-const FOLLOW_SYSTEM: &str = "Use macOS setting";
-const SMALLER: &str = "Smaller text";
-const LARGER: &str = "Larger text";
+const FOLLOW_SYSTEM: &str = "Follow macOS";
+const FOLLOWS_SYSTEM: &str = "Follows macOS until it is changed here";
+const SMALLER: &str = "Smaller";
+const LARGER: &str = "Larger";
+const NEWEST: &str = "Always its latest version";
+pub(crate) const ORCHESTRATES: &str = "The session plans and delegates, only subagents edit";
+const DEVICE_TOOLS_REACH: &str = "Taps and typing too, without asking";
+const DEVICE_TOOLS: &str =
+    "Start, open, read, tap, type, swipe, capture. Agents started from now on";
+const OPTION_TYPES: &str = "Off: Option types characters";
+const NOTIFIES: &str = "When a session needs you and Usta is not in front";
 
 fn switch(
     id: &'static str,
+    name: &'static str,
     on: bool,
     set: impl Fn(&mut Prefs, bool) + 'static,
 ) -> impl IntoElement {
@@ -35,6 +44,7 @@ fn switch(
         .id(id)
         .child(
             Switch::new(ElementId::from((ElementId::from(id), "switch")))
+                .accessibility_label(name)
                 .checked(on)
                 .small()
                 .on_click(move |wanted: &bool, _, cx| {
@@ -57,15 +67,20 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
                     .on_click(|_, _, cx| prefs::change(cx, |prefs| prefs.reduce_motion = None)),
             )
         })
-        .child(switch(ids::SETTINGS_REDUCE_MOTION, reduced, |prefs, on| {
-            prefs.reduce_motion = Some(on);
-        }))
+        .child(switch(
+            ids::SETTINGS_REDUCE_MOTION,
+            "Reduce motion",
+            reduced,
+            |prefs, on| {
+                prefs.reduce_motion = Some(on);
+            },
+        ))
 }
 
-fn motion_hint(chosen: Option<bool>) -> &'static str {
+fn motion_aside(chosen: Option<bool>) -> Aside {
     match chosen {
-        None => "Stops the animations. Follows macOS until you change it here",
-        Some(_) => "Stops the animations. Chosen here, not by macOS",
+        None => Aside::told(FOLLOWS_SYSTEM),
+        Some(_) => Aside::default(),
     }
 }
 
@@ -167,7 +182,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         [
             page::setting(
                 "Model",
-                "Always the latest version of it",
+                Aside::told(NEWEST),
                 choice(
                     ids::SETTINGS_MODEL,
                     Hang::End,
@@ -179,7 +194,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             page::setting(
                 "Effort",
-                "How long Claude thinks before it acts",
+                Aside::default(),
                 choice(
                     ids::SETTINGS_EFFORT,
                     Hang::End,
@@ -191,7 +206,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             page::setting(
                 "Permissions",
-                "What Claude Code may do without asking you",
+                Aside::default(),
                 choice(
                     ids::SETTINGS_MODE,
                     Hang::End,
@@ -207,9 +222,10 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             page::setting(
                 "Orchestrator",
-                "Plans and delegates; subagents write the code",
+                Aside::told(ORCHESTRATES),
                 switch(
                     ids::SETTINGS_ORCHESTRATOR,
+                    "Orchestrator",
                     chosen.orchestrator,
                     |prefs, on| {
                         prefs.orchestrator = on;
@@ -227,10 +243,14 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         leaf,
         "Claude Code",
         [page::setting(
-            "Device tools without asking",
-            "Opens devices, reads screens and reports checks. For agents started from now on",
+            "Allow device tools",
+            Aside {
+                regret: Some(DEVICE_TOOLS_REACH),
+                told: Some(DEVICE_TOOLS.into()),
+            },
             switch(
                 ids::SETTINGS_DEVICE_TOOLS,
+                "Allow device tools without asking",
                 chosen.allow_device_tools,
                 |prefs, on| {
                     prefs.allow_device_tools = on;
@@ -249,15 +269,16 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         [
             page::setting(
                 "Font size",
-                "",
+                Aside::default(),
                 font_size(chosen.terminal_font_size, cx),
                 cx,
             ),
             page::setting(
                 "Option as Meta",
-                "Sends Esc sequences, as shells expect. Off: Option types characters",
+                Aside::told(OPTION_TYPES),
                 switch(
                     ids::SETTINGS_OPTION_META,
+                    "Option as Meta",
                     chosen.option_as_meta,
                     |prefs, on| {
                         prefs.option_as_meta = on;
@@ -273,13 +294,14 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
-        "Notifications and motion",
+        "System",
         [
             page::setting(
-                "System notifications",
-                "Tell macOS when a session needs you and you are looking elsewhere",
+                "Notifications",
+                Aside::told(NOTIFIES),
                 switch(
                     ids::SETTINGS_SYSTEM_NOTES,
+                    "Notifications",
                     chosen.system_notifications,
                     |prefs, on| {
                         prefs.system_notifications = on;
@@ -289,7 +311,7 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             page::setting(
                 "Reduce motion",
-                motion_hint(chosen.reduce_motion),
+                motion_aside(chosen.reduce_motion),
                 motion_choice(chosen.reduce_motion, cx),
                 cx,
             ),

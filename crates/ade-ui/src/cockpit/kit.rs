@@ -82,7 +82,7 @@ impl Cockpit {
     ) -> Task<Result<Document, String>> {
         let place = self.place(project);
         cx.background_spawn(async move {
-            let place = place.ok_or_else(|| "The project is gone.".to_owned())?;
+            let place = place.ok_or_else(|| "The project was removed.".to_owned())?;
             let kit = if from_library {
                 place.library().ok_or_else(|| NO_HOME.to_owned())?
             } else {

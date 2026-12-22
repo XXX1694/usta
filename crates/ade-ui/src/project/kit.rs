@@ -18,13 +18,12 @@ use crate::tokens::{Type, press, size, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
 
-const REMOVES_AGENT: &str = "Its file is deleted from the project's .claude folder.";
+const REMOVES_AGENT: &str = "Its file in the project's .claude folder is deleted.";
 const REMOVES_SKILL: &str =
-    "Its whole folder, with every file in it, is deleted from the project's .claude folder.";
-const ABOUT: &str = "Claude Code finds them in the .claude folder of the project.";
+    "Its folder in the project's .claude folder is deleted, with every file in it.";
 const AGENTS: &str = "Agents";
 const SKILLS: &str = "Skills";
-const SUGGESTED: &str = "Suggested for this project";
+const SUGGESTED: &str = "Suggested";
 const EMPTY: &str = "No agents or skills yet";
 
 pub(super) struct DraftRow {
@@ -57,11 +56,7 @@ pub(super) struct KitFields {
 
 impl KitFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
-        let body = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(8, 24)
-                .placeholder("What this one does and how it should work")
-        });
+        let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(8, 24));
         Self {
             mode: Mode::List,
             name: field("code-reviewer", window, cx),
@@ -172,7 +167,7 @@ fn library_menu(
         .opens(cx)
         .dropdown_menu(move |menu, _, _| {
             if offered.is_empty() {
-                return menu.item(PopupMenuItem::new("Everything is already here").disabled(true));
+                return menu.item(PopupMenuItem::new("All of it is here").disabled(true));
             }
             offered.iter().fold(menu, |menu, item| {
                 let (view, kind, name) = (view.clone(), item.kind, item.name.clone());
@@ -337,7 +332,7 @@ fn list(
         .map(|(title, rows)| page::section(leaf, title, rows, cx));
     v_flex()
         .w_full()
-        .child(page::preface(leaf, ABOUT, actions.into_any_element(), cx))
+        .child(page::tools(leaf, actions))
         .children(sections)
         .into_any_element()
 }

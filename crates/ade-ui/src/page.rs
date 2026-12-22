@@ -1,5 +1,6 @@
 use gpui_kit::base::{InteractiveElementExt as _, ScrollBounce};
 use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -127,21 +128,45 @@ pub fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
         .child(text.into())
 }
 
+#[derive(Clone, Default)]
+pub struct Aside {
+    pub regret: Option<&'static str>,
+    pub told: Option<SharedString>,
+}
+
+impl Aside {
+    pub fn told(text: impl Into<SharedString>) -> Self {
+        Self {
+            regret: None,
+            told: Some(text.into()),
+        }
+    }
+}
+
 pub fn setting(
     title: &'static str,
-    note: impl Into<SharedString>,
+    aside: Aside,
     control: impl IntoElement,
     cx: &App,
 ) -> Stateful<Div> {
-    let note = note.into();
+    let Aside { regret, told } = aside;
+    let room = match regret {
+        Some(_) => measure::ROW,
+        None => space::S2,
+    };
+    let name = v_flex()
+        .id(ids::setting_name(title))
+        .flex_1()
+        .min_w_0()
+        .child(div().type_body().child(title))
+        .children(regret.map(|regret| hint(regret, cx)))
+        .when_some(told, |name, told| {
+            name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+        });
     entry(ids::setting(title))
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(div().type_body().child(title))
-                .when(!note.is_empty(), |text| text.child(hint(note, cx))),
-        )
+        .py(room)
+        .min_h(size::ROW_TWO)
+        .child(name)
         .child(div().flex_none().child(control))
 }
 
@@ -167,19 +192,9 @@ pub fn field(
     leaf.row(beside, body).id(ids::setting(label)).pt(space::S5)
 }
 
-pub fn preface(leaf: Leaf, text: impl Into<SharedString>, actions: AnyElement, cx: &App) -> Div {
-    let body = v_flex()
-        .w_full()
-        .items_start()
-        .gap(space::S2)
-        .child(
-            div()
-                .type_body()
-                .text_color(cx.theme().muted_foreground)
-                .child(text.into()),
-        )
-        .child(h_flex().flex_wrap().ml(-press::PAD).child(actions));
-    leaf.row(None, body).pt(paper::SECTION)
+pub fn tools(leaf: Leaf, actions: impl IntoElement) -> Div {
+    let body = h_flex().w_full().flex_wrap().ml(-press::PAD).child(actions);
+    leaf.row(None, body).pt(space::S6)
 }
 
 pub fn remark(

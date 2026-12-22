@@ -14,14 +14,13 @@ use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{Availability, Choices};
 use crate::format::home_path;
 use crate::ids;
-use crate::page::hint;
 use crate::projects;
 use crate::segmented::{Segment, segmented};
+use crate::settings::ORCHESTRATES;
 use crate::status::agent_name;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
-const ORCHESTRATES: &str = "Plans and delegates; subagents write the code";
 const NOT_INSTALLED: &str = "not installed";
 const NO_PROJECT: &str = "Choose a folder";
 const PLACES: [(&str, Place); 2] = [
@@ -102,7 +101,9 @@ impl NewSessionForm {
             .max_w_full()
             .accessibility_label(name.to_owned());
         let button = match chosen {
-            Some(project) => button.child(Listed::of(project).name(cx)),
+            Some(project) => button
+                .tooltip(home_path(&project.root))
+                .child(Listed::of(project).name(cx)),
             None => button.child(NO_PROJECT),
         };
         button.opens(cx).dropdown_menu(move |menu, _, cx| {
@@ -232,18 +233,17 @@ impl NewSessionForm {
     pub(super) fn orchestrator_field(&self, cx: &Context<Self>) -> impl IntoElement {
         let id = ids::NEW_SESSION_ORCHESTRATOR;
         let switch = Switch::new(ElementId::from((ElementId::from(id), "switch")))
+            .accessibility_label("Orchestrator")
             .checked(self.choices.orchestrates)
             .small()
+            .tooltip(ORCHESTRATES)
             .on_click(cx.listener(|form, wanted: &bool, _, cx| {
                 let wanted = *wanted;
                 form.choose(|choices| choices.orchestrates = wanted, cx);
             }));
         h_flex()
-            .w_full()
             .h(size::ROW_SM)
-            .gap(space::S3)
             .child(div().id(id).flex_none().child(switch).test_support())
-            .child(hint(ORCHESTRATES, cx).flex_1().min_w_0().truncate())
     }
 
     fn pick<T: 'static>(

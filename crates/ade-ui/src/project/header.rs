@@ -18,11 +18,11 @@ use crate::tokens::{size, space};
 use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
 
-const NO_SESSION: &str = "Start a session first: the app runs in its terminal";
+const NO_SESSION: &str = "Start a session first";
 const NO_COMMAND: &str = "Set a dev command first";
 const NOT_APPROVED: &str = "Approve the commands first";
-const RUNS: &str = "Run the app in the latest session of this project";
-const STOPS: &str = "Stop the running app";
+const RUNS: &str = "Run in the latest session";
+const STOPS: &str = "Stop the app";
 
 fn latest(cockpit: &Cockpit, project: ProjectId) -> Option<&Arc<TaskSession>> {
     cockpit
