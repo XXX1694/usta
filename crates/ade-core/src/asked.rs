@@ -28,6 +28,8 @@ pub struct Asked {
     pub path: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_terminal: bool,
 }
 
 impl Asked {
@@ -45,6 +47,7 @@ impl Asked {
             hidden: u64::try_from(hidden).unwrap_or(u64::MAX),
             path: None,
             notes: Vec::new(),
+            in_terminal: false,
         }
     }
 

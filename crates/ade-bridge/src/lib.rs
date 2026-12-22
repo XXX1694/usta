@@ -11,6 +11,7 @@ mod install;
 mod orchestrator_guard;
 mod paste;
 mod patch;
+mod patience;
 mod report;
 mod server;
 mod shell_steps;
@@ -21,6 +22,7 @@ mod window_guard;
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::EventBus;
 use ade_project::Approvals;
@@ -55,7 +57,16 @@ impl Bridge {
     }
 
     pub async fn start_with(home: &Path, bus: EventBus, shell: &str) -> Result<Self, BridgeError> {
-        Self::open(home, bus, shell, None).await
+        Self::start_patient(home, bus, shell, patience::usual()).await
+    }
+
+    pub async fn start_patient(
+        home: &Path,
+        bus: EventBus,
+        shell: &str,
+        patience: Duration,
+    ) -> Result<Self, BridgeError> {
+        Self::open(home, bus, shell, None, patience).await
     }
 
     pub async fn start_serving(
@@ -67,7 +78,7 @@ impl Bridge {
             .ok()
             .filter(|shell| !shell.trim().is_empty())
             .unwrap_or_else(|| FALLBACK_SHELL.to_owned());
-        Self::open(home, bus, &shell, Some(tools)).await
+        Self::open(home, bus, &shell, Some(tools), patience::usual()).await
     }
 
     async fn open(
@@ -75,6 +86,7 @@ impl Bridge {
         bus: EventBus,
         shell: &str,
         tools: Option<Arc<dyn Tools>>,
+        patience: Duration,
     ) -> Result<Self, BridgeError> {
         let forwarder = Forwarder::at(home);
         forwarder.write_script()?;
@@ -86,7 +98,7 @@ impl Bridge {
             shell: shell.to_owned(),
             own: incoming.clone(),
         };
-        let (port, server) = server::serve(&token, incoming, tools).await?;
+        let (port, server) = server::serve(&token, incoming, tools, patience).await?;
         let engine = tokio::spawn(engine::Engine::new(bus, checks).run(subscription, received));
         forwarder.publish(port, &token)?;
         Ok(Self {

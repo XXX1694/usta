@@ -121,10 +121,23 @@ pub fn waiting_card(event: &BusEvent) -> Option<TraceEvent> {
 pub async fn rig() -> Rig {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(4096);
-    let heard = bus.subscribe();
     let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh")
         .await
         .unwrap();
+    rig_on(home, bus, bridge)
+}
+
+pub async fn rig_waiting(patience: Duration) -> Rig {
+    let home = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(4096);
+    let bridge = Bridge::start_patient(home.path(), bus.clone(), "/bin/sh", patience)
+        .await
+        .unwrap();
+    rig_on(home, bus, bridge)
+}
+
+fn rig_on(home: tempfile::TempDir, bus: EventBus, bridge: Bridge) -> Rig {
+    let heard = bus.subscribe();
     let session = TaskSession::new("New session", "", "/Users/dev/work/harbor");
     bus.publish_session(session.clone());
     Rig {

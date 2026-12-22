@@ -1,0 +1,153 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{
+    Asked, AskedKind, BusEvent, BusRecv, BusSubscription, EventBus, EventId, PermissionMode,
+    SessionId, TaskSession, TraceEvent, TraceKind, TracePayload,
+};
+use ade_ui::Shell;
+use ade_ui::cockpit::{Cockpit, PanelTab, SendBlock};
+use ade_ui::ids;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+
+use support::agent::{ready, settle};
+use support::{agent_screen, feed, frame, open, trace, use_fake_agent};
+
+struct Stage {
+    shell: Entity<Shell>,
+    cockpit: Entity<Cockpit>,
+    session: SessionId,
+    card: EventId,
+    replies: BusSubscription,
+    _folder: tempfile::TempDir,
+}
+
+fn permission() -> (TraceKind, TracePayload) {
+    let mut asked = Asked::new(AskedKind::Command, "rm -r build");
+    asked.in_terminal = true;
+    let payload = TracePayload::Permission {
+        request_id: "permission-1".to_owned(),
+        tool: "Bash".to_owned(),
+        detail: "rm -r build".to_owned(),
+        asked: Some(asked),
+        decision: None,
+    };
+    (TraceKind::Permission, payload)
+}
+
+fn question() -> (TraceKind, TracePayload) {
+    let payload = TracePayload::Question {
+        request_id: "question-1-0".to_owned(),
+        question: "Which store?".to_owned(),
+        options: Vec::new(),
+        answer: None,
+    };
+    (TraceKind::Question, payload)
+}
+
+fn stage(
+    cx: &mut TestAppContext,
+    (kind, payload): (TraceKind, TracePayload),
+) -> (Stage, &mut VisualTestContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let bus = EventBus::new(256);
+    let (shell, cx) = open(cx, Some(bus.clone()));
+    use_fake_agent(&shell, folder.path(), cx);
+    let (cockpit, session) = ready(&shell, folder.path(), cx);
+    let known: TaskSession = cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(session).unwrap())
+    });
+    let card: TraceEvent = trace(&known, kind, "asks").with_payload(payload);
+    let id = card.id;
+    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
+    let stage = Stage {
+        shell,
+        cockpit,
+        session,
+        card: id,
+        replies: bus.subscribe(),
+        _folder: folder,
+    };
+    (stage, cx)
+}
+
+fn nobody_replied(stage: &mut Stage) {
+    while let Some(heard) = stage.replies.try_recv() {
+        assert!(!matches!(heard, BusRecv::Event(BusEvent::Reply(_))));
+    }
+}
+
+fn opens_the_agents_tab(stage: &mut Stage, button: ElementId, cx: &mut VisualTestContext) {
+    for _ in 0..2 {
+        cx.update(|window, cx| {
+            stage.cockpit.update(cx, |cockpit, cx| {
+                cockpit.new_terminal(window, cx);
+                cockpit.show_panel(PanelTab::Changes, cx);
+            });
+        });
+        frame(cx);
+        cx.update(|window, cx| window.click(button.clone(), cx));
+        settle(cx);
+        stage.cockpit.read_with(cx, |cockpit, cx| {
+            assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
+            let active = cockpit.terminals().read(cx).active(stage.session);
+            assert!(active.is_some_and(|tab| tab.agent));
+        });
+        stage
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.show_chat(cx));
+        frame(cx);
+    }
+    nobody_replied(stage);
+}
+
+#[gpui_kit::test]
+fn an_expired_request_offers_the_terminal_and_no_allow(cx: &mut TestAppContext) {
+    let (mut stage, cx) = stage(cx, permission());
+    let action = |action| ids::permission_action(stage.card, action);
+    let (terminal, note) = (action("terminal"), action("moved"));
+    cx.update(|window, _| {
+        for gone in ["allow", "always", "deny"] {
+            assert!(window.try_find(action(gone)).is_none(), "{gone}");
+        }
+        assert!(
+            window
+                .try_find(ids::permission_reason(stage.card))
+                .is_none()
+        );
+        assert!(window.find(ids::permission_body(stage.card)).visible());
+        assert!(window.find(note).visible());
+    });
+    opens_the_agents_tab(&mut stage, terminal, cx);
+}
+
+#[gpui_kit::test]
+fn an_expired_question_offers_the_terminal_every_time(cx: &mut TestAppContext) {
+    let (mut stage, cx) = stage(cx, question());
+    let action = |action| ids::question_action(stage.card, action);
+    let (terminal, note) = (action("skip"), action("moved"));
+    cx.update(|window, _| {
+        assert!(window.try_find(action("continue")).is_none());
+        assert!(window.find(note).visible());
+    });
+    opens_the_agents_tab(&mut stage, terminal, cx);
+}
+
+#[gpui_kit::test]
+fn nothing_is_typed_over_a_dialog_that_waits_in_the_terminal(cx: &mut TestAppContext) {
+    let (stage, cx) = stage(cx, permission());
+    let before = agent_screen(&stage.shell, stage.session, cx);
+    let told = stage.cockpit.update(cx, |cockpit, cx| {
+        let block = cockpit.send_block(cx);
+        let sent = cockpit.send_prompt("go on", cx);
+        cockpit.switch_mode(stage.session, PermissionMode::Plan, cx);
+        (block, sent, cockpit.interrupt(stage.session, cx))
+    });
+    assert_eq!(told, (Some(SendBlock::CardOpen), false, false));
+    settle(cx);
+    assert_eq!(agent_screen(&stage.shell, stage.session, cx), before);
+}

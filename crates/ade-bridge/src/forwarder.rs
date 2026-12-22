@@ -7,7 +7,7 @@ use ade_project::safe::{private_folder, replace_as};
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
-const ASK_SECONDS: u32 = 3_600;
+pub(crate) const ASK_SECONDS: u32 = 3_600;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Forwarder {

@@ -15,6 +15,7 @@ use crate::{orchestrator_guard, window_guard};
 const DENIED: &str = "Denied in Usta";
 
 pub(super) const NOT_ALLOWED: &str = "Not allowed";
+pub(super) const NEEDS_THE_TERMINAL: &str = "The request is waiting in the terminal";
 
 pub(super) type Answer = oneshot::Sender<Option<Value>>;
 
@@ -27,6 +28,7 @@ pub(super) enum Ask {
         suggestions: Vec<Value>,
         event: Box<TraceEvent>,
         answer: Option<Answer>,
+        in_terminal: bool,
     },
     Questions {
         ask: u64,
@@ -46,7 +48,7 @@ pub(super) struct Question {
 }
 
 impl Ask {
-    fn id(&self) -> u64 {
+    pub(super) fn id(&self) -> u64 {
         match self {
             Ask::Permission { ask, .. } | Ask::Questions { ask, .. } => *ask,
         }
@@ -78,7 +80,7 @@ pub(super) fn asked_as(event: &TraceEvent) -> Option<&str> {
     }
 }
 
-fn decided(event: &TraceEvent, decision: PermissionDecision) -> TraceEvent {
+pub(super) fn decided(event: &TraceEvent, decision: PermissionDecision) -> TraceEvent {
     let payload = match event.payload.clone() {
         TracePayload::Permission {
             request_id,
@@ -190,6 +192,7 @@ impl Live {
                     suggestions: permission_suggestions,
                     event: Box::new(event),
                     answer: Some(answer),
+                    in_terminal: false,
                 });
             }
             HookKind::PreToolUse(call) if call.tool_name == "AskUserQuestion" => {
@@ -233,7 +236,8 @@ impl Live {
                 ..
             } => {
                 let found = self.asks.iter().position(|ask| {
-                    matches!(ask, Ask::Permission { event, .. } if asked_as(event) == Some(request_id.as_str()))
+                    matches!(ask, Ask::Permission { event, answer: Some(answer), .. }
+                        if asked_as(event) == Some(request_id.as_str()) && !answer.is_closed())
                 });
                 let Some(Ask::Permission {
                     by,
@@ -269,35 +273,6 @@ impl Live {
                 request_id, answer, ..
             } => self.question_reply(request_id, *answer, bus),
             UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
-        }
-    }
-
-    pub(super) fn abandon(&mut self, ask: u64, bus: &EventBus) {
-        let mut ours = false;
-        for pending in &mut self.asks {
-            if pending.id() != ask {
-                continue;
-            }
-            ours = true;
-            match pending {
-                Ask::Permission { event, answer, .. } => {
-                    if answer.take().is_some() {
-                        **event = decided(event, PermissionDecision::Cancelled);
-                        bus.publish_trace(TraceEvent::clone(event));
-                    }
-                }
-                Ask::Questions {
-                    answer,
-                    in_terminal,
-                    ..
-                } => {
-                    answer.take();
-                    *in_terminal = false;
-                }
-            }
-        }
-        if ours {
-            self.resume();
         }
     }
 
@@ -355,8 +330,12 @@ impl Live {
 impl Ask {
     pub(super) fn is_waiting(&self) -> bool {
         match self {
-            Ask::Permission { answer, .. } => answer.is_some(),
-            Ask::Questions {
+            Ask::Permission {
+                answer,
+                in_terminal,
+                ..
+            }
+            | Ask::Questions {
                 answer,
                 in_terminal,
                 ..

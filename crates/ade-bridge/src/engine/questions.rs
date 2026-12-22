@@ -6,7 +6,7 @@ use super::asks::{Answer, Ask, Question, answered, asked_as};
 use crate::agent::Agent;
 use crate::describe::shorten;
 
-const IN_TERMINAL: &str = "The question is waiting in the terminal";
+pub(super) const QUESTION_IN_TERMINAL: &str = "The question is waiting in the terminal";
 
 impl Live {
     pub(super) fn questions(
@@ -72,7 +72,7 @@ impl Live {
         self.needs_you(match (pickable, first) {
             (true, Some(first)) => first,
             (true, None) => "Claude has a question".to_owned(),
-            (false, _) => IN_TERMINAL.to_owned(),
+            (false, _) => QUESTION_IN_TERMINAL.to_owned(),
         });
         self.asks.push(Ask::Questions {
             ask,
@@ -106,7 +106,7 @@ impl Live {
         else {
             return;
         };
-        if answer.is_none() {
+        if answer.as_ref().is_none_or(|answer| answer.is_closed()) {
             return;
         }
         if matches!(reply, QuestionAnswer::Skipped) {
@@ -114,11 +114,11 @@ impl Live {
                 let _ = answer.send(None);
             }
             *in_terminal = true;
-            for item in items.iter_mut().filter(|item| item.chosen.is_none()) {
+            for item in items.iter_mut() {
                 hand_over(item);
                 bus.publish_trace(item.event.clone());
             }
-            self.session.attention = Some(IN_TERMINAL.to_owned());
+            self.session.attention = Some(QUESTION_IN_TERMINAL.to_owned());
             return;
         }
         for item in items.iter_mut() {
@@ -191,8 +191,14 @@ impl Live {
     }
 }
 
-fn hand_over(item: &mut Question) {
-    if let TracePayload::Question { options, .. } = &mut item.event.payload {
+pub(super) fn hand_over(item: &mut Question) {
+    item.chosen = None;
+    item.event.finished_at = None;
+    if let TracePayload::Question {
+        options, answer, ..
+    } = &mut item.event.payload
+    {
         options.clear();
+        *answer = None;
     }
 }

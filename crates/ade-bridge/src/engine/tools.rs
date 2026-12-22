@@ -23,6 +23,7 @@ impl Live {
         if self.tools.has_ended(call.tool_use_id.as_deref()) {
             return;
         }
+        self.moves_on(by, call, bus);
         let tool = call.tool_name.as_str();
         self.busy(by, activity(tool, &call.tool_input));
         match tool {

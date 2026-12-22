@@ -97,17 +97,23 @@ pub(in super::super) fn permission(
         .read(cx)
         .running_agent(session_id, cx)
         .is_some();
+    let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
         Button::new(ids::permission_action(id, "terminal"))
             .outline()
-            .label("Show in terminal")
+            .label(if moved {
+                "Answer in terminal"
+            } else {
+                "Show in terminal"
+            })
             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                 this.cockpit
-                    .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+                    .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }))
     });
-    let footer = actions(id, tool, sent, cx)
+    let answers = actions(id, tool, sent, cx)
         .into_iter()
+        .filter(|_| !moved)
         .map(|(decision, button)| {
             let request_id = request_id.clone();
             button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -122,8 +128,12 @@ pub(in super::super) fn permission(
                 };
                 this.reply(id, reply, cx);
             }))
-        })
-        .collect();
+        });
+    let (footer, terminal) = if moved {
+        (terminal.into_iter().collect(), None)
+    } else {
+        (answers.collect(), terminal)
+    };
     let shown = Face {
         id,
         agent: &asker.name,

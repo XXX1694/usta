@@ -3,6 +3,7 @@ mod crew;
 mod events;
 mod forget;
 mod gates;
+mod handover;
 mod messages;
 mod questions;
 mod running;
@@ -377,8 +378,8 @@ impl Engine {
             Incoming::Ask {
                 ask, event, answer, ..
             } => live.ask(ask, event, answer, &self.bus),
-            Incoming::Abandoned { ask, .. } => {
-                live.abandon(ask, &self.bus);
+            Incoming::Abandoned { ask, expired, .. } => {
+                live.abandon(ask, expired, &self.bus);
                 live.checks_abandoned(ask, &self.bus);
             }
             Incoming::Status { status, line, .. } => {

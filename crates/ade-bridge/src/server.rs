@@ -18,10 +18,11 @@ use tokio::task::JoinHandle;
 use crate::engine::Step;
 use crate::event::HookEvent;
 use crate::forwarder::SESSION_HEADER;
+use crate::patience::Patience;
 use crate::status::StatusLine;
 use crate::tools::Tools;
 
-const ASK_PATIENCE: Duration = Duration::from_secs(3_600);
+const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
 
@@ -40,6 +41,7 @@ pub(crate) enum Incoming {
     Abandoned {
         session: SessionId,
         ask: u64,
+        expired: bool,
     },
     Status {
         session: SessionId,
@@ -59,12 +61,14 @@ struct Shared {
     incoming: mpsc::UnboundedSender<Incoming>,
     asks: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
+    patience: Duration,
 }
 
 pub(crate) async fn serve(
     token: &str,
     incoming: mpsc::UnboundedSender<Incoming>,
     tools: Option<Arc<dyn Tools>>,
+    patience: Duration,
 ) -> std::io::Result<(u16, JoinHandle<()>)> {
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;
     let port = listener.local_addr()?.port();
@@ -73,6 +77,7 @@ pub(crate) async fn serve(
         incoming,
         asks: Arc::new(AtomicU64::new(1)),
         tools,
+        patience,
     };
     let router = Router::new()
         .route("/notify/{event}", post(notify))
@@ -147,7 +152,28 @@ struct Waiting {
     shared: Shared,
     session: SessionId,
     ask: u64,
+    patience: Patience,
     answered: bool,
+}
+
+impl Waiting {
+    async fn decision(&mut self, mut decided: oneshot::Receiver<Option<Value>>) -> Option<Value> {
+        loop {
+            let left = self.patience.left();
+            if left.is_zero() {
+                break;
+            }
+            let pause = left.min(LOOK_AGAIN);
+            if let Ok(told) = tokio::time::timeout(pause, &mut decided).await {
+                self.answered = told.is_ok();
+                return told.ok().flatten();
+            }
+        }
+        decided.close();
+        let told = decided.try_recv();
+        self.answered = told.is_ok();
+        told.ok().flatten()
+    }
 }
 
 impl Drop for Waiting {
@@ -156,6 +182,7 @@ impl Drop for Waiting {
             let _ = self.shared.incoming.send(Incoming::Abandoned {
                 session: self.session,
                 ask: self.ask,
+                expired: self.patience.has_run_out(),
             });
         }
     }
@@ -187,20 +214,19 @@ async fn ask(
         return StatusCode::NO_CONTENT.into_response();
     }
     let mut waiting = Waiting {
+        patience: Patience::starting(shared.patience),
         shared,
         session,
         ask,
         answered: false,
     };
-    let decision = tokio::time::timeout(ASK_PATIENCE, decided).await;
-    waiting.answered = matches!(decision, Ok(Ok(_)));
-    match decision {
-        Ok(Ok(Some(decision))) => (
+    match waiting.decision(decided).await {
+        Some(decision) => (
             [(header::CONTENT_TYPE, "application/json")],
             decision.to_string(),
         )
             .into_response(),
-        _ => StatusCode::NO_CONTENT.into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
     }
 }
 

@@ -209,6 +209,17 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub fn open_agent_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(session) = self.selected {
+            self.terminals.update(cx, |terminals, cx| {
+                if let Some(tab) = terminals.agent(session).map(|tab| tab.id) {
+                    terminals.select(session, tab, cx);
+                }
+            });
+        }
+        self.open_terminal(window, cx);
+    }
+
     pub fn types_in_a_terminal(&self, window: &Window, cx: &App) -> bool {
         self.shown_session()
             .and_then(|session| self.terminals.read(cx).active(session))

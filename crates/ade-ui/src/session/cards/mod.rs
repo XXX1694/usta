@@ -12,12 +12,25 @@ pub(super) use permission::permission;
 pub(super) use question::question;
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, SharedString, div};
+use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
 use crate::surface::Card as _;
 use crate::tokens::{Type, radius, size, space};
+
+const IN_TERMINAL: &str = "The answer is now given in the terminal";
+
+fn moved(id: ElementId, cx: &App) -> AnyElement {
+    div()
+        .id(id)
+        .w_full()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(IN_TERMINAL)
+        .test_support()
+        .into_any_element()
+}
 
 fn frame(waiting: bool, cx: &App) -> Div {
     v_flex()

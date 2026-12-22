@@ -279,6 +279,22 @@ impl TraceEvent {
         )
     }
 
+    pub fn waits_in_terminal(&self) -> bool {
+        match &self.payload {
+            TracePayload::Permission {
+                decision: None,
+                asked: Some(asked),
+                ..
+            } => asked.in_terminal,
+            TracePayload::Question {
+                answer: None,
+                options,
+                ..
+            } => options.is_empty(),
+            _ => false,
+        }
+    }
+
     pub fn was_asked(&self) -> bool {
         match &self.payload {
             TracePayload::Permission { request_id, .. } => {

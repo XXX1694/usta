@@ -8,7 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::body;
-use super::{Held, footer, frame, title_row};
+use super::{Held, footer, frame, moved, title_row};
 use crate::ids;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, inline_icon, row_icon};
@@ -132,7 +132,26 @@ pub(crate) fn face(
     let path = asked.and_then(|asked| asked.path.as_deref());
     let notes = asked.map(|asked| asked.notes.clone()).unwrap_or_default();
     let hidden = asked.map_or(0, |asked| asked.hidden);
-    frame(!sent, cx)
+    let in_terminal = asked.is_some_and(|asked| asked.in_terminal);
+    let reason = || {
+        div()
+            .id(ids::permission_reason(id))
+            .w_full()
+            .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
+            .child(
+                Input::new(&held.reason)
+                    .aria_label("What to do instead")
+                    .disabled(sent),
+            )
+            .test_support()
+            .into_any_element()
+    };
+    let below = if in_terminal {
+        moved(ids::permission_action(id, "moved"), cx)
+    } else {
+        reason()
+    };
+    frame(in_terminal || !sent, cx)
         .id(ids::permission_card(id))
         .track_focus(&held.card)
         .child(
@@ -169,18 +188,7 @@ pub(crate) fn face(
             )
         })
         .child(body(id, tool, asked, detail, held, cx))
-        .child(
-            div()
-                .id(ids::permission_reason(id))
-                .w_full()
-                .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
-                .child(
-                    Input::new(&held.reason)
-                        .aria_label("What to do instead")
-                        .disabled(sent),
-                )
-                .test_support(),
-        )
+        .child(below)
         .child(footer(buttons))
 }
 

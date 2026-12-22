@@ -12,7 +12,7 @@ use gpui_kit::{
 
 use super::super::SessionView;
 use super::super::rows::{Line, line};
-use super::{footer, frame, title_row};
+use super::{footer, frame, moved, title_row};
 use crate::fill;
 use crate::ids;
 use crate::theme::layout;
@@ -68,7 +68,8 @@ pub(in super::super) fn question(
     let theme = cx.theme();
     let session_id = event.session_id;
     let choice = view.choice(id);
-    let sent = view.has_replied(id);
+    let elsewhere = event.waits_in_terminal();
+    let sent = !elsewhere && view.has_replied(id);
     let hover = fill::hover(cx);
     let in_terminal = view
         .cockpit
@@ -85,10 +86,12 @@ pub(in super::super) fn question(
                 request_id: request_id.clone(),
                 answer: QuestionAnswer::Skipped,
             };
-            this.reply(id, skipped, cx);
+            if !(elsewhere && in_terminal) {
+                this.reply(id, skipped, cx);
+            }
             if in_terminal {
                 this.cockpit
-                    .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+                    .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }
         })
     };
@@ -153,6 +156,9 @@ pub(in super::super) fn question(
                         .test_support()
                 })),
         )
+        .when(elsewhere && in_terminal, |card| {
+            card.child(moved(ids::question_action(id, "moved"), cx))
+        })
         .child(footer(actions))
         .test_support()
         .into_any_element()
