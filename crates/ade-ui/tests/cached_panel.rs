@@ -11,6 +11,7 @@ use ade_core::{
     AgentStatus, BusEvent, BusRecv, Project, Surface, TaskSession, TraceKind, TracePayload,
 };
 use ade_ui::cockpit::PanelTab;
+use ade_ui::terminal::TerminalViewEvent;
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
@@ -121,6 +122,19 @@ fn an_agent_at_work_leaves_an_open_diff_alone(cx: &mut TestAppContext) {
     assert!(!draws_the_diff(cx));
     show(&desk, PanelTab::Changes, cx);
     assert!(draws_the_diff(cx));
+}
+
+#[gpui_kit::test]
+fn a_new_title_of_a_terminal_leaves_an_open_diff_alone(cx: &mut TestAppContext) {
+    let (shell, desk, cx) = at_rest(cx);
+    let terminal = desk.cockpit.read_with(cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().read(cx);
+        terminals.active(desk.session).unwrap().view.clone()
+    });
+    tick_of_the_chat(&shell, cx);
+    assert!(!draws_the_diff(cx));
+    terminal.update(cx, |_, cx| cx.emit(TerminalViewEvent::TitleChanged));
+    assert!(!draws_the_diff(cx), "nobody reads the title");
 }
 
 #[gpui_kit::test]
