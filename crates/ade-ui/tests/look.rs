@@ -12,6 +12,7 @@ use gpui_kit::{
     ElementId, Entity, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, point,
     px, size,
 };
+use support::keys::bind;
 use support::{cockpit, feed, frame, open, open_session, project, session};
 
 const HEAD: f32 = 52.;
@@ -146,11 +147,11 @@ fn a_press_on_a_button_in_a_head_never_moves_the_window(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
+    let cockpit = bind(&shell, cx);
     let crowd = crowd(&shell, cx);
     open_session(&shell, cx, crowd.ready.id);
     cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
     frame(cx);
-    let cockpit = cockpit(&shell, cx);
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(cockpit.shown_session(), Some(crowd.asking.id));
     });

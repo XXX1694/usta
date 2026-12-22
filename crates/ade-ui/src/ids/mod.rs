@@ -290,6 +290,10 @@ pub fn question_card(id: EventId) -> ElementId {
     scoped("question-card", id.to_string())
 }
 
+pub fn question_options(id: EventId) -> ElementId {
+    scoped("question-options", id.to_string())
+}
+
 pub fn question_option(id: EventId, index: usize) -> ElementId {
     ElementId::from((scoped("question-option", id.to_string()), index.to_string()))
 }

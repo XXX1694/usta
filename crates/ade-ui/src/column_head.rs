@@ -134,13 +134,10 @@ fn waiting_button(cockpit: &Entity<Cockpit>, worded: bool, cx: &App) -> Option<B
     if count == 0 {
         return None;
     }
-    let cockpit = cockpit.clone();
     let button = Button::new(ids::TITLE_WAITING)
         .warning()
         .tooltip_with_action(NEXT_WAITING, &NextNeedsYou, None)
-        .on_click(move |_, _, cx| {
-            cockpit.update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
-        });
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx));
     Some(if worded {
         button.label(waiting_label(count))
     } else {

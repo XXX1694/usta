@@ -7,13 +7,14 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, Div, SharedString, TestSupportExt, div, relative,
+    AnyElement, App, ClickEvent, Context, Div, Role, SharedString, TestSupportExt, div, relative,
 };
 
 use super::super::SessionView;
 use super::super::rows::{Line, line};
 use super::{footer, frame, title_row};
 use crate::fill;
+use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
@@ -65,6 +66,9 @@ pub(in super::super) fn question(
             cx,
         );
     }
+    let Some(keys) = view.cards.options(id) else {
+        return div().into_any_element();
+    };
     let theme = cx.theme();
     let session_id = event.session_id;
     let choice = view.choice(id);
@@ -85,25 +89,11 @@ pub(in super::super) fn question(
                 request_id: request_id.clone(),
                 answer: QuestionAnswer::Skipped,
             };
-            this.reply(id, skipped, cx);
+            this.reply(id, skipped, window, cx);
             if in_terminal {
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
             }
-        })
-    };
-    let answer_with = |answer: QuestionAnswer| {
-        let request_id = request_id.clone();
-        cx.listener(move |this, _: &ClickEvent, _, cx| {
-            this.reply(
-                id,
-                UserReply::Question {
-                    session_id,
-                    request_id: request_id.clone(),
-                    answer,
-                },
-                cx,
-            );
         })
     };
     let actions = {
@@ -122,8 +112,8 @@ pub(in super::super) fn question(
                 .primary()
                 .label("Continue")
                 .idle_solid(cx, !ready)
-                .on_click(answer_with(QuestionAnswer::Chosen {
-                    index: choice.unwrap_or_default(),
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.answer(id, window, cx);
                 }))
         });
         std::iter::once(skip).chain(go_on)
@@ -142,19 +132,36 @@ pub(in super::super) fn question(
         ))
         .child(
             v_flex()
+                .id(ids::question_options(id))
                 .mx(-space::S2)
                 .gap(space::S0_5)
-                .children(options.iter().enumerate().map(|(index, label)| {
-                    option(label, index, choice == Some(index), cx)
-                        .id(ids::question_option(id, index))
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(hover))
-                        .on_click(cx.listener(move |this, _, _, cx| this.choose(id, index, cx)))
-                        .test_support()
-                })),
+                .role(Role::RadioGroup)
+                .aria_label(question.clone())
+                .children(options.iter().zip(&keys.options).enumerate().map(
+                    |(index, (label, focus))| {
+                        let stop = index == choice.unwrap_or_default();
+                        option(label, index, choice == Some(index), cx)
+                            .id(ids::question_option(id, index))
+                            .role(Role::RadioButton)
+                            .aria_label(label.clone())
+                            .aria_toggled((choice == Some(index)).into())
+                            .aria_position_in_set(index + 1)
+                            .aria_size_of_set(options.len())
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(hover))
+                            .keyboard_ring(cx)
+                            .on_click(cx.listener(move |this, _, _, cx| this.choose(id, index, cx)))
+                            .test_support()
+                            .track_focus(&focus.clone().tab_stop(stop && !sent))
+                    },
+                )),
         )
         .child(footer(actions))
+        .on_key_down(cx.listener(move |this, event, window, cx| {
+            this.question_key(id, event, window, cx);
+        }))
         .test_support()
+        .track_focus(&keys.card)
         .into_any_element()
 }
 

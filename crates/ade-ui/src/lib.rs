@@ -15,6 +15,7 @@ mod dialogs;
 mod embers;
 pub mod field;
 mod fill;
+mod focus;
 mod format;
 mod gallery;
 mod home;

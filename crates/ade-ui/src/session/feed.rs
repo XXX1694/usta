@@ -66,7 +66,10 @@ impl SessionView {
         (row < self.list.item_count()).then_some(row)
     }
 
-    pub(super) fn apply(&mut self, change: Change, cx: &mut Context<Self>) {
+    pub(super) fn apply(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
+        if let Change::Timeline { session, .. } = change {
+            self.drop_answered(session, window, cx);
+        }
         match change {
             Change::Timeline {
                 session,
@@ -85,6 +88,8 @@ impl SessionView {
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
                 self.working.remove(&session);
+                self.cards.forget_session(session);
+                self.goal.active.remove(&session);
                 self.forget_queue(session);
             }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {

@@ -112,7 +112,7 @@ impl SessionView {
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
                         Change::Draft(_) => this.take_drafts(window, cx),
-                        change => this.apply(change, cx),
+                        change => this.apply(change, window, cx),
                     }
                 }),
                 cx.subscribe_in(
@@ -175,6 +175,10 @@ impl SessionView {
 
     pub fn has_replied(&self, card: EventId) -> bool {
         self.replied.contains(&card)
+    }
+
+    pub fn waiting_cards(&self) -> usize {
+        self.cards.len()
     }
 
     pub fn row_count(&self) -> usize {

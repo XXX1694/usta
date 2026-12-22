@@ -1,5 +1,5 @@
 use ade_core::{EventId, UserReply};
-use gpui_kit::Context;
+use gpui_kit::{Context, Window};
 
 use super::SessionView;
 
@@ -15,6 +15,9 @@ impl SessionView {
     }
 
     pub(super) fn choose(&mut self, question: EventId, option: usize, cx: &mut Context<Self>) {
+        if self.replied.contains(&question) {
+            return;
+        }
         self.choices.insert(question, option);
         cx.notify();
     }
@@ -28,12 +31,19 @@ impl SessionView {
         cx.notify();
     }
 
-    pub(super) fn reply(&mut self, card: EventId, reply: UserReply, cx: &mut Context<Self>) {
+    pub(super) fn reply(
+        &mut self,
+        card: EventId,
+        reply: UserReply,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.replied.contains(&card) {
             return;
         }
         if self.cockpit.read(cx).reply(reply) {
             self.replied.insert(card);
+            self.give_back(card, window, cx);
             cx.notify();
         }
     }
