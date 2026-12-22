@@ -19,7 +19,7 @@ pub fn palette(cx: &App) -> Palette {
     Palette {
         ansi: colors,
         foreground,
-        background: rgb(theme.background),
+        background: rgb(theme.muted),
         cursor: foreground,
     }
 }

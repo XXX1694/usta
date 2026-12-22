@@ -253,7 +253,7 @@ pub fn layer(at_top: bool, cx: &App) -> Option<AnyElement> {
         .gap(space::S2)
         .children(cards);
     let column = if at_top {
-        column.top(size::BAR + space::S2)
+        column.top(size::HEAD + space::S2)
     } else {
         column.bottom(space::S4).flex_col_reverse()
     };

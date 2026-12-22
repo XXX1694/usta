@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
 
 use super::SessionView;
+use crate::fill;
 use crate::ids;
 use crate::steps::{glide, meter, rail};
 use crate::tokens::{radius, size, space};
@@ -30,6 +31,7 @@ pub(super) fn checklist(
         .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
+        .bg(fill::card(cx))
         .child(
             h_flex()
                 .id(ids::TASKS_TOGGLE)

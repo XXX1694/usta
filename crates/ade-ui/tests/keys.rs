@@ -128,7 +128,11 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
     let cockpit = with_keys(&shell, cx);
     let listed = cockpit.read_with(cx, |cockpit, _| cockpit.listed_sessions());
     assert_eq!(listed.len(), 4);
-    assert_eq!(listed[0], working.id, "working sessions lead the sidebar");
+    assert_eq!(
+        listed,
+        [failed.id, working.id, asking.id, idle.id],
+        "active sessions lead the sidebar, in the order of their projects"
+    );
 
     press(cx, "ctrl-tab");
     assert_eq!(shown(&cockpit, cx), (CenterView::Session, Some(listed[0])));
@@ -149,7 +153,6 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
         .copied()
         .filter(|id| *id == asking.id || *id == failed.id)
         .collect();
-    press(cx, "cmd-shift-a");
     assert_eq!(shown(&cockpit, cx).1, Some(waiting[0]));
     press(cx, "cmd-shift-a");
     assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
@@ -159,6 +162,8 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
         Some(waiting[0]),
         "and wraps around too"
     );
+    press(cx, "cmd-shift-a");
+    assert_eq!(shown(&cockpit, cx).1, Some(waiting[1]));
 
     press(cx, "cmd-shift-h");
     assert_eq!(shown(&cockpit, cx), (CenterView::Home, None));

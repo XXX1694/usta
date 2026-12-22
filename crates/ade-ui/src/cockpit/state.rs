@@ -3,8 +3,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, Project, ProjectId, SessionId, TaskSession, Timeline, TimelineChange,
+    AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Timeline,
+    TimelineChange,
 };
+
+use super::groups::HomeKey;
 
 const ENDED_LIMIT: usize = 8;
 const TIMELINE_LIMIT: usize = 1_500;
@@ -122,8 +125,16 @@ impl CockpitState {
 
     pub fn needs_you_count(&self) -> usize {
         self.active_sessions()
-            .filter(|session| session.agent_status == AgentStatus::NeedsYou)
+            .filter(|session| HomeKey::of(session.agent_status) == HomeKey::NeedsYou)
             .count()
+    }
+
+    pub fn plan(&self) -> Option<PlanUsage> {
+        self.sessions
+            .iter()
+            .filter(|session| session.plan.is_some())
+            .max_by_key(|session| session.updated_at)
+            .and_then(|session| session.plan)
     }
 
     pub fn timeline(&self, session: SessionId) -> Option<&Timeline> {

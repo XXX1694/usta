@@ -1,33 +1,32 @@
+mod foot;
+mod group;
 mod menu;
-mod signal;
+mod nav;
+mod row;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ade_core::{TaskSession, time};
-use chrono::{DateTime, Utc};
-use gpui_kit::Div;
-use gpui_kit::Focusable as _;
+use ade_core::{Project, TaskSession, time};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, SharedString, Stateful, Subscription, TestSupportExt, Window,
+    AnyElement, App, Context, Entity, Focusable as _, Pixels, Subscription, TestSupportExt, Window,
     div,
 };
 
-use crate::brands::stack_mark;
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
-use crate::embers::embers;
-use crate::format::age;
+use crate::column_head::{self, Rule};
 use crate::motion::{Reveal, Toggles};
-use crate::surface::list_row;
-use crate::tokens::{Type, size, space, width};
-use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, glyph, inline_icon, row_icon};
-use crate::{ids, new_session, projects};
-use signal::{flagged, signal};
+use crate::shortcuts::NewSession;
+use crate::tokens::{Type, space};
+use crate::{ids, new_session};
+use nav::{hint, nav_row};
+
+const NOTHING_FOUND: &str = "No session matches";
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
@@ -37,13 +36,23 @@ pub struct Sidebar {
     _subscriptions: [Subscription; 2],
 }
 
+struct Group {
+    key: GroupKey,
+    title: String,
+    project: Option<Arc<Project>>,
+    sessions: Vec<Arc<TaskSession>>,
+}
+
 impl Sidebar {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
+                if matches!(
+                    event,
+                    InputEvent::Change | InputEvent::Focus | InputEvent::Blur
+                ) {
                     cx.notify();
                 }
             }),
@@ -78,185 +87,116 @@ impl Sidebar {
         cx.notify();
     }
 
-    fn nav_row(
-        id: &'static str,
-        icon: IconName,
-        label: &'static str,
-        selected: bool,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Stateful<Div> {
-        let row = list_row(id, selected, window, cx);
-        let theme = cx.theme();
-        row.group(ROW_GROUP)
-            .text_color(if selected {
-                theme.foreground
-            } else {
-                theme.sidebar_foreground
-            })
-            .child(glyph(icon, size::ICON, selected, cx))
-            .child(label)
-    }
-
-    fn group_header(
-        &self,
-        key: GroupKey,
-        title: &str,
-        empty: bool,
-        cx: &Context<Self>,
-    ) -> AnyElement {
-        let chevron = if self.is_collapsed(key) {
-            IconName::ChevronRight
-        } else {
-            IconName::ChevronDown
-        };
-        let mark = match key {
-            GroupKey::Pinned => glyph(IconName::Pin, size::ICON, false, cx).into_any_element(),
-            GroupKey::Working => {
-                embers(size::ICON, cx.theme().muted_foreground, None, 0).into_any_element()
-            }
-            GroupKey::Project(project) => {
-                let state = self.cockpit.read(cx).state();
-                let stack = state
-                    .project(project)
-                    .and_then(|project| project.stack.as_deref());
-                stack_mark(stack, size::ICON, cx)
-            }
-            GroupKey::Other => glyph(IconName::Folder, size::ICON, false, cx).into_any_element(),
-        };
-        let title = h_flex()
-            .id(ids::sidebar_group(key))
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .gap(space::S2)
-            .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)))
-            .group(ROW_GROUP)
-            .child(mark)
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .child(SharedString::from(title.to_owned())),
-            )
-            .when(!empty, |header| header.child(inline_icon(chevron)))
-            .test_support();
-        h_flex()
-            .h(size::ROW)
-            .mt(space::S4)
-            .pl(space::S3)
-            .pr(space::S1)
-            .gap(space::S1)
-            .type_meta()
-            .font_medium()
-            .text_color(cx.theme().muted_foreground)
-            .child(title)
-            .children(match key {
-                GroupKey::Project(project) => Some(self.project_menu(project, cx)),
-                _ => None,
-            })
-            .into_any_element()
-    }
-
-    fn session_row(
-        &self,
-        session: &Arc<TaskSession>,
-        selected: bool,
-        now: DateTime<Utc>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let id = session.id;
-        let row = list_row(ids::sidebar_session(id), selected, window, cx);
-        let theme = cx.theme();
-        let cockpit = self.cockpit.clone();
-        let leading = agent_mark(
-            session.agent,
-            session.agent_status,
-            selected,
-            ids::pulse("sidebar", id),
-            cx,
-        );
-        row.group(ROW_GROUP)
-            .on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx))
-            })
-            .child(leading)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(SharedString::from(session.title.clone())),
-            )
-            .child(
-                h_flex()
-                    .flex_none()
-                    .w(width::ROW_META)
-                    .gap(space::S1)
-                    .justify_end()
-                    .overflow_hidden()
-                    .children(signal(session, cx))
-                    .child(if session.diff.files > 0 && !flagged(session) {
-                        diff_stat(session.diff.added, session.diff.removed, false, cx)
-                    } else {
-                        div()
-                            .type_meta()
-                            .text_color(theme.muted_foreground)
-                            .child(SharedString::from(age(session.updated_at, now)))
-                    }),
-            )
-            .test_support()
-            .into_any_element()
-    }
-}
-
-impl Render for Sidebar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let query = self.search.read(cx).value();
-        let now = time::now();
+    fn groups(&self, query: &str, cx: &App) -> Vec<Group> {
         let view = self.cockpit.read(cx);
-        let at_home = view.view() == CenterView::Home;
-        let selected = view.selected().filter(|_| !at_home);
-        let groups: Vec<(GroupKey, String, Vec<Arc<TaskSession>>)> =
-            sidebar_groups(view.state(), view.pinned(), &query)
-                .into_iter()
-                .map(|group| {
-                    (
-                        group.key,
-                        group.title,
-                        group.sessions.into_iter().cloned().collect(),
-                    )
-                })
-                .collect();
-        let mut rows = Vec::new();
-        for (key, title, sessions) in groups {
-            rows.push(self.group_header(key, &title, sessions.is_empty(), cx));
-            let reveal = Reveal::new(
-                &ids::sidebar_group(key),
-                !self.is_collapsed(key),
-                self.folds.since(key),
-                window,
-                cx,
-            );
-            if reveal.shown() && !sessions.is_empty() {
-                let mut body = Vec::with_capacity(sessions.len());
-                for session in &sessions {
-                    body.push(self.session_row(
-                        session,
-                        selected == Some(session.id),
-                        now,
-                        window,
-                        cx,
-                    ));
+        sidebar_groups(view.state(), view.pinned(), query)
+            .into_iter()
+            .map(|group| Group {
+                project: match group.key {
+                    GroupKey::Project(id) => view.state().project(id).cloned(),
+                    _ => None,
+                },
+                key: group.key,
+                title: group.title,
+                sessions: group.sessions.into_iter().cloned().collect(),
+            })
+            .collect()
+    }
+
+    fn list(&self, query: &str, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let groups = self.groups(query, cx);
+        if groups.is_empty() && !query.is_empty() {
+            return vec![nothing_found(cx)];
+        }
+        let view = self.cockpit.read(cx);
+        let shown_session = view.shown_session();
+        let shown_project = match view.view() {
+            CenterView::Project(project) => Some(project),
+            _ => None,
+        };
+        let mut blocks = Vec::new();
+        let mut projects = Vec::new();
+        let mut roomy_before = false;
+        for group in &groups {
+            let rows = self.rows(group, shown_session, window, cx);
+            match (&group.project, group.key) {
+                (Some(project), _) => {
+                    let roomy = !group.sessions.is_empty();
+                    let selected = shown_project == Some(project.id);
+                    let header = self.project_header(project, !roomy, selected, window, cx);
+                    projects.push(
+                        v_flex()
+                            .when(!projects.is_empty() && (roomy || roomy_before), |block| {
+                                block.mt(space::S2)
+                            })
+                            .child(header)
+                            .children(rows)
+                            .into_any_element(),
+                    );
+                    roomy_before = roomy;
                 }
-                let natural = size::ROW * body.len() as f32;
-                rows.push(reveal.clip(v_flex().w_full().children(body), natural));
+                (None, GroupKey::Other) => projects.push(
+                    v_flex()
+                        .when(!projects.is_empty(), |block| block.mt(space::S2))
+                        .child(self.label_row(group.key, &group.title, cx))
+                        .children(rows)
+                        .into_any_element(),
+                ),
+                _ => blocks.push(
+                    v_flex()
+                        .mt(space::S3)
+                        .child(self.label_row(group.key, &group.title, cx))
+                        .children(rows)
+                        .into_any_element(),
+                ),
             }
         }
-        let in_settings = self.cockpit.read(cx).view() == CenterView::Settings;
-        let home_row = Self::nav_row(
+        if query.is_empty() || !projects.is_empty() {
+            blocks.push(
+                v_flex()
+                    .mt(space::S3)
+                    .child(self.projects_label(cx))
+                    .children(projects)
+                    .into_any_element(),
+            );
+        }
+        blocks
+    }
+
+    fn rows(
+        &self,
+        group: &Group,
+        shown: Option<ade_core::SessionId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let reveal = Reveal::new(
+            &ids::sidebar_group(group.key),
+            !self.is_collapsed(group.key),
+            self.folds.since(group.key),
+            window,
+            cx,
+        );
+        if !reveal.shown() || group.sessions.is_empty() {
+            return None;
+        }
+        let now = time::now();
+        let natural = group
+            .sessions
+            .iter()
+            .map(|session| row::height(session))
+            .fold(Pixels::ZERO, |total, height| total + height);
+        let body: Vec<AnyElement> = group
+            .sessions
+            .iter()
+            .map(|session| self.session_row(session, shown == Some(session.id), now, window, cx))
+            .collect();
+        Some(reveal.clip(v_flex().w_full().children(body), natural))
+    }
+
+    fn navigation(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let at_home = self.cockpit.read(cx).view() == CenterView::Home;
+        let home = nav_row(
             ids::SIDEBAR_HOME,
             IconName::House,
             "Home",
@@ -264,7 +204,8 @@ impl Render for Sidebar {
             window,
             cx,
         );
-        let new_row = Self::nav_row(
+        let search = self.search_row(window, cx);
+        let begin = nav_row(
             ids::SIDEBAR_NEW_SESSION,
             IconName::SquarePen,
             "New session",
@@ -272,86 +213,61 @@ impl Render for Sidebar {
             window,
             cx,
         );
-        let add_row = Self::nav_row(
-            ids::SIDEBAR_ADD_PROJECT,
-            IconName::FolderPlus,
-            "Add project",
-            false,
-            window,
-            cx,
-        );
-        let settings_row = Self::nav_row(
-            ids::SIDEBAR_SETTINGS,
-            IconName::Settings,
-            "Settings",
-            in_settings,
-            window,
-            cx,
-        );
+        let keys = hint(&NewSession, window, cx);
+        let (homeward, launcher) = (self.cockpit.clone(), self.cockpit.clone());
+        v_flex()
+            .flex_none()
+            .px(space::S2)
+            .child(
+                home.on_click(move |_, _, cx| {
+                    homeward.update(cx, |cockpit, cx| cockpit.show_home(cx));
+                })
+                .test_support(),
+            )
+            .child(search)
+            .child(
+                begin
+                    .children(keys)
+                    .on_click(move |_, window, cx| {
+                        new_session::open(&launcher, None, window, cx);
+                    })
+                    .test_support(),
+            )
+    }
+}
+
+fn nothing_found(cx: &App) -> AnyElement {
+    div()
+        .id(ids::SIDEBAR_NOTHING)
+        .mt(space::S3)
+        .px(space::S3)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(NOTHING_FOUND)
+        .test_support()
+        .into_any_element()
+}
+
+impl Render for Sidebar {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let query = self.search.read(cx).value().trim().to_owned();
+        let blocks = self.list(&query, window, cx);
+        let navigation = self.navigation(window, cx);
+        let foot = self.foot(window, cx);
         let theme = cx.theme();
-        let home = self.cockpit.clone();
-        let launcher = self.cockpit.clone();
-        let adder = self.cockpit.clone();
-        rows.push(
-            add_row
-                .mt(space::S3)
-                .on_click(move |_, window, cx| {
-                    projects::pick(&adder, window, cx, |_, _, _| {});
-                })
-                .test_support()
-                .into_any_element(),
-        );
-        let opener = self.cockpit.clone();
-        rows.push(
-            settings_row
-                .on_click(move |_, _, cx| {
-                    opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
-                })
-                .test_support()
-                .into_any_element(),
+        let head = column_head::column_head(
+            ids::SIDEBAR_HEAD,
+            theme.sidebar,
+            Rule::Open,
+            column_head::sidebar_row(&self.cockpit, window, cx),
+            cx,
         );
         v_flex()
             .size_full()
             .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
-            .child(
-                v_flex()
-                    .flex_none()
-                    .px(space::S2)
-                    .pt(space::S2)
-                    .gap(space::S1)
-                    .child(
-                        home_row
-                            .on_click(move |_, _, cx| {
-                                home.update(cx, |cockpit, cx| cockpit.show_home(cx));
-                            })
-                            .test_support(),
-                    )
-                    .child(
-                        div()
-                            .id(ids::SIDEBAR_SEARCH)
-                            .child(
-                                Input::new(&self.search)
-                                    .small()
-                                    .appearance(false)
-                                    .cleanable(true)
-                                    .prefix(
-                                        div().pr(space::S1).child(
-                                            row_icon(IconName::Search)
-                                                .text_color(theme.muted_foreground),
-                                        ),
-                                    ),
-                            )
-                            .test_support(),
-                    )
-                    .child(
-                        new_row
-                            .on_click(move |_, window, cx| {
-                                new_session::open(&launcher, None, window, cx);
-                            })
-                            .test_support(),
-                    ),
-            )
+            .child(head)
+            .child(navigation)
             .child(
                 div().flex_1().min_h_0().child(
                     v_flex()
@@ -359,9 +275,10 @@ impl Render for Sidebar {
                         .size_full()
                         .px(space::S2)
                         .pb(space::S3)
-                        .children(rows)
+                        .children(blocks)
                         .overflow_y_scrollbar(),
                 ),
             )
+            .child(foot)
     }
 }

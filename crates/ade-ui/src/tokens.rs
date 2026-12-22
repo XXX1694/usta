@@ -13,6 +13,7 @@ pub mod space {
     pub const S8: Pixels = px(32.);
     pub const S10: Pixels = px(40.);
     pub const S12: Pixels = px(48.);
+    pub const ICON_EDGE: Pixels = px(6.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
 }
@@ -29,7 +30,10 @@ pub mod size {
     pub const ROW_LG: Pixels = px(36.);
     pub const ROW_XL: Pixels = px(40.);
     pub const SUBBAR: Pixels = px(44.);
-    pub const BAR: Pixels = px(48.);
+    pub const HEAD: Pixels = px(52.);
+    pub const ROW_TWO: Pixels = px(48.);
+    pub const ROW_INBOX: Pixels = px(64.);
+    pub const KEY: Pixels = px(20.);
     pub const DIGIT: Pixels = px(8.);
     pub const STRIPE: Pixels = px(2.);
     pub const CODE_LINE: Pixels = px(20.);
@@ -65,6 +69,10 @@ pub trait Type: Styled + Sized {
 
     fn type_body(self) -> Self {
         self.text_size(px(14.)).line_height(px(22.))
+    }
+
+    fn type_prose(self) -> Self {
+        self.text_size(px(15.)).line_height(px(24.))
     }
 
     fn type_title(self) -> Self {
@@ -116,7 +124,7 @@ pub fn ease_out(t: f32) -> f32 {
 const GLOW_ALPHA: f32 = 0.32;
 pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
-pub const IDLE_MIX: f32 = 0.75;
+pub const IDLE_MIX: f32 = 0.8;
 pub const TRACK_MIX: f32 = 0.3;
 const GLOW_BLUR: Pixels = px(14.);
 const HALO_BLUR: Pixels = px(8.);
@@ -139,6 +147,13 @@ pub fn glow(color: Hsla) -> Vec<BoxShadow> {
     ]
 }
 
+pub fn inner_ring(color: Hsla) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        inset: true,
+        ..shadow(color, px(0.), RING)
+    }]
+}
+
 pub fn halo(color: Hsla, strength: f32) -> Vec<BoxShadow> {
     vec![shadow(
         color.opacity(GLOW_ALPHA * strength),
@@ -153,12 +168,15 @@ pub mod width {
     pub const INDEX: Pixels = px(24.);
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
-    pub const LABEL: Pixels = px(80.);
+    pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const ROW_META: Pixels = px(64.);
     pub const CONTEXT_BAR: Pixels = px(64.);
     pub const METER: Pixels = px(64.);
+    pub const LANE_STEPS: Pixels = px(132.);
+    pub const LANE_COUNT: Pixels = px(64.);
+    pub const LANE_DIFF: Pixels = px(96.);
+    pub const LANE_ACTION: Pixels = px(72.);
     pub const BRANCH: Pixels = px(208.);
     pub const NOTE: Pixels = px(312.);
     pub const SAMPLE: Pixels = px(480.);

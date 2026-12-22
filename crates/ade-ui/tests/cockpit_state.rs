@@ -97,7 +97,11 @@ fn the_inbox_separates_what_waits_for_the_user_from_what_is_running() {
         ["Currency picker", "Sticky header", "Empty state"]
     );
     assert_eq!(titles(&state.in_progress()), ["Biometric unlock"]);
-    assert_eq!(state.needs_you_count(), 1);
+    assert_eq!(
+        state.needs_you_count(),
+        2,
+        "a question and failed checks both need the person, as on Home"
+    );
     assert_eq!(state.by_project().len(), 4);
 }
 
@@ -161,14 +165,15 @@ fn sidebar_groups_place_each_session_once() {
         layout,
         [
             (
-                GroupKey::Working,
-                vec!["Biometric unlock".to_owned(), "Currency picker".to_owned()]
+                GroupKey::Active,
+                vec![
+                    "Biometric unlock".to_owned(),
+                    "Currency picker".to_owned(),
+                    "Sticky header".to_owned()
+                ]
             ),
             (GroupKey::Project(harbor.id), vec![]),
-            (
-                GroupKey::Project(atlas.id),
-                vec!["Sticky header".to_owned(), "Empty state".to_owned()]
-            ),
+            (GroupKey::Project(atlas.id), vec!["Empty state".to_owned()]),
         ]
     );
     assert_eq!(groups[1].title, "harbor_app");
@@ -185,12 +190,12 @@ fn sidebar_groups_place_each_session_once() {
                 GroupKey::Pinned,
                 vec!["Empty state".to_owned(), "Biometric unlock".to_owned()]
             ),
-            (GroupKey::Working, vec!["Currency picker".to_owned()]),
-            (GroupKey::Project(harbor.id), vec![]),
             (
-                GroupKey::Project(atlas.id),
-                vec!["Sticky header".to_owned()]
+                GroupKey::Active,
+                vec!["Currency picker".to_owned(), "Sticky header".to_owned()]
             ),
+            (GroupKey::Project(harbor.id), vec![]),
+            (GroupKey::Project(atlas.id), vec![]),
         ]
     );
 }
@@ -216,8 +221,11 @@ fn searching_the_sidebar_keeps_only_matching_sessions_and_their_groups() {
 
     let groups = sidebar_groups(&state, &[], "  HEADER ");
     assert_eq!(groups.len(), 1);
-    assert_eq!(groups[0].key, GroupKey::Project(atlas.id));
+    assert_eq!(groups[0].key, GroupKey::Active);
     assert_eq!(titles(&groups[0].sessions), ["Sticky header"]);
+    let groups = sidebar_groups(&state, &[], "empty");
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].key, GroupKey::Project(atlas.id));
     assert!(sidebar_groups(&state, &[], "nothing like this").is_empty());
 }
 

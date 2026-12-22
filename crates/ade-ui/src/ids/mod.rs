@@ -5,10 +5,12 @@ use crate::cockpit::{GroupKey, HomeKey};
 
 mod changes;
 mod composer;
+mod look;
 mod permission;
 
 pub use changes::*;
 pub use composer::*;
+pub use look::*;
 pub use permission::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
@@ -114,7 +116,7 @@ pub fn sidebar_session(id: SessionId) -> ElementId {
 pub fn sidebar_group(key: GroupKey) -> ElementId {
     let name = match key {
         GroupKey::Pinned => "pinned".to_owned(),
-        GroupKey::Working => "working".to_owned(),
+        GroupKey::Active => "active".to_owned(),
         GroupKey::Other => "other".to_owned(),
         GroupKey::Project(id) => id.to_string(),
     };

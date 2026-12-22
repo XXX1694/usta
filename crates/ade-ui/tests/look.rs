@@ -1,0 +1,275 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, BusEvent, DiffStat, PlanUsage, Project, TaskSession};
+use ade_ui::cockpit::{CenterView, GroupKey};
+use ade_ui::{Shell, ids};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    ElementId, Entity, Modifiers, MouseButton, Pixels, TestAppContext, VisualTestContext, point,
+    px, size,
+};
+use support::{cockpit, feed, frame, open, open_session, project, session};
+
+const HEAD: f32 = 52.;
+const LONG: &str = "Rewrite the onboarding flow so that a person who never saw the product understands the pricing page";
+
+struct Crowd {
+    asking: TaskSession,
+    ready: TaskSession,
+    idle: TaskSession,
+    project: Project,
+}
+
+fn crowd(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Crowd {
+    let project = project("paradev-marketing-site-and-documentation-portal");
+    let mut asking = session(&project, LONG, AgentStatus::NeedsYou);
+    asking.attention = Some("Allow Bash: pnpm --filter @paradev/site exec playwright".to_owned());
+    asking.diff = DiffStat {
+        added: 12_400,
+        removed: 3_870,
+        files: 14,
+    };
+    asking.plan = Some(PlanUsage {
+        five_hour_percent: 92,
+        weekly_percent: 64,
+    });
+    let ready = session(&project, LONG, AgentStatus::ReadyForReview);
+    let idle = session(&project, LONG, AgentStatus::Idle);
+    let mut events = vec![BusEvent::Project(Arc::new(project.clone()))];
+    events.extend(
+        [&asking, &ready, &idle].map(|session| BusEvent::Session(Arc::new(session.clone()))),
+    );
+    feed(shell, cx, events);
+    Crowd {
+        asking,
+        ready,
+        idle,
+        project,
+    }
+}
+
+fn resize(cx: &mut VisualTestContext, width: f32, height: f32) {
+    cx.simulate_resize(size(px(width), px(height)));
+    frame(cx);
+    frame(cx);
+}
+
+fn span(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> (Pixels, Pixels) {
+    let id = id.into();
+    cx.update(|window, _| {
+        let bounds = window.find(id).bounds();
+        (bounds.left(), bounds.right())
+    })
+}
+
+fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
+#[gpui_kit::test]
+fn the_three_heads_share_one_line_at_the_top_of_the_window(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    resize(cx, 1440., 900.);
+    let crowd = crowd(&shell, cx);
+    open_session(&shell, cx, crowd.asking.id);
+    cx.update(|window, _| {
+        for head in [ids::SIDEBAR_HEAD, ids::SESSION_HEAD, ids::PANEL_HEAD] {
+            let bounds = window.find(head).bounds();
+            assert_eq!(bounds.top(), px(0.), "{head}");
+            assert_eq!(bounds.size.height, px(HEAD), "{head}");
+        }
+    });
+}
+
+fn drag_from(head: &'static str, inset: f32, cx: &mut VisualTestContext) {
+    let bounds = cx.update(|window, _| window.find(head).bounds());
+    let at = point(bounds.right() - px(inset), bounds.top() + px(4.));
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        point(at.x + px(6.), at.y),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+}
+
+#[gpui_kit::test]
+#[should_panic(expected = "not implemented")]
+fn an_empty_part_of_the_sidebar_head_moves_the_window(cx: &mut TestAppContext) {
+    let (_shell, cx) = open(cx, None);
+    resize(cx, 1440., 900.);
+    drag_from(ids::SIDEBAR_HEAD, 60., cx);
+}
+
+#[gpui_kit::test]
+#[should_panic(expected = "not implemented")]
+fn an_empty_part_of_the_page_head_moves_the_window(cx: &mut TestAppContext) {
+    let (_shell, cx) = open(cx, None);
+    resize(cx, 1440., 900.);
+    drag_from(ids::PAGE_HEAD, 200., cx);
+}
+
+#[gpui_kit::test]
+#[should_panic(expected = "not implemented")]
+fn an_empty_part_of_the_panel_head_moves_the_window(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    resize(cx, 1440., 900.);
+    let crowd = crowd(&shell, cx);
+    open_session(&shell, cx, crowd.asking.id);
+    drag_from(ids::PANEL_HEAD, 40., cx);
+}
+
+#[gpui_kit::test]
+fn a_press_on_a_button_in_a_head_never_moves_the_window(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    resize(cx, 1440., 900.);
+    crowd(&shell, cx);
+    let at = cx.update(|window, _| window.find(ids::SIDEBAR_TOGGLE).bounds().center());
+    let drift = point(at.x + px(2.), at.y);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(drift, Some(MouseButton::Left), Modifiers::none());
+    cx.simulate_mouse_up(drift, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    let cockpit = cockpit(&shell, cx);
+    assert!(!cockpit.read_with(cx, |cockpit, _| cockpit.sidebar_shown()));
+    assert!(
+        shows(cx, ids::SIDEBAR_TOGGLE),
+        "the button moves to the page head"
+    );
+    assert!(shows(cx, ids::TITLE_WAITING));
+}
+
+#[gpui_kit::test]
+fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let crowd = crowd(&shell, cx);
+    open_session(&shell, cx, crowd.ready.id);
+    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
+    frame(cx);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.shown_session(), Some(crowd.asking.id));
+    });
+    cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(
+            cockpit.shown_session(),
+            Some(crowd.asking.id),
+            "a session that is only ready for review does not need the person yet"
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn long_names_never_push_the_figures_and_actions_out_of_a_row(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let crowd = crowd(&shell, cx);
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        resize(cx, width, height);
+        let (left, right) = span(cx, ids::home_card(crowd.asking.id));
+        let (_, page) = span(cx, ids::PAGE_HEAD);
+        assert!(right <= page, "the card fits at {width}");
+        let answer = span(cx, ids::home_answer(crowd.asking.id));
+        let review = span(cx, ids::home_review(crowd.ready.id));
+        assert!(
+            left < answer.0 && answer.1 < right,
+            "Answer fits at {width}"
+        );
+        assert_eq!(answer.1, review.1, "actions end on one line at {width}");
+        let steps = [crowd.asking.id, crowd.ready.id, crowd.idle.id]
+            .map(|id| span(cx, ids::home_steps(id)).0);
+        assert!(
+            steps.iter().all(|left| *left == steps[0]),
+            "steps start on one line at {width}"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn the_session_head_keeps_its_buttons_in_a_narrow_window(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let crowd = crowd(&shell, cx);
+    open_session(&shell, cx, crowd.asking.id);
+    for (width, height) in [(1440., 900.), (1000., 700.), (930., 640.)] {
+        resize(cx, width, height);
+        let (_, head) = span(cx, ids::SESSION_HEAD);
+        let (left, right) = span(cx, ids::SESSION_PANEL_TOGGLE);
+        assert!(left < right && right <= head, "at {width}");
+    }
+}
+
+#[gpui_kit::test]
+fn active_rows_take_two_lines_and_resting_ones_take_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let crowd = crowd(&shell, cx);
+    cx.update(|window, _| {
+        let height = |id| window.find(ids::sidebar_session(id)).bounds().size.height;
+        assert_eq!(height(crowd.asking.id), px(48.));
+        assert_eq!(height(crowd.idle.id), px(32.));
+        assert!(window.find(ids::sidebar_waiting(crowd.asking.id)).visible());
+        let search = window.find(ids::SIDEBAR_SEARCH).bounds();
+        let home = window.find(ids::SIDEBAR_HOME).bounds();
+        assert_eq!(search.size, home.size);
+        assert_eq!(search.left(), home.left());
+        assert!(window.find(ids::PLAN_USAGE).visible());
+    });
+}
+
+#[gpui_kit::test]
+fn a_quiet_project_opens_its_page_from_the_sidebar(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let infra = project("infra");
+    let crowd = crowd(&shell, cx);
+    feed(&shell, cx, vec![BusEvent::Project(Arc::new(infra.clone()))]);
+    let cockpit = cockpit(&shell, cx);
+    cx.update(|window, cx| {
+        window.click(ids::sidebar_group(GroupKey::Project(infra.id)), cx);
+    });
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.view(), CenterView::Project(infra.id));
+    });
+    cx.update(|window, cx| {
+        window.click(ids::sidebar_group(GroupKey::Project(crowd.project.id)), cx);
+    });
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(
+            cockpit.view(),
+            CenterView::Project(infra.id),
+            "a project with sessions folds them instead"
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn an_empty_store_welcomes_and_offers_the_first_project(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    frame(cx);
+    assert!(shows(cx, ids::HOME_WELCOME));
+    assert!(shows(cx, ids::HOME_START));
+    assert!(!shows(cx, ids::HOME_NEW_SESSION));
+
+    let infra = project("infra");
+    feed(&shell, cx, vec![BusEvent::Project(Arc::new(infra.clone()))]);
+    assert!(!shows(cx, ids::HOME_WELCOME));
+    assert!(shows(cx, ids::HOME_NEW_SESSION));
+    assert!(shows(cx, ids::home_begin(infra.id)));
+}
+
+#[gpui_kit::test]
+fn a_search_without_matches_says_so(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    crowd(&shell, cx);
+    cx.update(|window, cx| {
+        window.click(ids::SIDEBAR_SEARCH, cx);
+        window.input("nothing like this", cx);
+    });
+    frame(cx);
+    assert!(shows(cx, ids::SIDEBAR_NOTHING));
+}

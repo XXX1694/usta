@@ -1,240 +1,249 @@
-use std::sync::Arc;
-
 use ade_core::{AgentStatus, Project, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, Window, div,
+};
 
+use super::Entry;
 use super::fold::Steps;
-use crate::brands::stack_tile;
+use crate::brands::stack_mark;
 use crate::cockpit::Cockpit;
 use crate::fill;
-use crate::format::{age, counted};
+use crate::format::age;
 use crate::ids;
 use crate::motion::hover_fill;
+use crate::signal::{Flag, mark};
 use crate::status::status_label;
-use crate::surface::Card as _;
-use crate::tokens::{Type, radius, size, space, width};
-use crate::widgets::{ROW_GROUP, agent_mark, diff_stat, mono, status_chip};
+use crate::tokens::{Type, size, space, width};
+use crate::widgets::{ROW_GROUP, diff_stat};
 
-pub(super) fn card(
-    cockpit: &Entity<Cockpit>,
-    session: &Arc<TaskSession>,
-    project: Option<&Arc<Project>>,
-    now: DateTime<Utc>,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let id = session.id;
-    let hover = fill::hover(cx);
-    let (shown, track) = hover_fill(&ids::home_card(id), hover, window, cx);
-    let steps = Steps::of(session, window, cx);
-    let steps_toggle =
-        (session.task_progress().total > 0).then(|| steps.toggle(session, window, cx));
-    let steps_body = steps.body(session, window, cx);
-    let theme = cx.theme();
-    let waiting = session.agent_status == AgentStatus::NeedsYou;
-    let line = session
-        .attention
-        .as_deref()
-        .filter(|_| waiting)
-        .or(session.activity.as_deref())
-        .unwrap_or(&session.prompt);
-    let open = cockpit.clone();
-    let review = cockpit.clone();
+const PLACE: &str = "home";
+const ANSWER: &str = "Answer";
+const REVIEW: &str = "Review";
+const OPEN: &str = "Open";
+const SEPARATOR: &str = " · ";
+
+pub(super) fn lane(wide: Pixels) -> Div {
+    h_flex().flex_none().w(wide).justify_end()
+}
+
+pub(super) fn quiet_text(text: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.into())
+}
+
+pub(super) fn two_lines(title: &str, below: impl IntoElement) -> Div {
     v_flex()
-        .id(ids::home_card(id))
-        .w_full()
-        .relative()
-        .gap(space::CARD_GAP)
-        .waiting_card(waiting, cx)
-        .cursor_pointer()
-        .child(div().absolute().inset_0().rounded(radius::LG).bg(shown))
-        .on_hover(track)
-        .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
-        .child(
-            h_flex()
-                .gap(space::S2)
-                .child(agent_mark(
-                    session.agent,
-                    session.agent_status,
-                    false,
-                    ids::pulse("home", id),
-                    cx,
-                ))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .font_medium()
-                        .child(SharedString::from(session.title.clone())),
-                )
-                .child(status_chip(session.agent_status, cx))
-                .child(
-                    div()
-                        .flex_none()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(age(session.updated_at, now))),
-                ),
-        )
+        .flex_1()
+        .min_w_0()
         .child(
             div()
                 .w_full()
                 .truncate()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(line.to_owned())),
+                .type_body()
+                .font_medium()
+                .child(SharedString::from(title.to_owned())),
         )
+        .child(below)
+}
+
+fn doing(session: &TaskSession) -> Option<(String, bool)> {
+    let waiting = session.agent_status == AgentStatus::NeedsYou;
+    if let Some(asked) = session.attention.as_deref().filter(|_| waiting) {
+        return Some((asked.to_owned(), true));
+    }
+    session
+        .activity
+        .as_deref()
+        .filter(|activity| !activity.eq_ignore_ascii_case(status_label(session.agent_status)))
+        .or(Some(session.prompt.as_str()))
+        .and_then(|text| text.lines().map(str::trim).find(|line| !line.is_empty()))
+        .map(|text| (text.to_owned(), false))
+}
+
+fn placed(project: &Project, cx: &App) -> AnyElement {
+    h_flex()
+        .flex_none()
+        .gap(space::S1)
+        .child(stack_mark(project.stack.as_deref(), size::ICON_SM, cx))
+        .child(
+            div()
+                .max_w(width::FIELD)
+                .truncate()
+                .child(SharedString::from(project.name.clone())),
+        )
+        .into_any_element()
+}
+
+fn place_line(session: &TaskSession, project: Option<&Project>, cx: &App) -> Div {
+    let theme = cx.theme();
+    let project = project.map(|project| placed(project, cx));
+    let failed = Flag::of(session)
+        .filter(|flag| *flag == Flag::ChecksFailed)
+        .map(|flag| {
+            div()
+                .flex_none()
+                .text_color(flag.color(cx))
+                .child(flag.word())
+                .into_any_element()
+        });
+    let doing = doing(session).map(|(text, asked)| {
+        div()
+            .min_w_0()
+            .truncate()
+            .when(asked, |text| text.text_color(theme.foreground))
+            .child(SharedString::from(text))
+            .into_any_element()
+    });
+    h_flex()
+        .w_full()
+        .min_w_0()
+        .type_meta()
+        .text_color(theme.muted_foreground)
+        .children(
+            [project, failed, doing]
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .flat_map(|(at, part)| {
+                    let before =
+                        (at > 0).then(|| div().flex_none().child(SEPARATOR).into_any_element());
+                    before.into_iter().chain([part])
+                }),
+        )
+}
+
+fn action(
+    cockpit: &Entity<Cockpit>,
+    session: &TaskSession,
+    now: DateTime<Utc>,
+    cx: &App,
+) -> AnyElement {
+    let id = session.id;
+    let target = cockpit.clone();
+    match Flag::of(session) {
+        Some(Flag::NeedsYou) => Button::new(ids::home_answer(id))
+            .warning()
+            .label(ANSWER)
+            .on_click(move |_, _, cx| {
+                target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+            })
+            .into_any_element(),
+        Some(Flag::Ready) => Button::new(ids::home_review(id))
+            .outline()
+            .label(REVIEW)
+            .on_click(move |_, _, cx| {
+                target.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+            })
+            .into_any_element(),
+        Some(Flag::ChecksFailed | Flag::Stopped) => Button::new(ids::home_answer(id))
+            .outline()
+            .label(OPEN)
+            .on_click(move |_, _, cx| {
+                target.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+            })
+            .into_any_element(),
+        None => quiet_text(age(session.updated_at, now), cx).into_any_element(),
+    }
+}
+
+pub(super) fn session_row(
+    cockpit: &Entity<Cockpit>,
+    entry: &Entry,
+    roomy: bool,
+    now: DateTime<Utc>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    let session = &entry.session;
+    let id = session.id;
+    let spot = ElementId::from((ids::home_card(id), entry.section.title()));
+    let (shown, track) = hover_fill(&spot, fill::hover(cx), window, cx);
+    let steps = Steps::of(session, window, cx);
+    let toggle =
+        (session.task_progress().total > 0).then(|| steps.toggle(session, roomy, window, cx));
+    let rail = steps.body(session, window, cx);
+    let open = cockpit.clone();
+    v_flex()
+        .id(ids::home_card(id))
+        .group(ROW_GROUP)
+        .w_full()
+        .cursor_pointer()
+        .bg(shown)
+        .on_hover(track)
+        .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
             h_flex()
-                .h(size::ROW_SM)
-                .gap(space::S3)
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .children(project.map(|project| {
-                    div()
+                .h(size::ROW_INBOX)
+                .px(space::CARD)
+                .gap(space::S4)
+                .child(
+                    h_flex()
+                        .flex_1()
                         .min_w_0()
-                        .truncate()
-                        .child(SharedString::from(project.name.clone()))
-                }))
-                .children(steps_toggle)
-                .when(session.diff.files > 0, |meta| {
-                    meta.child(diff_stat(
+                        .gap(space::S2)
+                        .child(mark(session, false, PLACE, cx))
+                        .child(two_lines(
+                            &session.title,
+                            place_line(session, entry.project.as_deref(), cx),
+                        )),
+                )
+                .child(
+                    lane(if roomy {
+                        width::LANE_STEPS
+                    } else {
+                        width::LANE_COUNT
+                    })
+                    .justify_start()
+                    .children(toggle),
+                )
+                .child(lane(width::LANE_DIFF).when(session.diff.files > 0, |lane| {
+                    lane.child(diff_stat(
                         session.diff.added,
                         session.diff.removed,
                         false,
                         cx,
                     ))
-                })
-                .child(div().flex_1())
-                .when(
-                    session.agent_status == AgentStatus::ReadyForReview,
-                    |meta| {
-                        meta.child(
-                            Button::new(ids::home_review(id))
-                                .primary()
-                                .label("Review")
-                                .on_click(move |_, _, cx| {
-                                    review.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
-                                }),
-                        )
-                    },
-                ),
+                }))
+                .child(lane(width::LANE_ACTION).child(action(cockpit, session, now, cx))),
         )
-        .children(steps_body)
-        .test_support()
-        .into_any_element()
+        .children(rail)
 }
 
-pub(super) fn project_row(
-    cockpit: &Entity<Cockpit>,
-    project: &Arc<Project>,
-    last: Option<&Arc<TaskSession>>,
-    now: DateTime<Utc>,
-    cx: &App,
-) -> AnyElement {
-    let theme = cx.theme();
-    let resumable = last
-        .map(|last| last.id)
-        .filter(|last| cockpit.read(cx).can_resume(*last, cx));
-    let resume = cockpit.clone();
-    let bright = theme.foreground;
-    let read = last.map(|last| (cockpit.clone(), last.id));
-    h_flex()
-        .id(ids::home_project(project.id))
-        .when_some(read, |row, (cockpit, last)| {
-            row.cursor_pointer().on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
-            })
-        })
-        .h(size::ROW_XL)
-        .gap(space::S3)
-        .border_b_1()
-        .border_color(theme.border)
-        .group(ROW_GROUP)
-        .child(stack_tile(
-            project.stack.as_deref(),
-            size::TILE_SM,
-            size::ICON,
-            cx,
-        ))
-        .child(
-            div()
-                .min_w_0()
-                .max_w(width::NAME)
-                .truncate()
-                .font_medium()
-                .child(SharedString::from(project.name.clone())),
-        )
-        .children(project.stack.clone().map(|stack| {
-            div()
-                .flex_none()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(stack))
-        }))
-        .child(div().flex_1())
-        .map(|row| match last {
-            Some(last) => row
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .group_hover(ROW_GROUP, move |title| title.text_color(bright))
-                        .child(SharedString::from(last.title.clone())),
-                )
-                .children(last.branch.clone().map(|branch| {
-                    mono(branch, cx)
-                        .min_w_0()
-                        .truncate()
-                        .text_color(theme.muted_foreground)
-                }))
-                .when(last.diff.files > 0, |row| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .type_meta()
-                            .text_color(theme.muted_foreground)
-                            .child(SharedString::from(format!(
-                                "{} changed",
-                                counted(last.diff.files as usize, "file")
-                            ))),
-                    )
-                })
-                .child(
-                    div()
-                        .flex_none()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(format!(
-                            "{} {} ago",
-                            status_label(last.agent_status),
-                            age(last.updated_at, now)
-                        ))),
-                ),
-            None => row.child(
-                div()
-                    .flex_none()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child("No sessions yet"),
-            ),
-        })
-        .children(resumable.map(|last| {
-            Button::new(ids::home_resume(last))
-                .ghost()
-                .label("Resume")
-                .on_click(move |_, window, cx| {
-                    resume.update(cx, |cockpit, cx| {
-                        cockpit.resume_session(last, window, cx);
-                    });
-                })
-        }))
-        .test_support()
-        .into_any_element()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(status: AgentStatus) -> TaskSession {
+        TaskSession::new("Idempotency keys", "Add idempotency keys\nto POST", "/work")
+            .with_agent_status(status)
+    }
+
+    #[test]
+    fn a_waiting_row_says_what_was_asked() {
+        let mut waiting = session(AgentStatus::NeedsYou);
+        waiting.activity = Some("Running npm install".to_owned());
+        waiting.attention = Some("Allow Bash: npm install".to_owned());
+        assert_eq!(
+            doing(&waiting),
+            Some(("Allow Bash: npm install".to_owned(), true))
+        );
+    }
+
+    #[test]
+    fn a_row_never_repeats_the_title_of_its_section() {
+        let mut ready = session(AgentStatus::ReadyForReview);
+        ready.activity = Some("Ready for review".to_owned());
+        assert_eq!(
+            doing(&ready),
+            Some(("Add idempotency keys".to_owned(), false))
+        );
+        ready.activity = Some("All 42 tests pass".to_owned());
+        assert_eq!(doing(&ready), Some(("All 42 tests pass".to_owned(), false)));
+    }
 }

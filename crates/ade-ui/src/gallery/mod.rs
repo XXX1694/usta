@@ -2,6 +2,7 @@ mod asking;
 mod components;
 mod composer;
 mod foundations;
+mod look;
 mod steps;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -20,10 +21,10 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 22] = [
+const SECTIONS: [(&str, &str, Sample); 26] = [
     (
         "Colour",
-        "Surfaces from darkest to lightest, then inks. Turquoise is the one accent: focus, the agent at work, the commit that Enter runs.",
+        "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
         foundations::colors,
     ),
     (
@@ -37,19 +38,34 @@ const SECTIONS: [(&str, &str, Sample); 22] = [
         foundations::spacing,
     ),
     (
+        "Heights",
+        "Every row, bar and head takes one of these. ROW_TWO is an active session in the sidebar, ROW_INBOX a row on Home, HEAD the line that the three columns share.",
+        look::heights,
+    ),
+    (
         "Radius",
         "Controls take MD, cards LG, dialogs XL. Inner corners follow the outer corner minus the gap.",
         foundations::radii,
     ),
     (
         "Elevation",
-        "The window is flat. Glow marks what needs the person; the halo belongs only to the mark of a working agent (Agent marks).",
+        "The window is flat. One amber glow marks what needs the person; the halo belongs only to the mark of a working agent (Agent marks).",
         foundations::elevation,
     ),
     (
         "Buttons",
         "Primary only for the commit that Enter runs. Ghost for toolbars, outline for a quiet boundary.",
         components::buttons,
+    ),
+    (
+        "Segmented",
+        "A sunk track with a raised choice, as tall as the buttons beside it. A count sits after its label; amber counts what waits for you.",
+        look::segments,
+    ),
+    (
+        "Column heads",
+        "The first 52 px of every column. The empty part moves the window and a double click zooms it, so there is no title strip.",
+        look::heads,
     ),
     (
         "Effort",
@@ -88,13 +104,18 @@ const SECTIONS: [(&str, &str, Sample); 22] = [
     ),
     (
         "Cards",
-        "Every card is one call: hairline, canvas, LG and CARD padding. What waits for the person takes the waiting ring and the glow instead.",
+        "Every card is one call: hairline, card surface, LG and CARD padding. What waits for the person takes the amber ring and the glow instead.",
         components::cards,
     ),
     (
         "Asking",
         "What the agent wants to do, whole: a command, a change or a plan scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
         asking::asking,
+    ),
+    (
+        "Grouped rows",
+        "A section title in body 600 with its count, then one card with rows split by hairlines. Marks, figures and actions keep fixed lanes, so titles take all the room that is left.",
+        look::inbox,
     ),
     (
         "Rows",

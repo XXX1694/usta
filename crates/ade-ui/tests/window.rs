@@ -68,12 +68,12 @@ fn the_steps_of_a_home_card_unfold_without_opening_the_session(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn the_pending_toggle_keeps_only_sessions_that_wait_for_the_user(cx: &mut TestAppContext) {
+fn the_waiting_filter_keeps_only_sessions_that_wait_for_the_user(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (_, running, ready, events) = world();
     feed(&shell, cx, events);
 
-    cx.update(|window, cx| window.click(ids::HOME_PENDING, cx));
+    cx.update(|window, cx| window.within(ids::HOME_PENDING).click(1usize, cx));
     frame(cx);
     shell.read_with(cx, |shell, cx| {
         assert!(shell.cockpit().read(cx).pending_only());
@@ -201,11 +201,11 @@ fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext
                 .try_find(ids::sidebar_group(GroupKey::Pinned))
                 .is_none()
         );
-        window.click(ids::sidebar_group(GroupKey::Working), cx);
+        window.click(ids::sidebar_group(GroupKey::Active), cx);
     });
     pass(UNFOLDED, cx);
     shell.read_with(cx, |shell, cx| {
-        assert!(shell.sidebar().read(cx).is_collapsed(GroupKey::Working));
+        assert!(shell.sidebar().read(cx).is_collapsed(GroupKey::Active));
     });
     cx.update(|window, cx| {
         assert!(window.try_find(ids::sidebar_session(running.id)).is_none());

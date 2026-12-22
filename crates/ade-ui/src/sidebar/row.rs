@@ -1,0 +1,191 @@
+use std::sync::Arc;
+
+use ade_core::{GateStatus, TaskSession};
+use chrono::{DateTime, Utc};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Context, Pixels, SharedString, TestSupportExt, Window, div};
+
+use super::Sidebar;
+use crate::cockpit::is_moving;
+use crate::fill;
+use crate::format::{age, tokens};
+use crate::ids;
+use crate::signal::{Flag, mark};
+use crate::surface::list_row;
+use crate::tokens::{Type, size, space};
+use crate::widgets::ROW_GROUP;
+
+const PLACE: &str = "sidebar";
+
+pub(super) fn height(session: &TaskSession) -> Pixels {
+    if is_moving(session) {
+        size::ROW_TWO
+    } else {
+        size::ROW
+    }
+}
+
+fn progress(session: &TaskSession) -> String {
+    let mut parts = Vec::new();
+    let steps = session.task_progress();
+    if steps.total > 0 {
+        parts.push(format!("{}/{}", steps.done, steps.total));
+    }
+    let diff = session.diff;
+    let lines: Vec<String> = [("+", diff.added), ("−", diff.removed)]
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(sign, count)| format!("{sign}{}", tokens(u64::from(count))))
+        .collect();
+    if !lines.is_empty() {
+        parts.push(lines.join(" "));
+    }
+    parts.join(" · ")
+}
+
+fn caption(session: &TaskSession, place: Option<String>, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let line = h_flex()
+        .min_w_0()
+        .pl(size::ICON + space::S2)
+        .type_caption()
+        .text_color(theme.muted_foreground);
+    let id = session.id;
+    let place = place.map(SharedString::from);
+    if Flag::of(session) == Some(Flag::NeedsYou) {
+        let asked = session
+            .attention
+            .clone()
+            .unwrap_or_else(|| Flag::NeedsYou.word().to_owned());
+        return line
+            .id(ids::sidebar_waiting(id))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(fill::waiting(cx))
+                    .child(SharedString::from(asked)),
+            )
+            .test_support()
+            .into_any_element();
+    }
+    if session.gate_status == GateStatus::Failed || Flag::of(session) == Some(Flag::ChecksFailed) {
+        return line
+            .id(ids::sidebar_checks(id))
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(theme.danger)
+                    .child(Flag::ChecksFailed.word()),
+            )
+            .children(place.map(|place| {
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(SharedString::from(format!(" · {place}")))
+            }))
+            .test_support()
+            .into_any_element();
+    }
+    let done = progress(session);
+    let joined = if place.is_some() && !done.is_empty() {
+        format!(" · {done}")
+    } else {
+        done
+    };
+    line.children(place.map(|place| div().min_w_0().truncate().child(place)))
+        .child(div().flex_none().child(SharedString::from(joined)))
+        .into_any_element()
+}
+
+impl Sidebar {
+    pub(super) fn session_row(
+        &self,
+        session: &Arc<TaskSession>,
+        selected: bool,
+        now: DateTime<Utc>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = session.id;
+        let moving = is_moving(session);
+        let row = list_row(ids::sidebar_session(id), selected, window, cx);
+        let theme = cx.theme();
+        let cockpit = self.cockpit.clone();
+        let place = self
+            .cockpit
+            .read(cx)
+            .state()
+            .project_of(session)
+            .map(|project| project.name.clone());
+        let lit = selected || moving || Flag::of(session) == Some(Flag::Ready);
+        let title = h_flex()
+            .w_full()
+            .min_w_0()
+            .gap(space::S2)
+            .type_body()
+            .text_color(if lit {
+                theme.foreground
+            } else {
+                theme.muted_foreground
+            })
+            .when(moving, |title| title.font_medium())
+            .child(mark(session, selected, PLACE, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(SharedString::from(session.title.clone())),
+            )
+            .when(!moving, |title| {
+                title.child(
+                    div()
+                        .flex_none()
+                        .type_caption()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(age(session.updated_at, now))),
+                )
+            });
+        row.group(ROW_GROUP)
+            .h(height(session))
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+            })
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(title)
+                    .when(moving, |body| body.child(caption(session, place, cx))),
+            )
+            .test_support()
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{DiffStat, SessionTask, TaskState};
+
+    use super::*;
+
+    #[test]
+    fn the_second_line_counts_steps_and_changed_lines() {
+        let mut session = TaskSession::new("Biometric unlock", "", "/work/harbor_app");
+        assert_eq!(progress(&session), "");
+        let mut done = SessionTask::new("Add a port");
+        done.state = TaskState::Done;
+        session.tasks = vec![done, SessionTask::new("Cover it with tests")];
+        assert_eq!(progress(&session), "1/2");
+        session.diff = DiffStat {
+            added: 1_240,
+            removed: 4,
+            files: 3,
+        };
+        assert_eq!(progress(&session), "1/2 · +1.2k −4");
+        session.diff.removed = 0;
+        assert_eq!(progress(&session), "1/2 · +1.2k");
+    }
+}
