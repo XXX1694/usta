@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::Area;
 use crate::program::Program;
 use crate::tree::{Bounds, Node};
 
@@ -267,6 +268,10 @@ impl Device for IosDevice {
         let rotation = self.rotation()?;
         let taken = self.taken()?;
         upright(taken, rotation).map(Frame::png)
+    }
+
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        self.snapshot.as_ref()?.place_of(target)
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {

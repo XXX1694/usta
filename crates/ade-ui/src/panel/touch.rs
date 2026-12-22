@@ -1,45 +1,35 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
+use ade_devices::live::{Act, Hand, Phase, Place, Roll, Touch, Wheel};
 use ade_mcp::ScreenView;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, RenderImage,
-    ScrollEvent, Task, Window, canvas, div, px,
+    AnyElement, Bounds, Context, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
+    RenderImage, ScrollEvent, Task, Window, canvas, div, px,
 };
 
+use super::Panel;
 use crate::ids;
 use crate::toasts::{self, Toast};
 
 const LOST: &str = "The touch did not reach the device";
-const STILL: f32 = 0.015;
-const SCROLL_PAUSE: Duration = Duration::from_millis(140);
 const LINE: f32 = 20.0;
-const REACH: f32 = 0.4;
 
 #[derive(Default)]
 pub(super) struct Gesture {
-    pressed: Mutex<Option<(f32, f32)>>,
-    scrolled: Mutex<f32>,
-    pending: AtomicBool,
     area: Mutex<Option<Bounds<Pixels>>>,
-    failure: Arc<Mutex<Option<String>>>,
 }
 
 impl Gesture {
-    pub(super) fn failure(&self) -> Option<String> {
-        lock(&self.failure).clone()
+    fn at(&self, image: (f32, f32), position: Point<Pixels>, clamped: bool) -> Option<Place> {
+        let area = (*lock(&self.area))?;
+        share(area, image, position, clamped).map(|(x, y)| Place::new(x, y))
     }
 
-    fn at(&self, image: (f32, f32), position: Point<Pixels>, clamped: bool) -> Option<(f32, f32)> {
-        let area = (*lock(&self.area))?;
-        share(area, image, position, clamped)
-    }
-
-    fn height(&self, image: (f32, f32)) -> Option<f32> {
-        let area = (*lock(&self.area))?;
-        Some(content(area, image).size.height.as_f32()).filter(|height| *height > 0.0)
+    fn size(&self, image: (f32, f32)) -> Option<(f32, f32)> {
+        let shown = content((*lock(&self.area))?, image).size;
+        let size = (shown.width.as_f32(), shown.height.as_f32());
+        (size.0 > 0.0 && size.1 > 0.0).then_some(size)
     }
 }
 
@@ -55,6 +45,7 @@ pub(super) fn layer(
     let pressing = Arc::clone(&gesture);
     let releasing = Arc::clone(&gesture);
     let lifted = view.clone();
+    let pressed = view.clone();
     div()
         .id(ids::preview_touch(index))
         .absolute()
@@ -70,102 +61,56 @@ pub(super) fn layer(
             .size_full(),
         )
         .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, _| {
-            *lock(&pressing.pressed) = pressing.at(image, event.position, false);
+            if let Some(at) = pressing.at(image, event.position, false) {
+                let touch = Touch::one(Phase::Down, at);
+                pressed.live().hand().send(Act::Touch(touch));
+            }
         })
-        .on_mouse_up(
-            MouseButton::Left,
-            move |event: &MouseUpEvent, window, cx| {
-                let Some(from) = lock(&releasing.pressed).take() else {
-                    return;
-                };
-                let Some(to) = releasing.at(image, event.position, true) else {
-                    return;
-                };
-                let view = lifted.clone();
-                let still = (to.0 - from.0).abs() < STILL && (to.1 - from.1).abs() < STILL;
-                send(window, cx, &releasing, move || {
-                    if still {
-                        view.touch(from)
-                    } else {
-                        view.drag(from, to)
-                    }
-                });
-            },
-        )
-        .on_scroll(move |event: &ScrollEvent, window, cx| {
-            scroll(event, image, &view, &gesture, window, cx);
+        .on_mouse_up(MouseButton::Left, move |event: &MouseUpEvent, _, _| {
+            if let Some(at) = releasing.at(image, event.position, true) {
+                let touch = Touch::one(Phase::Up, at);
+                lifted.live().hand().send(Act::Touch(touch));
+            }
+        })
+        .on_scroll(move |event: &ScrollEvent, _, cx| {
+            let place = gesture.at(image, event.position, true);
+            let Some((at, size)) = place.zip(gesture.size(image)) else {
+                return;
+            };
+            cx.stop_propagation();
+            let moved = event.delta.pixel_delta(px(LINE));
+            view.live().hand().send(Act::Wheel(Wheel {
+                at,
+                by: (moved.x.as_f32() / size.0, moved.y.as_f32() / size.1),
+                roll: Roll::Notch,
+            }));
         })
         .into_any_element()
 }
 
-fn scroll(
-    event: &ScrollEvent,
-    image: (f32, f32),
-    view: &ScreenView,
-    gesture: &Arc<Gesture>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let Some(height) = gesture.height(image) else {
-        return;
-    };
-    cx.stop_propagation();
-    let moved = event.delta.pixel_delta(px(LINE)).y.as_f32() / height;
-    *lock(&gesture.scrolled) += moved;
-    if gesture.pending.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    let waiting = Arc::clone(gesture);
-    let view = view.clone();
-    let executor = cx.background_executor().clone();
-    let job = cx.background_spawn(async move {
-        executor.timer(SCROLL_PAUSE).await;
-        let moved = std::mem::take(&mut *lock(&waiting.scrolled)).clamp(-REACH, REACH);
-        waiting.pending.store(false, Ordering::SeqCst);
-        if moved.abs() < STILL {
-            return None;
-        }
-        remember(&waiting.failure, view.drag((0.5, 0.5), (0.5, 0.5 + moved)))
-    });
-    say(job, window, cx);
-}
-
-fn send(
-    window: &mut Window,
-    cx: &mut App,
-    gesture: &Gesture,
-    act: impl FnOnce() -> Result<(), String> + Send + 'static,
-) {
-    let failure = Arc::clone(&gesture.failure);
-    let job = cx.background_spawn(async move { remember(&failure, act()) });
-    say(job, window, cx);
-}
-
-fn say(failed: Task<Option<String>>, window: &mut Window, cx: &mut App) {
-    window
-        .spawn(cx, async move |cx| {
-            let Some(why) = failed.await else {
+pub(super) fn say_trouble(hand: &Hand, window: &Window, cx: &Context<Panel>) -> Task<()> {
+    let mut trouble = hand.trouble();
+    cx.spawn_in(window, async move |this, cx| {
+        let mut said = None;
+        while trouble.changed().await.is_ok() {
+            let why = trouble.borrow_and_update().clone();
+            let shown = this.update_in(cx, |_, window, cx| {
+                if let Some(why) = why.filter(|why| said.as_ref() != Some(why)) {
+                    let message =
+                        format!("Restart the device, then touch the preview again. {why}");
+                    let toast = Toast::error(message)
+                        .title(LOST)
+                        .key(ids::PREVIEW_TOUCH_LOST);
+                    toasts::push(toast, window, cx);
+                    said = Some(why);
+                }
+                cx.notify();
+            });
+            if shown.is_err() {
                 return;
-            };
-            cx.update(|window, cx| {
-                let message = format!("Restart the device, then touch the preview again. {why}");
-                let toast = Toast::error(message)
-                    .title(LOST)
-                    .key(ids::PREVIEW_TOUCH_LOST);
-                toasts::push(toast, window, cx);
-            })
-            .ok();
-        })
-        .detach();
-}
-
-fn remember(failure: &Mutex<Option<String>>, done: Result<(), String>) -> Option<String> {
-    if let Err(error) = &done {
-        tracing::warn!(%error, "the preview could not pass a touch to the device");
-    }
-    let now = done.err();
-    let before = std::mem::replace(&mut *lock(failure), now.clone());
-    now.filter(|why| before.as_ref() != Some(why))
+            }
+        }
+    })
 }
 
 fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

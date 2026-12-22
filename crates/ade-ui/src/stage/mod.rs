@@ -6,6 +6,7 @@ use std::time::Duration;
 use ade_core::{
     BusEvent, BusRecv, BusSubscription, EventBus, Played, Player, Scene, SessionId, Staged,
 };
+use ade_devices::live::{Act, Phase, Place, Touch};
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Task};
@@ -17,7 +18,7 @@ use crate::shell::Shell;
 
 pub use phones::{demo_toolbox, hand_out};
 
-const FACE_ID_BUTTON: (f32, f32) = (0.5, 0.79);
+const FACE_ID_BUTTON: Place = Place { x: 0.5, y: 0.79 };
 const COMMAND: char = '/';
 
 pub struct Stage {
@@ -148,7 +149,7 @@ impl Stage {
             let screens = self.toolbox.viewport(phone).screens();
             screens
                 .first()
-                .is_some_and(|screen| screen.frames().latest().is_some())
+                .is_some_and(|screen| screen.live().pictures().borrow().is_some())
         })
     }
 
@@ -158,7 +159,7 @@ impl Stage {
         };
         self.tell(events, cx);
         if touches {
-            self.touch(cx);
+            self.touch();
         }
         true
     }
@@ -181,17 +182,15 @@ impl Stage {
         }));
     }
 
-    fn touch(&self, cx: &mut Context<Self>) {
+    fn touch(&self) {
         let Some(phone) = self.phone else {
             return;
         };
         for screen in self.toolbox.viewport(phone).screens() {
-            cx.background_spawn(async move {
-                if let Err(error) = screen.touch(FACE_ID_BUTTON) {
-                    tracing::warn!(%error, "the demo phone was not touched");
-                }
-            })
-            .detach();
+            for phase in [Phase::Down, Phase::Up] {
+                let touch = Touch::one(phase, FACE_ID_BUTTON);
+                screen.live().hand().send(Act::Touch(touch));
+            }
         }
     }
 

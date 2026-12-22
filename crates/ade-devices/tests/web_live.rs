@@ -3,18 +3,18 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use ade_devices::live::{Act, Key as LiveKey, Live, Modifiers, Pace, Picture, Press};
 use ade_devices::web::{WebDevice, locate};
-use ade_devices::{Device, FrameFormat, Key, Loans, Target};
+use ade_devices::{Device, Key, Loans, Target};
 
 static ONE_BROWSER: Mutex<()> = Mutex::new(());
 
 const PAGE: &str = include_str!("fixtures/tip-calculator.html");
 const PNG: [u8; 4] = [0x89, b'P', b'N', b'G'];
-const JPEG: [u8; 3] = [0xff, 0xd8, 0xff];
 
 fn site() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -88,18 +88,38 @@ fn a_real_browser_is_driven_through_its_accessibility_tree() {
     );
 
     assert!(device.screenshot().unwrap().bytes.starts_with(&PNG));
-    let mut frame = None;
-    for _ in 0..100 {
-        frame = device.frame().unwrap();
-        if frame.is_some() {
-            break;
-        }
-        thread::sleep(Duration::from_millis(30));
-    }
-    let frame = frame.expect("a frame of the page");
-    assert_eq!(frame.format, FrameFormat::Jpeg);
-    assert!(frame.bytes.starts_with(&JPEG));
-    device.rest();
+    let live = device.live().unwrap();
+    live.pace(Pace::Full);
+    let picture = picture_after(&live, 0);
+    assert_eq!(picture.size, (1280, 800));
+
+    let field = device.tree().unwrap();
+    device
+        .tap(&Target::Element(reference(
+            &field.outline(),
+            "textbox \"Bill amount\"",
+        )))
+        .unwrap();
+    let select = Press {
+        key: LiveKey::Letter('a'),
+        with: Modifiers {
+            command: true,
+            ..Modifiers::default()
+        },
+    };
+    let hand = live.hand();
+    hand.send(Act::Press(select));
+    hand.send(Act::Text("12".to_owned()));
+    hand.send(Act::Press(Press::plain(LiveKey::Backspace)));
+    hand.send(Act::Text("5".to_owned()));
+    picture_after(&live, picture.number);
+    thread::sleep(Duration::from_millis(400));
+    let typed = device.tree().unwrap().outline();
+    assert!(
+        typed.contains("textbox \"Bill amount\" value=\"15\""),
+        "{typed}"
+    );
+    live.pace(Pace::Paused);
 
     assert!(device.problems().is_empty());
     device
@@ -124,6 +144,18 @@ fn a_real_browser_is_driven_through_its_accessibility_tree() {
     assert!(!device.crashed());
     device.stop().unwrap();
     assert!(device.crashed());
+}
+
+fn picture_after(live: &Live, number: u64) -> Arc<Picture> {
+    let pictures = live.pictures();
+    for _ in 0..200 {
+        let latest = pictures.borrow().clone();
+        if let Some(picture) = latest.filter(|picture| picture.number > number) {
+            return picture;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    panic!("no picture of the page came");
 }
 
 fn profiles() -> Vec<PathBuf> {

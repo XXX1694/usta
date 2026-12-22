@@ -2,6 +2,7 @@ mod axtree;
 mod chrome;
 mod inbox;
 mod keys;
+mod live;
 mod wire;
 
 use std::io::{Read, Write};
@@ -19,6 +20,7 @@ pub use chrome::{INSTALL_HINT, VIEWPORT, locate};
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
 use crate::tree::Node;
 use chrome::Chrome;
@@ -35,7 +37,7 @@ pub struct WebDevice {
     wire: Wire,
     page: String,
     chrome: Option<Chrome>,
-    casting: bool,
+    live: Live,
     address: String,
 }
 
@@ -80,10 +82,10 @@ impl WebDevice {
             .ok_or_else(|| DeviceError::Protocol("no page session".to_owned()))?
             .to_owned();
         let mut device = Self {
+            live: live::over(&wire, &page),
             wire,
             page,
             chrome: None,
-            casting: false,
             address: String::new(),
         };
         for domain in DOMAINS {
@@ -300,35 +302,18 @@ impl Device for WebDevice {
         decoded(&shot["data"]).map(Frame::png)
     }
 
-    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
-        if !self.casting {
-            let wanted = json!({
-                "format": "jpeg",
-                "quality": 70,
-                "maxWidth": VIEWPORT.0,
-                "maxHeight": VIEWPORT.1,
-                "everyNthFrame": 1,
-            });
-            self.ask("Page.startScreencast", wanted)?;
-            self.casting = true;
-        }
-        let Some(cast) = self.wire.inbox().cast.take() else {
-            return Ok(None);
-        };
-        self.ask("Page.screencastFrameAck", json!({ "sessionId": cast.ack }))?;
-        decoded(&Value::String(cast.data)).map(|bytes| Some(Frame::jpeg(bytes)))
+    fn live(&self) -> Option<Live> {
+        Some(self.live.clone())
     }
 
-    fn rest(&mut self) {
-        if std::mem::take(&mut self.casting) {
-            let _ = self.ask("Page.stopScreencast", json!({}));
-            self.wire.inbox().cast = None;
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        match target {
+            Target::Point { x, y } => Some(Area::spot(Place::new(
+                *x as f32 / VIEWPORT.0 as f32,
+                *y as f32 / VIEWPORT.1 as f32,
+            ))),
+            Target::Element(_) => None,
         }
-    }
-
-    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-        let (width, height) = VIEWPORT;
-        Ok((width as i32, height as i32))
     }
 
     fn problems(&mut self) -> Vec<String> {
@@ -353,6 +338,10 @@ fn decoded(data: &Value) -> Result<Vec<u8>, DeviceError> {
     let text = data
         .as_str()
         .ok_or_else(|| DeviceError::Parse("no image in the answer".to_owned()))?;
+    bytes_in(text)
+}
+
+fn bytes_in(text: &str) -> Result<Vec<u8>, DeviceError> {
     STANDARD
         .decode(text)
         .map_err(|error| DeviceError::Parse(error.to_string()))

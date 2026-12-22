@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::ios::Simctl;
+use ade_devices::live::{Area, Live};
 use ade_devices::web::{self, WebDevice};
 use ade_devices::{Device, DeviceError, Frame, Key, Loan, Loans, Node, Target};
 
@@ -278,6 +279,14 @@ impl Device for Lent {
 
     fn rest(&mut self) {
         self.device.rest();
+    }
+
+    fn live(&self) -> Option<Live> {
+        self.device.live()
+    }
+
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        self.device.place_of(target)
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {

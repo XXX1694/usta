@@ -12,6 +12,19 @@ pub(crate) struct Cast {
     pub ack: i64,
 }
 
+impl Cast {
+    pub(crate) fn of(method: &str, params: &mut Value) -> Option<Self> {
+        if method != "Page.screencastFrame" {
+            return None;
+        }
+        let ack = params["sessionId"].as_i64()?;
+        match params["data"].take() {
+            Value::String(data) => Some(Self { data, ack }),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Dialog {
     pub leaving: bool,
@@ -20,7 +33,6 @@ pub(crate) struct Dialog {
 #[derive(Default)]
 pub(crate) struct Inbox {
     pub problems: VecDeque<String>,
-    pub cast: Option<Cast>,
     pub crashed: bool,
     pub closed: bool,
     pub loads: u64,
@@ -38,7 +50,6 @@ impl Inbox {
             "Network.requestWillBeSent" => self.request(params),
             "Network.responseReceived" => self.response(params),
             "Network.loadingFailed" => self.failure(params),
-            "Page.screencastFrame" => self.frame(params),
             "Page.loadEventFired" => self.loads += 1,
             "Page.frameNavigated" if text(&params["type"]) == "BackForwardCacheRestore" => {
                 self.loads += 1;
@@ -137,15 +148,6 @@ impl Inbox {
             "request failed: {} {asked}",
             text(&params["errorText"])
         ));
-    }
-
-    fn frame(&mut self, params: &Value) {
-        if let (Some(data), Some(ack)) = (params["data"].as_str(), params["sessionId"].as_i64()) {
-            self.cast = Some(Cast {
-                data: data.to_owned(),
-                ack,
-            });
-        }
     }
 }
 

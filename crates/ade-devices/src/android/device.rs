@@ -1,6 +1,7 @@
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::Area;
 use crate::tree::{Bounds, Node};
 
 use super::dump::{hierarchy_in, parse_dump};
@@ -142,6 +143,10 @@ impl Device for AndroidDevice {
         }
         self.size = png_size(&bytes);
         Ok(Frame::png(bytes))
+    }
+
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        self.snapshot.as_ref()?.place_of(target)
     }
 
     fn stop(&mut self) -> Result<(), DeviceError> {

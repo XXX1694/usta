@@ -1,0 +1,163 @@
+mod bell;
+mod feed;
+mod hand;
+mod keys;
+mod memory;
+mod picture;
+mod place;
+mod polled;
+mod wheel;
+
+use std::sync::Arc;
+
+use tokio::sync::watch;
+
+pub use bell::Bell;
+pub use feed::Feed;
+pub use hand::{Act, Button, Hand, Phase, Roll, Side, Touch, Wheel};
+pub use keys::{Key, Modifiers, Press};
+pub use memory::Memory;
+#[cfg(target_os = "macos")]
+pub use picture::Surface;
+pub use picture::{Picture, Pixels, Turn};
+pub use place::{Area, Place};
+pub use polled::polled;
+
+use crate::error::DeviceError;
+
+pub const ENDED: &str = "The device was stopped.";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pace {
+    Full,
+    Low,
+    #[default]
+    Paused,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    Starting(String),
+    Live,
+    Lost { why: String, retrying: bool },
+    Closed(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Grip {
+    pub fingers: u8,
+    pub hovers: bool,
+    pub wheels: bool,
+    pub types: bool,
+    pub turns: bool,
+    pub buttons: Vec<Button>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Source {
+    pub name: String,
+    pub not_the_best: Option<String>,
+    pub grip: Grip,
+}
+
+impl Source {
+    pub fn best(name: impl Into<String>, grip: Grip) -> Self {
+        Self {
+            name: name.into(),
+            not_the_best: None,
+            grip,
+        }
+    }
+
+    pub fn instead(name: impl Into<String>, why: impl Into<String>, grip: Grip) -> Self {
+        Self {
+            not_the_best: Some(why.into()),
+            ..Self::best(name, grip)
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Status {
+    pub state: State,
+    pub source: Source,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Wish {
+    pub pace: Pace,
+    pub restarts: u32,
+    pub closed: bool,
+}
+
+struct Reins {
+    feed: Feed,
+    hand: Hand,
+}
+
+impl Reins {
+    fn let_go(&self) {
+        self.hand.close();
+        self.feed.wish_for(|wish| wish.closed = true);
+        self.feed.say(State::Closed(ENDED.to_owned()));
+    }
+}
+
+impl Drop for Reins {
+    fn drop(&mut self) {
+        self.let_go();
+    }
+}
+
+#[derive(Clone)]
+pub struct Live {
+    model: Arc<str>,
+    reins: Arc<Reins>,
+}
+
+impl Live {
+    pub fn open(
+        model: &str,
+        source: Source,
+        carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
+    ) -> (Self, Feed) {
+        let feed = Feed::new(source);
+        let hand = Hand::over(feed.clone(), carry);
+        let live = Self {
+            model: model.into(),
+            reins: Arc::new(Reins {
+                feed: feed.clone(),
+                hand,
+            }),
+        };
+        (live, feed)
+    }
+
+    pub fn model(&self) -> &str {
+        &self.model
+    }
+
+    pub fn pictures(&self) -> watch::Receiver<Option<Arc<Picture>>> {
+        self.reins.feed.pictures()
+    }
+
+    pub fn status(&self) -> watch::Receiver<Status> {
+        self.reins.feed.status()
+    }
+
+    pub fn hand(&self) -> &Hand {
+        &self.reins.hand
+    }
+
+    pub fn pace(&self, pace: Pace) {
+        self.reins.feed.wish_for(|wish| wish.pace = pace);
+    }
+
+    pub fn restart(&self) {
+        self.reins.feed.wish_for(|wish| wish.restarts += 1);
+    }
+
+    pub fn close(&self) {
+        self.reins.let_go();
+    }
+}

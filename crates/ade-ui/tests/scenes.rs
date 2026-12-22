@@ -196,7 +196,8 @@ fn the_phone_of_the_preview_is_live_and_takes_a_tap(cx: &mut TestAppContext) {
     let cockpit = set.cockpit.clone();
     let picture = |cx: &mut VisualTestContext| {
         let viewport = cockpit.read_with(cx, |cockpit, _| cockpit.viewport(id));
-        viewport.unwrap().screens()[0].frames().latest().unwrap()
+        let pictures = viewport.unwrap().screens()[0].live().pictures();
+        pictures.borrow().as_ref().map(|picture| picture.number)
     };
     let first = picture(set.cx);
     set.cx.update(|window, cx| {

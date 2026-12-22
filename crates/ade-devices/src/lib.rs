@@ -4,6 +4,7 @@ mod device;
 mod error;
 mod frame;
 pub mod ios;
+pub mod live;
 mod loans;
 mod program;
 mod tree;

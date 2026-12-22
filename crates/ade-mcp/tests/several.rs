@@ -5,6 +5,7 @@ mod support;
 use std::time::Duration;
 
 use ade_core::{EventBus, SessionId};
+use ade_devices::live::{Act, Pace, Phase, Place, State, Touch};
 use ade_mcp::Toolbox;
 use serde_json::json;
 use tempfile::TempDir;
@@ -114,18 +115,21 @@ async fn each_screen_streams_only_while_it_is_watched() {
     call("device_start", json!({ "device": ANOTHER })).await;
     let screens = toolbox.viewport(session).screens();
     let (first, second) = (&screens[0], &screens[1]);
-    let mut first_frames = first.frames();
-    let second_frames = second.frames();
+    let mut first_pictures = first.live().pictures();
 
-    first.watch(true);
-    let arrived = tokio::time::timeout(Duration::from_secs(5), first_frames.changed()).await;
-    assert_eq!(arrived, Ok(true));
-    assert!(first_frames.latest().is_some());
-    assert!(second_frames.latest().is_none());
+    first.live().pace(Pace::Full);
+    let arrived = tokio::time::timeout(Duration::from_secs(5), first_pictures.changed()).await;
+    assert!(matches!(arrived, Ok(Ok(()))));
+    assert!(first_pictures.borrow().is_some());
+    assert!(second.live().pictures().borrow().is_none());
 
+    let status = first.live().status();
+    assert_eq!(status.borrow().state, State::Live);
+    assert!(status.borrow().source.not_the_best.is_some());
     toolbox.close(session);
     assert!(!first.open());
     assert!(!second.open());
+    assert!(matches!(status.borrow().state, State::Closed(_)));
     assert!(toolbox.viewport(session).screens().is_empty());
 }
 
@@ -142,18 +146,32 @@ async fn a_touch_in_the_preview_reaches_its_own_device_and_brings_a_fresh_frame(
     log.taken();
     let screens = toolbox.viewport(session).screens();
     let second = &screens[1];
-    let mut frames = second.frames();
+    let mut pictures = second.live().pictures();
+    second.live().pace(Pace::Full);
 
-    assert_eq!(second.touch((0.5, 0.25)), Ok(()));
-    assert_eq!(second.drag((0.5, 0.75), (0.5, 0.25)), Ok(()));
+    let hand = second.live().hand();
+    let touch = |phase, y| hand.send(Act::Touch(Touch::one(phase, Place::new(0.5, y))));
+    touch(Phase::Down, 0.25);
+    touch(Phase::Up, 0.25);
+    touch(Phase::Down, 0.75);
+    touch(Phase::Move, 0.5);
+    touch(Phase::Up, 0.25);
+    let mut taken = Vec::new();
+    for _ in 0..500 {
+        taken.extend(log.taken());
+        if taken.len() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
     assert_eq!(
-        log.taken(),
+        taken,
         [
             "tap emulator-5556 500,500",
             "swipe emulator-5556 500,1500 to 500,500"
         ]
     );
-    let arrived = tokio::time::timeout(Duration::from_secs(5), frames.changed()).await;
-    assert_eq!(arrived, Ok(true));
+    let arrived = tokio::time::timeout(Duration::from_secs(5), pictures.changed()).await;
+    assert!(matches!(arrived, Ok(Ok(()))));
     toolbox.close(session);
 }

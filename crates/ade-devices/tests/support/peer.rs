@@ -52,6 +52,14 @@ impl Peer {
         self.asked.lock().unwrap().clone()
     }
 
+    pub fn watcher(&self) -> impl Fn() -> Vec<String> + use<> {
+        let asked = Arc::clone(&self.asked);
+        move || {
+            let asked = asked.lock().unwrap();
+            asked.iter().map(|(method, _)| method.clone()).collect()
+        }
+    }
+
     pub fn asked_since_setup(&self) -> Vec<(String, Value)> {
         self.asked()
             .into_iter()

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{SessionId, Surface};
+use ade_devices::live::{Pace, Picture, Pixels};
 use ade_devices::{Frame, FrameFormat};
 use ade_mcp::{ScreenView, Viewport};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -38,11 +39,12 @@ struct LiveScreen {
     picture: Option<Arc<RenderImage>>,
     gesture: Arc<Gesture>,
     _feed: Task<()>,
+    _trouble: Task<()>,
 }
 
 impl Drop for LiveScreen {
     fn drop(&mut self) {
-        self.view.watch(false);
+        self.view.live().pace(Pace::Paused);
     }
 }
 
@@ -58,6 +60,13 @@ fn decode(frame: &Frame) -> Option<Arc<RenderImage>> {
         pixel.swap(0, 2);
     }
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])))
+}
+
+fn image_of(picture: &Picture) -> Option<Arc<RenderImage>> {
+    match &picture.pixels {
+        Pixels::Encoded(frame) => decode(frame),
+        _ => None,
+    }
 }
 
 fn shown_on(platform: &str, surface: Option<Surface>) -> bool {
@@ -98,7 +107,12 @@ impl Panel {
         }
         if let Some(live) = &self.live {
             for screen in &live.screens {
-                screen.view.watch(shown_on(screen.platform, surface));
+                let pace = if shown_on(screen.platform, surface) {
+                    Pace::Full
+                } else {
+                    Pace::Paused
+                };
+                screen.view.live().pace(pace);
             }
         }
     }
@@ -176,12 +190,13 @@ impl Panel {
     ) -> LiveScreen {
         let id = view.id().to_owned();
         let shown_id = id.clone();
-        let mut frames = view.frames();
+        let mut pictures = view.live().pictures();
         let feed = cx.spawn_in(window, async move |this, cx| {
             loop {
-                let picture = match frames.latest() {
-                    Some(frame) => {
-                        let decoded = cx.background_spawn(async move { decode(&frame) }).await;
+                let latest = pictures.borrow_and_update().clone();
+                let picture = match latest {
+                    Some(latest) => {
+                        let decoded = cx.background_spawn(async move { image_of(&latest) }).await;
                         decoded.map(Some)
                     }
                     None => Some(None),
@@ -194,7 +209,7 @@ impl Panel {
                         break;
                     }
                 }
-                if !frames.changed().await {
+                if pictures.changed().await.is_err() {
                     break;
                 }
             }
@@ -203,6 +218,7 @@ impl Panel {
             id,
             platform: view.platform(),
             label: view.label().to_owned(),
+            _trouble: touch::say_trouble(view.live().hand(), window, cx),
             view,
             picture: None,
             gesture: Arc::default(),
@@ -325,16 +341,18 @@ pub(super) fn screen(
                                         Arc::clone(&screen.gesture),
                                     )),
                             )
-                            .children(screen.gesture.failure().map(|failure| {
-                                div()
-                                    .flex_none()
-                                    .type_meta()
-                                    .text_center()
-                                    .text_color(theme.danger)
-                                    .child(SharedString::from(format!(
-                                        "The touch did not reach the device: {failure}"
-                                    )))
-                            }))
+                            .children(screen.view.live().hand().trouble().borrow().clone().map(
+                                |failure| {
+                                    div()
+                                        .flex_none()
+                                        .type_meta()
+                                        .text_center()
+                                        .text_color(theme.danger)
+                                        .child(SharedString::from(format!(
+                                            "The touch did not reach the device: {failure}"
+                                        )))
+                                },
+                            ))
                     }),
             )
             .test_support()

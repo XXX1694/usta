@@ -1,5 +1,6 @@
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::{Area, Live};
 use crate::tree::Node;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +71,14 @@ pub trait Device: Send {
     }
 
     fn rest(&mut self) {}
+
+    fn live(&self) -> Option<Live> {
+        None
+    }
+
+    fn place_of(&self, _: &Target) -> Option<Area> {
+        None
+    }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         Err(DeviceError::Refused(

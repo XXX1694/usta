@@ -15,7 +15,7 @@ use std::time::SystemTime;
 
 use ade_bridge::{Answering, Tools};
 use ade_core::{EventBus, SessionId};
-use ade_devices::Frame;
+use ade_devices::live::Live;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
@@ -231,37 +231,7 @@ impl ScreenView {
         self.screen.is_open()
     }
 
-    pub fn watch(&self, watched: bool) {
-        self.screen.watch(watched);
-    }
-
-    pub fn touch(&self, at: (f32, f32)) -> Result<(), String> {
-        self.screen.touch(at).map_err(|error| error.to_string())
-    }
-
-    pub fn drag(&self, from: (f32, f32), to: (f32, f32)) -> Result<(), String> {
-        self.screen
-            .drag(from, to)
-            .map_err(|error| error.to_string())
-    }
-
-    pub fn frames(&self) -> Frames {
-        Frames {
-            latest: self.screen.frames(),
-        }
-    }
-}
-
-pub struct Frames {
-    latest: watch::Receiver<Option<Arc<Frame>>>,
-}
-
-impl Frames {
-    pub fn latest(&self) -> Option<Arc<Frame>> {
-        self.latest.borrow().clone()
-    }
-
-    pub async fn changed(&mut self) -> bool {
-        self.latest.changed().await.is_ok()
+    pub fn live(&self) -> &Live {
+        &self.screen.live
     }
 }

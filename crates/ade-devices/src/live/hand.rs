@@ -1,0 +1,301 @@
+use std::collections::VecDeque;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use tokio::sync::watch;
+
+use super::feed::Feed;
+use super::keys::Press;
+use super::place::Place;
+use super::wheel::Fingers;
+use crate::error::DeviceError;
+
+const BEAT: Duration = Duration::from_micros(8_333);
+const THREAD: &str = "usta-hand";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Down,
+    Move,
+    Up,
+    Cancel,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Touch {
+    pub phase: Phase,
+    pub first: Place,
+    pub second: Option<Place>,
+}
+
+impl Touch {
+    pub fn one(phase: Phase, first: Place) -> Self {
+        Self {
+            phase,
+            first,
+            second: None,
+        }
+    }
+
+    pub fn two(phase: Phase, first: Place, second: Place) -> Self {
+        Self {
+            phase,
+            first,
+            second: Some(second),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Roll {
+    Notch,
+    Held,
+    LetGo,
+    Coasting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wheel {
+    pub at: Place,
+    pub by: (f32, f32),
+    pub roll: Roll,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Button {
+    Home,
+    Lock,
+    Back,
+    Recents,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Act {
+    Touch(Touch),
+    Hover(Place),
+    Wheel(Wheel),
+    Text(String),
+    Press(Press),
+    Button(Button),
+    Turn(Side),
+}
+
+impl Act {
+    fn is_a_step(&self) -> bool {
+        match self {
+            Act::Touch(touch) => touch.phase == Phase::Move,
+            Act::Wheel(wheel) => matches!(wheel.roll, Roll::Held | Roll::Notch | Roll::Coasting),
+            Act::Hover(_) => true,
+            _ => false,
+        }
+    }
+
+    fn settles(&self) -> bool {
+        match self {
+            Act::Touch(touch) => matches!(touch.phase, Phase::Up | Phase::Cancel),
+            _ => !self.is_a_step(),
+        }
+    }
+
+    fn takes_in(&mut self, newer: &Act) -> bool {
+        match (self, newer) {
+            (Act::Touch(waiting), Act::Touch(newer))
+                if waiting.phase == Phase::Move && newer.phase == Phase::Move =>
+            {
+                *waiting = *newer;
+                true
+            }
+            (Act::Hover(waiting), Act::Hover(newer)) => {
+                *waiting = *newer;
+                true
+            }
+            (Act::Wheel(waiting), Act::Wheel(newer)) if waiting.roll == newer.roll => {
+                waiting.at = newer.at;
+                waiting.by.0 += newer.by.0;
+                waiting.by.1 += newer.by.1;
+                true
+            }
+            (Act::Text(waiting), Act::Text(newer)) => {
+                waiting.push_str(newer);
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Waiting {
+    acts: VecDeque<Act>,
+    over: bool,
+}
+
+#[derive(Default)]
+struct Queue {
+    waiting: Mutex<Waiting>,
+    heard: Condvar,
+}
+
+enum Next {
+    Act(Act),
+    Quiet,
+    Over,
+}
+
+impl Queue {
+    fn waiting(&self) -> MutexGuard<'_, Waiting> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn put(&self, act: Act) {
+        let mut waiting = self.waiting();
+        if waiting.over {
+            return;
+        }
+        let taken_in = waiting
+            .acts
+            .back_mut()
+            .is_some_and(|last| last.takes_in(&act));
+        if !taken_in {
+            waiting.acts.push_back(act);
+        }
+        drop(waiting);
+        self.heard.notify_all();
+    }
+
+    fn end(&self) {
+        self.waiting().over = true;
+        self.heard.notify_all();
+    }
+
+    fn next(&self, stepped: Instant, quiet_at: Option<Instant>) -> Next {
+        let mut waiting = self.waiting();
+        loop {
+            let now = Instant::now();
+            let step_at = stepped + BEAT;
+            let too_soon = !waiting.over
+                && waiting.acts.len() == 1
+                && waiting.acts.front().is_some_and(Act::is_a_step)
+                && now < step_at;
+            if !too_soon && let Some(act) = waiting.acts.pop_front() {
+                return Next::Act(act);
+            }
+            if waiting.over {
+                return Next::Over;
+            }
+            let until = if too_soon { Some(step_at) } else { quiet_at };
+            let Some(until) = until else {
+                waiting = self
+                    .heard
+                    .wait(waiting)
+                    .unwrap_or_else(PoisonError::into_inner);
+                continue;
+            };
+            if until <= now {
+                return Next::Quiet;
+            }
+            waiting = self
+                .heard
+                .wait_timeout(waiting, until - now)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Hand {
+    queue: Arc<Queue>,
+    trouble: watch::Sender<Option<String>>,
+}
+
+impl Hand {
+    pub(super) fn over(
+        feed: Feed,
+        carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
+    ) -> Self {
+        let hand = Self {
+            queue: Arc::default(),
+            trouble: watch::channel(None).0,
+        };
+        let (queue, trouble) = (Arc::clone(&hand.queue), hand.trouble.clone());
+        let working = thread::Builder::new()
+            .name(THREAD.to_owned())
+            .spawn(move || work(&queue, &trouble, &feed, carry));
+        if let Err(error) = working {
+            tracing::error!(%error, "the hand of a live screen has no thread");
+            hand.trouble.send_replace(Some(error.to_string()));
+        }
+        hand
+    }
+
+    pub fn send(&self, act: Act) {
+        self.queue.put(act);
+    }
+
+    pub fn let_go(&self) {
+        self.send(Act::Touch(Touch::one(Phase::Cancel, Place::MIDDLE)));
+    }
+
+    pub fn trouble(&self) -> watch::Receiver<Option<String>> {
+        self.trouble.subscribe()
+    }
+
+    pub(super) fn close(&self) {
+        self.queue.end();
+    }
+}
+
+fn work(
+    queue: &Queue,
+    trouble: &watch::Sender<Option<String>>,
+    feed: &Feed,
+    mut carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError>,
+) {
+    let mut fingers = Fingers::default();
+    let mut stepped = Instant::now();
+    loop {
+        let grip = feed.source().grip;
+        let (acts, over) = match queue.next(stepped, fingers.quiet_at()) {
+            Next::Act(act) => {
+                if act.is_a_step() {
+                    stepped = Instant::now();
+                }
+                (fingers.sorted(act, &grip), false)
+            }
+            Next::Quiet => (fingers.rested(), false),
+            Next::Over => (fingers.lifted(), true),
+        };
+        for act in acts {
+            let settles = act.settles();
+            match carry(act, feed) {
+                Ok(()) if settles => told(trouble, None),
+                Ok(()) => {}
+                Err(error) => told(trouble, Some(error.to_string())),
+            }
+        }
+        if over {
+            return;
+        }
+    }
+}
+
+fn told(trouble: &watch::Sender<Option<String>>, now: Option<String>) {
+    trouble.send_if_modified(|known| {
+        let news = *known != now;
+        if news {
+            if let Some(why) = &now {
+                tracing::warn!(why, "a touch did not reach the device");
+            }
+            *known = now;
+        }
+        news
+    });
+}

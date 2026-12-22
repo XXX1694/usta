@@ -13,6 +13,15 @@ use tempfile::TempDir;
 
 pub const PNG: [u8; 6] = [0x89, b'P', b'N', b'G', 1, 2];
 
+pub fn picture(shade: u8) -> Frame {
+    let pixels = image::RgbImage::from_pixel(8, 4, image::Rgb([shade; 3]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    pixels
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    Frame::png(bytes.into_inner())
+}
+
 #[derive(Clone, Default)]
 pub struct Notes {
     pub calls: Arc<Mutex<Vec<String>>>,
@@ -102,7 +111,7 @@ impl Device for FakeDevice {
 
     fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
         let number = self.notes.frames.fetch_add(1, Ordering::SeqCst);
-        Ok(Some(Frame::jpeg(vec![0xff, 0xd8, number])))
+        Ok(Some(picture(number)))
     }
 
     fn rest(&mut self) {

@@ -2,6 +2,9 @@ use std::fmt::Write;
 
 use serde::{Deserialize, Serialize};
 
+use crate::device::Target;
+use crate::live::Area;
+
 const CONTAINERS: [&str; 6] = ["generic", "none", "group", "layout", "view", "other"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +67,29 @@ impl Node {
                 .iter()
                 .filter_map(Node::extent)
                 .reduce(|one, other| (one.0.max(other.0), one.1.max(other.1)))
+        })
+    }
+
+    pub fn place_of(&self, target: &Target) -> Option<Area> {
+        let (width, height) = self.extent()?;
+        let bounds = match target {
+            Target::Point { x, y } => Bounds {
+                x: *x,
+                y: *y,
+                ..Bounds::default()
+            },
+            Target::Element(reference) if reference.is_empty() => return None,
+            Target::Element(reference) => self
+                .find(reference)?
+                .bounds
+                .filter(|bounds| !bounds.is_empty())?,
+        };
+        let share = |of: i32, whole: i32| of as f32 / whole as f32;
+        Some(Area {
+            left: share(bounds.x, width),
+            top: share(bounds.y, height),
+            width: share(bounds.width, width),
+            height: share(bounds.height, height),
         })
     }
 
@@ -136,5 +162,49 @@ impl Node {
         for child in &self.children {
             child.write_outline(depth + 1, text);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn placed(reference: &str, x: i32, y: i32, width: i32, height: i32) -> Node {
+        Node {
+            reference: reference.to_owned(),
+            bounds: Some(Bounds {
+                x,
+                y,
+                width,
+                height,
+            }),
+            ..Node::new("button")
+        }
+    }
+
+    #[test]
+    fn the_place_of_an_element_is_a_share_of_the_screen() {
+        let tree = Node {
+            children: vec![placed("e2", 100, 200, 200, 100), placed("e3", 0, 0, 0, 0)],
+            ..placed("e1", 0, 0, 400, 800)
+        };
+        let place = tree.place_of(&Target::Element("e2".to_owned()));
+        assert_eq!(
+            place,
+            Some(Area {
+                left: 0.25,
+                top: 0.25,
+                width: 0.5,
+                height: 0.125
+            })
+        );
+        assert_eq!(tree.place_of(&Target::Element("e3".to_owned())), None);
+        assert_eq!(tree.place_of(&Target::Element("e9".to_owned())), None);
+        let point = tree.place_of(&Target::Point { x: 200, y: 400 });
+        assert_eq!(point.map(|area| (area.left, area.top)), Some((0.5, 0.5)));
+        assert_eq!(
+            Node::new("page").place_of(&Target::Point { x: 1, y: 1 }),
+            None
+        );
     }
 }

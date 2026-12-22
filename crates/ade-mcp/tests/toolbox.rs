@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use ade_core::SessionId;
+use ade_devices::live::Pace;
 use serde_json::json;
 
 use support::{PNG, desk};
@@ -312,18 +313,18 @@ async fn frames_come_only_while_someone_is_watching() {
     let screens = viewport.screens();
     assert_eq!(screens.len(), 1);
     let screen = &screens[0];
-    let mut frames = screen.frames();
+    let mut pictures = screen.live().pictures();
     assert_eq!(viewport.platform(), Some("web"));
-    assert!(frames.latest().is_none());
+    assert!(pictures.borrow().is_none());
     tokio::time::sleep(Duration::from_millis(250)).await;
     assert_eq!(desk.notes.frames.load(Ordering::SeqCst), 0);
 
-    screen.watch(true);
-    let arrived = tokio::time::timeout(Duration::from_secs(5), frames.changed()).await;
-    assert_eq!(arrived, Ok(true));
-    assert!(frames.latest().unwrap().bytes.starts_with(&[0xff, 0xd8]));
+    screen.live().pace(Pace::Full);
+    let arrived = tokio::time::timeout(Duration::from_secs(5), pictures.changed()).await;
+    assert!(matches!(arrived, Ok(Ok(()))));
+    assert_eq!(pictures.borrow().as_ref().unwrap().size, (8, 4));
 
-    screen.watch(false);
+    screen.live().pace(Pace::Paused);
     tokio::time::sleep(Duration::from_millis(400)).await;
     let after_hiding = desk.notes.frames.load(Ordering::SeqCst);
     tokio::time::sleep(Duration::from_millis(400)).await;
