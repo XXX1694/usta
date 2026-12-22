@@ -20,6 +20,7 @@ const LENT: &str = "A scenario runs on this device now. Wait for it with scenari
 const PAGE: &str = "Web page";
 const CLOSED: &str = "Usta is closing";
 const STOPPED: &str = "the run was stopped";
+const BROKEN: &str = "starting it broke inside Usta, this is a fault of Usta";
 const GLANCE: Duration = Duration::from_millis(20);
 const MOST_LANES: usize = 64;
 const BUSY: &str = "another session of Usta uses it";
@@ -97,7 +98,7 @@ fn started_unless(
     loop {
         match told.recv_timeout(GLANCE) {
             Ok(started) => return started.map_err(|error| error.to_string()),
-            Err(RecvTimeoutError::Disconnected) => return Err(CLOSED.to_owned()),
+            Err(RecvTimeoutError::Disconnected) => return Err(BROKEN.to_owned()),
             Err(RecvTimeoutError::Timeout) if is_stopped() => return Err(STOPPED.to_owned()),
             Err(RecvTimeoutError::Timeout) => {}
         }
