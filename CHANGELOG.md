@@ -15,6 +15,7 @@
 - Earlier sessions under every project, in the command palette and on Home; rename, end, archive and delete a session from its menu.
 - The window remembers its place, columns, pins and folded groups. The macOS menu bar has Edit, View, Session, Window and Help.
 - One Usta per data folder: a second one says so and closes.
+- The window works without a mouse: cards, question options, session rows and their menus, feed rows, subagent blocks, Tasks and Home.
 
 ### Changed
 
@@ -43,6 +44,11 @@
 - A repository made during a session is noticed; an ended session keeps the numbers it ended with; checks no longer look running after a restart.
 - A worktree session that becomes ready does not take the screen from you.
 - Removing a skill never deletes through a link that leaves the project; a full disk no longer loses a batch of history; a recycled worktree is always backed up.
+- A click on a notification or in the command list no longer reaches the button under it.
+- Enter on Cancel never deletes, ends or renames a session.
+- A request nobody answered for an hour, or while the Mac slept, stays open and points to the terminal, so the next message cannot approve it by accident.
+- After a stop, later messages leave the queue again; a new message does not overtake it.
+- The feed shows the newest rows after a moment of heavy load; quitting waits for the history to be stored.
 - A web dialog no longer blocks the page for the agent, a rotated Android screen takes touches where you see them, and an emulator that Usta started is ended with it.
 
 ## 0.1.0-beta, 2026-12-20
