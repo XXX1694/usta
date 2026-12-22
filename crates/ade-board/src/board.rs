@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Instant, SystemTime};
@@ -35,6 +35,7 @@ pub struct Order {
 
 pub(crate) struct Going {
     pub id: String,
+    pub owner: String,
     pub scenario: Scenario,
     pub values: BTreeMap<String, String>,
     pub folder: PathBuf,
@@ -53,6 +54,7 @@ pub(crate) struct Shared {
     state: watch::Sender<Arc<BoardState>>,
     stops: Mutex<HashMap<String, Stop>>,
     swept: AtomicBool,
+    pages: AtomicUsize,
 }
 
 #[derive(Clone)]
@@ -84,6 +86,7 @@ impl Board {
                 state: watch::channel(Arc::new(state)).0,
                 stops: Mutex::default(),
                 swept: AtomicBool::new(false),
+                pages: AtomicUsize::new(0),
             }),
         }
     }
@@ -140,8 +143,8 @@ impl Board {
             variants.push(Variant::default());
         }
         asked_for_values(&scenario, &values)?;
-        let places = self.places(&scenario, &devices)?;
-        let groups = grouped(&places, &variants);
+        let places = self.places(&scenario, &owner, &devices)?;
+        let groups = grouped(&places, &variants, &self.shared.pages);
         let lanes: usize = groups.iter().map(|group| group.jobs.len()).sum();
         if lanes > MOST_LANES {
             return Err(format!(
@@ -160,6 +163,7 @@ impl Board {
             begun: Instant::now(),
             groups_left: Mutex::new(groups.len()),
             id: id.clone(),
+            owner: owner.clone(),
             values,
             scenario,
         });
@@ -181,13 +185,18 @@ impl Board {
         Ok(id)
     }
 
-    fn places(&self, scenario: &Scenario, devices: &[String]) -> Result<Vec<Place>, String> {
+    fn places(
+        &self,
+        scenario: &Scenario,
+        owner: &str,
+        devices: &[String],
+    ) -> Result<Vec<Place>, String> {
         if devices.is_empty() {
             return Err("Name at least one device, see list_devices.".to_owned());
         }
         let mut places: Vec<Place> = Vec::new();
         for device in devices {
-            let place = self.shared.seats.place(device.trim())?;
+            let place = self.shared.seats.place(owner, device.trim())?;
             if !scenario.apps.contains_key(&place.platform) {
                 let kind = place.platform.word();
                 return Err(format!(
@@ -222,7 +231,7 @@ fn asked_for_values(scenario: &Scenario, values: &BTreeMap<String, String>) -> R
     ))
 }
 
-fn grouped(places: &[Place], variants: &[Variant]) -> Vec<Group> {
+fn grouped(places: &[Place], variants: &[Variant], pages: &AtomicUsize) -> Vec<Group> {
     let mut lanes = 0;
     let mut job = |variant: &Variant| {
         lanes += 1;
@@ -234,8 +243,9 @@ fn grouped(places: &[Place], variants: &[Variant]) -> Vec<Group> {
     let mut groups = Vec::new();
     for place in places {
         if place.platform == Platform::Web {
-            for (page, variant) in variants.iter().enumerate() {
-                let device = format!("{}#{}", place.device, page + 1);
+            for variant in variants {
+                let page = pages.fetch_add(1, Ordering::Relaxed) + 1;
+                let device = format!("{}#{page}", place.device);
                 groups.push(Group {
                     place: Place {
                         device,

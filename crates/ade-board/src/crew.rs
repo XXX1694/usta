@@ -56,7 +56,7 @@ fn run_group(shared: &Shared, going: &Going, group: &Group, ticket: u64) {
     each(LaneIs::Waiting { why: next });
     let first = group.jobs.first().map(|job| job.lane).unwrap_or_default();
     shared.lane(&going.id, first, |lane| lane.state = LaneIs::Preparing);
-    let mut seat = match shared.seats.take(&group.place) {
+    let mut seat = match shared.seats.take(&going.owner, &group.place) {
         Ok(seat) => seat,
         Err(why) => {
             each(LaneIs::Failed {
@@ -171,7 +171,7 @@ fn play(shared: &Shared, going: &Going, job: &Job, player: &mut Player<'_>) -> L
         shared.lane(&going.id, job.lane, |lane| {
             let step = &mut lane.steps[number];
             step.is = is;
-            step.took = Some(done.took).filter(|_| is != StepIs::NotReached);
+            step.took = (is != StepIs::NotReached).then_some(done.took);
             step.why.clone_from(&why);
             step.seen.clone_from(&done.seen);
         });

@@ -199,7 +199,7 @@ impl Seat for Phone {
 }
 
 impl Seats for Phones {
-    fn place(&self, device: &str) -> Result<Place, String> {
+    fn place(&self, _: &str, device: &str) -> Result<Place, String> {
         let (kind, _) = self
             .traits
             .get_key_value(device)
@@ -213,7 +213,7 @@ impl Seats for Phones {
         })
     }
 
-    fn take(&self, place: &Place) -> Result<Box<dyn Seat>, String> {
+    fn take(&self, _: &str, place: &Place) -> Result<Box<dyn Seat>, String> {
         let kind = place.device.split('#').next().unwrap();
         let traits = self.traits[kind].clone();
         if traits.will_not_start {

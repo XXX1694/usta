@@ -1,8 +1,10 @@
 mod acting;
 mod acts;
 mod bench;
+mod board;
 mod demo;
 mod handle;
+mod listed;
 mod machine;
 mod picture;
 mod screen;
@@ -24,11 +26,13 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast, watch};
 
 pub use acts::{Act, Deed, News};
+pub use board::{BoardView, SCENARIO};
 pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, ThisMac};
 
 use crate::reply::Reply;
 use bench::Bench;
+use board::Boards;
 use starting::TOO_MANY;
 
 const CAPTURES: &str = "captures";
@@ -41,6 +45,8 @@ struct Shared {
     started: Arc<AtomicUsize>,
     benches: Mutex<HashMap<SessionId, Arc<Bench>>>,
     swept: AtomicBool,
+    folders: Mutex<HashMap<SessionId, PathBuf>>,
+    boards: Boards,
 }
 
 impl Shared {
@@ -51,6 +57,7 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
+        self.boards.stop_all();
         self.machine.abandon();
         for bench in self.benches().values() {
             bench.close();
@@ -77,6 +84,8 @@ impl Toolbox {
                 started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
                 swept: AtomicBool::new(false),
+                folders: Mutex::default(),
+                boards: Boards::at(home),
             }),
         }
     }
@@ -116,6 +125,9 @@ impl Toolbox {
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
+        if let Some(reply) = board::answer(self, asked) {
+            return reply;
+        }
         handle::handle(&bench, asked)
     }
 
@@ -143,6 +155,7 @@ impl Toolbox {
     }
 
     pub fn close(&self, session: SessionId) {
+        self.shared.boards.stop_for(session);
         let bench = self.shared.benches().remove(&session);
         if let Some(bench) = bench {
             bench.close();
@@ -150,6 +163,7 @@ impl Toolbox {
     }
 
     pub fn close_all(&self) {
+        self.shared.boards.stop_all();
         self.shared.machine.abandon();
         let benches: Vec<Arc<Bench>> = self
             .shared

@@ -92,7 +92,7 @@ impl Aim {
         let name = plain(&node.name);
         let known = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         let mut aim = Self {
-            role: Some(node.role.clone()).filter(|_| !is_container(node)),
+            role: (!is_container(node)).then(|| node.role.clone()),
             name: known(&name),
             id: known(tail(&node.id)).filter(|_| name.is_empty()),
             ..Self::default()

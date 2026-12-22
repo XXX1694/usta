@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::lane::Seen;
+use crate::compare::Seen;
 use crate::limit::Limit;
 
 #[derive(Clone, Debug, Default)]

@@ -271,6 +271,7 @@ dependencies = [
 name = "ade-mcp"
 version = "0.1.0"
 dependencies = [
+ "ade-board",
  "ade-bridge",
  "ade-core",
  "ade-devices",

@@ -185,7 +185,7 @@ fn times(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lane::Seen;
+    use crate::compare::Seen;
 
     fn done(outcome: Outcome, seconds: u64, name: &str, on_screen: &[&str]) -> Done {
         Done {

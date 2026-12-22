@@ -9,6 +9,7 @@ use ade_devices::{Device, DeviceError, Frame};
 use tokio::sync::watch;
 
 use super::acts::Acts;
+use super::board::Tape;
 use super::machine::Machine;
 use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
@@ -65,6 +66,8 @@ pub(crate) struct Bench {
     pub session: SessionId,
     pub machine: Arc<dyn Machine>,
     pub acts: Acts,
+    pub tape: Tape,
+    most: usize,
     bus: EventBus,
     captures: PathBuf,
     started: Arc<AtomicUsize>,
@@ -81,10 +84,23 @@ impl Bench {
         captures: PathBuf,
         started: Arc<AtomicUsize>,
     ) -> Arc<Self> {
+        Self::holding(MOST_DEVICES, session, machine, bus, captures, started)
+    }
+
+    pub(crate) fn holding(
+        most: usize,
+        session: SessionId,
+        machine: Arc<dyn Machine>,
+        bus: EventBus,
+        captures: PathBuf,
+        started: Arc<AtomicUsize>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             session,
             machine,
             acts: Acts::default(),
+            tape: Tape::default(),
+            most,
             bus,
             captures,
             started,
@@ -104,7 +120,7 @@ impl Bench {
     }
 
     pub(crate) fn reserve(&self) -> bool {
-        let taken = |started: usize| (started < MOST_DEVICES).then_some(started + 1);
+        let taken = |started: usize| (started < self.most).then_some(started + 1);
         self.started
             .try_update(Ordering::SeqCst, Ordering::SeqCst, taken)
             .is_ok()

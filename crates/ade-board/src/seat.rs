@@ -51,9 +51,9 @@ pub trait Seat: Send {
 }
 
 pub trait Seats: Send + Sync + 'static {
-    fn place(&self, device: &str) -> Result<Place, String>;
+    fn place(&self, owner: &str, device: &str) -> Result<Place, String>;
 
-    fn take(&self, place: &Place) -> Result<Box<dyn Seat>, String>;
+    fn take(&self, owner: &str, place: &Place) -> Result<Box<dyn Seat>, String>;
 }
 
 #[derive(Clone, Debug, Default)]
