@@ -128,6 +128,13 @@ pub fn dismiss_key(key: &str, cx: &mut App) {
     drop_where(|_, toast| toast.key.as_deref() == Some(key), cx);
 }
 
+pub fn dismiss_sticky(key: &str, cx: &mut App) {
+    drop_where(
+        |_, toast| !toast.lingers && toast.key.as_deref() == Some(key),
+        cx,
+    );
+}
+
 pub fn of_session(session: SessionId) -> String {
     format!("session-{session}")
 }
