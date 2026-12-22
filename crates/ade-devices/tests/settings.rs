@@ -2,9 +2,15 @@
 
 mod support;
 
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
 use ade_devices::android::{AndroidDevice, Sdk};
 use ade_devices::ios::{IosDevice, Simctl};
-use ade_devices::{Device, DeviceError, Orientation, Setting, TextSize, Theme};
+use ade_devices::live::{Act, Grip, Live, Memory, Picture, Side, Source, Turn};
+use ade_devices::{
+    Before, Device, DeviceError, Orientation, Setting, TextSize, Theme, turn_back, turn_to,
+};
 use serde_json::json;
 use support::peer::{Reply, browser};
 use support::{Fake, Script, Stage, fails, lines, says};
@@ -199,4 +205,77 @@ fn a_web_page_is_told_and_untold_what_the_person_likes() {
     assert_eq!((locale(set), locale(back)), (json!("en_GB"), json!("")));
     let accepts = |asked| of(asked, "Emulation.setUserAgentOverride")["acceptLanguage"].clone();
     assert_eq!((accepts(set), accepts(back)), (json!("en-GB"), json!(null)));
+}
+
+const AROUND: [Turn; 4] = [
+    Turn::Upright,
+    Turn::ThreeQuarters,
+    Turn::Half,
+    Turn::Quarter,
+];
+
+type Turned = Arc<Mutex<Vec<Side>>>;
+
+fn lying(held: Turn) -> (Live, Turned) {
+    let picture = |held: Turn| {
+        let memory = Arc::new(Memory::blank(4 * 4 * 4).unwrap());
+        Picture::rgba(memory, (4, 4), 16)
+            .unwrap()
+            .already_turned(held)
+    };
+    let turned = Turned::default();
+    let notes = Arc::clone(&turned);
+    let mut at = AROUND.iter().position(|turn| *turn == held).unwrap();
+    let grip = Grip {
+        turns: true,
+        ..Grip::default()
+    };
+    let (live, feed) = Live::open("Pixel", Source::best("A stream", grip), move |act, feed| {
+        if let Act::Turn(side) = act {
+            notes.lock().unwrap().push(side);
+            at = (at + if side == Side::Left { 1 } else { 3 }) % 4;
+            feed.show(picture(AROUND[at]));
+        }
+        Ok(())
+    });
+    feed.show(picture(held));
+    (live, turned)
+}
+
+fn held(live: &Live) -> Turn {
+    live.pictures().borrow().as_ref().unwrap().held
+}
+
+#[test]
+fn a_device_comes_back_the_way_it_was_held() {
+    for (was, wanted) in [
+        (Turn::Upright, Orientation::Landscape),
+        (Turn::ThreeQuarters, Orientation::Portrait),
+    ] {
+        let (live, turned) = lying(was);
+        let before = turn_to(&live, wanted).unwrap();
+        assert_ne!(held(&live), was);
+        turn_back(&live, &before).unwrap();
+        assert_eq!((held(&live), turned.lock().unwrap().len()), (was, 2));
+    }
+}
+
+#[test]
+fn a_device_that_already_is_as_it_was_is_not_turned_again() {
+    let (live, _) = lying(Turn::Upright);
+    let before = turn_to(&live, Orientation::Landscape).unwrap();
+    let kept = Before::known("orientation", "", before.was()).unwrap();
+
+    let (booted_anew, turned) = lying(Turn::Upright);
+    turn_back(&booted_anew, &kept).unwrap();
+    assert_eq!(held(&booted_anew), Turn::Upright);
+
+    booted_anew.hand().turn_for_usta(Side::Left);
+    let gives_up = Instant::now() + Duration::from_secs(5);
+    while turned.lock().unwrap().is_empty() {
+        assert!(Instant::now() < gives_up, "the hand does nothing");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!(turned.lock().unwrap()[0], Side::Left, "it was turned back");
+    assert_eq!(before.said(), "portrait");
 }

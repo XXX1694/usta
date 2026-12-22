@@ -3,6 +3,7 @@ use std::net::{TcpListener, TcpStream};
 use std::thread;
 
 const PAGE: &str = include_str!("sample.html");
+const FORM: &str = include_str!("form.html");
 
 pub fn serve() -> u16 {
     let door = TcpListener::bind(("127.0.0.1", 0)).unwrap();
@@ -28,6 +29,8 @@ fn answer(mut visitor: &TcpStream) {
     let wants_the_page = asked.starts_with("GET / ") || asked.starts_with("GET /?");
     let (status, body) = if wants_the_page {
         ("200 OK", PAGE)
+    } else if asked.starts_with("GET /form") {
+        ("200 OK", FORM)
     } else {
         ("404 Not Found", "")
     };

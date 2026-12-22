@@ -175,7 +175,12 @@ impl Live {
             } => {
                 let tool = tool_label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
-                let mut asked = asked(&tool_name, &tool_input, looked.is_password);
+                let mut asked = asked(
+                    &tool_name,
+                    &tool_input,
+                    looked.is_password,
+                    looked.plan.as_deref(),
+                );
                 if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }

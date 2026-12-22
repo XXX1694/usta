@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use ade_board::{Aim, Found};
+use ade_board::{Aim, Found, Purpose};
 use ade_devices::{Bounds, Node};
 
 fn node(role: &str, name: &str, reference: &str, at: [i32; 4]) -> Node {
@@ -121,4 +121,33 @@ fn a_miss_says_what_was_there_instead_the_closest_first() {
     );
     let empty = Aim::named("button", "Pay").missed(&Node::new("screen"));
     assert!(empty.ends_with("nothing with a name"), "{empty}");
+}
+
+#[test]
+fn a_name_alone_means_the_field_when_typing_and_the_button_when_pressing() {
+    let form = Node {
+        children: vec![
+            node("text", "Name", "e2", [0, 0, 100, 20]),
+            node("textbox", "Name", "e3", [0, 30, 400, 40]),
+            node("text", "City", "e4", [0, 80, 100, 20]),
+            node("textbox", "", "e5", [0, 110, 400, 40]),
+            node("text", "Send", "e6", [0, 160, 100, 20]),
+            node("button", "Send", "e7", [0, 190, 100, 20]),
+        ],
+        ..node("screen", "", "e1", [0, 0, 400, 800])
+    };
+    let found = |name: &str, purpose: Purpose| {
+        let aim = Aim {
+            name: Some(name.to_owned()),
+            ..Aim::default()
+        };
+        let found = aim.find_to(purpose, &form)?;
+        found.node().map(|node| node.reference.clone())
+    };
+    assert_eq!(found("Name", Purpose::Type).as_deref(), Some("e3"));
+    assert_eq!(found("City", Purpose::Type).as_deref(), Some("e5"));
+    assert_eq!(found("Send", Purpose::Press).as_deref(), Some("e7"));
+    assert_eq!(found("City", Purpose::Press).as_deref(), Some("e4"));
+    assert_eq!(found("Name", Purpose::Look).as_deref(), Some("e2"));
+    assert_eq!(found("Country", Purpose::Type), None);
 }

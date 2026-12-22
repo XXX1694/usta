@@ -4,6 +4,9 @@ const SHOWN: usize = 6;
 const LONGEST_NAME: usize = 40;
 const NOTHING: &str = "nothing with a name";
 const FIELDS: [&str; 5] = ["textbox", "searchbox", "combobox", "slider", "spinbutton"];
+const PRESSED: [&str; 9] = [
+    "button", "link", "checkbox", "switch", "radio", "tab", "menuitem", "cell", "option",
+];
 const CHOICES: [&str; 3] = ["checkbox", "switch", "radio"];
 const CONTAINERS: [&str; 7] = [
     "screen", "page", "generic", "none", "group", "layout", "view",
@@ -17,6 +20,24 @@ pub struct Aim {
     pub nth: Option<usize>,
     pub at: Option<(f32, f32)>,
     pub from: Option<String>,
+    pub reference: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    Type,
+    Press,
+    Look,
+}
+
+impl Purpose {
+    fn roles(self) -> &'static [&'static str] {
+        match self {
+            Purpose::Type => &FIELDS,
+            Purpose::Press => &PRESSED,
+            Purpose::Look => &[],
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -185,7 +206,42 @@ impl Aim {
         Vec::new()
     }
 
+    fn still_there<'a>(&self, tree: &'a Node) -> Option<&'a Node> {
+        let node = tree.find(self.reference.as_deref()?)?;
+        let is_the_same = self.role.as_ref().is_none_or(|role| *role == node.role);
+        is_the_same.then_some(node)
+    }
+
+    pub fn find_to(&self, purpose: Purpose, tree: &Node) -> Option<Found> {
+        let only_a_name = self.role.is_none() && self.name.is_some() && self.nth.is_none();
+        if !only_a_name || self.still_there(tree).is_some() {
+            return self.find(tree);
+        }
+        let name = self.name.as_deref().map(plain).unwrap_or_default();
+        let all = everyone(tree);
+        let has_the_name = |node: &&&Node| plain(&node.name) == name;
+        let fits = purpose.roles().iter().find_map(|role| {
+            let mut alike = all.iter().filter(|node| node.role == *role);
+            let named = alike.find(has_the_name).copied();
+            named.or_else(|| labelled(&all, role, &name))
+        });
+        match fits {
+            Some(node) => Some(Found::Element(Node {
+                children: Vec::new(),
+                ..node.clone()
+            })),
+            None => self.find(tree),
+        }
+    }
+
     pub fn find(&self, tree: &Node) -> Option<Found> {
+        if let Some(node) = self.still_there(tree) {
+            let node = Node {
+                children: Vec::new(),
+                ..node.clone()
+            };
+            return Some(Found::Element(node));
+        }
         let candidates = self.candidates(tree);
         let nth = self.nth.unwrap_or(1).max(1) - 1;
         if let Some(node) = candidates.get(nth) {

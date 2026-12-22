@@ -48,6 +48,7 @@ pub struct Evidence {
     pub name: String,
     pub still: Option<PathBuf>,
     pub film: Option<PathBuf>,
+    pub unseen: Option<String>,
 }
 
 pub struct Played;
@@ -62,6 +63,7 @@ impl Film {
             name,
             still: taken,
             film,
+            unseen,
         } = evidence;
         let read = cx.background_spawn(async move { taken.map(|file| still(&file)) });
         let loaded = cx.spawn(async move |this, cx| {
@@ -73,7 +75,7 @@ impl Film {
                         tracing::warn!(why, "a still of a report was not read");
                         this.trouble = Some(NO_PICTURE.to_owned());
                     }
-                    None => this.trouble = Some(NO_PICTURE.to_owned()),
+                    None => this.trouble = unseen.or_else(|| Some(NO_PICTURE.to_owned())),
                 }
                 cx.notify();
             })

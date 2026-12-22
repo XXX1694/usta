@@ -11,6 +11,13 @@ pub(super) fn whole_view() -> Option<Bounds> {
     })
 }
 
+pub(super) fn is_in_sight(area: &Area) -> bool {
+    let middle = area.center();
+    [middle.x, middle.y]
+        .iter()
+        .all(|at| (0. ..=1.).contains(at))
+}
+
 pub(super) fn area_of(corners: &[f64]) -> Area {
     let side = |from: usize, whole: u32| {
         let along = corners.iter().skip(from).step_by(2);

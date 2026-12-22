@@ -20,6 +20,7 @@ pub(super) enum Mark {
     Press { at: Place },
     Trail { from: Place, to: Place },
     Frame { area: Area, failed: bool },
+    Step { at: Place, to: Place },
 }
 
 #[derive(Clone, Debug)]

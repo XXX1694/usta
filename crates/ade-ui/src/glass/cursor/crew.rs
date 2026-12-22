@@ -42,6 +42,12 @@ impl Crew {
                     track.found(area, now, calm);
                 }
             }
+            News::Heads { by, area, .. } => {
+                let mut tracks = self.tracks.iter_mut();
+                if let Some(track) = tracks.find(|track| track.by.agent == by.agent) {
+                    track.heads(area.center(), now, calm);
+                }
+            }
             News::Landed { act } => self.end(act, None, now),
             News::Failed { act, why } => self.end(act, Some(why), now),
         }

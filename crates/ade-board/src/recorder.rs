@@ -219,8 +219,20 @@ impl Recorder {
         });
     }
 
+    pub fn plays(&mut self, step: &Step) {
+        self.draft.scenario.steps.push(step.clone());
+    }
+
+    pub fn so_far(&self) -> Option<Draft> {
+        (!self.is_open).then(|| self.written())
+    }
+
     pub fn finished(&mut self) -> Draft {
         self.is_open = false;
+        self.written()
+    }
+
+    fn written(&self) -> Draft {
         let mut draft = self.draft.clone();
         for step in &mut draft.scenario.steps {
             hide_in_step(step, &self.hidden);

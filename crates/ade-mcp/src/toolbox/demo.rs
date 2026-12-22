@@ -27,6 +27,7 @@ const PATIENCE: Patience = Patience {
     check: Duration::from_millis(900),
     quiet: Duration::from_secs(8),
     pause: Duration::from_millis(1),
+    still: None,
 };
 
 #[derive(Clone, Default)]

@@ -5,6 +5,9 @@ use serde_json::Value;
 pub(crate) const OUR_TOOLS: &str = "mcp__usta__";
 const TYPES: &str = "device_type";
 const TYPED: &str = "text";
+const PLAYS: &str = "device_steps";
+const STEPS: &str = "steps";
+const TYPED_IN_A_STEP: &str = "type";
 const RUNS: &str = "scenario_run";
 const VALUES: &str = "values";
 const HIDDEN: &str = "••••";
@@ -13,6 +16,7 @@ const PASSWORD: &str = "password ••••";
 fn private_field(tool: &str) -> Option<&'static str> {
     match tool.strip_prefix(OUR_TOOLS)? {
         TYPES => Some(TYPED),
+        PLAYS => Some(STEPS),
         RUNS => Some(VALUES),
         _ => None,
     }
@@ -22,8 +26,12 @@ pub(crate) fn is_private(tool: &str) -> bool {
     private_field(tool).is_some()
 }
 
+pub(crate) fn plays_what_a_file_says(tool: &str) -> Option<&str> {
+    tool.strip_prefix(OUR_TOOLS).filter(|tool| *tool == RUNS)
+}
+
 pub(crate) fn types_into_a_field(tool: &str) -> bool {
-    tool.strip_prefix(OUR_TOOLS) == Some(TYPES)
+    matches!(tool.strip_prefix(OUR_TOOLS), Some(TYPES | PLAYS))
 }
 
 pub(crate) fn kept<'a>(tool: &str, input: &'a Value) -> Cow<'a, Value> {
@@ -39,8 +47,25 @@ fn with<'a>(tool: &str, input: &'a Value, instead: &str) -> Cow<'a, Value> {
         return Cow::Borrowed(input);
     };
     let mut kept = input.clone();
-    hide(&mut kept[field], instead);
+    if field == STEPS {
+        hide_in_steps(&mut kept[STEPS], instead);
+    } else {
+        hide(&mut kept[field], instead);
+    }
     Cow::Owned(kept)
+}
+
+fn hide_in_steps(steps: &mut Value, instead: &str) {
+    let Value::Array(steps) = steps else {
+        return hide(steps, instead);
+    };
+    for step in steps {
+        if !step.is_object() {
+            hide(step, instead);
+        } else if let Some(typed) = step.get_mut(TYPED_IN_A_STEP) {
+            hide(typed, instead);
+        }
+    }
 }
 
 fn hide(value: &mut Value, instead: &str) {
@@ -69,6 +94,39 @@ mod tests {
         assert_eq!(
             *kept("mcp__usta__scenario_run", &running),
             json!({ "name": "sign-in", "values": { "pin": HIDDEN, "a": [HIDDEN, null] } })
+        );
+    }
+
+    #[test]
+    fn what_a_list_of_steps_types_is_hidden_and_the_rest_of_it_stays() {
+        let list = json!({ "steps": [
+            { "tap": "Sign in" },
+            { "type": "hunter2", "into": { "name": "Password" } },
+        ] });
+        assert_eq!(
+            *kept("mcp__usta__device_steps", &list),
+            json!({ "steps": [
+                { "tap": "Sign in" },
+                { "type": HIDDEN, "into": { "name": "Password" } },
+            ] })
+        );
+        assert!(types_into_a_field("mcp__usta__device_steps"));
+    }
+
+    #[test]
+    fn a_list_of_steps_that_is_no_list_is_hidden_as_a_whole() {
+        let hidden = |steps: Value| {
+            let broken = json!({ "steps": steps, "device": "web" });
+            kept("mcp__usta__device_steps", &broken)["steps"].clone()
+        };
+        assert_eq!(hidden(json!("[{\"type\": \"hunter2\"}]")), HIDDEN);
+        assert_eq!(
+            hidden(json!({ "type": "hunter2", "into": "Password" })),
+            json!({ "type": HIDDEN, "into": HIDDEN })
+        );
+        assert_eq!(
+            hidden(json!(["type hunter2", { "tap": "Sign in" }])),
+            json!([HIDDEN, { "tap": "Sign in" }])
         );
     }
 

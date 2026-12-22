@@ -38,10 +38,26 @@ pub struct Act {
 #[derive(Clone, Debug, PartialEq)]
 pub enum News {
     Began(Arc<Act>),
-    By { act: u64, by: Caller },
-    At { act: u64, area: Area },
-    Landed { act: u64 },
-    Failed { act: u64, why: String },
+    By {
+        act: u64,
+        by: Caller,
+    },
+    At {
+        act: u64,
+        area: Area,
+    },
+    Landed {
+        act: u64,
+    },
+    Failed {
+        act: u64,
+        why: String,
+    },
+    Heads {
+        screen: String,
+        by: Caller,
+        area: Area,
+    },
 }
 
 #[derive(Default)]
@@ -122,6 +138,22 @@ impl Acts {
             act,
             ended: false,
         }
+    }
+
+    pub(crate) fn heads(&self, by: Option<Caller>, screen: &str, area: Area) {
+        if let Some(by) = by {
+            let screen = screen.to_owned();
+            self.tell(News::Heads { screen, by, area });
+        }
+    }
+
+    pub(crate) fn who_called(&self, tool_use: Option<&str>) -> Option<Caller> {
+        let Some(id) = tool_use else {
+            return Some(Caller::default());
+        };
+        let calls = self.calls();
+        let known = calls.known.iter().rev().find(|(call, _)| call == id);
+        known.map(|(_, by)| by.clone())
     }
 
     pub(crate) fn begin_by(&self, by: Caller, draft: Draft) -> Begun<'_> {

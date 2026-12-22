@@ -212,6 +212,8 @@ pub fn result(run: &RunState) -> String {
             lines.push(format!("- and {more} more in the report"));
         }
     }
+    let unseen = run.lanes.iter().find_map(|lane| lane.unseen.clone());
+    lines.extend(unseen);
     let report = run
         .report
         .as_ref()

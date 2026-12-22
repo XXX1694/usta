@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 use tokio::sync::mpsc::unbounded_channel;
 
-use self::asks::Carrier;
+use self::asks::{Carrier, Lately};
 use self::glass::Glass;
 use super::avd::Avd;
 use super::controller::Controller;
@@ -92,11 +92,13 @@ fn stream(link: &Link, door: Door, held: Turn, avd: &Avd) -> Live {
     let (asks, heard) = unbounded_channel();
     let carrier = Carrier {
         asks,
+        link: link.clone(),
         keys: if avd.has_keyboard {
             Keys::Wired
         } else {
             Keys::Missing(link.clone())
         },
+        lately: Lately::default(),
     };
     let (live, feed) = Live::open(&avd.model, Source::best(NAME, grip), move |act, _| {
         carrier.carry(act)

@@ -9,7 +9,6 @@ use crate::toolbox::machine::{Listed, Machine, Rules, WEB};
 
 const FILE: &str = "owed.json";
 const FRESH: &str = "owed.json.new";
-const IOS: &str = "ios";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Debt {
@@ -35,20 +34,14 @@ fn name_of(device: &dyn Device) -> Option<String> {
     if platform == WEB {
         return None;
     }
-    let model = if platform == IOS {
-        String::new()
-    } else {
-        device
-            .live()
-            .map(|live| live.model().to_owned())
-            .unwrap_or_default()
-    };
-    let name = if model.is_empty() {
-        device.label()
-    } else {
-        model
-    };
-    Some(format!("{platform}:{name}"))
+    let name = device.lasting_name();
+    if name.is_none() {
+        tracing::warn!(
+            platform,
+            "a device says no name that lasts, nothing is noted for it"
+        );
+    }
+    name.map(|name| format!("{platform}:{name}"))
 }
 
 impl Ledger {
@@ -172,5 +165,102 @@ impl Machine for Honest {
 
     fn rules(&self) -> Option<Rules> {
         self.machine.rules()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_devices::live::{Grip, Live, Source};
+    use ade_devices::{Frame, Key, Node, Target};
+
+    use super::*;
+
+    struct Pixel {
+        avd: &'static str,
+        put_back: Vec<String>,
+    }
+
+    impl Pixel {
+        fn called(avd: &'static str) -> Self {
+            Self {
+                avd,
+                put_back: Vec::new(),
+            }
+        }
+    }
+
+    impl Device for Pixel {
+        fn platform(&self) -> &'static str {
+            "android"
+        }
+
+        fn label(&self) -> String {
+            "emulator-5554".to_owned()
+        }
+
+        fn lasting_name(&self) -> Option<String> {
+            Some(self.avd.to_owned())
+        }
+
+        fn live(&self) -> Option<Live> {
+            let source = Source::best("A stream", Grip::default());
+            Some(Live::open("Pixel 9 Pro", source, |_, _| Ok(())).0)
+        }
+
+        fn open(&mut self, _: &str) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn tree(&mut self) -> Result<Node, DeviceError> {
+            Ok(Node::new("screen"))
+        }
+
+        fn tap(&mut self, _: &Target) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn type_text(&mut self, _: &str, _: Option<&str>) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn key(&mut self, _: Key) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn swipe(&mut self, _: (i32, i32), _: (i32, i32)) -> Result<(), DeviceError> {
+            Ok(())
+        }
+
+        fn screenshot(&mut self) -> Result<Frame, DeviceError> {
+            Ok(Frame::png(Vec::new()))
+        }
+
+        fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+            self.put_back.push(before.was().to_owned());
+            Ok(())
+        }
+
+        fn stop(&mut self) -> Result<(), DeviceError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_debt_is_paid_to_its_own_emulator_and_not_to_one_of_the_same_type() -> std::io::Result<()> {
+        let folder = tempfile::tempdir()?;
+        let before = Before::new("theme", "", "no");
+        Ledger::at(folder.path()).owes(&Pixel::called("Work"), &before);
+
+        let after_a_crash = Ledger::at(folder.path());
+        let mut private = Pixel::called("Private");
+        after_a_crash.settle(&mut private);
+        assert!(private.put_back.is_empty(), "{:?}", private.put_back);
+        assert!(folder.path().join(FILE).exists(), "the debt was struck");
+
+        let mut work = Pixel::called("Work");
+        after_a_crash.settle(&mut work);
+        assert_eq!(work.put_back, ["no"]);
+        assert!(!folder.path().join(FILE).exists());
+        Ok(())
     }
 }

@@ -15,7 +15,6 @@ const KEY_PRESS: i64 = 2;
 const CONTROL: i64 = 29;
 const SHIFT: i64 = 42;
 const OPTION: i64 = 56;
-const LETTER_V: i64 = 47;
 const FIRM: i64 = 512;
 const REPORT: i64 = 0;
 const ABSOLUTE: i64 = 3;
@@ -223,10 +222,6 @@ pub(super) fn button(button: Button) -> Vec<Vec<u8>> {
     };
     let key = Message::default().number(2, KEY_PRESS).text(4, name);
     vec![Message::default().nested(1, key).done()]
-}
-
-pub(super) fn paste() -> Vec<Vec<u8>> {
-    chord(&[CONTROL], LETTER_V)
 }
 
 pub(super) fn pressed(press: Press) -> Option<Vec<Vec<u8>>> {

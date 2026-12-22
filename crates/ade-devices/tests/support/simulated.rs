@@ -3,9 +3,9 @@ use std::process::{Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use ade_devices::Device;
 use ade_devices::ios::{IosDevice, SCREEN_FLAG, Simctl};
 use ade_devices::live::{Act, Button, Front, Live, Pace, Phase, Place, Side, State, Touch, Turn};
-use ade_devices::{Device, Target};
 
 use super::eye::{Eye, told};
 
@@ -109,21 +109,6 @@ impl Bench {
 
     pub fn outline(&mut self) -> String {
         self.device.tree().unwrap().outline()
-    }
-
-    pub fn place(&mut self, line_with: &str) -> Place {
-        self.place_of_one(&[line_with])
-    }
-
-    fn place_of_one(&mut self, lines_with: &[&str]) -> Place {
-        let outline = self.outline();
-        let line = outline
-            .lines()
-            .find(|line| lines_with.iter().any(|words| line.contains(words)))
-            .unwrap_or_else(|| panic!("no {lines_with:?} in\n{outline}"));
-        let reference = line[line.rfind('[').unwrap() + 1..line.len() - 1].to_owned();
-        let area = self.device.place_of(&Target::Element(reference)).unwrap();
-        area.center()
     }
 
     fn sees(&mut self, words: &str) {

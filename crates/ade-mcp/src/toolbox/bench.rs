@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ade_core::{EventBus, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
-use ade_devices::{Device, DeviceError, Frame};
+use ade_devices::{DeviceError, Frame};
 use tokio::sync::watch;
 
 use super::acts::Acts;
@@ -187,9 +187,9 @@ impl Bench {
         Some(file.to_string_lossy().into_owned())
     }
 
-    pub(crate) fn attach(&self, work: &mut Work, id: &str, device: Box<dyn Device>) {
-        work.screens.push(Screen::start(id, device));
-        work.active = Some(id.to_owned());
+    pub(crate) fn attach(&self, work: &mut Work, screen: Arc<Screen>) {
+        work.active = Some(screen.id.clone());
+        work.screens.push(screen);
         self.moved(work);
     }
 
@@ -197,12 +197,9 @@ impl Bench {
         work.active = Some(id.to_owned());
     }
 
-    pub(crate) fn detach(&self, work: &mut Work, id: &str) -> Result<bool, DeviceError> {
-        let Some(screen) = self.taken_out(work, id) else {
-            return Ok(false);
-        };
-        screen.stop()?;
-        Ok(true)
+    pub(crate) fn let_go(&self, id: &str) -> Result<(), DeviceError> {
+        let gone = self.taken_out(&mut self.work(), id);
+        gone.map_or(Ok(()), |screen| screen.stop())
     }
 
     pub(crate) fn taken_out(&self, work: &mut Work, id: &str) -> Option<Arc<Screen>> {
@@ -216,19 +213,20 @@ impl Bench {
         Some(screen)
     }
 
-    pub(crate) fn bring(&self, id: &str) -> Result<Box<dyn Device>, String> {
+    pub(crate) fn bring(&self, id: &str) -> Result<Arc<Screen>, String> {
         if !self.reserve() {
             return Err(TOO_MANY.to_owned());
         }
-        self.machine.start(id).map_err(|error| {
+        let started = self.machine.start(id).map_err(|error| {
             self.release();
             error.to_string()
-        })
+        })?;
+        Ok(Screen::start(id, started))
     }
 
-    pub(crate) fn send_away(&self, mut device: Box<dyn Device>) {
+    pub(crate) fn send_away(&self, screen: &Screen) {
         self.release();
-        if let Err(error) = device.stop() {
+        if let Err(error) = screen.stop() {
             tracing::warn!(%error, "a device nobody needed was not stopped");
         }
     }

@@ -41,7 +41,7 @@ impl Desk {
         self.toolbox.answer_now(&Asked {
             session: self.session,
             tool: tool.to_owned(),
-            arguments,
+            arguments: super::without_a_look(arguments),
             tool_use: tool_use.map(str::to_owned),
         })
     }

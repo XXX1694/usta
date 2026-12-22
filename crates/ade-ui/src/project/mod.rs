@@ -5,6 +5,7 @@ mod header;
 mod import;
 mod kit;
 mod limits;
+mod model;
 mod run;
 mod worktrees;
 

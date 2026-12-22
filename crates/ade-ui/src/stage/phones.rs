@@ -21,7 +21,7 @@ const A_LOOK: Duration = Duration::from_millis(240);
 const A_QUICK_ACT: Duration = Duration::from_millis(110);
 const A_QUICK_LOOK: Duration = Duration::from_millis(60);
 const REAL_DEVICE: &str = "USTA_STAGE_DEVICE";
-const REAL_CALLS: &str = "USTA_STAGE_CALLS";
+const CALLS: &str = "USTA_STAGE_CALLS";
 
 pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     let home = std::env::temp_dir().join(FOLDER);
@@ -44,11 +44,14 @@ fn real_device() -> Option<RealDevice> {
     })
 }
 
-pub(super) fn errands_on_a_real_device() -> Option<VecDeque<Errand>> {
-    named_in(REAL_DEVICE)?;
-    let told = named_in(REAL_CALLS).map(std::fs::read_to_string);
+pub(super) fn errands_of_the_film() -> Option<VecDeque<Errand>> {
+    let calls = named_in(CALLS);
+    if calls.is_none() && named_in(REAL_DEVICE).is_none() {
+        return None;
+    }
+    let told = calls.map(std::fs::read_to_string);
     let told = told.transpose().unwrap_or_else(|error| {
-        tracing::warn!(%error, "the calls for the real device were not read");
+        tracing::warn!(%error, "the calls for the film were not read");
         None
     });
     Some(errands(&told.unwrap_or_default()))

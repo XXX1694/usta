@@ -1,19 +1,26 @@
 use std::sync::atomic::AtomicUsize;
+use std::sync::mpsc::{RecvTimeoutError, SendError, sync_channel};
 use std::sync::{Arc, Weak};
+use std::thread;
+use std::time::Duration;
 
 use ade_board::{Place, Platform, Seat, Seats};
 use ade_core::SessionId;
+use ade_devices::Device;
 
 use super::ledger::Ledger;
 use super::seat::LaneSeat;
 use crate::toolbox::Shared;
 use crate::toolbox::bench::Bench;
-use crate::toolbox::machine::{Listed, WEB};
+use crate::toolbox::machine::{Listed, Machine, WEB};
 use crate::toolbox::screen::Screen;
-use crate::toolbox::starting::is_the_same;
 
+const LENT: &str = "A scenario runs on this device now. Wait for it with scenario_result, or stop it \
+                    with scenario_stop.";
 const PAGE: &str = "Web page";
 const CLOSED: &str = "Usta is closing";
+const STOPPED: &str = "the run was stopped";
+const GLANCE: Duration = Duration::from_millis(20);
 const MOST_LANES: usize = 64;
 const BUSY: &str = "another session of Usta uses it";
 
@@ -66,9 +73,34 @@ impl Lender {
         Ok(Neighbours { own, others })
     }
 
-    fn borrowed(&self, screen: Arc<Screen>, bench: Arc<Bench>) -> Box<dyn Seat> {
-        screen.lend_to_a_run(true);
-        Box::new(LaneSeat::borrowing(screen, bench, Arc::clone(&self.ledger)))
+    fn borrowed(&self, screen: Arc<Screen>, bench: Arc<Bench>) -> Result<Box<dyn Seat>, String> {
+        let lease = screen.lend_to_a_run(LENT)?;
+        let ledger = Arc::clone(&self.ledger);
+        Ok(Box::new(LaneSeat::borrowing(screen, bench, ledger, lease)))
+    }
+}
+
+fn started_unless(
+    machine: Arc<dyn Machine>,
+    id: &str,
+    is_stopped: &dyn Fn() -> bool,
+) -> Result<Box<dyn Device>, String> {
+    let (tell, told) = sync_channel(0);
+    let id = id.to_owned();
+    thread::spawn(move || {
+        if let Err(SendError(Ok(mut late))) = tell.send(machine.start(&id))
+            && let Err(error) = late.stop()
+        {
+            tracing::warn!(%error, "a device of a stopped run was not given back");
+        }
+    });
+    loop {
+        match told.recv_timeout(GLANCE) {
+            Ok(started) => return started.map_err(|error| error.to_string()),
+            Err(RecvTimeoutError::Disconnected) => return Err(CLOSED.to_owned()),
+            Err(RecvTimeoutError::Timeout) if is_stopped() => return Err(STOPPED.to_owned()),
+            Err(RecvTimeoutError::Timeout) => {}
+        }
     }
 }
 
@@ -76,7 +108,7 @@ pub(super) fn platform_of(id: &str) -> Result<Platform, String> {
     Platform::of_device(id).ok_or_else(|| format!("There is no device {id}. See list_devices."))
 }
 
-fn known_by(id: &str, listed: &[Listed]) -> Result<Listed, String> {
+pub(super) fn known_by(id: &str, listed: &[Listed]) -> Result<Listed, String> {
     if let Some(found) = listed.iter().find(|known| known.id == id) {
         return Ok(found.clone());
     }
@@ -113,30 +145,32 @@ impl Seats for Lender {
         })
     }
 
-    fn take(&self, owner: &str, place: &Place) -> Result<Box<dyn Seat>, String> {
+    fn take(
+        &self,
+        owner: &str,
+        place: &Place,
+        is_stopped: &dyn Fn() -> bool,
+    ) -> Result<Box<dyn Seat>, String> {
         let id = place.device.split('#').next().unwrap_or(&place.device);
         let Neighbours { own, others } = self.benches(owner)?;
         let is_page = place.platform == Platform::Web;
         if let Some(bench) = own.as_ref().filter(|_| !is_page) {
             let known = bench.screens().into_iter().find(|screen| screen.id == id);
             if let Some(screen) = known {
-                return Ok(self.borrowed(screen, Arc::clone(bench)));
+                return self.borrowed(screen, Arc::clone(bench));
             }
         }
-        let device = self
-            .shared()?
-            .machine
-            .start(id)
-            .map_err(|error| error.to_string())?;
+        let machine = Arc::clone(&self.shared()?.machine);
+        let device = started_unless(machine, id, is_stopped)?;
         if !is_page {
             let same = |bench: &Arc<Bench>| {
                 bench
                     .screens()
                     .into_iter()
-                    .find(|screen| is_the_same(screen.device().as_ref(), device.as_ref()))
+                    .find(|screen| screen.is_the_same(device.as_ref()))
             };
             if let Some((screen, bench)) = own.and_then(|bench| Some((same(&bench)?, bench))) {
-                return Ok(self.borrowed(screen, bench));
+                return self.borrowed(screen, bench);
             }
             if others.iter().any(|bench| same(bench).is_some()) {
                 return Err(BUSY.to_owned());
@@ -146,11 +180,8 @@ impl Seats for Lender {
         if !bench.reserve() {
             return Err(format!("{MOST_LANES} devices already run"));
         }
-        let mut work = bench.work();
-        bench.attach(&mut work, &place.device, device);
-        let screen = work.find(&place.device).map(Arc::clone);
-        drop(work);
-        let screen = screen.ok_or_else(|| CLOSED.to_owned())?;
+        let screen = Screen::start(&place.device, device);
+        bench.attach(&mut bench.work(), Arc::clone(&screen));
         Ok(Box::new(LaneSeat::owning(
             screen,
             Arc::clone(bench),

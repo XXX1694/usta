@@ -4,6 +4,7 @@ mod label;
 mod marks;
 mod pace;
 mod paint;
+mod steps;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests;
@@ -72,7 +73,12 @@ impl Cursors {
     }
 
     pub(super) fn hear(&mut self, news: News, cx: &mut Context<Self>) {
-        if matches!(&news, News::Began(act) if act.screen != self.screen) {
+        let elsewhere = match &news {
+            News::Began(act) => act.screen != self.screen,
+            News::Heads { screen, .. } => *screen != self.screen,
+            _ => false,
+        };
+        if elsewhere {
             return;
         }
         match &news {
@@ -81,7 +87,7 @@ impl Cursors {
             News::Landed { act } | News::Failed { act, .. } => {
                 self.framed.retain(|framed| framed.act != *act);
             }
-            News::By { .. } => {}
+            News::By { .. } | News::Heads { .. } => {}
         }
         self.crew.hear(news, motion::now(cx), cx.reduce_motion());
         self.tell_who(cx);
