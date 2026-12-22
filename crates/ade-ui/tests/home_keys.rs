@@ -145,3 +145,20 @@ fn a_row_below_the_fold_scrolls_into_view(cx: &mut TestAppContext) {
     );
     assert!(row.top() >= page.top() && row.bottom() <= page.bottom());
 }
+
+#[gpui_kit::test]
+fn a_screen_reader_finds_the_rows_below_the_window(cx: &mut TestAppContext) {
+    let (shell, cx) = home(48, cx);
+    let all: Vec<SessionId> = cockpit(&shell, cx).read_with(cx, |view, _| {
+        let sessions = view.state().sessions();
+        sessions.iter().map(|session| session.id).collect()
+    });
+    let missing = |cx: &mut VisualTestContext| {
+        let rows = all.iter().map(|id| row(*id));
+        rows.filter(|row| bounds(cx, row.clone()).is_none()).count()
+    };
+    assert!(missing(cx) > 0, "rows out of sight are not built");
+    cx.simulate_accessibility_activation();
+    frame(cx);
+    assert_eq!(missing(cx), 0);
+}
