@@ -266,6 +266,34 @@ fn text_goes_in_short_pieces_and_foreign_letters_through_the_clipboard() {
     until("the old clipboard", || clipboard() == "the owner's own");
 }
 
+fn pasted_and_typed(events: &[String]) -> Vec<&str> {
+    let is_text = |event: &&String| event.starts_with("types ") || *event == "key 47 press";
+    events.iter().filter(is_text).map(String::as_str).collect()
+}
+
+#[test]
+fn a_text_of_mixed_letters_takes_one_way_so_that_none_overtakes_another() {
+    let emulator = Emulator::start();
+    let Rig { live, .. } = attached(&emulator);
+    let types = |letters: &str| {
+        for letter in letters.chars() {
+            live.hand().send(Act::Text(letter.to_string()));
+            until("the letter", || live.hand().is_idle());
+        }
+    };
+    types("ab");
+    let first = emulator.events_once(3);
+    assert_eq!(pasted_and_typed(&first), ["types \"a\"", "types \"b\""]);
+    let begun = Instant::now();
+    types("в, У");
+    assert!(begun.elapsed() >= Duration::from_millis(4 * 120));
+    let events = emulator.events_once(3 + 4 * 3);
+    assert_eq!(pasted_and_typed(&events[3..]), ["key 47 press"; 4]);
+    types("\n");
+    let last = emulator.events_once(3 + 4 * 3 + 1);
+    assert_eq!(last.last().map(String::as_str), Some("types \"\\n\""));
+}
+
 #[test]
 fn keys_buttons_and_turns_reach_the_emulator() {
     let emulator = Emulator::start();
