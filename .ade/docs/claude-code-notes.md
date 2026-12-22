@@ -73,3 +73,19 @@ Names that exist in the binary but were not triggered: `PostToolUseFailure` (`er
 - While a `PermissionRequest` hook is held, Claude Code also shows its own dialog in the terminal with the first choice highlighted: an Enter typed into the terminal approves it. The same holds for the folder trust prompt at start, before any hook fires.
 - `curl -H @file` (curl 7.55 and later, macOS ships 8.x) reads a header from a file, which keeps the token out of the process arguments.
 
+## Background subagents (recorded 2026-12-22, 2.1.353, `claude -p`, one Haiku main agent, one background subagent)
+
+The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.jsonl`. Lines marked "documented" are from the hooks and sub-agents pages, read the same day.
+
+- Who an event belongs to: `agent_id` is present only inside a subagent (or an in-process teammate). `agent_type` alone is not a marker: it is also set when the session itself runs with `--agent` (documented). `PermissionRequest` inside a subagent carries both.
+- Order seen: `PreToolUse(Agent)`, `PostToolUse(Agent)` 58 ms later, `SubagentStart` in the same millisecond, the main agent's own tools, `Stop`, then the subagent's tools, `SubagentStop`, and 71 ms later a `UserPromptSubmit` that wakes the main agent.
+- `PostToolUse` of a background launch returns at once: `tool_response` is `{isAsync: true, status: "async_launched", agentId, description, resolvedModel, prompt, …}`. `agentId` ties the launch row to the subagent.
+- `Stop.background_tasks[]` is `{id, type, status, description, agent_type}`; for a subagent `id` is its `agent_id` and `status` was `running`. Documented types: `shell`, `subagent`, `monitor`, `workflow`, `teammate`, `cloud session`, `MCP task`; the values of `status` are not documented.
+- A report that comes back is a `UserPromptSubmit` whose whole `prompt` is `<task-notification>` … `</task-notification>` with `<task-id>`, `<tool-use-id>`, `<output-file>`, `<status>`, `<summary>`, `<note>`, `<result>`, `<usage>`; the text inside is escaped (`&amp;`, `&gt;`). No other field marks it. The same task can report more than once, because it can be resumed (`<note>`).
+- `UserPromptSubmit` also fires for a `/loop` iteration, a scheduled task and a message from another session (documented), and no field marks those. Usta shows them as messages until one is recorded.
+- After a permission was denied inside the subagent, neither `PostToolUse` nor `PostToolUseFailure` arrived for that `tool_use_id`. Documented: a denial and a cancelled tool fire neither; `Esc` on a background subagent's prompt denies that one call and the subagent goes on.
+- The subagent of the recording had neither `TodoWrite` nor `TaskCreate`; the documentation lists `TodoWrite` among the tools background subagents keep.
+- Claude Code runs helpers of its own that fire `SubagentStop` with an empty `agent_type` and no `SubagentStart` (seen in `edits.jsonl`).
+- `Interrupt` runs only when the main agent's turn is interrupted, with `source` and `reason`; it does not run for a queued message sent with `Ctrl+Enter` (documented).
+- `PreCompact` and `PostCompact` carry `trigger`: `manual` for `/compact`, `auto` for a full context and for idle compaction (documented). Not known: whether a `Stop` follows a manual `/compact`, and what fires when a compaction fails.
+- Events of the main agent carry `model` (the id) and `effort.level`.
