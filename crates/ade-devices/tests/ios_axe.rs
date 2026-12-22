@@ -238,3 +238,22 @@ fn an_answer_that_is_not_json_is_a_parse_error() {
 
     assert!(matches!(&error, DeviceError::Parse(_)), "{error:?}");
 }
+
+#[test]
+fn the_screen_is_measured_again_after_it_is_rotated() {
+    let stage = Stage::open();
+    let screen = |width: u32, height: u32| {
+        says(&format!(
+            r#"[{{"type":"Application","frame":{{"x":0,"y":0,"width":{width},"height":{height}}}}}]"#
+        ))
+    };
+    let xcrun = xcrun(&stage);
+    let axe = stage
+        .fake("axe")
+        .in_turns(DESCRIBE, &[screen(402, 874), screen(874, 402)])
+        .build();
+    let mut device = attached(&xcrun, Some(&axe));
+
+    assert_eq!(device.touch_size().unwrap(), (402, 874));
+    assert_eq!(device.touch_size().unwrap(), (874, 402));
+}

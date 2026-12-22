@@ -278,3 +278,31 @@ fn screenshot_rejects_what_is_not_a_png() {
         "{offline:?}"
     );
 }
+
+fn picture(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR".to_vec();
+    bytes.extend_from_slice(&width.to_be_bytes());
+    bytes.extend_from_slice(&height.to_be_bytes());
+    bytes
+}
+
+#[test]
+fn touches_follow_the_picture_when_the_screen_is_rotated() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on(
+            "-s emulator-5554 shell wm size",
+            says("Physical size: 1080x2400\n"),
+        )
+        .in_turns(
+            SCREENCAP,
+            &[prints(&picture(2400, 1080)), prints(&picture(1080, 2400))],
+        )
+        .build();
+    let mut device = attached(&adb);
+
+    assert_eq!(device.touch_size().unwrap(), (2400, 1080));
+    device.screenshot().unwrap();
+    assert_eq!(device.touch_size().unwrap(), (1080, 2400));
+}

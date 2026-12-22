@@ -8,6 +8,8 @@ use super::link::Link;
 use super::{QUICK, SLOW, input};
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+const PNG_WIDTH_AT: usize = 16;
+const PNG_HEIGHT_AT: usize = 20;
 const SWIPE_MILLISECONDS: &str = "300";
 
 #[derive(Debug)]
@@ -124,14 +126,11 @@ impl Device for AndroidDevice {
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-        if let Some(size) = self.size {
-            return Ok(size);
+        if self.size.is_none() {
+            self.screenshot()?;
         }
-        let said = self.link.shell(&["wm", "size"], QUICK)?;
-        let size = screen_size(&said)
-            .ok_or_else(|| DeviceError::Parse(format!("wm size printed no screen size: {said}")))?;
-        self.size = Some(size);
-        Ok(size)
+        self.size
+            .ok_or_else(|| DeviceError::Parse("screencap gave the screen no size".to_owned()))
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
@@ -141,6 +140,7 @@ impl Device for AndroidDevice {
                 "screencap did not print a PNG image".to_owned(),
             ));
         }
+        self.size = png_size(&bytes);
         Ok(Frame::png(bytes))
     }
 
@@ -149,30 +149,12 @@ impl Device for AndroidDevice {
     }
 }
 
-fn screen_size(said: &str) -> Option<(i32, i32)> {
-    let sizes: Vec<(i32, i32)> = said
-        .lines()
-        .filter_map(|line| line.split_once(':'))
-        .filter_map(|(_, size)| size.trim().split_once('x'))
-        .filter_map(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
-        .collect();
-    sizes.last().copied()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::screen_size;
-
-    #[test]
-    fn the_override_size_wins_over_the_physical_one() {
-        assert_eq!(
-            screen_size("Physical size: 1280x2856\n"),
-            Some((1280, 2856))
-        );
-        assert_eq!(
-            screen_size("Physical size: 1280x2856\nOverride size: 1080x2400\n"),
-            Some((1080, 2400))
-        );
-        assert_eq!(screen_size("error: no devices\n"), None);
-    }
+fn png_size(bytes: &[u8]) -> Option<(i32, i32)> {
+    let side = |at: usize| {
+        let field = bytes.get(at..at + 4)?.try_into().ok()?;
+        i32::try_from(u32::from_be_bytes(field))
+            .ok()
+            .filter(|side| *side > 0)
+    };
+    Some((side(PNG_WIDTH_AT)?, side(PNG_HEIGHT_AT)?))
 }
