@@ -312,6 +312,8 @@ fn the_phone_is_being_checked() {
     assert!(!actions.contains(&"verify_finish".to_owned()));
 }
 
+const STILL: [Scene; 2] = [Scene::ChatStart, Scene::Long];
+
 #[test]
 fn a_scene_moves_only_when_it_is_told_to() {
     for scene in Scene::ALL {
@@ -322,7 +324,7 @@ fn a_scene_moves_only_when_it_is_told_to() {
             events.extend(staged.player.play().unwrap().events);
         }
         assert!(staged.player.play().is_none());
-        assert_eq!(cues == 0, scene == Scene::ChatStart, "{}", scene.name());
+        assert_eq!(cues == 0, STILL.contains(&scene), "{}", scene.name());
         let Some(shown) = staged.shown.filter(|_| cues > 0) else {
             continue;
         };
