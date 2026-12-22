@@ -25,17 +25,22 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Independent review of the devices' code | Done | merge `9927f54` | 6 major and 7 minor findings, 13 of 13 fixed with tests. Two suspicions stay open, see Known issues. |
 | Fewer words | Done, on the same branch | merge `d63830e`, then `bb075ad..c46a41f` | Of 761 texts 192 are shorter, 43 are gone and 13 went into tooltips; Settings went from 179 words to 84. The rules are in `docs/DESIGN.md` → Words. |
 | Drawings in the chat | Done, on the same branch | merge `4154360` | `ade-draw` (the model, Mermaid, SVG cleaning, the layout, charts), three tools for the agent, the view in `ade-ui/src/drawing`. Seen with the real `claude`: a diagram of the crates and a chart in one answer after 32 s. See Decisions. |
-| Quick hands | In progress, on `top-tier/quick` and `top-tier/reader` | not merged | Acting tools answer with the new screen, many steps in one turn (`device_steps`), kept readers of both phones. |
+| Quick hands | Done, on the same branch | merge `d4a9646` | Acting tools answer with the new screen, many steps in one turn (`device_steps`), kept readers of both phones. |
+| Second independent review | Done | `fixes-2`: merges `55aee58`, `96d8a8d`; the interface: `368be0a..ca6b9c4` | The board, the quick tools and the reader: 4 major and 7 minor findings. The new interface: 6 major and 7 minor. No critical one, all fixed. |
+| The eagle | Done, on the same branch | merge `3663a6b`, then `7189606`, `e072881` | The head of an eagle is the mark instead of the embers: reads, writes, thinks, waits for you, done. |
+| After the live run | Done, on the same branch | merges `22cf5ab`, `313ab71`, then `4ed071c`, `6a4efc9` | The live picture comes back by itself, a swipe on a slow Android stays a swipe, simulators go off with Usta, tools speak like a person, Preview goes with the agent, the chat is as fast as before. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-Branch `claude/admiring-mirzakhani-4885d3` holds the work of 2026-12-22 on top of `design-pass-5`: live devices, the agent's cursor, the device board, the look «Лист», fewer words and the fixes of the independent review. Nothing of it is pushed or merged into `beta`; both need the owner's word.
+Branch `claude/admiring-mirzakhani-4885d3` holds the work of 2026-12-22 and 23 on top of `design-pass-5`: live devices, the agent's cursor, the device board, quick hands, the look «Лист», the eagle, drawings in the chat, fewer words and the fixes of two independent reviews. The code is not pushed or merged into `beta`; both need the owner's word. `beta` on GitHub has only the icon, the cover and the README picture of the eagle.
 
-On `c46a41f` (2026-12-22, 19:33): all 84 suites of `ade-ui` green, three of them (`bridge`, `board_start` and `board_scenes`) only on a second run, the first two after timeouts at a load of about 20 and the third after a fix; `ade-core`, `ade-bridge`, `ade-git`, `ade-project`, `ade-devices`, `ade-mcp` and `ade-board` green; clippy with `-D warnings` clean with and without `driver`; `--smoke` prints `SMOKE_OK`. Not run on it: `ade-ui` `perf` and the suites of `ade-terminal`. A live chat with the real `claude` on the same build: Opus as an orchestrator, two subagents at once, 47 s, 8 tests written and passed, the answer with a table.
+On `6a4efc9` (2026-12-23): 1,754 tests of the workspace, one of which failed at a load of about 20 because it looked for a stopped process too early; the test is fixed and passed 15 times in a row. 23 tests are ignored, the live ones and the measurements. Clippy with `-D warnings` clean with and without `driver`, fmt clean, `--smoke` prints `SMOKE_OK`, `bundle-macos.sh` builds a signed app.
 
-Left to do: `perf` in release, before and after. The quick hands are on `top-tier/quick`, their speed is in Speed, in short. After that whoever resumes starts from Needs the user and Known issues. The report on the first build, phases 0 to 7, is `## Итог` at the end.
+Live with the real `claude`: a chat with Opus as an orchestrator and two subagents at once (`c46a41f`, 47 s, 8 tests written and passed), and one agent on an iPhone simulator (iOS 26.4) and an emulator (Android 15) in turn (`313ab71`, 50 s, live picture and cursor). Neither was repeated after `4ed071c`, which only changes how messages arrive in the chat.
+
+Whoever resumes starts from Needs the user and Known issues. Frame times are in The look «Лист», the reader and the drawings, the speed of the tools in Speed, in short. The report on the first build, phases 0 to 7, is `## Итог` at the end.
 
 How to run: `cargo run -p ade-ui` opens the real store in `~/Library/Application Support/Usta/usta.db`; `--demo` plays the scripted feed with no store; `--data <file>` uses another store; folders given as arguments are added as projects; `--smoke` never opens the user's store.
 
