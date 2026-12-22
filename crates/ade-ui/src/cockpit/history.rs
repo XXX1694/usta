@@ -33,7 +33,10 @@ impl Cockpit {
                 this.update(cx, |this, cx| this.show_history(id, events, cx))
                     .ok();
             }
-            Err(error) => tracing::warn!(%error, "the session history could not be read"),
+            Err(error) => {
+                tracing::warn!(%error, "the session history could not be read");
+                this.update(cx, |this, _| this.loaded.remove(&id)).ok();
+            }
         })
         .detach();
     }
