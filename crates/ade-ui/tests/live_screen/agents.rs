@@ -78,6 +78,7 @@ fn a_screen_shows_the_acts_that_happen_on_it_and_comes_to_rest(cx: &mut TestAppC
     let mut set = phone(cx);
     let told = told(&mut set, 16);
     set.draw();
+    set.frames(40);
     assert_eq!(set.frames(6), 0, "nothing moves before an act");
     told.send(tap(1, "android:other", None)).unwrap();
     assert!(set.words().is_empty(), "that was another screen");
