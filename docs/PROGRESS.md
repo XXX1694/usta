@@ -423,7 +423,7 @@ What a person sees of a password: `password ••••`, in the label and in t
 
 The person has the screen (`Live::hold`) after any touch, key, wheel or button for 6 s, after Take over for 60 s. An act waits up to 4 s for it and is then refused; after a touch of the person the agent has to read the screen again, because its references are old. An act that already runs is finished; one that stands in line for the device waits too.
 
-Not seen: a real agent on a real simulator or emulator with the cursor over it; only the demo phone.
+Seen on film with the cursor over it: the demo phone (`cursor-*.mp4`) and the real simulator in Settings, driven through Usta's own tools (`ios-cursor*.mp4`, all in `.ade/runtime/top-tier/live`). Not seen: a real Claude Code session doing it, and the cursor over the emulator or a web page. On a phone drawn narrower than about 100 points the label is cut to a word.
 
 ## Known issues
 
