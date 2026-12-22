@@ -1,6 +1,7 @@
-use ade_core::{AgentStatus, Project, TaskSession};
+use ade_core::{AgentStatus, Project, SessionId, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -13,12 +14,12 @@ use crate::brands::stack_mark;
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::format::age;
-use crate::ids;
 use crate::motion::hover_fill;
 use crate::signal::{Flag, mark};
 use crate::status::status_label;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{ROW_GROUP, diff_stat};
+use crate::{ids, session_menu};
 
 const PLACE: &str = "home";
 const ANSWER: &str = "Answer";
@@ -28,6 +29,22 @@ const SEPARATOR: &str = " · ";
 
 pub(super) fn lane(wide: Pixels) -> Div {
     h_flex().flex_none().w(wide).justify_end()
+}
+
+pub(super) fn more_lane(
+    cockpit: &Entity<Cockpit>,
+    id: Option<SessionId>,
+    place: &'static str,
+) -> Div {
+    h_flex()
+        .flex_none()
+        .w(size::KEY)
+        .ml(-space::S2)
+        .children(id.map(|id| {
+            session_menu::more(cockpit, id, place)
+                .invisible()
+                .group_hover(ROW_GROUP, |more| more.visible())
+        }))
 }
 
 pub(super) fn quiet_text(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -179,8 +196,10 @@ pub(super) fn session_row(
         .on_click(move |_, _, cx| open.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
         .child(
             h_flex()
+                .id(ids::session_menu(PLACE, id))
                 .h(size::ROW_INBOX)
-                .px(space::CARD)
+                .pl(space::CARD)
+                .pr(space::S3)
                 .gap(space::S4)
                 .child(
                     h_flex()
@@ -210,7 +229,9 @@ pub(super) fn session_row(
                         cx,
                     ))
                 }))
-                .child(lane(width::LANE_ACTION).child(action(cockpit, session, now, cx))),
+                .child(lane(width::LANE_ACTION).child(action(cockpit, session, now, cx)))
+                .child(more_lane(cockpit, Some(id), "home"))
+                .context_menu(session_menu::menu(cockpit, id)),
         )
         .children(rail)
 }

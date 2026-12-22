@@ -2,19 +2,22 @@ use std::sync::Arc;
 
 use ade_core::{GateStatus, TaskSession};
 use chrono::{DateTime, Utc};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Pixels, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div,
+};
 
 use super::Sidebar;
-use crate::cockpit::is_moving;
+use crate::cockpit::{Cockpit, is_moving};
 use crate::fill;
 use crate::format::{age, tokens};
-use crate::ids;
 use crate::signal::{Flag, mark};
 use crate::surface::list_row;
 use crate::tokens::{Type, size, space};
 use crate::widgets::ROW_GROUP;
+use crate::{ids, session_menu};
 
 const PLACE: &str = "sidebar";
 
@@ -111,6 +114,8 @@ impl Sidebar {
         let id = session.id;
         let moving = is_moving(session);
         let row = list_row(ids::sidebar_session(id), selected, window, cx);
+        let shown = session.clone();
+        let actions = trailing(&self.cockpit, session, moving, now, cx);
         let theme = cx.theme();
         let cockpit = self.cockpit.clone();
         let place = self
@@ -139,19 +144,12 @@ impl Sidebar {
                     .truncate()
                     .child(SharedString::from(session.title.clone())),
             )
-            .when(!moving, |title| {
-                title.child(
-                    div()
-                        .flex_none()
-                        .type_caption()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(age(session.updated_at, now))),
-                )
-            });
+            .child(actions);
+        let menu = session_menu::menu(&self.cockpit, id);
         row.group(ROW_GROUP)
             .h(height(session))
             .on_click(move |_, _, cx| {
-                cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                cockpit.update(cx, |cockpit, cx| cockpit.open_earlier(shown.clone(), cx));
             })
             .child(
                 v_flex()
@@ -161,8 +159,42 @@ impl Sidebar {
                     .when(moving, |body| body.child(caption(session, place, cx))),
             )
             .test_support()
+            .context_menu(menu)
             .into_any_element()
     }
+}
+
+fn trailing(
+    cockpit: &Entity<Cockpit>,
+    session: &TaskSession,
+    moving: bool,
+    now: DateTime<Utc>,
+    cx: &App,
+) -> Div {
+    let more = session_menu::more(cockpit, session.id, PLACE)
+        .absolute()
+        .top_0()
+        .right_0()
+        .bottom_0()
+        .items_center()
+        .invisible()
+        .group_hover(ROW_GROUP, |more| more.visible());
+    h_flex()
+        .relative()
+        .flex_none()
+        .justify_end()
+        .h(size::KEY)
+        .min_w(size::KEY)
+        .when(!moving, |slot| {
+            slot.child(
+                div()
+                    .type_caption()
+                    .text_color(cx.theme().muted_foreground)
+                    .group_hover(ROW_GROUP, |age| age.invisible())
+                    .child(SharedString::from(age(session.updated_at, now))),
+            )
+        })
+        .child(more)
 }
 
 #[cfg(test)]

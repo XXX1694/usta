@@ -1,6 +1,7 @@
 mod asks;
 mod crew;
 mod events;
+mod forget;
 mod gates;
 mod messages;
 mod questions;
@@ -313,14 +314,8 @@ impl Engine {
                     live.settle(&before, &self.bus);
                 }
             }
-            BusRecv::Event(BusEvent::ProjectRemoved(project)) => {
-                self.sessions.retain(|_, live| {
-                    let removed = live.session.project_id == Some(project);
-                    if removed {
-                        live.let_go();
-                    }
-                    !removed
-                });
+            BusRecv::Event(event @ (BusEvent::ProjectRemoved(_) | BusEvent::SessionDeleted(_))) => {
+                self.forget(&event);
             }
             BusRecv::Closed => return false,
             _ => {}

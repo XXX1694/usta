@@ -88,6 +88,8 @@ The sidebar reads from top to bottom: the head, Home / Search / New session in o
 
 - Active holds every session that works, asks something or has failed checks, in the order of the projects. A session keeps its place when it asks, so ⌘1–9 keep their targets. Its row is `ROW_TWO` tall: the title takes the whole width in body 500, the caption under it says "project · 3/4 · +52 −4", or the question in amber, or "Checks failed" in red.
 - A resting session is one 32 px line under its project: the mark, the title in quiet text and the age. One that is ready for review has a green dot and bright text.
+- Ended sessions fold under their project into one quiet line `ROW_SM` tall, "Earlier ›" with the count at the right, on the line of the titles. Unfolded it lists them newest first, eight at a time with "Show more", read from the store only then; "Archived" is the last line of it. A click opens the history.
+- A session row in the sidebar and on Home has one menu, on right-click and on the ⋯ that replaces the age under the pointer: Rename…, Pin / Unpin, then End session for a running one, or Resume and Archive for an ended one, and Delete… last in red.
 - A project without sessions is one row and opens its page; groups with sessions keep `S2` around them. The + beside Projects adds one.
 - Only one thing is selected at a time: a page, a session or a project.
 

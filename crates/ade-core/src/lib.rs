@@ -32,7 +32,7 @@ pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
-pub use store::Store;
+pub use store::{EarlierCount, EarlierTitle, Store};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{
     FileChange, RowKind, RowLabel, Timeline, TimelineChange, TimelineItem, ToolRow,

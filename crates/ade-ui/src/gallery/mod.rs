@@ -3,6 +3,7 @@ mod components;
 mod composer;
 mod foundations;
 mod look;
+mod sessions;
 mod steps;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -21,7 +22,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 26] = [
+const SECTIONS: [(&str, &str, Sample); 27] = [
     (
         "Colour",
         "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
@@ -121,6 +122,11 @@ const SECTIONS: [(&str, &str, Sample); 26] = [
         "Rows",
         "Selected is stronger than hovered. A row never draws a leading bar. An empty state says one sentence and offers one action.",
         components::rows,
+    ),
+    (
+        "Past sessions",
+        "Ended sessions fold into one quiet line under their project, a page at a time, with the archived ones behind a line of their own. A row under the pointer trades its age for ⋯, the same menu as a right-click.",
+        sessions::past,
     ),
     (
         "Status",

@@ -1,0 +1,213 @@
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, BusEvent, SessionId, Store, StoreError, TaskSession};
+use gpui_kit::{App, AppContext as _, Context};
+
+use super::{CenterView, Change, Cockpit, Trouble};
+use crate::storage::rested;
+
+const NAME_LIMIT: usize = 72;
+const ENDED_HERE: &str = "Ended in Usta";
+const NOT_KEPT: &str = "The change to the session was not saved";
+const NOT_DELETED: &str = "The session was not deleted";
+
+pub fn given_name(typed: &str) -> Option<String> {
+    let line = typed.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let kept: String = line.chars().take(NAME_LIMIT).collect();
+    Some(kept.trim_end().to_owned())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ending {
+    pub working: bool,
+    pub terminals: usize,
+    pub queued: usize,
+}
+
+impl Cockpit {
+    pub fn is_running(&self, id: SessionId, cx: &App) -> bool {
+        self.state
+            .session(id)
+            .is_some_and(|known| known.is_active())
+            || self.terminals.read(cx).running_in(id, cx) > 0
+    }
+
+    pub fn ending(&self, id: SessionId, cx: &App) -> Ending {
+        Ending {
+            working: self.state.session(id).is_some_and(|session| {
+                matches!(
+                    session.agent_status,
+                    AgentStatus::Working | AgentStatus::NeedsYou
+                )
+            }),
+            terminals: self.terminals.read(cx).running_in(id, cx),
+            queued: self.queued_for(id),
+        }
+    }
+
+    pub fn end_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if !self.is_running(id, cx) {
+            return;
+        }
+        self.terminals
+            .update(cx, |terminals, cx| terminals.forget(id, cx));
+        self.links.forget(id);
+        self.release_device(id, cx);
+        self.settle(id, AgentStatus::Done, ENDED_HERE.to_owned(), cx);
+        cx.notify();
+    }
+
+    pub fn rename_session(&mut self, id: SessionId, typed: &str, cx: &mut Context<Self>) -> bool {
+        let Some(name) = given_name(typed) else {
+            return false;
+        };
+        let unchanged = self
+            .known_session(id)
+            .is_none_or(|session| session.title == name);
+        if unchanged {
+            return false;
+        }
+        self.remark(id, |session| session.rename(name), cx)
+    }
+
+    pub fn archive_session(&mut self, id: SessionId, archived: bool, cx: &mut Context<Self>) {
+        if archived && self.is_running(id, cx) {
+            return;
+        }
+        if archived {
+            self.pinned.retain(|pinned| *pinned != id);
+            if self.shown_session() == Some(id) {
+                self.view = CenterView::Home;
+            }
+        }
+        self.remark(id, |session| session.archived = archived, cx);
+    }
+
+    fn remark(
+        &mut self,
+        id: SessionId,
+        edit: impl FnOnce(&mut TaskSession),
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(known) = self.known_session(id) else {
+            return false;
+        };
+        let mut session = TaskSession::clone(&known);
+        edit(&mut session);
+        let marked = session.clone();
+        let held = self.state.mark(id, |known| *known = marked);
+        self.remark_shelved(&session);
+        if held {
+            cx.emit(Change::Session(id));
+        }
+        self.keep(move |store| store.keep_marks(&session), cx);
+        cx.notify();
+        true
+    }
+
+    fn keep(
+        &mut self,
+        write: impl FnOnce(&Store) -> Result<(), StoreError> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        let written = cx.background_spawn(async move { write(&store) });
+        cx.spawn(async move |this, cx| {
+            let written = written.await;
+            this.update(cx, |this, cx| match written {
+                Ok(()) => this.refresh_earlier(cx),
+                Err(error) => {
+                    tracing::warn!(%error, "a session was not saved");
+                    let why = format!("It is back after a restart. {error}");
+                    this.report(Trouble::new("session-kept", NOT_KEPT, why), cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn delete_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if self.is_running(id, cx) {
+            return;
+        }
+        let Some(session) = self.known_session(id) else {
+            return;
+        };
+        let Some(store) = self.store.clone() else {
+            return self.let_go_of(&session, cx);
+        };
+        let deleted = cx.background_spawn(async move { store.delete_session(id) });
+        cx.spawn(async move |this, cx| {
+            let deleted = deleted.await;
+            this.update(cx, |this, cx| match deleted {
+                Ok(()) => this.let_go_of(&session, cx),
+                Err(error) => {
+                    tracing::warn!(%error, "a session was not deleted");
+                    let why = format!("It is still in the list. {error}");
+                    this.report(Trouble::new("session-deleted", NOT_DELETED, why), cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn let_go_of(&mut self, session: &Arc<TaskSession>, cx: &mut Context<Self>) {
+        let id = session.id;
+        self.forget_shelved(id);
+        self.pinned.retain(|pinned| *pinned != id);
+        self.dispatch(BusEvent::SessionDeleted(id), cx);
+        self.refresh_earlier(cx);
+        if let (Some(project), Some(_)) = (session.project_id, session.slot) {
+            self.review_worktrees(project, false, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn restore_pins(&mut self, pinned: Vec<SessionId>, cx: &mut Context<Self>) {
+        self.pinned = pinned;
+        self.hydrate_pins(cx);
+        cx.notify();
+    }
+
+    pub(super) fn hydrate_pins(&mut self, cx: &mut Context<Self>) {
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        let missing: Vec<SessionId> = self
+            .pinned
+            .iter()
+            .copied()
+            .filter(|id| self.state.session(*id).is_none())
+            .collect();
+        if missing.is_empty() {
+            return;
+        }
+        let read = cx.background_spawn(async move {
+            missing
+                .into_iter()
+                .map(|id| (id, store.session(id)))
+                .collect::<Vec<_>>()
+        });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            this.update(cx, |this, cx| {
+                for (id, found) in read {
+                    match found {
+                        Ok(Some(session)) if !session.archived => {
+                            this.admit_pinned(Arc::new(rested(session)), cx);
+                        }
+                        Ok(_) => this.pinned.retain(|pinned| *pinned != id),
+                        Err(error) => tracing::warn!(%error, "a pinned session was not read"),
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}

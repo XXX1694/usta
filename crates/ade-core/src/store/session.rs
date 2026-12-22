@@ -16,6 +16,7 @@ const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, age
      gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at, \
      project_id, agent, model, activity, attention, tasks, context_used, context_window, \
      plan_five_hour, plan_weekly, agent_session, transcript, effort, orchestrates";
+const MARKS: &str = "given_title, archived";
 
 struct SessionRow {
     id: String,
@@ -43,6 +44,8 @@ struct SessionRow {
     transcript: Option<String>,
     effort: Option<String>,
     orchestrates: bool,
+    given_title: Option<String>,
+    archived: bool,
 }
 
 impl SessionRow {
@@ -81,6 +84,8 @@ impl SessionRow {
             transcript: row.get(26)?,
             effort: row.get(27)?,
             orchestrates: row.get(28)?,
+            given_title: row.get(29)?,
+            archived: row.get(30)?,
         })
     }
 
@@ -117,6 +122,10 @@ impl SessionRow {
         });
         session.agent_session = self.agent_session;
         session.transcript = self.transcript.map(PathBuf::from);
+        if let Some(given) = self.given_title {
+            session.rename(given);
+        }
+        session.archived = self.archived;
         Ok(session)
     }
 }
@@ -139,7 +148,9 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
              context_used = excluded.context_used, context_window = excluded.context_window, \
              plan_five_hour = excluded.plan_five_hour, plan_weekly = excluded.plan_weekly, \
              agent_session = excluded.agent_session, transcript = excluded.transcript, \
-             effort = excluded.effort, orchestrates = excluded.orchestrates"
+             effort = excluded.effort, orchestrates = excluded.orchestrates, \
+             archived = CASE WHEN excluded.agent_status IN ('done', 'failed') \
+             THEN sessions.archived ELSE 0 END"
         ),
         params![
             session.id.to_string(),
@@ -188,7 +199,7 @@ impl Store {
         let connection = self.lock()?;
         let row = connection
             .query_row(
-                &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
+                &format!("SELECT {COLUMNS}, {MARKS} FROM sessions WHERE id = ?1"),
                 params![id.to_string()],
                 SessionRow::read,
             )
@@ -204,18 +215,29 @@ impl Store {
         self.query_sessions("WHERE project_id = ?1", params![project_id.to_string()])
     }
 
-    fn query_sessions(
+    pub(super) fn query_sessions(
         &self,
         filter: &str,
         arguments: &[&dyn rusqlite::ToSql],
     ) -> Result<Vec<TaskSession>, StoreError> {
         let connection = self.lock()?;
-        let mut statement = connection.prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions {filter} ORDER BY updated_at DESC, id DESC"
-        ))?;
-        let rows = statement
-            .query_map(arguments, SessionRow::read)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        rows.into_iter().map(SessionRow::decode).collect()
+        read_sessions(&connection, filter, arguments)
     }
+}
+
+fn read_sessions(
+    connection: &Connection,
+    filter: &str,
+    arguments: &[&dyn rusqlite::ToSql],
+) -> Result<Vec<TaskSession>, StoreError> {
+    let order = "ORDER BY updated_at DESC, id DESC";
+    let limit = filter.find("LIMIT").unwrap_or(filter.len());
+    let (filter, limit) = filter.split_at(limit);
+    let mut statement = connection.prepare(&format!(
+        "SELECT {COLUMNS}, {MARKS} FROM sessions {filter} {order} {limit}"
+    ))?;
+    let rows = statement
+        .query_map(arguments, SessionRow::read)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter().map(SessionRow::decode).collect()
 }

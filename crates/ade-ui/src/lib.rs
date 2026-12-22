@@ -32,6 +32,7 @@ pub mod projects;
 pub mod quit;
 mod segmented;
 mod session;
+mod session_menu;
 mod settings;
 mod shell;
 pub mod shortcuts;

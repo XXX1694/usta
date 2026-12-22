@@ -247,7 +247,13 @@ impl Cockpit {
         }
     }
 
-    fn settle(&mut self, id: SessionId, status: AgentStatus, note: String, cx: &mut Context<Self>) {
+    pub(super) fn settle(
+        &mut self,
+        id: SessionId,
+        status: AgentStatus,
+        note: String,
+        cx: &mut Context<Self>,
+    ) {
         let Some(current) = self.state.session(id) else {
             return;
         };

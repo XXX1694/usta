@@ -33,6 +33,7 @@ pub struct CockpitState {
     sessions: Vec<Arc<TaskSession>>,
     timelines: HashMap<SessionId, Timeline>,
     protected: HashSet<SessionId>,
+    deleted: HashSet<SessionId>,
 }
 
 impl CockpitState {
@@ -109,7 +110,8 @@ impl CockpitState {
     pub fn last_ended(&self, project: ProjectId) -> Option<&Arc<TaskSession>> {
         self.sessions
             .iter()
-            .filter(|session| !session.is_active() && session.project_id == Some(project))
+            .filter(|session| !session.is_active() && !session.archived)
+            .filter(|session| session.project_id == Some(project))
             .max_by_key(|session| session.updated_at)
     }
 
@@ -158,6 +160,7 @@ impl CockpitState {
             }
             BusEvent::ProjectRemoved(id) => self.remove_project(*id, changes),
             BusEvent::Session(session) => self.upsert_session(session, changes),
+            BusEvent::SessionDeleted(id) => self.delete_session(*id, changes),
             BusEvent::Trace(trace) => {
                 let session = trace.session_id;
                 if self.session(session).is_none() {
@@ -197,13 +200,38 @@ impl CockpitState {
         }
     }
 
+    pub(super) fn mark(&mut self, id: SessionId, edit: impl FnOnce(&mut TaskSession)) -> bool {
+        let known = self.sessions.iter_mut().find(|known| known.id == id);
+        let marked = known.map(|known| edit(Arc::make_mut(known)));
+        marked.is_some()
+    }
+
+    fn delete_session(&mut self, id: SessionId, changes: &mut Vec<Change>) {
+        self.deleted.insert(id);
+        self.timelines.remove(&id);
+        let before = self.sessions.len();
+        self.sessions.retain(|session| session.id != id);
+        if self.sessions.len() != before {
+            changes.push(Change::SessionRemoved(id));
+        }
+    }
+
     fn upsert_session(&mut self, session: &Arc<TaskSession>, changes: &mut Vec<Change>) {
+        if self.deleted.contains(&session.id) {
+            return;
+        }
         match self
             .sessions
             .iter_mut()
             .find(|known| known.id == session.id)
         {
-            Some(known) => *known = Arc::clone(session),
+            Some(known) => {
+                let mut heard = Arc::clone(session);
+                if known.given_title.is_some() || known.archived || heard.archived {
+                    Arc::make_mut(&mut heard).keep_marks(known);
+                }
+                *known = heard;
+            }
             None => self.sessions.push(Arc::clone(session)),
         }
         changes.push(Change::Session(session.id));

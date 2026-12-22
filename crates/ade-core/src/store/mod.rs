@@ -1,6 +1,7 @@
 mod activity;
 mod codec;
 mod handoff;
+mod manage;
 mod migrations;
 mod project;
 mod session;
@@ -14,6 +15,8 @@ use rusqlite::Connection;
 use crate::bus::BusEvent;
 use crate::error::StoreError;
 use crate::project::Project;
+
+pub use manage::{EarlierCount, EarlierTitle};
 
 #[derive(Debug)]
 pub struct Store {
@@ -55,6 +58,7 @@ impl Store {
                 BusEvent::Project(project) => keep_project(&transaction, project)?,
                 BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
+                BusEvent::SessionDeleted(id) => manage::delete(&transaction, *id)?,
                 BusEvent::Reply(_) => {}
             }
         }

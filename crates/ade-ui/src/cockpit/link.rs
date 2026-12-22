@@ -191,6 +191,10 @@ impl Cockpit {
         };
     }
 
+    pub fn queued_for(&self, id: SessionId) -> usize {
+        self.links.queued.get(&id).copied().unwrap_or(0)
+    }
+
     pub fn queued_messages(&self) -> usize {
         self.links.queued.values().sum()
     }
