@@ -3,6 +3,8 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+#[cfg(target_os = "macos")]
+mod emulator;
 mod idle;
 mod live;
 #[cfg(target_os = "macos")]

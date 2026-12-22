@@ -2,6 +2,7 @@ mod agents;
 mod git;
 mod phones;
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use ade_core::{
@@ -17,7 +18,7 @@ use crate::cockpit::{Cockpit, PanelTab};
 use crate::glass::Screen;
 use crate::panel::Panel;
 use crate::shell::Shell;
-use agents::Agents;
+use agents::{Agents, Errand};
 
 pub use phones::{demo_toolbox, hand_out, pass, scene_toolbox};
 
@@ -29,6 +30,7 @@ pub struct Stage {
     agents: Agents,
     player: Player,
     phone: Option<SessionId>,
+    errands: Option<VecDeque<Errand>>,
     playing: Option<Task<()>>,
     _heard: [Task<()>; 2],
 }
@@ -85,6 +87,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         agents: Agents::with(toolbox),
         player,
         phone,
+        errands: phones::errands_on_a_real_device(),
         playing: None,
         _heard: [listen(replies, cx), hear(prompts, cx)],
     });
@@ -175,8 +178,12 @@ impl Stage {
         };
         self.tell(events, cx);
         if let Some(phone) = self.phone {
-            for one in called {
-                self.agents.call(phone, one);
+            let errands: Vec<Errand> = match &mut self.errands {
+                Some(errands) => errands.pop_front().into_iter().collect(),
+                None => called.into_iter().map(Errand::from).collect(),
+            };
+            for errand in errands {
+                self.agents.call(phone, errand);
             }
         }
         true

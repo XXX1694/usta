@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -145,19 +147,29 @@ pub(super) enum Move {
     Calls(Who, &'static [Call]),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Call {
-    pub tool: &'static str,
-    given: &'static str,
+    pub tool: Cow<'static, str>,
+    given: Cow<'static, str>,
 }
 
 impl Call {
     pub(super) const fn of(tool: &'static str, given: &'static str) -> Self {
-        Self { tool, given }
+        Self {
+            tool: Cow::Borrowed(tool),
+            given: Cow::Borrowed(given),
+        }
+    }
+
+    pub fn told(tool: &str, given: &str) -> Self {
+        Self {
+            tool: Cow::Owned(tool.to_owned()),
+            given: Cow::Owned(given.to_owned()),
+        }
     }
 
     pub fn arguments(&self) -> Value {
-        serde_json::from_str(self.given).unwrap_or_default()
+        serde_json::from_str(&self.given).unwrap_or_default()
     }
 }
 

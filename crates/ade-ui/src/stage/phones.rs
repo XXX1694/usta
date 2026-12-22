@@ -6,6 +6,7 @@ use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, ProjectId, SessionI
 use ade_devices::{Beats, Device, DeviceError};
 use ade_mcp::{DemoMachine, Listed, Machine, ThisMac, Toolbox};
 
+use super::agents::{Errand, errands};
 use crate::offscreen;
 
 pub(super) const PHONE: &str = ade_devices::DEMO_PHONE;
@@ -15,6 +16,7 @@ const MOST: usize = 4;
 const UNHEARD: usize = 16;
 const AN_ACT: Duration = Duration::from_millis(180);
 const REAL_DEVICE: &str = "USTA_STAGE_DEVICE";
+const REAL_CALLS: &str = "USTA_STAGE_CALLS";
 
 pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     let home = std::env::temp_dir().join(FOLDER);
@@ -25,12 +27,26 @@ pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     Toolbox::on(bus.clone(), &home, machine)
 }
 
+fn named_in(variable: &str) -> Option<String> {
+    let value = std::env::var(variable).ok()?;
+    (offscreen::is_driven() && !value.is_empty()).then_some(value)
+}
+
 fn real_device() -> Option<RealDevice> {
-    let id = std::env::var(REAL_DEVICE).ok()?;
-    (offscreen::is_driven() && !id.is_empty()).then(|| RealDevice {
+    named_in(REAL_DEVICE).map(|id| RealDevice {
         mac: ThisMac::default(),
         id,
     })
+}
+
+pub(super) fn errands_on_a_real_device() -> Option<VecDeque<Errand>> {
+    named_in(REAL_DEVICE)?;
+    let told = named_in(REAL_CALLS).map(std::fs::read_to_string);
+    let told = told.transpose().unwrap_or_else(|error| {
+        tracing::warn!(%error, "the calls for the real device were not read");
+        None
+    });
+    Some(errands(&told.unwrap_or_default()))
 }
 
 struct RealDevice {

@@ -54,8 +54,8 @@ impl Desk<'_> {
     }
 }
 
-fn answers(desk: &mut Desk<'_>) {
-    let mut delay = Frames::new("hand_to_painted_picture_ios_simulator");
+pub fn answers(desk: &mut Desk<'_>, name: &'static str) {
+    let mut delay = Frames::new(name);
     let (mut y, mut way) = (LOWEST, -1.);
     desk.touch(Phase::Down, y);
     for _ in 0..4 {
@@ -83,7 +83,7 @@ fn answers(desk: &mut Desk<'_>) {
     assert!(p95 < Duration::from_millis(150), "took {p95:?}");
 }
 
-fn flows(desk: &mut Desk<'_>) {
+pub fn flows(desk: &mut Desk<'_>) {
     desk.quiet();
     let begun = Instant::now();
     let (mut painted, mut last, mut moves) = (0, desk.number(), 0);
@@ -101,7 +101,7 @@ fn flows(desk: &mut Desk<'_>) {
     }
     desk.touch(Phase::Cancel, LOWEST);
     let rate = f64::from(painted) / begun.elapsed().as_secs_f64();
-    println!("painted pictures a second of a scrolled simulator: {rate:.1}");
+    println!("painted pictures a second of a scrolled screen: {rate:.1}");
     assert!(rate >= 30., "{rate}");
 }
 
@@ -124,7 +124,7 @@ fn a_moved_finger_is_seen_in_the_panel_on_a_real_simulator(cx: &mut TestAppConte
         });
         assert_eq!(source.not_the_best, None);
         std::thread::sleep(Duration::from_secs(2));
-        answers(&mut desk);
+        answers(&mut desk, "hand_to_painted_picture_ios_simulator");
         flows(&mut desk);
         screen.read_with(desk.cx, |screen, _| screen.live().close());
     }));
