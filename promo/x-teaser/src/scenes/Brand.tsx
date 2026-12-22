@@ -1,7 +1,8 @@
 import { interpolate, useCurrentFrame } from "remotion";
-import { color, glide, sans, settle } from "../look";
+import { color, glide, settle } from "../look";
 import { ProudEagle } from "../parts/Eagle";
 import { Ornament } from "../parts/Ornament";
+import { Wordmark } from "../parts/Wordmark";
 import { Words } from "../parts/Words";
 import { beat, CUTS, FPS, HEIGHT, WIDTH } from "../time";
 
@@ -14,6 +15,7 @@ export const Brand = () => {
   const fold = interpolate(frame, [beat(3.4), beat(5)], [0, 1], { easing: glide, ...hold });
   const punch = interpolate(frame, [0, 26], [336, 318], { easing: settle, ...hold });
   const name = interpolate(frame, [beat(4.2), beat(4.2) + 44], [0, 1], { easing: settle, ...hold });
+  const spark = interpolate(frame, [beat(5), beat(5) + 9, beat(5) + 26], [0, 1.35, 1], hold);
   const leave = interpolate(frame, [beat(CUTS.touch - CUTS.brand) - 14, beat(CUTS.touch - CUTS.brand)], [1, 0], hold);
   const side = punch + (226 - punch) * fold;
   return (
@@ -31,23 +33,7 @@ export const Brand = () => {
         scale={1.1}
       />
       <ProudEagle left={960 - fold * 306} top={540 - fold * 76} side={side} seconds={seconds + 0.18} id="brand" />
-      <div
-        style={{
-          position: "absolute",
-          left: 800,
-          top: 340,
-          fontFamily: sans,
-          fontSize: 236,
-          fontWeight: 650,
-          letterSpacing: "-0.05em",
-          lineHeight: 1,
-          color: color.text,
-          opacity: name,
-          transform: `translateX(${(1 - name) * -70}px)`,
-        }}
-      >
-        Usta
-      </div>
+      <Wordmark size={236} spark={spark} style={{ position: "absolute", left: 800, top: 340, opacity: name, transform: `translateX(${(1 - name) * -70}px)` }} />
       <div style={{ position: "absolute", left: 0, right: 0, top: 648, textAlign: "center" }}>
         <Words text="The first Kazakh agentic IDE" at={beat(5)} size={76} />
       </div>

@@ -2,6 +2,7 @@ import { AbsoluteFill, Img, staticFile } from "remotion";
 import { color, sans } from "./look";
 import { EYE, HEAD, VIEW } from "./logo/shape";
 import { Ornament } from "./parts/Ornament";
+import { Wordmark } from "./parts/Wordmark";
 
 export const COVER_WIDTH = 1280;
 export const COVER_HEIGHT = 640;
@@ -41,7 +42,7 @@ export const Cover = ({ still, width, height }: { still: string; width: number; 
     <svg width={118} height={118} viewBox={VIEW} style={{ position: "absolute", left: 66, top: 112 }}>
       <path d={`${HEAD}${EYE}`} fill={color.agent} fillRule="evenodd" />
     </svg>
-    <div style={{ position: "absolute", left: 204, top: 104, fontSize: 138, fontWeight: 650, letterSpacing: "-0.05em", lineHeight: 1 }}>Usta</div>
+    <Wordmark size={138} style={{ position: "absolute", left: 204, top: 104 }} />
     <div style={{ position: "absolute", left: 70, top: 288, fontSize: 68, fontWeight: 600, letterSpacing: "-0.038em", lineHeight: 1.06, whiteSpace: "nowrap" }}>
       The first Kazakh
       <br />
