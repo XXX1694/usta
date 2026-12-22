@@ -1,28 +1,37 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { color, HANDLE, sans } from "../look";
+import { COVERS, Dot } from "../parts/Dot";
 import { ProudEagle } from "../parts/Eagle";
 import { Ornament } from "../parts/Ornament";
 import { Words } from "../parts/Words";
-import { beat, FPS, HEIGHT, WIDTH } from "../time";
+import { beat, CUTS, FPS, HEIGHT, WIDTH } from "../time";
+
+const LONG = beat(CUTS.end - CUTS.close);
+export const FALLS = 26;
+const EAGLE = { left: 960, top: 272, side: 236 };
+const EYE = { left: EAGLE.left + EAGLE.side * 0.068, top: EAGLE.top - EAGLE.side * 0.182 };
 
 const hold = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 export const Close = () => {
   const frame = useCurrentFrame();
   const seconds = frame / FPS;
-  const wave = interpolate(frame, [0, 90], [0, 1500], { easing: (share) => 1 - (1 - share) ** 2.2, ...hold });
-  const rest = interpolate(frame, [30, 110], [0.6, 0.3], hold);
+  const fall = interpolate(frame, [0, FALLS], [1, 0], { easing: (share) => 1 - (1 - share) ** 2.3, ...hold });
+  const after = Math.max(0, frame - FALLS + 6);
+  const wave = interpolate(after, [0, 90], [0, 1500], { easing: (share) => 1 - (1 - share) ** 2.2, ...hold });
+  const rest = interpolate(after, [30, 110], [0.7, 0.3], hold);
   return (
-    <>
-      <Ornament left={960} top={540} width={WIDTH} height={HEIGHT} wave={wave} seconds={seconds} strength={rest} ground={0.4} hollow={130} />
-      <ProudEagle left={960} top={258} side={212} seconds={seconds + 0.18} id="close" />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 410, textAlign: "center" }}>
-        <Words text="Follow the build" at={8} size={150} weight={650} />
-        <Words text={HANDLE} at={beat(1.6)} size={96} tint={color.agent} style={{ marginTop: 18 }} />
+    <div style={{ position: "absolute", inset: 0, transform: `scale(${1 + 0.035 * (frame / LONG)})` }}>
+      <Ornament left={960} top={540} width={WIDTH} height={HEIGHT} wave={wave} seconds={seconds} strength={rest} ground={0.4} hollow={150} clear={{ left: EAGLE.left, top: EAGLE.top, radius: 176 }} />
+      <ProudEagle {...EAGLE} seconds={Math.max(0, (frame - FALLS) / FPS + 0.16)} id="close" />
+      <Dot {...EYE} radius={COVERS * fall ** 1.5 + (frame < FALLS ? 10 : 0)} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: 430, textAlign: "center" }}>
+        <Words text="Follow the build" at={FALLS + 14} size={156} weight={680} />
+        <Words text={HANDLE} at={FALLS + 40} size={100} tint={color.agent} style={{ marginTop: 16 }} />
       </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 850, textAlign: "center", fontFamily: sans }}>
-        <Words text="Usta, the first Kazakh agentic IDE. Coming to macOS." at={beat(3)} size={44} weight={450} tint={color.quiet} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: 866, textAlign: "center", fontFamily: sans }}>
+        <Words text="Usta, the first Kazakh agentic IDE. Coming to macOS." at={FALLS + 84} size={44} weight={450} tint={color.quiet} step={2} />
       </div>
-    </>
+    </div>
   );
 };

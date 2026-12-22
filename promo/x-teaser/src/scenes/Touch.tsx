@@ -1,65 +1,60 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { project, viewAt, type Shot } from "../camera";
+import { smooth } from "../logo/state";
 import { color, glide, settle } from "../look";
-import { AppWindow, Only } from "../parts/AppWindow";
+import { AppWindow } from "../parts/AppWindow";
+import { COVERS, Dot } from "../parts/Dot";
+import { Space } from "../parts/Space";
 import { Words } from "../parts/Words";
 import { beat, CUTS } from "../time";
 
-const PANEL = { x: 966, y: 92, width: 474, height: 572 };
-const FROM = 20;
+const PANEL = { x: 972, y: 104, width: 456, height: 554, round: 0 };
+const PHONE = { x: 1076, y: 113, width: 248, height: 511, round: 55 };
+const FROM = 50;
 const PRESS = 108 - FROM;
 const RELEASE = 144 - FROM;
-
-const SHOTS: Shot[] = [
-  { at: 0, x: 1200, y: 385, zoom: 1.74, left: 1390, top: 560 },
-  { at: beat(14), x: 1200, y: 385, zoom: 1.84, left: 1390, top: 548, ease: (share) => share },
-];
+const LONG = beat(CUTS.board - CUTS.touch);
+const LANDS = 22;
+const FINGER = 29;
 
 const hold = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+
+const SHOTS: Shot[] = [
+  { at: 0, x: 1200, y: 376, zoom: 1.72, left: 960, top: 530 },
+  { at: LONG, x: 1200, y: 376, zoom: 1.82, left: 960, top: 530, ease: (share) => share },
+];
 
 export const Touch = () => {
   const frame = useCurrentFrame();
   const view = viewAt(SHOTS, frame);
-  const enter = interpolate(frame, [0, 34], [0, 1], { easing: settle, ...hold });
-  const leave = interpolate(frame, [beat(CUTS.board - CUTS.touch) - 12, beat(CUTS.board - CUTS.touch)], [1, 0], hold);
-  const reach = interpolate(frame, [PRESS - 52, PRESS - 12], [0, 1], { easing: glide, ...hold });
-  const drag = interpolate(frame, [PRESS, RELEASE], [0, 1], { easing: (share) => share * share * (3 - 2 * share), ...hold });
-  const down = frame >= PRESS && frame <= RELEASE;
-  const hand = project(view, 1310 - 80 * reach - 4 * drag, 700 - 200 * reach - 190 * drag);
+  const reach = interpolate(frame, [LANDS - 6, PRESS - 4], [0, 1], { easing: glide, ...hold });
+  const drag = smooth((frame - PRESS) / (RELEASE - PRESS));
+  const press = smooth((frame - PRESS + 5) / 5) * (1 - smooth((frame - RELEASE) / 8));
+  const shrink = interpolate(frame, [0, LANDS], [1, 0], { easing: (share) => 1 - (1 - share) ** 3, ...hold });
+  const lift = smooth((frame - RELEASE - 4) / 20);
+  const ring = interpolate(frame, [PRESS, PRESS + 26], [0, 1], { easing: settle, ...hold });
+  const hand = project(view, 1356 - 126 * reach - 4 * drag, 640 - 140 * reach - 190 * drag);
+  const orbit = frame / LONG;
   return (
-    <div style={{ position: "absolute", inset: 0, opacity: enter * leave }}>
-      <div style={{ position: "absolute", inset: 0, transform: `translateY(${(1 - enter) * 60}px)` }}>
-        <AppWindow film="c-take" view={view} from={FROM}>
-          <Only pane={PANEL} />
-        </AppWindow>
-        <svg
-          width={64}
-          height={64}
-          viewBox="0 0 24 24"
-          style={{
-            position: "absolute",
-            left: hand.left - 8,
-            top: hand.top - 5,
-            opacity: reach,
-            transform: `scale(${down ? 0.88 : 1})`,
-            transformOrigin: "12% 8%",
-          }}
-        >
-          <path d="M3 2 L3 18.2 L7.1 14.6 L9.9 21 L12.8 19.8 L10 13.5 L15.6 13.1 Z" fill="#050505" stroke="#ffffff" strokeWidth={1.3} strokeLinejoin="round" />
-        </svg>
+    <>
+      <Space yaw={20 - 26 * orbit} pitch={7 - 5 * orbit} depth={-26 * press}>
+        <AppWindow film="c-take" view={view} from={FROM} clip={PANEL} body={PHONE} />
+        {frame >= PRESS && <Dot left={hand.left} top={hand.top} radius={FINGER + 70 * ring} strength={0.4 * (1 - ring)} />}
+        <div style={{ position: "absolute", inset: 0, transform: "translateZ(24px)" }}>
+          <Dot left={hand.left} top={hand.top} radius={FINGER * (1 - 0.2 * press) * (1 + 0.5 * lift) + COVERS * shrink ** 1.5} strength={(shrink > 0 ? 1 : 0.94) * (1 - lift)} />
+        </div>
+      </Space>
+      <div style={{ position: "absolute", left: 96, top: 396, whiteSpace: "nowrap" }}>
+        <Words text="Touch" at={12} size={118} />
+        <Words text="the screen." at={16} size={118} />
       </div>
-      <div style={{ position: "absolute", left: 130, top: 372, width: 860 }}>
-        <Words text="Touch the screen." at={14} size={108} />
-        <Words text="The agent waits." at={PRESS + 16} size={108} tint={color.agent} style={{ marginTop: 14 }} />
-        <Words
-          text="Live iOS Simulator and Android emulator, inside the IDE."
-          at={PRESS + 80}
-          size={42}
-          weight={450}
-          tint={color.quiet}
-          style={{ marginTop: 44, width: 640, lineHeight: 1.32 }}
-        />
+      <div style={{ position: "absolute", left: 1322, top: 396, whiteSpace: "nowrap" }}>
+        <Words text="The agent" at={PRESS + 10} size={118} tint={color.agent} />
+        <Words text="waits." at={PRESS + 14} size={118} tint={color.agent} />
       </div>
-    </div>
+      <div style={{ position: "absolute", left: 1326, top: 690, width: 520 }}>
+        <Words text="Live iOS and Android, right inside the IDE." at={PRESS + 58} size={40} weight={450} tint={color.quiet} step={2} style={{ lineHeight: 1.3 }} />
+      </div>
+    </>
   );
 };

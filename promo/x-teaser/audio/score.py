@@ -5,16 +5,16 @@ import numpy as np
 
 RATE = 48_000
 BEAT = 0.5
-BARS = 22
+BARS = 20
 LENGTH = BARS * 4 * BEAT
 TAIL = 1.5
 RNG = np.random.default_rng(1694)
 
-DROP = 16
-BOARD = 40
-HOME = 56
-FACTS = 64
-CLOSE = 76
+DROP = 12
+BOARD = 28
+HOME = 44
+FACTS = 52
+CLOSE = 68
 
 SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
@@ -146,11 +146,11 @@ def dombra():
                 at = max(0, (start + index + offset) * BEAT + human)
                 place(track, strum(note, DRONES[note], length, stroke, take), at, gain * force * accent, pan)
 
-    for beat, note in [(0, "D4"), (2, "A3"), (3.5, "C4"), (4, "D4"), (6, "A3"), (7, "G3")]:
+    for beat, note in [(0, "D4"), (2, "A3"), (3.5, "C4"), (4, "D4"), (5, "A3")]:
         place(track, strum(note, DRONES[note], 2.4, "down", 0), beat * BEAT, 0.8, -0.1)
-    phrase(VERSE, 8, 7, 0.62)
-    phrase(VERSE, DROP, 24, 0.72)
-    phrase(RISE, BOARD, 16, 0.72)
+    phrase(VERSE, 6, DROP - 7, 0.62)
+    phrase(VERSE, DROP, BOARD - DROP, 0.72)
+    phrase(RISE, BOARD, HOME - BOARD, 0.72)
     for beat, note in [(HOME, "D4"), (HOME + 2, "C4"), (HOME + 4, "A3"), (HOME + 6, "G3")]:
         place(track, strum(note, DRONES[note], 2.4, "down", 1), beat * BEAT, 0.72, -0.1)
     phrase(RISE, FACTS, CLOSE - FACTS, 0.8)
@@ -189,7 +189,7 @@ def drums():
     beat_kick, beat_clap = kick(), clap()
     short = [hat(0.05, take) for take in range(4)]
     wide = hat(0.2, 9)
-    for beat in (8, 10, 12, 14):
+    for beat in (6, 8, 10):
         place(track, beat_kick, beat * BEAT, 0.42)
     for beat in range(DROP, CLOSE):
         breathing = HOME <= beat < FACTS
@@ -234,7 +234,7 @@ def pad():
                 tone = sum(np.sin(phase * partial + partial) / partial**1.7 for partial in range(1, 7))
                 shape = np.minimum(1, time / 0.6) * np.minimum(1, (time[-1] - time) / 0.7)
                 place(track, tone * shape, bar * 4 * BEAT, 0.032, side)
-    lift = np.interp(np.arange(len(track)) / RATE / BEAT, [0, 8, DROP, HOME - 1, HOME, FACTS, CLOSE, BARS * 4], [0.4, 0.8, 0.8, 0.8, 1.7, 1.2, 1.5, 0.6])
+    lift = np.interp(np.arange(len(track)) / RATE / BEAT, [0, 6, DROP, HOME - 1, HOME, FACTS, CLOSE, BARS * 4], [0.4, 0.8, 0.8, 0.8, 1.7, 1.2, 1.5, 0.6])
     return track * lift[:, None]
 
 

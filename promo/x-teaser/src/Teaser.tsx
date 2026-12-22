@@ -3,11 +3,12 @@ import type { ComponentType } from "react";
 import { color } from "./look";
 import { Board } from "./scenes/Board";
 import { Brand } from "./scenes/Brand";
-import { Close } from "./scenes/Close";
+import { Close, FALLS } from "./scenes/Close";
 import { Facts } from "./scenes/Facts";
 import { Home } from "./scenes/Home";
 import { Phone } from "./scenes/Phone";
 import { Report } from "./scenes/Report";
+import { States } from "./scenes/States";
 import { Touch } from "./scenes/Touch";
 import { SOUNDS } from "./sounds";
 import { beat, CUTS } from "./time";
@@ -18,12 +19,13 @@ const SCENES: [string, ComponentType, number, number][] = [
   ["Touch", Touch, CUTS.touch, CUTS.board],
   ["Board", Board, CUTS.board, CUTS.report],
   ["Report", Report, CUTS.report, CUTS.home],
-  ["Home", Home, CUTS.home, CUTS.facts],
+  ["Home", Home, CUTS.home, CUTS.states],
+  ["States", States, CUTS.states, CUTS.facts],
   ["Facts", Facts, CUTS.facts, CUTS.close],
   ["Close", Close, CUTS.close, CUTS.end],
 ];
 
-const CRY = beat(CUTS.close) + 20;
+const CRY = beat(CUTS.close) + FALLS;
 const under = (frame: number) => interpolate(frame, [CRY - 8, CRY + 6, CRY + 100, CRY + 170], [0.9, 0.55, 0.55, 0.9], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
 export const Teaser = ({ music }: { music: boolean }) => (
