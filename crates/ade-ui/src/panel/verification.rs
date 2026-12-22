@@ -135,6 +135,7 @@ pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
     v_flex()
         .id(ids::QA_CARD)
         .flex_none()
+        .bg(theme.background)
         .px(space::S5)
         .pt(space::S3)
         .pb(space::S4)

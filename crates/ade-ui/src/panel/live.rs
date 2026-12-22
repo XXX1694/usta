@@ -173,7 +173,6 @@ pub(super) fn screen(
     panel: &Panel,
     session: SessionId,
     surface: Surface,
-    window: &Window,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
     let shown: Vec<&LiveScreen> = panel

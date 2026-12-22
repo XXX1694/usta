@@ -1,8 +1,11 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, rgb};
 
-use crate::theme::device;
-use crate::tokens::{FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, RING_ALPHA, SOFT_MIX, mix};
+use crate::theme::{device, diff};
+use crate::tokens::{
+    ADDED_ALPHA, FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, REMOVED_ALPHA, RING_ALPHA, SOFT_MIX,
+    mix,
+};
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
@@ -48,6 +51,14 @@ pub fn idle(cx: &App) -> Hsla {
 
 pub fn idle_lit(cx: &App) -> Hsla {
     cx.theme().muted_foreground
+}
+
+pub fn added() -> Hsla {
+    Hsla::from(rgb(diff::ADDED)).opacity(ADDED_ALPHA)
+}
+
+pub fn removed() -> Hsla {
+    Hsla::from(rgb(diff::REMOVED)).opacity(REMOVED_ALPHA)
 }
 
 pub fn bezel() -> Hsla {

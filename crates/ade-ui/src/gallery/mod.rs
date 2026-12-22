@@ -34,7 +34,7 @@ const SECTIONS: [(&str, &str, Sample); 32] = [
     ),
     (
         "Colour",
-        "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
+        "Neutral greys on black: the window is one ground, then code, what waits, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
         foundations::colors,
     ),
     (

@@ -21,18 +21,18 @@ pub use self::text::CodeText;
 use self::text::Highlights;
 use crate::syntax::{Lang, Lexer, Spans, Token, highlight};
 
-const TEXT: u32 = 0xd9d5ce;
-const KEYWORD: u32 = 0xb7a8d8;
-const STRING: u32 = 0xa6c199;
-const NUMBER: u32 = 0xd6b68c;
-const FUNCTION: u32 = 0x92b4d4;
-const TYPE: u32 = 0xd3c493;
-const PROPERTY: u32 = 0xd2a6b4;
-const TAG: u32 = 0xd59d8f;
-const COMMENT: u32 = 0xaba69e;
-const OPERATOR: u32 = 0xb1ada5;
-const ADDED: u32 = 0x82cf86;
-const REMOVED: u32 = 0xf4918f;
+const TEXT: u32 = 0xd6d6d6;
+const KEYWORD: u32 = 0xb8a9f5;
+const STRING: u32 = 0x98d6a0;
+const NUMBER: u32 = 0xf0bd85;
+const FUNCTION: u32 = 0x86bdf7;
+const TYPE: u32 = 0xe6cf85;
+const PROPERTY: u32 = 0xeba6c4;
+const TAG: u32 = 0xf2a08f;
+const COMMENT: u32 = 0x949494;
+const OPERATOR: u32 = 0xa6a6a6;
+const ADDED: u32 = 0x5cd67a;
+const REMOVED: u32 = 0xff7a7a;
 
 const PAINT_CACHE: usize = 4_096;
 

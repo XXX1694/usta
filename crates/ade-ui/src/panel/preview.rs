@@ -4,7 +4,7 @@ use ade_core::{SessionId, Surface, TaskSession, TraceEvent};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Window, div};
+use gpui_kit::{AnyElement, Context, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
@@ -82,7 +82,6 @@ pub(super) fn preview(
     session: &TaskSession,
     steps: &[Arc<TraceEvent>],
     checks: &[Arc<TraceEvent>],
-    window: &Window,
     cx: &Context<Panel>,
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
@@ -97,7 +96,7 @@ pub(super) fn preview(
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {
         Surface::Runtime => runtime::runtime(panel, session, checks, &run, cx),
-        device => match live::screen(panel, session.id, device, window, cx) {
+        device => match live::screen(panel, session.id, device, cx) {
             Some(screen) => Stage::filled(screen),
             None if device == Surface::Web => web(panel, session.id, cx),
             None => live::waiting(device, &run, cx, panel),

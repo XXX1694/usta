@@ -13,9 +13,9 @@ Changes made for Usta: every colour file declares a 64 × 64 size so it stays
 sharp at 2×, and every viewBox is trimmed to a square around the mark, so each
 logo fills its slot by its larger side. Marks that disappear on Usta's dark
 background are recoloured: Expo, Express, Fastify, the body of Astro and the
-inner part of Vue in `#ececee`, the Next.js disc and Rust in `#d4d4d8`, Gradle in
-`#6fb5c9`, Django in `#44b78b`, Koa in `#ececee`; Hono keeps its brand orange
-`#e36002`. Go is the devicon wordmark in `#111113` on a rounded Gopher Blue
+inner part of Vue in `#ececec`, the Next.js disc and Rust in `#d4d4d4`, Gradle in
+`#6fb5c9`, Django in `#44b78b`, Koa in `#ececec`; Hono keeps its brand orange
+`#e36002`. Go is the devicon wordmark in `#111111` on a rounded Gopher Blue
 (`#00add8`) plate, because the gopher reads as a blot at 16 px and the bare
 wordmark as a thin line.
 

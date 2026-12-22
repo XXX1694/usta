@@ -142,7 +142,7 @@ impl Render for Panel {
         let tabs = self.cockpit.clone();
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, cx),
-            PanelTab::Preview => preview::preview(self, &session, &steps, &checks, window, cx),
+            PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
         };
         let head = segmented(

@@ -5,6 +5,7 @@ use crate::agent_look::sign_of;
 use crate::{fill, theme};
 
 const TEXT: f32 = 4.5;
+const SAME_SHADE: f32 = 0.002;
 const LARGE_OR_CONTROL: f32 = 3.0;
 
 fn linear(channel: f32) -> f32 {
@@ -147,8 +148,8 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
         theme::apply(cx, false);
         let theme = cx.theme();
         let ladder = [
-            theme.sidebar,
             theme.background,
+            fill::inset(cx),
             fill::card(cx),
             theme.popover,
             fill::hover(cx),
@@ -162,7 +163,44 @@ fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
             levels.windows(2).all(|pair| pair[0] < pair[1]),
             "{levels:?}"
         );
-        assert_eq!(theme.sidebar, fill::inset(cx));
+        assert_eq!(theme.sidebar, theme.background);
+    });
+}
+
+#[gpui_kit::test]
+fn no_grey_has_a_hue(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::apply(cx, false);
+        let theme = cx.theme();
+        let greys = [
+            theme.background,
+            theme.sidebar,
+            theme.border,
+            theme.input,
+            theme.foreground,
+            theme.muted_foreground,
+            theme.primary_foreground,
+            theme.switch,
+            theme.switch_thumb,
+            theme.scrollbar_thumb,
+            theme.overlay,
+            fill::inset(cx),
+            fill::card(cx),
+            theme.popover,
+            fill::hover(cx),
+            fill::selected(cx),
+            fill::pressed(cx),
+            fill::soft(cx),
+            fill::idle(cx),
+            fill::bezel(),
+            crate::code::text_color(),
+        ];
+        for grey in greys {
+            let shade = Rgba::from(grey);
+            let spread = [shade.g, shade.b].map(|part| (part - shade.r).abs());
+            assert!(spread.iter().all(|by| *by < SAME_SHADE), "{shade:?}");
+        }
     });
 }
 

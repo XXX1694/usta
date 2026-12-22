@@ -214,7 +214,9 @@ pub fn ease_out(t: f32) -> f32 {
 
 pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
-pub const IDLE_MIX: f32 = 0.86;
+pub const IDLE_MIX: f32 = 0.81;
+pub const ADDED_ALPHA: f32 = 0.11;
+pub const REMOVED_ALPHA: f32 = 0.13;
 pub const TRACK_MIX: f32 = 0.3;
 pub const SOFT_MIX: f32 = 0.55;
 pub const FINGER_ALPHA: f32 = 0.6;
@@ -288,15 +290,6 @@ pub mod leaf {
 pub mod phone {
     use gpui_kit::{Pixels, px};
 
-    pub const BEZEL: f32 = 0.032;
-    pub const CORNER: f32 = 0.137;
-    pub const LINE: Pixels = px(1.25);
-    pub const KEY_GAP: Pixels = px(1.5);
-    pub const INK: f32 = 0.85;
-    pub const TALL: f32 = 1.5;
-    pub const ISLAND: (f32, f32, f32) = (0.30, 0.089, 0.030);
-    pub const HOLE: (f32, f32, f32) = (0.045, 0.045, 0.030);
-    pub const LINE_FIRST: f32 = 0.35;
     pub const ROOM: Pixels = px(14.);
     pub const MARGIN: Pixels = px(76.);
     pub const LINES: usize = 2;

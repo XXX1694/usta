@@ -122,6 +122,7 @@ impl Screen {
             .w_full()
             .h(size::ROW)
             .gap(space::S3)
+            .bg(cx.theme().background)
             .type_meta()
             .text_color(muted)
             .child(state)
