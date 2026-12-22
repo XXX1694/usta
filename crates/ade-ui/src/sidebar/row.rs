@@ -7,7 +7,7 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Entity, Hsla, Pixels, SharedString, TestSupportExt, Window, div,
 };
 
 use super::Sidebar;
@@ -18,7 +18,7 @@ use crate::format::{age, tokens};
 use crate::lazy::lazy;
 use crate::signal::{Flag, mark};
 use crate::surface::pointed_row;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, mix, size, space, toc};
 use crate::widgets::ROW_GROUP;
 use crate::{ids, session_menu};
 
@@ -149,7 +149,11 @@ impl Sidebar {
             self.pointed = Some(id);
         }
         let acts = self.pointed == Some(id);
-        let actions = trailing(&self.cockpit, session, moving, (near, acts), now, cx);
+        let under = match selected {
+            true => fill::hover(cx),
+            false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
+        };
+        let actions = trailing(&self.cockpit, session, moving, (near, acts), under, now, cx);
         let theme = cx.theme();
         let place = self
             .cockpit
@@ -208,6 +212,7 @@ fn trailing(
     session: &TaskSession,
     moving: bool,
     (near, acts): (bool, bool),
+    under: Hsla,
     now: DateTime<Utc>,
     cx: &App,
 ) -> Div {
@@ -218,6 +223,8 @@ fn trailing(
             .right_0()
             .bottom_0()
             .items_center()
+            .pl(space::S1)
+            .bg(under)
             .when(!near, |more| {
                 more.invisible()
                     .group_hover(ROW_GROUP, |more| more.visible())

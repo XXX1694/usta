@@ -52,16 +52,18 @@ fn answered(
         _ => IconName::Check,
     };
     let detail = ade_core::asked::revealed(detail).into_owned();
+    let plan = is_plan(tool);
+    let said = if plan {
+        div().child(detail)
+    } else {
+        mono(detail, cx)
+    };
+    let rest = if plan { word } else { rest };
     let body = h_flex()
         .gap(space::S2)
-        .child(
-            mono(detail, cx)
-                .min_w_0()
-                .truncate()
-                .text_color(cx.theme().foreground),
-        )
+        .child(said.min_w_0().truncate().text_color(cx.theme().foreground))
         .when(!rest.is_empty(), |line| {
-            line.child(div().flex_none().child(rest.to_owned()))
+            line.child(div().flex_none().child(rest.to_lowercase()))
         });
     entry::answered(
         ids::permission_card(event.id),

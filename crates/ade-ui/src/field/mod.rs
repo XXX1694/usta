@@ -19,7 +19,7 @@ use crate::ids;
 use crate::motion::{now, ticker};
 use crate::tokens::{field, mix};
 pub use rows::{Glyph, Side, row, scrambled};
-pub use zones::{Columns, Zone, beside_page, beside_text};
+pub use zones::{Columns, Zone, beside_nothing, beside_page, beside_text};
 
 const TRAIL_POINTS: usize = 12;
 const CELL_ASPECT: f32 = 0.6;

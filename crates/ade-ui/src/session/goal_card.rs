@@ -1,27 +1,25 @@
-use crate::surface::Card as _;
-use crate::widgets::Idle as _;
 use ade_core::{SessionId, TaskSession};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, FontWeight, SharedString, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
 use super::goal::{self, Goal, GoalSignal};
+use super::sheet::Sheet;
+use crate::emblem::emblem;
 use crate::ids;
 use crate::motion;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space};
-use crate::widgets::row_icon;
+use crate::tokens::{Type, press, sheet, space};
+use crate::widgets::Idle as _;
+use crate::words::Words as _;
 
-const TITLE: &str = "Goal";
-const ACTIVE: &str = "Active";
+const TITLE: &str = "Goal, active";
 const STATUS: &str = "Status";
 const STATUS_HINT: &str = "Ask Claude Code how the goal stands: /goal";
-const STOP: &str = "Stop";
+const STOP: &str = "Stop goal";
 const STOP_HINT: &str = "Stop working toward the goal: /goal clear";
 const STOP_COMMAND: &str = "/goal clear";
 const STATUS_COMMAND: &str = "/goal";
@@ -137,72 +135,87 @@ pub(super) fn card(
     view: &SessionView,
     session: &TaskSession,
     enabled: bool,
+    sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
     let goal = view.goal.active.get(&session.id)?;
     let spent = goal::elapsed(goal.since, motion::now(cx));
     let status = Button::new(ids::GOAL_STATUS)
-        .ghost()
-        .icon(IconName::Info)
         .label(STATUS)
+        .word(cx.theme().muted_foreground, cx)
         .idle(cx, !enabled)
         .tooltip(STATUS_HINT)
         .on_click(cx.listener(|view, _, _, cx| {
             view.run_command(STATUS_COMMAND, cx);
         }));
     let stop = Button::new(ids::GOAL_STOP)
-        .outline()
-        .icon(IconName::CircleX)
         .label(STOP)
+        .word(cx.theme().foreground, cx)
         .idle(cx, !enabled)
         .tooltip(STOP_HINT)
         .on_click(cx.listener(|view, _, _, cx| {
             view.run_command(STOP_COMMAND, cx);
         }));
-    Some(
-        face(&goal.condition, &spent, [status, stop], cx)
-            .mt(space::S3)
-            .id(ids::GOAL_CARD)
-            .test_support()
-            .into_any_element(),
-    )
+    let (beside, inline) = sheet.placed(sign(cx));
+    let body = face(&goal.condition, &spent, inline, [status, stop], cx)
+        .id(ids::GOAL_CARD)
+        .test_support();
+    Some(sheet.row(beside, body).pt(space::S3).into_any_element())
 }
 
-pub fn face(condition: &str, spent: &str, actions: [Button; 2], cx: &App) -> Div {
+pub fn sign(cx: &App) -> AnyElement {
+    let ink = cx.theme().primary;
+    emblem(
+        ids::GOAL_SIGN.into(),
+        IconName::Target,
+        TITLE,
+        sheet::ENTRY,
+        ink,
+    )
+    .into_any_element()
+}
+
+pub fn face(
+    condition: &str,
+    spent: &str,
+    sign: Option<AnyElement>,
+    actions: [Button; 2],
+    cx: &App,
+) -> Div {
     let theme = cx.theme();
     v_flex()
         .w_full()
-        .relative()
-        .card(cx)
-        .py(space::S2)
         .child(
             h_flex()
-                .gap(space::S2)
-                .child(row_icon(IconName::Target).text_color(theme.primary))
+                .w_full()
+                .items_start()
+                .gap(space::S3)
+                .children(sign)
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
                         .type_body()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(TITLE),
+                        .line_height(sheet::ENTRY)
+                        .line_clamp(layout::GOAL_LINES)
+                        .child(SharedString::from(condition.to_owned())),
                 )
                 .child(
                     h_flex()
-                        .gap(space::S2)
-                        .type_meta()
+                        .flex_none()
+                        .h(sheet::ENTRY)
+                        .mr(-press::PAD)
+                        .type_note()
                         .text_color(theme.muted_foreground)
-                        .child(div().text_color(theme.primary).child(ACTIVE))
-                        .child(SharedString::from(spent.to_owned())),
-                )
-                .child(div().flex_1())
-                .children(actions),
+                        .child(SharedString::from(spent.to_owned()))
+                        .children(actions),
+                ),
         )
         .child(
             div()
-                .pl(size::ICON + space::S2)
-                .pb(space::S1)
-                .type_body()
-                .text_color(theme.muted_foreground)
-                .line_clamp(layout::GOAL_LINES)
-                .child(SharedString::from(condition.to_owned())),
+                .w_full()
+                .mt(space::S3)
+                .h(layout::HAIRLINE)
+                .bg(theme.border),
         )
 }

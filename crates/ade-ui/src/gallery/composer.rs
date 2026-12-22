@@ -10,15 +10,16 @@ use crate::session::controls::Room;
 use crate::session::controls::command_row;
 use crate::session::effort_face::{face, notches};
 use crate::session::goal_card;
+use crate::session::jump_button;
 use crate::session::queue::{queue_list, queue_row};
 use crate::session::slash::{COMMANDS, Pick, Scale, effort_command, picks};
 use crate::session::slash_list;
 use crate::session::usage::{compact_button, context_figure};
-use crate::session::{jump_button, lifted};
 use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{Idle as _, glyph};
+use crate::widgets::glyph;
+use crate::words::Words as _;
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
 const PLACEHOLDER: &str = "Describe what done means…";
@@ -209,18 +210,16 @@ pub fn goal(cx: &App) -> AnyElement {
                         .icon(IconName::Plus),
                 )
                 .child(div().flex_1())
-                .child(start_goal().idle_solid(cx, true)),
+                .child(start_goal().commit(true, cx)),
         );
     let actions = |name: &str| {
         [
             Button::new(gallery_id("goal-status", name))
-                .ghost()
-                .icon(IconName::Info)
-                .label("Status"),
+                .label("Status")
+                .word(theme.muted_foreground, cx),
             Button::new(gallery_id("goal-stop", name))
-                .outline()
-                .icon(IconName::CircleX)
-                .label("Stop"),
+                .label("Stop goal")
+                .word(theme.foreground, cx),
         ]
     };
     let written = shell(true, true, cx)
@@ -236,7 +235,7 @@ pub fn goal(cx: &App) -> AnyElement {
                         .icon(IconName::Plus),
                 )
                 .child(div().flex_1())
-                .child(start_goal()),
+                .child(start_goal().commit(false, cx)),
         );
     v_flex()
         .gap(space::S6)
@@ -247,6 +246,7 @@ pub fn goal(cx: &App) -> AnyElement {
             div().w(width::COMPOSER_ROOMY).child(goal_card::face(
                 GOAL_SAMPLE,
                 "12 min",
+                Some(goal_card::sign(cx)),
                 actions("active"),
                 cx,
             )),
@@ -325,10 +325,10 @@ pub fn queue(cx: &App) -> AnyElement {
         .child(stop_button(cx))
         .child(
             Button::new(gallery_id("send", "working"))
-                .primary()
-                .icon(IconName::ArrowUp),
+                .label("Send")
+                .commit(false, cx),
         )
-        .child(lifted(jump_button(cx), cx));
+        .child(jump_button(cx));
     v_flex()
         .w(width::COMPOSER_ROOMY)
         .gap(space::S6)

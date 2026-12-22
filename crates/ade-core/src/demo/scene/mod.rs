@@ -2,6 +2,7 @@ mod beat;
 mod cast;
 mod crew;
 mod invoices;
+mod long;
 mod moves;
 mod offline;
 mod others;
@@ -38,6 +39,7 @@ pub enum Scene {
     Preview,
     PreviewPair,
     Asking,
+    Long,
 }
 
 pub struct Staged {
@@ -49,7 +51,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 10] = [
+    pub const ALL: [Scene; 11] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -60,6 +62,7 @@ impl Scene {
         Scene::Preview,
         Scene::PreviewPair,
         Scene::Asking,
+        Scene::Long,
     ];
 
     pub fn name(self) -> &'static str {
@@ -74,6 +77,7 @@ impl Scene {
             Scene::Preview => "preview",
             Scene::PreviewPair => "preview-pair",
             Scene::Asking => "asking",
+            Scene::Long => "long",
         }
     }
 
@@ -101,6 +105,7 @@ impl Scene {
             Scene::Preview => &sign_in::CHECKING,
             Scene::PreviewPair => &pair::ROLE,
             Scene::Asking => &invoices::BEFORE_ASKING,
+            Scene::Long => &long::ROLE,
         }
     }
 

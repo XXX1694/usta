@@ -1,7 +1,6 @@
 use crate::widgets::Idle as _;
 use ade_core::{ContextUsage, TaskSession};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -14,6 +13,7 @@ use crate::fill;
 use crate::format;
 use crate::ids;
 use crate::tokens::{Type, space};
+use crate::words::Words as _;
 
 const COMPACT_AT: u8 = 70;
 const COMPACT: &str = "Compact";
@@ -57,16 +57,13 @@ pub(super) fn is_full(session: &TaskSession) -> bool {
 }
 
 pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
-    let button = Button::new(ids::USAGE_COMPACT)
-        .ghost()
-        .icon(IconName::Layers);
-    match room {
-        Room::Roomy => button.label(COMPACT),
-        Room::Snug => button,
-        Room::Tight => button
-            .label(format!("{}%", context.percent()))
-            .text_color(cx.theme().warning),
-    }
+    let label = match room {
+        Room::Tight => format!("{}%", context.percent()),
+        _ => COMPACT.to_owned(),
+    };
+    Button::new(ids::USAGE_COMPACT)
+        .label(label)
+        .word(cx.theme().foreground, cx)
 }
 
 pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<Div> {
@@ -88,7 +85,7 @@ pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<D
         .type_meta()
         .tabular()
         .text_color(if fills_up(context) {
-            theme.warning
+            theme.foreground
         } else {
             fill::idle(cx)
         })

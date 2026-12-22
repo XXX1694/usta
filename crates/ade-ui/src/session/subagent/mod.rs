@@ -3,7 +3,7 @@ mod tally;
 
 pub(crate) use face::{Glance, header, nested, report, state_of, who};
 
-use ade_core::{Subagent, TimelineItem, time};
+use ade_core::{RowKind, Subagent, TimelineItem, time};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -28,14 +28,24 @@ impl SessionView {
         let own = subagent.agent_id().filter(|_| subagent.is_open())?;
         let timeline = self.cockpit.read(cx).state().timeline(self.shown?)?;
         let role = Role::of(subagent.kind());
+        let touches = drives_a_device(subagent);
         let twin = timeline.items().iter().any(|item| match item {
             TimelineItem::Subagent(other) => {
-                other.is_open() && other.key() != subagent.key() && Role::of(other.kind()) == role
+                other.is_open()
+                    && other.key() != subagent.key()
+                    && (Role::of(other.kind()) == role || (touches && drives_a_device(other)))
             }
             _ => false,
         });
         twin.then(|| sign_of(Some(own)))
     }
+}
+
+fn drives_a_device(subagent: &Subagent) -> bool {
+    subagent
+        .items()
+        .iter()
+        .any(|item| matches!(item, TimelineItem::Row(row) if row.kind() == RowKind::Device))
 }
 
 pub(super) fn block(

@@ -40,20 +40,20 @@ mod walk;
 
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
-pub(crate) use jump::{jump_button, lifted};
+pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineItem};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
@@ -64,7 +64,7 @@ use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
 use crate::focus::Walk;
 use crate::ids;
-use crate::motion::{self, Reveal, Toggles};
+use crate::motion::{Reveal, Toggles};
 use crate::theme::layout;
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
@@ -98,6 +98,7 @@ pub struct SessionView {
     composer_width: Rc<Cell<Pixels>>,
     clock: Option<Task<()>>,
     room: Rc<Cell<Pixels>>,
+    feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
     texts: edge::Texts,
     _subscriptions: [Subscription; 7],
@@ -180,6 +181,7 @@ impl SessionView {
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             clock: None,
             room: Rc::new(Cell::new(paper::ANNOTATED)),
+            feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
             texts: edge::Texts::default(),
             _subscriptions: subscriptions,
@@ -245,37 +247,12 @@ impl SessionView {
         )
     }
 
-    pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
-        let since = self.working.get(&session)?;
-        Some(motion::now(cx).saturating_duration_since(*since))
-    }
-
-    pub fn clock_from(&mut self, session: SessionId, worked: Duration, cx: &mut Context<Self>) {
-        if let Some(since) = motion::now(cx).checked_sub(worked) {
-            self.working.insert(session, since);
-            cx.notify();
-        }
-    }
-
-    fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
-        if session.agent_status != AgentStatus::Working {
-            self.working.remove(&session.id);
-            return None;
-        }
-        Some(
-            *self
-                .working
-                .entry(session.id)
-                .or_insert_with(|| motion::now(cx)),
-        )
-    }
-
     fn scrolled_under(&self, session: &TaskSession) -> bool {
         let top = self.list.logical_scroll_top();
         session.tasks.is_empty() && (top.item_ix > 0 || top.offset_in_item > Pixels::ZERO)
     }
 
-    fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &App) -> Div {
+    fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &Context<Self>) -> Div {
         let quiet = self.list.item_count() == 0;
         let sheet = self.sheet();
         let line = thinking::thinking_bar(session, since, sheet, cx).or_else(|| {
@@ -284,7 +261,12 @@ impl SessionView {
                 .filter(|_| !quiet)
                 .map(|bar| sheet.row(None, bar).into_any_element())
         });
-        h_flex().w_full().min_h(size::ROW).children(line)
+        h_flex()
+            .relative()
+            .w_full()
+            .min_h(size::ROW)
+            .children(line)
+            .children(jump::jump(self, cx))
     }
 
     fn render_item(
@@ -338,7 +320,11 @@ impl Render for SessionView {
         v_flex()
             .relative()
             .size_full()
-            .child(sheet::measured(self.room.clone(), cx.entity()))
+            .child(sheet::measured(
+                self.room.clone(),
+                |at| at.size.width,
+                cx.entity(),
+            ))
             .on_drop(cx.listener(|view, dropped: &ExternalPaths, window, cx| {
                 view.drop_files(dropped, window, cx);
             }))
@@ -350,10 +336,7 @@ impl Render for SessionView {
                 sheet,
                 cx,
             ))
-            .children(
-                goal_card::card(self, &session, block.is_none(), cx)
-                    .map(|card| sheet.row(None, card)),
-            )
+            .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
             .child(if self.list.item_count() == 0 {
                 blank::blank(&self.cockpit, &session, cx)
             } else {
@@ -364,6 +347,11 @@ impl Render for SessionView {
                     .min_h_0()
                     .child(self.feed_keys(cx))
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
+                    .child(sheet::measured(
+                        self.feed.clone(),
+                        |at| at.size.height,
+                        cx.entity(),
+                    ))
                     .child(edge::clean_start(sheet, cx))
                     .when(self.scrolled_under(&session), |feed| {
                         feed.child(column_head::edge(cx).top_0())
@@ -373,7 +361,7 @@ impl Render for SessionView {
                     })
                     .test_support()
                     .vertical_scrollbar(&self.list)
-                    .children(jump::watched(self, cx))
+                    .child(jump::watched(self, cx))
                     .into_any_element()
             })
             .child(
@@ -382,6 +370,7 @@ impl Render for SessionView {
                     .flex_none()
                     .gap(space::S1)
                     .pb(space::S4)
+                    .bg(cx.theme().background)
                     .children(
                         queue::queued_rows(self, session.id, cx)
                             .map(|queue| sheet.row(None, queue)),

@@ -1,4 +1,4 @@
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
@@ -7,6 +7,7 @@ use crate::cockpit::Cockpit;
 use crate::embers::embers;
 use crate::shortcuts::AddProject;
 use crate::tokens::{Type, size, space, width};
+use crate::words::Words as _;
 use crate::{ids, projects};
 
 const TITLE: &str = "Add your first project";
@@ -43,8 +44,8 @@ pub(super) fn welcome(cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
         )
         .child(
             Button::new(ids::HOME_START)
-                .primary()
                 .label(ADD)
+                .commit(false, cx)
                 .tooltip_with_action(ADD, &AddProject, None)
                 .on_click(move |_, window, cx| {
                     projects::pick(&adder, window, cx, |_, _, _| {});

@@ -1,17 +1,17 @@
 use gpui_kit::assets::IconName;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, FollowMode, canvas, div};
 
 use super::SessionView;
-use super::sheet::Sheet;
 use crate::ids;
-use crate::surface::Card as _;
-use crate::tokens::{sheet as paper, space};
+use crate::tokens::{press, size};
+use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
 const HINT: &str = "Jump to the latest";
+const LATEST: &str = "Latest";
 
 impl SessionView {
     pub fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
@@ -23,37 +23,33 @@ impl SessionView {
 
 pub fn jump_button(cx: &App) -> Button {
     Button::new(ids::JUMP_TO_LATEST)
+        .icon(inline_icon(IconName::ArrowDown))
+        .label(LATEST)
         .word(cx.theme().foreground, cx)
-        .icon(IconName::ArrowDown)
         .tooltip(HINT)
 }
 
-pub fn lifted(button: Button, cx: &App) -> Div {
-    div()
-        .flex_none()
-        .block_mouse_except_scroll()
-        .slip(cx)
-        .child(button)
-}
-
-fn floating(sheet: Sheet, button: Button, cx: &App) -> Div {
-    let foot = div().absolute().bottom(space::S2).left_0().right_0();
-    if sheet.annotated() {
-        let note = lifted(button, cx).mr(-space::S2);
-        return foot.child(sheet.row(Some(note.into_any_element()), div()));
+pub(super) fn jump(view: &SessionView, cx: &Context<SessionView>) -> Option<Div> {
+    if view.list.is_following_tail() {
+        return None;
     }
-    foot.flex()
-        .justify_end()
-        .pr(paper::EDGE)
-        .child(lifted(button, cx))
+    let button = jump_button(cx).on_click(cx.listener(|view, _, _, cx| view.jump_to_latest(cx)));
+    let end = h_flex().w_full().h(size::ROW).justify_end().child(
+        div()
+            .bg(cx.theme().background)
+            .mr(-press::PAD)
+            .child(button),
+    );
+    let lane = div().absolute().inset_0();
+    Some(lane.child(view.sheet().row(None, end)))
 }
 
-pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> [AnyElement; 2] {
+pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> AnyElement {
     let following = view.list.is_following_tail();
     let settled = !view.folds.moving(cx);
     let list = view.list.clone();
     let entity = cx.entity();
-    let watch = canvas(
+    canvas(
         move |_, window, cx| {
             if settled && list.is_following_tail() != following {
                 window.defer(cx, move |_, cx| entity.update(cx, |_, cx| cx.notify()));
@@ -63,12 +59,5 @@ pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> [AnyElem
     )
     .absolute()
     .size_0()
-    .into_any_element();
-    let button = if following {
-        div().into_any_element()
-    } else {
-        let jump = jump_button(cx).on_click(cx.listener(|view, _, _, cx| view.jump_to_latest(cx)));
-        floating(view.sheet(), jump, cx).into_any_element()
-    };
-    [watch, button]
+    .into_any_element()
 }

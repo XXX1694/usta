@@ -11,7 +11,7 @@ use crate::widgets::waiting_border;
 pub trait Card: Styled + Sized {
     fn card(self, cx: &App) -> Self {
         self.p(space::CARD)
-            .rounded(radius::XL)
+            .rounded(radius::LG)
             .border_1()
             .border_color(fill::card(cx))
             .bg(fill::card(cx))

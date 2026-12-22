@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Div, Entity, Hsla, Pixels, SharedString, canvas, div, px};
+use gpui_kit::{AnyElement, Bounds, Div, Entity, Hsla, Pixels, SharedString, canvas, div, px};
 
 use super::SessionView;
 use crate::tokens::{Type, drop_to_baseline, face, sheet, space};
@@ -99,10 +99,15 @@ pub(crate) fn rule(ink: Hsla) -> Div {
         .bg(ink)
 }
 
-pub(super) fn measured(room: Rc<Cell<Pixels>>, view: Entity<SessionView>) -> impl IntoElement {
+pub(super) fn measured(
+    room: Rc<Cell<Pixels>>,
+    side: fn(Bounds<Pixels>) -> Pixels,
+    view: Entity<SessionView>,
+) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
-            if room.replace(bounds.size.width) != bounds.size.width {
+            let found = side(bounds);
+            if room.replace(found) != found {
                 window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
             }
         },

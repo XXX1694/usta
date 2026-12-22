@@ -1,4 +1,3 @@
-use crate::widgets::Idle as _;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -126,7 +125,7 @@ pub(super) fn composer(
     let ready = can_send && !written.trim().is_empty();
     let send = if goal_mode {
         start_goal()
-            .idle_solid(cx, !can_send || written.trim().is_empty() || too_long)
+            .commit(!can_send || written.trim().is_empty() || too_long, cx)
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
@@ -252,15 +251,9 @@ pub fn goal_strip(cancel: Button, cx: &App) -> Div {
 }
 
 pub fn start_goal() -> Button {
-    Button::new(ids::COMPOSER_SEND)
-        .primary()
-        .icon(IconName::Target)
-        .label(START_GOAL)
+    Button::new(ids::COMPOSER_SEND).label(START_GOAL)
 }
 
 pub fn goal_cancel() -> Button {
-    Button::new(ids::COMPOSER_GOAL_CANCEL)
-        .ghost()
-        .icon(IconName::X)
-        .label(CANCEL)
+    Button::new(ids::COMPOSER_GOAL_CANCEL).ghost().label(CANCEL)
 }

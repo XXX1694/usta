@@ -307,7 +307,10 @@ impl Render for Shell {
         let zones = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings) {
             Vec::new()
         } else if in_session {
-            field::beside_text(columns, blank)
+            match self.session.read(cx).row_count() {
+                0 => field::beside_nothing(columns, blank),
+                _ => field::beside_text(columns, blank),
+            }
         } else {
             field::beside_page(columns, home::PAGE)
         };

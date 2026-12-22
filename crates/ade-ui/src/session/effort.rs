@@ -57,7 +57,7 @@ pub(super) fn chip(
     let target = level(state, session, scale, cx);
     let label = target.map_or(LABEL, |at| scale.at(at).label());
     let trigger = Button::new(ids::COMPOSER_EFFORT)
-        .receding(controls.near, cx)
+        .map(|button| controls.set(button, cx))
         .idle(cx, !controls.enabled)
         .tooltip(controls.hint(HINT))
         .label(label)

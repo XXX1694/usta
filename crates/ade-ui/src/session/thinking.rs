@@ -1,6 +1,6 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnimationExt, AnyElement, App, Context, SharedString, TestSupportExt, div};
@@ -16,6 +16,26 @@ use crate::widgets::agent_mark;
 const BRIGHT_TINT: f32 = 0.3;
 
 impl SessionView {
+    pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
+        let since = self.working.get(&session)?;
+        Some(now(cx).saturating_duration_since(*since))
+    }
+
+    pub fn clock_from(&mut self, session: SessionId, worked: Duration, cx: &mut Context<Self>) {
+        if let Some(since) = now(cx).checked_sub(worked) {
+            self.working.insert(session, since);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
+        if session.agent_status != AgentStatus::Working {
+            self.working.remove(&session.id);
+            return None;
+        }
+        Some(*self.working.entry(session.id).or_insert_with(|| now(cx)))
+    }
+
     pub(super) fn keep_the_clock(&mut self, working: bool, cx: &mut Context<Self>) {
         if !working || !cx.reduce_motion() || self.clock.is_some() {
             return;

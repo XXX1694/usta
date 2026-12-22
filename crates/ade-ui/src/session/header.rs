@@ -89,13 +89,13 @@ impl SessionView {
                 .children(changed)
         } else {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
-                .child(mark())
+                .children((room > Room::Tight || status == AgentStatus::Working).then(mark))
                 .child(title)
                 .children(changed)
                 .child(
                     h_flex()
                         .flex_none()
-                        .px(space::S2)
+                        .px(space::S1)
                         .gap(space::S3)
                         .children(checks(session.gate_status, room, cx))
                         .children(standing(status, room, cx)),

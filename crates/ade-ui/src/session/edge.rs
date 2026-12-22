@@ -1,4 +1,6 @@
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::time::Instant;
 
 use ade_core::{EventId, TimelineItem};
 use gpui_kit::base::TextView;
@@ -6,7 +8,8 @@ use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Entity, Pixels, Subscription, canvas, fill, point, px, size as area,
+    App, Bounds, Context, Entity, Pixels, Subscription, Window, canvas, fill, point, px,
+    size as area,
 };
 
 use super::SessionView;
@@ -14,7 +17,8 @@ use super::items::{body_of, first_word};
 use super::prompt::opens_a_chapter;
 use super::said::dressed;
 use super::sheet::Sheet;
-use crate::tokens::{sheet, size, space};
+use crate::motion::now;
+use crate::tokens::{motion, sheet, size, space};
 
 const INSIDE: Pixels = px(1.);
 const ONE_OR_TWO_LINES: Pixels = px(64.);
@@ -29,6 +33,7 @@ struct Kept {
 pub(super) struct Texts {
     kept: HashMap<EventId, Kept>,
     turn: u64,
+    top: Cell<Option<(usize, Pixels, Instant)>>,
 }
 
 impl Texts {
@@ -67,8 +72,28 @@ impl SessionView {
         Some(dressed(TextView::new(&kept.state), cx))
     }
 
-    fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {
-        if !self.list.is_following_tail() {
+    fn rests(&self, window: &Window, cx: &App) -> bool {
+        if self.list.is_following_tail() {
+            return true;
+        }
+        let top = self.list.logical_scroll_top();
+        let at = now(cx);
+        let since = match self.texts.top.get() {
+            Some((item, into, since)) if (item, into) == (top.item_ix, top.offset_in_item) => since,
+            _ => at,
+        };
+        self.texts
+            .top
+            .set(Some((top.item_ix, top.offset_in_item, since)));
+        let rests = at.saturating_duration_since(since) >= motion::REST;
+        if !rests {
+            window.request_animation_frame();
+        }
+        rests
+    }
+
+    fn end_of_the_cut_line(&self, window: &Window, cx: &App) -> Option<Pixels> {
+        if !self.rests(window, cx) {
             return None;
         }
         let top = self.list.logical_scroll_top();
@@ -121,7 +146,7 @@ pub(super) fn clean_start(sheet: Sheet, cx: &Context<SessionView>) -> impl IntoE
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            let Some(end) = entity.read(cx).end_of_the_cut_line(cx) else {
+            let Some(end) = entity.read(cx).end_of_the_cut_line(window, cx) else {
                 return;
             };
             let text = sheet.text_left(bounds.size.width);

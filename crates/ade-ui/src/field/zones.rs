@@ -92,6 +92,16 @@ pub fn beside_text(columns: Columns, blank: bool) -> Vec<Zone> {
     before.into_iter().chain(after).collect()
 }
 
+pub fn beside_nothing(columns: Columns, blank: bool) -> Vec<Zone> {
+    let Columns { left, center, .. } = columns;
+    let from = left + field::MARGIN;
+    let before = Zone::between(Side::Left, from, from + center * field::PANEL_SHARE);
+    let after = beside_text(columns, blank)
+        .into_iter()
+        .filter(|zone| zone.side == Side::Right);
+    before.into_iter().chain(after).collect()
+}
+
 pub fn beside_page(columns: Columns, page: Pixels) -> Vec<Zone> {
     let Columns { left, center, .. } = columns;
     let free = (center - page).max(px(0.)) / 2.;

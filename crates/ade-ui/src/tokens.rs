@@ -52,6 +52,8 @@ pub mod size {
     pub const CHAPTER_LINE: Pixels = px(30.);
     pub const ASKED: Pixels = px(320.);
     pub const PLAN: Pixels = px(400.);
+    pub const ASKED_LEAST: Pixels = px(96.);
+    pub const AROUND_ASKED: Pixels = px(286.);
     pub const LOGO: Pixels = px(28.);
     pub const TILE_SM: Pixels = px(24.);
     pub const TILE: Pixels = px(40.);
@@ -180,6 +182,7 @@ pub mod motion {
     pub const FAST: Duration = Duration::from_millis(120);
     pub const BASE: Duration = Duration::from_millis(160);
     pub const ROOM: Duration = Duration::from_millis(300);
+    pub const REST: Duration = Duration::from_millis(140);
     pub const DEVELOP: Duration = Duration::from_millis(420);
     pub const TURN: Duration = Duration::from_millis(240);
     pub const STAGGER: Duration = Duration::from_millis(70);
@@ -299,6 +302,7 @@ pub mod press {
 
     pub const PAD: Pixels = px(9.4);
     pub const NEARER: Pixels = px(3.);
+    pub const TIGHT: Pixels = px(6.);
     pub const SIGNS: Pixels = px(42.);
 }
 

@@ -73,7 +73,7 @@ pub fn face(
                         .type_meta()
                         .opacity(fade)
                         .text_color(theme.muted_foreground)
-                        .when(unsent, |line| line.child(dot(theme.warning)))
+                        .when(unsent, |line| line.child(dot(theme.foreground)))
                         .child(hint),
                 ),
         )

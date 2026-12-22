@@ -101,6 +101,12 @@ impl Teller {
                 self.request(request, author.as_ref());
             }
             Beat::Question { question, options } => self.question(question, options, None),
+            Beat::Retold(role) => {
+                for beat in role.beats.iter().filter(|beat| beat.is_over()) {
+                    self.tell(beat);
+                }
+                self.pass(BETWEEN);
+            }
             Beat::Doing(step) => {
                 if let Some(event) = self.drawn(step, None, false) {
                     self.show(event.clone());
