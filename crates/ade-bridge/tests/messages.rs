@@ -5,7 +5,7 @@ mod support;
 use ade_core::{TraceKind, TracePayload};
 use serde_json::{Value, json};
 
-use support::{Rig, bash, by, rig, subagent};
+use support::{Rig, bash, by, report, rig, subagent};
 
 const A: &str = "a0000000000000001";
 
@@ -107,4 +107,22 @@ async fn a_piece_that_arrives_after_the_stop_does_not_repeat_the_answer() {
     )
     .await;
     assert_eq!(messages(&rig), [(whole.to_owned(), false)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_agent_says_after_a_report_is_not_taken_for_its_last_answer() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Split the work" }))
+        .await;
+    let started = "I have started the work.";
+    rig.stops(started, &[subagent(A)]).await;
+    rig.told("UserPromptSubmit", report(A)).await;
+    rig.told("MessageDisplay", said("m2", 0, false, "I")).await;
+    let rest = " checked the diff: two tests fail.";
+    rig.told("MessageDisplay", said("m2", 1, true, rest)).await;
+    let checked = format!("I{rest}");
+    let told = [(started.to_owned(), false), (checked.clone(), false)];
+    assert_eq!(messages(&rig), told);
+    rig.stops(&checked, &[]).await;
+    assert_eq!(messages(&rig), told);
 }

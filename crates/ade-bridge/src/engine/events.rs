@@ -146,6 +146,7 @@ impl Live {
 
     fn reported(&mut self, reports: Vec<Report>, bus: &EventBus) {
         self.drop_checks(bus);
+        self.close_message(&Agent::Main, bus);
         if self.session.agent_status != AgentStatus::Working {
             self.session.turn_started_at = Some(ade_core::time::now());
         }
