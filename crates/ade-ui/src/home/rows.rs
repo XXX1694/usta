@@ -98,6 +98,7 @@ fn doing(session: &TaskSession) -> Option<(String, bool)> {
 
 fn living(session: &TaskSession, place: Option<&str>, cx: &App) -> Div {
     let theme = cx.theme();
+    let quiet = theme.muted_foreground;
     let failed = Flag::of(session)
         .filter(|flag| *flag == Flag::ChecksFailed)
         .map(|flag| {
@@ -123,6 +124,7 @@ fn living(session: &TaskSession, place: Option<&str>, cx: &App) -> Div {
             div()
                 .flex_none()
                 .text_color(fill::idle(cx))
+                .group_hover(ROW_GROUP, move |place| place.text_color(quiet))
                 .child(SharedString::from(place.to_owned()))
         }))
         .children(failed)

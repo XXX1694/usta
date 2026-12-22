@@ -199,6 +199,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
     let kind = subagent.task().map(|_| subagent.kind());
     let title = subagent.task().unwrap_or(subagent.kind());
     let named = kind.filter(|_| !glance.named_beside && glance.room > Room::Tight);
+    let quiet = theme.muted_foreground;
     let two_lines = live || !glance.named_beside;
     let folded = if two_lines { 0.0 } else { glance.turned };
     let left = 1.0 - glance.told_below();
@@ -260,6 +261,7 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                             .flex_none()
                             .pr(space::S2)
                             .text_color(fill::idle(cx))
+                            .group_hover(ROW_GROUP, move |kind| kind.text_color(quiet))
                             .child(SharedString::from(kind.to_owned()))
                     }))
                     .children(denied(subagent))
