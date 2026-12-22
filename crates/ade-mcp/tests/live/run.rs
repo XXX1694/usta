@@ -14,13 +14,23 @@ use crate::phones::{Emulator, Simulator};
 const PATIENCE: Duration = Duration::from_secs(900);
 const GLANCE: Duration = Duration::from_millis(100);
 
-struct Agent {
-    toolbox: Toolbox,
+pub struct Agent {
+    pub toolbox: Toolbox,
     session: SessionId,
 }
 
 impl Agent {
-    fn told(&self, tool: &str, arguments: Value) -> String {
+    pub fn at(home: &Path, project: &Path) -> Self {
+        std::fs::create_dir_all(project).unwrap();
+        let agent = Self {
+            toolbox: Toolbox::on(EventBus::new(4_096), home, Arc::new(ThisMac::default())),
+            session: SessionId::new(),
+        };
+        agent.toolbox.works_in(agent.session, project);
+        agent
+    }
+
+    pub fn told(&self, tool: &str, arguments: Value) -> String {
         let reply = self.toolbox.answer_now(&Asked {
             session: self.session,
             tool: tool.to_owned(),
@@ -76,7 +86,7 @@ fn line_of(state: &LaneIs) -> String {
     }
 }
 
-fn follow(agent: &Agent, run: &str) -> Arc<RunState> {
+pub fn follow(agent: &Agent, run: &str) -> Arc<RunState> {
     let begun = Instant::now();
     let mut state = agent.toolbox.board().state();
     let mut said: Vec<String> = Vec::new();
@@ -104,12 +114,7 @@ fn follow(agent: &Agent, run: &str) -> Arc<RunState> {
 
 pub fn real_things(udid: Option<&str>, avd: Option<&str>, home: &Path) {
     let project = home.join("project");
-    std::fs::create_dir_all(&project).unwrap();
-    let agent = Agent {
-        toolbox: Toolbox::on(EventBus::new(4_096), home, Arc::new(ThisMac::default())),
-        session: SessionId::new(),
-    };
-    agent.toolbox.works_in(agent.session, &project);
+    let agent = Agent::at(home, &project);
     let port = page::serve();
     agent.records(
         &format!("http://127.0.0.1:{port}/"),

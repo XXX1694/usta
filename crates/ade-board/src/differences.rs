@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::aim::is_an_input;
+use crate::compare::Seen;
 use crate::lane::{Done, Outcome};
 use crate::state::{Difference, DifferenceIs};
 
@@ -64,17 +66,22 @@ fn results(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
         .collect()
 }
 
+fn shown_by(seen: &Seen) -> String {
+    let (name, value) = (seen.name.as_str(), seen.value.as_str());
+    if is_an_input(&seen.role) {
+        return value.to_owned();
+    }
+    let parts = [name, if value == name { "" } else { value }];
+    let parts: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    parts.join(", ")
+}
+
 fn texts(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
     let shown: Vec<(&Lane, String)> = lanes
         .iter()
         .filter_map(|(lane, done)| {
             let seen = done.seen.as_ref()?;
-            let text = [&seen.name, &seen.value]
-                .into_iter()
-                .filter(|text| !text.is_empty())
-                .map(String::as_str)
-                .collect::<Vec<_>>()
-                .join(", ");
+            let text = shown_by(seen);
             Some((*lane, text))
         })
         .collect();
@@ -185,7 +192,6 @@ fn times(step: usize, lanes: &[(&Lane, &Done)]) -> Vec<Difference> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::compare::Seen;
 
     fn done(outcome: Outcome, seconds: u64, name: &str, on_screen: &[&str]) -> Done {
         Done {
@@ -253,6 +259,42 @@ mod tests {
         ]);
         assert_eq!(told[0], "C: looked for x. It passed on 2 other lanes.");
         assert!(told.iter().all(|told| !told.contains(" took ")), "{told:?}");
+    }
+
+    #[test]
+    fn a_label_told_in_another_way_is_no_difference() {
+        let seen = |role: &str, name: &str, value: &str| Done {
+            seen: Some(Seen {
+                role: role.to_owned(),
+                name: name.to_owned(),
+                value: value.to_owned(),
+            }),
+            ..done(Outcome::Passed, 1, "", &[])
+        };
+        let (web, ios) = (seen("text", "Paid", ""), seen("text", "Paid", "Paid"));
+        assert!(
+            words([
+                ("A", "web", &web),
+                ("B", "ios", &ios),
+                ("C", "android", &web)
+            ])
+            .is_empty()
+        );
+        let named = seen("textbox", "Passenger", "");
+        let unnamed = seen("textbox", "", "");
+        let filled = seen("textbox", "", "Aigerim");
+        let lanes = |last| {
+            [
+                ("A", "web", &named),
+                ("B", "ios", &named),
+                ("C", "android", last),
+            ]
+        };
+        assert!(words(lanes(&unnamed)).is_empty());
+        assert_eq!(
+            words(lanes(&filled)),
+            ["C shows \"Aigerim\", the others no text."]
+        );
     }
 
     #[test]

@@ -66,11 +66,15 @@ fn is_container(node: &Node) -> bool {
     CONTAINERS.contains(&node.role.as_str())
 }
 
+pub(crate) fn is_an_input(role: &str) -> bool {
+    FIELDS.contains(&role) || CHOICES.contains(&role)
+}
+
 fn labelled<'a>(all: &[&'a Node], role: &str, name: &str) -> Option<&'a Node> {
-    let is_choice = CHOICES.contains(&role);
-    if !is_choice && !FIELDS.contains(&role) {
+    if !is_an_input(role) {
         return None;
     }
+    let is_choice = CHOICES.contains(&role);
     let label = all.iter().position(|node| plain(&node.name) == name)?;
     let is_nameless = |node: &Node| node.role == role && plain(&node.name).is_empty();
     let fields = all.iter().enumerate().filter(|(_, node)| is_nameless(node));

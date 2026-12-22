@@ -58,6 +58,9 @@ impl Inside {
                 ahead => format!(", {ahead} lanes are ahead"),
             };
             let going = self.going.len();
+            if going == 0 {
+                return Some(format!("Waits for its turn{before}."));
+            }
             let devices = if going == 1 {
                 "device runs"
             } else {
