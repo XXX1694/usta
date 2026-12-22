@@ -38,7 +38,7 @@ impl ProjectView {
             prompt: Some("Import prompts".into()),
         });
         let view = cx.weak_entity();
-        self.kit.loading = Some(window.spawn(cx, async move |cx| {
+        self.forms.kit.loading = Some(window.spawn(cx, async move |cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
                 return;
             };
@@ -61,7 +61,7 @@ impl ProjectView {
             .cockpit
             .update(cx, |cockpit, cx| cockpit.prompt_drafts(project, folder, cx));
         let view = cx.weak_entity();
-        self.kit.loading = Some(window.spawn(cx, async move |cx| {
+        self.forms.kit.loading = Some(window.spawn(cx, async move |cx| {
             let read = read.await;
             cx.update(|window, cx| {
                 view.update(cx, |this, cx| this.show_drafts(read, window, cx))
@@ -78,7 +78,7 @@ impl ProjectView {
         cx: &mut Context<Self>,
     ) {
         match read {
-            Ok(drafts) if drafts.is_empty() => self.kit.note = Some(NOTHING_FOUND.to_owned()),
+            Ok(drafts) if drafts.is_empty() => self.forms.kit.note = Some(NOTHING_FOUND.to_owned()),
             Ok(drafts) => {
                 let rows = drafts
                     .into_iter()
@@ -97,16 +97,16 @@ impl ProjectView {
                         }
                     })
                     .collect();
-                self.kit.mode = Mode::Import(rows);
-                self.kit.note = None;
+                self.forms.kit.show(Mode::Import(rows));
+                self.forms.kit.keep = false;
             }
-            Err(problem) => self.kit.note = Some(problem),
+            Err(problem) => self.forms.kit.note = Some(problem),
         }
         cx.notify();
     }
 
     pub fn include_draft(&mut self, source: &str, include: bool, cx: &mut Context<Self>) {
-        if let Mode::Import(rows) = &mut self.kit.mode
+        if let Mode::Import(rows) = &mut self.forms.kit.mode
             && let Some(row) = rows.iter_mut().find(|row| file_name(&row.draft) == source)
         {
             row.include = include;
@@ -115,7 +115,7 @@ impl ProjectView {
     }
 
     pub fn save_import(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Mode::Import(rows) = &self.kit.mode else {
+        let Mode::Import(rows) = &self.forms.kit.mode else {
             return;
         };
         let documents: Vec<Document> = rows
@@ -143,16 +143,16 @@ impl ProjectView {
             }
         });
         if problem.is_some() {
-            self.kit.note = problem;
+            self.forms.kit.note = problem;
             cx.notify();
             return;
         }
-        if !documents.is_empty() {
-            self.cockpit.update(cx, |cockpit, cx| {
-                cockpit.save_kit_items(project, KitKind::Skill, documents, None, false, cx);
-            });
+        if documents.is_empty() {
+            self.close_kit_form(cx);
+            return;
         }
-        self.close_kit_form(cx);
+        self.forms.kit.note = None;
+        self.write_kit_items(project, KitKind::Skill, documents, None, cx);
     }
 }
 

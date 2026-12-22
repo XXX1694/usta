@@ -10,7 +10,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportE
 
 use super::limits::limits;
 use super::{ProjectView, command_input, field, input, written};
-use crate::cockpit::ProjectSetup;
+use crate::cockpit::{ProjectSetup, Saved};
 use crate::ids;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, mono, section_label};
@@ -33,6 +33,18 @@ impl CheckFields {
     fn typed(&self, cx: &App) -> Option<Check> {
         let (name, command) = (written(&self.name, cx), written(&self.command, cx));
         (!name.is_empty() && !command.is_empty()).then(|| Check::new(name, command))
+    }
+
+    fn is_blank(&self, cx: &App) -> bool {
+        written(&self.name, cx).is_empty() && written(&self.command, cx).is_empty()
+    }
+
+    fn write(&self, name: &str, command: &str, window: &mut Window, cx: &mut Context<ProjectView>) {
+        for (state, text) in [(&self.name, name), (&self.command, command)] {
+            state.update(cx, |state, cx| {
+                state.set_value(text.to_owned(), window, cx);
+            });
+        }
     }
 }
 
@@ -66,56 +78,71 @@ impl ProjectView {
     fn change_checks(
         &mut self,
         project: ProjectId,
-        change: impl FnOnce(&mut Gates),
+        change: impl FnOnce(&mut Gates) + Send + 'static,
         cx: &mut Context<Self>,
-    ) {
-        let Some(setup) = self.cockpit.read(cx).setup(project).cloned() else {
-            return;
-        };
-        let mut gates = setup.config.gates.clone();
-        change(&mut gates);
-        let reviewed = matches!(setup.standing(), Standing::NoChecks | Standing::Approved);
+    ) -> Saved {
         self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.save_checks(project, gates, reviewed, cx);
-        });
+            cockpit.change_checks(project, false, change, cx)
+        })
     }
 
     pub fn add_check(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(check) = self.checks.typed(cx) else {
+        let Some(check) = self.forms.checks.typed(cx) else {
             return;
         };
-        for state in [&self.checks.name, &self.checks.command] {
-            state.update(cx, |state, cx| state.set_value("", window, cx));
+        self.forms.checks.write("", "", window, cx);
+        let added = check.clone();
+        let saved = self.change_checks(project, |gates| gates.checks.push(added), cx);
+        cx.spawn_in(window, async move |this, cx| {
+            if saved.await.unwrap_or_default() {
+                return;
+            }
+            this.update_in(cx, |this, window, cx| {
+                this.give_back(project, &check, window, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn give_back(
+        &mut self,
+        project: ProjectId,
+        check: &Check,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(forms) = self.forms_of(project)
+            && forms.checks.is_blank(cx)
+        {
+            forms.checks.write(&check.name, &check.run, window, cx);
         }
-        self.change_checks(project, |gates| gates.checks.push(check), cx);
     }
 
     pub fn remove_check(&mut self, project: ProjectId, name: &str, cx: &mut Context<Self>) {
+        let name = name.to_owned();
         self.change_checks(
             project,
-            |gates| gates.checks.retain(|check| check.name != name),
+            move |gates| gates.checks.retain(|check| check.name != name),
             cx,
         );
     }
 
     pub fn set_retries(&mut self, project: ProjectId, retries: u32, cx: &mut Context<Self>) {
-        self.change_checks(project, |gates| gates.retries = retries, cx);
+        self.change_checks(project, move |gates| gates.retries = retries, cx);
     }
 
     pub fn set_time_limit(&mut self, project: ProjectId, seconds: u64, cx: &mut Context<Self>) {
-        self.change_checks(project, |gates| gates.timeout_seconds = seconds, cx);
+        self.change_checks(project, move |gates| gates.timeout_seconds = seconds, cx);
     }
 
     pub fn use_suggested_checks(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(setup) = self.cockpit.read(cx).setup(project).cloned() else {
+        let Some(setup) = self.cockpit.read(cx).setup(project) else {
             return;
         };
-        let gates = Gates {
-            checks: setup.suggestion.checks.clone(),
-            ..setup.config.gates.clone()
-        };
+        let suggested = setup.suggestion.checks.clone();
         self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.save_checks(project, gates, true, cx);
+            cockpit.change_checks(project, true, |gates| gates.checks = suggested, cx)
         });
     }
 
@@ -328,18 +355,18 @@ pub(super) fn checks_tab(
                     div()
                         .w(width::FIELD)
                         .flex_none()
-                        .child(input(ids::CHECK_NAME, &view.checks.name)),
+                        .child(input(ids::CHECK_NAME, &view.forms.checks.name)),
                 )
                 .child(div().flex_1().min_w_0().child(command_input(
                     ids::CHECK_COMMAND,
-                    &view.checks.command,
+                    &view.forms.checks.command,
                     cx,
                 )))
                 .child(
                     Button::new(ids::CHECK_ADD)
                         .outline()
                         .label("Add")
-                        .idle(cx, view.checks.typed(cx).is_none())
+                        .idle(cx, view.forms.checks.typed(cx).is_none())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.add_check(project, window, cx);
                         })),

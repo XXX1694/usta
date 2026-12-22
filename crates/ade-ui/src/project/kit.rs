@@ -34,7 +34,6 @@ pub(super) enum Mode {
 }
 
 pub(super) struct KitFields {
-    project: Option<ProjectId>,
     pub(super) mode: Mode,
     pub(super) name: Entity<InputState>,
     pub(super) description: Entity<InputState>,
@@ -42,6 +41,7 @@ pub(super) struct KitFields {
     pub(super) keep: bool,
     pub(super) note: Option<String>,
     pub(super) loading: Option<Task<()>>,
+    pub(super) saving: bool,
 }
 
 impl KitFields {
@@ -52,7 +52,6 @@ impl KitFields {
                 .placeholder("What this one does and how it should work")
         });
         Self {
-            project: None,
             mode: Mode::List,
             name: field("code-reviewer", window, cx),
             description: field("When Claude Code should use it", window, cx),
@@ -60,16 +59,14 @@ impl KitFields {
             keep: false,
             note: None,
             loading: None,
+            saving: false,
         }
     }
 
-    pub(super) fn follow(&mut self, project: ProjectId) {
-        if self.project != Some(project) {
-            self.project = Some(project);
-            self.mode = Mode::List;
-            self.note = None;
-            self.loading = None;
-        }
+    pub(super) fn show(&mut self, mode: Mode) {
+        self.mode = mode;
+        self.note = None;
+        self.saving = false;
     }
 }
 
@@ -324,7 +321,7 @@ pub(super) fn kit_tab(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     let theme = cx.theme();
-    let body = match &view.kit.mode {
+    let body = match &view.forms.kit.mode {
         Mode::List => list(project, setup, cx),
         Mode::Edit { kind, original, .. } => {
             editor::editor(view, project, *kind, original.is_some(), cx)
@@ -334,7 +331,7 @@ pub(super) fn kit_tab(
     v_flex()
         .w_full()
         .gap(space::S4)
-        .when_some(view.kit.note.clone(), |column, note| {
+        .when_some(view.forms.kit.note.clone(), |column, note| {
             column.child(
                 div()
                     .id(ids::KIT_NOTE)

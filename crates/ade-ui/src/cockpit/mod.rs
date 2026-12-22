@@ -5,6 +5,7 @@ mod frame;
 mod git;
 mod groups;
 mod history;
+mod kit;
 mod link;
 mod navigation;
 mod review;
@@ -36,7 +37,7 @@ pub use groups::{
 pub use link::{Link, SendBlock};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
-pub use setup::ProjectSetup;
+pub use setup::{ProjectSetup, Saved};
 pub use slots::{SlotRow, SlotStart, Standing, Worktrees};
 pub use state::{Change, CockpitState, is_pending};
 pub use trouble::Trouble;
