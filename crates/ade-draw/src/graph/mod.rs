@@ -1,5 +1,7 @@
+mod bands;
 mod cells;
 mod centre;
+mod circles;
 mod cost;
 mod nets;
 mod order;
@@ -9,6 +11,7 @@ mod rows;
 mod score;
 mod simplex;
 mod slots;
+mod sorting;
 
 use crate::shape::{Area, Point};
 

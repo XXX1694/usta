@@ -328,9 +328,14 @@ fn text_mark(
     } else {
         String::new()
     };
+    let weight = if face == Face::Name {
+        " font-weight=\"500\""
+    } else {
+        ""
+    };
     write!(
         out,
-        "<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"{ink}\"{anchor}{family}>{}</text>",
+        "<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"{ink}\"{weight}{anchor}{family}>{}</text>",
         near(at.x),
         near(at.y + face.size() * BASELINE),
         face.size(),
