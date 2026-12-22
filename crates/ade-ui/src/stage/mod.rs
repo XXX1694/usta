@@ -14,15 +14,17 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::bridge;
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::panel::Panel;
 use crate::shell::Shell;
 
-pub use phones::{demo_toolbox, hand_out};
+pub use phones::{demo_toolbox, hand_out, pass};
 
 const FACE_ID_BUTTON: Place = Place { x: 0.5, y: 0.79 };
 const COMMAND: char = '/';
 
 pub struct Stage {
     cockpit: Entity<Cockpit>,
+    panel: Entity<Panel>,
     toolbox: Toolbox,
     player: Player,
     phone: Option<SessionId>,
@@ -45,6 +47,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     let (ear, prompts) = unbounded_channel();
     let view = shell.read(cx);
     let (cockpit, session) = (view.cockpit().clone(), view.session().clone());
+    let panel = view.panel().clone();
     let agents: Vec<SessionId> = events
         .iter()
         .filter_map(|event| match event {
@@ -77,6 +80,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     let replies = bus.subscribe();
     let stage = cx.new(|cx| Stage {
         cockpit,
+        panel,
         toolbox,
         player,
         phone,
@@ -144,12 +148,20 @@ impl Stage {
         self.player.cues_left()
     }
 
-    pub fn is_ready(&self) -> bool {
+    pub fn is_ready(&self, cx: &App) -> bool {
         self.phone.is_none_or(|phone| {
-            let screens = self.toolbox.viewport(phone).screens();
-            screens
-                .first()
-                .is_some_and(|screen| screen.live().pictures().borrow().is_some())
+            let screens = self.panel.read(cx).screens(phone);
+            screens.first().is_some_and(|screen| {
+                let screen = screen.read(cx);
+                screen.is_filled() && screen.is_settled()
+            })
+        })
+    }
+
+    pub fn is_settled(&self, cx: &App) -> bool {
+        self.phone.is_none_or(|phone| {
+            let screens = self.panel.read(cx).screens(phone);
+            screens.iter().all(|screen| screen.read(cx).is_settled())
         })
     }
 

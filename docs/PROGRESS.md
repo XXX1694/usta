@@ -17,6 +17,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Design pass | Done | `3456952`, `77679e5`, `29d1cb6`, `f3446af`, `3e688c3` + review fixes `fa2b76a` | Spacing, radius and type tokens on a 4 px grid; one outline icon set with a glyph per tool, stack and agent; Usta's own highlighter for Markdown code, tool details and diffs (unified and side by side, 2 px stripes and a 10 % tint); a breathing agent mark, thinking dots, rows that slide in, folding rows and groups, a soft accent glow, Reduce motion in Settings; Home in attention order, turns as blocks, a grouped composer. Frame times before and after under Phase 7 state → Design pass. Reviewed by `phase-reviewer`: four required findings, all fixed (Decisions, design pass review). |
 | Living look, 0.1.0-beta | Done, on branch `beta` | see `git log main..beta` | The owner chose a turquoise accent, the embers mark and a living code background from screenshots and a browser prototype; every repeating animation steps on one shared 40 ms clock. README, CHANGELOG and the tag `v0.1.0-beta`. Frame times under Phase 7 state → Living look. |
 | Design pass 5, orchestrator, stability | Done, on branch `design-pass-5` | `git log beta..design-pass-5` | Asked for by the owner on 2026-12-22. New sessions run the latest Opus with High effort and orchestrate. Four audits by reading (window, engine, missing functions, design), most findings reproduced by a red test before the fix, a few covered by a test written with it. The look rebuilt on a ladder of surfaces; what changed is in `CHANGELOG.md`, the rules in `docs/DESIGN.md`. Seen live with the real `claude` 2.1.353: see Decisions, 2026-12-22, and the last section of `.ade/docs/claude-code-notes.md`. Two independent reviews of the merged work found 13 must-fix defects; all are fixed with tests. |
+| Live devices, step 1 | Done, on branch `claude/admiring-mirzakhani-4885d3` | `git log --oneline e8b330c..` | The contract of a live screen (`ade-devices/src/live`), the Metal worker, the view with its hand, the flat body, the moving demo phone (`ade-ui/src/glass`), the sidebar and the chat cached. The iOS and the Android source are built next, behind the contract; until then both run through screenshots. See Live devices below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
@@ -232,6 +233,9 @@ Not measured: frames as the display shows them (that needs the real window in fr
 
 ## Decisions
 
+- 2026-12-22. **A cached column observes everything it draws.** `Sidebar` and `SessionView` are drawn through `Entity::cached`, so a model they read without observing would freeze on the screen. They observe the cockpit, the terminals and their input fields (a caret blinks through the field's own notify); the ages in the sidebar have a 20 s clock, a working session under Reduce motion a 1 s one. New state in either column needs the same. `tests/cached_columns.rs` draws through the platform and compares with a full redraw, because the kit's `render_frame` ignores caches.
+- 2026-12-22. **A finger that leaves the picture is lifted at the edge, not cancelled**, as in Simulator, so a fast swipe over the edge keeps its inertia. It is cancelled when the window loses focus, when the screen is hidden and when it closes.
+- 2026-12-22. **The window draws at full pace behind another app** (`inactive_frame_interval: None`), so a live screen does not drop to 30 frames. Nothing else in the window repeats faster than every 40 ms.
 - 2026-12-22. **New sessions orchestrate on the latest Opus with High effort.** The owner's wish. `Choices` (agent, mode, model, effort, orchestrates) comes from the settings and is what every way of starting a session passes on; `terminals/claude.rs` turns the session into the launch line. `--model`, `--effort` and the orchestrator prompt (`terminals/orchestrator.txt`) are passed again on Resume, Start again and in a Claude Code tab, because Claude Code restores none of them reliably. "Orchestrates" holds in two places: the prompt, and `ade-bridge/src/orchestrator_guard.rs`, a `PreToolUse` verdict that refuses the main agent's Edit / Write / MultiEdit / NotebookEdit outside Markdown and shell commands that plainly write code. A payload with an `agent_id` comes from a subagent and passes. The guard prefers a miss to a false refusal: a command it cannot read passes. The hook set changed, so installed ones are `Outdated` and rewritten; its guards wait at most 10 s for Usta, and an unreachable Usta blocks nothing.
 - 2026-12-22. **The latest Opus on a CLI whose alias is behind.** Before 2.1.354 `opus` and `sonnet` mean 5.5, so Usta asks the login shell for `claude --version` at start and, below that version or while the answer is not in yet, gives Claude tabs `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` (`terminals/version.rs`). A variable the person already has is left alone, and a newer version follows its own aliases. The table goes when nobody runs an older CLI.
 - 2026-12-22. **Schema 6.** Sessions store `effort` and `orchestrates`; older sessions load with no effort and do not orchestrate.
@@ -378,6 +382,24 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 9. **Google Chrome — needed for the web tools.** It is installed on this Mac. Where it is missing, `list_devices` and Preview say so. Unblock: `brew install --cask google-chrome`.
 
 10. **A device run inside the dock — the last unseen part of Phase 6.** The agent's use of Usta's tools was seen with a headless `claude -p` attached to a Usta session; inside the dock Claude Code first shows a permission card for each tool, and only the user may answer it. Unblock: `cargo run -p ade-ui -- <folder of a web project>`, start its dev server, `New session` with Claude Code, type `Open http://localhost:<port> with Usta's tools, check that the page shows its title, and report it with verify_begin, verify_check and verify_finish`, then click `Allow` on each `mcp__usta__…` card (`Allow always` keeps one tool allowed). Or, to see it without cards: `Settings`, turn on `Use Usta's device tools without asking` before starting the session; that is the user's switch and no check here turned it on. Preview, tab `Web`, shows the page and the QA card while it runs.
+
+## Live devices (2026-12-22)
+
+How it fits together: a source (`Live::open`) shows pictures into a `Feed` and gets the person's acts on a thread of its own; the glass worker (`ade-ui/src/glass/worker.rs`, one thread for all screens) scales the newest picture with Lanczos-2 to the exact device pixels on its own Metal queue and hands GPUI a `420f` buffer; `glass::Screen` paints it and sends the hand. Nothing of it waits for the lock of `Device`, so a tree read of a second holds neither the picture nor the finger. `Shell::render` keeps the sidebar and the session view cached, so a picture draws only the panel.
+
+Measured in release on an M4 Pro with other agents building (load 5 to 20), 300 chat events, 15 sessions, 1440 x 900, two runs of `--test perf live`. CPU time of one drawn frame, without the encoding of the scene:
+
+| | median | p95 |
+| - | - | - |
+| One phone, everything drawn anew (as it was) | 2.25 and 3.86 ms | 2.46 and 6.33 ms |
+| One phone, columns cached | 0.55 and 0.71 ms | 0.63 and 0.98 ms |
+| Four phones, everything drawn anew | 2.33 and 2.92 ms | 3.76 and 3.94 ms |
+| Four phones, columns cached | 0.64 and 0.75 ms | 0.94 and 0.99 ms |
+| Picture taken to buffer ready, one phone | 2.1 and 2.5 ms | 2.6 and 3.3 ms |
+| The same, until the last of four is ready | 8.2 and 8.2 ms | 18.9 and 18.8 ms |
+| `Hand` to painted picture, demo phone at 60 Hz | 15.0 and 16.3 ms | 26.4 and 29.1 ms |
+
+Not seen: a real window, so neither the cadence on the display nor the delay to the glass; a 120 Hz display; a real simulator or emulator through the contract. The steps before a device is attached (booting) are not shown yet, because the toolbox attaches it only when it is ready.
 
 ## Known issues
 

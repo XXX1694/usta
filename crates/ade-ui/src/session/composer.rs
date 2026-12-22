@@ -9,8 +9,8 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ExternalPaths, Focusable, FontWeight, MouseButton, Pixels,
-    SharedString, TestSupportExt, Window, canvas, div,
+    AnyElement, App, Context, Div, Entity, ExternalPaths, Focusable, FontWeight, MouseButton,
+    Pixels, SharedString, TestSupportExt, Window, canvas, div,
 };
 
 use super::SessionView;
@@ -61,12 +61,11 @@ fn taken(session: &TaskSession, can_stop: bool) -> Pixels {
     taken
 }
 
-fn measured(cell: Rc<Cell<Pixels>>) -> impl IntoElement {
+fn measured(cell: Rc<Cell<Pixels>>, view: Entity<SessionView>) -> impl IntoElement {
     canvas(
-        move |bounds, window, _| {
-            let before = cell.replace(bounds.size.width);
-            if room(before) != room(bounds.size.width) {
-                window.refresh();
+        move |bounds, window, cx| {
+            if cell.replace(bounds.size.width) != bounds.size.width {
+                window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
             }
         },
         |_, _, _, _| {},
@@ -140,7 +139,7 @@ pub(super) fn composer(
             }),
         )
         .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(border))
-        .child(measured(view.composer_width.clone()))
+        .child(measured(view.composer_width.clone(), cx.entity()))
         .when(goal_mode, |frame| {
             frame.child(goal_strip(
                 goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),

@@ -18,6 +18,7 @@ mod fill;
 mod focus;
 mod format;
 mod gallery;
+pub mod glass;
 mod home;
 pub mod ids;
 pub mod instance;

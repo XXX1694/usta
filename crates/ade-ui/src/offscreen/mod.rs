@@ -78,6 +78,10 @@ pub fn is_driven() -> bool {
     ABLE && std::env::var_os(ASKED).is_some_and(|asked| !asked.is_empty())
 }
 
+pub fn is_scripted() -> bool {
+    is_driven() && std::env::var_os(SCRIPT).is_some_and(|script| !script.is_empty())
+}
+
 pub fn put_the_pointer_aside(window: &mut Window, cx: &mut App) {
     if !is_driven() {
         return;

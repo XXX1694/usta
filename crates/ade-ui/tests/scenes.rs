@@ -191,7 +191,7 @@ fn the_phone_of_the_preview_is_live_and_takes_a_tap(cx: &mut TestAppContext) {
         .shell
         .read_with(set.cx, |shell, _| shell.panel().clone());
     wait_until(set.cx, "the phone to show its screen", |cx| {
-        panel.read_with(cx, |panel, _| panel.has_frame(id))
+        panel.read_with(cx, |panel, cx| panel.has_frame(id, cx))
     });
     let cockpit = set.cockpit.clone();
     let picture = |cx: &mut VisualTestContext| {

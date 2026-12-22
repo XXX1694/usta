@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{GateStatus, TaskSession};
 use chrono::{DateTime, Utc};
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -191,13 +192,15 @@ fn trailing(
         .h(size::KEY)
         .min_w(size::KEY)
         .when(!moving, |slot| {
+            let said = SharedString::from(age(session.updated_at, now));
             slot.child(
                 div()
                     .type_caption()
                     .text_color(cx.theme().muted_foreground)
                     .when(near, |age| age.invisible())
                     .group_hover(ROW_GROUP, |age| age.invisible())
-                    .child(SharedString::from(age(session.updated_at, now))),
+                    .child(said.clone())
+                    .test_text(said),
             )
         })
         .child(more)

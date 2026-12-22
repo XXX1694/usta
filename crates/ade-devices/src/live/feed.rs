@@ -81,16 +81,19 @@ impl Feed {
     }
 
     pub fn rest(&self, known: Wish, most: Duration) -> Wish {
+        self.rest_beside(&Arc::default(), known, most)
+    }
+
+    pub fn rest_beside(&self, bell: &Arc<Bell>, known: Wish, most: Duration) -> Wish {
         let mut wishes = self.wishes.subscribe();
         let news = *wishes.borrow_and_update();
         if news != known {
             return news;
         }
-        let bell = Arc::new(Bell::default());
         {
-            let waker = Waker::from(Arc::clone(&bell));
-            let mut changed = pin!(wishes.changed());
+            let waker = Waker::from(Arc::clone(bell));
             let mut listening = Context::from_waker(&waker);
+            let mut changed = pin!(wishes.changed());
             if changed.as_mut().poll(&mut listening).is_pending() {
                 bell.wait_at_most(most);
             }
