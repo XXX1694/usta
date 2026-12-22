@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use ade_devices::Node;
 
+const MASK: &str = "••••";
 const MOST_LINES: usize = 14;
 const MOST_SHARE: usize = 3;
 const MOST_GONE: usize = 5;
@@ -94,15 +95,17 @@ pub(super) fn changes(before: &Node, now: &Node) -> Changes {
     Changes::Few { lines, kept }
 }
 
-pub(super) fn hidden(mut tree: Node, secrets: &[String]) -> Node {
-    const MASK: &str = "••••";
+pub(super) fn covered(text: &mut String, secrets: &[String]) {
     for secret in secrets {
-        for text in [&mut tree.name, &mut tree.value] {
-            if text.contains(secret.as_str()) {
-                *text = text.replace(secret.as_str(), MASK);
-            }
+        if text.contains(secret.as_str()) {
+            *text = text.replace(secret.as_str(), MASK);
         }
     }
+}
+
+pub(super) fn hidden(mut tree: Node, secrets: &[String]) -> Node {
+    covered(&mut tree.name, secrets);
+    covered(&mut tree.value, secrets);
     let children = std::mem::take(&mut tree.children);
     tree.children = children
         .into_iter()

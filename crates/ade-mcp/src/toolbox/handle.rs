@@ -315,6 +315,6 @@ fn console(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
     Ok(used.reply(if used.value.is_empty() {
         "Nothing went wrong on the page since the last call.".to_owned()
     } else {
-        used.value.join("\n")
+        used.screen.covered(used.value.join("\n"))
     }))
 }

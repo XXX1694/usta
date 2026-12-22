@@ -129,7 +129,7 @@ pub(super) fn play(toolbox: &Toolbox, asked: &Asked, stop: &Stop) -> Result<Repl
     let summary = format!("{done} of {count} steps");
     bench.step(screen.platform, "steps", &summary, None);
     let said = match &played.last.outcome {
-        Outcome::Failed(why) => failed(&steps, played.at, why),
+        Outcome::Failed(why) => screen.covered(failed(&steps, played.at, why)),
         Outcome::Stopped => {
             let why = if is_late.get() { TOO_LONG } else { CUT_OFF };
             format!("Stopped at step {} of {count}: {why}.", played.at + 1)

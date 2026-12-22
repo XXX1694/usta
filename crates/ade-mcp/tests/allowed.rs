@@ -3,6 +3,7 @@
 mod support;
 
 use std::fs;
+use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -122,4 +123,24 @@ fn a_run_does_not_take_a_device_on_which_a_list_is_played() {
     assert!(refused.contains("A list of steps is played"), "{refused}");
     let played = playing.join().unwrap();
     assert!(played.text.starts_with("Played 2 steps"), "{}", played.text);
+}
+
+#[test]
+fn a_password_that_the_screen_repeats_stays_out_of_every_answer() {
+    const PASSWORD: &str = "hunter2-никому";
+    let pier = pier();
+    pier.told("device_start", json!({ "device": ONE }));
+    pier.told("open_app", json!({ "target": "kz.harbor.app" }));
+    pier.weather.echoes.store(true, Ordering::SeqCst);
+    let steps = json!([
+        { "type": PASSWORD, "into": "Password" },
+        { "tap": "You typed nothing" },
+    ]);
+    let failed = pier.told("device_steps", json!({ "steps": steps }));
+    assert!(failed.starts_with("Step 2 of 2 failed"), "{failed}");
+    assert!(failed.contains("You typed ••••"), "{failed}");
+    assert!(!failed.contains(PASSWORD), "{failed}");
+
+    let console = pier.told("web_console", json!({}));
+    assert_eq!(console, "the form got ••••");
 }

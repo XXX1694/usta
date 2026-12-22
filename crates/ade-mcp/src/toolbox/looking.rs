@@ -8,7 +8,7 @@ use ade_devices::{DeviceError, Node};
 
 use super::acting::{Used, looks_afterwards};
 use super::bench::Bench;
-use super::changes::{Changes, changes, hidden};
+use super::changes::{Changes, changes, covered, hidden};
 use super::machine::WEB;
 use super::screen::Screen;
 use crate::gatekeeper::Signal;
@@ -84,6 +84,11 @@ impl Screen {
             });
         }
         Err(DeviceError::TimedOut("reading the screen".to_owned()))
+    }
+
+    pub(crate) fn covered(&self, mut text: String) -> String {
+        covered(&mut text, &self.secrets());
+        text
     }
 
     pub(crate) fn shown(&self, tree: &Node) -> Node {
