@@ -1,3 +1,4 @@
+mod crew;
 mod requests;
 
 use std::time::Duration;
@@ -7,13 +8,15 @@ use tokio::time::sleep;
 
 use super::DemoConfig;
 use super::script::{CONTEXT_WINDOW, Job, Step, Track};
-use crate::activity::{ActivityItem, ActivityState};
+use crate::activity::ActivityState;
 use crate::asked::Asked;
 use crate::bus::{BusSubscription, EventBus};
 use crate::project::Project;
 use crate::session::{AgentStatus, GateStatus, Stage, TaskSession};
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskState};
 use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
+
+use crew::Duty;
 
 const BASE_CONTEXT: u64 = 9_400;
 
@@ -31,9 +34,8 @@ pub(super) async fn run_track(
         session: TaskSession::new("", "", project.root.clone()),
         project,
         track,
-        activity: None,
+        duty: Duty::default(),
         touched: Vec::new(),
-        role: None,
         denied: None,
     };
     for job in track.jobs.iter().cycle() {
@@ -48,9 +50,8 @@ struct Runner {
     project: Project,
     track: &'static Track,
     session: TaskSession,
-    activity: Option<ActivityItem>,
+    duty: Duty,
     touched: Vec<&'static str>,
-    role: Option<&'static str>,
     denied: Option<&'static str>,
 }
 
@@ -93,8 +94,7 @@ impl Runner {
         });
         session.activity = Some("Reading the request".to_owned());
         self.session = session;
-        self.activity = None;
-        self.role = None;
+        self.duty = Duty::default();
         self.denied = None;
         self.touched.clear();
         self.publish_session();
@@ -217,43 +217,10 @@ impl Runner {
                 self.bus.publish_trace(event.finished());
                 self.spend(token_estimate(detail) + 60);
             }
+            Step::Together(parts) => self.together(parts).await,
             Step::TaskStart(index) => self.set_task(index, TaskState::InProgress),
             Step::TaskDone(index) => self.set_task(index, TaskState::Done),
         }
-    }
-
-    fn begin(&mut self, role: &'static str, text: &'static str) {
-        self.close_activity(ActivityState::Done, None);
-        let activity = ActivityItem::new(self.session.id, role, text);
-        self.session.stage = stage_of(role);
-        self.session.agent_status = AgentStatus::Working;
-        self.session.activity = Some(activity.line());
-        self.bus.publish_activity(activity.clone());
-        self.activity = Some(activity);
-        self.publish_session();
-        self.announce(role);
-    }
-
-    fn announce(&mut self, role: &'static str) {
-        if role == "Gate" || self.role == Some(role) {
-            return;
-        }
-        self.role = Some(role);
-        let started = self.raw(TraceKind::Subagent, format!("{role} started"));
-        self.bus.publish_trace(started.finished());
-    }
-
-    fn close_activity(&mut self, state: ActivityState, text: Option<&str>) {
-        let Some(mut activity) = self.activity.take() else {
-            return;
-        };
-        if let Some(text) = text {
-            activity.text = text.to_owned();
-        }
-        activity.set_state(state);
-        self.session.activity = Some(activity.line());
-        self.bus.publish_activity(activity);
-        self.publish_session();
     }
 
     async fn gate(
@@ -294,7 +261,7 @@ impl Runner {
     }
 
     fn set_activity_state(&mut self, state: ActivityState) {
-        if let Some(activity) = self.activity.as_mut() {
+        if let Some(activity) = self.duty.activity.as_mut() {
             activity.set_state(state);
             self.bus.publish_activity(activity.clone());
         }
@@ -347,15 +314,17 @@ impl Runner {
     }
 
     fn raw(&self, kind: TraceKind, summary: impl Into<String>) -> TraceEvent {
-        let agent = self
-            .activity
-            .as_ref()
-            .map_or(self.track.agent.label(), |activity| activity.role.as_str());
-        let event = TraceEvent::new(self.session.id, self.session.stage, agent, kind, summary);
-        match &self.activity {
-            Some(activity) => event.with_activity(activity.id),
-            None => event,
-        }
+        let main = self.track.agent.label();
+        let activity = self.duty.activity.as_ref();
+        let role = activity.map_or(main, |activity| activity.role.as_str());
+        let agent = match self.duty.launch {
+            Some(_) => role.to_lowercase(),
+            None => role.to_owned(),
+        };
+        let mut event = TraceEvent::new(self.session.id, self.session.stage, agent, kind, summary);
+        event.activity_id = activity.map(|activity| activity.id);
+        event.parent_id = self.duty.launch;
+        event
     }
 
     fn publish_session(&mut self) {

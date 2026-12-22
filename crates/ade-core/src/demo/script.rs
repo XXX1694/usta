@@ -46,6 +46,14 @@ pub(super) struct Job {
     pub steps: &'static [Step],
 }
 
+pub(super) struct Part {
+    pub role: &'static str,
+    pub text: &'static str,
+    pub steps: &'static [Step],
+    pub ended: &'static str,
+    pub report: &'static str,
+}
+
 pub(super) enum Step {
     Begin {
         role: &'static str,
@@ -104,6 +112,7 @@ pub(super) enum Step {
         action: &'static str,
         detail: &'static str,
     },
+    Together(&'static [Part]),
     TaskStart(usize),
     TaskDone(usize),
 }

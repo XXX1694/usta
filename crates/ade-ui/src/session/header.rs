@@ -1,18 +1,19 @@
-use ade_core::{AgentStatus, Project, TaskSession};
+use ade_core::{AgentStatus, GateStatus, Project, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Pixels, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
 use crate::ids;
+use crate::status::{Tone, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, space, width};
-use crate::widgets::{agent_mark, diff_stat, gate_chip, gate_label, status_chip};
+use crate::tokens::{Type, space};
+use crate::widgets::{diff_stat, dot, gate_chip, gate_label, list_mark, status_chip};
 
 impl SessionView {
     pub(super) fn header(
@@ -35,69 +36,55 @@ impl SessionView {
         let room = composer::room(self.composer_width.get() - corner);
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
-        let place = [
-            project.map(|project| project.name.clone()),
-            session.branch.clone(),
-            session.slot.map(|slot| format!("worktree {slot}")),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
-        let row = column_head::row(&self.cockpit, space::S6, room == Room::Roomy, window, cx)
-            .gap(space::S3)
-            .child(agent_mark(
+        let place = place(session, project);
+        let hint = match place.is_empty() {
+            true => session.title.clone(),
+            false => format!("{}\n{place}", session.title),
+        };
+        let status = session.agent_status;
+        let row = column_head::row(&self.cockpit, space::S2, room == Room::Roomy, window, cx)
+            .child(list_mark(
                 session.agent,
-                session.agent_status,
+                status,
                 true,
                 ids::pulse("header", id),
                 cx,
             ))
             .child(
-                div()
-                    .min_w(if room == Room::Tight {
-                        Pixels::ZERO
-                    } else {
-                        width::NAME
+                v_flex()
+                    .id(ids::SESSION_NAME)
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .type_body()
+                            .font_medium()
+                            .child(SharedString::from(session.title.clone())),
+                    )
+                    .when(!place.is_empty(), |name| {
+                        name.child(
+                            div()
+                                .truncate()
+                                .type_caption()
+                                .text_color(theme.muted_foreground)
+                                .child(SharedString::from(place)),
+                        )
                     })
-                    .truncate()
-                    .font_medium()
-                    .child(SharedString::from(session.title.clone())),
+                    .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+                    .test_support(),
             )
-            .when(room > Room::Tight, |header| {
-                header.child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .type_meta()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(place.clone())),
-                )
-            })
-            .child(div().flex_1())
-            .when(session.diff.files > 0 && room > Room::Tight, |header| {
-                header.child(diff_stat(
-                    session.diff.added,
-                    session.diff.removed,
-                    true,
-                    cx,
-                ))
-            })
-            .children(
-                gate_chip(session.gate_status, room == Room::Roomy, cx).map(|chip| {
-                    let label = gate_label(session.gate_status);
-                    chip.id(ids::SESSION_CHECKS)
-                        .when(room < Room::Roomy, |chip| {
-                            chip.tooltip(move |window, cx| {
-                                Tooltip::new(label.clone()).build(window, cx)
-                            })
-                        })
-                        .test_support()
-                }),
-            )
-            .when(
-                room > Room::Tight || session.agent_status != AgentStatus::Working,
-                |header| header.child(status_chip(session.agent_status, cx)),
+            .child(
+                h_flex()
+                    .flex_none()
+                    .px(space::S2)
+                    .gap(space::S3)
+                    .when(session.diff.files > 0 && collapsed, |facts| {
+                        let diff = session.diff;
+                        facts.child(diff_stat(diff.added, diff.removed, true, cx))
+                    })
+                    .children(checks(session.gate_status, room, cx))
+                    .children(standing(status, room, cx)),
             )
             .child(
                 h_flex()
@@ -137,4 +124,43 @@ impl SessionView {
             );
         column_head::column_head(ids::SESSION_HEAD, theme.background, Rule::Ruled, row, cx)
     }
+}
+
+fn place(session: &TaskSession, project: Option<&Project>) -> String {
+    [
+        project.map(|project| project.name.clone()),
+        session.branch.clone(),
+        session.slot.map(|slot| format!("worktree {slot}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
+}
+
+fn checks(status: GateStatus, room: Room, cx: &App) -> Option<impl IntoElement + use<>> {
+    let worded = room == Room::Roomy;
+    let label = gate_label(status);
+    gate_chip(status, worded, cx).map(|chip| {
+        chip.id(ids::SESSION_CHECKS)
+            .when(!worded, |chip| {
+                chip.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+            })
+            .test_support()
+    })
+}
+
+fn standing(status: AgentStatus, room: Room, cx: &App) -> Option<AnyElement> {
+    if status == AgentStatus::Working {
+        return None;
+    }
+    if room > Room::Tight {
+        return Some(status_chip(status, cx).into_any_element());
+    }
+    let mark = div()
+        .id(ids::SESSION_STATUS)
+        .child(dot(Tone::from(status).color(cx)))
+        .tooltip(move |window, cx| Tooltip::new(status_label(status)).build(window, cx))
+        .test_support();
+    Some(mark.into_any_element())
 }

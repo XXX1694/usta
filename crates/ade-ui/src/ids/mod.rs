@@ -9,6 +9,7 @@ mod forms;
 mod look;
 mod manage;
 mod permission;
+mod subagent;
 
 pub use changes::*;
 pub use composer::*;
@@ -16,6 +17,7 @@ pub use forms::*;
 pub use look::*;
 pub use manage::*;
 pub use permission::*;
+pub use subagent::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const REFUSAL_MARK: &str = "refusal-mark";
@@ -179,6 +181,10 @@ pub const TOASTS: &str = "toasts";
 
 pub fn toast(id: u64) -> ElementId {
     scoped("toast", id.to_string())
+}
+
+pub fn toast_entered(id: u64) -> ElementId {
+    scoped("toast-entered", id.to_string())
 }
 
 pub fn toast_close(id: u64) -> ElementId {

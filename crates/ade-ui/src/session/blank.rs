@@ -83,7 +83,7 @@ pub(super) fn silent_bar(
     Some(
         h_flex()
             .id(ids::SESSION_SILENT)
-            .px(space::S1)
+            .w_full()
             .gap(space::S2)
             .type_meta()
             .text_color(cx.theme().muted_foreground)
@@ -113,7 +113,7 @@ pub(super) fn resume_bar(
     let cockpit = cockpit.clone();
     Some(
         h_flex()
-            .px(space::S1)
+            .w_full()
             .gap(space::S2)
             .type_meta()
             .text_color(cx.theme().muted_foreground)

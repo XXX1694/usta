@@ -14,8 +14,8 @@ use crate::surface::{Card as _, row_frame};
 use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::{
-    Idle as _, agent_mark, diff_stat, empty_state, gate_chip, lit_primary, mono, row_icon,
-    section_label, status_chip,
+    Idle as _, agent_mark, diff_stat, empty_state, gate_chip, mono, row_icon, section_label,
+    status_chip,
 };
 
 const STACKS: [&str; 30] = [
@@ -96,11 +96,9 @@ fn row(items: impl IntoIterator<Item = Div>) -> Div {
 
 pub fn buttons(cx: &App) -> AnyElement {
     let id = |name: &str| gallery_id("button", name);
-    let primary = lit_primary(Button::new(id("lit")).label("Start").primary(), true, cx);
     v_flex()
         .gap(space::S6)
         .child(row([
-            labelled("primary · lit", primary, cx),
             labelled(
                 "primary",
                 Button::new(id("primary")).label("Create").primary(),

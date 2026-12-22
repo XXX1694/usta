@@ -1,5 +1,6 @@
 use ade_core::{
     EventBus, PermissionDecision, TaskState, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    refused_by_claude,
 };
 use serde_json::Value;
 
@@ -193,7 +194,7 @@ impl Live {
                 shorten(&format!("Auto mode did not allow {tool}: {what}"), 160),
             )
             .with_payload(TracePayload::Permission {
-                request_id: format!("denied-{}", call.tool_use_id.as_deref().unwrap_or(&tool)),
+                request_id: refused_by_claude(call.tool_use_id.as_deref().unwrap_or(&tool)),
                 tool,
                 detail: what,
                 asked: None,

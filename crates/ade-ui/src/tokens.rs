@@ -16,6 +16,8 @@ pub mod space {
     pub const ICON_EDGE: Pixels = px(6.);
     pub const CARD: Pixels = S4;
     pub const CARD_GAP: Pixels = S2;
+    pub const HANG: Pixels = S6;
+    pub const GUTTER: Pixels = S8;
 }
 
 pub mod size {
@@ -38,7 +40,9 @@ pub mod size {
     pub const STRIPE: Pixels = px(2.);
     pub const SIGN: Pixels = px(16.);
     pub const CODE_LINE: Pixels = px(20.);
+    pub const META_LINE: Pixels = px(18.);
     pub const TITLE_LINE: Pixels = px(22.);
+    pub const PROSE_LINE: Pixels = px(24.);
     pub const ASKED: Pixels = px(320.);
     pub const PLAN: Pixels = px(400.);
     pub const LOGO: Pixels = px(28.);
@@ -128,6 +132,7 @@ pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
 pub const IDLE_MIX: f32 = 0.8;
 pub const TRACK_MIX: f32 = 0.3;
+pub const BUBBLE_MIX: f32 = 0.5;
 const GLOW_BLUR: Pixels = px(14.);
 const HALO_BLUR: Pixels = px(8.);
 const RING: Pixels = px(1.);
@@ -169,10 +174,10 @@ pub mod width {
 
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
+    pub const STEPS: Pixels = px(60.);
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const CONTEXT_BAR: Pixels = px(64.);
     pub const METER: Pixels = px(64.);
     pub const LANE_STEPS: Pixels = px(132.);
     pub const LANE_COUNT: Pixels = px(64.);

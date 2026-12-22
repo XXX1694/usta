@@ -1,0 +1,109 @@
+use std::sync::Arc;
+
+use super::row::{RowKind, ToolRow};
+use super::subagent::Subagent;
+use crate::ids::EventId;
+use crate::trace::{TraceEvent, TraceKind};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum TimelineItem {
+    Prompt(Arc<TraceEvent>),
+    Text(Arc<TraceEvent>),
+    Row(ToolRow),
+    Subagent(Arc<Subagent>),
+    Gate(Arc<TraceEvent>),
+    Permission(Arc<TraceEvent>),
+    Question(Arc<TraceEvent>),
+    Error(Arc<TraceEvent>),
+}
+
+impl TimelineItem {
+    pub(super) fn of(event: Arc<TraceEvent>) -> Option<Self> {
+        match event.kind {
+            TraceKind::Prompt => Some(TimelineItem::Prompt(event)),
+            TraceKind::Message => Some(TimelineItem::Text(event)),
+            TraceKind::GateCheck => Some(TimelineItem::Gate(event)),
+            TraceKind::Permission => Some(TimelineItem::Permission(event)),
+            TraceKind::Question => Some(TimelineItem::Question(event)),
+            TraceKind::Error => Some(TimelineItem::Error(event)),
+            _ => RowKind::of(&event).map(|kind| TimelineItem::Row(ToolRow::new(kind, event))),
+        }
+    }
+
+    pub fn key(&self) -> EventId {
+        match self {
+            TimelineItem::Row(row) => row.key(),
+            TimelineItem::Subagent(subagent) => subagent.key(),
+            TimelineItem::Prompt(event)
+            | TimelineItem::Text(event)
+            | TimelineItem::Gate(event)
+            | TimelineItem::Permission(event)
+            | TimelineItem::Question(event)
+            | TimelineItem::Error(event) => event.id,
+        }
+    }
+
+    pub fn is_prompt(&self) -> bool {
+        matches!(self, TimelineItem::Prompt(_))
+    }
+
+    pub fn is_subagent(&self) -> bool {
+        matches!(self, TimelineItem::Subagent(_))
+    }
+
+    pub fn awaits_user(&self) -> bool {
+        match self {
+            TimelineItem::Permission(event) | TimelineItem::Question(event) => event.awaits_user(),
+            _ => false,
+        }
+    }
+
+    pub(super) fn is_pinned(&self) -> bool {
+        match self {
+            TimelineItem::Subagent(subagent) => subagent.is_open(),
+            other => other.awaits_user(),
+        }
+    }
+
+    pub(super) fn event(&self, id: EventId) -> Option<&Arc<TraceEvent>> {
+        match self {
+            TimelineItem::Row(row) => row.events().iter().find(|event| event.id == id),
+            TimelineItem::Subagent(subagent) => subagent.event(id),
+            TimelineItem::Prompt(event)
+            | TimelineItem::Text(event)
+            | TimelineItem::Gate(event)
+            | TimelineItem::Permission(event)
+            | TimelineItem::Question(event)
+            | TimelineItem::Error(event) => Some(event),
+        }
+    }
+
+    pub(super) fn event_ids(&self) -> Vec<EventId> {
+        match self {
+            TimelineItem::Row(row) => row.events().iter().map(|event| event.id).collect(),
+            TimelineItem::Subagent(subagent) => subagent.event_ids(),
+            other => vec![other.key()],
+        }
+    }
+
+    pub(super) fn events_of(&self, kind: RowKind) -> Vec<&Arc<TraceEvent>> {
+        match self {
+            TimelineItem::Row(row) => row.events_of(kind).collect(),
+            TimelineItem::Subagent(subagent) => subagent.events_of(kind),
+            _ => Vec::new(),
+        }
+    }
+
+    pub(super) fn replace(&mut self, event: Arc<TraceEvent>) {
+        match self {
+            TimelineItem::Row(row) => row.replace(event),
+            TimelineItem::Subagent(subagent) => Arc::make_mut(subagent).hear(event),
+            TimelineItem::Prompt(known)
+            | TimelineItem::Text(known)
+            | TimelineItem::Gate(known)
+            | TimelineItem::Permission(known)
+            | TimelineItem::Question(known)
+            | TimelineItem::Error(known) => *known = event,
+        }
+    }
+}

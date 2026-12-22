@@ -3,19 +3,29 @@ use ade_core::{Asked, EventId, PermissionDecision};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Escape, Input};
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, Stateful, TestSupportExt, div};
 
 use super::body::body;
-use super::{Held, title_row};
+use super::{Held, footer, frame, title_row};
 use crate::ids;
-use crate::surface::Card as _;
-use crate::tokens::{Type, space};
-use crate::widgets::{Idle as _, inline_icon, lit_primary, row_icon};
+use crate::tokens::{Type, size, space};
+use crate::widgets::{Idle as _, inline_icon, row_icon};
 
 const PLAN_TOOL: &str = "ExitPlanMode";
 const PLAN_TITLE: &str = "Plan ready for review";
+
+fn wish(tool: &str) -> String {
+    match tool {
+        "Bash" => "wants to run a command".to_owned(),
+        "Edit" | "MultiEdit" | "NotebookEdit" => "wants to edit a file".to_owned(),
+        "Write" => "wants to write a file".to_owned(),
+        "WebFetch" => "wants to open a web page".to_owned(),
+        "WebSearch" => "wants to search the web".to_owned(),
+        other => format!("wants to use {}", revealed(other)),
+    }
+}
 
 pub(super) fn is_plan(tool: &str) -> bool {
     tool == PLAN_TOOL
@@ -62,7 +72,7 @@ pub(crate) fn actions(
     vec![
         (PermissionDecision::Deny, deny),
         (wider, wider_button.outline().idle(cx, sent)),
-        (PermissionDecision::AllowOnce, lit_primary(once, !sent, cx)),
+        (PermissionDecision::AllowOnce, once),
     ]
 }
 
@@ -73,7 +83,14 @@ fn warning(text: String, cx: &App) -> Div {
         .gap(space::S2)
         .type_meta()
         .text_color(cx.theme().warning)
-        .child(inline_icon(IconName::TriangleAlert).text_color(cx.theme().warning))
+        .child(
+            h_flex()
+                .flex_none()
+                .w(size::ICON)
+                .h(size::META_LINE)
+                .justify_center()
+                .child(inline_icon(IconName::TriangleAlert).text_color(cx.theme().warning)),
+        )
         .child(div().flex_1().min_w_0().child(SharedString::from(text)))
 }
 
@@ -85,7 +102,7 @@ fn hidden_line(hidden: u64) -> String {
 
 pub(crate) fn face(
     face: Face<'_>,
-    footer: Vec<Button>,
+    buttons: Vec<Button>,
     terminal: Option<Button>,
     cx: &App,
 ) -> Stateful<Div> {
@@ -104,7 +121,7 @@ pub(crate) fn face(
     let title = if plan {
         PLAN_TITLE.to_owned()
     } else {
-        format!("{agent} wants to use {}", revealed(tool))
+        format!("{agent} {}", wish(tool))
     };
     let icon = if plan {
         IconName::ListChecks
@@ -115,36 +132,28 @@ pub(crate) fn face(
     let path = asked.and_then(|asked| asked.path.as_deref());
     let notes = asked.map(|asked| asked.notes.clone()).unwrap_or_default();
     let hidden = asked.map_or(0, |asked| asked.hidden);
-    v_flex()
+    frame(!sent, cx)
         .id(ids::permission_card(id))
         .track_focus(&held.card)
-        .w_full()
-        .my(space::S4)
-        .gap(space::S3)
-        .waiting_card(!sent, cx)
-        .child(title_row(
-            row_icon(icon).text_color(theme.muted_foreground),
-            title,
-        ))
-        .children(task.map(|task| {
-            div()
-                .id(ids::permission_action(id, "task"))
+        .child(
+            v_flex()
                 .w_full()
-                .truncate()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(revealed(task).into_owned()))
-                .test_support()
-        }))
-        .children(path.map(|path| {
-            div()
-                .w_full()
-                .min_w_0()
-                .font_family(theme.mono_font_family.clone())
-                .type_code()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(revealed(path).into_owned()))
-        }))
+                .child(title_row(
+                    row_icon(icon).text_color(theme.muted_foreground),
+                    title,
+                ))
+                .children(task.map(|task| {
+                    beneath(revealed(task).into_owned(), cx)
+                        .id(ids::permission_action(id, "task"))
+                        .truncate()
+                        .test_support()
+                }))
+                .children(path.map(|path| {
+                    beneath(revealed(path).into_owned(), cx)
+                        .font_family(theme.mono_font_family.clone())
+                        .type_code()
+                })),
+        )
         .children(
             notes
                 .into_iter()
@@ -167,17 +176,32 @@ pub(crate) fn face(
                 .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
                 .child(
                     Input::new(&held.reason)
-                        .small()
                         .aria_label("What to do instead")
                         .disabled(sent),
                 )
                 .test_support(),
         )
-        .child(
-            h_flex()
-                .w_full()
-                .justify_end()
-                .gap(space::S2)
-                .children(footer),
-        )
+        .child(footer(buttons))
+}
+
+fn beneath(text: String, cx: &App) -> Div {
+    div()
+        .w_full()
+        .min_w_0()
+        .pl(size::ICON + space::S2)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(SharedString::from(text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wish;
+
+    #[test]
+    fn a_request_is_named_by_what_it_does() {
+        assert_eq!(wish("Bash"), "wants to run a command");
+        assert_eq!(wish("Write"), "wants to write a file");
+        assert_eq!(wish("memory: list"), "wants to use memory: list");
+    }
 }

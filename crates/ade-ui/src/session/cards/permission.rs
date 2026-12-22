@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
 
 use super::super::SessionView;
-use super::super::items::head;
+use super::super::rows::{Line, line};
 use super::asker::Asker;
 use super::face::{Face, actions, face, is_plan};
 use crate::ids;
@@ -37,22 +37,24 @@ fn answered(
         decision,
         PermissionDecision::Deny | PermissionDecision::Cancelled
     );
-    head(
-        ids::permission_card(event.id),
-        if refused {
-            IconName::ShieldAlert
-        } else {
-            IconName::ShieldCheck
+    let label = RowLabel {
+        text: decision_word(decision, is_plan(tool)).to_owned(),
+        code: Some(ade_core::asked::revealed(detail).into_owned()),
+        note: None,
+    };
+    line(
+        Line {
+            id: ids::permission_card(event.id),
+            icon: if refused {
+                IconName::ShieldAlert
+            } else {
+                IconName::ShieldCheck
+            },
+            tint: None,
+            label: label.signed(event.subagent()),
+            extra: None,
+            toggle: None,
         },
-        None,
-        RowLabel {
-            text: decision_word(decision, is_plan(tool)).to_owned(),
-            code: Some(ade_core::asked::revealed(detail).into_owned()),
-            note: None,
-        }
-        .signed(event.subagent()),
-        None,
-        None,
         cx,
     )
 }

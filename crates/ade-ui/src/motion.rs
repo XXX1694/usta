@@ -111,6 +111,10 @@ impl Reveal {
         }
     }
 
+    pub fn progress(&self) -> f32 {
+        self.progress
+    }
+
     pub fn shown(&self) -> bool {
         self.open || self.progress > 0.0
     }
@@ -148,6 +152,15 @@ impl<K: Hash + Eq + Copy> Toggles<K> {
         self.at
             .retain(|_, since| at.saturating_duration_since(*since) < motion::BASE);
         self.at.insert(key, at);
+    }
+
+    pub fn moving(&self, cx: &App) -> bool {
+        let now = now(cx);
+        !cx.reduce_motion()
+            && self
+                .at
+                .values()
+                .any(|since| now.saturating_duration_since(*since) < motion::BASE)
     }
 
     pub fn since(&self, key: K) -> Option<Instant> {

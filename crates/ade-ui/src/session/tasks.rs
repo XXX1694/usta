@@ -25,6 +25,10 @@ pub(super) fn checklist(
     let progress = session.task_progress();
     let shown = glide(ids::task_meter(session.id), progress, window, cx);
     let theme = cx.theme();
+    let doing = session
+        .activity
+        .as_deref()
+        .filter(|_| !session.waits_for_subagents);
     let list = v_flex()
         .w_full()
         .mt(space::S3)
@@ -35,8 +39,8 @@ pub(super) fn checklist(
         .child(
             h_flex()
                 .id(ids::TASKS_TOGGLE)
-                .h(size::ROW_LG)
-                .px(space::S3)
+                .h(size::ROW_XL)
+                .px(space::CARD)
                 .gap(space::S2)
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_tasks(cx)))
@@ -58,9 +62,9 @@ pub(super) fn checklist(
             list.child(
                 v_flex()
                     .id(ids::TASKS_LIST)
-                    .px(space::S3)
+                    .px(space::CARD)
                     .pb(space::S2)
-                    .child(rail(&session.tasks, session.activity.as_deref(), cx))
+                    .child(rail(&session.tasks, doing, cx))
                     .test_support(),
             )
         });

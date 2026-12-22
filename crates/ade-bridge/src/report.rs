@@ -8,7 +8,7 @@ const HAND_BACK: &str = "[Subagent hand-back]";
 const PREAMBLE_END: &str = "The report follows:\n";
 const MARGIN: &str = "  ";
 const REPORTED: &str = "Subagent reported back";
-const WROTE: &str = "Message from a subagent";
+const WROTE: &str = ade_core::SUBAGENT_WROTE;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Report {

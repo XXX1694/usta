@@ -2,7 +2,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonRounded};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, FollowMode, canvas, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, FollowMode, canvas, div, linear_color_stop, linear_gradient,
+};
 
 use super::SessionView;
 use crate::ids;
@@ -34,6 +36,21 @@ pub fn lifted(button: Button, cx: &App) -> Div {
         .child(button)
 }
 
+pub(super) fn fade_out(cx: &App) -> Div {
+    let canvas = cx.theme().background;
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right(space::S4)
+        .h(space::S4)
+        .bg(linear_gradient(
+            0.,
+            linear_color_stop(canvas, 0.),
+            linear_color_stop(canvas.opacity(0.), 1.),
+        ))
+}
+
 fn floating() -> Div {
     div()
         .absolute()
@@ -46,11 +63,12 @@ fn floating() -> Div {
 
 pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> [AnyElement; 2] {
     let following = view.list.is_following_tail();
+    let settled = !view.folds.moving(cx);
     let list = view.list.clone();
     let entity = cx.entity();
     let watch = canvas(
         move |_, window, cx| {
-            if list.is_following_tail() != following {
+            if settled && list.is_following_tail() != following {
                 window.defer(cx, move |_, cx| entity.update(cx, |_, cx| cx.notify()));
             }
         },

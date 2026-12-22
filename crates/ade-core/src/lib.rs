@@ -37,8 +37,10 @@ pub use session::{
 pub use store::{EarlierCount, EarlierTitle, Store};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{
-    FileChange, RowKind, RowLabel, Timeline, TimelineChange, TimelineItem, ToolRow,
+    FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
+    ToolRow,
 };
 pub use trace::{
-    PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
+    TracePayload, refused_by_claude,
 };

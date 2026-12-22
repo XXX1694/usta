@@ -141,6 +141,8 @@ pub mod layout {
     pub const INBOX_ROOMY: Pixels = px(840.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const BUBBLE_SHARE: f32 = 0.82;
+    pub const NOTE_SHARE: f32 = 0.45;
+    pub const YIELDS_FIRST: f32 = 100.;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;

@@ -1,7 +1,7 @@
 use ade_core::Effort;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, div, relative};
+use gpui_kit::{AnyElement, App, Div, FontWeight, Hsla, Pixels, div, relative};
 
 use super::slash::{Scale, effort_hint};
 use crate::tokens::{DIM_ALPHA, TRACK_MIX, Type, mix, size, space, width};
@@ -13,7 +13,7 @@ const UNSENT: &str = "Not applied yet";
 const UNKNOWN: &str = "Not known";
 const UNKNOWN_HINT: &str = "Choose a level to apply it";
 
-pub fn notches(position: Option<f32>, scale: Scale, cx: &App) -> Div {
+pub fn notches(position: Option<f32>, scale: Scale, lit: Hsla, cx: &App) -> Div {
     let theme = cx.theme();
     let empty = theme.muted_foreground.opacity(DIM_ALPHA);
     h_flex()
@@ -25,7 +25,7 @@ pub fn notches(position: Option<f32>, scale: Scale, cx: &App) -> Div {
                 .w(size::NOTCH)
                 .h(size::NOTCH_LOW + size::NOTCH_RISE * index as f32)
                 .rounded(size::NOTCH)
-                .bg(mix(empty, theme.primary, share))
+                .bg(mix(empty, lit, share))
         }))
 }
 

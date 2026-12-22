@@ -1,6 +1,7 @@
 use crate::widgets::Idle as _;
 use ade_core::{Effort, ModelChoice, SessionId};
 use gpui_kit::base::{Transition, transition};
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
@@ -14,6 +15,7 @@ use super::SessionView;
 use super::controls::{Controls, Room};
 use super::effort_face::{LABEL, face, notches};
 use super::slash::Scale;
+use crate::fill;
 use crate::ids;
 use crate::tokens::{motion, space};
 
@@ -57,11 +59,16 @@ pub(super) fn chip(
     let target = level(state, session, scale, cx);
     let position = target.map(|target| animated(session, target, window, cx));
     let label = target.map_or(LABEL, |at| scale.at(at).label());
+    let lit = if controls.enabled {
+        cx.theme().foreground
+    } else {
+        fill::idle(cx)
+    };
     let trigger = Button::new(ids::COMPOSER_EFFORT)
         .ghost()
         .idle(cx, !controls.enabled)
         .tooltip(controls.hint(HINT))
-        .child(notches(position, scale, cx))
+        .child(notches(position, scale, lit, cx))
         .when(controls.room > Room::Tight, |button| {
             button.child(SharedString::from(label))
         });

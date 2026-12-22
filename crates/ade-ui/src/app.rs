@@ -174,7 +174,7 @@ fn connect(
         Some(Err(problem)) => {
             tracing::error!(%problem, "the store is not available");
             toasts::push(
-                Toast::error(format!("Nothing will be saved: {problem}")).sticky(),
+                Toast::error(format!("Nothing will be saved: {problem}")),
                 window,
                 cx,
             );
@@ -198,7 +198,7 @@ fn connect(
         Some(Err(problem)) => {
             tracing::error!(%problem, "the Claude Code bridge did not start");
             toasts::push(
-                Toast::error(format!("Claude Code events are off: {problem}")).sticky(),
+                Toast::error(format!("Claude Code events are off: {problem}")),
                 window,
                 cx,
             );
@@ -263,7 +263,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         shortcuts::bind(&shell, window, cx);
         if let Some(problem) = prefs::problem(cx) {
             toasts::push(
-                Toast::error(format!("Settings were not read: {problem}")).sticky(),
+                Toast::error(format!("Settings were not read: {problem}")),
                 window,
                 cx,
             );

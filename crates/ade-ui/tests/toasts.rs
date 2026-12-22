@@ -16,7 +16,7 @@ fn toasts_stack_in_a_column_of_three_and_close_one_by_one(cx: &mut TestAppContex
     let (_shell, cx) = open(cx, None);
     cx.update(|window, cx| {
         for text in ["first", "second", "third", "fourth"] {
-            toasts::push(Toast::error(text).sticky(), window, cx);
+            toasts::push(Toast::error(text), window, cx);
         }
     });
     frame(cx);

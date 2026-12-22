@@ -5,6 +5,8 @@ use super::scoped;
 
 pub const SIDEBAR_HEAD: &str = "sidebar-head";
 pub const SESSION_HEAD: &str = "session-head";
+pub const SESSION_NAME: &str = "session-name";
+pub const SESSION_STATUS: &str = "session-status";
 pub const PANEL_HEAD: &str = "panel-head";
 pub const PAGE_HEAD: &str = "page-head";
 pub const SIDEBAR_FOOT: &str = "sidebar-foot";

@@ -18,19 +18,24 @@ mod items;
 mod jump;
 mod keys;
 pub(crate) mod queue;
+pub(crate) mod reader;
 mod recall;
+mod rows;
 mod run;
 mod said;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod stop;
+pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 pub(crate) mod usage;
 
 use composer_state::{EffortState, GoalState, SlashState};
+use items::{Place, Shape};
 pub(crate) use jump::{jump_button, lifted};
 use queue::QueueState;
+use reader::Reading;
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -41,19 +46,20 @@ use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, Timeline
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
-    Subscription, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Div, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
+    Pixels, Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::cockpit::{Change, Cockpit};
+use crate::column_head;
 use crate::ids;
 use crate::motion::{self, Reveal, Toggles};
 use crate::theme::layout;
 use crate::tokens::motion as timing;
-use crate::tokens::space;
+use crate::tokens::{size, space};
 use crate::widgets::quiet;
 
 pub struct SessionView {
@@ -63,6 +69,8 @@ pub struct SessionView {
     expanded: HashSet<EventId>,
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
+    readings: HashMap<EventId, Reading>,
+    page_room: Pixels,
     trimmed: u64,
     fresh: HashMap<EventId, Instant>,
     working: HashMap<SessionId, Instant>,
@@ -71,7 +79,7 @@ pub struct SessionView {
     tasks_open: Option<bool>,
     short: bool,
     composer: Entity<TextareaState>,
-    placeholder_for: AgentKind,
+    placeholder: String,
     effort: EffortState,
     slash: SlashState,
     goal: GoalState,
@@ -85,11 +93,11 @@ pub struct SessionView {
 
 impl SessionView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder_for = AgentKind::Claude;
+        let placeholder = input::placeholder(AgentKind::Claude, false, false);
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
-                .placeholder(input::placeholder(placeholder_for, false))
+                .placeholder(placeholder.clone())
                 .submit_on_enter(true)
         });
         let effort_slider = cx.new(|_| effort::slider_state());
@@ -134,6 +142,8 @@ impl SessionView {
             expanded: HashSet::new(),
             choices: HashMap::new(),
             replied: HashSet::new(),
+            readings: HashMap::new(),
+            page_room: size::PLAN,
             trimmed: 0,
             fresh: HashMap::new(),
             working: HashMap::new(),
@@ -142,7 +152,7 @@ impl SessionView {
             tasks_open: None,
             short: false,
             composer,
-            placeholder_for,
+            placeholder,
             effort: EffortState::new(effort_slider, cx.focus_handle()),
             slash: SlashState::default(),
             goal: GoalState::default(),
@@ -171,21 +181,43 @@ impl SessionView {
         self.list.item_count()
     }
 
+    pub fn placeholder(&self) -> &str {
+        &self.placeholder
+    }
+
     pub fn composer(&self) -> &Entity<TextareaState> {
         &self.composer
     }
 
-    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Option<AgentKind>)> {
+    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Place)> {
         let cockpit = self.cockpit.read(cx);
         let session = cockpit.state().session(self.shown?)?;
         let items = cockpit.state().timeline(session.id)?.items();
         let item = items.get(ix)?.clone();
-        let after_prompt = ix
-            .checked_sub(1)
-            .and_then(|before| items.get(before))
-            .is_none_or(TimelineItem::is_prompt);
-        let lead = (after_prompt && !item.is_prompt()).then_some(session.agent);
-        Some((item, lead))
+        let before = ix.checked_sub(1).and_then(|before| items.get(before));
+        let opens = before.is_none_or(TimelineItem::is_prompt) && !item.is_prompt();
+        let place = Place {
+            before: before.map(Shape::of),
+            after: items.get(ix + 1).map(Shape::of),
+            lead: opens.then_some(session.agent),
+        };
+        Some((item, place))
+    }
+
+    fn shown_status(&self, cx: &App) -> AgentStatus {
+        self.shown
+            .and_then(|id| self.cockpit.read(cx).state().session(id))
+            .map_or(AgentStatus::Idle, |session| session.agent_status)
+    }
+
+    fn reveal(&self, key: EventId, window: &Window, cx: &App) -> Reveal {
+        Reveal::new(
+            &ids::timeline_detail(key),
+            self.is_expanded(key),
+            self.folds.since(key),
+            window,
+            cx,
+        )
     }
 
     fn arrived(&mut self, at: usize, trimmed_before: u64, cx: &App) {
@@ -232,25 +264,30 @@ impl SessionView {
         )
     }
 
+    fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &App) -> Div {
+        let quiet = self.list.item_count() == 0;
+        let line = thinking::thinking_bar(session, since, cx)
+            .or_else(|| blank::resume_bar(&self.cockpit, session, cx).filter(|_| !quiet))
+            .or_else(|| blank::silent_bar(&self.cockpit, session, cx).filter(|_| !quiet));
+        h_flex().w_full().min_h(size::ROW).children(line)
+    }
+
     fn render_item(
         &mut self,
         ix: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some((item, lead)) = self.item_at(ix, cx) else {
+        let Some((item, place)) = self.item_at(ix, cx) else {
             return div().into_any_element();
         };
         let key = item.key();
-        let reveal = Reveal::new(
-            &ids::timeline_detail(key),
-            self.is_expanded(key),
-            self.folds.since(key),
-            window,
-            cx,
-        );
         self.hold(&item, window, cx);
-        let body = items::item(self, ix, &item, lead, reveal, cx);
+        if item.is_subagent() && self.is_expanded(key) {
+            self.readings.entry(key).or_insert_with(|| Reading::new(cx));
+            self.page_room = cards::room(true, window);
+        }
+        let body = items::item(self, ix, &item, place, window, cx);
         if self.is_fresh(key, cx) {
             motion::entering(body, ids::entered(key), cx)
         } else {
@@ -266,6 +303,9 @@ impl Render for SessionView {
             return quiet("Pick a session from the sidebar.", cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
+        if self.folds.moving(cx) {
+            self.list.pause_following_tail();
+        }
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
         self.short = window.viewport_size().height < layout::SHORT_WINDOW;
@@ -291,6 +331,8 @@ impl Render for SessionView {
                     .flex_1()
                     .min_h_0()
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
+                    .child(column_head::fade(cx))
+                    .child(jump::fade_out(cx))
                     .test_support()
                     .vertical_scrollbar(&self.list)
                     .children(jump::watched(self, cx))
@@ -301,30 +343,11 @@ impl Render for SessionView {
                     v_flex()
                         .w_full()
                         .gap(space::S1)
-                        .children(
-                            (self.list.item_count() > 0)
-                                .then(|| blank::resume_bar(&self.cockpit, &session, cx))
-                                .flatten(),
-                        )
-                        .children(
-                            (self.list.item_count() > 0)
-                                .then(|| blank::silent_bar(&self.cockpit, &session, cx))
-                                .flatten(),
-                        )
                         .children(queue::queued_rows(self, session.id, cx))
-                        .children(usage::status_line(
-                            thinking::thinking_bar(&session, since, cx),
-                            usage::usage_line(
-                                &session,
-                                block.is_none(),
-                                composer::room(self.composer_width.get()),
-                                cx,
-                            ),
-                        ))
+                        .child(self.status(&session, since, cx))
                         .child(composer::composer(self, &session, window, cx)),
                 )
                 .flex_none()
-                .pt(space::S2)
                 .pb(space::S4),
             )
             .into_any_element()

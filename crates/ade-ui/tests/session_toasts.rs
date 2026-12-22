@@ -8,7 +8,7 @@ use std::time::Duration;
 use ade_core::{AgentStatus, BusEvent, DiffStat, TaskSession};
 use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px};
 
 use support::{cockpit, feed, frame, open, open_session, world};
 
@@ -95,7 +95,23 @@ fn a_passing_note_is_not_cut_short_by_the_next_news_of_its_session(cx: &mut Test
     assert_eq!(said(cx), ["Ready for review"]);
     cx.executor().advance_clock(Duration::from_secs(7));
     frame(cx);
+    assert_eq!(said(cx), ["Ready for review"], "longer than a passing note");
+    cx.executor().advance_clock(Duration::from_secs(4));
+    frame(cx);
     assert!(said(cx).is_empty());
+}
+
+#[gpui_kit::test]
+fn a_question_left_unanswered_does_not_keep_its_toast(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, ready, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, ready.id);
+    tell(&shell, cx, now(&running, AgentStatus::NeedsYou));
+    assert_eq!(said(cx).len(), 1);
+    cx.executor().advance_clock(Duration::from_secs(11));
+    frame(cx);
+    assert!(said(cx).is_empty(), "the sidebar still says it");
 }
 
 #[gpui_kit::test]
@@ -115,5 +131,10 @@ fn a_toast_leaves_the_header_buttons_and_the_panel_tabs_free(cx: &mut TestAppCon
         for control in buttons.into_iter().chain([tab]) {
             assert!(control.bottom() <= toast.top());
         }
+        let feed = window.find(ids::SESSION_HEAD).bounds();
+        let panel = window.find(ids::PANEL_HEAD).bounds();
+        assert!(toast.right() <= panel.left(), "never over the panel");
+        let middle = feed.center().x - toast.center().x;
+        assert!(middle.abs() <= px(1.), "in the middle of its column");
     });
 }

@@ -1,0 +1,184 @@
+use std::sync::Arc;
+
+use ade_core::{
+    AgentStatus, EventId, SessionId, Stage, Subagent, Timeline, TimelineItem, ToolStatus,
+    TraceEvent, TraceKind, TracePayload,
+};
+use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::component::v_flex;
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div};
+
+use super::components::{gallery_id, labelled};
+use crate::session::controls::Room;
+use crate::session::subagent::{Glance, header, nested, report, stacked, state_of};
+use crate::tokens::{size, space, width};
+
+const KIND: &str = "general-purpose";
+const REPORT: &str = "`calc.py` has a `sub(a, b)` now.\n\n- `sub` returns `a - b`\n- two new tests, **all 9 pass**\n\n```python\ndef sub(a, b):\n    return a - b\n```\n\nNothing else was touched.";
+
+struct Script {
+    session: SessionId,
+    base: DateTime<Utc>,
+    next: u32,
+    timeline: Timeline,
+}
+
+impl Script {
+    fn new(cast: u32) -> Self {
+        Self {
+            session: SessionId::from_uuid(id_of(cast, 0).as_uuid()),
+            base: DateTime::UNIX_EPOCH,
+            next: cast * 100,
+            timeline: Timeline::default(),
+        }
+    }
+
+    fn tell(&mut self, by: Option<EventId>, after: i64, kind: TraceKind, said: Said) -> EventId {
+        self.next += 1;
+        let id = id_of(self.next, 1);
+        let at = self.base + TimeDelta::seconds(after);
+        let mut event = TraceEvent::new(self.session, Stage::Direct, KIND, kind, said.0)
+            .with_id(id)
+            .with_timestamps(at, Some(at))
+            .with_payload(said.1);
+        event.parent_id = by;
+        self.timeline.apply(Arc::new(event));
+        id
+    }
+
+    fn launch(&mut self, task: &str) -> EventId {
+        let payload = TracePayload::Tool {
+            tool: "Agent".to_owned(),
+            input: Default::default(),
+            output: Some(r#"{"status":"async_launched"}"#.to_owned()),
+            status: ToolStatus::Completed,
+        };
+        self.tell(None, 0, TraceKind::Subagent, Said(task.to_owned(), payload))
+    }
+
+    fn ran(&mut self, by: EventId, after: i64, command: &str) {
+        let payload = TracePayload::Command {
+            command: command.to_owned(),
+            exit_code: Some(0),
+            output: "9 passed".to_owned(),
+        };
+        let said = Said(command.to_owned(), payload);
+        self.tell(Some(by), after, TraceKind::Command, said);
+    }
+
+    fn reports(&mut self, by: EventId, after: i64, summary: &str, text: &str) {
+        let payload = TracePayload::Text {
+            text: text.to_owned(),
+        };
+        let said = Said(summary.to_owned(), payload);
+        self.tell(Some(by), after, TraceKind::Subagent, said);
+    }
+}
+
+struct Said(String, TracePayload);
+
+fn id_of(at: u32, part: u8) -> EventId {
+    format!("00000000-0000-7000-8{part:03}-{at:012}")
+        .parse()
+        .unwrap_or_else(|_| EventId::new())
+}
+
+fn crew() -> Vec<Arc<Subagent>> {
+    let mut script = Script::new(1);
+    let done = script.launch("Add the sub function");
+    script.ran(done, 9, "python -m pytest -q");
+    script.reports(done, 64, "Subagent reported back", REPORT);
+    let working = script.launch("Create the geometry module and its tests");
+    script.ran(working, 18, "uvx pytest -q test_geometry.py");
+    let waiting = script.launch("Clean the build folder");
+    let ask = TracePayload::Permission {
+        request_id: "gallery".to_owned(),
+        tool: "Bash".to_owned(),
+        detail: "rm -r build".to_owned(),
+        asked: None,
+        decision: None,
+    };
+    let ask = Said("Bash".to_owned(), ask);
+    script.tell(Some(waiting), 20, TraceKind::Permission, ask);
+    let failed = script.launch("Read the design file");
+    let why = "The file is private: ask its owner for access.";
+    script.reports(failed, 12, "Agent \"Read the design file\" failed", why);
+    let mut lost = Script::new(2);
+    let left = lost.launch("Watch the logs of the staging server while the others work");
+    lost.ran(left, 40, "tail -f server.log");
+    lost.timeline.subagents_left();
+    [script.timeline, lost.timeline]
+        .iter()
+        .flat_map(members)
+        .collect()
+}
+
+fn members(timeline: &Timeline) -> Vec<Arc<Subagent>> {
+    timeline
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            TimelineItem::Subagent(subagent) => Some(Arc::clone(subagent)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn glance(subagent: &Subagent, open: bool, room: Room) -> Glance<'_> {
+    Glance {
+        subagent,
+        state: state_of(subagent, AgentStatus::Working),
+        open,
+        unfolded: if open { 1.0 } else { 0.0 },
+        room,
+        now: subagent.started_at() + TimeDelta::seconds(83),
+    }
+}
+
+fn stack(name: &str, members: &[Arc<Subagent>], room: Room, cx: &App) -> Div {
+    let last = members.len().saturating_sub(1);
+    v_flex()
+        .w_full()
+        .children(members.iter().enumerate().map(|(at, subagent)| {
+            let id = gallery_id(name, at);
+            let row = header(id, &glance(subagent, false, room), cx);
+            stacked(at == 0, at == last, cx).child(row)
+        }))
+}
+
+pub fn subagents(cx: &App) -> AnyElement {
+    let members = crew();
+    let unfolded = members.first().map(|subagent| {
+        let head = header(
+            gallery_id("subagent", "open"),
+            &glance(subagent, true, Room::Roomy),
+            cx,
+        );
+        stacked(true, true, cx).child(head).child(
+            nested(cx).child(v_flex().flex_1().min_w_0().children(report(
+                subagent,
+                None,
+                size::PLAN,
+                cx,
+            ))),
+        )
+    });
+    v_flex()
+        .gap(space::S6)
+        .child(labelled(
+            "done, working, waits for you, failed, ended without a report",
+            stack("subagent", &members, Room::Roomy, cx).w(width::CARD_SAMPLE),
+            cx,
+        ))
+        .child(labelled(
+            "in a narrow column",
+            stack("subagent-narrow", &members, Room::Tight, cx).w(width::COMPOSER_TIGHT),
+            cx,
+        ))
+        .children(
+            unfolded
+                .map(|open| labelled("unfolded, with its report", open.w(width::CARD_SAMPLE), cx)),
+        )
+        .into_any_element()
+}
