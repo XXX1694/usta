@@ -1,7 +1,9 @@
 use ade_core::asked::revealed;
 use serde_json::Value;
 
-use crate::describe::{shorten, tool_label};
+use ade_core::deeds;
+
+use crate::describe::shorten;
 
 const CONTENT: usize = 160;
 const ONCE: &str = "allows this once, Claude Code offers nothing to remember here";
@@ -75,12 +77,12 @@ fn rule(rule: &Value) -> String {
     let (tool, content) = (field(rule, "toolName"), field(rule, "ruleContent"));
     let prefix = content.strip_suffix(":*").or(content.strip_suffix(" *"));
     match (tool, content, prefix) {
-        (tool, "" | "*", _) => format!("every use of {}", tool_label(tool)),
+        (tool, "" | "*", _) => format!("every use of {}", deeds::label(tool)),
         ("Bash", _, Some(prefix)) => {
             format!("commands that start with \"{}\"", shown(prefix))
         }
         ("Bash", command, None) => format!("the command \"{}\"", shown(command)),
-        (tool, content, _) => format!("{} for \"{}\"", tool_label(tool), shown(content)),
+        (tool, content, _) => format!("{} for \"{}\"", deeds::label(tool), shown(content)),
     }
 }
 
@@ -179,7 +181,7 @@ mod tests {
         );
         assert_eq!(
             rule("mcp__mail__send", Value::Null, "allow", "localSettings"),
-            "allows every use of mail: send without asking in this project"
+            "allows every use of Mail: send without asking in this project"
         );
         assert_eq!(
             rule("Bash", Value::Null, "deny", "session"),

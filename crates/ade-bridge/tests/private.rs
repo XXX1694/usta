@@ -118,13 +118,16 @@ async fn what_the_agent_types_is_never_written_down() {
 async fn a_waiting_card_shows_the_text_and_leaves_nothing_of_it() {
     let mut rig = rig().await;
     let written = Written::beside(&rig);
-    for call in [typing("toolu_1"), running("toolu_2")] {
+    for (call, asks) in [
+        (typing("toolu_1"), "Allow Usta to type text"),
+        (running("toolu_2"), "Allow Usta to start sign-in"),
+    ] {
         let (request, card) = rig.asks(call).await;
 
         assert!(shown(&card).contains(SECRET), "{card:?}");
         let session = rig.latest_session();
         let attention = session.attention.unwrap();
-        assert!(attention.starts_with("Allow usta: "), "{attention}");
+        assert_eq!(attention, asks);
         assert!(!attention.contains(SECRET), "{attention}");
         assert!(!written.has(SECRET).await, "a waiting card was written");
 

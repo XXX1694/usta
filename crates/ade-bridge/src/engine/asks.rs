@@ -1,3 +1,4 @@
+use ade_core::deeds::{self, Tense};
 use ade_core::{
     EventBus, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload, UserReply,
 };
@@ -8,7 +9,7 @@ use super::Live;
 use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::asked::{PLAN_TOOL, asked};
-use crate::describe::{PLAN_READY, detail, shorten, tool_label};
+use crate::describe::{PLAN_READY, deed, detail, shorten, uncapitalized};
 use crate::event::{HookEvent, HookKind, ToolCall};
 use crate::server::Looked;
 use crate::{always, orchestrator_guard, window_guard};
@@ -173,7 +174,7 @@ impl Live {
                 tool_input,
                 permission_suggestions,
             } => {
-                let tool = tool_label(&tool_name);
+                let tool = deeds::label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
                 let mut asked = asked(
                     &tool_name,
@@ -192,6 +193,12 @@ impl Live {
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
                     (PLAN_READY.to_owned(), PLAN_READY.to_owned())
+                } else if let Some(act) = deed(&tool_name, Tense::Asked, &tool_input, None) {
+                    let act = uncapitalized(&act);
+                    (
+                        format!("Usta asks to {act}"),
+                        format!("Allow Usta to {act}"),
+                    )
                 } else {
                     (
                         format!("{tool} asks to use {what}"),
