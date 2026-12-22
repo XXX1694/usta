@@ -91,3 +91,14 @@ The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.j
 - `Interrupt` runs only when the main agent's turn is interrupted, with `source` and `reason`; it does not run for a queued message sent with `Ctrl+Enter` (documented).
 - `PreCompact` and `PostCompact` carry `trigger`: `manual` for `/compact`, `auto` for a full context and for idle compaction (documented). Not known: whether a `Stop` follows a manual `/compact`, and what fires when a compaction fails.
 - Events of the main agent carry `model` (the id) and `effort.level`.
+
+## Seen live on 2026-12-22 (2.1.353, hooks recorded through a PTY and through Usta itself)
+
+- **Approving a plan.** A `PermissionRequest` answer for `ExitPlanMode` must return the plan: `{"behavior":"allow","updatedInput":<tool_input>}`. A bare `{"behavior":"allow"}`, with or without `updatedPermissions`, is ignored and the CLI keeps its own dialog open. With `updatedInput` the session goes to `default`; adding `updatedPermissions: [{"type":"setMode","mode":"acceptEdits","destination":"session"}]` takes it to `acceptEdits`. `{"behavior":"deny","message":…}` keeps planning and the agent follows the message.
+- **Escape** while the main agent works fires `Interrupt` (`reason: "stop"`, `source: "user"`), and no `Stop` follows. A dialog closed with Escape gives `Interrupt` with `reason: "permission_denied"`.
+- **`/compact` on an idle session** fires `PreCompact` (`trigger: "manual"`), `SessionStart` (`source: "compact"`), `PostCompact`, and no `Stop`.
+- **A subagent hands back** with the tool `SubagentHandback`; the main agent then gets a `UserPromptSubmit` whose prompt is `<agent-message from="<agent id>">\n[Subagent hand-back] … The report follows:\n` plus the report with every line indented by two spaces, closed by `</agent-message>` at column zero. The `<task-notification>` for the same agent does not always reach the hook.
+- **Tools of an MCP memory server** fire `PreToolUse` and no `PostToolUse`.
+- **Pieces of a message** (`MessageDisplay`) can arrive after the `Stop` of their turn and out of order.
+- **Models.** `--model opus` means Opus 5.5 before 2.1.354. `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` move both aliases, for the main agent and for the `model` of the Agent tool.
+- **Trust** follows the git root: a folder inside a trusted repository is trusted, a repository of its own inside it is not.
