@@ -22,6 +22,13 @@ const WAITING: &str = "Queued, waiting for you";
 const SEND_NOW: &str = "Send now";
 const REMOVE: &str = "Remove from the queue";
 
+fn rests(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
+    )
+}
+
 #[derive(Default)]
 pub(super) struct QueueState {
     pending: HashMap<SessionId, VecDeque<String>>,
@@ -145,9 +152,8 @@ impl SessionView {
         };
         if status == AgentStatus::Working {
             self.queue.awaiting.remove(&session);
-            return false;
         }
-        if self.queue.held.contains(&session) {
+        if !rests(status) || self.queue.held.contains(&session) {
             return false;
         }
         let now = motion::now(cx);
@@ -224,7 +230,15 @@ pub(super) fn queued_rows(
             .test_support()
             .into_any_element()
     });
-    let send_now = view.queue.held.contains(&session).then(|| {
+    let stuck = view
+        .cockpit
+        .read(cx)
+        .state()
+        .session(session)
+        .is_some_and(|known| {
+            known.agent_status != AgentStatus::Working && !rests(known.agent_status)
+        });
+    let send_now = (stuck || view.queue.held.contains(&session)).then(|| {
         let blocked = view.cockpit.read(cx).send_block_for(session, cx).is_some();
         Button::new(ids::QUEUE_SEND)
             .idle(cx, blocked)
