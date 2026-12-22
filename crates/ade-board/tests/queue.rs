@@ -2,6 +2,7 @@
 
 mod support;
 
+use std::sync::{Arc, Barrier};
 use std::time::Duration;
 
 use ade_board::{LaneIs, Limit, Platform, RunIs, Variant};
@@ -79,27 +80,24 @@ fn a_run_that_is_stopped_leaves_the_queue_and_the_next_one_goes_on() {
 
 #[test]
 fn web_pages_run_side_by_side_and_a_phone_one_by_one() {
-    let long = Traits {
-        slow: Duration::from_millis(80),
-        ..Traits::default()
+    let page = Traits {
+        meets: Some(Arc::new(Barrier::new(2))),
+        ..slow()
     };
-    let desk = desk(&[(WEB, long), (TWO, slow())]);
+    let desk = desk(&[(WEB, page), (TWO, slow())]);
     let theme = |theme| Variant {
         theme: Some(theme),
         ..Variant::default()
     };
     let variants = vec![theme(Theme::Light), theme(Theme::Dark)];
     let id = desk.board.start(desk.order(&[WEB, TWO], variants)).unwrap();
-    let run = desk.until(&id, "both pages at work", |run| {
+    let run = desk.until(&id, "an end", |run| {
         let plays = |at: usize| matches!(run.lanes[at].state, LaneIs::Playing { .. });
-        plays(0) && plays(1)
+        assert!(!(plays(2) && plays(3)), "one phone plays two lanes");
+        run.is != RunIs::Going
     });
-    assert_eq!(run.lanes[1].device, "web#2");
-    assert_eq!(run.lanes[0].screen.as_deref(), Some("web#1"));
-    let plays = |at: usize| matches!(run.lanes[at].state, LaneIs::Playing { .. });
-    assert!(!(plays(2) && plays(3)));
-    let run = desk.finished(&id);
     assert_eq!(run.is, RunIs::Passed);
+    assert_eq!(run.lanes[1].device, "web#2");
     assert!(run.lanes.iter().all(|lane| lane.screen.is_none()));
     assert!(run.took.is_some());
 }

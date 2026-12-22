@@ -53,6 +53,14 @@ fn another_screen_is_shown_whole_and_nobody_has_to_read_it_again() {
 }
 
 #[test]
+fn a_page_that_opens_late_is_not_answered_with_the_old_one() {
+    let (stage, desk) = staged(vec![page(vec![]), page(vec![node("text", "Late", "e9")])]);
+    stage.comes_late.store(true, Ordering::SeqCst);
+    let reply = desk.call("device_tap", json!({ "ref": "e20", "look": true }));
+    assert!(reply.text.contains("\"Late\" [e9], new"), "{}", reply.text);
+}
+
+#[test]
 fn a_screen_that_never_stops_moving_is_read_all_the_same() {
     let playing = page(vec![node("text", "Playing", "e9")]);
     let (stage, desk) = staged(vec![page(vec![]), playing]);

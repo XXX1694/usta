@@ -19,6 +19,7 @@ pub struct Stage {
     pub log: Mutex<Vec<String>>,
     pub plays_a_film: AtomicBool,
     pub breaks: AtomicBool,
+    pub comes_late: AtomicBool,
     feed: Mutex<Option<Feed>>,
 }
 
@@ -35,6 +36,16 @@ fn shade(feed: &Feed, shade: u8) {
 impl Phone {
     fn acts(&self, words: String) {
         self.stage.log.lock().unwrap().push(words);
+        if self.stage.comes_late.load(Ordering::SeqCst) {
+            let stage = Arc::clone(&self.stage);
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(500));
+                stage.pages.lock().unwrap().pop_front();
+                let feed = stage.feed.lock().unwrap().clone().unwrap();
+                shade(&feed, 180);
+            });
+            return;
+        }
         let mut pages = self.stage.pages.lock().unwrap();
         if pages.len() > 1 {
             pages.pop_front();

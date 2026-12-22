@@ -23,12 +23,14 @@ pub struct Calm {
     pub react: Duration,
     pub quiet: Duration,
     pub most: Duration,
+    pub doubt: Duration,
 }
 
 impl Calm {
     pub fn after_typing() -> Self {
         Self {
             react: Duration::from_millis(150),
+            doubt: Duration::from_millis(400),
             ..Self::default()
         }
     }
@@ -40,6 +42,7 @@ impl Default for Calm {
             react: Duration::from_millis(250),
             quiet: Duration::from_millis(150),
             most: Duration::from_millis(1500),
+            doubt: Duration::from_millis(900),
         }
     }
 }
@@ -185,6 +188,17 @@ impl Attention {
             self.bell
                 .wait_at_most(until.saturating_duration_since(Instant::now()));
         }
+    }
+
+    pub fn stirs_within(&mut self, patience: Duration) -> bool {
+        let until = Instant::now() + patience;
+        while Instant::now() < until {
+            if self.has_stirred() {
+                return true;
+            }
+            self.next_picture(until);
+        }
+        false
     }
 
     pub fn has_stirred(&mut self) -> bool {

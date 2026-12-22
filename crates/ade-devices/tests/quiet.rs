@@ -61,6 +61,7 @@ fn calm() -> Calm {
         react: Duration::from_millis(200),
         quiet: Duration::from_millis(80),
         most: Duration::from_millis(600),
+        doubt: Duration::from_millis(400),
     }
 }
 
@@ -109,6 +110,28 @@ fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
     assert_eq!(attention.until_quiet(calm()), Rest::Quiet { changed: true });
     assert!(begun.elapsed() < Duration::from_millis(320));
     blinking.join().unwrap();
+}
+
+#[test]
+fn a_change_that_comes_late_is_waited_for_when_there_is_a_doubt() {
+    let Glass { live, feed, .. } = glass(None);
+    show(&feed, |_, _| 200);
+    let mut attention = live.attend();
+    attention.before_the_act();
+    let late = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(260));
+        show(&feed, block(20, 100));
+        feed
+    });
+    assert_eq!(
+        attention.until_quiet(calm()),
+        Rest::Quiet { changed: false }
+    );
+    assert!(attention.stirs_within(calm().doubt));
+    let _feed = late.join().unwrap();
+    let begun = Instant::now();
+    assert!(!attention.stirs_within(Duration::from_millis(50)));
+    assert!(begun.elapsed() >= Duration::from_millis(50));
 }
 
 #[test]

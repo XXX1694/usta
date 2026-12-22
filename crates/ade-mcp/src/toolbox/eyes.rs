@@ -74,6 +74,12 @@ impl Eyes {
         rest
     }
 
+    pub(crate) fn stirs_within(&self, patience: Duration) -> bool {
+        let mut seeing = self.seeing();
+        let attention = seeing.attention.as_mut();
+        attention.is_some_and(|attention| attention.stirs_within(patience))
+    }
+
     pub(crate) fn has_stirred(&self) -> bool {
         let mut seeing = self.seeing();
         seeing

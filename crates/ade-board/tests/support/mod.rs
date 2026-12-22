@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_board::{
@@ -24,6 +24,7 @@ pub struct Traits {
     pub breaks: bool,
     pub crashes: bool,
     pub will_not_start: bool,
+    pub meets: Option<Arc<Barrier>>,
 }
 
 pub type Log = Arc<Mutex<Vec<String>>>;
@@ -130,6 +131,9 @@ impl Seat for Phone {
         self.redraw();
         match doing {
             Doing::Open(app) => {
+                if let Some(meets) = &self.traits.meets {
+                    meets.wait();
+                }
                 self.signed_in = false;
                 self.note(format!("open {app}"));
             }

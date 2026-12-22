@@ -28,6 +28,7 @@ pub(crate) fn after_opening(platform: &str) -> Calm {
         react: Duration::from_millis(700),
         quiet: Duration::from_millis(300),
         most: Duration::from_secs(6),
+        doubt: Duration::from_millis(1500),
     }
 }
 
@@ -39,7 +40,9 @@ pub(crate) struct Settled {
 
 impl Screen {
     pub(crate) fn settled(&self, calm: Calm) -> Result<Settled, DeviceError> {
-        let until = Instant::now() + LONGEST.max(calm.most);
+        let begun = Instant::now();
+        let until = begun + LONGEST.max(calm.most);
+        let before = self.tree();
         for reading in 1.. {
             let rest = self.eyes.until_quiet(calm);
             if rest == Rest::Blind {
@@ -58,6 +61,11 @@ impl Screen {
             drop(device);
             let is_moving = rest == Rest::Moving || is_loading;
             if !is_moving && has_time && reading < MOST_READINGS && self.eyes.has_stirred() {
+                continue;
+            }
+            let doubt = calm.doubt.saturating_sub(begun.elapsed());
+            let is_as_before = before.as_ref().is_some_and(|before| **before == *tree);
+            if is_as_before && !is_moving && !doubt.is_zero() && self.eyes.stirs_within(doubt) {
                 continue;
             }
             self.looked_after_an_act(Arc::clone(&tree), touches);
