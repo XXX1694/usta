@@ -52,7 +52,15 @@ impl Teller {
             touched: Vec::new(),
             traces: Vec::new(),
         };
-        for beat in role.beats {
+        let latest = role
+            .beats
+            .iter()
+            .rposition(|beat| matches!(beat, Beat::Prompt(_)));
+        let turned = now - TimeDelta::seconds(i64::from(role.turn));
+        for (place, beat) in role.beats.iter().enumerate() {
+            if Some(place) == latest && role.turn > 0 {
+                teller.at = teller.at.max(turned);
+            }
             teller.tell(beat);
         }
         teller.session.gate_status = role.gate;

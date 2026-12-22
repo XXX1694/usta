@@ -13,6 +13,7 @@ const CHECKS: &str = "Gate";
 
 impl Teller {
     pub(super) fn send(&mut self, helpers: &'static [Helper]) {
+        self.crew.clear();
         let longest = helpers
             .iter()
             .filter(|helper| !matches!(helper.ending, Ending::Reported(_)))
