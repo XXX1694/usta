@@ -6,6 +6,7 @@ mod memory;
 mod picture;
 mod place;
 mod polled;
+mod shape;
 mod wheel;
 
 use std::sync::Arc;
@@ -22,6 +23,7 @@ pub use picture::Surface;
 pub use picture::{Picture, Pixels, Turn};
 pub use place::{Area, Place};
 pub use polled::polled;
+pub use shape::{Bezel, Edge, Front, Shape, SideButton};
 
 use crate::error::DeviceError;
 
@@ -112,6 +114,7 @@ impl Drop for Reins {
 #[derive(Clone)]
 pub struct Live {
     model: Arc<str>,
+    shape: Option<Arc<Shape>>,
     reins: Arc<Reins>,
 }
 
@@ -125,6 +128,7 @@ impl Live {
         let hand = Hand::over(feed.clone(), carry);
         let live = Self {
             model: model.into(),
+            shape: None,
             reins: Arc::new(Reins {
                 feed: feed.clone(),
                 hand,
@@ -135,6 +139,15 @@ impl Live {
 
     pub fn model(&self) -> &str {
         &self.model
+    }
+
+    pub fn shaped(mut self, shape: Shape) -> Self {
+        self.shape = Some(Arc::new(shape));
+        self
+    }
+
+    pub fn shape(&self) -> Option<&Shape> {
+        self.shape.as_deref()
     }
 
     pub fn pictures(&self) -> watch::Receiver<Option<Arc<Picture>>> {
