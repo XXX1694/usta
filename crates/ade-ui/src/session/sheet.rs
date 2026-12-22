@@ -28,8 +28,12 @@ impl Sheet {
         self == Sheet::Annotated
     }
 
+    pub(crate) fn has_a_lane(self) -> bool {
+        self != Sheet::Inner
+    }
+
     pub(crate) fn placed(self, sign: AnyElement) -> (Option<AnyElement>, Option<AnyElement>) {
-        if self.annotated() {
+        if self.has_a_lane() {
             (Some(sign), None)
         } else {
             (None, Some(sign))
@@ -43,19 +47,36 @@ impl Sheet {
                 let free = (room - sheet::EDGE * 2. - block).max(px(0.));
                 sheet::EDGE + free / 2. + sheet::MARGIN + sheet::GAP
             }
-            Sheet::Plain => space::S8,
+            Sheet::Plain => sheet::LANE_EDGE + sheet::LANE + sheet::LANE_GAP,
             Sheet::Inner => px(0.),
         }
+    }
+
+    pub(crate) fn measure(self, room: Pixels) -> Pixels {
+        let free = match self {
+            Sheet::Annotated => room - sheet::EDGE * 2. - sheet::MARGIN - sheet::GAP,
+            Sheet::Plain => room - self.text_left(room) - space::S4,
+            Sheet::Inner => room,
+        };
+        free.min(sheet::MEASURE)
     }
 
     pub(crate) fn row(self, note: Option<AnyElement>, body: impl IntoElement) -> Div {
         match self {
             Sheet::Inner => div().w_full().child(body),
-            Sheet::Plain => div()
+            Sheet::Plain => h_flex()
                 .w_full()
-                .pl(space::S8)
-                .pr(sheet::EDGE)
-                .child(div().w_full().max_w(sheet::MEASURE).child(body)),
+                .items_start()
+                .pl(sheet::LANE_EDGE)
+                .pr(space::S4)
+                .gap(sheet::LANE_GAP)
+                .child(lane(sheet::LANE, note))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().w_full().max_w(sheet::MEASURE).child(body)),
+                ),
             Sheet::Annotated => div().w_full().px(sheet::EDGE).child(
                 h_flex()
                     .w_full()
@@ -63,17 +84,15 @@ impl Sheet {
                     .mx_auto()
                     .items_start()
                     .gap(sheet::GAP)
-                    .child(
-                        h_flex()
-                            .flex_none()
-                            .w(sheet::MARGIN)
-                            .justify_end()
-                            .children(note),
-                    )
+                    .child(lane(sheet::MARGIN, note))
                     .child(div().flex_1().min_w_0().child(body)),
             ),
         }
     }
+}
+
+fn lane(width: Pixels, note: Option<AnyElement>) -> Div {
+    h_flex().flex_none().w(width).justify_end().children(note)
 }
 
 pub(crate) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
@@ -142,6 +161,7 @@ mod tests {
             narrow.text_left(px(696.)),
             sheet::EDGE + sheet::MARGIN + sheet::GAP
         );
-        assert_eq!(Sheet::Plain.text_left(px(440.)), space::S8);
+        assert_eq!(Sheet::Plain.text_left(px(440.)), px(56.));
+        assert!(Sheet::Plain.has_a_lane() && !Sheet::Inner.has_a_lane());
     }
 }

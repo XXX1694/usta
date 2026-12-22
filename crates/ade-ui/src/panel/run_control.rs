@@ -75,7 +75,7 @@ impl RunControl {
             Button::new(ids::PREVIEW_SETUP)
                 .ghost()
                 .flex_none()
-                .icon(IconName::Hammer)
+                .icon(IconName::Blocks)
                 .text_color(cx.theme().muted_foreground)
                 .tooltip(format!("Run the setup command: {setup}"))
                 .on_click(move |_, window, cx| {

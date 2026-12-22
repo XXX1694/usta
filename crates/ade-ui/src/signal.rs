@@ -7,7 +7,7 @@ use gpui_kit::{AnyElement, App, Hsla, TestSupportExt, div};
 use crate::fill;
 use crate::ids;
 use crate::tokens::size;
-use crate::widgets::{dot, list_mark};
+use crate::widgets::{dot, list_mark, still_mark};
 
 const NEEDS_YOU: &str = "Needs you";
 const CHECKS_FAILED: &str = "Checks failed";
@@ -53,8 +53,18 @@ impl Flag {
     }
 }
 
-pub fn mark(session: &TaskSession, lit: bool, place: &'static str, cx: &App) -> AnyElement {
+pub fn mark(
+    session: &TaskSession,
+    lit: bool,
+    moves: bool,
+    place: &'static str,
+    cx: &App,
+) -> AnyElement {
     let Some(flag) = Flag::of(session) else {
+        if !moves && session.agent_status == AgentStatus::Working {
+            let id = ids::pulse(place, session.id);
+            return still_mark(session.agent, session.agent_status, id, cx);
+        }
         return list_mark(
             session.agent,
             session.agent_status,

@@ -1,6 +1,4 @@
-use std::cell::Cell;
 use std::collections::HashMap;
-use std::time::Instant;
 
 use ade_core::{EventId, TimelineItem};
 use gpui_kit::base::TextView;
@@ -8,19 +6,19 @@ use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Entity, Pixels, Subscription, Window, canvas, fill, point, px,
+    App, Bounds, Context, Entity, Pixels, Point, Subscription, canvas, fill, point, px,
     size as area,
 };
 
 use super::SessionView;
-use super::items::{body_of, first_word};
+use super::items::{Shape, body_of, first_word};
 use super::prompt::opens_a_chapter;
 use super::said::dressed;
 use super::sheet::Sheet;
-use crate::motion::now;
-use crate::tokens::{motion, sheet, size, space};
+use crate::tokens::{sheet, size, space};
 
 const INSIDE: Pixels = px(1.);
+const AIR_OVER_LETTERS: Pixels = px(6.);
 const ONE_OR_TWO_LINES: Pixels = px(64.);
 
 struct Kept {
@@ -33,7 +31,6 @@ struct Kept {
 pub(super) struct Texts {
     kept: HashMap<EventId, Kept>,
     turn: u64,
-    top: Cell<Option<(usize, Pixels, Instant)>>,
 }
 
 impl Texts {
@@ -72,72 +69,43 @@ impl SessionView {
         Some(dressed(TextView::new(&kept.state), cx))
     }
 
-    fn rests(&self, window: &Window, cx: &App) -> bool {
-        if self.list.is_following_tail() {
-            return true;
-        }
-        let top = self.list.logical_scroll_top();
-        let at = now(cx);
-        let since = match self.texts.top.get() {
-            Some((item, into, since)) if (item, into) == (top.item_ix, top.offset_in_item) => since,
-            _ => at,
-        };
-        self.texts
-            .top
-            .set(Some((top.item_ix, top.offset_in_item, since)));
-        let rests = at.saturating_duration_since(since) >= motion::REST;
-        if !rests {
-            window.request_animation_frame();
-        }
-        rests
-    }
-
-    fn end_of_the_cut_line(&self, window: &Window, cx: &App) -> Option<Pixels> {
-        if !self.rests(window, cx) {
+    fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {
+        if !self.list.is_following_tail() {
             return None;
         }
-        let top = self.list.logical_scroll_top();
+        let ix = self.list.logical_scroll_top().item_ix;
         let view = self.list.viewport_bounds();
-        let row = self.list.bounds_for_item(top.item_ix)?;
-        let (item, place) = self.item_at(top.item_ix, cx)?;
-        let into = view.top() - row.top();
-        if into <= INSIDE {
+        let row = self.list.bounds_for_item(ix)?;
+        let (item, place) = self.item_at(ix, cx)?;
+        let lead = Shape::of(&item).gap_after(place.before);
+        let into = view.top() - row.top() - lead;
+        if into <= AIR_OVER_LETTERS {
             return None;
         }
         let end = match &item {
             TimelineItem::Text(event) => {
                 let across = self.sheet().text_left(view.size.width) + space::S1;
                 let at = point(view.left() + across, view.top() + INSIDE);
-                self.end_of_the_line_at(event.id, at, cx)?
+                let line = self.line_at(event.id, at, cx)?;
+                (view.top() - line.top() > AIR_OVER_LETTERS).then(|| line.bottom())?
             }
-            TimelineItem::Prompt(event) => {
-                let lead = match place.before {
-                    Some(_) => sheet::CHAPTER,
-                    None => space::S6,
-                };
+            TimelineItem::Prompt(event) if opens_a_chapter(body_of(event)) => {
                 let line = size::CHAPTER_LINE;
-                match into {
-                    into if into < lead => row.top() + lead,
-                    _ if !opens_a_chapter(body_of(event)) => return None,
-                    into => row.top() + lead + line * ((into - lead) / line).ceil(),
-                }
+                let cut = (into / line).fract();
+                (line * cut > AIR_OVER_LETTERS)
+                    .then(|| row.top() + lead + line * (into / line).ceil())?
             }
-            _ if row.size.height <= ONE_OR_TWO_LINES => row.bottom(),
+            _ if row.size.height <= lead + ONE_OR_TWO_LINES => row.bottom(),
             _ => return None,
         };
-        (end > view.top() + INSIDE && end <= row.bottom()).then_some(end)
+        (end <= row.bottom()).then_some(end)
     }
 
-    fn end_of_the_line_at(
-        &self,
-        id: EventId,
-        at: gpui_kit::Point<Pixels>,
-        cx: &App,
-    ) -> Option<Pixels> {
+    fn line_at(&self, id: EventId, at: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
         let state = self.texts.kept.get(&id)?.state.read(cx);
         let hit = state.source_offset_for_point(at)?;
         let line = state.bounds_for_source_offset(hit.offset(), hit.affinity())?;
-        (line.top() < at.y && line.bottom() > at.y).then(|| line.bottom())
+        (line.top() < at.y && line.bottom() > at.y).then_some(line)
     }
 }
 
@@ -146,7 +114,8 @@ pub(super) fn clean_start(sheet: Sheet, cx: &Context<SessionView>) -> impl IntoE
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            let Some(end) = entity.read(cx).end_of_the_cut_line(window, cx) else {
+            entity.read(cx).remember_the_top(cx);
+            let Some(end) = entity.read(cx).end_of_the_cut_line(cx) else {
                 return;
             };
             let text = sheet.text_left(bounds.size.width);

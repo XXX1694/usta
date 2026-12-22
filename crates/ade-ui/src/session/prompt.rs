@@ -8,8 +8,8 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, ListAlignment, ListState, Pixels, Role, SharedString, TestSupportExt,
-    Window, div, list,
+    AnyElement, Context, Div, FontWeight, ListAlignment, ListState, Pixels, Role, SharedString,
+    TestSupportExt, TextRun, Window, div, list, px,
 };
 
 use super::SessionView;
@@ -30,6 +30,9 @@ const FOLDED_ROWS: usize = 11;
 const PAGED_OVER: usize = 60;
 const PAGE_SHARE: f32 = 0.5;
 const CHAPTER_CHARS: usize = 180;
+const MOST_LINES: f32 = 4.;
+const LEAST_OF_THE_LAST: f32 = 0.4;
+const LONG_WORD: Pixels = px(110.);
 
 pub(super) struct Paste {
     lines: Rc<[SharedString]>,
@@ -235,6 +238,11 @@ pub(super) fn prompt(
         (size::PROSE_LINE, face::PROSE)
     };
     let at = hour(event, line, letter, cx);
+    let column = view.sheet().measure(view.room.get());
+    let narrower = chapter
+        .then(|| written(text).next())
+        .flatten()
+        .and_then(|line| measure_of(line, column, window));
     let turquoise = cx.theme().primary;
     view.sheet()
         .row(
@@ -252,7 +260,7 @@ pub(super) fn prompt(
                     }
                 })
                 .child(rule(turquoise))
-                .child(said)
+                .child(div().w_full().when_some(narrower, Div::max_w).child(said))
                 .when(long, |said| {
                     let keys = (view.rings(key, window), view.sighted(key));
                     said.child(more(key, ix, open, text, paste, keys, cx))
@@ -262,6 +270,33 @@ pub(super) fn prompt(
         .into_any_element()
 }
 
+fn balanced(whole: Pixels, column: Pixels) -> Option<Pixels> {
+    let lines = (whole / column).ceil();
+    let last = whole / column - (lines - 1.);
+    if !(2. ..=MOST_LINES).contains(&lines) || last > LEAST_OF_THE_LAST {
+        return None;
+    }
+    Some(((whole + LONG_WORD * (lines - 1.)) / lines).min(column))
+}
+
+fn measure_of(text: &str, column: Pixels, window: &Window) -> Option<Pixels> {
+    let mut face = window.text_style().font();
+    face.weight = FontWeight::MEDIUM;
+    let run = TextRun {
+        len: text.len(),
+        font: face,
+        color: window.text_style().color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let text = SharedString::from(text.to_owned());
+    let line = window
+        .text_system()
+        .shape_line(text, face::CHAPTER, &[run], None);
+    balanced(line.width, column)
+}
+
 pub(super) fn opens_a_chapter(text: &str) -> bool {
     written(text).count() == 1 && text.chars().take(CHAPTER_CHARS + 1).count() <= CHAPTER_CHARS
 }
@@ -269,6 +304,20 @@ pub(super) fn opens_a_chapter(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_last_line_of_one_word_is_shared_out() {
+        let column = px(580.);
+        assert_eq!(balanced(px(400.), column), None, "one line stays as it is");
+        assert_eq!(balanced(px(1_000.), column), None, "the last line is long");
+        let two = balanced(px(660.), column).unwrap();
+        assert!(two < px(400.) && two * 2. > px(660.), "{two:?}");
+        assert_eq!(
+            balanced(px(8_000.), column),
+            None,
+            "a long text is no chapter"
+        );
+    }
 
     #[test]
     fn a_prompt_folds_by_what_it_takes_on_the_screen() {

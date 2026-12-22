@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
-use ade_core::{AgentKind, PermissionDecision, TraceEvent, TracePayload, UserReply};
+use ade_core::{AgentKind, EventId, PermissionDecision, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, ClickEvent, Context, FollowMode, ListOffset, Pixels, TestSupportExt, div,
+};
 
 use super::super::SessionView;
 use super::super::entry;
@@ -176,9 +178,32 @@ pub(in super::super) fn permission(
         held,
         sent,
     };
-    let slip = face(shown, footer, terminal, cx)
+    let open = Button::new(ids::permission_action(id, "whole"))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
+    let slip = face(shown, footer, terminal, open, cx)
         .test_support()
         .track_focus(&card);
     let note = beside_it.and_then(|sign| beside(event, sign, sheet, cx));
     sheet.row(note, slip).into_any_element()
+}
+
+impl SessionView {
+    fn read_whole(&mut self, card: EventId, cx: &mut Context<Self>) {
+        let whole = self.cards.show_whole(card);
+        let row = (0..self.list.item_count()).rev().find(|ix| {
+            self.item_at(*ix, cx)
+                .is_some_and(|(item, _)| item.key() == card)
+        });
+        match row {
+            Some(item_ix) if whole => self.list.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: Pixels::ZERO,
+            }),
+            _ => {
+                self.list.set_follow_mode(FollowMode::Tail);
+                self.list.scroll_to_end();
+            }
+        }
+        cx.notify();
+    }
 }

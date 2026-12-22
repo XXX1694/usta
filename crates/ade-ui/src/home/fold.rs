@@ -9,7 +9,7 @@ use gpui_kit::{AnyElement, App, Entity, Role, SharedString, TestSupportExt, Wind
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::{self, Reveal};
-use crate::steps::rail;
+use crate::steps::list;
 use crate::tokens::{Type, radius, space};
 
 const SHOW: &str = "Show the steps";
@@ -99,7 +99,7 @@ impl Steps {
                     .id(ids::home_steps_list(session.id))
                     .w_full()
                     .pb(space::S3)
-                    .child(rail(&session.tasks, session.activity.as_deref(), cx))
+                    .child(list(&session.tasks, cx))
                     .test_support(),
             )
         })

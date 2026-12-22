@@ -19,13 +19,11 @@ use super::{composer_keys, effort, goal, slash_list, usage};
 use crate::cockpit::SendBlock;
 use crate::fill;
 use crate::ids;
-use crate::motion;
 use crate::status::agent_with_model;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
 const SEND: &str = "Send";
-const STOP: &str = "Stop";
 const SEND_HINT: &str = "Send to the agent";
 const START_GOAL: &str = "Start goal";
 const START_HINT: &str = "Claude Code keeps working until this is done: /goal";
@@ -47,7 +45,7 @@ pub fn room(width: Pixels) -> Room {
     }
 }
 
-fn taken(session: &TaskSession, can_stop: bool) -> Pixels {
+fn taken(session: &TaskSession) -> Pixels {
     let shortest = PermissionMode::Auto.label().len();
     let longer = session
         .permission_mode
@@ -55,9 +53,6 @@ fn taken(session: &TaskSession, can_stop: bool) -> Pixels {
         .len()
         .saturating_sub(shortest);
     let mut taken = width::LETTER * longer as f32 + press::SIGNS;
-    if can_stop {
-        taken += size::ROW_TWO;
-    }
     if usage::is_full(session) {
         taken += width::COMPACT;
     }
@@ -84,13 +79,13 @@ pub(super) fn composer(
     cx: &mut Context<SessionView>,
 ) -> AnyElement {
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
-    let (hovered, track) = motion::hovering(&ids::COMPOSER.into(), window, cx);
     let goal_mode = view.goal.mode;
     let theme = cx.theme().clone();
     let border = fill::ring(cx);
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
+    let folded = block == Some(SendBlock::CardOpen);
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
@@ -107,10 +102,9 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room(view.composer_width.get() - taken(session, can_stop)),
-        near: if focused { 1.0 } else { hovered },
+        room: room(view.composer_width.get() - taken(session)),
     };
-    let shows_goal = controls.room > Room::Tight || !(can_stop || goal_mode);
+    let shows_goal = controls.room > Room::Tight || goal_mode;
     let tools = h_flex()
         .flex_shrink_1()
         .min_w_0()
@@ -138,8 +132,15 @@ pub(super) fn composer(
             .tooltip(hint(SEND_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
+    let stops = can_stop && empty && !goal_mode;
+    let send = if stops {
+        stop_button(cx).on_click(cx.listener(|view, _, _, cx| {
+            view.stop_agent(cx);
+        }))
+    } else {
+        send
+    };
     let frame = composer_keys::bound(shell(focused, goal_mode, cx).id(ids::COMPOSER), cx)
-        .on_hover(track)
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|view, _, window, cx| {
@@ -160,7 +161,7 @@ pub(super) fn composer(
                 .ml(-size::FIELD_INSET)
                 .child(Textarea::new(&view.composer).appearance(false).type_prose()),
         )
-        .child(
+        .children((!folded).then(|| {
             h_flex()
                 .ml(-press::PAD)
                 .gap(space::S0_5)
@@ -184,13 +185,8 @@ pub(super) fn composer(
                 .when(picks_mode && shows_goal, |row| {
                     row.child(controls.goal(goal_mode, cx))
                 })
-                .when(can_stop, |row| {
-                    row.child(stop_button(cx).on_click(cx.listener(|view, _, _, cx| {
-                        view.stop_agent(cx);
-                    })))
-                })
-                .child(div().flex_none().pl(space::S1).child(send)),
-        )
+                .child(div().flex_none().pl(space::S1).child(send))
+        }))
         .test_support();
     div()
         .relative()
@@ -206,8 +202,9 @@ fn whole(control: AnyElement) -> Div {
 
 pub fn stop_button(cx: &App) -> Button {
     Button::new(ids::COMPOSER_STOP)
-        .label(STOP)
-        .word(cx.theme().foreground, cx)
+        .icon(IconName::Square)
+        .offered(cx.theme().foreground, cx)
+        .min_w(press::STOP)
         .tooltip(STOP_HINT)
 }
 

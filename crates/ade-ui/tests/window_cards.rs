@@ -121,7 +121,7 @@ fn a_card_without_a_bus_stays_answerable(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_question_card_needs_a_choice_before_continue(cx: &mut TestAppContext) {
+fn one_click_on_an_option_answers_a_question_and_only_once(cx: &mut TestAppContext) {
     let bus = EventBus::new(64);
     let mut subscription = bus.subscribe();
     let (shell, cx) = open(cx, Some(bus));
@@ -142,20 +142,19 @@ fn a_question_card_needs_a_choice_before_continue(cx: &mut TestAppContext) {
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
 
-    cx.update(|window, cx| {
-        let proceed = window.find(ids::question_action(card, "continue"));
-        assert_eq!(proceed.disabled(), Some(true));
-        window.click(ids::question_action(card, "continue"), cx);
-    });
     assert!(subscription.try_recv().is_none());
-
-    cx.update(|window, cx| window.click(ids::question_option(card, 1), cx));
+    cx.update(|window, cx| {
+        assert!(
+            window
+                .try_find(ids::question_action(card, "continue"))
+                .is_none()
+        );
+        window.click(ids::question_option(card, 1), cx);
+    });
     frame(cx);
     shell.read_with(cx, |shell, cx| {
         assert_eq!(shell.session().read(cx).choice(card), Some(1));
     });
-    cx.update(|window, cx| window.click(ids::question_action(card, "continue"), cx));
-    frame(cx);
     assert_eq!(
         next_reply(&mut subscription),
         UserReply::Question {
@@ -169,7 +168,7 @@ fn a_question_card_needs_a_choice_before_continue(cx: &mut TestAppContext) {
         let skip = window.find(ids::question_action(card, "skip"));
         assert_eq!(skip.disabled(), Some(true));
         window.click(ids::question_action(card, "skip"), cx);
-        window.click(ids::question_action(card, "continue"), cx);
+        window.click(ids::question_option(card, 0), cx);
     });
     assert!(subscription.try_recv().is_none());
 }

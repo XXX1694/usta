@@ -78,7 +78,6 @@ pub const SESSION_BLANK: &str = "session-blank";
 pub const SESSION_THINKING: &str = "session-thinking";
 pub const FIELD: &str = "field";
 pub const FIELD_TICK: &str = "field-tick";
-pub const FIELD_CORNER: &str = "field-corner";
 pub const FIELD_TRAIL: &str = "field-trail";
 pub const SESSION_RESUME: &str = "session-resume";
 pub const SESSION_SILENT: &str = "session-silent";
@@ -169,10 +168,6 @@ pub fn timeline_detail(id: EventId) -> ElementId {
 
 pub fn question_mark(id: EventId) -> ElementId {
     scoped("question-mark", id.to_string())
-}
-
-pub fn chapter(id: EventId) -> ElementId {
-    scoped("chapter", id.to_string())
 }
 
 pub fn emblem(id: EventId) -> ElementId {

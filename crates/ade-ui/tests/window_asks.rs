@@ -10,7 +10,7 @@ use ade_core::{
 };
 use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
 
 use support::{feed, frame, next_reply, open, open_session, trace, world};
 
@@ -84,13 +84,28 @@ fn reply(card: &Card, decision: PermissionDecision, reason: Option<&str>) -> Use
 #[gpui_kit::test]
 fn a_long_command_scrolls_inside_the_card_above_its_buttons(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
-    cx.update(|window, _| {
-        let body = window.find(ids::permission_body(card.id)).bounds();
-        assert!(body.size.height <= px(320.), "{body:?}");
-        let allow = window.find(ids::permission_action(card.id, "allow"));
-        assert!(allow.visible());
-        assert!(allow.bounds().top() >= body.bottom());
-    });
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        for _ in 0..4 {
+            frame(cx);
+        }
+        cx.update(|window, _| {
+            let feed = window.find(ids::SESSION_TIMELINE).bounds();
+            let body = window.find(ids::permission_body(card.id)).bounds();
+            assert!(body.size.height >= px(96.), "{body:?} at {height}");
+            let whole = window.find(ids::permission_action(card.id, "whole"));
+            assert!(whole.bounds().top() >= body.bottom());
+            for answer in ["allow", "always", "deny"] {
+                let button = window.find(ids::permission_action(card.id, answer));
+                assert!(button.visible(), "{answer} at {height}");
+                assert!(button.bounds().top() >= whole.bounds().bottom());
+                assert!(
+                    button.bounds().bottom() <= feed.bottom(),
+                    "{answer} at {height}"
+                );
+            }
+        });
+    }
 }
 
 fn wheel(cx: &mut VisualTestContext, id: gpui_kit::ElementId, by: f32) {
@@ -115,7 +130,7 @@ fn a_wheel_over_the_command_scrolls_it_and_not_the_feed(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn the_primary_action_is_first_and_the_refusal_ends_the_line_of_its_words(cx: &mut TestAppContext) {
+fn the_answers_stand_in_one_row_and_the_words_belong_to_the_refusal(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
     cx.update(|window, _| {
         let of = |action| {
@@ -124,10 +139,11 @@ fn the_primary_action_is_first_and_the_refusal_ends_the_line_of_its_words(cx: &m
                 .bounds()
         };
         assert!(of("allow").right() < of("always").left());
-        assert!(of("always").bottom() <= of("deny").top());
+        assert!(of("always").right() < of("deny").left());
+        assert_eq!(of("allow").center().y, of("always").center().y);
+        assert_eq!(of("always").center().y, of("deny").center().y);
         let words = window.find(ids::permission_reason(card.id)).bounds();
-        assert!(words.contains(&of("deny").center()));
-        assert!(of("deny").left() > words.center().x);
+        assert!(words.top() >= of("deny").bottom());
     });
 }
 
@@ -181,7 +197,7 @@ fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContex
     assert!(card.replies.try_recv().is_none());
 
     click(cx, ids::permission_reason(card.id));
-    press(cx, "tab");
+    press(cx, "shift-tab");
     press(cx, "enter");
     assert_eq!(
         next_reply(&mut card.replies),

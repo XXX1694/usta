@@ -1,5 +1,4 @@
 mod face;
-mod tally;
 
 pub(crate) use face::{Glance, header, nested, report, state_of, who};
 
@@ -10,6 +9,7 @@ use gpui_kit::{
     AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
 };
 
+use super::arrivals::in_its_turn;
 use super::items::{Shape, step};
 use super::sheet::Sheet;
 use super::{SessionView, composer};
@@ -63,8 +63,9 @@ pub(super) fn block(
         state: state_of(subagent, view.shown_status(cx)),
         open: view.is_expanded(key),
         unfolded: reveal.progress(),
-        turned: view.turned(key, window, cx),
-        named_beside: sheet.annotated(),
+        turned: view.rested(window, cx),
+        named_beside: sheet.has_a_lane(),
+        keeps_its_height: in_its_turn(view.shown_status(cx)),
         room: composer::room(view.composer_width.get()),
         now: time::now(),
         sign: view.sign_of_a_twin(subagent, cx),
