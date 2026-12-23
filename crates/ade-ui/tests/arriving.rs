@@ -152,3 +152,17 @@ fn a_few_rows_open_and_many_are_simply_there(cx: &mut TestAppContext) {
     let there = desk.heights(&ids);
     assert!(there.iter().all(|height| *height > 10.), "{there:?}");
 }
+
+#[gpui_kit::test]
+fn what_the_person_said_has_its_whole_room_when_the_motion_ends(cx: &mut TestAppContext) {
+    const THE_MOTION: usize = 11;
+    let mut desk = desk(cx);
+    let said = trace(&desk.session, TraceKind::Prompt, "Explain what this does").finished();
+    let id = [said.id];
+    desk.tell(vec![said]);
+    pass(THE_MOTION, desk.cx);
+    let there = desk.heights(&id)[0];
+    assert!(there > 20., "a line is still cut: {there}");
+    pass(SETTLED, desk.cx);
+    assert_eq!(desk.heights(&id)[0], there);
+}

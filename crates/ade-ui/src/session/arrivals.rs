@@ -198,13 +198,21 @@ impl SessionView {
         let Some(since) = self.fresh_since(key, cx) else {
             return body;
         };
-        let words = matches!(item, TimelineItem::Text(_));
-        let length = if words { timing::ROOM } else { timing::BASE };
-        let share = progress(true, Some(since), length, window, cx);
-        if share >= 1.0 {
+        let part = |since, length| progress(true, Some(since), length, window, cx);
+        let (share, ink) = match item {
+            TimelineItem::Text(_) => (part(since, timing::ROOM), 1.0),
+            TimelineItem::Prompt(_) => {
+                let room = part(since, timing::BASE);
+                (room, part(since + timing::BASE, timing::FAST))
+            }
+            _ => {
+                let share = part(since, timing::BASE);
+                (share, share)
+            }
+        };
+        if share >= 1.0 && ink >= 1.0 {
             return body;
         }
-        let ink = if words { 1.0 } else { share };
         let body = div().w_full().opacity(ink).child(body).into_any_element();
         MotionReveal::new(ids::entered(key), share, body).into_any_element()
     }

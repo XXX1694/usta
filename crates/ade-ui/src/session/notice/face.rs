@@ -126,17 +126,22 @@ impl SessionView {
             sign,
             waits,
         } = stands;
-        let busy = self.cockpit.read(cx).is_being_heard(session.id);
+        let cockpit = self.cockpit.read(cx);
+        let busy = cockpit.is_being_heard(session.id);
+        let is_asked_there = acts.main == Some(Act::AnswerThere);
+        let answers_there = is_asked_there && cockpit.shows_the_agents_terminal(session.id, cx);
+        let is_first = !written || is_asked_there;
         let main = acts.main.map(|act| {
             let id = match act {
                 Act::InstallHooks => ids::SESSION_INSTALL_HOOKS,
                 _ => ids::SESSION_NOTICE_MAIN,
             };
             let button = Button::new(id).label(act.label());
-            let button = match (acts.rests || busy, written) {
+            let button = match (acts.rests || busy, is_first) {
+                _ if answers_there => button.word(cx.theme().muted_foreground, cx),
                 (true, _) => button.at_rest(cx).px(press::PAD),
-                (false, true) => button.offered(cx.theme().foreground, cx),
-                (false, false) => button.commit(false, cx),
+                (false, true) => button.commit(false, cx),
+                (false, false) => button.offered(cx.theme().foreground, cx),
             };
             let button = button.when(acts.rests, |button| button.tooltip(TRY_NOW));
             self.answering(button, act, session, cx)
@@ -168,7 +173,7 @@ impl SessionView {
             told,
             sign,
             waits,
-            starts_with_a_word: acts.rests || busy || acts.main.is_none(),
+            starts_with_a_word: acts.rests || busy || answers_there || acts.main.is_none(),
             answers: [main, also, details, copy].into_iter().flatten().collect(),
             raw: raw.filter(|_| is_open),
         };

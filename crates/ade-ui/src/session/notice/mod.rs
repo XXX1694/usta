@@ -4,8 +4,8 @@ mod stands;
 mod times;
 
 pub(crate) use face::{Face, face};
-pub(crate) use stands::sign;
-pub(super) use stands::{Line, Stands, line, stands};
+pub(super) use stands::{Line, Stands, is_asked_in_the_terminal, line, stands};
+pub(crate) use stands::{greeted, sign};
 
 use ade_core::{Cause, EventId, TimelineItem, TraceKind};
 use chrono::{DateTime, Utc};

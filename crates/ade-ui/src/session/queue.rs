@@ -26,6 +26,8 @@ const GOES: &str = "Sent when the agent finishes";
 const WAITS: &str = "Waits for Send now";
 const SEND_NOW: &str = "Send now";
 const REMOVE: &str = "Remove";
+const GOES_AFTER_WORK: &str = "goes when the agent finishes";
+const GOES_AFTER_OTHERS: &str = "goes after the queued ones";
 
 fn takes_messages(session: &TaskSession) -> bool {
     match session.agent_status {
@@ -82,15 +84,9 @@ impl SessionView {
         let Some(session) = self.shown else {
             return false;
         };
-        let working = self
-            .cockpit
-            .read(cx)
-            .state()
-            .session(session)
-            .is_some_and(|session| session.main_agent_works());
         let waits = self.cockpit.read(cx).waits_for(session, cx);
         let cannot_go = waits.is_some_and(Wait::is_firm);
-        let goes_later = working || waits.is_some() || self.queue_goes_first(session, cx);
+        let goes_later = self.goes_later(session, cx).is_some();
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
             let sent = self.submit(text, cx);
             if sent && !self.queue.pending.contains_key(&session) {
@@ -108,6 +104,23 @@ impl SessionView {
         self.flush_queue(cx);
         cx.notify();
         true
+    }
+
+    pub(super) fn goes_later(
+        &self,
+        session: SessionId,
+        cx: &Context<Self>,
+    ) -> Option<&'static str> {
+        let cockpit = self.cockpit.read(cx);
+        let known = cockpit.state().session(session);
+        let works = known.is_some_and(|session| session.main_agent_works());
+        match cockpit.waits_for(session, cx) {
+            Some(wait) => Some(goes_when(wait)),
+            None if works => Some(GOES_AFTER_WORK),
+            None => self
+                .queue_goes_first(session, cx)
+                .then_some(GOES_AFTER_OTHERS),
+        }
     }
 
     pub(super) fn queue_first(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {

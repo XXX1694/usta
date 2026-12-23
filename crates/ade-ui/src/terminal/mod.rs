@@ -49,6 +49,7 @@ pub fn bind_keys(cx: &mut App) {
 pub enum TerminalViewEvent {
     Started,
     Printed,
+    Typed,
     TitleChanged,
     Exited(Option<i32>),
     Failed,
@@ -177,6 +178,7 @@ impl TerminalView {
             terminal.scroll(Scroll::Bottom);
             terminal.send_text(text);
             self.stale = true;
+            cx.emit(TerminalViewEvent::Typed);
         }
         cx.notify();
     }
@@ -272,6 +274,7 @@ impl TerminalView {
         };
         if handled {
             self.stale = true;
+            cx.emit(TerminalViewEvent::Typed);
             cx.stop_propagation();
             cx.notify();
         }

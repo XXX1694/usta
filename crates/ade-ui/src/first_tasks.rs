@@ -4,17 +4,17 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Role, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Entity, Role, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
-use crate::tokens::{sheet, size, space};
-use crate::widgets::row_icon;
+use crate::tokens::{Type, press, size, space};
+use crate::widgets::{ROW_GROUP, row_icon};
 use crate::words::Words as _;
 
 const NAME: &str = "First tasks to try";
-const PUTS: &str = "Put into the message";
+const ADDS: &str = "Add to message";
 
 fn offered(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> [&'static str; 3] {
     let view = cockpit.read(cx);
@@ -49,13 +49,22 @@ fn row(
                 .child(task),
         )
         .child(
+            div()
+                .flex_none()
+                .type_meta()
+                .text_color(cx.theme().muted_foreground)
+                .invisible()
+                .group_hover(ROW_GROUP, |adds| adds.visible())
+                .child(ADDS),
+        )
+        .child(
             row_icon(IconName::Plus)
                 .flex_none()
                 .text_color(fill::idle(cx)),
         );
     Button::new(ids::first_task(at))
-        .accessibility_label(task)
-        .tooltip(PUTS)
+        .group(ROW_GROUP)
+        .accessibility_label(SharedString::from(format!("{ADDS}: {task}")))
         .word(fill::control(), cx)
         .w_full()
         .h_auto()
@@ -92,9 +101,7 @@ pub(crate) fn examples(
             .id(ids::FIRST_TASKS)
             .role(Role::Group)
             .aria_label(NAME)
-            .w_full()
-            .max_w(sheet::MEASURE)
-            .px(space::S4)
+            .mx(-press::PAD)
             .children(rows)
             .test_support()
             .into_any_element(),

@@ -90,7 +90,8 @@ pub(in crate::session) fn stands(
         .is_some();
     let link = cockpit.agent_link(session);
     if runs && link != Link::Heard {
-        return at_the_start(cockpit, session, link);
+        let is_open = cockpit.shows_the_agents_terminal(session.id, cx);
+        return at_the_start(cockpit, session, link, is_open);
     }
     let now = time::now();
     if session.agent_status == AgentStatus::Working {
@@ -128,7 +129,42 @@ fn signed_out(now: DateTime<Utc>) -> Stands {
     Stands::of(&Trouble::new(Cause::SignedOut), false, false, now)
 }
 
-fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<Stands> {
+pub(in crate::session) fn is_asked_in_the_terminal(
+    cockpit: &Cockpit,
+    session: &TaskSession,
+    cx: &App,
+) -> bool {
+    stands(cockpit, session, cx).is_some_and(|stands| stands.acts.main == Some(Act::AnswerThere))
+}
+
+pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
+    let (headline, advice) = match (greeting, is_open) {
+        (Greeting::FirstSetup, false) => (
+            "Claude Code has two short questions first",
+            "It asks in its own terminal, once on this Mac. Your message goes after that.",
+        ),
+        (Greeting::FirstSetup, true) => (
+            "First, how should Claude Code look?",
+            "It changes nothing in Usta. Enter takes the marked answer.",
+        ),
+        (Greeting::Trust, false) => (
+            "Claude Code asks if you trust this folder",
+            "It may read, change and run what is inside. Choose Yes for a project you know.",
+        ),
+        (Greeting::Trust, true) => (
+            "Do you trust this folder?",
+            "Mark Yes for a project you know, then press Enter. It may then read, change and run it.",
+        ),
+    };
+    Told::new(headline, advice)
+}
+
+fn at_the_start(
+    cockpit: &Cockpit,
+    session: &TaskSession,
+    link: Link,
+    is_open: bool,
+) -> Option<Stands> {
     let health = session
         .project_id
         .and_then(|project| cockpit.hook_health(project));
@@ -163,16 +199,14 @@ fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<
     }
     match link {
         Link::Heard | Link::Starting | Link::Slow => None,
-        Link::Greets(Greeting::Trust) => Some(Stands::asks(
-            "Claude Code asks if you trust this folder",
-            "It may read, change and run what is inside. Choose Yes for a project you know.",
-            Acts::only(Act::AnswerThere),
-        )),
-        Link::Greets(Greeting::FirstSetup) => Some(Stands::asks(
-            "Claude Code asks for its first settings",
-            "Pick a look with the arrows and press Enter, once on this Mac.",
-            Acts::only(Act::AnswerThere),
-        )),
+        Link::Greets(greeting) => {
+            let Told { headline, advice } = greeted(greeting, is_open);
+            Some(Stands::asks(
+                &headline,
+                advice,
+                Acts::only(Act::AnswerThere),
+            ))
+        }
         Link::Silent => Some(Stands {
             sign: IconName::TriangleAlert,
             ..Stands::asks(
@@ -246,5 +280,26 @@ pub(in crate::session) fn line(cockpit: &Cockpit, session: &TaskSession, cx: &Ap
         _ if nothing_was_said(session) => Some(Line::NeverBegun),
         _ if cockpit.can_resume(session.id, cx) => Some(Line::Ended),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LONGEST_HEADLINE: usize = 48;
+    const LONGEST_ADVICE: usize = 90;
+
+    #[test]
+    fn a_question_at_the_start_is_short_and_says_what_enter_does_once_it_is_open() {
+        for greeting in [Greeting::FirstSetup, Greeting::Trust] {
+            let [closed, open] = [false, true].map(|is_open| greeted(greeting, is_open));
+            assert_ne!(closed.advice, open.advice);
+            assert!(open.advice.contains("Enter"));
+            for told in [closed, open] {
+                assert!(told.headline.chars().count() <= LONGEST_HEADLINE);
+                assert!(told.advice.chars().count() <= LONGEST_ADVICE);
+            }
+        }
     }
 }
