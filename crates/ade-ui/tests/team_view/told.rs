@@ -31,7 +31,9 @@ fn the_last_words_of_the_main_agent_are_the_result(cx: &mut TestAppContext) {
     let height = set
         .cx
         .update(|window, _| window.find(ids::TEAM_FOUND).bounds().size.height);
-    assert!(height < px(90.), "{height:?}");
+    assert!(height > px(110.) && height < px(180.), "{height:?}");
+    let last = set.key(3);
+    assert!(set.sees(ids::team_member(Some(last))));
 }
 
 #[gpui_kit::test]

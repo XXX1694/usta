@@ -158,9 +158,9 @@ impl TeamView {
                 .child(mark(member, size::META_LINE, cx))
                 .child(FOUND)
         });
-        let label = match key {
-            None => told.clone(),
-            Some(_) => SharedString::from(FOUND),
+        let (label, lines) = match key {
+            None => (told.clone(), team::RESULT_LINES),
+            Some(_) => (SharedString::from(FOUND), team::FOUND_LINES),
         };
         let block = v_flex()
             .id(ids::TEAM_FOUND)
@@ -181,7 +181,7 @@ impl TeamView {
                     .w_full()
                     .type_body()
                     .text_ellipsis()
-                    .line_clamp(team::FOUND_LINES)
+                    .line_clamp(lines)
                     .child(told),
             )
             .test_support();
