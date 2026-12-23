@@ -6,10 +6,10 @@ use chrono::{DateTime, TimeDelta, Utc};
 use super::entry::{Answer, Back, Entry, What};
 use super::member::{Member, Standing};
 use super::moment::{Moment, Part};
-use super::span::Stretch;
 use super::word::{Party, Word, WordKind};
 use crate::ids::EventId;
 use crate::letter::{Delivery, Letter};
+use crate::trouble::Cause;
 
 const MAIN: &str = "claude";
 
@@ -36,6 +36,9 @@ pub struct Picture {
     pub members: Vec<Member>,
     pub words: Vec<Word>,
     pub files: Vec<Touched>,
+    pub(super) unplaced: Vec<Member>,
+    pub(super) doubles: usize,
+    pub(super) slept: TimeDelta,
 }
 
 impl Picture {
@@ -47,11 +50,15 @@ impl Picture {
             members: Vec::new(),
             words: Vec::new(),
             files: Vec::new(),
+            unplaced: Vec::new(),
+            doubles: 0,
+            slept: TimeDelta::zero(),
         }
     }
 
     pub fn member(&self, key: EventId) -> Option<&Member> {
-        self.members.iter().find(|member| member.key() == Some(key))
+        let mut all = self.members.iter().chain(&self.unplaced);
+        all.find(|member| member.key() == Some(key))
     }
 
     pub fn who(&self, key: Option<EventId>) -> Option<&Member> {
@@ -73,13 +80,19 @@ impl Picture {
     }
 
     pub fn took(&self) -> TimeDelta {
-        self.ended().unwrap_or(self.at) - self.began
+        self.ended().unwrap_or(self.at) - self.began - self.slept
     }
 
     pub fn tokens(&self) -> Option<u64> {
         let told = self.members.iter().filter_map(Member::toll);
         let sum: u64 = told.map(|toll| toll.tokens).sum();
         (sum > 0).then_some(sum)
+    }
+
+    pub fn at_work(&self) -> usize {
+        let all = self.members.iter().map(Member::standing);
+        let busy = all.filter(|it| matches!(it, Standing::Starts | Standing::Works));
+        busy.count().saturating_sub(self.doubles)
     }
 
     pub fn depth(&self, key: EventId) -> usize {
@@ -231,7 +244,11 @@ impl Picture {
                 match &launch.back {
                     Back::With(_) => self.comes_back(moment),
                     Back::Failed(why) => {
-                        self.whoever(Some(entry.id), entry).fails(why, at);
+                        let member = self.whoever(Some(entry.id), entry);
+                        if member.standing() == Standing::Failed {
+                            return;
+                        }
+                        member.fails(why, at);
                         let parties = (Party::Member(entry.id), Party::of(by));
                         self.say(WordKind::Fault, parties, moment);
                     }
@@ -261,6 +278,10 @@ impl Picture {
                 let to = self.launcher(by);
                 let member = self.whoever(by, entry);
                 member.known_as(report.agent.as_deref());
+                if report.failed && member.standing() == Standing::Failed {
+                    member.costs(report.toll);
+                    return;
+                }
                 member.reports(entry, report.toll);
                 if report.failed {
                     member.fails(&report.text, at);
@@ -272,7 +293,7 @@ impl Picture {
             What::Fault(why) => {
                 let to = self.launcher(by);
                 let member = self.whoever(by, entry);
-                if member.is_main() {
+                if member.is_main() && Cause::told_by(why).is_none() {
                     member.hear(at);
                 } else {
                     member.fails(why, at);
@@ -318,65 +339,6 @@ impl Picture {
                 removed,
                 at,
             }),
-        }
-    }
-
-    pub fn at_rest(mut self) -> Self {
-        self.lets_go(self.at);
-        self.lead_is_done();
-        self.settles();
-        self
-    }
-
-    pub(super) fn lead_is_done(&mut self) {
-        if self.main.is_open() {
-            let heard = self.main.heard();
-            self.main.ends(Standing::Done, heard);
-        }
-    }
-
-    pub(super) fn lets_go(&mut self, at: DateTime<Utc>) {
-        for member in &mut self.members {
-            if member.is_open() && member.heard() <= at {
-                let heard = member.heard();
-                member.ends(Standing::Left, heard);
-            }
-        }
-    }
-
-    pub(super) fn settles(&mut self) {
-        let at = self.at;
-        let open: Vec<(Option<EventId>, EventId)> = self
-            .members
-            .iter()
-            .filter(|member| member.is_open())
-            .filter_map(|member| Some((member.launched_by(), member.key()?)))
-            .collect();
-        for member in std::iter::once(&mut self.main).chain(&mut self.members) {
-            let key = member.key();
-            let own = open.iter().filter(|(by, _)| *by == key);
-            let own: Vec<EventId> = own.map(|(_, child)| *child).collect();
-            let holds = own.iter().any(|child| member.holds(*child));
-            let rests = !member.has_a_step() && (holds || member.is_quiet(at));
-            member.waits_for = if rests { own } else { Vec::new() };
-        }
-        self.finds_who_waited();
-    }
-
-    fn finds_who_waited(&mut self) {
-        let at_work: Vec<(Option<EventId>, Vec<Stretch>)> = self
-            .members
-            .iter()
-            .map(|member| (member.launched_by(), member.at_work().collect()))
-            .collect();
-        let at = self.at;
-        for member in std::iter::once(&mut self.main).chain(&mut self.members) {
-            let key = member.key();
-            let own = at_work.iter().filter(|(by, _)| *by == key);
-            let own: Vec<Stretch> = own.flat_map(|(_, spans)| spans).copied().collect();
-            if member.is_open() && !own.is_empty() {
-                member.waited_while(own, at);
-            }
         }
     }
 }

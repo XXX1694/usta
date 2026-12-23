@@ -5,6 +5,7 @@ mod moment;
 mod naming;
 mod picture;
 mod reel;
+mod rest;
 mod span;
 mod word;
 
@@ -27,6 +28,7 @@ use crate::ids::EventId;
 use crate::letter::Delivery;
 use crate::trace::{TraceEvent, TraceKind};
 use entry::whole;
+use rest::Break;
 
 const MOST_ENTRIES: usize = 3_000;
 const MOST_TEAMS: usize = 4;
@@ -40,6 +42,7 @@ pub struct Team {
     members: HashSet<EventId>,
     let_go: Option<DateTime<Utc>>,
     left_behind: Option<DateTime<Utc>>,
+    breaks: Vec<Break>,
     revision: u64,
 }
 
@@ -106,15 +109,21 @@ impl Team {
     pub(super) fn pictured(&self, moments: &[Moment], at: DateTime<Utc>) -> Picture {
         let owners = self.owners();
         let mut picture = Picture::blank(self.began().unwrap_or(at), at);
+        let mut breaks = self.breaks.iter().filter(|it| it.until <= at).peekable();
         for moment in moments.iter().take_while(|moment| moment.at <= at) {
+            while let Some(through) = breaks.next_if(|it| it.from <= moment.at) {
+                picture.sleeps(*through);
+            }
             picture.see(moment, &owners);
         }
+        breaks.for_each(|through| picture.sleeps(*through));
         if let Some(let_go) = self.let_go.filter(|let_go| *let_go <= at) {
             picture.lets_go(let_go);
         }
         if self.left_behind.is_some_and(|left| left <= at) {
             picture.lead_is_done();
         }
+        picture.tells_nobody_twice();
         picture.settles();
         picture
     }
@@ -153,8 +162,9 @@ impl Team {
 
     fn has_somebody_at_work(&self, at: DateTime<Utc>) -> bool {
         let picture = self.picture(at);
-        let mut open = picture.members.iter().filter(|member| member.is_open());
-        open.any(|member| at - member.heard() < STILL_HERE)
+        let everyone = picture.members.iter().chain(&picture.unplaced);
+        let mut open = everyone.filter(|member| member.is_open());
+        open.any(|member| member.has_a_step() || at - member.heard() < STILL_HERE)
     }
 }
 
@@ -223,7 +233,10 @@ impl Teams {
         let is_news = team.put(entry);
         if is_news && wakes {
             let mut stirred = self.teams.remove(place);
-            stirred.left_behind = None;
+            if let Some(from) = stirred.left_behind.take() {
+                let until = self.asked_at.unwrap_or(from).max(from);
+                stirred.breaks.push(Break { from, until });
+            }
             self.teams.push(stirred);
             self.parted = false;
         }

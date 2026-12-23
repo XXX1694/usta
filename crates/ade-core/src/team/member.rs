@@ -59,6 +59,9 @@ pub struct Member {
     acts: Acts,
     failures: Vec<DateTime<Utc>>,
     drives: bool,
+    launched: bool,
+    pub(super) is_one_of_several: bool,
+    pub(super) is_a_double: bool,
     pub(super) waits_for: Vec<EventId>,
 }
 
@@ -92,6 +95,9 @@ impl Member {
             acts: Acts::default(),
             failures: Vec::new(),
             drives: false,
+            launched: false,
+            is_one_of_several: false,
+            is_a_double: false,
             waits_for: Vec::new(),
         }
     }
@@ -101,6 +107,7 @@ impl Member {
         self.name.clone_from(&launch.name);
         self.task.clone_from(&launch.task);
         self.by = by;
+        self.launched = true;
         self.known_as(launch.agent.as_deref());
     }
 
@@ -202,6 +209,19 @@ impl Member {
         self.said.as_deref()
     }
 
+    pub fn is_one_of_several(&self) -> bool {
+        self.is_one_of_several
+    }
+
+    pub(super) fn was_launched(&self) -> bool {
+        self.launched
+    }
+
+    pub(super) fn is_yet_to_be_met(&self) -> bool {
+        let is_known = self.agent.is_some() || self.steps > 0 || !self.asks.is_empty();
+        self.launched && self.is_open() && !is_known
+    }
+
     pub fn is_open(&self) -> bool {
         self.ending.is_none()
     }
@@ -225,9 +245,8 @@ impl Member {
             Some(ending) => ending.standing,
             None if !self.asks.is_empty() => Standing::AsksYou,
             None if !self.waits_for.is_empty() => Standing::Waits,
-            None if self.steps == 0 && self.running.is_empty() && !self.is_main() => {
-                Standing::Starts
-            }
+            None if self.is_main() || self.is_one_of_several => Standing::Works,
+            None if self.steps == 0 && self.running.is_empty() => Standing::Starts,
             None => Standing::Works,
         }
     }
@@ -337,6 +356,10 @@ impl Member {
 
     pub(super) fn reports(&mut self, entry: &Arc<Entry>, toll: Option<Toll>) {
         self.report = Some(Arc::clone(entry));
+        self.costs(toll);
+    }
+
+    pub(super) fn costs(&mut self, toll: Option<Toll>) {
         self.toll = toll.or(self.toll);
     }
 
