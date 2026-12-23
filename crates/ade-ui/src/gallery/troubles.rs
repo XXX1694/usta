@@ -1,11 +1,13 @@
+use ade_bridge::Greeting;
 use ade_core::{Cause, Limit, Trouble, time};
 use chrono::TimeDelta;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ElementId, SharedString, div};
+use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
-use crate::session::notice::{Face, face, sign};
+use crate::session::notice::{Face, face, greeted, sign};
 use crate::session::sheet::Sheet;
 use crate::tokens::{Type, space, width};
 use crate::trouble::{Act, Case, acts, told};
@@ -95,26 +97,71 @@ fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
     face(shown, Sheet::Plain, cx)
 }
 
+fn question(at: usize, greeting: Greeting, is_open: bool, cx: &App) -> AnyElement {
+    let id = ElementId::from(("question-main", at));
+    let main = Button::new(id).label(Act::AnswerThere.label());
+    let main = match is_open {
+        true => main.word(cx.theme().muted_foreground, cx),
+        false => main.commit(false, cx),
+    };
+    let shown = Face {
+        told: greeted(greeting, is_open),
+        sign: IconName::MessageCircleQuestionMark,
+        waits: true,
+        starts_with_a_word: is_open,
+        answers: vec![main.into_any_element()],
+        raw: None,
+        command: None,
+    };
+    face(shown, Sheet::Plain, cx)
+}
+
+fn labelled(label: &'static str, sample: AnyElement, cx: &App) -> Div {
+    v_flex()
+        .w_full()
+        .max_w(width::CARD_SAMPLE)
+        .gap(space::S2)
+        .child(
+            div()
+                .type_caption()
+                .text_color(cx.theme().muted_foreground)
+                .child(SharedString::from(label)),
+        )
+        .child(sample)
+}
+
+const QUESTIONS: [(&str, Greeting, bool); 4] = [
+    (
+        "The first start of Claude Code: what is coming, and that the message waits",
+        Greeting::FirstSetup,
+        false,
+    ),
+    (
+        "Its terminal is open: what the question means and what Enter does",
+        Greeting::FirstSetup,
+        true,
+    ),
+    ("A folder nobody trusted yet", Greeting::Trust, false),
+    ("The same with the terminal open", Greeting::Trust, true),
+];
+
 pub(super) fn troubles(cx: &App) -> AnyElement {
     let rows = samples()
         .into_iter()
         .enumerate()
         .map(|(at, (label, trouble, is_open))| {
-            v_flex()
-                .w_full()
-                .max_w(width::CARD_SAMPLE)
-                .gap(space::S2)
-                .child(
-                    div()
-                        .type_caption()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(SharedString::from(label)),
-                )
-                .child(sample(at, &trouble, is_open, cx))
+            labelled(label, sample(at, &trouble, is_open, cx), cx)
+        });
+    let questions = QUESTIONS
+        .into_iter()
+        .enumerate()
+        .map(|(at, (label, greeting, is_open))| {
+            labelled(label, question(at, greeting, is_open, cx), cx)
         });
     v_flex()
         .w_full()
         .gap(space::S6)
         .children(rows)
+        .children(questions)
         .into_any_element()
 }

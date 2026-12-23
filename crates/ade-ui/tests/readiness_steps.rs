@@ -195,3 +195,67 @@ fn a_step_is_taken_once_and_given_up_with_its_program(cx: &mut TestAppContext) {
             .success()
     });
 }
+
+fn told(cx: &mut VisualTestContext, id: &'static str) -> String {
+    cx.update(|window, _| {
+        let found = window.try_find(id);
+        found
+            .and_then(|found| found.label().map(str::to_owned))
+            .unwrap_or_default()
+    })
+}
+
+#[gpui_kit::test]
+fn the_browser_is_the_first_thing_a_sign_in_speaks_of(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    mac.answers_steps_with("echo 'Paste code here if prompted > '; read forever");
+    let (shell, cx) = open(cx, None);
+    let cockpit = mac.move_in(&shell, cx);
+    check(&cockpit, cx);
+    settled(&cockpit, cx);
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.sign_in(window, cx));
+    });
+    until(cx, "the command", |cx| {
+        step_screen(&cockpit, cx).contains("Paste code here")
+    });
+    assert_eq!(told(cx, ids::STEP_TITLE), "Go on in your browser");
+    let tops = cx.update(|window, _| {
+        [
+            ids::STEP_TITLE,
+            ids::STEP_STATE,
+            ids::STEP_TERMINAL,
+            ids::STEP_COMMAND,
+        ]
+        .map(|id| window.find(id).bounds().top())
+    });
+    assert!(tops.is_sorted(), "{tops:?}");
+}
+
+#[gpui_kit::test]
+fn a_look_after_the_installer_says_what_it_looks_at_and_offers_no_cancel(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.answers_steps_with("echo Installing");
+    let (shell, cx) = open(cx, None);
+    let cockpit = mac.move_in(&shell, cx);
+    check(&cockpit, cx);
+    settled(&cockpit, cx);
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
+    });
+    frame(cx);
+    assert!(
+        shows(cx, ids::STEP_CANCEL),
+        "a running installer can be left"
+    );
+    until(cx, "its end", |cx| shows(cx, ids::STEP_AGAIN));
+    let (state, leaves) = cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+        window.render_frame(cx);
+        let state = window.find(ids::STEP_STATE).label().map(str::to_owned);
+        (state, window.try_find(ids::STEP_CANCEL).is_some())
+    });
+    assert_eq!(state.as_deref(), Some("Checking that it starts…"));
+    assert!(!leaves, "there is nothing to cancel");
+}

@@ -1,10 +1,11 @@
+use std::iter::repeat;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_bridge::{Greeting, greeting};
 use ade_core::{AgentKind, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
-use gpui_kit::{AppContext as _, Context, Task};
+use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::Cockpit;
 
@@ -12,6 +13,15 @@ const GREETS_AFTER: Duration = Duration::from_secs(2);
 const USUAL_START: Duration = Duration::from_secs(8);
 const LONGEST_START: Duration = Duration::from_secs(60);
 const LOOKS_EVERY: Duration = Duration::from_secs(3);
+const LOOKS_AGAIN: Duration = Duration::from_millis(80);
+const AFTER_A_KEY: [Duration; 6] = [
+    Duration::from_millis(40),
+    Duration::from_millis(80),
+    Duration::from_millis(160),
+    Duration::from_millis(320),
+    Duration::from_millis(640),
+    Duration::from_millis(1_280),
+];
 const LOOKS: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,16 +79,26 @@ impl Cockpit {
         }
     }
 
-    pub fn hands_back_the_keyboard(&mut self) -> bool {
+    pub fn hands_back_the_keyboard(&mut self, window: &Window, cx: &App) -> bool {
         let begun = self.links.begun.take_if(|id| self.selected == Some(*id));
-        let answering = self.links.answering;
-        let answered = answering
-            .and_then(|id| self.state.session(id))
-            .is_some_and(|session| self.agent_link(session) == Link::Heard);
-        if answered {
+        let answered = self
+            .shown_session()
+            .filter(|id| self.links.answering == Some(*id) && self.is_answered(*id, cx));
+        if answered.is_some() {
             self.links.answering = None;
         }
-        begun.is_some() || answered && answering == self.selected
+        let types_there = answered.is_some_and(|id| {
+            self.agents_tab_is_open(id, cx) && self.types_in_a_terminal(window, cx)
+        });
+        begun.is_some() || types_there
+    }
+
+    fn is_answered(&self, id: SessionId, cx: &App) -> bool {
+        let Some(session) = self.state.session(id) else {
+            return true;
+        };
+        let runs = self.terminals.read(cx).running_agent(id, cx).is_some();
+        !runs || self.agent_link(session) == Link::Heard && !self.asks_in_the_terminal(id)
     }
 
     pub(super) fn greets(&self, id: SessionId) -> Option<Greeting> {
@@ -99,7 +119,24 @@ impl Cockpit {
     pub(super) fn agent_started(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.links.asks.remove(&id);
         self.links.sent.remove(&id);
-        let clock = cx.spawn(async move |this, cx| {
+        let launched = self
+            .terminals
+            .read(cx)
+            .running_agent(id, cx)
+            .map(|view| view.read(cx).launched_at());
+        let started = Started {
+            at: launched.unwrap_or_else(time::now),
+            age: Age::New,
+            has_printed: false,
+            greeting: None,
+            _clock: Self::count_the_start(id, cx),
+            _look: self.look_for_a_greeting(id, &[], cx),
+        };
+        self.links.started.insert(id, started);
+    }
+
+    fn count_the_start(id: SessionId, cx: &Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
             let ages = [
                 (GREETS_AFTER, Age::Settled),
                 (USUAL_START.saturating_sub(GREETS_AFTER), Age::Late),
@@ -117,24 +154,25 @@ impl Cockpit {
                     return;
                 }
             }
-        });
-        let launched = self
-            .terminals
-            .read(cx)
-            .running_agent(id, cx)
-            .map(|view| view.read(cx).launched_at());
-        let started = Started {
-            at: launched.unwrap_or_else(time::now),
-            age: Age::New,
-            has_printed: false,
-            greeting: None,
-            _clock: clock,
-            _look: self.look_for_a_greeting(id, cx),
-        };
-        self.links.started.insert(id, started);
+        })
     }
 
-    fn look_for_a_greeting(&self, id: SessionId, cx: &Context<Self>) -> Task<()> {
+    pub(super) fn look_after_a_key(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if self.greets(id).is_none() {
+            return;
+        }
+        let look = self.look_for_a_greeting(id, &AFTER_A_KEY, cx);
+        if let Some(started) = self.links.started.get_mut(&id) {
+            started._look = look;
+        }
+    }
+
+    fn look_for_a_greeting(
+        &self,
+        id: SessionId,
+        soon: &'static [Duration],
+        cx: &Context<Self>,
+    ) -> Task<()> {
         let root = self
             .state
             .session(id)
@@ -144,16 +182,23 @@ impl Cockpit {
             return Task::ready(());
         };
         cx.spawn(async move |this, cx| {
-            for _ in 0..LOOKS {
+            let pauses = soon.iter().copied().chain(repeat(LOOKS_EVERY));
+            let mut seemed_gone = false;
+            for pause in pauses.take(LOOKS) {
                 let (file, root) = (file.clone(), root.clone());
                 let found = cx
                     .background_spawn(async move { greeting(&file, &root) })
                     .await;
-                let waits = this.update(cx, |this, cx| this.learn_greeting(id, found, cx));
-                if !waits.unwrap_or(false) {
-                    return;
+                let is_sure = found.is_some() || seemed_gone;
+                seemed_gone = found.is_none();
+                if is_sure {
+                    let waits = this.update(cx, |this, cx| this.learn_greeting(id, found, cx));
+                    if !waits.unwrap_or(false) {
+                        return;
+                    }
                 }
-                cx.background_executor().timer(LOOKS_EVERY).await;
+                let pause = if seemed_gone { LOOKS_AGAIN } else { pause };
+                cx.background_executor().timer(pause).await;
             }
         })
     }
@@ -172,6 +217,10 @@ impl Cockpit {
             && started.greeting != found
         {
             started.greeting = found;
+            if found.is_none() {
+                started.age = Age::New;
+                started._clock = Self::count_the_start(id, cx);
+            }
             cx.notify();
         }
         found.is_some() && !is_heard

@@ -4,14 +4,15 @@ mod stands;
 mod times;
 
 pub(crate) use face::{Face, face};
-pub(crate) use stands::sign;
-pub(super) use stands::{Line, Stands, line, stands};
+pub(super) use stands::{Line, Stands, line, stands, waits_for_the_terminal};
+pub(crate) use stands::{greeted, sign};
 
 use ade_core::{Cause, EventId, TimelineItem, TraceKind};
 use chrono::{DateTime, Utc};
-use gpui_kit::{AnyElement, Context};
+use gpui_kit::{AnyElement, Context, Window};
 
 use super::SessionView;
+use super::hold::Foot;
 use super::sheet::Sheet;
 
 #[derive(Default)]
@@ -19,6 +20,7 @@ pub(super) struct NoticeState {
     turned: Option<DateTime<Utc>>,
     minutes: times::Minutes,
     hidden: Option<EventId>,
+    types_there: bool,
 }
 
 impl SessionView {
@@ -36,6 +38,30 @@ impl SessionView {
         let is_open = opens_itself != is_turned;
         let written = !self.composer.read(cx).value().trim().is_empty();
         Some(self.drawn(session, stands, is_open, written, sheet, cx))
+    }
+
+    fn note_the_keyboard(&mut self, window: &Window, cx: &Context<Self>) {
+        let cockpit = self.cockpit.read(cx);
+        self.notice.types_there = cockpit.types_in_a_terminal(window, cx);
+    }
+
+    pub(super) fn types_in_a_terminal(&self) -> bool {
+        self.notice.types_there
+    }
+
+    pub(super) fn foot_under(
+        &mut self,
+        session: &ade_core::TaskSession,
+        folded: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Foot {
+        self.note_the_keyboard(window, cx);
+        match stands(self.cockpit.read(cx), session, cx) {
+            _ if folded => Foot::Folded,
+            Some(_) => Foot::Noticed,
+            None => Foot::Open,
+        }
     }
 
     pub(super) fn is_told_below(&self, item: &TimelineItem, cx: &Context<Self>) -> bool {

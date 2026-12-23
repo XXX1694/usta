@@ -12,7 +12,7 @@ use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::{Shell, demo, ids, new_session};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px};
 use tempfile::TempDir;
 
 use support::agent::written;
@@ -23,6 +23,7 @@ use support::wakeups::pass;
 use support::{agent_screen, feed, frame, open, project, session};
 
 const VERSION: &str = "2.1.357 (Claude Code)";
+const SIDEBAR: f32 = 264.;
 
 fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
@@ -145,6 +146,13 @@ fn the_first_screen_stands_alone_until_the_chat_opens(cx: &mut TestAppContext) {
     frame(cx);
     assert!(shows(cx, ids::SIDEBAR_HOME));
     assert!(cockpit.read_with(cx, |cockpit, _| !cockpit.sidebar_hidden()));
+    frame(cx);
+    let head = cx.update(|window, _| window.find(ids::SIDEBAR_HEAD).bounds());
+    assert_eq!(
+        head.size.width,
+        px(SIDEBAR),
+        "its usual width, not its least"
+    );
 }
 
 #[gpui_kit::test]
