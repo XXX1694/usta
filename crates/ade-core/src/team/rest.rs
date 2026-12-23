@@ -29,6 +29,14 @@ impl Picture {
         self
     }
 
+    pub fn lead_was_stopped(mut self) -> Self {
+        if self.main.is_open() {
+            let heard = self.main.heard();
+            self.main.ends(Standing::Stopped, heard);
+        }
+        self
+    }
+
     pub(super) fn sleeps(&mut self, through: Break) {
         self.lead_is_done();
         let everyone = self.members.iter().chain([&self.main]);

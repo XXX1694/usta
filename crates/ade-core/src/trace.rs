@@ -10,6 +10,8 @@ use crate::time;
 use crate::toll::Toll;
 
 pub const SUBAGENT_WROTE: &str = "Message from a subagent";
+pub const SUBAGENT_LEFT: &str = "Ended without a report";
+pub const STOPPED_BY_THE_PERSON: &str = "Interrupted";
 const REFUSED_BY_CLAUDE: &str = "denied-";
 
 pub fn refused_by_claude(call: &str) -> String {

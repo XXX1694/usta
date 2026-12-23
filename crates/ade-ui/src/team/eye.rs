@@ -16,7 +16,7 @@ const CAME: usize = 0;
 fn turned(member: &Member) -> Option<Turn> {
     let last = member.rounds() * 2;
     let turn = match member.standing() {
-        Standing::Done | Standing::Left => last - 1,
+        Standing::Done | Standing::Stopped | Standing::Left => last - 1,
         _ if member.rounds() > 1 => last - 2,
         _ => return None,
     };
@@ -176,7 +176,10 @@ impl<'a> Eye<'a> {
     }
 
     pub(super) fn folded(&self, member: &Member) -> Fold {
-        let is_done = matches!(member.standing(), Standing::Done | Standing::Left);
+        let is_done = matches!(
+            member.standing(),
+            Standing::Done | Standing::Stopped | Standing::Left
+        );
         let settled = match is_done {
             true => Fold::Folds(Edge::WHOLE),
             false => Fold::Open(Edge::WHOLE),

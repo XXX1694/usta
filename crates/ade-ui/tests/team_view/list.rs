@@ -174,3 +174,15 @@ fn the_filter_of_the_messages_goes_with_its_team(cx: &mut TestAppContext) {
     set.begins_another_team();
     assert!(!set.team.read_with(set.cx, |team, _| team.is_filtered()));
 }
+
+#[gpui_kit::test]
+fn a_turn_the_person_stopped_is_told_as_stopped(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    set.stands_with(|session| {
+        session.agent_status = AgentStatus::Idle;
+        session.activity = Some("Interrupted".to_owned());
+    });
+    let main = set.label(ids::team_member(None));
+    assert!(main.contains("Stopped"), "{main}");
+    assert_eq!(set.glance(), (0, false));
+}

@@ -29,6 +29,7 @@ use crate::widgets::{ROW_GROUP, inline_icon, mono, still_mark};
 pub(super) const STARTING: &str = "Starting";
 const WAITS: &str = "Needs you";
 const DONE: &str = "Done";
+const STOPPED: &str = "Stopped";
 const NO_REPORT: &str = "Ended without a report";
 const NO_REASON: &str = "Stopped without saying why";
 const SHORT_REPORT: usize = 280;
@@ -76,6 +77,7 @@ fn word(state: SubagentState) -> &'static str {
         SubagentState::Waiting => "Needs you",
         SubagentState::Done => "Done",
         SubagentState::Failed => "Failed",
+        SubagentState::Stopped => STOPPED,
         SubagentState::Left => NO_REPORT,
     }
 }
@@ -155,6 +157,7 @@ fn second_line(glance: &Glance<'_>, cx: &App) -> Div {
                 })
                 .unwrap_or_else(|| NO_REASON.to_owned())
         })),
+        SubagentState::Stopped => plain(STOPPED),
         SubagentState::Left => plain(NO_REPORT),
     }
 }

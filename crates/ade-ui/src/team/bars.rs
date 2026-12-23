@@ -165,6 +165,6 @@ pub(super) fn bend_ink(standing: Standing, cx: &App) -> Hsla {
         Standing::Waits => cx.theme().ring.opacity(team::WAITS_SHARE),
         Standing::AsksYou => fill::waiting(cx),
         Standing::Failed => cx.theme().danger,
-        Standing::Done | Standing::Left => came_back(),
+        Standing::Done | Standing::Stopped | Standing::Left => came_back(),
     }
 }

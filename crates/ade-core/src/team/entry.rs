@@ -8,7 +8,8 @@ use crate::session::GateStatus;
 use crate::timeline::{RowKind, RowLabel, event_label, failed_by_its_report, is_launch};
 use crate::toll::Toll;
 use crate::trace::{
-    PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    PermissionDecision, QuestionAnswer, STOPPED_BY_THE_PERSON, SUBAGENT_LEFT, ToolStatus,
+    TraceEvent, TraceKind, TracePayload,
 };
 
 const APART: &str = "async_launched";
@@ -53,13 +54,14 @@ pub enum Back {
     Apart,
     With(String),
     Failed(String),
+    Stopped,
 }
 
 impl Launch {
     pub fn said_back(&self) -> Option<&str> {
         match &self.back {
             Back::With(said) | Back::Failed(said) => Some(said),
-            Back::NotYet | Back::Apart => None,
+            Back::NotYet | Back::Apart | Back::Stopped => None,
         }
     }
 }
@@ -84,6 +86,7 @@ pub struct Edit {
 pub struct Report {
     pub text: String,
     pub failed: bool,
+    pub left: bool,
     pub agent: Option<String>,
     pub under: Option<EventId>,
     pub toll: Option<Toll>,
@@ -203,6 +206,7 @@ fn launch(event: &TraceEvent) -> Launch {
     let went_apart = said.starts_with('{') && said.contains(APART);
     let back = match (event.finished_at, status) {
         (None, _) => Back::NotYet,
+        (_, ToolStatus::Failed) if said.trim() == STOPPED_BY_THE_PERSON => Back::Stopped,
         (_, ToolStatus::Failed) => Back::Failed(said.trim().to_owned()),
         _ if went_apart => Back::Apart,
         _ => Back::With(said.trim().to_owned()),
@@ -225,6 +229,7 @@ fn launch(event: &TraceEvent) -> Launch {
 
 fn report(event: &TraceEvent) -> Report {
     let failed = failed_by_its_report(&event.summary);
+    let left = event.summary == SUBAGENT_LEFT;
     match &event.payload {
         TracePayload::Report {
             agent,
@@ -234,6 +239,7 @@ fn report(event: &TraceEvent) -> Report {
         } => Report {
             text: text.trim().to_owned(),
             failed,
+            left,
             agent: agent.clone(),
             under: *under,
             toll: *toll,
@@ -241,6 +247,7 @@ fn report(event: &TraceEvent) -> Report {
         TracePayload::Text { text } => Report {
             text: text.trim().to_owned(),
             failed,
+            left,
             agent: None,
             under: None,
             toll: None,
@@ -248,6 +255,7 @@ fn report(event: &TraceEvent) -> Report {
         _ => Report {
             text: event.summary.clone(),
             failed,
+            left,
             agent: None,
             under: None,
             toll: None,

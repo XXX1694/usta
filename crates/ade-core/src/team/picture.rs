@@ -213,6 +213,14 @@ impl Picture {
                 member.counts_a_step();
                 member.begins(entry, at);
             }
+            What::Letter(letter) if letter.stranger.is_some() => {
+                let from = letter.stranger.clone().unwrap_or_default();
+                self.say(
+                    WordKind::Message,
+                    (Party::Stranger(from), Party::Main),
+                    moment,
+                );
+            }
             What::Letter(letter) => {
                 let to = self.addressee(letter);
                 let member = self.whoever(by, entry);
@@ -246,6 +254,10 @@ impl Picture {
                         let parties = (Party::Member(entry.id), Party::of(by));
                         self.say(WordKind::Fault, parties, moment);
                     }
+                    Back::Stopped => {
+                        let member = self.whoever(Some(entry.id), entry);
+                        member.ends(Standing::Stopped, at);
+                    }
                     Back::NotYet | Back::Apart => {}
                 }
             }
@@ -272,6 +284,11 @@ impl Picture {
                 let to = self.launcher(by);
                 let member = self.whoever(by, entry);
                 member.known_as(report.agent.as_deref());
+                if report.left {
+                    let heard = member.heard();
+                    member.ends(Standing::Left, heard);
+                    return;
+                }
                 if report.failed && member.standing() == Standing::Failed {
                     member.costs(report.toll);
                     return;

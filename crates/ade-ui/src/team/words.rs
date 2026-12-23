@@ -16,6 +16,7 @@ pub(super) const WORKING: &str = "Working";
 pub(super) const THINKING: &str = "Thinking";
 pub(super) const DONE: &str = "Done";
 pub(super) const NO_REPORT: &str = "Ended without a report";
+pub(super) const STOPPED: &str = "Stopped";
 pub(super) const NO_REASON: &str = "Stopped without saying why";
 pub(super) const MAIN: &str = "Main agent";
 pub(super) const LEAD_WORKS: &str = "Main agent at work";
@@ -79,6 +80,7 @@ pub(super) fn standing(member: &Member) -> &'static str {
         Standing::Waits => "Waiting",
         Standing::Done => DONE,
         Standing::Failed => "Failed",
+        Standing::Stopped => STOPPED,
         Standing::Left => NO_REPORT,
     }
 }
@@ -133,6 +135,7 @@ fn does(member: &Member, cast: &Cast) -> Said {
             let why = member.fault().map(first_words).or_else(report);
             Said::plain(why.unwrap_or_else(|| NO_REASON.to_owned()))
         }
+        Standing::Stopped => Said::plain(STOPPED),
         Standing::Left => Said::plain(NO_REPORT),
     }
 }
@@ -189,18 +192,25 @@ pub(super) fn headline(picture: &Picture) -> Headline {
         count(picture, |it| it == Standing::Left),
         "without a report",
     );
+    let stopped = part(count(picture, |it| it == Standing::Stopped), "stopped");
     let failed = part(count(picture, |it| it == Standing::Failed), "failed");
     let joined = |parts: Vec<Option<String>>| -> String {
         let told: Vec<String> = parts.into_iter().flatten().collect();
         told.join(", ")
     };
     if picture.is_over() {
-        let is_led_to_the_end = picture.main.standing() == Standing::Done;
-        let is_whole = failed.is_none() && left.is_none() && is_led_to_the_end;
-        let word = if is_whole { "All done" } else { "Ended" };
+        let lead = picture.main.standing();
+        let is_broken = failed.is_some() || left.is_some() || lead == Standing::Failed;
+        let was_stopped = stopped.is_some() || lead == Standing::Stopped;
+        let is_whole = !is_broken && !was_stopped;
+        let word = match (is_broken, was_stopped) {
+            (true, _) => "Ended in",
+            (false, true) => "Stopped after",
+            (false, false) => "All done in",
+        };
         return Headline {
-            bright: format!("{word} in {}", span(picture.took())),
-            quiet: joined(vec![done.filter(|_| !is_whole), left]),
+            bright: format!("{word} {}", span(picture.took())),
+            quiet: joined(vec![done.filter(|_| !is_whole), stopped, left]),
             failed,
             waits_for_you: false,
         };
@@ -211,7 +221,7 @@ pub(super) fn headline(picture: &Picture) -> Headline {
         part(count(picture, |it| it == Standing::Waits), "waiting"),
     ];
     let first = open.iter_mut().find_map(Option::take);
-    open.extend([done, left]);
+    open.extend([done, stopped, left]);
     Headline {
         bright: first.unwrap_or_else(|| LEAD_WORKS.to_owned()),
         quiet: joined(open),
@@ -286,7 +296,9 @@ pub(super) fn parties(word: &Word, cast: &Cast) -> (String, Option<String>) {
         Party::You => YOU.to_owned(),
         Party::Main => MAIN.to_owned(),
         Party::Member(key) => cast.name(Some(*key)),
-        Party::Stranger(name) if ade_core::deeds::is_an_id(name) => AN_AGENT.to_owned(),
+        Party::Stranger(name) if name.is_empty() || ade_core::deeds::is_an_id(name) => {
+            AN_AGENT.to_owned()
+        }
         Party::Stranger(name) => name.clone(),
     };
     let to = match word.kind {

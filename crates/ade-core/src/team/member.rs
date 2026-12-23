@@ -17,12 +17,16 @@ pub enum Standing {
     Waits,
     Done,
     Failed,
+    Stopped,
     Left,
 }
 
 impl Standing {
     pub fn is_open(self) -> bool {
-        !matches!(self, Standing::Done | Standing::Failed | Standing::Left)
+        !matches!(
+            self,
+            Standing::Done | Standing::Failed | Standing::Stopped | Standing::Left
+        )
     }
 }
 

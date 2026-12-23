@@ -151,12 +151,18 @@ impl Set<'_> {
     }
 
     pub fn stands(&mut self, status: AgentStatus, why: &str) {
+        self.stands_with(|session| {
+            session.agent_status = status;
+            session.attention = Some(why.to_owned());
+        });
+    }
+
+    pub fn stands_with(&mut self, edit: impl FnOnce(&mut TaskSession)) {
         let id = self.shown();
         let mut now = self.cockpit.read_with(self.cx, |cockpit, _| {
             TaskSession::clone(cockpit.state().session(id).unwrap())
         });
-        now.agent_status = status;
-        now.attention = Some(why.to_owned());
+        edit(&mut now);
         now.updated_at += TimeDelta::milliseconds(5);
         feed(&self.shell, self.cx, vec![BusEvent::Session(Arc::new(now))]);
         self.rest();

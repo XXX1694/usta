@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, EventId, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline,
-    TraceEvent, time,
+    AgentStatus, EventId, Picture, STOPPED_BY_THE_PERSON, SessionId, Standing, TaskSession, Team,
+    Teams, Timeline, TraceEvent, time,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
@@ -21,6 +21,7 @@ enum Repose {
     AtWork,
     LeadStopped(String),
     Stuck(String),
+    Stopped,
     AtRest,
 }
 
@@ -31,6 +32,11 @@ impl Repose {
         let why = match (status, trouble) {
             (AgentStatus::GateFailed, _) => session.attention.clone().unwrap_or_default(),
             (AgentStatus::NeedsYou, Some(trouble)) => trouble.cause.brief().to_owned(),
+            (AgentStatus::Idle | AgentStatus::ReadyForReview, _)
+                if session.activity.as_deref() == Some(STOPPED_BY_THE_PERSON) =>
+            {
+                return Repose::Stopped;
+            }
             _ if rests(status) => return Repose::AtRest,
             _ => return Repose::AtWork,
         };
@@ -58,6 +64,7 @@ impl Known {
                 Repose::AtWork => picture,
                 Repose::LeadStopped(why) => picture.lead_stops(why),
                 Repose::Stuck(why) => picture.lead_stops(why).at_rest(),
+                Repose::Stopped => picture.lead_was_stopped().at_rest(),
                 Repose::AtRest => picture.at_rest(),
             })
         });
@@ -73,7 +80,7 @@ impl Known {
 
     fn is_fresh(&self, teams: &Teams, repose: &Repose, at: DateTime<Utc>) -> bool {
         let is_the_same = self.revision == teams.revision() && self.repose == *repose;
-        let stands = matches!(repose, Repose::AtRest | Repose::Stuck(_));
+        let stands = matches!(repose, Repose::AtRest | Repose::Stopped | Repose::Stuck(_));
         is_the_same && (stands || self.second == at.timestamp())
     }
 

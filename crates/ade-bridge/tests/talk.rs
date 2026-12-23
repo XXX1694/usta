@@ -5,17 +5,14 @@ mod support;
 
 use std::time::Duration;
 
-use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, Delivery, EventId, Party, Picture, Standing, Teams, TraceEvent, TraceKind,
-    TracePayload, WordKind,
+    AgentStatus, Delivery, EventId, Standing, TraceEvent, TraceKind, TracePayload, WordKind,
 };
 use serde_json::{Value, json};
 
+use support::team::{A, B, expected, launch, launched, member, note, picture, stopped, told};
 use support::{Rig, bash, by, fixture, rig, subagent};
 
-const A: &str = "a0000000000000001";
-const B: &str = "a0000000000000002";
 const APART: Duration = Duration::from_millis(3);
 
 async fn replayed(name: &str) -> Rig {
@@ -27,34 +24,6 @@ async fn replayed(name: &str) -> Rig {
     }
     rig.quiet().await;
     rig
-}
-
-fn picture(rig: &Rig) -> Picture {
-    let teams = Teams::from_events(&rig.rows());
-    assert_eq!(teams.all().len(), 1);
-    teams.latest().unwrap().picture(ade_core::time::now())
-}
-
-fn member<'a>(picture: &'a Picture, agent: &str) -> &'a Member {
-    let mut members = picture.members.iter();
-    members.find(|it| it.agent_id() == Some(agent)).unwrap()
-}
-
-fn told(picture: &Picture) -> Vec<(WordKind, String, String)> {
-    let named = |party: &Party| match party {
-        Party::You => "you".to_owned(),
-        Party::Main => "main".to_owned(),
-        Party::Stranger(name) => format!("{name}?"),
-        Party::Member(key) => match picture.member(*key).unwrap().agent_id() {
-            Some(A) => "A".to_owned(),
-            Some(B) => "B".to_owned(),
-            other => format!("{other:?}"),
-        },
-    };
-    let words = picture.words.iter();
-    words
-        .map(|word| (word.kind, named(&word.from), named(&word.to)))
-        .collect()
 }
 
 fn letters(rig: &Rig) -> Vec<(String, Option<EventId>, Delivery)> {
@@ -69,13 +38,6 @@ fn letters(rig: &Rig) -> Vec<(String, Option<EventId>, Delivery)> {
         _ => None,
     })
     .collect()
-}
-
-fn expected(words: &[(WordKind, &str, &str)]) -> Vec<(WordKind, String, String)> {
-    let words = words.iter();
-    words
-        .map(|(kind, from, to)| (*kind, (*from).to_owned(), (*to).to_owned()))
-        .collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -166,21 +128,6 @@ async fn a_name_nobody_has_is_a_message_that_did_not_arrive() {
     let (to, member, _) = letters(&rig).pop().unwrap();
     assert_eq!(to, "general-purpose", "an id is not shown to the person");
     assert!(member.is_some());
-}
-
-fn launch(id: &str, input: Value) -> Value {
-    json!({ "tool_name": "Agent", "tool_use_id": id, "tool_input": input })
-}
-
-fn launched(id: &str, input: Value, agent: &str) -> Value {
-    let mut body = launch(id, input);
-    body["tool_response"] =
-        json!({ "isAsync": true, "status": "async_launched", "agentId": agent });
-    body
-}
-
-fn stopped(said: &str) -> Value {
-    json!({ "last_assistant_message": said, "background_tasks": [] })
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -321,15 +268,6 @@ async fn a_teammate_that_goes_idle_sleeps_and_holds_nobody() {
     assert_eq!(member(&seen, A).report(), None, "it said nothing");
     let (_, rested) = rig.stops("Done.", &[]).await;
     assert_eq!(rested.agent_status, AgentStatus::Idle);
-}
-
-fn note(agent: &str, call: &str, tokens: u64) -> String {
-    format!(
-        "<task-notification>\n<task-id>{agent}</task-id>\n<tool-use-id>{call}</tool-use-id>\n\
-         <status>completed</status>\n<summary>Agent \"Port it\" finished</summary>\n\
-         <result>Ported.</result>\n<usage><subagent_tokens>{tokens}</subagent_tokens>\
-         <tool_uses>4</tool_uses><duration_ms>12574</duration_ms></usage>\n</task-notification>"
-    )
 }
 
 #[tokio::test(flavor = "multi_thread")]
