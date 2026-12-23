@@ -1,0 +1,173 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{
+    AgentStatus, BusEvent, Cause, Limit, PlanUsage, Project, TaskSession, TraceKind, TracePayload,
+    Trouble, time,
+};
+use ade_ui::storage::rested;
+use ade_ui::{Shell, ids};
+use chrono::TimeDelta;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use support::failing::{headline, offers, shows};
+use support::wakeups::let_cards_rest;
+use support::{feed, frame, open, open_session, project, trace};
+
+fn limited(harbor: &Project, minutes: i64) -> TaskSession {
+    let mut session = support::session(harbor, "Fix the total", AgentStatus::NeedsYou);
+    let resets = time::now() + TimeDelta::minutes(minutes);
+    session.trouble = Some(
+        Trouble::new(Cause::Limit(Limit::FiveHour))
+            .cutting_short(true)
+            .resetting(Some(resets)),
+    );
+    session
+}
+
+fn listed(
+    shell: &Entity<Shell>,
+    cx: &mut VisualTestContext,
+    harbor: Project,
+    session: &TaskSession,
+) {
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(session.clone())),
+    ];
+    feed(shell, cx, events);
+    open_session(shell, cx, session.id);
+}
+
+#[gpui_kit::test]
+fn a_waiting_limit_wakes_the_window_once_a_minute(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let session = limited(&harbor, 90);
+    listed(&shell, cx, harbor, &session);
+    assert_eq!(headline(cx), "Your 5-hour limit is used up");
+
+    let woken = Rc::new(Cell::new(0));
+    let counted = woken.clone();
+    let view = shell.read_with(cx, |shell, _| shell.session().clone());
+    let _watching =
+        cx.update(|_, cx| cx.observe(&view, move |_, _| counted.set(counted.get() + 1)));
+    for _ in 0..180 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        frame(cx);
+    }
+    assert!((1..=4).contains(&woken.get()), "{} times", woken.get());
+}
+
+#[gpui_kit::test]
+fn the_reason_stands_once_and_stays_in_the_story_afterwards(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let mut session = limited(&harbor, 90);
+    listed(&shell, cx, harbor, &session);
+    let said = trace(&session, TraceKind::Prompt, "Fix the total").finished();
+    let failed = trace(&session, TraceKind::Error, "Plan limit used up")
+        .with_payload(TracePayload::Text {
+            text: "You've hit your session limit".to_owned(),
+        })
+        .finished();
+    let row = ids::timeline_row(failed.id);
+    let events = [said, failed].map(|event| BusEvent::Trace(Arc::new(event)));
+    feed(&shell, cx, events.to_vec());
+    assert!(!shows(row.clone(), cx), "the notice says it already");
+
+    session.trouble = None;
+    session.agent_status = AgentStatus::Idle;
+    session.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(session))]);
+    let_cards_rest(cx);
+    assert!(shows(row, cx));
+    assert!(!shows(ids::SESSION_NOTICE, cx));
+}
+
+#[gpui_kit::test]
+fn a_turn_cut_by_the_end_of_usta_is_not_called_done(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let mut session = support::session(&harbor, "Fix the total", AgentStatus::Working);
+    session.agent_session = Some("6020c294-1a2b-4c3d-8e9f-001122334455".to_owned());
+    let session = rested(session);
+    assert_eq!(session.agent_status, AgentStatus::Failed);
+    assert_eq!(
+        session.activity.as_deref(),
+        Some("Usta closed while it worked")
+    );
+    listed(&shell, cx, harbor, &session);
+    assert_eq!(headline(cx), "Usta closed while the agent worked");
+    assert_eq!(offers(cx), "Continue");
+}
+
+#[test]
+fn only_a_turn_that_was_cut_is_marked() {
+    let harbor = project("harbor_app");
+    let at = |status| rested(support::session(&harbor, "Fix the total", status));
+    for status in [
+        AgentStatus::Idle,
+        AgentStatus::ReadyForReview,
+        AgentStatus::GateFailed,
+    ] {
+        let ended = at(status);
+        assert_eq!(
+            (ended.agent_status, ended.trouble),
+            (AgentStatus::Done, None)
+        );
+    }
+    let limited = rested(limited(&harbor, 90));
+    assert_eq!(limited.agent_status, AgentStatus::Failed);
+    assert_eq!(
+        limited.trouble.map(|trouble| trouble.cause),
+        Some(Cause::Limit(Limit::FiveHour)),
+        "the reason it stopped is kept"
+    );
+}
+
+#[gpui_kit::test]
+fn a_session_nothing_was_said_in_offers_a_fresh_start(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let mut session = TaskSession::new("New session", "", "/work/harbor_app")
+        .with_project(harbor.id)
+        .with_agent_status(AgentStatus::Idle);
+    session.agent_session = Some("6020c294-1a2b-4c3d-8e9f-001122334455".to_owned());
+    let session = rested(session);
+    assert_eq!(
+        (session.agent_status, &session.trouble),
+        (AgentStatus::Done, &None)
+    );
+    listed(&shell, cx, harbor, &session);
+    assert!(shows(ids::SESSION_ENDED, cx));
+    assert!(shows(ids::SESSION_RESUME, cx));
+}
+
+#[gpui_kit::test]
+fn a_limit_near_its_end_says_when_it_resets(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let mut session = support::session(&harbor, "Fix the total", AgentStatus::Idle);
+    session.plan = Some(PlanUsage {
+        five_hour_percent: 93,
+        weekly_percent: 41,
+        five_hour_resets_at: Some(time::now() + TimeDelta::minutes(90)),
+        weekly_resets_at: None,
+    });
+    listed(&shell, cx, harbor, &session);
+    assert!(shows(ids::PLAN_NEAR, cx));
+    session.plan = Some(PlanUsage {
+        five_hour_percent: 40,
+        ..session.plan.unwrap()
+    });
+    session.touch();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(session))]);
+    assert!(!shows(ids::PLAN_NEAR, cx) && shows(ids::PLAN_USAGE, cx));
+}

@@ -263,3 +263,34 @@ async fn a_message_of_a_signed_out_person_is_kept_beside_the_reason() {
         Some("Not logged in · Please run /login")
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_permission_only_the_terminal_asks_for_needs_the_person() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Build it" }))
+        .await;
+    let notice = json!({ "message": "Claude needs your permission to use Bash",
+        "notification_type": "permission_prompt" });
+    let asked = rig.told("Notification", notice.clone()).await;
+    assert_eq!(asked.agent_status, AgentStatus::NeedsYou);
+    let words = asked.attention.unwrap();
+    assert!(words.contains("permission to use Bash"), "{words}");
+    let after = rig.told("PreToolUse", bash("toolu_next", "ls")).await;
+    assert_eq!(after.agent_status, AgentStatus::Working);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_notice_about_an_answered_card_asks_nothing() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Build it" }))
+        .await;
+    let request = support::hook("PermissionRequest", bash("toolu_own", "make all"));
+    let waiting = rig.open("/ask/PermissionRequest", &request).await;
+    rig.until("the card", support::waiting_card).await;
+    drop(waiting);
+    rig.quiet().await;
+    let notice = json!({ "message": "Claude needs your permission to use Bash",
+        "notification_type": "permission_prompt" });
+    let after = rig.told("Notification", notice).await;
+    assert_eq!(after.agent_status, AgentStatus::Working);
+}
