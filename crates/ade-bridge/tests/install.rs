@@ -190,8 +190,7 @@ fn hooks_written_by_an_older_usta_are_reported_and_replaced() {
 
     installer.install(project.path()).unwrap();
     let stops = commands(&settings(project.path()), "Stop");
-    assert_eq!(stops.len(), 1);
-    assert!(!stops[0].contains("/old/place"));
+    assert!(stops.len() == 1 && !stops[0].contains("/old/place"));
     assert_eq!(installer.health(project.path()), Health::Installed);
 }
 
