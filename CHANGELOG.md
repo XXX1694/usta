@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The tree of commits under your sessions: Commits at the foot of the sidebar opens it. The first row always says which branch you are on and how many commits wait to be pushed or pulled, and a click leads to its newest one. The lines are your branch, the branches of the agents and those somebody worked on in the last day, four at most; one row brings the others. The sign of an agent sits on the newest commit of the branch it works on. A click opens a commit with its files; from there you copy its hash, open it on GitHub, or start a branch or a session.
+
 ### Fixed
 
 - A folder that carries the hooks of Usta is no longer taken for a moved project by that alone. Usta knows the folder itself, or asks. Who still works in the old folder stays there, and Usta takes its lines out of a folder it leaves.

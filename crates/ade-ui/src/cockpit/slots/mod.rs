@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{BusEvent, ProjectId, SessionId, TaskSession};
-use ade_git::{Holders, Slot};
+use ade_git::{CommitId, Holders, Slot};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
@@ -59,6 +59,7 @@ pub struct SlotStart {
     pub project: ProjectId,
     pub choices: Choices,
     pub branch: String,
+    pub from: Option<CommitId>,
     pub setup: bool,
 }
 
@@ -193,12 +194,12 @@ impl Cockpit {
         let session = SessionId::new();
         self.slots.arriving.insert(session);
         let holder = session.to_string();
-        let branch = wanted.branch.trim().to_owned();
+        let (branch, from) = (wanted.branch.trim().to_owned(), wanted.from);
         let in_use = self.holders(cx);
         let hooks = self.hooks.clone();
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
-            work::prepare(&yard, &holder, &branch, &in_use, hooks.as_ref())
+            work::prepare(&yard, &holder, (&branch, from), &in_use, hooks.as_ref())
                 .map_err(|error| explain(&error, &yard, None))
         });
         cx.spawn_in(window, async move |this, cx| {

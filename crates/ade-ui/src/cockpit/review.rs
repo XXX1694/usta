@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{Brought, FileDiff, GitError, Reverted};
+use ade_git::{Brought, CommitId, FileDiff, GitError, Reverted};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::outlived::Mark;
@@ -11,6 +11,7 @@ use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, le
 use crate::terminals::PUSH_TAB;
 
 const FALLBACK_BASE: &str = "main";
+const HEAD: &str = "HEAD";
 const HUNK_DISCARDED: &str = "Change discarded";
 const FILE_DISCARDED: &str = "Changes discarded";
 const PUSHED: &str = "Pushed";
@@ -75,6 +76,7 @@ struct Done {
     open: Option<String>,
     undo: Option<Reverted>,
     committed: bool,
+    made: Option<CommitId>,
 }
 
 impl Done {
@@ -146,6 +148,7 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             .map(|commit| Done {
                 note: Some(format!("Committed as {commit}")),
                 committed: true,
+                made: ade_git::find_commit(root, HEAD).ok(),
                 ..Done::default()
             })
             .map_err(stopped),
@@ -314,6 +317,9 @@ impl Cockpit {
     ) {
         let note = match done {
             Ok(done) => {
+                if let Some(made) = done.made {
+                    self.commit_was_made(session, made, cx);
+                }
                 if done.committed {
                     cx.emit(Change::Committed(session));
                 }

@@ -11,6 +11,7 @@ pub mod cockpit;
 mod code;
 mod column_head;
 pub mod command_palette;
+pub mod commits;
 #[cfg(test)]
 mod contrast;
 pub mod craft;

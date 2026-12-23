@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_bridge::Installer;
 use ade_core::SessionId;
-use ade_git::{GitError, Holders, MergeOutcome, Pool, Slot};
+use ade_git::{CommitId, GitError, Holders, MergeOutcome, Pool, Slot};
 use gpui_kit::Context;
 
 use super::{SlotRow, Worktrees};
@@ -116,7 +116,7 @@ pub(super) fn survey(yard: &Yard, in_use: &Holders, measure: bool) -> Result<Wor
 pub(super) fn prepare(
     yard: &Yard,
     holder: &str,
-    branch: &str,
+    (branch, from): (&str, Option<CommitId>),
     in_use: &Holders,
     hooks: Option<&Installer>,
 ) -> Result<Equipped, GitError> {
@@ -124,7 +124,7 @@ pub(super) fn prepare(
     pool.settle(in_use)?;
     let base = base_of(&yard.root)?;
     let seed = ade_git::ignored_directories(&yard.root)?;
-    let slot = pool.acquire(holder, branch, &base, &seed)?;
+    let slot = pool.acquire_from(holder, branch, (&base, from), &seed)?;
     Ok(equip(slot, hooks))
 }
 

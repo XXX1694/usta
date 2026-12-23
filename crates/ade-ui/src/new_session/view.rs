@@ -129,7 +129,9 @@ impl NewSessionForm {
         let name = blank(ids::NEW_SESSION_BRANCH, &self.branch)
             .named("Branch")
             .code();
-        let base = hint(format!("from {}", self.base(cx)), cx);
+        let from = self.from.map(|from| from.short());
+        let from = from.unwrap_or_else(|| self.base(cx).to_string());
+        let base = hint(format!("from {from}"), cx);
         let branch = h_flex()
             .w_full()
             .gap(space::S3)

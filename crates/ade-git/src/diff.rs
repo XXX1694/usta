@@ -23,7 +23,7 @@ pub struct FileDiff {
     pub hunks: Vec<Hunk>,
 }
 
-enum Side {
+pub(crate) enum Side {
     Missing,
     Text(String),
     Binary,
@@ -78,23 +78,10 @@ impl<'repo> Reader<'repo> {
         let old = self.committed(status.old_path.as_deref().unwrap_or(&status.path))?;
         let new = self.working(&status.path)?;
         let kind = kind(&status, &old, &new);
-        let hunks = match (&old, &new) {
-            _ if kind == ChangeKind::TypeChanged => Vec::new(),
-            (Side::Text(before), Side::Text(after)) => hunk::hunks(before, after),
-            (Side::Missing, Side::Text(after)) => hunk::hunks("", after),
-            (Side::Text(before), Side::Missing) => hunk::hunks(before, ""),
-            _ => Vec::new(),
-        };
         Ok(FileDiff {
             staged: status.staged.is_some() && status.unstaged.is_none(),
-            path: status.path,
             old_path: status.old_path,
-            kind,
-            added: count(&hunks, LineKind::Added),
-            removed: count(&hunks, LineKind::Removed),
-            binary: matches!(old, Side::Binary) || matches!(new, Side::Binary),
-            too_large: matches!(old, Side::TooLarge) || matches!(new, Side::TooLarge),
-            hunks,
+            ..compared(status.path, kind, &old, &new)
         })
     }
 
@@ -105,18 +92,7 @@ impl<'repo> Reader<'repo> {
         let Some(entry) = tree.lookup_entry_by_path(path)? else {
             return Ok(Side::Missing);
         };
-        let mode = entry.mode();
-        if mode.is_commit() {
-            return Ok(Side::Opaque);
-        }
-        if !mode.is_blob_or_symlink() {
-            return Ok(Side::Missing);
-        }
-        let id = entry.object_id();
-        if self.repo.find_header(id)?.size() > LARGEST {
-            return Ok(Side::TooLarge);
-        }
-        Ok(classify(self.repo.find_blob(id)?.take_data()))
+        stored(self.repo, entry.mode(), entry.object_id())
     }
 
     fn working(&self, path: &str) -> Result<Side, GitError> {
@@ -144,6 +120,44 @@ impl<'repo> Reader<'repo> {
     }
 }
 
+pub(crate) fn stored(
+    repo: &gix::Repository,
+    mode: gix::object::tree::EntryMode,
+    id: gix::ObjectId,
+) -> Result<Side, GitError> {
+    if mode.is_commit() {
+        return Ok(Side::Opaque);
+    }
+    if !mode.is_blob_or_symlink() {
+        return Ok(Side::Missing);
+    }
+    if repo.find_header(id)?.size() > LARGEST {
+        return Ok(Side::TooLarge);
+    }
+    Ok(classify(repo.find_blob(id)?.take_data()))
+}
+
+pub(crate) fn compared(path: String, kind: ChangeKind, old: &Side, new: &Side) -> FileDiff {
+    let hunks = match (old, new) {
+        _ if kind == ChangeKind::TypeChanged => Vec::new(),
+        (Side::Text(before), Side::Text(after)) => hunk::hunks(before, after),
+        (Side::Missing, Side::Text(after)) => hunk::hunks("", after),
+        (Side::Text(before), Side::Missing) => hunk::hunks(before, ""),
+        _ => Vec::new(),
+    };
+    FileDiff {
+        path,
+        old_path: None,
+        kind,
+        staged: false,
+        added: count(&hunks, LineKind::Added),
+        removed: count(&hunks, LineKind::Removed),
+        binary: matches!(old, Side::Binary) || matches!(new, Side::Binary),
+        too_large: matches!(old, Side::TooLarge) || matches!(new, Side::TooLarge),
+        hunks,
+    }
+}
+
 fn kind(status: &FileStatus, old: &Side, new: &Side) -> ChangeKind {
     let type_changed = [status.staged, status.unstaged].contains(&Some(ChangeKind::TypeChanged));
     if status.is_conflicted() {
@@ -163,7 +177,7 @@ fn kind(status: &FileStatus, old: &Side, new: &Side) -> ChangeKind {
     }
 }
 
-fn classify(bytes: Vec<u8>) -> Side {
+pub(crate) fn classify(bytes: Vec<u8>) -> Side {
     let probe = &bytes[..bytes.len().min(BINARY_PROBE)];
     if probe.contains(&0) {
         return Side::Binary;

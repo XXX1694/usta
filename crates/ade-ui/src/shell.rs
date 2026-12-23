@@ -1,12 +1,13 @@
 use ade_core::{BusSubscription, EventBus};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div};
+use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div, px};
 
 use crate::ages;
 use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
+use crate::commits::{Chronicle, Reader};
 use crate::demo;
 use crate::fault;
 use crate::field;
@@ -34,6 +35,8 @@ pub struct Shell {
     panel: Entity<Panel>,
     project: Entity<ProjectView>,
     board: Entity<BoardPage>,
+    chronicle: Entity<Chronicle>,
+    reader: Entity<Reader>,
     columns: Entity<ResizableState>,
     panel_sized_for: Option<Pixels>,
     sidebar_was_seen: bool,
@@ -55,7 +58,9 @@ impl Shell {
     ) -> Self {
         hints::wait_for_the_pointer(cx);
         let cockpit = cx.new(|cx| Cockpit::new(subscription, replies, cx));
-        let sidebar = cx.new(|cx| Sidebar::new(cockpit.clone(), window, cx));
+        let chronicle = cx.new(|cx| Chronicle::new(cockpit.clone(), cx));
+        let reader = cx.new(|cx| Reader::new(chronicle.clone(), cx));
+        let sidebar = cx.new(|cx| Sidebar::new(chronicle.clone(), window, cx));
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
@@ -82,7 +87,10 @@ impl Shell {
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
         });
-        sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&kept.folded, cx));
+        sidebar.update(cx, |sidebar, cx| {
+            sidebar.restore_folded(&kept.folded, cx);
+            sidebar.restore_commits(kept.commits_shown, kept.commits_height.map(px), cx);
+        });
         let subscriptions = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.drop_toasts_of_the_open_session(cx);
@@ -117,6 +125,8 @@ impl Shell {
             panel,
             project,
             board,
+            chronicle,
+            reader,
             columns,
             panel_sized_for: None,
             sidebar_was_seen: false,
@@ -150,7 +160,9 @@ impl Shell {
         let sidebar_hidden = view.sidebar_hidden();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
-        let folded = self.sidebar.read(cx).folded();
+        let sidebar = self.sidebar.read(cx);
+        let folded = sidebar.folded();
+        let (commits_shown, commits_height) = (sidebar.commits_shown(), sidebar.commits_height());
         layout_memory::change(cx, |kept| {
             kept.sidebar_width = Some(widths.sidebar.into());
             kept.panel_width = Some(widths.panel.into());
@@ -159,6 +171,8 @@ impl Shell {
             kept.panel_waits = panel_waits;
             kept.pinned = pinned;
             kept.folded = folded;
+            kept.commits_shown = commits_shown;
+            kept.commits_height = commits_height.map(f32::from);
         });
     }
 
@@ -225,6 +239,10 @@ impl Shell {
         &self.project
     }
 
+    pub fn chronicle(&self) -> &Entity<Chronicle> {
+        &self.chronicle
+    }
+
     pub fn board(&self) -> &Entity<BoardPage> {
         &self.board
     }
@@ -235,8 +253,10 @@ impl Render for Shell {
         let view = self.cockpit.read(cx);
         let shown = view.view();
         let in_session = shown == CenterView::Session && view.selected_session().is_some();
-        let maximized = in_session && view.terminal_maximized();
+        let reads = view.commit_read().is_some();
         let fit = view.fit();
+        let reads_here = reads && !fit.panel;
+        let maximized = in_session && !reads && view.terminal_maximized();
         let widest = self.widest_panel(cx);
         if fit.panel {
             self.size_revealed_panel(widest, window, cx);
@@ -261,6 +281,7 @@ impl Render for Shell {
         let arriving = view.stands_alone();
         let zones = if maximized
             || arriving
+            || reads
             || matches!(
                 shown,
                 CenterView::Project(_) | CenterView::Board | CenterView::Settings
@@ -278,6 +299,8 @@ impl Render for Shell {
         let shut = self.cockpit.read(cx).fault_of_history();
         let center = if let Some(shut) = shut {
             fault::alone(shut, &self.cockpit, cx).into_any_element()
+        } else if reads_here {
+            kept(&self.reader)
         } else if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
@@ -302,7 +325,7 @@ impl Render for Shell {
         };
         let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
         let theme = cx.theme();
-        let head = (!in_session).then(|| {
+        let head = (!in_session && !reads_here).then(|| {
             column_head::column_head(
                 ids::PAGE_HEAD,
                 Rule::Open,
@@ -351,7 +374,11 @@ impl Render for Shell {
                                 .size_range(layout::PANEL_RANGE.start..widest)
                                 .fixed()
                                 .visible(fit.panel)
-                                .child(side_panel(&self.panel, &self.cockpit, cx)),
+                                .child(if reads {
+                                    kept(&self.reader)
+                                } else {
+                                    side_panel(&self.panel, &self.cockpit, cx)
+                                }),
                         ),
                 ),
             )

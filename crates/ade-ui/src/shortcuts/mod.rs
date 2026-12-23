@@ -27,6 +27,7 @@ actions!(
         AddProject,
         TogglePanel,
         ToggleSidebar,
+        ToggleCommits,
         ShowChanges,
         ShowPreview,
         ShowBoard,
@@ -155,6 +156,14 @@ pub fn commands() -> Vec<Command> {
             IconName::PanelLeftOpen,
             &["show", "hide", "toggle", "collapse", "navigation"],
             || Box::new(ToggleSidebar),
+        ),
+        command(
+            "Commits",
+            IconName::GitCommitVertical,
+            &[
+                "show", "hide", "toggle", "history", "tree", "log", "branches", "git",
+            ],
+            || Box::new(ToggleCommits),
         ),
         command("Home", IconName::House, &["overview", "inbox"], || {
             Box::new(GoHome)
@@ -328,6 +337,18 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     });
     in_cockpit::<ToggleSidebar>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.toggle_sidebar(cx);
+    });
+    on::<ToggleCommits>(shell, handle, cx, |shell, window, cx| {
+        let (cockpit, sidebar) = {
+            let shell = shell.read(cx);
+            (shell.cockpit().clone(), shell.sidebar().clone())
+        };
+        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown();
+        cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+        sidebar.update(cx, |sidebar, cx| match hides {
+            true => sidebar.show_commits(false, cx),
+            false => sidebar.focus_commits(window, cx),
+        });
     });
     in_cockpit::<ShowChanges>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Changes, cx);

@@ -5,6 +5,7 @@ mod begin;
 mod board;
 mod choices;
 mod commands;
+mod commits;
 mod devices;
 mod earlier;
 mod exits;
@@ -57,6 +58,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 pub use answers::Wait;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
+pub use commits::ReadCommit;
 pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -124,6 +126,7 @@ pub struct Cockpit {
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
@@ -177,6 +180,7 @@ impl Cockpit {
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
@@ -318,6 +322,7 @@ impl Cockpit {
         }
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
+        self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
@@ -363,6 +368,7 @@ impl Cockpit {
     }
 
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
+        self.turn_from_commit();
         self.panel_tab = tab;
         self.reveal_panel();
         if tab != PanelTab::Terminal {

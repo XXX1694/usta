@@ -61,6 +61,8 @@ pub enum GitError {
     NoSuchSlot(u8),
     #[error("{0} is not a usable branch or revision name")]
     InvalidName(String),
+    #[error("there is already a branch named {0}")]
+    BranchExists(String),
     #[error("{0} is not a path inside the repository")]
     InvalidPath(String),
     #[error("{0} is not a slot directory of this pool")]
