@@ -4,7 +4,6 @@ use gpui_kit::{Pixels, px};
 
 pub const TRAVEL: Duration = Duration::from_millis(620);
 pub const ARRIVES: Duration = Duration::from_millis(300);
-pub const TURNS: Duration = Duration::from_millis(240);
 pub const PRUNED: Duration = Duration::from_millis(1_200);
 pub const STILL_STEP: Duration = Duration::from_millis(900);
 

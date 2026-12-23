@@ -99,6 +99,7 @@ impl TeamView {
         self.session.update(cx, |session, cx| {
             session.answer_from_beside(card, reply, window, cx);
         });
+        cx.notify();
     }
 
     pub(super) fn asks(

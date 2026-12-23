@@ -3,7 +3,7 @@ use ade_core::timeline::file_name;
 use ade_core::{EventId, Picture, RowLabel, Team, Word};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
 

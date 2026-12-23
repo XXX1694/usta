@@ -58,7 +58,10 @@ impl Team {
     }
 
     pub fn heard(&self) -> Option<DateTime<Utc>> {
-        let last = |entry: &Arc<Entry>| entry.until.unwrap_or(entry.from);
+        let last = |entry: &Arc<Entry>| match entry.is_at_once() {
+            true => entry.from,
+            false => entry.until.unwrap_or(entry.from),
+        };
         self.entries.iter().map(last).max()
     }
 

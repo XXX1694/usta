@@ -83,7 +83,7 @@ pub struct TeamView {
     kept: RefCell<Option<Kept>>,
     ticking: Option<Task<()>>,
     stepping: Option<Task<()>>,
-    _subscriptions: [Subscription; 2],
+    _following: Subscription,
 }
 
 impl TeamView {
@@ -92,10 +92,7 @@ impl TeamView {
         session: Entity<SessionView>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let subscriptions = [
-            cx.observe(&cockpit, |this, _, cx| this.follow(cx)),
-            cx.observe(&session, |_, _, cx| cx.notify()),
-        ];
+        let following = cx.observe(&cockpit, |this, _, cx| this.follow(cx));
         Self {
             cockpit,
             session,
@@ -114,7 +111,7 @@ impl TeamView {
             kept: RefCell::default(),
             ticking: None,
             stepping: None,
-            _subscriptions: subscriptions,
+            _following: following,
         }
     }
 

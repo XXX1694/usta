@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use ade_core::team::Member;
 use ade_core::{EventId, Party, Picture, Standing, Word, WordKind};
 use ade_draw::Point as Spot;

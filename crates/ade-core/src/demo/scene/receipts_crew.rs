@@ -107,8 +107,10 @@ pub(super) const CUES: &[Cue] = &[
     Cue {
         after: 900,
         moves: &[
-            Move::Does(UPLOAD, &SENDS_SMALL),
-            Move::Does(FORM, &IN_THE_LIST),
+            Move::Begins(UPLOAD, &SENDS_SMALL),
+            Move::Ends(UPLOAD),
+            Move::Begins(FORM, &IN_THE_LIST),
+            Move::Ends(FORM),
         ],
     },
     Cue {

@@ -16,7 +16,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, Subscription, TestAppContext, VisualTestContext, px, size};
 
 use support::wakeups::{live_for, pass};
-use support::{cockpit, frame, next_reply, open_on};
+use support::{frame, keys, next_reply, open_on};
 
 const SETTLED: usize = 90;
 const WIDE: (f32, f32) = (1440., 900.);
@@ -41,7 +41,7 @@ fn set(scene: Scene, (width, height): (f32, f32), cx: &mut TestAppContext) -> Se
         stage::set(scene, &shell, toolbox, &bus, cx);
     });
     frame(cx);
-    let cockpit = cockpit(&shell, cx);
+    let cockpit = keys::bind(&shell, cx);
     let team = shell.read_with(cx, |shell, cx| shell.panel().read(cx).team().clone());
     let mut set = Set {
         shell,
@@ -92,7 +92,7 @@ impl Set<'_> {
     }
 
     fn press(&mut self, key: &str) {
-        self.cx.simulate_keystrokes(key);
+        keys::press(self.cx, key);
         self.rest();
     }
 
@@ -303,11 +303,20 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
         set.team.update(set.cx, |_, cx| cx.notify());
     }
     set.rest();
-    let last = set.key(14);
+    let (last, nested) = (set.key(14), set.key(5));
     set.press("cmd-shift-t");
     set.press("end");
     set.press("enter");
-    let opened = set.opened().flatten();
-    assert!(opened.is_some());
-    assert_ne!(opened, Some(last), "the last row is nested, not the latest");
+    assert_eq!(set.opened(), Some(Some(last)));
+    set.press("escape");
+    set.press("home");
+    for _ in 0..3 {
+        set.press("down");
+    }
+    set.press("enter");
+    assert_eq!(
+        set.opened(),
+        Some(Some(nested)),
+        "whoever was called by another stands under it"
+    );
 }

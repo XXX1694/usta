@@ -98,7 +98,8 @@ pub(super) const CUES: &[Cue] = &[
         after: 1_300,
         moves: &[
             Move::Ends(UPLOAD),
-            Move::Does(UPLOAD, &SENDS),
+            Move::Begins(UPLOAD, &SENDS),
+            Move::Ends(UPLOAD),
             Move::HandsIn(2, SENT, 57_400),
             Move::Turns {
                 status: AgentStatus::ReadyForReview,
