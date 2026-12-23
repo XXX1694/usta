@@ -7,7 +7,7 @@ from pathlib import Path
 VOLUME = "Usta"
 PICTURE = ".background/window.tiff"
 WINDOW = (900, 540)
-TITLE_BAR = 28
+TITLE_BAR = 32
 PLACE = (240, 160)
 APP = (446, 392)
 FOLDER = (764, 392)

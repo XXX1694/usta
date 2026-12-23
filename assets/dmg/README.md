@@ -14,4 +14,6 @@ What a person sees when they open `Usta.dmg`: the head of the eagle, written in 
 python3 assets/dmg/build.py
 ```
 
+Finder writes the names under the icons in black on any picture, in the dark appearance too, so each stands on a turquoise plate.
+
 The picture is larger than the window, so a window that is pulled wider stays black.

@@ -27,6 +27,9 @@ FIRST_START = (
     ("→ Privacy & Security", "#a1a1aa"),
     ("→ Open Anyway", "#2ddcc8"),
 )
+NAMES = ((APP, 48), (FOLDER, 96))
+NAME_DROP = 84
+NAME_HEIGHT = 22
 ROW = 8.2
 GLYPH = 7.6
 ADVANCE = GLYPH * 0.6
@@ -115,6 +118,14 @@ def first_start() -> str:
     return f'<text font-family="JetBrains Mono" font-weight="500" font-size="12">{lines}</text>'
 
 
+def names() -> str:
+    return "".join(
+        f'<rect x="{x - width / 2}" y="{y + NAME_DROP - NAME_HEIGHT / 2}" width="{width}" height="{NAME_HEIGHT}" rx="6" '
+        f'fill="{BODY}" stroke="{GROUND}" stroke-width="6" paint-order="stroke"/>'
+        for (x, y), width in NAMES
+    )
+
+
 def scene() -> str:
     left = SHIFT[0]
     top = SHIFT[1]
@@ -136,6 +147,7 @@ def scene() -> str:
 <g font-family="JetBrains Mono" font-weight="500">
 {flight()}
 </g>
+{names()}
 {first_start()}
 </svg>
 """
