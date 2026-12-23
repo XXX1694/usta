@@ -7,6 +7,7 @@ use super::footer::without_git;
 use super::git::noted;
 use super::head::{Listed, pinned_head, section, sunk};
 use crate::code::code_rows;
+use crate::demo;
 use crate::panel::Panel;
 use crate::panel::outputs::FileView;
 use crate::syntax::Lang;
@@ -47,7 +48,7 @@ pub(super) fn changes(
             session.id,
             stat,
             panel.viewed_files(),
-            loose,
+            loose && !demo::is_here(cx),
             cx,
         ))
         .into_any_element()

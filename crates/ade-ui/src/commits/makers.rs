@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{Claim, GitCommand, ProjectId, SessionId, StoreError};
@@ -6,6 +8,7 @@ use ade_git::{CommitId, Log};
 use gpui_kit::{AppContext as _, Context};
 
 use super::chronicle::Chronicle;
+use super::demo_story::story_of;
 
 pub(crate) type Makers = HashMap<CommitId, SessionId>;
 
@@ -58,6 +61,27 @@ fn makers(history: &Log, commands: &[GitCommand], kept: &[(String, SessionId)]) 
 }
 
 impl Chronicle {
+    pub(super) fn tell_the_demo(
+        &mut self,
+        project: ProjectId,
+        root: &Path,
+        cx: &mut Context<Self>,
+    ) {
+        let name = root.file_name().and_then(OsStr::to_str).unwrap_or_default();
+        let story = story_of(name);
+        self.show(project, story.log, cx);
+        let agent = SessionId::new();
+        let kept = story.by_agents.iter().map(|id| (id.to_string(), agent));
+        let known = Known {
+            kept: kept.collect(),
+            ..Known::default()
+        };
+        if let Some(book) = self.book_mut(project) {
+            book.known = Arc::new(known);
+        }
+        self.find_makers(project, cx);
+    }
+
     pub(super) fn learn(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         let Some(root) = self.root_of(project, cx) else {
             return;

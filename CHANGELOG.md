@@ -14,6 +14,8 @@
 ### Changed
 
 - A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there. Usta asks for a message when the task holds a key, an address or a path, when two sessions worked in the folder, and when a file such as `.env` is in the list.
+- Several agents that ask at once: beside the chat stands one request at a time, and Allow only while its whole command is in sight.
+- Every project of the demo has a history of its own, with the branches its agents work on.
 - A commit takes the files you see, as you see them. What came or changed after that stays out, and the note says so.
 - A session in a new worktree gets a branch name of its own by itself, one that nobody else in your team gets, and a project whose last session ran in a worktree offers one again: `⌘N` and Enter.
 - Write to a session that has ended and it goes on: Enter resumes it and sends the message.

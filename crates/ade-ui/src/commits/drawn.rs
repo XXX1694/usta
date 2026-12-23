@@ -2,14 +2,16 @@ use std::cmp::Reverse;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{ProjectId, time};
+use ade_core::{ProjectId, TaskSession, time};
 use ade_git::{History, Log, View};
 use chrono::TimeDelta;
 use gpui_kit::{App, AppContext as _, Context, Task};
 
 use super::chronicle::{Arrived, Chronicle, Page};
+use super::demo_story::folder_of;
 use super::live::Agent;
 use crate::cockpit::is_moving;
+use crate::demo;
 use crate::motion;
 
 const ARRIVE_AT_ONCE: usize = 5;
@@ -31,12 +33,19 @@ fn arrived(before: &History, after: &History) -> usize {
     }
 }
 
+fn stands_in(session: &TaskSession, cx: &App) -> PathBuf {
+    match &session.branch {
+        Some(branch) if demo::is_here(cx) => folder_of(branch),
+        _ => session.project_root.clone(),
+    }
+}
+
 impl Chronicle {
     pub(super) fn open_folder(&self, project: ProjectId, cx: &App) -> Option<PathBuf> {
         let cockpit = self.cockpit.read(cx);
         let open = cockpit.state().session(cockpit.shown_session()?)?;
         let is_here = open.project_id == Some(project);
-        is_here.then(|| open.project_root.clone())
+        is_here.then(|| stands_in(open, cx))
     }
 
     pub(super) fn agents(&self, project: ProjectId, cx: &App) -> Vec<Agent> {
@@ -48,13 +57,10 @@ impl Chronicle {
         sessions.sort_by_key(|(busy, session)| Reverse((*busy, session.created_at)));
         let mut agents: Vec<Agent> = Vec::new();
         for (busy, session) in sessions {
-            let folder = &session.project_root;
-            match agents.iter_mut().find(|agent| agent.folder == *folder) {
+            let folder = stands_in(session, cx);
+            match agents.iter_mut().find(|agent| agent.folder == folder) {
                 Some(known) => known.busy |= busy,
-                None => agents.push(Agent {
-                    folder: folder.clone(),
-                    busy,
-                }),
+                None => agents.push(Agent { folder, busy }),
             }
         }
         agents

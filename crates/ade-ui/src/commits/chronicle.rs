@@ -9,7 +9,6 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Task};
 use super::book::{listen, trouble};
 use super::makers::{Known, Makers};
 use super::opened::Opened;
-use super::show::project_at_work;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::demo;
 use crate::fault::Fault;
@@ -213,7 +212,7 @@ impl Chronicle {
             return;
         }
         if demo::is_here(cx) {
-            self.show(project, project_at_work(), cx);
+            self.tell_the_demo(project, &root, cx);
         } else {
             self.begin(project, root, cx);
         }
