@@ -181,3 +181,23 @@ fn a_private_file_in_the_way_is_shown_in_finder() {
     );
     assert!(fault.is_private, "a name of a file is not copied");
 }
+
+#[test]
+fn names_of_files_are_never_copied() {
+    let refused = |stderr: &str| GitError::Command {
+        args: vec!["merge".to_owned()],
+        stderr: stderr.to_owned(),
+    };
+    for error in [
+        refused("error: Your local changes would be overwritten by merge:\n\tpayroll.xls"),
+        refused("remote: error: File payroll.xls is 120 MB; GH001: Large files detected"),
+        refused("remote: - Push cannot contain secrets\nremote: path: payroll.xls:3"),
+        GitError::EditsInTheWay(vec!["payroll.xls".to_owned()]),
+        GitError::Strangers(vec!["payroll.xls".to_owned()]),
+        GitError::Strangers(vec!["README.md".to_owned()]),
+        GitError::Conflicted("payroll.xls".to_owned()),
+    ] {
+        let fault = about_git(&error, &doing());
+        assert!(fault.is_private, "{error}");
+    }
+}

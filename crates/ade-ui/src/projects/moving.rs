@@ -5,7 +5,7 @@ use ade_project::{Concern, concern};
 use gpui_kit::{App, AppContext as _, Entity, Task, Window};
 
 use super::{CHOOSE_ANOTHER, NOT_ADDED, Seen, choose_a_folder, not_added};
-use crate::cockpit::{Cockpit, SCRIPT_NAME};
+use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{about_concern, about_place};
 use crate::toasts::{self, Toast};
@@ -38,13 +38,14 @@ pub fn move_to(
 ) -> Task<()> {
     let folder = root.clone();
     let seen = cx.background_spawn(async move {
-        let is_known = ade_project::carries_our_hooks(&folder, SCRIPT_NAME);
-        (Seen::at(&folder), is_known)
+        let seen = Seen::at(&folder);
+        (seen, ade_project::identity(&folder))
     });
     let cockpit = cockpit.clone();
     window.spawn(cx, async move |cx| {
-        let (seen, is_known) = seen.await;
+        let (seen, identity) = seen.await;
         cx.update(|window, cx| {
+            let is_known = cockpit.read(cx).was_seen_as(project, identity);
             let found = match (seen.ground, seen.project) {
                 (Some(ground), _) if ground.is_out_of_reach() => {
                     let fault = about_place(&ground, &root);
@@ -58,7 +59,7 @@ pub fn move_to(
             };
             match doubt_about(&cockpit, project, &found, is_known, cx) {
                 Some(doubt) => ask_before_moving(&cockpit, project, found, doubt, window, cx),
-                None => move_there(&cockpit, project, found, window, cx),
+                None => move_there(&cockpit, project, found, is_known, window, cx),
             }
         })
         .ok();
@@ -128,7 +129,7 @@ fn ask_before_moving(
         return ask(question, window, cx, choose);
     }
     let settled = move |window: &mut Window, cx: &mut App| {
-        move_there(&owner, project, found.clone(), window, cx);
+        move_there(&owner, project, found.clone(), false, window, cx);
     };
     ask_with_another_way(question, CHOOSE_ANOTHER, window, cx, settled, choose);
 }
@@ -137,10 +138,13 @@ fn move_there(
     cockpit: &Entity<Cockpit>,
     project: ProjectId,
     found: Project,
+    was_moved: bool,
     window: &mut Window,
     cx: &mut App,
 ) {
-    if !cockpit.update(cx, |cockpit, cx| cockpit.rehouse(project, found, cx)) {
+    if !cockpit.update(cx, |cockpit, cx| {
+        cockpit.rehouse(project, found, was_moved, cx)
+    }) {
         toasts::push(
             Toast::error(TAKEN).title(NOT_MOVED).key(NOT_ADDED),
             window,

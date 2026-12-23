@@ -109,3 +109,27 @@ fn a_stranger_does_not_overwrite_it_either() {
     assert!(bring_in_a_stranger(&repo.root).is_err());
     assert_eq!(repo.read("LICENSE"), "my own draft\n");
 }
+
+#[test]
+fn a_private_file_in_other_letters_is_the_same_file() {
+    for (private, theirs) in [
+        (".env.local", ".ENV.local"),
+        ("Config/keys.env.txt", "config/KEYS.env.txt"),
+    ] {
+        let repo = Repo::with_origin();
+        let probe = repo.base.join("Probe");
+        fs::write(&probe, "").unwrap();
+        if !repo.base.join("probe").exists() {
+            return;
+        }
+        a_colleague_pushes(&repo, &[theirs]);
+        hides(&repo, ".env.*\nConfig/\n");
+        repo.write(private, "my own key\n");
+        let refused = bring_in(&repo.root).unwrap_err();
+        assert_eq!(repo.read(private), "my own key\n");
+        let GitError::InTheWay(files) = &refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!(files, &[private.to_owned()]);
+    }
+}

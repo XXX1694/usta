@@ -57,13 +57,9 @@ pub(crate) fn about_git(error: &GitError, doing: &Doing) -> Fault {
     let fault = about_snag(snag, doing, around)
         .said(raw(error))
         .passing(ade_git::passing(error, &doing.root));
-    match snag {
-        Snag::CommitCheck
-        | Snag::PushCheck
-        | Snag::MergeStands
-        | Snag::PrivateInTheWay
-        | Snag::Unknown => fault.shows_the_work(),
-        _ => fault,
+    match names_nobody(snag) {
+        true => fault,
+        false => fault.shows_the_work(),
     }
 }
 
@@ -89,6 +85,34 @@ pub(crate) fn about_an_address(address: String, session: SessionId, stopped: Fau
     Fault::new("server-address", IconName::SearchX, headline, advice)
         .mended_by(Mend::AddServer(session, Some(address)))
         .said(raw)
+}
+
+fn names_nobody(snag: Snag) -> bool {
+    matches!(
+        snag,
+        Snag::NoGit
+            | Snag::LicenceWaits
+            | Snag::Behind
+            | Snag::SignIn
+            | Snag::NoAccess
+            | Snag::NoSuchRepository
+            | Snag::Offline
+            | Snag::PushTooLong
+            | Snag::FetchTooLong
+            | Snag::StrangeServer
+            | Snag::Protected
+            | Snag::MergeTooLong
+            | Snag::Disturbed
+            | Snag::Unfinished(_)
+            | Snag::Signing
+            | Snag::DiskFull
+            | Snag::Busy
+            | Snag::MayNotWrite
+            | Snag::NoRemote
+            | Snag::NoBranch
+            | Snag::NothingToCommit
+            | Snag::NoMessage
+    )
 }
 
 fn raw(error: &GitError) -> String {

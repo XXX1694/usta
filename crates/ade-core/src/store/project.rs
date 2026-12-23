@@ -6,7 +6,7 @@ use super::Store;
 use super::codec::{millis, parse_id, timestamp};
 use super::manage::HISTORY;
 use crate::error::StoreError;
-use crate::ids::ProjectId;
+use crate::ids::{ProjectId, SessionId};
 use crate::project::{Project, Surface};
 
 const COLUMNS: &str =
@@ -141,10 +141,17 @@ impl Store {
         id: ProjectId,
         old: &Path,
         new: &Path,
+        stay: &[SessionId],
     ) -> Result<usize, StoreError> {
         Ok(self.lock()?.execute(
-            "UPDATE sessions SET project_root = ?3 WHERE project_id = ?1 AND project_root = ?2",
-            params![id.to_string(), old.to_string_lossy(), new.to_string_lossy()],
+            "UPDATE sessions SET project_root = ?3 WHERE project_id = ?1 AND project_root = ?2 \
+             AND id NOT IN (SELECT value FROM json_each(?4))",
+            params![
+                id.to_string(),
+                old.to_string_lossy(),
+                new.to_string_lossy(),
+                serde_json::to_string(stay)?
+            ],
         )?)
     }
 

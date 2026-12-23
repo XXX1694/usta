@@ -7,12 +7,15 @@ use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
 use super::{CenterView, Change, Cockpit, Trouble};
-use crate::fault::{Fault, about_a_stray, about_deafness, about_history, about_outage};
+use crate::fault::{
+    Fault, about_a_hurt_history, about_a_stray, about_deafness, about_history, about_outage,
+};
 use crate::place::{self, Stray};
 use crate::prefs;
 use crate::storage::{Opening, Shut};
 
 const TRIES_EVERY: Duration = Duration::from_secs(5);
+const NOT_BEGUN: &str = "A new history could not begin";
 const LASTS: Duration = Duration::from_secs(3);
 
 pub type Door = Rc<dyn Fn(Opening, &mut App)>;
@@ -23,6 +26,7 @@ pub(super) struct Keeping {
     opening: bool,
     wants_anew: bool,
     outage: Option<StoreTrouble>,
+    is_hurt: bool,
     recorder: Option<watch::Receiver<Option<StoreTrouble>>>,
     deaf: Option<String>,
     stray: Option<Stray>,
@@ -39,6 +43,7 @@ impl Default for Keeping {
             opening: false,
             wants_anew: false,
             outage: None,
+            is_hurt: false,
             recorder: None,
             deaf: None,
             stray: None,
@@ -119,17 +124,27 @@ impl Cockpit {
         let sessions = self.state.sessions().iter().cloned();
         let events = projects
             .map(BusEvent::Project)
-            .chain(sessions.map(BusEvent::Session));
+            .chain(sessions.map(BusEvent::Session))
+            .chain(self.told_here());
         Held {
             events: events.collect(),
             ..Held::default()
         }
     }
 
+    fn told_here(&self) -> impl Iterator<Item = BusEvent> + '_ {
+        let sessions = self.state.sessions().iter();
+        sessions
+            .filter_map(|session| self.state.timeline(session.id))
+            .flat_map(|timeline| timeline.told_events().cloned())
+            .map(BusEvent::Trace)
+    }
+
     pub(crate) fn history_was_changed(&mut self, cx: &mut Context<Self>) {
         self.keeping.opening = false;
         let recorder = self.keeping.recorder.as_ref();
         self.keeping.outage = recorder.and_then(|recorder| *recorder.borrow());
+        self.keeping.is_hurt = false;
         self.refresh_earlier(cx);
         cx.emit(Change::HistoryRenewed);
         cx.notify();
@@ -137,7 +152,14 @@ impl Cockpit {
 
     pub(crate) fn history_stays_as_it_is(&mut self, why: StoreTrouble, cx: &mut Context<Self>) {
         self.keeping.opening = false;
-        self.keeping.outage = Some(why);
+        let advice = match why {
+            StoreTrouble::Full => "Free some space on the disk first. The old one stays in use.",
+            StoreTrouble::Closed => {
+                "Usta may not write in its own folder. The old one stays in use."
+            }
+            _ => "The old one stays in use. Try again, or restart Usta.",
+        };
+        self.report(Trouble::new("history-anew", NOT_BEGUN, advice), cx);
         cx.notify();
     }
 
@@ -148,8 +170,9 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) {
         tracing::warn!(%error, told = %told.title, "the store failed");
-        if error.trouble() == StoreTrouble::Damaged {
-            self.history_stays_as_it_is(StoreTrouble::Damaged, cx);
+        if error.is_damage_of_the_file() {
+            self.keeping.is_hurt = true;
+            cx.notify();
         } else if self.keeping.outage.is_none() {
             self.report(told, cx);
         }
@@ -160,7 +183,8 @@ impl Cockpit {
     }
 
     pub fn fault_of_saving(&self) -> Option<Fault> {
-        self.keeping.outage.map(about_outage)
+        let hurt = self.keeping.is_hurt.then(about_a_hurt_history);
+        self.keeping.outage.map(about_outage).or(hurt)
     }
 
     pub fn fault_of_the_app(&self, cx: &App) -> Option<Fault> {

@@ -25,6 +25,7 @@ mod navigation;
 mod outlived;
 mod questions;
 mod readiness;
+mod rehouse;
 mod repair;
 mod review;
 mod run;
@@ -53,7 +54,6 @@ use ade_core::{
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
-pub(crate) use agent::SCRIPT_NAME;
 pub use answers::Wait;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
