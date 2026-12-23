@@ -88,6 +88,19 @@ pub(crate) fn about_an_ended_app(
             .mended_by(Mend::Ask(session, words))
             .or_by(again)
         }
+        Ended::NotFound(tool) => {
+            let words = format!(
+                "The app of this project stops because {tool} was not found. Find out if it comes with the packages of the project or is a program of its own, and tell me. Wait for my yes before you install anything."
+            );
+            Fault::new(
+                "command-missing",
+                IconName::SearchX,
+                format!("{tool} was not found"),
+                "It may come with the packages of this project. The agent can find out.",
+            )
+            .mended_by(Mend::Ask(session, words))
+            .or_by(again)
+        }
         Ended::Unknown => Fault::new(
             "app-ended",
             IconName::PowerOff,
@@ -121,6 +134,7 @@ mod tests {
             ended("sh: vite: command not found"),
             ended("zsh:1: command not found: npm"),
             ended("zsh:1: command not found: flutter"),
+            ended("sh: our-server: command not found"),
             ended("boom"),
             about_an_app_that_never_ran(SessionId::new(), long),
             about_an_app_at_rest(SessionId::new(), long),

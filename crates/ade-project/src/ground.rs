@@ -19,6 +19,7 @@ pub enum Ground {
     DiskAway(String),
     NotAllowed,
     Closed,
+    Silent(String),
     ReadOnly,
     ReadOnlyDisk,
     LinkedAway,
@@ -30,7 +31,11 @@ impl Ground {
     pub fn is_out_of_reach(&self) -> bool {
         matches!(
             self,
-            Ground::Gone | Ground::DiskAway(_) | Ground::NotAllowed | Ground::Closed
+            Ground::Gone
+                | Ground::DiskAway(_)
+                | Ground::NotAllowed
+                | Ground::Closed
+                | Ground::Silent(_)
         )
     }
 
@@ -56,6 +61,10 @@ pub fn has_our_status_line(root: &Path, ours: &str) -> bool {
         .pointer("/statusLine/command")
         .and_then(Value::as_str)
         .is_some_and(|command| command.contains(ours))
+}
+
+pub fn carries_our_hooks(root: &Path, ours: &str) -> bool {
+    fs::read_to_string(settings_file(root)).is_ok_and(|text| text.contains(ours))
 }
 
 fn look_through(
@@ -92,15 +101,22 @@ fn look_through(
 fn missing_disk(root: &Path, disks: &Path) -> Option<String> {
     let disk = root.strip_prefix(disks).ok()?.components().next()?;
     let name = disk.as_os_str();
-    (!disks.join(name).is_dir()).then(|| name.to_string_lossy().into_owned())
+    let is_away = match fs::metadata(disks.join(name)) {
+        Ok(found) => !found.is_dir(),
+        Err(error) => error.kind() == ErrorKind::NotFound,
+    };
+    is_away.then(|| name.to_string_lossy().into_owned())
 }
 
 fn refused(error: &io::Error) -> Ground {
     match error.raw_os_error() {
         #[cfg(target_os = "macos")]
         Some(libc::EPERM) => Ground::NotAllowed,
-        _ if error.kind() == ErrorKind::PermissionDenied => Ground::Closed,
-        _ => Ground::Gone,
+        _ => match error.kind() {
+            ErrorKind::PermissionDenied => Ground::Closed,
+            ErrorKind::NotFound | ErrorKind::NotADirectory => Ground::Gone,
+            _ => Ground::Silent(error.to_string()),
+        },
     }
 }
 
@@ -210,6 +226,21 @@ mod tests {
         assert_eq!(anywhere(root, closed), Some(Ground::Closed));
         assert_eq!(anywhere(root, missing), Some(Ground::Gone));
         assert_eq!(anywhere(root, || Ok(())), None);
+    }
+
+    #[test]
+    fn a_disk_with_a_problem_is_not_a_folder_that_was_deleted() {
+        let folder = tempfile::tempdir().unwrap();
+        for answer in [
+            || Err(io::Error::from_raw_os_error(libc::EIO)),
+            || Err(io::Error::from_raw_os_error(libc::ESTALE)),
+            || Err(io::Error::from_raw_os_error(libc::EMFILE)),
+            || Err(io::Error::from_raw_os_error(libc::ETIMEDOUT)),
+        ] {
+            let found = anywhere(folder.path(), answer);
+            assert!(matches!(found, Some(Ground::Silent(_))), "{found:?}");
+            assert!(found.is_some_and(|ground| ground.is_out_of_reach()));
+        }
     }
 
     #[test]
