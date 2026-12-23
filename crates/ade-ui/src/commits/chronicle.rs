@@ -2,20 +2,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use ade_core::{GitCommand, ProjectId, SessionId, StoreError};
-use ade_git::{CommitId, History, Watch};
+use ade_core::{ProjectId, SessionId};
+use ade_git::{CommitId, History, Log, View, Watch};
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Task};
 
 use super::book::{listen, trouble};
-use super::makers::{Makers, makers};
+use super::makers::{Known, Makers};
 use super::opened::Opened;
 use super::show::project_at_work;
 use crate::cockpit::{CenterView, Cockpit};
+use crate::demo;
 use crate::fault::Fault;
-use crate::{demo, motion};
 
 const KEPT: usize = 3;
-const ARRIVE_AT_ONCE: usize = 5;
 
 #[derive(Clone)]
 pub(crate) enum Page {
@@ -31,49 +30,30 @@ pub(crate) struct Arrived {
     pub(crate) at: Instant,
 }
 
-#[derive(Clone, Default)]
-struct Known {
-    commands: Vec<GitCommand>,
-    kept: Vec<(String, SessionId)>,
-    on_github: bool,
-}
-
-struct Book {
-    project: ProjectId,
+pub(super) struct Book {
+    pub(super) project: ProjectId,
     root: PathBuf,
-    page: Page,
-    makers: Arc<Makers>,
-    known: Arc<Known>,
-    arrived: Option<Arrived>,
-    turn: u64,
+    pub(super) log: Option<Arc<Log>>,
+    pub(super) view: View,
+    pub(super) every: bool,
+    pub(super) asked: u64,
+    pub(super) page: Page,
+    pub(super) makers: Arc<Makers>,
+    pub(super) known: Arc<Known>,
+    pub(super) arrived: Option<Arrived>,
+    pub(super) turn: u64,
     watch: Option<Watch>,
     _listener: Task<()>,
 }
 
 pub struct Chronicle {
     pub(super) cockpit: Entity<Cockpit>,
-    project: Option<ProjectId>,
+    pub(super) project: Option<ProjectId>,
     looked_at: bool,
-    books: Vec<Book>,
+    pub(super) books: Vec<Book>,
     pub(super) opened: Option<Opened>,
-    heard: usize,
+    pub(super) heard: usize,
     _cockpit: Subscription,
-}
-
-fn arrived(before: &History, after: &History) -> usize {
-    let new = after
-        .commits()
-        .iter()
-        .take(ARRIVE_AT_ONCE + 1)
-        .take_while(|commit| before.place_of(commit.id).is_none())
-        .count();
-    let next = after.commit(new).map(|commit| commit.id);
-    let goes_on = next.is_some() && next == before.commit(0).map(|commit| commit.id);
-    if goes_on && new <= ARRIVE_AT_ONCE {
-        new
-    } else {
-        0
-    }
 }
 
 impl Chronicle {
@@ -109,15 +89,15 @@ impl Chronicle {
         }
     }
 
-    fn book(&self, project: ProjectId) -> Option<&Book> {
+    pub(super) fn book(&self, project: ProjectId) -> Option<&Book> {
         self.books.iter().find(|book| book.project == project)
     }
 
-    fn book_mut(&mut self, project: ProjectId) -> Option<&mut Book> {
+    pub(super) fn book_mut(&mut self, project: ProjectId) -> Option<&mut Book> {
         self.books.iter_mut().find(|book| book.project == project)
     }
 
-    fn shown(&self) -> Option<&Book> {
+    pub(super) fn shown(&self) -> Option<&Book> {
         self.book(self.project?)
     }
 
@@ -125,20 +105,19 @@ impl Chronicle {
         self.shown().map(|book| book.page.clone())
     }
 
-    pub(super) fn history_of(&self, project: ProjectId) -> Option<Arc<History>> {
-        match &self.book(project)?.page {
+    pub fn history(&self) -> Option<Arc<History>> {
+        match &self.shown()?.page {
             Page::Written(history) => Some(Arc::clone(history)),
             _ => None,
         }
     }
 
-    pub fn history(&self) -> Option<Arc<History>> {
-        self.history_of(self.project?)
+    pub(super) fn log_of(&self, project: ProjectId) -> Option<Arc<Log>> {
+        self.book(project)?.log.clone()
     }
 
-    pub(super) fn makers(&self) -> Arc<Makers> {
-        let shown = self.shown().map(|book| Arc::clone(&book.makers));
-        shown.unwrap_or_default()
+    pub fn log(&self) -> Option<Arc<Log>> {
+        self.log_of(self.project?)
     }
 
     pub fn maker_of(&self, id: CommitId) -> Option<SessionId> {
@@ -201,13 +180,14 @@ impl Chronicle {
         }
         self.follow_opened(cx);
         self.hear(cx);
-        let Some(project) = wanted.filter(|_| self.looked_at) else {
-            return;
-        };
-        let Some(root) = self.root_of(project, cx) else {
+        let Some((project, root)) = wanted.and_then(|id| Some((id, self.root_of(id, cx)?))) else {
             return;
         };
         if self.book(project).is_some_and(|book| book.root == root) {
+            self.look_again(project, cx);
+            return;
+        }
+        if !self.looked_at {
             return;
         }
         if demo::is_here(cx) {
@@ -217,7 +197,7 @@ impl Chronicle {
         }
     }
 
-    fn put(&mut self, project: ProjectId, root: PathBuf, listener: Task<()>, cx: &App) {
+    pub(super) fn put(&mut self, project: ProjectId, root: PathBuf, listener: Task<()>, cx: &App) {
         let mut watches: Vec<Watch> = Vec::new();
         let stays = self.books.len().saturating_sub(KEPT - 1);
         let mut at = 0;
@@ -233,6 +213,10 @@ impl Chronicle {
         self.books.push(Book {
             project,
             root,
+            log: None,
+            view: View::default(),
+            every: false,
+            asked: 0,
             page: Page::Reading,
             makers: Arc::default(),
             known: Arc::default(),
@@ -249,108 +233,6 @@ impl Chronicle {
         self.put(project, root, listener, cx);
         self.learn(project, cx);
         cx.notify();
-    }
-
-    fn learn(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(root) = self.root_of(project, cx) else {
-            return;
-        };
-        let store = self.cockpit.read(cx).kept_history();
-        let read = cx.background_spawn(async move {
-            let on_github = ade_git::home_page(&root).is_some();
-            let (commands, kept) = match store {
-                Some(store) => (store.git_commands(project)?, store.commits_made(project)?),
-                None => Default::default(),
-            };
-            Ok::<_, StoreError>(Known {
-                commands,
-                kept,
-                on_github,
-            })
-        });
-        cx.spawn(async move |this, cx| {
-            let known = read.await;
-            this.update(cx, |this, cx| match known {
-                Ok(known) => {
-                    if let Some(book) = this.book_mut(project) {
-                        book.known = Arc::new(known);
-                    }
-                    this.find_makers(project, cx);
-                }
-                Err(error) => tracing::warn!(%error, "who made the commits is not known"),
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    fn hear(&mut self, cx: &mut Context<Self>) {
-        let heard = self.cockpit.read(cx).commits_heard();
-        if heard == self.heard {
-            return;
-        }
-        self.heard = heard;
-        let projects: Vec<ProjectId> = self.books.iter().map(|book| book.project).collect();
-        for project in projects {
-            self.find_makers(project, cx);
-        }
-    }
-
-    fn find_makers(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(history) = self.history_of(project) else {
-            return;
-        };
-        let Some((known, turn)) = self
-            .book(project)
-            .map(|book| (Arc::clone(&book.known), book.turn))
-        else {
-            return;
-        };
-        let (commands, kept) = self.cockpit.read(cx).commits_told();
-        let found = cx.background_spawn(async move {
-            let commands = [known.commands.as_slice(), &commands].concat();
-            let kept = [known.kept.as_slice(), &kept].concat();
-            makers(&history, &commands, &kept)
-        });
-        cx.spawn(async move |this, cx| {
-            let found = found.await;
-            this.update(cx, |this, cx| {
-                let book = this.book_mut(project).filter(|book| book.turn == turn);
-                if let Some(book) = book.filter(|book| *book.makers != found) {
-                    book.makers = Arc::new(found);
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    pub(super) fn write(&mut self, project: ProjectId, page: Page, cx: &mut Context<Self>) {
-        let now = motion::now(cx);
-        let Some(book) = self.book_mut(project) else {
-            return;
-        };
-        book.arrived = match (&book.page, &page) {
-            (Page::Written(before), Page::Written(after)) if before.is_whole() => {
-                let rows = arrived(before, after);
-                (rows > 0).then_some(Arrived { rows, at: now })
-            }
-            _ => None,
-        };
-        book.page = page;
-        book.turn += 1;
-        self.find_makers(project, cx);
-        cx.notify();
-    }
-
-    pub fn show(&mut self, project: ProjectId, history: History, cx: &mut Context<Self>) {
-        if self.book(project).is_none() {
-            let root = self.root_of(project, cx).unwrap_or_default();
-            self.put(project, root, Task::ready(()), cx);
-        }
-        self.project = Some(project);
-        self.write(project, Page::Written(Arc::new(history)), cx);
     }
 
     pub fn set_up_git(&mut self, cx: &mut Context<Self>) {
@@ -374,23 +256,5 @@ impl Chronicle {
             .ok();
         })
         .detach();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::commits::sample::told;
-
-    #[test]
-    fn only_what_came_on_top_of_the_same_history_arrives() {
-        let before = told(&[("one", 1), ("two", 2)]);
-        let after = told(&[("one", 1), ("two", 2), ("three", 3)]);
-        assert_eq!(arrived(&before, &after), 1);
-        assert_eq!(arrived(&after, &before), 0, "a commit that went");
-        assert_eq!(arrived(&before, &before), 0);
-        let many: Vec<(&str, i64)> = (1..=9).map(|at| ("more", at)).collect();
-        assert_eq!(arrived(&before, &told(&many)), 0, "too many to watch");
-        assert_eq!(arrived(&told(&[]), &before), 0, "nothing to come on top of");
     }
 }

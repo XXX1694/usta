@@ -1,7 +1,10 @@
 mod acts;
+mod around;
 mod book;
 mod chronicle;
+mod drawn;
 mod grove;
+mod live;
 mod look;
 mod makers;
 mod opened;
@@ -15,6 +18,7 @@ mod state;
 mod tree;
 mod words;
 
+pub(crate) use around::fade_below;
 pub use chronicle::Chronicle;
 pub use reader::Reader;
 pub(crate) use show::{project_at_work, still};

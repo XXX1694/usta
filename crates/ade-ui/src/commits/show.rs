@@ -2,15 +2,17 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{SessionId, time};
+use ade_core::time;
 use ade_git::{
-    ChangeKind, Commit, CommitDetail, DiffLine, FileDiff, History, Hunk, LineKind, NameKind,
+    ChangeKind, Commit, CommitDetail, DiffLine, FileDiff, Hunk, LineKind, Log, NameKind, View,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Pixels, TestSupportExt, Window, div};
 
 use super::grove::grove;
-use super::look::{Lanes, Look, live_lines};
+use super::live::{Agent, places};
+use super::look::{Lanes, Look};
+use super::paint::Arriving;
 use super::row::{Row, row};
 use super::sample::Sample;
 use super::shape::Shape;
@@ -19,7 +21,7 @@ const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
-pub(crate) fn project_at_work() -> History {
+pub(crate) fn project_at_work() -> Log {
     let now = time::now().timestamp();
     let mut story = Sample::by("Dana Ospan");
     let start = story.commit("Start the project", now - 40 * DAY, &[]);
@@ -41,11 +43,11 @@ pub(crate) fn project_at_work() -> History {
     let dark = story.commit("feat(theme): a dark page", now - 35 * MINUTE, &[guide]);
     let check = story.commit("test(login): a wrong password", now - 9 * MINUTE, &[enter]);
     story.name(NameKind::Tag, "v1.0", merged);
-    story.name(NameKind::Server, "origin/main", theirs);
     story.worktree("usta/login", check, "/work/slot-1");
     story.worktree("usta/dark-page", dark, "/work/slot-2");
-    story.here("main", guide, Some(theirs));
-    story.told(None)
+    story.here("main", guide, "/work/harbor_app");
+    story.on_the_server("main", theirs);
+    story.log()
 }
 
 const BEFORE: &str = "total = sum(prices)";
@@ -97,22 +99,25 @@ pub(super) fn told_in_the_demo(commit: &Commit) -> CommitDetail {
     }
 }
 
-pub(crate) fn still(history: History, width: Pixels, opened: usize) -> AnyElement {
-    let tips: Vec<usize> = (0..history.len())
-        .filter(|at| history.names(*at).iter().any(|name| name.folder.is_some()))
+pub(crate) fn still(log: &Log, view: &View, width: Pixels, opened: usize) -> AnyElement {
+    let history = log.seen(view, None);
+    let agents: Vec<Agent> = view
+        .at_work
+        .iter()
+        .map(|folder| Agent {
+            folder: folder.clone(),
+            busy: true,
+        })
         .collect();
-    let maker = SessionId::new();
-    let by_agents = tips.iter().filter_map(|at| history.commit(*at));
-    let makers = by_agents.map(|commit| (commit.id, maker)).collect();
-    let lanes = Lanes::fit(history.width(), width);
     let look = Rc::new(Look {
         room: width,
-        makers: Arc::new(makers),
         chosen: Some(opened),
-        lanes,
+        lanes: Lanes::fit(history.width(), width),
         shape: Arc::new(Shape::of(&history)),
-        live: Arc::new(live_lines(&history, &tips)),
+        places: Arc::new(places(&history, &agents)),
         here: history.head().and_then(|head| history.place_of(head)),
+        open: view.open.clone(),
+        pointed: None,
         history: Arc::new(history),
     });
     let drawn = Rc::clone(&look);
@@ -136,6 +141,6 @@ pub(crate) fn still(history: History, width: Pixels, opened: usize) -> AnyElemen
     };
     div()
         .w(width)
-        .child(grove(look, (0, Pixels::ZERO), build))
+        .child(grove(look, Arriving::NOTHING, build))
         .into_any_element()
 }

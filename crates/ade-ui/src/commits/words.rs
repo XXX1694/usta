@@ -1,16 +1,22 @@
+use std::borrow::Cow;
+
 use ade_git::{Commit, Distance, History, Name, NameKind, Standing};
 use chrono::{DateTime, Datelike, Local, TimeDelta, Utc};
 
-use crate::format::age;
+use super::look::Look;
+use crate::format::{age, home_path};
 
 pub(super) const NO_GIT: &str = "No git in this folder";
 pub(super) const SET_UP: &str = "Set up git";
 pub(super) const NO_COMMITS: &str = "No commits yet";
 pub(super) const READING: &str = "Reading the history…";
 pub(super) const NO_PROJECT: &str = "No project open";
-pub(super) const NOT_PUSHED: &str = "Not pushed yet";
-pub(super) const ON_THE_SERVER: &str = "Only on the server";
-pub(super) const HERE: &str = "You are here";
+const ONLY_HERE: &str = "Only on this Mac, not pushed yet";
+const ON_THE_SERVER: &str = "Also on the server";
+const ONLY_THERE: &str = "Only on the server, not pulled yet";
+const HERE: &str = "You are here";
+const AT_WORK: &str = "An agent is at work here";
+const PACKED: &str = "Several lines run together here";
 pub(super) const OLDER: &str = "Older commits are not on this Mac";
 const FEW_DAYS: i64 = 14;
 const JUST_NOW: TimeDelta = TimeDelta::minutes(5);
@@ -63,44 +69,95 @@ pub(super) fn prefix(subject: &str) -> usize {
     if is_kind { kind.len() + 1 } else { 0 }
 }
 
-pub(super) fn shown(subject: &str, roomy: bool) -> (usize, &str) {
+fn quoted(text: &str) -> Vec<&str> {
+    let named = text.split("' into ").next().unwrap_or(text);
+    named.split('\'').skip(1).step_by(2).collect()
+}
+
+fn merged(subject: &str) -> Option<String> {
+    let (kind, rest) = subject.strip_prefix("Merge ")?.split_once(' ')?;
+    let names = match kind {
+        "branch" | "branches" | "tag" | "commit" => quoted(rest).join(" and "),
+        "remote-tracking" => {
+            let names = quoted(rest).into_iter();
+            let own = names.map(|name| name.split_once('/').map_or(name, |(_, own)| own));
+            own.collect::<Vec<_>>().join(" and ")
+        }
+        "pull" => rest.split_once(" from ")?.1.split_once('/')?.1.to_owned(),
+        _ => return None,
+    };
+    (!names.is_empty()).then(|| format!("Merge {names}"))
+}
+
+pub(super) fn shown(subject: &str, roomy: bool) -> (usize, Cow<'_, str>) {
+    if let Some(merged) = merged(subject) {
+        return (0, merged.into());
+    }
     let kind = prefix(subject);
     if roomy {
-        return (kind, subject);
+        return (kind, subject.into());
     }
-    (0, subject[kind..].trim_start())
+    (0, subject[kind..].trim_start().into())
 }
 
-pub(super) fn apart(history: &History, at: usize) -> Option<String> {
-    let count = history.apart(at);
-    let sign = match history.standing(at) {
-        Standing::OnlyHere => "↑",
-        Standing::OnlyThere => "↓",
-        Standing::Shared => return None,
-    };
-    (count > 0).then(|| format!("{sign}{count}"))
-}
-
-pub(super) fn shown_names(names: &[Name]) -> Vec<&Name> {
-    let is_local = |text: &str| {
-        names
-            .iter()
-            .any(|name| name.kind == NameKind::Branch && text.ends_with(&format!("/{}", name.text)))
+pub(super) fn shown_names(history: &History, at: usize) -> Vec<&Name> {
+    let names = history.names(at);
+    let is_a_copy = |server: &Name| {
+        let mut names = names.iter();
+        names.any(|name| name.copy.as_ref() == Some(&server.text))
     };
     let mut shown: Vec<&Name> = names
         .iter()
-        .filter(|name| name.kind != NameKind::Server || !is_local(&name.text))
+        .filter(|name| !name.here)
+        .filter(|name| name.kind != NameKind::Server || !is_a_copy(name))
         .collect();
-    shown.sort_by_key(|name| (!name.here, name.folder.is_none(), name.kind));
+    shown.sort_by_key(|name| (name.folder.is_none(), name.kind));
     shown
 }
 
-pub(super) fn standing(standing: Standing) -> Option<&'static str> {
-    match standing {
-        Standing::Shared => None,
-        Standing::OnlyHere => Some(NOT_PUSHED),
-        Standing::OnlyThere => Some(ON_THE_SERVER),
+pub(super) fn called(name: &Name) -> String {
+    match name.kind {
+        NameKind::Detached => name.at.short(),
+        _ => name.text.clone(),
     }
+}
+
+fn standing(history: &History, at: usize) -> Option<&'static str> {
+    match history.standing(at) {
+        Standing::Shared => history.has_server().then_some(ON_THE_SERVER),
+        Standing::OnlyHere => Some(ONLY_HERE),
+        Standing::OnlyThere => Some(ONLY_THERE),
+    }
+}
+
+pub(super) fn sign(look: &Look, at: usize) -> Option<String> {
+    let lines = [
+        (look.here == Some(at)).then_some(HERE),
+        look.is_perch(at).then_some(AT_WORK),
+        standing(&look.history, at),
+        look.is_packed(at).then_some(PACKED),
+    ];
+    let lines: Vec<&str> = lines.into_iter().flatten().collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+pub(super) fn more_branches(count: usize) -> String {
+    match count {
+        1 => "1 more branch".to_owned(),
+        _ => format!("{count} more branches"),
+    }
+}
+
+pub(super) fn here(history: &History) -> String {
+    let mut lines = vec![HERE.to_owned()];
+    let folder = history.here().and_then(|name| name.folder.as_deref());
+    lines.extend(folder.map(home_path));
+    lines.join("\n")
+}
+
+pub(super) fn in_its_folder(name: &Name) -> Option<String> {
+    let folder = name.folder.as_deref()?;
+    Some(format!("Checked out in {}", home_path(folder)))
 }
 
 pub(super) fn distance(distance: Distance) -> Option<String> {
@@ -114,7 +171,7 @@ pub(super) fn distance_told(distance: Distance) -> String {
     let part = |count: u32, what: &str| (count > 0).then(|| format!("{count} {what}"));
     [
         part(distance.ahead, "to push"),
-        part(distance.behind, "to get from the server"),
+        part(distance.behind, "to pull"),
     ]
     .into_iter()
     .flatten()
@@ -127,17 +184,10 @@ pub(super) fn told(history: &History, at: usize, commit: &Commit) -> String {
         commit.subject.to_string(),
         format!("{}, {}", commit.author, on_the_day(commit.at())),
     ];
-    let names: Vec<&str> = shown_names(history.names(at))
-        .iter()
-        .map(|name| name.text.as_str())
-        .collect();
+    let names: Vec<String> = history.names(at).iter().map(called).collect();
     if !names.is_empty() {
         lines.push(names.join(", "));
     }
-    if history.head() == Some(commit.id) {
-        lines.push(HERE.to_owned());
-    }
-    lines.extend(standing(history.standing(at)).map(str::to_owned));
     if history.is_shallow() && commit.parents.is_empty() {
         lines.push(OLDER.to_owned());
     }
@@ -160,9 +210,39 @@ mod tests {
 
     #[test]
     fn a_narrow_row_leaves_the_kind_to_the_tooltip() {
-        assert_eq!(shown("feat(ui): a tree", false), (0, "a tree"));
-        assert_eq!(shown("feat(ui): a tree", true), (9, "feat(ui): a tree"));
-        assert_eq!(shown("Merge: a tree", false), (0, "Merge: a tree"));
+        assert_eq!(shown("feat(ui): a tree", false), (0, "a tree".into()));
+        assert_eq!(
+            shown("feat(ui): a tree", true),
+            (9, "feat(ui): a tree".into())
+        );
+        assert_eq!(shown("Merge: a tree", false), (0, "Merge: a tree".into()));
+    }
+
+    #[test]
+    fn a_merge_says_what_came_and_not_where_to() {
+        for (subject, expected) in [
+            (
+                "Merge branch 'first-day' into fd/commits",
+                "Merge first-day",
+            ),
+            ("Merge branch 'feat/x' into 'main'", "Merge feat/x"),
+            ("Merge branch 'main' of github.com:a/b", "Merge main"),
+            ("Merge branches 'a' and 'b' into c", "Merge a and b"),
+            (
+                "Merge remote-tracking branch 'origin/feat/x'",
+                "Merge feat/x",
+            ),
+            (
+                "Merge pull request #12 from dana/fix/total",
+                "Merge fix/total",
+            ),
+            ("Merge tag 'v1.2'", "Merge v1.2"),
+            ("Merge the two lists", "Merge the two lists"),
+            ("Merge branch", "Merge branch"),
+        ] {
+            assert_eq!(shown(subject, false).1, expected, "{subject}");
+            assert_eq!(shown(subject, true), (0, expected.into()));
+        }
     }
 
     #[test]
@@ -198,7 +278,7 @@ mod tests {
             behind: 1,
         };
         assert_eq!(distance(some).as_deref(), Some("↑3 ↓1"));
-        assert_eq!(distance_told(some), "3 to push, 1 to get from the server");
+        assert_eq!(distance_told(some), "3 to push, 1 to pull");
         assert_eq!(distance(Distance::default()), None);
     }
 }

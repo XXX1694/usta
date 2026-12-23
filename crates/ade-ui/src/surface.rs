@@ -60,13 +60,13 @@ pub fn list_row(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    pointed_row(id, selected, |_| (), window, cx)
+    pointed_row(id, selected, |_, _| (), window, cx)
 }
 
 pub fn pointed_row(
     id: impl Into<ElementId>,
     selected: bool,
-    pointed: impl Fn(&mut App) + 'static,
+    pointed: impl Fn(bool, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
@@ -78,8 +78,6 @@ pub fn pointed_row(
         .bg(if selected { fill::hover(cx) } else { shown })
         .on_hover(move |on, window, cx| {
             track(on, window, cx);
-            if *on {
-                pointed(cx);
-            }
+            pointed(*on, cx);
         })
 }

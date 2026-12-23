@@ -8,13 +8,13 @@ use gpui_kit::{
 };
 
 use super::look::Look;
-use super::paint::Rows;
+use super::paint::{Arriving, Rows};
 
 type Build = Box<dyn Fn(Range<usize>, &mut Window, &mut App) -> Vec<AnyElement>>;
 
 pub(super) struct Grove {
     look: Rc<Look>,
-    shifted: (usize, Pixels),
+    arriving: Arriving,
     build: Build,
 }
 
@@ -25,12 +25,12 @@ pub(super) struct Planted {
 
 pub(super) fn grove(
     look: Rc<Look>,
-    shifted: (usize, Pixels),
+    arriving: Arriving,
     build: impl Fn(Range<usize>, &mut Window, &mut App) -> Vec<AnyElement> + 'static,
 ) -> Grove {
     Grove {
         look,
-        shifted,
+        arriving,
         build: Box::new(build),
     }
 }
@@ -41,7 +41,7 @@ impl Grove {
             look: &self.look,
             seen,
             origin: bounds.origin,
-            shifted: self.shifted,
+            arriving: self.arriving,
         }
     }
 }
@@ -83,9 +83,9 @@ impl Element for Grove {
         cx: &mut App,
     ) -> Planted {
         let view = window.content_mask().bounds;
-        let (_, late) = self.shifted;
+        let late = self.arriving.by;
         let seen = self.look.shape.seen(
-            view.top() - bounds.top(),
+            view.top() - bounds.top() + late,
             view.bottom() - bounds.top() + late,
         );
         let mut rows = (self.build)(seen.clone(), window, cx);

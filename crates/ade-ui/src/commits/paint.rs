@@ -15,7 +15,26 @@ pub(super) struct Rows<'a> {
     pub(super) look: &'a Look,
     pub(super) seen: Range<usize>,
     pub(super) origin: Point<Pixels>,
-    pub(super) shifted: (usize, Pixels),
+    pub(super) arriving: Arriving,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Arriving {
+    pub(super) rows: usize,
+    pub(super) by: Pixels,
+    pub(super) ink: f32,
+}
+
+impl Arriving {
+    pub(super) const NOTHING: Self = Self {
+        rows: 0,
+        by: Pixels::ZERO,
+        ink: 1.0,
+    };
+
+    pub(super) fn ink_of(&self, at: usize) -> f32 {
+        if at < self.rows { self.ink } else { 1.0 }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -46,9 +65,7 @@ fn shade(ink: Hsla) -> Shade {
 
 impl Rows<'_> {
     pub(super) fn top(&self, at: usize) -> Pixels {
-        let (from, by) = self.shifted;
-        let top = self.origin.y + self.look.shape.top(at);
-        if at >= from { top - by } else { top }
+        self.origin.y + self.look.shape.top(at) - self.arriving.by
     }
 
     fn x(&self, lane: u16) -> Pixels {
@@ -61,18 +78,28 @@ impl Rows<'_> {
         let mut open: HashMap<u16, Run> = HashMap::new();
         let mut bends: HashMap<Shade, (Hsla, Vec<Bend>)> = HashMap::new();
         for at in self.seen.clone() {
-            let top = self.top(at);
+            let (top, shown) = (self.top(at), self.arriving.ink_of(at));
             let bottom = top + self.look.shape.height(at);
-            let dot = point(self.x(self.look.history.lane(at)), top + middle());
+            let own = self.look.lanes.drawn(self.look.history.lane(at));
+            let dot = point(self.x(own), top + middle());
+            let span = |part: Part| match part {
+                Part::Through => (top, bottom),
+                Part::Above => (top, dot.y),
+                Part::Below => (dot.y, bottom),
+            };
+            let packed = self.look.is_packed(at);
+            if packed {
+                self.band(at, span, &inks, shown, window);
+            }
             for line in self.look.history.lines(at) {
-                let straight = line.lane == self.look.history.lane(at);
-                let (from, to) = match line.part {
-                    Part::Through => (top, bottom),
-                    Part::Above => (top, dot.y),
-                    Part::Below => (dot.y, bottom),
-                };
-                if line.part == Part::Through || straight {
-                    let ink = self.look.line_ink(at, line, &inks);
+                let lane = self.look.lanes.drawn(line.lane);
+                let (from, to) = span(line.part);
+                let (ink, is_live) = self.look.line_ink(at, line, &inks);
+                let ink = ink.opacity(shown);
+                if line.part == Part::Through || lane == own {
+                    if packed && !is_live && lane == self.look.lanes.most {
+                        continue;
+                    }
                     let thick = self.look.thickness(at, line);
                     let run = Run {
                         from,
@@ -80,10 +107,9 @@ impl Rows<'_> {
                         thick,
                         ink,
                     };
-                    stretch(&mut runs, &mut open, line.lane, run);
+                    stretch(&mut runs, &mut open, lane, run);
                     continue;
                 }
-                let ink = self.look.line_ink(at, line, &inks);
                 let end = if line.part == Part::Above { from } else { to };
                 bends
                     .entry(shade(ink))
@@ -91,7 +117,7 @@ impl Rows<'_> {
                     .1
                     .push(Bend {
                         dot,
-                        lane: self.x(line.lane),
+                        lane: self.x(lane),
                         end,
                         thick: token::LINE,
                     });
@@ -112,25 +138,48 @@ impl Rows<'_> {
         }
     }
 
+    fn band(
+        &self,
+        at: usize,
+        span: impl Fn(Part) -> (Pixels, Pixels),
+        inks: &Inks,
+        shown: f32,
+        window: &mut Window,
+    ) {
+        let most = self.look.lanes.most;
+        let lines = self.look.history.lines(at).iter();
+        let shared = lines.filter(|line| line.lane >= most);
+        let ends = shared.map(|line| span(line.part));
+        let Some((from, to)) = ends.reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)))
+        else {
+            return;
+        };
+        let corner = point(self.x(most) - token::BAND / 2., from);
+        let bar = Bounds::new(corner, size(token::BAND, to - from));
+        window.paint_quad(fill(bar, inks.crowd.opacity(shown)));
+    }
+
     fn under_the_lines(&self, inks: &Inks, window: &mut Window) {
         for at in self.seen.clone() {
             let history = &self.look.history;
-            let dot = history.lane(at);
+            let drawn = |lane: u16| self.look.lanes.drawn(lane);
+            let dot = drawn(history.lane(at));
             let reach = history
                 .lines(at)
                 .iter()
                 .filter(|line| line.part != Part::Through)
-                .map(|line| line.lane)
+                .map(|line| drawn(line.lane))
                 .fold((dot, dot), |(low, high), lane| {
                     (low.min(lane), high.max(lane))
                 });
             let y = self.top(at) + middle();
             for line in history.lines(at) {
-                let crossed = line.part == Part::Through && reach.0 < line.lane;
-                if crossed && line.lane < reach.1 {
+                let lane = drawn(line.lane);
+                let crossed = line.part == Part::Through && reach.0 < lane;
+                if crossed && lane < reach.1 {
                     let wide = self.look.thickness(at, line) + token::UNDER * 2.;
                     let tall = token::SPINE + px(1.);
-                    let corner = point(self.x(line.lane) - wide / 2., y - tall / 2.);
+                    let corner = point(self.x(lane) - wide / 2., y - tall / 2.);
                     let gap = Bounds::new(corner, size(wide, tall));
                     window.paint_quad(fill(gap, self.look.ground(at, inks)));
                 }
@@ -148,20 +197,25 @@ impl Rows<'_> {
         let history = &self.look.history;
         let lane = history.lane(at);
         let middle = point(self.x(lane), self.top(at) + middle());
-        let ink = self.look.dot_ink(at, inks);
+        let shown = self.arriving.ink_of(at);
+        let ink = self.look.dot_ink(at, inks).opacity(shown);
         let side = dot_side(history, at);
         let ground = self.look.ground(at, inks);
-        if self.look.here == Some(at) {
-            disc(middle, token::HERE + token::GAP * 2., ground, None, window);
-            disc(middle, token::HERE, ground, Some(inks.here), window);
-            disc(middle, token::DOT, inks.here, None, window);
-            return;
-        }
-        if self.look.is_by_agent(at) {
-            disc(middle, token::PERCH, ground, None, window);
+        let is_here = self.look.here == Some(at);
+        let here = inks.here.opacity(shown);
+        if self.look.is_perch(at) {
+            let ring = is_here.then_some(here);
+            let room = if is_here { token::RING } else { token::PERCH };
+            disc(middle, room, ground, ring, window);
             let half = token::MARK / 2.;
             let corner = point(middle.x - half, middle.y - half);
             berkut::stand(corner, token::MARK, ink, window);
+            return;
+        }
+        if is_here {
+            disc(middle, token::HERE + token::GAP * 2., ground, None, window);
+            disc(middle, token::HERE, ground, Some(here), window);
+            disc(middle, token::DOT, here, None, window);
             return;
         }
         disc(middle, side + token::GAP * 2., ground, None, window);

@@ -1,27 +1,39 @@
-use std::ops::Range;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_git::{History, Line, MOST_LANES, Part, Standing, TINTS};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, Pixels, rgb};
 
-use super::makers::Makers;
+use super::live::{Live, Places};
 use super::shape::Shape;
 use crate::fill;
 use crate::theme::drawn;
 use crate::tokens::{commits as token, mix};
 
 const HUES: [usize; TINTS as usize] = [1, 3, 2];
-const LIVE: usize = HUES.len();
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lanes {
     pub(super) pitch: Pixels,
     pub(super) most: u16,
+    pub(super) edge: Option<u16>,
 }
 
 impl Lanes {
+    pub(super) fn few(kept: u16) -> Self {
+        let most = kept.clamp(1, token::FEW) - 1;
+        Self {
+            pitch: token::APART_LANES,
+            most,
+            edge: Some(most),
+        }
+    }
+
     pub(super) fn fit(wanted: u16, room: Pixels) -> Self {
+        if wanted <= token::FEW {
+            return Self::few(wanted);
+        }
         let wanted = wanted.max(1);
         let gaps = f32::from(wanted.saturating_sub(1).max(1));
         let pitch = room * token::SHARE / gaps;
@@ -31,11 +43,19 @@ impl Lanes {
             .rev()
             .find(|lane| f32::from(*lane) <= holds)
             .unwrap_or_default();
-        Self { pitch, most }
+        Self {
+            pitch,
+            most,
+            edge: None,
+        }
     }
 
     pub(super) fn x(&self, lane: u16) -> Pixels {
-        token::LEAD + self.pitch * f32::from(lane.min(self.most))
+        token::LEAD + self.pitch * f32::from(self.drawn(lane))
+    }
+
+    pub(super) fn drawn(&self, lane: u16) -> u16 {
+        lane.min(self.most)
     }
 
     fn text_after(&self, lane: u16) -> Pixels {
@@ -43,27 +63,24 @@ impl Lanes {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct Live {
-    pub(super) lane: u16,
-    pub(super) rows: Range<usize>,
-}
-
 pub(super) struct Look {
     pub(super) history: Arc<History>,
     pub(super) shape: Arc<Shape>,
     pub(super) lanes: Lanes,
-    pub(super) live: Arc<Vec<Live>>,
+    pub(super) places: Arc<Places>,
     pub(super) here: Option<usize>,
+    pub(super) open: Option<PathBuf>,
+    pub(super) pointed: Option<PathBuf>,
     pub(super) room: Pixels,
-    pub(super) makers: Arc<Makers>,
     pub(super) chosen: Option<usize>,
 }
 
 pub(super) struct Inks {
-    lines: [Hsla; LIVE + 1],
+    lines: [Hsla; HUES.len()],
+    live: Hsla,
+    live_aside: Hsla,
     spine: Hsla,
-    crowd: Hsla,
+    pub(super) crowd: Hsla,
     pub(super) ground: Hsla,
     chosen: Hsla,
     pub(super) here: Hsla,
@@ -77,12 +94,9 @@ impl Inks {
             mix(theme.background, hue, token::QUIET)
         };
         Self {
-            lines: [
-                quiet(HUES[0]),
-                quiet(HUES[1]),
-                quiet(HUES[2]),
-                theme.primary,
-            ],
+            lines: HUES.map(quiet),
+            live: theme.primary,
+            live_aside: mix(theme.background, theme.primary, token::HALF),
             spine: fill::control(),
             crowd: rgb(drawn::EDGE).into(),
             ground: theme.background,
@@ -106,35 +120,74 @@ impl Inks {
 }
 
 impl Look {
-    pub(super) fn is_live(&self, at: usize, lane: u16) -> bool {
-        self.live
-            .iter()
-            .any(|live| live.lane == lane && live.rows.contains(&at))
+    fn is_strong(&self, live: &Live) -> bool {
+        let folder = Some(&live.folder);
+        self.open.as_ref() == folder || self.pointed.as_ref() == folder
     }
 
-    fn is_live_line(&self, at: usize, line: &Line) -> bool {
-        let own = self.history.lane(at);
-        match line.part {
-            Part::Through => self.is_live(at, line.lane),
-            Part::Above => at > 0 && self.is_live(at, line.lane) && self.is_live(at - 1, line.lane),
-            Part::Below if line.lane < own => self.is_live(at, own),
-            Part::Below => self.is_live(at + 1, line.lane),
+    fn live_ink(&self, live: &Live, inks: &Inks) -> Option<Hsla> {
+        match (live.at_work, self.is_strong(live)) {
+            (true, true) => Some(inks.live),
+            (true, false) => Some(inks.live_aside),
+            (false, _) if self.pointed.as_ref() == Some(&live.folder) => Some(inks.here),
+            (false, _) => None,
         }
+    }
+
+    fn lit(&self, inks: &Inks, meets: impl Fn(&Live) -> bool) -> Option<Hsla> {
+        let met = self.places.lines.iter().filter(|live| meets(live));
+        let strongest = met.max_by_key(|live| self.is_strong(live))?;
+        self.live_ink(strongest, inks)
+    }
+
+    fn live_dot(&self, at: usize, inks: &Inks) -> Option<Hsla> {
+        let lane = self.history.lane(at);
+        self.lit(inks, |live| live.lane == lane && live.dots.contains(&at))
+    }
+
+    fn live_line(&self, at: usize, line: &Line, inks: &Inks) -> Option<Hsla> {
+        let own = self.history.lane(at);
+        let is_live =
+            |live: &Live, lane: u16, at: usize| live.lane == lane && live.rows.contains(&at);
+        self.lit(inks, |live| match line.part {
+            Part::Through => is_live(live, line.lane, at),
+            Part::Above => {
+                at > 0 && is_live(live, line.lane, at) && is_live(live, line.lane, at - 1)
+            }
+            Part::Below if line.lane < own => is_live(live, own, at) && live.dots.contains(&at),
+            Part::Below => is_live(live, line.lane, at + 1) && live.rows.start <= at,
+        })
+    }
+
+    pub(super) fn is_at_work(&self, at: usize) -> bool {
+        let lane = self.history.lane(at);
+        let mut lines = self.places.lines.iter();
+        self.is_perch(at)
+            || lines.any(|live| live.at_work && live.lane == lane && live.dots.contains(&at))
+    }
+
+    pub(super) fn is_perch(&self, at: usize) -> bool {
+        self.places.perches.binary_search(&at).is_ok()
     }
 
     pub(super) fn dot_ink(&self, at: usize, inks: &Inks) -> Hsla {
-        let lane = self.history.lane(at);
-        if self.is_live(at, lane) {
-            return inks.lines[LIVE];
+        if self.is_perch(at) {
+            return inks.live;
         }
-        let far = self.history.standing(at) == Standing::OnlyThere;
-        inks.lane(lane, self.history.tint(at), far)
+        self.live_dot(at, inks).unwrap_or_else(|| {
+            let far = self.history.standing(at) == Standing::OnlyThere;
+            inks.lane(self.history.lane(at), self.history.tint(at), far)
+        })
     }
 
-    pub(super) fn line_ink(&self, at: usize, line: &Line, inks: &Inks) -> Hsla {
-        if self.is_live_line(at, line) {
-            return inks.lines[LIVE];
+    pub(super) fn line_ink(&self, at: usize, line: &Line, inks: &Inks) -> (Hsla, bool) {
+        match self.live_line(at, line, inks) {
+            Some(ink) => (ink, true),
+            None => (self.resting_ink(at, line, inks), false),
         }
+    }
+
+    fn resting_ink(&self, at: usize, line: &Line, inks: &Inks) -> Hsla {
         if self.reaches_up(at, line) {
             return inks.lane(0, 0, true);
         }
@@ -166,12 +219,20 @@ impl Look {
     }
 
     pub(super) fn text(&self, at: usize) -> Pixels {
-        self.lanes.text_after(self.widest(at))
+        let edge = self.lanes.edge.unwrap_or_else(|| self.widest(at));
+        self.lanes.text_after(edge)
     }
 
-    pub(super) fn is_by_agent(&self, at: usize) -> bool {
-        let commit = self.history.commit(at);
-        commit.is_some_and(|commit| self.makers.contains_key(&commit.id))
+    pub(super) fn is_packed(&self, at: usize) -> bool {
+        let shared = |lane: &u16| *lane >= self.lanes.most;
+        let mut lanes = self
+            .history
+            .lines(at)
+            .iter()
+            .map(|line| line.lane)
+            .filter(shared);
+        let first = lanes.next();
+        self.lanes.most > 0 && first.is_some_and(|first| lanes.any(|lane| lane != first))
     }
 
     pub(super) fn ground(&self, at: usize, inks: &Inks) -> Hsla {
@@ -200,44 +261,23 @@ pub(super) fn dot_side(history: &History, at: usize) -> Pixels {
     if merges { token::MERGE } else { token::DOT }
 }
 
-pub(super) fn live_lines(history: &History, tips: &[usize]) -> Vec<Live> {
-    tips.iter()
-        .map(|tip| {
-            let lane = history.lane(*tip);
-            let mut last = *tip;
-            for at in *tip..history.len() {
-                let goes_on = |part: Part| {
-                    let mut lines = history.lines(at).iter();
-                    lines.any(|line| line.lane == lane && line.part == part)
-                };
-                last = at;
-                let passes = goes_on(Part::Through);
-                let own = history.lane(at) == lane;
-                if !(passes || own && goes_on(Part::Below)) {
-                    break;
-                }
-            }
-            Live {
-                lane,
-                rows: *tip..last + 1,
-            }
-        })
-        .filter(|live| live.lane != 0)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use gpui_kit::px;
 
     use super::*;
-    use crate::commits::sample::Sample;
 
     #[test]
     fn many_lanes_stand_closer_and_the_rest_share_the_last() {
         let few = Lanes::fit(2, px(264.));
-        assert_eq!(few.pitch, token::PITCH.end);
-        assert_eq!(few.most, 1);
+        assert_eq!(few.pitch, token::APART_LANES);
+        assert_eq!((few.most, few.edge), (1, Some(1)), "one left edge");
+        let four = Lanes::few(9);
+        assert_eq!(
+            (four.most, four.edge),
+            (3, Some(3)),
+            "the rest share the fourth"
+        );
         let many = Lanes::fit(9, px(264.));
         assert!(many.pitch >= token::PITCH.start && many.pitch < few.pitch);
         let crowd = Lanes::fit(40, px(216.));
@@ -246,26 +286,5 @@ mod tests {
         assert_eq!(crowd.x(39), crowd.x(crowd.most));
         assert!(crowd.text_after(39) < px(216.) * 0.55);
         assert_eq!(Lanes::fit(0, px(264.)).most, 0);
-    }
-
-    #[test]
-    fn the_line_of_an_agent_is_lit_from_its_tip_to_where_it_left() {
-        let mut sample = Sample::by("Usta");
-        let root = sample.commit("root", 1, &[]);
-        let base = sample.commit("base", 2, &[root]);
-        let first = sample.commit("first", 3, &[base]);
-        let main = sample.commit("main", 4, &[base]);
-        let tip = sample.commit("tip", 5, &[first]);
-        sample.here("main", main, None);
-        sample.worktree("usta/login", tip, "/work/slot-1");
-        let history = sample.told(None);
-        let live = live_lines(&history, &[0]);
-        assert_eq!(live.len(), 1);
-        assert_eq!(live[0].lane, 1);
-        assert_eq!(
-            live[0].rows,
-            0..3,
-            "it joins the line of main at its first commit"
-        );
     }
 }

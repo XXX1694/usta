@@ -57,11 +57,10 @@ pub(super) fn menu(
 
 pub(super) fn is_on_the_server(chronicle: &Entity<Chronicle>, id: CommitId, cx: &App) -> bool {
     let chronicle = chronicle.read(cx);
-    let Some(history) = chronicle.history() else {
+    let Some(log) = chronicle.log().filter(|_| chronicle.is_on_github()) else {
         return false;
     };
-    let place = history.place_of(id);
-    chronicle.is_on_github() && place.is_some_and(|at| history.standing(at) != Standing::OnlyHere)
+    log.place_of(id).is_some() && log.standing(id) != Standing::OnlyHere
 }
 
 fn say(text: &'static str, failed: bool, window: &mut Window, cx: &mut App) {

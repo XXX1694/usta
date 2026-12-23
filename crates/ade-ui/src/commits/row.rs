@@ -9,14 +9,14 @@ use gpui_kit::{
     Window, div, svg,
 };
 
-use super::look::Look;
+use super::look::{Look, middle};
 use super::words;
 use crate::motion::hover_fill;
 use crate::tokens::{Type, commits as token, inner_ring, mix, radius, size, space, toc};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
-const MOST_NAMES: usize = 3;
+const MOST_NAMES: usize = 2;
 
 pub(super) struct Row<'a> {
     pub(super) commit: &'a Commit,
@@ -26,14 +26,43 @@ pub(super) struct Row<'a> {
     pub(super) ink: f32,
 }
 
+pub(super) trait Told {
+    fn told_as(self, said: Option<String>) -> Self;
+}
+
+impl Told for Stateful<Div> {
+    fn told_as(self, said: Option<String>) -> Self {
+        self.when_some(said.map(SharedString::from), |part, said| {
+            part.tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+        })
+    }
+}
+
 pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = ids::commit(told.commit.id);
     let hover = fill::hover(cx).opacity(toc::HOVERED);
     let (shown, track) = hover_fill(&id, hover, window, cx);
-    let said = SharedString::from(words::told(&look.history, told.at, told.commit));
-    let spoken = said.replace('\n', ", ");
+    let said = words::told(&look.history, told.at, told.commit);
+    let sign = words::sign(look, told.at);
+    let spoken = [Some(said.clone()), sign.clone()];
+    let spoken: Vec<String> = spoken.into_iter().flatten().collect();
     let ring = inner_ring(cx.theme().ring);
-    v_flex()
+    let lane = look.lanes.x(look.history.lane(told.at));
+    let sign = div()
+        .id(ids::commit_sign(told.commit.id))
+        .absolute()
+        .left(lane - token::SIGN / 2.)
+        .top(middle() - token::SIGN / 2.)
+        .size(token::SIGN)
+        .told_as(sign);
+    let words = v_flex()
+        .id(ids::commit_said(told.commit.id))
+        .size_full()
+        .pr(space::S2)
+        .child(subject(look, told, cx))
+        .children(names(look, told, cx))
+        .told_as(Some(said));
+    div()
         .id(id)
         .group(ROW_GROUP)
         .relative()
@@ -44,12 +73,10 @@ pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App
         .when(told.lit, |row| row.shadow(ring))
         .on_hover(track)
         .role(Role::ListItem)
-        .aria_label(spoken)
+        .aria_label(spoken.join("\n").replace('\n', ", "))
         .pl(look.text(told.at))
-        .pr(space::S2)
-        .child(subject(look, told, cx))
-        .children(names(look, told, cx))
-        .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+        .child(words)
+        .child(sign)
 }
 
 fn words_ink(look: &Look, told: &Row<'_>, cx: &App) -> Hsla {
@@ -60,7 +87,7 @@ fn words_ink(look: &Look, told: &Row<'_>, cx: &App) -> Hsla {
         _ if told.chosen || is_here => theme.foreground,
         Standing::OnlyThere => fill::idle(cx),
         _ if told.commit.is_merge() => fill::idle(cx),
-        _ if own => fill::control(),
+        _ if own || look.is_at_work(told.at) => fill::control(),
         _ => theme.muted_foreground,
     };
     ink.opacity(told.ink)
@@ -68,7 +95,7 @@ fn words_ink(look: &Look, told: &Row<'_>, cx: &App) -> Hsla {
 
 fn subject(look: &Look, told: &Row<'_>, cx: &App) -> Div {
     let (kind, words) = words::shown(&told.commit.subject, look.is_roomy(told.at));
-    let text = SharedString::from(words.to_owned());
+    let text = SharedString::from(words.into_owned());
     let aside = HighlightStyle {
         color: Some(fill::idle(cx).opacity(told.ink)),
         ..HighlightStyle::default()
@@ -124,68 +151,68 @@ fn sign(name: &Name) -> IconName {
     match name.kind {
         NameKind::Tag => IconName::Tag,
         NameKind::Server => IconName::Cloud,
-        NameKind::Branch if name.folder.is_some() && !name.here => IconName::FolderGit2,
+        _ if name.folder.is_some() => IconName::FolderGit2,
         NameKind::Branch | NameKind::Detached => IconName::GitBranch,
     }
 }
 
 fn names(look: &Look, told: &Row<'_>, cx: &App) -> Option<Div> {
-    let at = told.at;
-    let names = words::shown_names(look.history.names(at));
-    let first = names.first()?;
+    let names = words::shown_names(&look.history, told.at);
+    let first = *names.first()?;
     let theme = cx.theme();
-    let lane = look.history.lane(at);
-    let ink = match first {
-        name if name.here => theme.foreground,
-        _ if look.is_live(at, lane) => theme.primary,
-        _ => theme.muted_foreground,
-    };
+    let quiet = theme.muted_foreground;
     let more = names.len().saturating_sub(MOST_NAMES);
-    let shown: Vec<&str> = names
-        .iter()
-        .take(MOST_NAMES)
-        .map(|name| name.text.as_str())
-        .collect();
-    let id = ids::commit_names(told.commit.id);
-    let line = h_flex()
-        .id(id)
-        .h(size::CAPTION_LINE)
-        .min_w_0()
-        .gap(space::S1)
-        .type_caption()
-        .text_color(ink)
+    let icon = div()
+        .id(ids::commit_name_sign(told.commit.id))
+        .flex_none()
         .child(
             svg()
                 .path(sign(first).path())
                 .size(size::DIGIT + space::S1)
-                .flex_none()
-                .text_color(ink),
+                .text_color(quiet),
         )
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(shown.join(" · "))),
-        )
+        .told_as(words::in_its_folder(first));
+    let shown = names.iter().take(MOST_NAMES).enumerate().map(|(at, name)| {
+        let dot = if at > 0 { "· " } else { "" };
+        let said = SharedString::from(format!("{dot}{}", words::called(name)));
+        h_flex()
+            .min_w_0()
+            .gap(space::S1)
+            .child(div().min_w_0().truncate().child(said))
+            .children(arrows(&look.history, name, cx))
+    });
+    let line = h_flex()
+        .id(ids::commit_names(told.commit.id))
+        .h(size::CAPTION_LINE)
+        .min_w_0()
+        .gap(space::S1)
+        .type_caption()
+        .text_color(quiet)
+        .child(icon)
+        .children(shown)
         .when(more > 0, |line| {
-            line.child(
-                div()
-                    .flex_none()
-                    .text_color(fill::idle(cx))
-                    .child(SharedString::from(format!("+{more}"))),
-            )
-        })
-        .children(words::apart(&look.history, at).map(|apart| {
-            div()
-                .flex_none()
-                .tabular()
-                .text_color(theme.muted_foreground)
-                .child(SharedString::from(apart))
-        }));
+            let more = SharedString::from(format!("+{more}"));
+            line.child(div().flex_none().text_color(fill::idle(cx)).child(more))
+        });
     Some(
         div()
             .mt(-space::S1)
             .opacity(told.ink)
             .child(line.test_support()),
+    )
+}
+
+pub(super) fn arrows(history: &ade_git::History, name: &Name, cx: &App) -> Option<Stateful<Div>> {
+    let distance = history.distance_of(name)?;
+    let said = SharedString::from(words::distance(distance)?);
+    Some(
+        div()
+            .id(ids::branch_distance(&name.text))
+            .flex_none()
+            .type_note()
+            .tabular()
+            .text_color(cx.theme().muted_foreground)
+            .child(said)
+            .told_as(Some(words::distance_told(distance))),
     )
 }

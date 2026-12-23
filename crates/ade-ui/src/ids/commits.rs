@@ -6,10 +6,11 @@ use super::scoped;
 pub const COMMITS: &str = "commits";
 pub const COMMITS_KEYS: &str = "commits-keys";
 pub const COMMITS_SCROLL: &str = "commits-scroll";
-pub const COMMITS_HEAD: &str = "commits-head";
 pub const COMMITS_FOLD: &str = "commits-fold";
 pub const COMMITS_BORDER: &str = "commits-border";
-pub const COMMITS_TABS: &str = "commits-tabs";
+pub const COMMITS_HERE: &str = "commits-here";
+pub const COMMITS_BRANCH: &str = "commits-branch";
+pub const COMMITS_FLOOR: &str = "commits-floor";
 pub const COMMITS_MORE: &str = "commits-more";
 pub const COMMITS_DISTANCE: &str = "commits-distance";
 pub const COMMITS_SET_UP_GIT: &str = "commits-set-up-git";
@@ -27,6 +28,22 @@ pub const COMMIT_WORDS: &str = "commit-words";
 
 pub fn commit(id: CommitId) -> ElementId {
     scoped("commit", id.to_string())
+}
+
+pub fn commit_sign(id: CommitId) -> ElementId {
+    scoped("commit-sign", id.to_string())
+}
+
+pub fn commit_said(id: CommitId) -> ElementId {
+    scoped("commit-said", id.to_string())
+}
+
+pub fn commit_name_sign(id: CommitId) -> ElementId {
+    scoped("commit-name-sign", id.to_string())
+}
+
+pub fn branch_distance(branch: &str) -> ElementId {
+    scoped("branch-distance", branch.to_owned())
 }
 
 pub fn commit_names(id: CommitId) -> ElementId {

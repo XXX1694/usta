@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::ProjectId;
-use ade_git::{GitError, History};
+use ade_git::{GitError, Log};
 use gpui_kit::{AppContext as _, AsyncApp, WeakEntity};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
@@ -13,8 +13,8 @@ use crate::fault::{Doing, about_git};
 const LOOKS_AGAIN: Duration = Duration::from_secs(3);
 
 enum Told {
-    First(Arc<History>),
-    Whole(Result<Arc<History>, GitError>),
+    First(Arc<Log>),
+    Whole(Result<Arc<Log>, GitError>),
     Moved,
 }
 
@@ -43,33 +43,35 @@ pub(super) async fn listen(
     let (tell, mut told) = unbounded_channel();
     read_whole(&root, &tell, cx);
     while let Some(news) = told.recv().await {
-        let page = match news {
-            Told::First(history) => Page::Written(history),
-            Told::Whole(Ok(history)) => {
+        let read = match news {
+            Told::First(log) => Ok(log),
+            Told::Whole(Ok(log)) => {
                 keep_watch(&this, project, &root, &tell, cx).await;
-                Page::Written(history)
+                Ok(log)
             }
-            Told::Whole(Err(error)) => trouble(&error, &root),
+            Told::Whole(Err(error)) => Err(error),
             Told::Moved => {
                 while matches!(told.try_recv(), Ok(Told::Moved)) {}
-                let Ok(before) = this.read_with(cx, |this, _| this.history_of(project)) else {
+                let Ok(before) = this.read_with(cx, |this, _| this.log_of(project)) else {
                     return;
                 };
                 let Some(before) = before else {
                     continue;
                 };
                 let folder = root.clone();
-                let read =
-                    cx.background_spawn(async move { ade_git::history_after(&folder, &before) });
+                let read = cx.background_spawn(async move { ade_git::log_after(&folder, &before) });
                 match read.await {
                     Ok(None) => continue,
-                    Ok(Some(history)) => Page::Written(Arc::new(history)),
-                    Err(error) => trouble(&error, &root),
+                    Ok(Some(log)) => Ok(Arc::new(log)),
+                    Err(error) => Err(error),
                 }
             }
         };
-        let waits = matches!(page, Page::NoGit | Page::Failed(_));
-        let written = this.update(cx, |this, cx| this.write(project, page, cx));
+        let waits = read.is_err();
+        let written = this.update(cx, |this, cx| match read {
+            Ok(log) => this.read(project, log, cx),
+            Err(error) => this.write(project, trouble(&error, &root), cx),
+        });
         if written.is_err() {
             return;
         }
@@ -84,7 +86,7 @@ fn read_whole(root: &Path, tell: &UnboundedSender<Told>, cx: &AsyncApp) {
     let (root, tell) = (root.to_owned(), tell.clone());
     cx.background_spawn(async move {
         let first = tell.clone();
-        let read = ade_git::history(&root, move |part| {
+        let read = ade_git::read_log(&root, move |part| {
             let _ = first.send(Told::First(part));
         });
         let _ = tell.send(Told::Whole(read));

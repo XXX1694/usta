@@ -24,7 +24,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::column_head::{self, Rule};
-use crate::commits::Chronicle;
+use crate::commits::{Chronicle, fade_below};
 use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
 use crate::page::scrolled;
@@ -188,11 +188,6 @@ impl Sidebar {
         let mut roomy_before = false;
         for group in &groups {
             let rows = self.rows(group, shown_session, window, cx);
-            let commits = group
-                .project
-                .as_ref()
-                .filter(|_| query.is_empty())
-                .and_then(|project| self.commits_in(project.id, window, cx));
             let earlier = self
                 .with_earlier(group, query)
                 .map(|project| self.earlier(project, shown_session, window, cx))
@@ -211,7 +206,6 @@ impl Sidebar {
                             .child(header)
                             .children(rows)
                             .children(earlier)
-                            .children(commits)
                             .into_any_element(),
                     );
                     roomy_before = roomy;
@@ -356,12 +350,10 @@ impl Render for Sidebar {
             ))
             .child(self.overflow_watch(cx))
             .when(self.overflows.get(), |list| {
-                list.child(
-                    column_head::edge(cx)
-                        .id(ids::SIDEBAR_EDGE)
-                        .bottom_0()
-                        .test_support(),
-                )
+                let below = self.scroll.max_offset().y + self.scroll.offset().y;
+                list.when(below > Pixels::ZERO, |list| {
+                    list.child(fade_below(cx).id(ids::SIDEBAR_EDGE).test_support())
+                })
             })
             .into_any_element();
         let ink = theme.sidebar_foreground;

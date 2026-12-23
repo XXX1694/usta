@@ -1,12 +1,12 @@
-use std::collections::HashSet;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::ProjectId;
-use ade_git::{CommitId, History};
+use ade_git::{CommitId, History, Name};
 use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle,
@@ -14,29 +14,32 @@ use gpui_kit::{
 };
 
 use super::acts;
+use super::around::{fade_above, fade_below, more_branches, where_i_am};
 use super::chronicle::{Chronicle, Page};
 use super::grove::grove;
-use super::look::{Lanes, Live, Look, live_lines};
+use super::live::{Agent, Places, places};
+use super::look::{Lanes, Look};
+use super::paint::Arriving;
 use super::row::{Row, row};
 use super::shape::Shape;
 use super::state;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::motion;
-use crate::page::scrolled;
+use crate::page::rolled;
 use crate::shortcuts::FocusComposer;
-use crate::tokens::{motion as time, space};
+use crate::tokens::{commits as token, motion as time, space};
 
 const COMMITS: &str = "Commits";
 const PAGE: f32 = 0.85;
-const INK_FOLLOWS: f32 = 0.4;
 
 struct Laid {
     turn: (Option<ProjectId>, u64),
     history: Arc<History>,
     shape: Arc<Shape>,
-    live: Arc<Vec<Live>>,
-    folders: HashSet<PathBuf>,
+    places: Arc<Places>,
+    agents: Vec<Agent>,
+    kept: u16,
 }
 
 pub struct Tree {
@@ -45,6 +48,7 @@ pub struct Tree {
     at: Option<CommitId>,
     scroll: ScrollHandle,
     laid: Option<Laid>,
+    pointed: Option<PathBuf>,
     _chronicle: Subscription,
 }
 
@@ -57,6 +61,7 @@ impl Tree {
             at: None,
             scroll: ScrollHandle::new(),
             laid: None,
+            pointed: None,
             _chronicle: follows,
         }
     }
@@ -108,120 +113,116 @@ impl Tree {
         cx.notify();
     }
 
-    fn folders_at_work(&self, cx: &App) -> HashSet<PathBuf> {
-        let cockpit = self.chronicle.read(cx).cockpit().read(cx);
-        cockpit
-            .state()
-            .active_sessions()
-            .map(|session| session.project_root.clone())
-            .collect()
+    pub(crate) fn point_at(&mut self, folder: Option<PathBuf>, cx: &mut Context<Self>) {
+        if self.pointed != folder {
+            self.pointed = folder;
+            cx.notify();
+        }
+    }
+
+    fn agents(&self, cx: &App) -> Vec<Agent> {
+        let chronicle = self.chronicle.read(cx);
+        let project = chronicle.project();
+        project.map_or_else(Vec::new, |project| chronicle.agents(project, cx))
     }
 
     fn lay(&mut self, history: Arc<History>, cx: &App) {
         let turn = self.chronicle.read(cx).turn();
-        let folders = self.folders_at_work(cx);
-        let known = self.laid.take().filter(|laid| laid.turn == turn);
-        if let Some(laid) = known {
-            self.laid = Some(if laid.folders == folders {
-                laid
-            } else {
-                Laid {
-                    live: Arc::new(living(&laid.history, &folders)),
-                    folders,
-                    ..laid
-                }
-            });
+        let agents = self.agents(cx);
+        let before = self.laid.take();
+        let known = |laid: &Laid| laid.turn == turn;
+        if let Some(laid) = before.as_ref().filter(|laid| known(laid))
+            && laid.agents == agents
+        {
+            self.laid = before;
             return;
         }
-        let shape = Arc::new(Shape::of(&history));
-        self.keep_the_place(&shape, cx);
+        let shape = match &before {
+            Some(laid) if known(laid) => Arc::clone(&laid.shape),
+            _ => Arc::new(Shape::of(&history)),
+        };
+        let before = before.filter(|before| before.turn.0 == turn.0);
+        match &before {
+            Some(before) => self.keep_the_place(before, &history, &shape),
+            None => self.scroll.set_offset(point(Pixels::ZERO, Pixels::ZERO)),
+        }
         if self.at.is_some_and(|at| history.place_of(at).is_none()) {
             self.at = None;
         }
+        let as_before = before
+            .filter(|before| before.history.shows_every_branch() == history.shows_every_branch());
+        let kept = as_before.map_or(0, |before| before.kept);
         self.laid = Some(Laid {
             turn,
             shape,
-            live: Arc::new(living(&history, &folders)),
+            places: Arc::new(places(&history, &agents)),
+            kept: kept.max(kept_lanes(&history, &agents)),
             history,
-            folders,
+            agents,
         });
     }
 
-    fn keep_the_place(&self, shape: &Shape, cx: &App) {
+    fn keep_the_place(&self, before: &Laid, history: &History, shape: &Shape) {
         let offset = self.scroll.offset();
-        let arrived = self.chronicle.read(cx).arrived();
-        if let Some(arrived) = arrived.filter(|_| offset.y < Pixels::ZERO) {
-            let by = shape.top(arrived.rows);
-            self.scroll.set_offset(point(offset.x, offset.y - by));
+        let hidden = -offset.y;
+        if hidden <= Pixels::ZERO {
+            return;
+        }
+        let at = before.shape.row_at(hidden);
+        let row = before.history.commit(at);
+        if let Some(now) = row.and_then(|commit| history.place_of(commit.id)) {
+            let into = hidden - before.shape.top(at);
+            let y = -(shape.top(now) + into);
+            self.scroll.set_offset(point(offset.x, y));
         }
     }
 
     fn look(&self, width: Pixels, cx: &App) -> Option<Rc<Look>> {
         let laid = self.laid.as_ref()?;
-        let head = laid.history.head();
-        let lanes = Lanes::fit(laid.history.width(), width);
-        let opened = self
-            .chronicle
-            .read(cx)
-            .opened()
-            .map(|opened| opened.read.id);
+        let history = &laid.history;
+        let chronicle = self.chronicle.read(cx);
+        let lanes = match history.shows_every_branch() {
+            true => Lanes::fit(history.width().max(laid.kept), width),
+            false => Lanes::few(laid.kept),
+        };
+        let project = chronicle.project();
+        let opened = chronicle.opened().map(|opened| opened.read.id);
         Some(Rc::new(Look {
             room: width,
-            makers: self.chronicle.read(cx).makers(),
-            chosen: opened.and_then(|id| laid.history.place_of(id)),
+            chosen: opened.and_then(|id| history.place_of(id)),
             lanes,
-            here: head.and_then(|id| laid.history.place_of(id)),
-            history: Arc::clone(&laid.history),
+            here: history.head().and_then(|id| history.place_of(id)),
+            open: project.and_then(|project| chronicle.open_folder(project, cx)),
+            pointed: self.pointed.clone(),
+            places: Arc::clone(&laid.places),
+            history: Arc::clone(history),
             shape: Arc::clone(&laid.shape),
-            live: Arc::clone(&laid.live),
         }))
     }
 
-    fn arriving(&self, window: &Window, cx: &App) -> (usize, f32) {
+    fn arriving(&self, shape: &Shape, window: &Window, cx: &App) -> Arriving {
         let arrived = self.chronicle.read(cx).arrived();
         let Some(arrived) = arrived.filter(|_| self.scroll.offset().y >= Pixels::ZERO) else {
-            return (0, 1.0);
+            return Arriving::NOTHING;
         };
         let share = motion::progress(true, Some(arrived.at), time::ROOM, window, cx);
-        (arrived.rows, share)
+        Arriving {
+            rows: arrived.rows,
+            by: shape.top(arrived.rows) * (1.0 - share),
+            ink: share,
+        }
     }
 
-    pub(crate) fn grown(
-        &mut self,
-        width: Pixels,
-        most: Option<usize>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<AnyElement, AnyElement> {
-        let page = self.chronicle.read(cx).page();
-        let history = match page {
-            Some(Page::Written(history)) if !history.is_empty() => history,
-            other => return Err(state::instead(other, &self.chronicle, cx)),
-        };
-        self.lay(history, cx);
-        let Some(look) = self.look(width, cx) else {
-            return Err(state::instead(None, &self.chronicle, cx));
-        };
-        let (new, share) = self.arriving(window, cx);
-        let by = look.shape.top(new) * (1.0 - share);
-        let ink = ((share - INK_FOLLOWS) / (1.0 - INK_FOLLOWS)).clamp(0.0, 1.0);
+    fn rows(&self, look: Rc<Look>, window: &Window, cx: &Context<Self>) -> impl IntoElement {
+        let arriving = self.arriving(&look.shape, window, cx);
         let (tree, drawn) = (cx.entity(), Rc::clone(&look));
         let build = move |seen: Range<usize>, window: &mut Window, cx: &mut App| {
             tree.update(cx, |tree, cx| {
-                seen.map(|at| {
-                    let ink = if at < new { ink } else { 1.0 };
-                    tree.row(&drawn, at, ink, window, cx)
-                })
-                .collect()
+                seen.map(|at| tree.row(&drawn, at, arriving.ink_of(at), window, cx))
+                    .collect()
             })
         };
-        let rows = grove(Rc::clone(&look), (new, by), build);
-        let height = most.map(|most| look.shape.top(most.min(look.history.len())));
-        Ok(div()
-            .w_full()
-            .when_some(height, |frame, height| frame.h(height).overflow_hidden())
-            .child(rows)
-            .into_any_element())
+        grove(look, arriving, build)
     }
 
     fn keys(&self, cx: &Context<Self>) -> AnyElement {
@@ -250,20 +251,59 @@ impl Tree {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        match self.grown(width, None, window, cx) {
-            Ok(rows) => div()
-                .relative()
-                .size_full()
-                .child(self.keys(cx))
-                .child(scrolled(
-                    ids::COMMITS_SCROLL,
-                    &self.scroll,
-                    div().px(space::S2).pb(space::S3).child(rows),
-                    cx,
-                ))
-                .into_any_element(),
-            Err(instead) => instead,
-        }
+        let page = self.chronicle.read(cx).page();
+        let history = match page {
+            Some(Page::Written(history)) if !history.is_empty() => history,
+            other => return state::instead(other, &self.chronicle, cx),
+        };
+        self.lay(Arc::clone(&history), cx);
+        let Some(look) = self.look(width, cx) else {
+            return state::instead(None, &self.chronicle, cx);
+        };
+        let hidden = -self.scroll.offset().y;
+        let room = self.scroll.bounds().size.height;
+        let below = look.shape.whole() + space::S3 - hidden - room;
+        let here = where_i_am(&history, cx).map(|row| {
+            row.on_click(cx.listener(|this, _, _, cx| this.go_home(cx)))
+                .test_support()
+        });
+        let more = more_branches(&history, cx).map(|row| {
+            row.on_click(cx.listener(|this, _, _, cx| {
+                this.chronicle
+                    .update(cx, |chronicle, cx| chronicle.toggle_every_branch(cx));
+            }))
+            .test_support()
+        });
+        let rows = self.rows(look, window, cx);
+        let body = div().px(space::S2).pb(space::S3).child(rows);
+        v_flex()
+            .size_full()
+            .children(here)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.keys(cx))
+                    .child(rolled(ids::COMMITS_SCROLL, &self.scroll, body))
+                    .when(hidden > Pixels::ZERO, |view| view.child(fade_above(cx)))
+                    .when(below > Pixels::ZERO, |view| view.child(fade_below(cx))),
+            )
+            .children(more)
+            .into_any_element()
+    }
+
+    fn go_home(&mut self, cx: &mut Context<Self>) {
+        let Some((id, y)) = self.laid.as_ref().and_then(|laid| {
+            let id = laid.history.head()?;
+            Some((id, laid.shape.top(laid.history.place_of(id)?)))
+        }) else {
+            return;
+        };
+        self.at = Some(id);
+        let last = self.scroll.max_offset().y;
+        self.scroll.set_offset(point(Pixels::ZERO, -y.min(last)));
+        cx.notify();
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -342,13 +382,15 @@ impl Tree {
     }
 }
 
-fn living(history: &History, folders: &HashSet<PathBuf>) -> Vec<Live> {
-    let is_live = |at: usize| {
-        history.names(at).iter().any(|name| {
-            let folder = name.folder.as_ref();
-            !name.here && folder.is_some_and(|folder| folders.contains(folder))
-        })
+fn kept_lanes(history: &History, agents: &[Agent]) -> u16 {
+    let at_work = |name: &&Name| {
+        let folder = name.folder.as_ref();
+        !name.here && agents.iter().any(|agent| Some(&agent.folder) == folder)
     };
-    let tips: Vec<usize> = (0..history.len()).filter(|at| is_live(*at)).collect();
-    live_lines(history, &tips)
+    let names = (0..history.len()).flat_map(|at| history.names(at));
+    let beside = u16::try_from(names.filter(at_work).count()).unwrap_or(token::FEW);
+    history
+        .width()
+        .max(beside.saturating_add(1))
+        .min(token::FEW)
 }

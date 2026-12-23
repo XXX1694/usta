@@ -27,8 +27,8 @@ impl Chronicle {
             return;
         };
         if demo::is_here(cx) {
-            let history = self.history();
-            let commit = history.and_then(|told| told.commit(told.place_of(read.id)?).cloned());
+            let log = self.log();
+            let commit = log.and_then(|told| told.commit(told.place_of(read.id)?).cloned());
             if let (Some(commit), Some(opened)) = (commit, &mut self.opened) {
                 opened.detail = Some(Ok(Arc::new(told_in_the_demo(&commit))));
             }

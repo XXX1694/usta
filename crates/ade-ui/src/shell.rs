@@ -1,7 +1,7 @@
 use ade_core::{BusSubscription, EventBus};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div};
+use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div, px};
 
 use crate::ages;
 use crate::board::{self, BoardPage};
@@ -87,7 +87,10 @@ impl Shell {
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
         });
-        sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&kept.folded, cx));
+        sidebar.update(cx, |sidebar, cx| {
+            sidebar.restore_folded(&kept.folded, cx);
+            sidebar.restore_commits(kept.commits_shown, kept.commits_height.map(px), cx);
+        });
         let subscriptions = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.drop_toasts_of_the_open_session(cx);
@@ -157,7 +160,9 @@ impl Shell {
         let sidebar_hidden = view.sidebar_hidden();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
-        let folded = self.sidebar.read(cx).folded();
+        let sidebar = self.sidebar.read(cx);
+        let folded = sidebar.folded();
+        let (commits_shown, commits_height) = (sidebar.commits_shown(), sidebar.commits_height());
         layout_memory::change(cx, |kept| {
             kept.sidebar_width = Some(widths.sidebar.into());
             kept.panel_width = Some(widths.panel.into());
@@ -166,6 +171,8 @@ impl Shell {
             kept.panel_waits = panel_waits;
             kept.pinned = pinned;
             kept.folded = folded;
+            kept.commits_shown = commits_shown;
+            kept.commits_height = commits_height.map(f32::from);
         });
     }
 

@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_git::{Commit, CommitId, History, Name, NameKind, Telling};
+use ade_git::{Commit, CommitId, Log, Name, NameKind, Telling};
+#[cfg(test)]
+use ade_git::{History, View};
 
 pub(crate) struct Sample {
     telling: Telling,
@@ -40,6 +42,7 @@ impl Sample {
             at,
             folder: None,
             here: false,
+            copy: None,
         });
     }
 
@@ -50,30 +53,46 @@ impl Sample {
         }
     }
 
-    pub(crate) fn here(&mut self, branch: &str, at: CommitId, upstream: Option<CommitId>) {
-        self.name(NameKind::Branch, branch, at);
+    pub(crate) fn here(&mut self, text: &str, at: CommitId, folder: impl Into<PathBuf>) {
+        self.worktree(text, at, folder);
         if let Some(name) = self.telling.names.last_mut() {
             name.here = true;
         }
-        self.telling.head = Some(at);
-        self.telling.branch = Some(branch.to_owned());
-        self.telling.upstream = upstream;
     }
 
-    pub(crate) fn told(&self, before: Option<&History>) -> History {
-        History::told(self.telling.clone(), before)
+    pub(crate) fn on_the_server(&mut self, branch: &str, at: CommitId) {
+        let copy = format!("origin/{branch}");
+        self.name(NameKind::Server, &copy, at);
+        let mut names = self.telling.names.iter_mut();
+        if let Some(name) = names.find(|name| name.text == branch) {
+            name.copy = Some(copy);
+        }
+    }
+
+    pub(crate) fn log(self) -> Log {
+        Log::told(self.telling)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn told(self) -> History {
+        self.log().seen(&View::of_every_branch(), None)
     }
 }
 
 #[cfg(test)]
-pub(crate) fn told(line: &[(&str, i64)]) -> History {
+pub(crate) fn line(told: &[(&str, i64)]) -> Log {
     let mut sample = Sample::by("Usta");
     let mut parents = Vec::new();
-    for (subject, seconds) in line {
+    for (subject, seconds) in told {
         parents = vec![sample.commit(subject, *seconds, &parents)];
     }
     if let Some(tip) = parents.first() {
-        sample.here("main", *tip, None);
+        sample.here("main", *tip, "/work/app");
     }
-    sample.told(None)
+    sample.log()
+}
+
+#[cfg(test)]
+pub(crate) fn told(commits: &[(&str, i64)]) -> History {
+    line(commits).seen(&View::of_every_branch(), None)
 }

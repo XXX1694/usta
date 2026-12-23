@@ -61,8 +61,7 @@ fn without_git(chronicle: &Entity<Chronicle>, cx: &App) -> AnyElement {
 }
 
 pub(crate) fn distance(chronicle: &Entity<Chronicle>, cx: &App) -> Option<AnyElement> {
-    let history = chronicle.read(cx).history()?;
-    let apart = history.distance()?;
+    let apart = chronicle.read(cx).history()?.distance()?;
     let told = words::distance(apart)?;
     let hint = SharedString::from(words::distance_told(apart));
     Some(

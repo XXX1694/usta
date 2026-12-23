@@ -10,7 +10,7 @@ use ade_ui::cockpit::CenterView;
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
-use support::history::{Told, history, id, show_commits, told, wait_for_commits};
+use support::history::{Told, history, id, settle, show_commits, told, wait_for_commits};
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
 use support::repo::{Repo, commit_all, git, write};
@@ -35,16 +35,18 @@ fn is_shown(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> b
 
 #[gpui_kit::test]
 fn the_history_of_the_open_project_stands_in_the_sidebar(cx: &mut TestAppContext) {
-    let (shell, _told, cx) = desk(cx);
+    let (shell, told, cx) = desk(cx);
     let read = history(&shell, cx).unwrap();
     let top = bounds(cx, ids::commit(id(&read, 0))).unwrap();
     let next = bounds(cx, ids::commit(id(&read, 1))).unwrap();
     assert!(top.bottom() <= next.top() + px(0.5));
-    assert!(
-        top.size.height > next.size.height,
-        "the tip says its branch"
-    );
-    assert!(is_shown(cx, ids::commit_names(id(&read, 0))));
+    let names = ids::commit_names(id(&read, 0));
+    assert!(!is_shown(cx, names.clone()), "the row above says my branch");
+    git(&told.repo.root, &["branch", "--quiet", "other", "HEAD~1"]);
+    git(&told.repo.root, &["tag", "v1"]);
+    wait_until(cx, "the tag", |cx| is_shown(cx, names.clone()));
+    let tall = bounds(cx, ids::commit(id(&read, 0))).unwrap();
+    assert!(tall.size.height > next.size.height, "a tip says its names");
 }
 
 #[gpui_kit::test]
@@ -128,8 +130,17 @@ fn a_commit_made_in_the_terminal_takes_its_place_softly(cx: &mut TestAppContext)
         started.top() < rested.top() + px(20.),
         "the old rows start where they stood"
     );
-    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.executor().advance_clock(Duration::from_millis(60));
     frame(cx);
+    let old = bounds(cx, ids::commit(before)).unwrap();
+    let new = bounds(cx, ids::commit(id(&read, 0))).unwrap();
+    assert!(old.top() > started.top(), "they are on their way");
+    assert!(
+        (new.bottom() - old.top()).abs() < px(0.5),
+        "the new one comes down with them and covers none"
+    );
+    assert_eq!(new.left(), old.left(), "nothing jumps sideways");
+    settle(cx);
     let settled = bounds(cx, ids::commit(before)).unwrap();
     assert!(settled.top() > rested.top() + px(20.));
     assert!(is_shown(cx, ids::commit(id(&read, 0))));
@@ -183,6 +194,7 @@ fn a_commit_of_an_agent_leads_to_its_session(cx: &mut TestAppContext) {
     wait_until(cx, "the maker of the commit", |cx| maker(cx).is_some());
     assert_eq!(maker(cx), Some(told.session.id));
 
+    settle(cx);
     cx.update(|window, cx| window.click(ids::commit(tip), cx));
     wait_until(cx, "the page of the commit", |cx| {
         is_shown(cx, ids::COMMIT_MAKER)

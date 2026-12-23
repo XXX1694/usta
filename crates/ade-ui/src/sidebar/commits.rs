@@ -1,62 +1,55 @@
-use ade_core::ProjectId;
+use std::ops::Range;
+
+use ade_core::SessionId;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{
-    ActiveTheme, ResizableState, StyledExt, h_flex, resizable_panel, v_flex, v_resizable,
-};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, ClickEvent, Context, Div, DragMoveEvent, Empty, Entity, Pixels, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::Sidebar;
+use crate::column_head::edge;
 use crate::commits::{Chronicle, Tree, distance};
 use crate::focus::Keyboard as _;
-use crate::segmented::{Segment, segmented};
 use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
 const COMMITS: &str = "Commits";
-const SESSIONS: &str = "Sessions";
-const MORE: &str = "Show more";
-const VARIANT: &str = "USTA_COMMITS";
-const FIRST_FEW: usize = 12;
-const MORE_AT_ONCE: usize = 40;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Variant {
-    Switch,
-    Floors,
-    Unfolds,
-}
+const LIST_GIVES_WAY: f32 = 1.;
+const TREE_COMES_FIRST: f32 = 10_000.;
 
 pub(super) struct Commits {
     chronicle: Entity<Chronicle>,
     tree: Entity<Tree>,
-    variant: Variant,
     shown: bool,
-    most: usize,
-    floors: Entity<ResizableState>,
+    height: Option<Pixels>,
+    lit: Option<SessionId>,
 }
+
+struct Border;
 
 impl Commits {
     pub(super) fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Sidebar>) -> Self {
         let tree = cx.new(|cx| Tree::new(chronicle.clone(), cx));
         cx.observe(&tree, |_, _, cx| cx.notify()).detach();
-        let variant = match std::env::var(VARIANT).as_deref() {
-            Ok("a") => Variant::Switch,
-            Ok("c") => Variant::Unfolds,
-            _ => Variant::Floors,
-        };
         Self {
             chronicle,
             tree,
-            variant,
             shown: false,
-            most: FIRST_FEW,
-            floors: cx.new(|_| ResizableState::default()),
+            height: None,
+            lit: None,
         }
     }
+}
+
+fn most_of(window: Pixels) -> Pixels {
+    let Range { start, end } = token::SMALL_WINDOW;
+    let grown = ((window - start) / (end - start)).clamp(0., 1.);
+    let share = token::SMALL_SHARE;
+    window * (share.start + (share.end - share.start) * grown)
 }
 
 impl Sidebar {
@@ -71,6 +64,19 @@ impl Sidebar {
         cx.notify();
     }
 
+    pub fn commits_shown(&self) -> bool {
+        self.commits.shown
+    }
+
+    pub fn commits_height(&self) -> Option<Pixels> {
+        self.commits.height
+    }
+
+    pub fn restore_commits(&mut self, shown: bool, height: Option<Pixels>, cx: &mut Context<Self>) {
+        self.commits.height = height.filter(|height| *height >= token::LEAST);
+        self.show_commits(shown, cx);
+    }
+
     pub fn focus_commits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_commits(true, cx);
         self.commits
@@ -78,15 +84,17 @@ impl Sidebar {
             .update(cx, |tree, cx| tree.take_keyboard(window, cx));
     }
 
-    fn tree_width(&self, cx: &App) -> Pixels {
-        self.cockpit.read(cx).fit_widths().sidebar - space::S2 * 2.
-    }
-
-    fn whole_tree(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let width = self.tree_width(cx);
+    pub(super) fn light_its_line(&mut self, id: SessionId, on: bool, cx: &mut Context<Self>) {
+        if !on && self.commits.lit != Some(id) {
+            return;
+        }
+        self.commits.lit = on.then_some(id);
+        let cockpit = self.cockpit.read(cx);
+        let session = self.commits.lit.and_then(|id| cockpit.state().session(id));
+        let folder = session.map(|session| session.project_root.clone());
         self.commits
             .tree
-            .update(cx, |tree, cx| tree.whole(width, window, cx))
+            .update(cx, |tree, cx| tree.point_at(folder, cx));
     }
 
     fn project_name(&self, cx: &App) -> Option<SharedString> {
@@ -103,70 +111,78 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let middle = v_flex().flex_1().min_h_0().w_full();
-        match self.commits.variant {
-            Variant::Switch => {
-                let shown = self.commits.shown;
-                let body = if shown {
-                    self.whole_tree(window, cx)
-                } else {
-                    list
-                };
-                middle
-                    .child(self.switch(cx))
-                    .child(div().flex_1().min_h_0().child(body))
-            }
-            Variant::Floors if self.commits.shown => {
-                let tree = self.whole_tree(window, cx);
-                let below = v_flex()
-                    .size_full()
-                    .child(self.floor_head(cx))
-                    .child(div().flex_1().min_h_0().child(tree));
-                middle.child(
-                    v_resizable(ids::COMMITS_BORDER)
-                        .with_state(&self.commits.floors)
-                        .child(resizable_panel().child(div().size_full().child(list)))
-                        .child(
-                            resizable_panel()
-                                .size(window.viewport_size().height * token::FLOOR)
-                                .size_range(token::LEAST..Pixels::MAX)
-                                .child(below),
-                        ),
-                )
-            }
-            Variant::Floors => middle.child(div().flex_1().min_h_0().child(list)).child(
-                div()
-                    .flex_none()
-                    .border_t_1()
-                    .border_color(cx.theme().border)
-                    .child(self.floor_head(cx)),
-            ),
-            Variant::Unfolds => middle.child(div().flex_1().min_h_0().child(list)),
+        let middle = v_flex().relative().flex_1().min_h_0().w_full();
+        let list = div().min_h_0().w_full().child(list);
+        if !self.commits.shown {
+            let head = div().relative().flex_none().py(space::S1);
+            return middle
+                .child(list.flex_1())
+                .child(head.child(edge(cx).top_0()).child(self.floor_head(cx)));
         }
+        let width = self.cockpit.read(cx).fit_widths().sidebar - space::S2 * 2.;
+        let tree = self
+            .commits
+            .tree
+            .update(cx, |tree, cx| tree.whole(width, window, cx));
+        let most = most_of(window.viewport_size().height);
+        let floor = v_flex()
+            .id(ids::COMMITS_FLOOR)
+            .relative()
+            .w_full()
+            .min_h(token::LEAST)
+            .max_h(most.max(token::LEAST))
+            .pt(space::S1)
+            .child(self.floor_head(cx))
+            .child(div().flex_1().min_h_0().child(tree))
+            .child(edge(cx).bottom_0())
+            .child(self.border(cx));
+        let (list, floor) = match self.commits.height {
+            Some(height) => (list.flex_1(), floor.h(height).flex_shrink(1.)),
+            None => (
+                list.flex_grow(LIST_GIVES_WAY).flex_shrink(1.),
+                floor
+                    .flex_grow(TREE_COMES_FIRST)
+                    .flex_shrink_0()
+                    .flex_basis(token::LEAST),
+            ),
+        };
+        middle
+            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<Border>, _, cx| {
+                this.drag_border(event, cx);
+            }))
+            .child(list.min_h(token::BESIDE))
+            .child(floor.test_support())
     }
 
-    fn switch(&self, cx: &Context<Self>) -> Div {
-        let sidebar = cx.entity();
-        let tabs = segmented(
-            ids::COMMITS_TABS,
-            [Segment::new(SESSIONS), Segment::new(COMMITS)],
-            usize::from(self.commits.shown),
-            move |at: &usize, _, cx| {
-                sidebar.update(cx, |sidebar, cx| sidebar.show_commits(*at == 1, cx));
-            },
-            cx,
-        );
-        h_flex()
-            .flex_none()
-            .h(size::ROW_XL)
-            .mt(space::S1)
-            .px(space::S5)
-            .gap(space::S2)
-            .child(tabs)
-            .child(div().flex_1())
-            .when(self.commits.shown, |line| {
-                line.children(distance(&self.commits.chronicle, cx))
-            })
+    fn border(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .id(ids::COMMITS_BORDER)
+            .absolute()
+            .top(-token::GRIP / 2.)
+            .left_0()
+            .right_0()
+            .h(token::GRIP)
+            .occlude()
+            .cursor_row_resize()
+            .child(edge(cx).top(token::GRIP / 2.))
+            .on_drag(Border, |_, _, _, cx| cx.new(|_| Empty))
+            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                if event.click_count() == 2 && this.commits.height.take().is_some() {
+                    cx.notify();
+                }
+            }))
+            .test_support()
+    }
+
+    fn drag_border(&mut self, event: &DragMoveEvent<Border>, cx: &mut Context<Self>) {
+        let room = event.bounds;
+        let wanted = room.bottom() - event.event.position.y;
+        let most = (room.size.height - token::BESIDE).max(token::LEAST);
+        let height = Some(wanted.clamp(token::LEAST, most).round());
+        if self.commits.height != height {
+            self.commits.height = height;
+            cx.notify();
+        }
     }
 
     fn floor_head(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -176,6 +192,7 @@ impl Sidebar {
         } else {
             IconName::ChevronRight
         };
+        let arrows = (!shown).then(|| distance(&self.commits.chronicle, cx));
         h_flex()
             .id(ids::COMMITS_FOLD)
             .flex_none()
@@ -202,81 +219,26 @@ impl Sidebar {
                     .text_color(fill::idle(cx))
                     .children(self.project_name(cx)),
             )
-            .children(distance(&self.commits.chronicle, cx))
+            .children(arrows.flatten())
             .on_click(cx.listener(|this, _, _, cx| {
                 let shown = this.commits.shown;
                 this.show_commits(!shown, cx);
             }))
             .test_support()
     }
-
-    pub(super) fn commits_in(
-        &mut self,
-        project: ProjectId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let is_open = self.commits.chronicle.read(cx).project() == Some(project);
-        if self.commits.variant != Variant::Unfolds || !is_open {
-            return None;
-        }
-        let shown = self.commits.shown;
-        let chevron = if shown {
-            IconName::ChevronDown
-        } else {
-            IconName::ChevronRight
-        };
-        let fold = quiet(ids::COMMITS_FOLD, cx)
-            .aria_expanded(shown)
-            .child(COMMITS)
-            .child(inline_icon(chevron).text_color(fill::idle(cx)))
-            .child(div().flex_1())
-            .children(distance(&self.commits.chronicle, cx))
-            .on_click(cx.listener(|this, _, _, cx| {
-                let shown = this.commits.shown;
-                this.show_commits(!shown, cx);
-            }))
-            .test_support();
-        let (width, most) = (self.tree_width(cx), self.commits.most);
-        let rows = shown.then(|| {
-            let tree = self.commits.tree.clone();
-            let grown = tree.update(cx, |tree, cx| tree.grown(width, Some(most), window, cx));
-            grown.unwrap_or_else(|instead| instead)
-        });
-        let history = self.commits.chronicle.read(cx).history();
-        let hides = shown && history.is_some_and(|history| history.len() > most);
-        let more = hides.then(|| {
-            quiet(ids::COMMITS_MORE, cx)
-                .child(MORE)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.commits.most += MORE_AT_ONCE;
-                    cx.notify();
-                }))
-                .test_support()
-        });
-        Some(
-            v_flex()
-                .w_full()
-                .child(fold)
-                .children(rows)
-                .children(more)
-                .into_any_element(),
-        )
-    }
 }
 
-fn quiet(id: &'static str, cx: &Context<Sidebar>) -> gpui_kit::Stateful<Div> {
-    let hover = fill::hover(cx);
-    h_flex()
-        .id(id)
-        .h(size::ROW_SM)
-        .pl(space::S3 + size::ICON + space::S2)
-        .pr(space::S3)
-        .gap(space::S1)
-        .rounded(radius::MD)
-        .cursor_pointer()
-        .keyboard_stop(cx)
-        .hover(move |line| line.bg(hover))
-        .type_caption()
-        .text_color(cx.theme().muted_foreground)
+#[cfg(test)]
+mod tests {
+    use gpui_kit::px;
+
+    use super::*;
+
+    #[test]
+    fn a_small_window_leaves_most_of_the_room_to_the_sessions() {
+        assert_eq!(most_of(px(640.)), px(256.));
+        assert_eq!(most_of(px(500.)), px(200.));
+        assert_eq!(most_of(px(900.)), px(720.));
+        assert!(most_of(px(770.)) > px(256.) && most_of(px(770.)) < px(720.));
+    }
 }

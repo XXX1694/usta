@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, ProjectId, TaskSession};
 use ade_git::{CommitId, History};
@@ -57,6 +58,11 @@ pub fn wait_for_commits(
         history(shell, cx).is_some_and(|told| told.is_whole() && told.len() == count)
     });
     history(shell, cx).unwrap()
+}
+
+pub fn settle(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(Duration::from_millis(400));
+    frame(cx);
 }
 
 pub fn id(history: &History, at: usize) -> CommitId {

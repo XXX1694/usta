@@ -3,6 +3,7 @@ use std::ops::Range;
 use ade_git::History;
 use gpui_kit::Pixels;
 
+use super::words;
 use crate::tokens::commits as token;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -15,7 +16,7 @@ impl Shape {
     pub(crate) fn of(history: &History) -> Self {
         let rows = history.len();
         let named = (0..rows)
-            .filter(|at| !history.names(*at).is_empty())
+            .filter(|at| !words::shown_names(history, *at).is_empty())
             .filter_map(|at| u32::try_from(at).ok())
             .collect();
         Self { rows, named }

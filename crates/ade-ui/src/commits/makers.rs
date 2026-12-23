@@ -1,15 +1,22 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use ade_core::{Claim, GitCommand, SessionId};
-use ade_git::{CommitId, History};
+use ade_core::{Claim, GitCommand, ProjectId, SessionId, StoreError};
+use ade_git::{CommitId, Log};
+use gpui_kit::{AppContext as _, Context};
+
+use super::chronicle::Chronicle;
 
 pub(crate) type Makers = HashMap<CommitId, SessionId>;
 
-pub(super) fn makers(
-    history: &History,
-    commands: &[GitCommand],
-    kept: &[(String, SessionId)],
-) -> Makers {
+#[derive(Default)]
+pub(super) struct Known {
+    commands: Vec<GitCommand>,
+    kept: Vec<(String, SessionId)>,
+    pub(super) on_github: bool,
+}
+
+fn makers(history: &Log, commands: &[GitCommand], kept: &[(String, SessionId)]) -> Makers {
     let mut by_time: Vec<(i64, usize)> = history
         .commits()
         .iter()
@@ -50,12 +57,89 @@ pub(super) fn makers(
     makers
 }
 
+impl Chronicle {
+    pub(super) fn learn(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let Some(root) = self.root_of(project, cx) else {
+            return;
+        };
+        let store = self.cockpit.read(cx).kept_history();
+        let read = cx.background_spawn(async move {
+            let on_github = ade_git::home_page(&root).is_some();
+            let (commands, kept) = match store {
+                Some(store) => (store.git_commands(project)?, store.commits_made(project)?),
+                None => Default::default(),
+            };
+            Ok::<_, StoreError>(Known {
+                commands,
+                kept,
+                on_github,
+            })
+        });
+        cx.spawn(async move |this, cx| {
+            let known = read.await;
+            this.update(cx, |this, cx| match known {
+                Ok(known) => {
+                    if let Some(book) = this.book_mut(project) {
+                        book.known = Arc::new(known);
+                    }
+                    this.find_makers(project, cx);
+                }
+                Err(error) => tracing::warn!(%error, "who made the commits is not known"),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn hear(&mut self, cx: &mut Context<Self>) {
+        let heard = self.cockpit.read(cx).commits_heard();
+        if heard == self.heard {
+            return;
+        }
+        self.heard = heard;
+        let projects: Vec<ProjectId> = self.books.iter().map(|book| book.project).collect();
+        for project in projects {
+            self.find_makers(project, cx);
+        }
+    }
+
+    pub(super) fn find_makers(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let Some(history) = self.log_of(project) else {
+            return;
+        };
+        let Some(known) = self.book(project).map(|book| Arc::clone(&book.known)) else {
+            return;
+        };
+        let read = Arc::clone(&history);
+        let (commands, kept) = self.cockpit.read(cx).commits_told();
+        let found = cx.background_spawn(async move {
+            let commands = [known.commands.as_slice(), &commands].concat();
+            let kept = [known.kept.as_slice(), &kept].concat();
+            makers(&history, &commands, &kept)
+        });
+        cx.spawn(async move |this, cx| {
+            let found = found.await;
+            this.update(cx, |this, cx| {
+                let is_the_same = |log: &Arc<Log>| Arc::ptr_eq(log, &read);
+                let book = this.book_mut(project);
+                let book = book.filter(|book| book.log.as_ref().is_some_and(is_the_same));
+                if let Some(book) = book.filter(|book| *book.makers != found) {
+                    book.makers = Arc::new(found);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::{DateTime, TimeDelta, Utc};
 
     use super::*;
-    use crate::commits::sample::told;
+    use crate::commits::sample::line;
 
     fn at(seconds: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(seconds, 0).unwrap_or_default()
@@ -73,7 +157,7 @@ mod tests {
 
     #[test]
     fn a_commit_belongs_to_the_session_that_proved_it() {
-        let history = told(&[("feat: totals", 1_000), ("fix: header", 2_000)]);
+        let history = line(&[("feat: totals", 1_000), ("fix: header", 2_000)]);
         let (one, other) = (SessionId::new(), SessionId::new());
         let id = |at: usize| history.commit(at).map(|commit| commit.id);
         let line = "git commit -m 'fix: header'";

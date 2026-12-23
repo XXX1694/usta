@@ -35,10 +35,10 @@ pub use worktrees::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const REFUSAL_MARK: &str = "refusal-mark";
+pub const SIDEBAR_EDGE: &str = "sidebar-edge";
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
-pub const SIDEBAR_EDGE: &str = "sidebar-edge";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
 pub const SHELL_COLUMNS: &str = "shell-columns";
 pub const HOME_SHOW_ALL: &str = "home-show-all";
