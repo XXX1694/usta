@@ -17,26 +17,27 @@ const COPY: &str = "Copy the command";
 const CONSOLE: &str = "With an Anthropic Console account";
 
 pub(crate) fn command(told: &Told, readiness: &Readiness, cx: &App) -> Option<Div> {
-    let line = SharedString::from(told.step?.line(readiness));
+    Some(shown(told.step?.line(readiness).into(), cx))
+}
+
+pub(crate) fn shown(line: SharedString, cx: &App) -> Div {
     let quiet = cx.theme().muted_foreground;
     let copy = Clipboard::new(ids::MEND_COPY)
         .value(line.clone())
         .tooltip(COPY)
         .accessibility_label(COPY);
-    Some(
-        h_flex()
-            .flex_wrap()
-            .gap_x(space::S2)
-            .text_color(quiet)
-            .child(div().type_meta().child(RUNS))
-            .child(
-                h_flex()
-                    .min_w_0()
-                    .gap(space::S1)
-                    .child(mono(line, cx).min_w_0().text_size(face::NOTE))
-                    .child(copy),
-            ),
-    )
+    h_flex()
+        .flex_wrap()
+        .gap_x(space::S2)
+        .text_color(quiet)
+        .child(div().type_meta().child(RUNS))
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap(space::S1)
+                .child(mono(line, cx).min_w_0().text_size(face::NOTE))
+                .child(copy),
+        )
 }
 
 fn taking(id: impl Into<ElementId>, step: Step, cockpit: &Entity<Cockpit>, cx: &App) -> Button {

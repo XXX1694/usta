@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_bridge::{Greeting, greeting};
-use ade_core::{AgentKind, AgentStatus, SessionId, TaskSession, time};
+use ade_core::{AgentKind, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task};
 
@@ -94,12 +94,7 @@ impl Cockpit {
             return true;
         };
         let runs = self.terminals.read(cx).running_agent(id, cx).is_some();
-        !runs || self.agent_link(session) == Link::Heard && !self.still_asks(id)
-    }
-
-    fn still_asks(&self, id: SessionId) -> bool {
-        let session = self.state.session(id);
-        session.is_some_and(|session| session.agent_status == AgentStatus::NeedsYou)
+        !runs || self.agent_link(session) == Link::Heard && !self.asks_in_the_terminal(id)
     }
 
     pub(super) fn greets(&self, id: SessionId) -> Option<Greeting> {

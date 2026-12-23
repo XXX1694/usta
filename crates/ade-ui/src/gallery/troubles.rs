@@ -10,7 +10,7 @@ use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 use crate::session::notice::{Face, face, greeted, sign};
 use crate::session::sheet::Sheet;
 use crate::tokens::{Type, space, width};
-use crate::trouble::{Act, acts, told};
+use crate::trouble::{Act, Case, acts, told};
 use crate::words::Words as _;
 
 const DETAILS: &str = "Details";
@@ -29,7 +29,7 @@ fn samples() -> Vec<(&'static str, Trouble, bool)> {
             false,
         ),
         (
-            "It waits for the person: an amber sign, one solid button",
+            "It waits for the person: an amber sign, one solid button, what it runs above it",
             cut(Cause::SignInExpired),
             false,
         ),
@@ -59,7 +59,13 @@ fn word(id: &'static str, label: &'static str, cx: &App) -> AnyElement {
 
 fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
     let now = time::now();
-    let acts = acts(trouble, now, true, false);
+    let case = Case {
+        runs: true,
+        returns: true,
+        has_a_terminal: true,
+        pays_by_key: false,
+    };
+    let acts = acts(trouble, now, case);
     let id = |part: &'static str| ElementId::from((part, at));
     let main = acts.main.map(|act| {
         let button = Button::new(id("trouble-main")).label(act.label());
@@ -86,6 +92,7 @@ fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
         starts_with_a_word: acts.rests,
         answers: [main, also, details, copy].into_iter().flatten().collect(),
         raw: trouble.said.clone().filter(|_| is_open),
+        command: (acts.main == Some(Act::SignIn)).then(|| "claude auth login".into()),
     };
     face(shown, Sheet::Plain, cx)
 }
@@ -104,6 +111,7 @@ fn question(at: usize, greeting: Greeting, is_open: bool, cx: &App) -> AnyElemen
         starts_with_a_word: is_open,
         answers: vec![main.into_any_element()],
         raw: None,
+        command: None,
     };
     face(shown, Sheet::Plain, cx)
 }

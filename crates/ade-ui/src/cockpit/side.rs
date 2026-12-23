@@ -47,14 +47,7 @@ impl Cockpit {
         }
     }
 
-    pub fn shows_the_agents_terminal(&self, session: SessionId, cx: &App) -> bool {
-        self.shown_session() == Some(session)
-            && self.panel_in_view()
-            && self.panel_tab == PanelTab::Terminal
-            && self.agents_tab_is_open(session, cx)
-    }
-
-    fn agents_tab_is_open(&self, session: SessionId, cx: &App) -> bool {
+    pub(super) fn agents_tab_is_open(&self, session: SessionId, cx: &App) -> bool {
         let terminals = self.terminals.read(cx);
         terminals.active(session).is_some_and(|tab| tab.agent)
     }

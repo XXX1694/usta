@@ -140,6 +140,13 @@ impl Cockpit {
         (!step.read(cx).is_gone()).then_some(step)
     }
 
+    pub(super) fn has_just_signed_in(&self, cx: &App) -> bool {
+        self.watch.step.upgrade().is_some_and(|step| {
+            let step = step.read(cx);
+            step.is_finished() && step.signs_in()
+        })
+    }
+
     pub fn step_screen(&self, cx: &App) -> Option<String> {
         self.watch.step.upgrade()?.read(cx).screen(cx)
     }
@@ -319,6 +326,9 @@ impl Cockpit {
 
     fn learn_programs(&mut self, found: Programs, cx: &mut Context<Self>) -> Option<String> {
         let codex = found.codex.map_or(self.codex, Availability::from);
+        if let Some(config) = found.config {
+            self.read_greetings_from(Some(config));
+        }
         let mut known = self.watch.known.clone();
         if found.claude.is_known() || !known.claude.is_known() {
             known.claude = found.claude;

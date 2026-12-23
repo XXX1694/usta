@@ -180,6 +180,14 @@ impl StepView {
         self.gone
     }
 
+    pub(crate) fn is_finished(&self) -> bool {
+        self.done
+    }
+
+    pub(crate) fn signs_in(&self) -> bool {
+        matches!(self.step, Step::SignIn | Step::SignInToConsole)
+    }
+
     pub(crate) fn screen(&self, cx: &App) -> Option<String> {
         self.terminal.read(cx).screen_text()
     }

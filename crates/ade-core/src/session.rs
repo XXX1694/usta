@@ -350,6 +350,14 @@ impl TaskSession {
         self.agent_status == AgentStatus::Working && !self.waits_for_subagents
     }
 
+    pub fn asks_in_its_terminal(&self) -> bool {
+        let told = self.trouble.as_ref().map(|trouble| trouble.cause.brief());
+        self.agent == AgentKind::Claude
+            && self.agent_status == AgentStatus::NeedsYou
+            && self.attention.is_some()
+            && self.attention.as_deref() != told
+    }
+
     pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {
         self.agent_status == AgentStatus::NeedsYou
             && self

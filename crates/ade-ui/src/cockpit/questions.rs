@@ -1,0 +1,71 @@
+use std::collections::HashMap;
+use std::time::Duration;
+
+use ade_core::{AgentKind, SessionId};
+use gpui_kit::{App, Context, Task};
+
+use super::{Cockpit, PanelTab};
+
+const LOOKS_EVERY: Duration = Duration::from_millis(500);
+
+#[derive(Default)]
+pub(super) struct OnScreen(HashMap<SessionId, Task<()>>);
+
+impl OnScreen {
+    pub(super) fn forget(&mut self, id: SessionId) {
+        self.0.remove(&id);
+    }
+}
+
+impl Cockpit {
+    fn shows_a_choice(&self, id: SessionId, cx: &App) -> bool {
+        self.terminals
+            .read(cx)
+            .running_agent(id, cx)
+            .is_some_and(|view| view.read(cx).shows_a_choice())
+    }
+
+    pub fn asks_in_the_terminal(&self, id: SessionId) -> bool {
+        self.links.on_screen.0.contains_key(&id)
+            || self
+                .state
+                .session(id)
+                .is_some_and(|session| session.asks_in_its_terminal() && !self.has_open_card(id))
+    }
+
+    pub(super) fn finds_a_choice(&mut self, id: SessionId, cx: &mut Context<Self>) -> bool {
+        let is_claude = self
+            .state
+            .session(id)
+            .is_some_and(|session| session.agent == AgentKind::Claude);
+        if !is_claude || !self.shows_a_choice(id, cx) {
+            return false;
+        }
+        let watch = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(LOOKS_EVERY).await;
+                let is_open = this.update(cx, |this, cx| {
+                    let is_open = this.shows_a_choice(id, cx);
+                    if !is_open {
+                        this.links.on_screen.0.remove(&id);
+                        cx.notify();
+                    }
+                    is_open
+                });
+                if !is_open.unwrap_or(false) {
+                    return;
+                }
+            }
+        });
+        self.links.on_screen.0.insert(id, watch);
+        cx.notify();
+        true
+    }
+
+    pub fn sees_the_agent(&self, id: SessionId, cx: &App) -> bool {
+        self.shown_session() == Some(id)
+            && self.panel_in_view()
+            && self.panel_tab() == PanelTab::Terminal
+            && self.agents_tab_is_open(id, cx)
+    }
+}

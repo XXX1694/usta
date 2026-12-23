@@ -9,11 +9,13 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
 use crate::terminal::TerminalView;
+use crate::trouble::GO_ON;
 
 const SUBMIT_DELAY: Duration = Duration::from_millis(150);
 const NOT_SENT: &str = "The message was not sent";
 const PRESS_ENTER: &str =
     "The agent started asking something. Answer it, then press Enter in the terminal.";
+const ANSWER_FIRST: &str = "Claude Code asks something in its terminal. Answer it there first.";
 const NOT_INSTALLED: &str = "Usta cannot hear Claude Code in this project";
 const NOT_REMOVED: &str = "Usta's lines stay in the project's settings";
 const HARMLESS: &str =
@@ -183,14 +185,36 @@ impl Cockpit {
             let pause = cx.background_executor().timer(MENU_CLOSES);
             cx.spawn(async move |this, cx| {
                 pause.await;
-                this.update(cx, |this, cx| this.paste(session, view, text, cx))
+                this.update(cx, |this, cx| this.paste_if_free(session, view, text, cx))
                     .ok();
             })
             .detach();
-        } else {
-            self.paste(session, view, text, cx);
+            return true;
         }
+        if self.finds_a_choice(session, cx) {
+            return false;
+        }
+        self.paste(session, view, text, cx);
         true
+    }
+
+    fn paste_if_free(
+        &mut self,
+        session: SessionId,
+        view: Entity<TerminalView>,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.finds_a_choice(session, cx) && self.send_block_for(session, cx).is_none() {
+            return self.paste(session, view, text, cx);
+        }
+        self.report(
+            Trouble::new(format!("unsent-{session}"), NOT_SENT, ANSWER_FIRST),
+            cx,
+        );
+        if text != GO_ON {
+            self.offer_draft(session, text, cx);
+        }
     }
 
     fn may_show_a_menu(&self, id: SessionId) -> bool {
@@ -225,7 +249,9 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) {
         let same_agent = self.terminals.read(cx).running_agent(session, cx).as_ref() == Some(&view);
-        if same_agent && self.send_block_for(session, cx).is_none() {
+        let is_free =
+            self.send_block_for(session, cx).is_none() && !self.finds_a_choice(session, cx);
+        if same_agent && is_free {
             view.update(cx, |view, cx| view.type_text("\r", cx));
             self.expect_an_answer(session, text, cx);
         } else {
@@ -301,7 +327,11 @@ impl Cockpit {
         else {
             return false;
         };
-        let starts_anew = nothing_was_said(&session);
+        let is_gone = session
+            .trouble
+            .as_ref()
+            .is_some_and(|trouble| trouble.cause == Cause::ConversationGone);
+        let starts_anew = is_gone || nothing_was_said(&session);
         let conversation = session.agent_session.clone().filter(|_| !starts_anew);
         if conversation.is_none() && !starts_anew {
             return false;

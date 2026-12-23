@@ -27,6 +27,10 @@ pub enum Act {
 }
 
 impl Act {
+    pub fn leads_to_the_terminal(self) -> bool {
+        matches!(self, Act::AnswerThere | Act::ShowTerminal)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Act::GoOn => "Continue",
@@ -71,36 +75,54 @@ impl Acts {
     }
 }
 
-pub fn acts(trouble: &Trouble, now: DateTime<Utc>, returns: bool, pays_by_key: bool) -> Acts {
-    let going_on = match (returns, trouble.cut_short) {
-        (true, true) => Act::GoOn,
-        (true, false) => Act::Resume,
-        (false, _) => Act::StartAgain,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Case {
+    pub runs: bool,
+    pub returns: bool,
+    pub has_a_terminal: bool,
+    pub pays_by_key: bool,
+}
+
+pub fn acts(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
+    let back = match case.returns {
+        true => Act::Resume,
+        false => Act::StartAgain,
+    };
+    let going_on = match case.returns && trouble.cut_short {
+        true => Act::GoOn,
+        false => back,
     };
     if trouble.is_over_at(now) {
         return Acts::only(going_on);
     }
+    let on = if case.runs { Act::GoOn } else { going_on };
+    let looking = |acts: Acts| match case.has_a_terminal {
+        true => acts.and(Act::ShowTerminal),
+        false => acts,
+    };
     match &trouble.cause {
         Cause::Limit(Limit::Model(_)) | Cause::ModelMissing => Acts::only(Act::PickModel),
-        Cause::Limit(Limit::Spend) => Acts::only(Act::OpenPage(USAGE)).and(Act::GoOn),
+        Cause::Limit(Limit::Spend) => Acts::only(Act::OpenPage(USAGE)).and(on),
         Cause::Limit(_) => Acts {
             rests: trouble.resets_at.is_some(),
-            ..Acts::only(Act::GoOn)
+            ..Acts::only(on)
         },
-        Cause::Overloaded => Acts::only(Act::GoOn).and(Act::PickModel),
-        Cause::ServerFault | Cause::Offline | Cause::AnswerTooLong => Acts::only(Act::GoOn),
+        Cause::Overloaded => Acts::only(on).and(Act::PickModel),
+        Cause::ServerFault | Cause::Offline | Cause::AnswerTooLong => Acts::only(on),
         Cause::SignedOut | Cause::SignInExpired | Cause::AccountRefused => Acts::only(Act::SignIn),
-        Cause::AccountOnHold => Acts::only(Act::OpenPage(ON_HOLD)),
-        Cause::Billing if pays_by_key => Acts::only(Act::OpenPage(KEY_BILLING)).and(Act::GoOn),
-        Cause::Billing => Acts::only(Act::OpenPage(BILLING)).and(Act::GoOn),
-        Cause::ContextFull => Acts::only(Act::Compact),
-        Cause::Refused => Acts::only(Act::EditMessage),
-        Cause::CloudAccess => Acts::only(Act::OpenShell).and(Act::GoOn),
-        Cause::Unknown => Acts::only(Act::GoOn).and(Act::ShowTerminal),
+        Cause::AccountOnHold => Acts::only(Act::OpenPage(ON_HOLD)).and(on),
+        Cause::KeyRefused | Cause::CloudAccess => Acts::only(Act::OpenShell).and(on),
+        Cause::Billing if case.pays_by_key => Acts::only(Act::OpenPage(KEY_BILLING)).and(on),
+        Cause::Billing => Acts::only(Act::OpenPage(BILLING)).and(on),
+        Cause::ContextFull if case.runs => Acts::only(Act::Compact),
+        Cause::ContextFull => Acts::only(back),
+        Cause::Refused if case.runs => Acts::only(Act::EditMessage),
+        Cause::Refused => Acts::only(Act::EditMessage).and(back),
+        Cause::Unknown => looking(Acts::only(on)),
         Cause::NotInstalled => Acts::only(Act::Install),
-        Cause::NotStarted => Acts::only(Act::StartAgain).and(Act::ShowTerminal),
+        Cause::NotStarted => looking(Acts::only(Act::StartAgain)),
         Cause::FolderMissing => Acts::only(Act::StartAgain).and(Act::Repair(FIND_THE_FOLDER)),
-        Cause::FolderRefused => Acts::only(Act::StartAgain),
+        Cause::FolderRefused | Cause::ConversationGone => Acts::only(Act::StartAgain),
         Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => Acts::only(going_on),
     }
 }
@@ -115,6 +137,22 @@ mod tests {
         DateTime::from_timestamp(1_798_000_000, 0).unwrap()
     }
 
+    const RUNS: Case = Case {
+        runs: true,
+        returns: true,
+        has_a_terminal: true,
+        pays_by_key: false,
+    };
+    const RESTS: Case = Case {
+        runs: false,
+        has_a_terminal: false,
+        ..RUNS
+    };
+    const NEVER_SPOKE: Case = Case {
+        returns: false,
+        ..RESTS
+    };
+
     fn stopped(cause: Cause) -> Trouble {
         let mut trouble = Trouble::new(cause).cutting_short(true);
         trouble.since = now();
@@ -125,11 +163,11 @@ mod tests {
     fn continue_rests_until_the_limit_is_over() {
         let limit =
             stopped(Cause::Limit(Limit::FiveHour)).resetting(Some(now() + TimeDelta::minutes(10)));
-        let waiting = acts(&limit, now(), true, false);
+        let waiting = acts(&limit, now(), RUNS);
         assert_eq!((waiting.main, waiting.rests), (Some(Act::GoOn), true));
-        let over = acts(&limit, now() + TimeDelta::minutes(10), true, false);
+        let over = acts(&limit, now() + TimeDelta::minutes(10), RUNS);
         assert_eq!((over.main, over.rests), (Some(Act::GoOn), false));
-        let untold = acts(&stopped(Cause::Limit(Limit::Unnamed)), now(), true, false);
+        let untold = acts(&stopped(Cause::Limit(Limit::Unnamed)), now(), RUNS);
         assert!(!untold.rests, "nobody knows when, so it may be tried");
     }
 
@@ -142,10 +180,10 @@ mod tests {
             Cause::ModelMissing,
         ] {
             let mut trouble = stopped(cause);
-            assert_ne!(acts(&trouble, now(), true, false).main, None, "{trouble:?}");
+            assert_ne!(acts(&trouble, now(), RUNS).main, None, "{trouble:?}");
             trouble.is_over = true;
             assert_eq!(
-                acts(&trouble, now(), true, false),
+                acts(&trouble, now(), RUNS),
                 Acts::only(Act::GoOn),
                 "{trouble:?}"
             );
@@ -155,16 +193,68 @@ mod tests {
     #[test]
     fn an_agent_that_fell_goes_on_only_when_it_was_at_work() {
         let crash = |cut_short| Trouble::new(Cause::Crashed { code: 1 }).cutting_short(cut_short);
-        let main = |trouble: &Trouble, returns| acts(trouble, now(), returns, false).main;
-        assert_eq!(main(&crash(true), true), Some(Act::GoOn));
-        assert_eq!(main(&crash(false), true), Some(Act::Resume));
-        assert_eq!(main(&crash(true), false), Some(Act::StartAgain));
+        let main = |trouble: &Trouble, case| acts(trouble, now(), case).main;
+        assert_eq!(main(&crash(true), RESTS), Some(Act::GoOn));
+        assert_eq!(main(&crash(false), RESTS), Some(Act::Resume));
+        assert_eq!(main(&crash(true), NEVER_SPOKE), Some(Act::StartAgain));
+    }
+
+    #[test]
+    fn no_button_needs_an_agent_that_does_not_run() {
+        let needs_one = |act| matches!(act, Act::Compact | Act::ShowTerminal | Act::SendAgain);
+        for cause in [
+            Cause::Limit(Limit::FiveHour),
+            Cause::Limit(Limit::Spend),
+            Cause::Overloaded,
+            Cause::ServerFault,
+            Cause::AccountOnHold,
+            Cause::KeyRefused,
+            Cause::Billing,
+            Cause::Offline,
+            Cause::ContextFull,
+            Cause::AnswerTooLong,
+            Cause::Refused,
+            Cause::CloudAccess,
+            Cause::Unknown,
+            Cause::NotStarted,
+            Cause::ConversationGone,
+            Cause::Crashed { code: 1 },
+            Cause::Cut,
+        ] {
+            for case in [RESTS, NEVER_SPOKE] {
+                let trouble = stopped(cause.clone());
+                let acts = acts(&trouble, now(), case);
+                let offered = [acts.main, acts.also];
+                assert!(!offered.into_iter().flatten().any(needs_one), "{acts:?}");
+                let runs_again = [Act::GoOn, Act::Resume, Act::StartAgain];
+                assert!(
+                    offered
+                        .into_iter()
+                        .flatten()
+                        .any(|act| runs_again.contains(&act)),
+                    "{trouble:?} {acts:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_full_conversation_is_compacted_once_it_runs() {
+        let full = stopped(Cause::ContextFull);
+        assert_eq!(acts(&full, now(), RUNS), Acts::only(Act::Compact));
+        assert_eq!(acts(&full, now(), RESTS), Acts::only(Act::Resume));
     }
 
     #[test]
     fn billing_opens_where_the_person_pays() {
         let billing = stopped(Cause::Billing);
-        let page = |by_key| acts(&billing, now(), true, by_key).main;
+        let page = |pays_by_key| {
+            let case = Case {
+                pays_by_key,
+                ..RUNS
+            };
+            acts(&billing, now(), case).main
+        };
         assert_eq!(page(true), Some(Act::OpenPage(KEY_BILLING)));
         assert_eq!(page(false), Some(Act::OpenPage(BILLING)));
         assert_eq!(Act::OpenPage(KEY_BILLING).label(), "Open billing");

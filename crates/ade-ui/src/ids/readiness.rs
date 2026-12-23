@@ -15,6 +15,7 @@ pub const WELCOME_PATH: &str = "welcome-path";
 pub const WELCOME_INSTALL: &str = "welcome-install";
 pub const WELCOME_SIGN_IN: &str = "welcome-sign-in";
 pub const WELCOME_CONSOLE: &str = "welcome-console";
+pub const WELCOME_GO_ON: &str = "welcome-go-on";
 pub const WELCOME_DEMO: &str = "welcome-demo";
 pub const MEND_COPY: &str = "mend-copy";
 

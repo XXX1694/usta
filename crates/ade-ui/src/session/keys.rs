@@ -29,7 +29,7 @@ impl SessionView {
         else {
             return;
         };
-        if session.agent != AgentKind::Claude || !cockpit.can_switch_mode(session.id) {
+        if session.agent != AgentKind::Claude || !cockpit.can_switch_mode(session.id, cx) {
             return;
         }
         let modes = cockpit.offered_modes(session.permission_mode);

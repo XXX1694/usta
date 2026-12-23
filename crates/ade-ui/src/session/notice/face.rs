@@ -1,15 +1,17 @@
+use ade_bridge::readiness::{ClaudeCode, Readiness, Step};
 use ade_core::{ModelChoice, TaskSession, Trouble};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
 
-use super::Stands;
+use super::{Stands, waits_for_the_terminal};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
+use crate::readiness::mend;
 use crate::session::SessionView;
 use crate::session::controls::model_menu;
 use crate::session::sheet::Sheet;
@@ -31,6 +33,7 @@ pub(crate) struct Face {
     pub answers: Vec<AnyElement>,
     pub starts_with_a_word: bool,
     pub raw: Option<String>,
+    pub command: Option<SharedString>,
 }
 
 pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
@@ -71,6 +74,7 @@ pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
         .pb(space::S3)
         .child(words)
         .children(face.raw.map(|raw| spelled(raw, cx)))
+        .children(face.command.map(|line| what_runs(line, cx)))
         .child(answers(face.answers, face.starts_with_a_word))
         .test_support();
     sheet.row(beside, body).pt(space::S2).into_any_element()
@@ -83,6 +87,24 @@ fn answers(answers: Vec<AnyElement>, starts_with_a_word: bool) -> Div {
         .flex_wrap()
         .gap(space::S1)
         .children(answers)
+}
+
+fn what_runs(line: SharedString, cx: &App) -> AnyElement {
+    mend::shown(line.clone(), cx)
+        .id(ids::SESSION_NOTICE_COMMAND)
+        .role(Role::Group)
+        .aria_label(line)
+        .test_support()
+        .into_any_element()
+}
+
+fn step_of(act: Act, readiness: &Readiness) -> Option<Step> {
+    match act {
+        Act::SignIn => Some(Step::SignIn),
+        Act::Install if matches!(readiness.claude, ClaudeCode::Outdated(_)) => Some(Step::Update),
+        Act::Install => Some(Step::Install),
+        _ => None,
+    }
 }
 
 fn spelled(raw: String, cx: &App) -> AnyElement {
@@ -128,9 +150,14 @@ impl SessionView {
         } = stands;
         let cockpit = self.cockpit.read(cx);
         let busy = cockpit.is_being_heard(session.id);
-        let is_asked_there = acts.main == Some(Act::AnswerThere);
-        let answers_there = is_asked_there && cockpit.shows_the_agents_terminal(session.id, cx);
-        let is_first = !written || is_asked_there;
+        let leads_there = acts.main.is_some_and(Act::leads_to_the_terminal);
+        let is_there = leads_there && cockpit.sees_the_agent(session.id, cx);
+        let is_first = !written || waits_for_the_terminal(cockpit, session, cx);
+        let readiness = cockpit.readiness();
+        let command = acts
+            .main
+            .and_then(|act| step_of(act, readiness))
+            .map(|step| step.line(readiness).into());
         let main = acts.main.map(|act| {
             let id = match act {
                 Act::InstallHooks => ids::SESSION_INSTALL_HOOKS,
@@ -138,7 +165,7 @@ impl SessionView {
             };
             let button = Button::new(id).label(act.label());
             let button = match (acts.rests || busy, is_first) {
-                _ if answers_there => button.word(cx.theme().muted_foreground, cx),
+                _ if is_there => button.word(cx.theme().muted_foreground, cx),
                 (true, _) => button.at_rest(cx).px(press::PAD),
                 (false, true) => button.commit(false, cx),
                 (false, false) => button.offered(cx.theme().foreground, cx),
@@ -173,9 +200,10 @@ impl SessionView {
             told,
             sign,
             waits,
-            starts_with_a_word: acts.rests || busy || answers_there || acts.main.is_none(),
+            starts_with_a_word: acts.rests || busy || is_there || acts.main.is_none(),
             answers: [main, also, details, copy].into_iter().flatten().collect(),
             raw: raw.filter(|_| is_open),
+            command,
         };
         face(drawn, sheet, cx)
     }

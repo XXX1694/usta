@@ -82,6 +82,18 @@ const EXPIRED: [&str; 4] = [
     "token has expired",
     "401 invalid",
 ];
+const KEY: [&str; 6] = [
+    "invalid api key",
+    "invalid x-api-key",
+    "external api key",
+    "external auth token",
+    "apikeyhelper",
+    "resolve authentication method",
+];
+const REFUSED: [&str; 2] = [
+    "organization has been disabled",
+    "disabled api key authentication",
+];
 const CLOUD: [&str; 4] = [
     "aws credentials",
     "google cloud credentials",
@@ -176,10 +188,12 @@ fn cause(code: &str, said: &str) -> Cause {
             }
         }
         "authentication_failed" => {
-            if words.contains("organization has been disabled") {
+            if says(&REFUSED) {
                 Cause::AccountRefused
             } else if says(&CLOUD) {
                 Cause::CloudAccess
+            } else if says(&KEY) {
+                Cause::KeyRefused
             } else if says(&EXPIRED) {
                 Cause::SignInExpired
             } else {
@@ -207,6 +221,8 @@ fn by_words(said: &str, words: &str) -> Option<Cause> {
         Some(Cause::Offline)
     } else if says(&MODEL) {
         Some(Cause::ModelMissing)
+    } else if says(&KEY) {
+        Some(Cause::KeyRefused)
     } else if says(&EXPIRED) {
         Some(Cause::SignInExpired)
     } else if words.contains("not logged in") {

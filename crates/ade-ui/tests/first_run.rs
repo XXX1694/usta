@@ -373,3 +373,21 @@ fn the_demo_opens_beside_and_its_window_says_how_to_leave(cx: &mut TestAppContex
     press(cx, "cmd-o");
     assert!(!cx.did_prompt_for_paths());
 }
+
+#[gpui_kit::test]
+fn who_signs_in_elsewhere_is_not_held_at_the_sign_in(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    let (_shell, cockpit, cx) = arrive(&mac, cx);
+    assert_eq!(headline(cx), "Sign in to Claude");
+    click(cx, "welcome-go-on");
+    assert_eq!(headline(cx), "Choose a project");
+    let folder = web_shop();
+    choose(folder.path(), cx);
+    until(cx, "the chat", |cx| opened(&cockpit, cx).is_some());
+    frame(cx);
+    assert!(
+        !shows(cx, ids::SESSION_NOTICE),
+        "the person said that the account is fine"
+    );
+}
