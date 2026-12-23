@@ -203,11 +203,14 @@ impl NewSessionForm {
     }
 
     fn answers(&self, cx: &Context<Self>) -> Div {
-        let mends = self.misses_a_step(cx);
-        let label = match (self.waiting, mends) {
-            (true, _) => "Preparing…",
-            (false, true) if self.can_start(cx) => "Start anyway",
-            (false, _) => "Start",
+        let misses = self.misses_a_step(cx);
+        let failed = self.fault(cx).is_some_and(|fault| fault.main.is_some());
+        let mends = misses || failed;
+        let label = match self.waiting {
+            true => "Preparing…",
+            false if misses && self.can_start(cx) => "Start anyway",
+            false if failed && self.can_start(cx) => "Try again",
+            false => "Start",
         };
         let start = Button::new(ids::NEW_SESSION_START)
             .label(label)

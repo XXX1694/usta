@@ -83,7 +83,10 @@ impl NewSessionForm {
                 }
             }),
         ];
-        let watching = cockpit.update(cx, |cockpit, cx| cockpit.watch_readiness(cx));
+        let watching = cockpit.update(cx, |cockpit, cx| {
+            cockpit.look_at_the_ground(cx);
+            cockpit.watch_readiness(cx)
+        });
         let view = cockpit.read(cx);
         let opened = match view.view() {
             CenterView::Project(project) => Some(project),
