@@ -51,9 +51,11 @@ impl Quiet {
     fn has_arrived(&mut self, git: &Git<'_>) -> bool {
         self.is_done = match fs::read(&self.moves) {
             Ok(moves) => {
-                let moves = String::from_utf8_lossy(&moves);
-                let last = moves.lines().next_back().unwrap_or_default();
-                self.stands_at() != self.stood_at && last.contains(&self.act)
+                let stood_at = self.stood_at.1.unwrap_or_default();
+                let since = usize::try_from(stood_at).unwrap_or(usize::MAX);
+                let since = moves.get(since..).unwrap_or_default();
+                let since = String::from_utf8_lossy(since);
+                since.lines().any(|line| line.contains(&self.act))
             }
             Err(_) => {
                 let ours = ["merge-base", "--is-ancestor", &self.theirs, "HEAD"];

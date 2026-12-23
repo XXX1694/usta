@@ -10,7 +10,7 @@ use gpui_kit::assets::IconName;
 
 use self::around::Around;
 use self::asks::*;
-use self::names::name_of;
+use self::names::{name_of, names_nobody};
 use super::{Errand, Fault, Mend, Pane};
 use crate::cockpit::GitAction;
 
@@ -85,34 +85,6 @@ pub(crate) fn about_an_address(address: String, session: SessionId, stopped: Fau
     Fault::new("server-address", IconName::SearchX, headline, advice)
         .mended_by(Mend::AddServer(session, Some(address)))
         .said(raw)
-}
-
-fn names_nobody(snag: Snag) -> bool {
-    matches!(
-        snag,
-        Snag::NoGit
-            | Snag::LicenceWaits
-            | Snag::Behind
-            | Snag::SignIn
-            | Snag::NoAccess
-            | Snag::NoSuchRepository
-            | Snag::Offline
-            | Snag::PushTooLong
-            | Snag::FetchTooLong
-            | Snag::StrangeServer
-            | Snag::Protected
-            | Snag::MergeTooLong
-            | Snag::Disturbed
-            | Snag::Unfinished(_)
-            | Snag::Signing
-            | Snag::DiskFull
-            | Snag::Busy
-            | Snag::MayNotWrite
-            | Snag::NoRemote
-            | Snag::NoBranch
-            | Snag::NothingToCommit
-            | Snag::NoMessage
-    )
 }
 
 fn raw(error: &GitError) -> String {
@@ -258,6 +230,18 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
             "Usta stepped back and left everything as they made it. Try again when they are done.",
         )
         .maybe(doing.again()),
+        Snag::WentOn => fault(
+            IconName::UsersRound,
+            "The merge is made, and somebody went on here",
+            "Look at Changes before the next commit, files of the merge may be missing there.",
+        )
+        .maybe(doing.asks(TELL_WHAT_IS_LEFT.to_owned())),
+        Snag::MergePartlyThere => fault(
+            IconName::GitMerge,
+            "A part of a stopped merge is still here",
+            "Nothing was thrown away. Look at Changes, the next commit would take that part in.",
+        )
+        .maybe(doing.asks(TELL_WHAT_IS_LEFT.to_owned())),
         Snag::PrivateInTheWay => fault(
             IconName::FileLock,
             "The server brings a file you keep to yourself",

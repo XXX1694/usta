@@ -15,6 +15,7 @@ const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
 
 pub(crate) struct Before {
+    branch: Option<String>,
     head: String,
     theirs: String,
     named: String,
@@ -29,6 +30,7 @@ impl Before {
         merged: Option<String>,
     ) -> Result<Self, GitError> {
         Ok(Self {
+            branch: branch(git)?,
             head: commit(git, "HEAD")?,
             theirs: commit(git, theirs)?,
             named: theirs.to_owned(),
@@ -42,16 +44,29 @@ impl Before {
     }
 
     pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
-        self.is_kept_whole(git).unwrap_or(true)
+        self.is_not_there(git).map_or(true, |is_gone| !is_gone)
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
-        let here = commit(git, "HEAD")?;
-        if here == self.head || self.is_kept_whole(git)? {
-            return Ok(Joined::Whole);
+        if branch(git)? == self.branch && self.is_kept_whole(git)? {
+            Ok(Joined::Whole)
+        } else {
+            Err(GitError::WentOn)
         }
-        git.run(&["update-ref", "HEAD", &self.head, &here])?;
-        Err(GitError::Disturbed)
+    }
+
+    fn has_arrived(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        let place = self.branch.as_deref().unwrap_or("HEAD");
+        git.succeeds(&["merge-base", "--is-ancestor", &self.theirs, place])
+    }
+
+    fn clears_what_is_left(&self, git: &Git<'_>) -> Result<(), GitError> {
+        let holds_it = ["merge-base", "--is-ancestor", &self.theirs, "HEAD"];
+        let is_left = merging(git)?.as_deref() == Some(self.theirs.as_str());
+        if is_left && git.succeeds(&holds_it)? {
+            git.run(&["merge", "--quit"])?;
+        }
+        Ok(())
     }
 
     fn is_kept_whole(&self, git: &Git<'_>) -> Result<bool, GitError> {
@@ -66,17 +81,19 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
-        if git.succeeds(&["merge-base", "--is-ancestor", &self.theirs, "HEAD"])? {
-            return Ok(Joined::Whole);
+        if self.has_arrived(&git)? {
+            self.clears_what_is_left(&git)?;
+            return self.arrives(&git);
         }
         let merging = merging(&git)?;
-        let is_ours = merging.as_deref() == Some(self.theirs.as_str());
+        let is_here = branch(&git)? == self.branch;
+        let is_ours = is_here && merging.as_deref() == Some(self.theirs.as_str());
         match halfway(&repo::open(root)?) {
             Some(Halfway::Merge) if is_ours => {}
             Some(begun) => return Err(GitError::Unfinished(begun)),
             None => {}
         }
-        let has_moved = commit(&git, "HEAD")? != self.head;
+        let has_moved = !is_here || commit(&git, "HEAD")? != self.head;
         let staged = staged(&git)?;
         if merging.is_none() && (has_moved || staged == self.staged) {
             return Err(stopped);
@@ -98,7 +115,10 @@ impl Before {
             }
             return Err(stopped);
         }
-        if merging.is_none() && self.is_all_there(&git)? {
+        if merging.is_none() {
+            if !self.is_all_there(&git)? {
+                return Err(GitError::PartlyThere(Box::new(stopped)));
+            }
             self.mark(root)?;
         }
         Err(GitError::LeftStanding(Box::new(stopped)))
@@ -151,7 +171,7 @@ impl Before {
 
     fn is_not_there(&self, git: &Git<'_>) -> Result<bool, GitError> {
         match self.merged {
-            Some(_) => self.stands_as_in(git, "HEAD"),
+            Some(_) => self.stands_as_in(git, &self.head),
             None => Ok(false),
         }
     }
@@ -189,6 +209,12 @@ impl Before {
 
 fn commit(git: &Git<'_>, name: &str) -> Result<String, GitError> {
     git.text(&["rev-parse", "--verify", &format!("{name}^{{commit}}")])
+}
+
+fn branch(git: &Git<'_>) -> Result<Option<String>, GitError> {
+    let output = git.output(&["symbolic-ref", "--quiet", "HEAD"])?;
+    let named = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    Ok(output.status.success().then_some(named))
 }
 
 fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {

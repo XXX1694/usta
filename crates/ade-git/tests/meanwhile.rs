@@ -269,7 +269,7 @@ fn nobody_there_means_nothing_is_left_behind() {
 }
 
 #[test]
-fn a_merge_whose_changes_somebody_took_back_is_never_made() {
+fn a_merge_whose_changes_somebody_took_back_is_never_silent() {
     let ways: [&[&str]; 3] = [
         &["reset", "--quiet", "--hard"],
         &["stash", "--quiet"],
@@ -293,16 +293,47 @@ fn a_merge_whose_changes_somebody_took_back_is_never_made() {
             });
             let what = format!("{hook} {}", way[0]);
             assert!(ended.is_err(), "{what}: {ended:?}");
-            assert_eq!(
-                repo.git(&["rev-parse", "HEAD"]),
-                head,
-                "{what}: a merge without their changes would lose them"
+            let is_made = repo.git(&["rev-parse", "HEAD"]) != head;
+            assert!(
+                !is_made || way[0] == "restore",
+                "{what}: it was seen in time"
+            );
+            assert!(
+                !is_made || matches!(ended, Err(GitError::WentOn)),
+                "{what}: {ended:?}"
             );
             assert_eq!(repo.read("agent.txt"), "started anew\n");
             assert_eq!(repo.read("README.md"), "# Fixture\n", "{what}");
             assert_eq!(under_way(&repo.root), None, "{what}");
         }
     }
+}
+
+#[test]
+fn one_file_put_back_does_not_take_the_merge_back() {
+    let repo = both_worked();
+    let ended = while_a_check_decides(&repo, "pre-merge-commit", LONG, "sleep 1", |repo| {
+        repo.git(&["restore", "--staged", "--worktree", "README.md"]);
+    });
+    assert!(matches!(ended, Err(GitError::WentOn)), "{ended:?}");
+    let parents = repo.git(&["log", "-1", "--format=%P"]);
+    assert_eq!(parents.split(' ').count(), 2, "{parents}");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "M  README.md");
+}
+
+#[test]
+fn a_part_of_a_merge_is_not_called_a_merge() {
+    let repo = both_worked();
+    let ended = while_a_check_runs(&repo, "pre-merge-commit", SOON, |repo| {
+        repo.git(&["restore", "--staged", "--worktree", "README.md"]);
+    });
+    assert_eq!(under_way(&repo.root), None);
+    assert!(
+        matches!(ended, Err(GitError::PartlyThere(_))),
+        "a commit would take the rest in as an ordinary one: {ended:?}"
+    );
+    assert_eq!(repo.read("theirs.txt"), "theirs\n");
+    assert_eq!(repo.read("README.md"), "# Fixture\n");
 }
 
 #[test]
