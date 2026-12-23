@@ -15,7 +15,9 @@
 - A folder that carries the hooks of Usta is no longer taken for a moved project by that alone. Usta knows the folder itself, or asks. Who still works in the old folder stays there, and Usta takes its lines out of a folder it leaves.
 - A part of the history that cannot be read no longer says that nothing is saved. A new history also takes the open conversations along.
 - Copied details name no files and no accounts, and a key inside the address of a server is not shown.
-- Getting the commits of the server never makes a merge over changes that somebody took back meanwhile, and never deletes a file that is only staged.
+- Getting the commits of the server never makes a merge over changes that somebody took back meanwhile, and never deletes a file that is only staged. Once a merge is made Usta never moves a branch back: it says when somebody went on working meanwhile, and sends nothing.
+- The way back from a wrong folder takes the lines of Usta out of it, and who works there stays there.
+- "Start a new history" works again after a first try that did not succeed.
 
 ## 0.2.0-beta, 2026-12-23
 

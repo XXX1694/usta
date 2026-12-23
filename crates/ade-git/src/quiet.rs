@@ -16,13 +16,20 @@ pub(crate) struct Quiet {
     stood_at: (Vec<u8>, Option<u64>),
     index: PathBuf,
     written: Option<(SystemTime, u64)>,
+    sign: PathBuf,
+    foretold: Option<String>,
     was_there: bool,
     has_begun: bool,
     is_done: bool,
 }
 
 impl Quiet {
-    pub(crate) fn around(root: &Path, theirs: &str, named: &str) -> Result<Self, GitError> {
+    pub(crate) fn around(
+        root: &Path,
+        theirs: &str,
+        named: &str,
+        foretold: Option<&str>,
+    ) -> Result<Self, GitError> {
         let folder = repo::git_dir(&repo::open(root)?)?;
         let mut quiet = Self {
             lock: folder.join("index.lock"),
@@ -34,12 +41,17 @@ impl Quiet {
             stood_at: Default::default(),
             index: folder.join("index"),
             written: None,
+            sign: folder.join("AUTO_MERGE"),
+            foretold: foretold.map(str::to_owned),
             was_there: false,
             has_begun: false,
             is_done: false,
         };
         quiet.stood_at = quiet.stands_at();
         quiet.written = quiet.print_of_the_index();
+        if quiet.shows_the_sign() {
+            quiet.foretold = None;
+        }
         Ok(quiet)
     }
 
@@ -51,9 +63,11 @@ impl Quiet {
     fn has_arrived(&mut self, git: &Git<'_>) -> bool {
         self.is_done = match fs::read(&self.moves) {
             Ok(moves) => {
-                let moves = String::from_utf8_lossy(&moves);
-                let last = moves.lines().next_back().unwrap_or_default();
-                self.stands_at() != self.stood_at && last.contains(&self.act)
+                let stood_at = self.stood_at.1.unwrap_or_default();
+                let since = usize::try_from(stood_at).unwrap_or(usize::MAX);
+                let since = moves.get(since..).unwrap_or_default();
+                let since = String::from_utf8_lossy(since);
+                since.lines().any(|line| line.contains(&self.act))
             }
             Err(_) => {
                 let ours = ["merge-base", "--is-ancestor", &self.theirs, "HEAD"];
@@ -61,6 +75,12 @@ impl Quiet {
             }
         };
         self.is_done
+    }
+
+    fn shows_the_sign(&self) -> bool {
+        self.foretold.as_deref().is_some_and(|foretold| {
+            fs::read_to_string(&self.sign).is_ok_and(|tree| tree.trim() == foretold)
+        })
     }
 
     fn print_of_the_index(&self) -> Option<(SystemTime, u64)> {
@@ -84,6 +104,7 @@ impl Quiet {
         if self.is_done {
             return true;
         }
+        let has_come = self.shows_the_sign();
         let is_written = self.lock.exists();
         let merging = fs::read_to_string(&self.merge_head).ok();
         let has_moved = self.stands_at() != self.stood_at;
@@ -96,6 +117,10 @@ impl Quiet {
         }
         if is_written {
             return true;
+        }
+        if has_come && !self.was_there {
+            self.was_there = true;
+            self.written = None;
         }
         match has_moved {
             true => self.has_arrived(git),
@@ -127,7 +152,7 @@ mod tests {
         let folder = folder();
         let git = Git::at(folder.path());
         let place = |name: &str| folder.path().join(".git").join(name);
-        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
+        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
         assert!(quiet.lasts(&git, || true));
         git.run(&["commit", "--quiet", "--allow-empty", "-m", "his"])
             .unwrap();
@@ -142,7 +167,7 @@ mod tests {
         let folder = folder();
         let git = Git::at(folder.path());
         let place = |name: &str| folder.path().join(".git").join(name);
-        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
+        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
         fs::write(place("index.lock"), "").unwrap();
         fs::write(place("MERGE_HEAD"), HIS).unwrap();
         assert!(
@@ -156,7 +181,7 @@ mod tests {
         let folder = folder();
         let git = Git::at(folder.path());
         let merge_head = folder.path().join(".git/MERGE_HEAD");
-        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
+        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
         fs::write(&merge_head, format!("{THEIRS}\n")).unwrap();
         assert!(quiet.lasts(&git, || true));
         fs::remove_file(&merge_head).unwrap();
@@ -168,12 +193,12 @@ mod tests {
             .unwrap();
         git.run(&["checkout", "--quiet", "-"]).unwrap();
         let side = git.text(&["rev-parse", "side"]).unwrap();
-        let mut quiet = Quiet::around(folder.path(), &side, "side").unwrap();
+        let mut quiet = Quiet::around(folder.path(), &side, "side", None).unwrap();
         git.run(&["merge", "--quiet", "--no-ff", "--no-edit", "side"])
             .unwrap();
         assert!(quiet.lasts(&git, || true), "it has arrived");
 
-        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
+        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
         git.run(&["commit", "--quiet", "--allow-empty", "-m", "his"])
             .unwrap();
         assert!(!quiet.lasts(&git, || true));
@@ -184,7 +209,7 @@ mod tests {
         let folder = folder();
         let git = Git::at(folder.path());
         let index = folder.path().join(".git/index");
-        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
+        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
         assert!(quiet.lasts(&git, || false), "it has not come yet");
         fs::write(&index, "merged").unwrap();
         assert!(quiet.lasts(&git, || true));
@@ -192,5 +217,34 @@ mod tests {
         assert!(quiet.lasts(&git, || true));
         fs::write(&index, "as before").unwrap();
         assert!(!quiet.lasts(&git, || false));
+    }
+
+    #[test]
+    fn a_merge_taken_back_before_anybody_looked_is_seen_by_its_own_sign() {
+        let folder = folder();
+        let git = Git::at(folder.path());
+        let place = |name: &str| folder.path().join(".git").join(name);
+        let around = || Quiet::around(folder.path(), THEIRS, "origin/main", Some(HIS)).unwrap();
+        let mut quiet = around();
+        fs::write(place("index"), "merged").unwrap();
+        fs::write(place("AUTO_MERGE"), format!("{HIS}\n")).unwrap();
+        assert!(
+            !quiet.lasts(&git, || false),
+            "it came and went between two looks"
+        );
+        fs::remove_file(place("AUTO_MERGE")).unwrap();
+
+        let mut quiet = around();
+        fs::write(place("index"), "merged, and taken back").unwrap();
+        assert!(quiet.lasts(&git, || false));
+        fs::write(place("AUTO_MERGE"), format!("{HIS}\n")).unwrap();
+        assert!(!quiet.lasts(&git, || false), "the sign came after the look");
+
+        let mut quiet = around();
+        fs::write(place("index"), "refreshed").unwrap();
+        assert!(
+            quiet.lasts(&git, || false),
+            "the sign is from an older merge"
+        );
     }
 }

@@ -83,6 +83,11 @@ impl Cockpit {
         self.ground_of(project).is_some_and(Ground::is_out_of_reach)
     }
 
+    pub(crate) fn root_in_reach(&self, project: ProjectId) -> Option<PathBuf> {
+        let known = self.state.project(project)?;
+        (!self.is_out_of_reach(project)).then(|| known.root.clone())
+    }
+
     pub fn fault_of_project(&self, project: ProjectId) -> Option<Fault> {
         let root = &self.state.project(project)?.root;
         Some(about_ground(self.ground_of(project)?, project, root))

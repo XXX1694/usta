@@ -21,7 +21,9 @@ pub(super) fn name_of(snag: Snag) -> &'static str {
         Snag::CheckTooLong => "commit-hook-too-long",
         Snag::MergeTooLong => "merge-too-long",
         Snag::MergeStands => "merge-stands",
+        Snag::MergePartlyThere => "merge-partly-there",
         Snag::Disturbed => "merge-disturbed",
+        Snag::WentOn => "merge-went-on",
         Snag::PrivateInTheWay => "private-file-in-the-way",
         Snag::Unfinished(_) => "git-unfinished",
         Snag::NoIdentity => "git-identity",
@@ -42,4 +44,30 @@ pub(super) fn name_of(snag: Snag) -> &'static str {
         Snag::NoRepository => "no-repository",
         Snag::Unknown => "git-unknown",
     }
+}
+
+pub(super) fn names_nobody(snag: Snag) -> bool {
+    matches!(
+        snag,
+        Snag::NoGit
+            | Snag::LicenceWaits
+            | Snag::Behind
+            | Snag::SignIn
+            | Snag::NoAccess
+            | Snag::NoSuchRepository
+            | Snag::Offline
+            | Snag::PushTooLong
+            | Snag::FetchTooLong
+            | Snag::StrangeServer
+            | Snag::Protected
+            | Snag::MergeTooLong
+            | Snag::Disturbed
+            | Snag::WentOn
+            | Snag::Unfinished(_)
+            | Snag::Busy
+            | Snag::NoRemote
+            | Snag::NoBranch
+            | Snag::NothingToCommit
+            | Snag::NoMessage
+    )
 }
