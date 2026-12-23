@@ -324,11 +324,10 @@ async fn an_agent_that_goes_on_by_itself_after_the_reset_is_at_work() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_end_of_a_conversation_is_no_sign_of_life() {
     let mut rig = rig().await;
-    let before = rig.latest_session().heard_at;
     let session = rig.told("SessionEnd", json!({ "reason": "other" })).await;
-    assert_eq!(session.heard_at, before);
+    assert_eq!(session.heard_at, None);
     let session = rig
         .told("SessionStart", json!({ "source": "startup" }))
         .await;
-    assert!(session.heard_at > before);
+    assert!(session.heard_at.is_some());
 }
