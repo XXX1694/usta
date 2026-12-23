@@ -1,0 +1,245 @@
+use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
+
+use super::commit::CommitId;
+use super::graph::{BEYOND, Graph, place, row};
+use super::strands::{Edge, Strand, Strands};
+
+pub const MOST_LANES: u16 = 48;
+const SPINE: u16 = 0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Part {
+    Through,
+    Above,
+    Below,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Line {
+    pub lane: u16,
+    pub part: Part,
+}
+
+type Link = (CommitId, Option<CommitId>);
+
+#[derive(Debug, Default)]
+pub(super) struct Lanes {
+    pub(super) dots: Vec<u16>,
+    pub(super) width: u16,
+    starts: Vec<u32>,
+    lines: Vec<Line>,
+    links: HashMap<Link, u16>,
+}
+
+#[derive(Default)]
+struct Room {
+    taken: Vec<BTreeMap<u32, u32>>,
+}
+
+impl Room {
+    fn is_free(&self, lane: u16, span: &Range<u32>) -> bool {
+        let Some(taken) = self.taken.get(usize::from(lane)) else {
+            return true;
+        };
+        let before = taken.range(..=span.end).next_back();
+        before.is_none_or(|(_, end)| *end < span.start)
+    }
+
+    fn take(&mut self, lane: u16, span: Range<u32>) {
+        let lane = usize::from(lane);
+        if self.taken.len() <= lane {
+            self.taken.resize_with(lane + 1, BTreeMap::new);
+        }
+        self.taken[lane].insert(span.start, span.end);
+    }
+
+    fn nearest(&self, span: &Range<u32>) -> u16 {
+        (SPINE + 1..MOST_LANES)
+            .find(|lane| self.is_free(*lane, span))
+            .unwrap_or(MOST_LANES)
+    }
+}
+
+fn span(strand: &Strand) -> Range<u32> {
+    strand.begins..strand.ends.max(strand.begins)
+}
+
+pub(super) trait Before {
+    fn lane_of(&self, id: CommitId) -> Option<u16>;
+    fn lane_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<u16>;
+}
+
+impl Lanes {
+    pub(super) fn lay(graph: &Graph, strands: &Strands, before: Option<&dyn Before>) -> Self {
+        let links = links_of(graph, strands);
+        let lanes = given(graph, strands, &links, before);
+        let dots: Vec<u16> = (0..row(graph.len()))
+            .map(|at| strands.owner(at).map_or(MOST_LANES, |owner| lanes[owner]))
+            .collect();
+        let (starts, lines) = drawn(graph.len(), strands, &lanes);
+        let widest = lines
+            .iter()
+            .map(|line| line.lane)
+            .chain(dots.iter().copied());
+        Self {
+            width: widest.max().map_or(0, |lane| lane + 1),
+            dots,
+            starts,
+            lines,
+            links: links
+                .into_iter()
+                .map(|(strand, link)| (link, lanes[strand]))
+                .collect(),
+        }
+    }
+
+    pub(super) fn lines(&self, at: usize) -> &[Line] {
+        match (self.starts.get(at), self.starts.get(at + 1)) {
+            (Some(from), Some(to)) => &self.lines[place(*from)..place(*to)],
+            _ => &[],
+        }
+    }
+
+    pub(super) fn lane_of_link(&self, link: &Link) -> Option<u16> {
+        self.links.get(link).copied()
+    }
+}
+
+fn links_of(graph: &Graph, strands: &Strands) -> HashMap<usize, Link> {
+    let id = |at: u32| graph.commits[place(at)].id;
+    let loose = strands
+        .edges
+        .iter()
+        .filter(|edge| strands.all[edge.strand].first.is_none());
+    loose
+        .map(|edge| {
+            let to = (edge.to != BEYOND).then(|| id(edge.to));
+            (edge.strand, (id(edge.from), to))
+        })
+        .collect()
+}
+
+fn remembered(
+    graph: &Graph,
+    strands: &Strands,
+    strand: usize,
+    links: &HashMap<usize, Link>,
+    before: &dyn Before,
+) -> Option<u16> {
+    let Some(first) = strands.all[strand].first else {
+        return before.lane_of_link(links.get(&strand)?);
+    };
+    let mut at = Some(first);
+    while let Some(here) = at.filter(|here| strands.owner(*here) == Some(strand)) {
+        if let Some(lane) = before.lane_of(graph.commits[place(here)].id) {
+            return Some(lane);
+        }
+        at = graph.first_parent(here);
+    }
+    None
+}
+
+fn given(
+    graph: &Graph,
+    strands: &Strands,
+    links: &HashMap<usize, Link>,
+    before: Option<&dyn Before>,
+) -> Vec<u16> {
+    let mut room = Room::default();
+    let mut lanes = vec![MOST_LANES; strands.all.len()];
+    let mut homeless = Vec::new();
+    for (at, strand) in strands.all.iter().enumerate() {
+        if at == 0 {
+            lanes[at] = SPINE;
+            continue;
+        }
+        let kept = before
+            .and_then(|before| remembered(graph, strands, at, links, before))
+            .filter(|lane| (SPINE + 1..MOST_LANES).contains(lane))
+            .filter(|lane| room.is_free(*lane, &span(strand)));
+        match kept {
+            Some(lane) => {
+                room.take(lane, span(strand));
+                lanes[at] = lane;
+            }
+            None => homeless.push(at),
+        }
+    }
+    for at in homeless {
+        let span = span(&strands.all[at]);
+        let lane = room.nearest(&span);
+        if lane < MOST_LANES {
+            room.take(lane, span);
+        }
+        lanes[at] = lane;
+    }
+    lanes
+}
+
+fn drawn(rows: usize, strands: &Strands, lanes: &[u16]) -> (Vec<u32>, Vec<Line>) {
+    let mut crowd = vec![0i64; rows + 1];
+    let mut counts = vec![0i64; rows + 1];
+    let last = |edge: &Edge| place(edge.to).min(rows);
+    for edge in &strands.edges {
+        let (from, to) = (place(edge.from), last(edge));
+        counts[from] += 1;
+        counts[from + 1] -= 1;
+        if to < rows {
+            counts[to] += 1;
+            counts[to + 1] -= 1;
+        }
+        let crowded = lanes[edge.strand] == MOST_LANES;
+        let sum = if crowded { &mut crowd } else { &mut counts };
+        sum[from + 1] += 1;
+        sum[to] -= 1;
+    }
+    for (at, _) in &strands.joins {
+        counts[place(*at)] += 1;
+        counts[place(*at) + 1] -= 1;
+    }
+    let mut starts = Vec::with_capacity(rows + 1);
+    let mut crowded = Vec::new();
+    let (mut total, mut here, mut packed) = (0u32, 0i64, 0i64);
+    for at in 0..rows {
+        starts.push(total);
+        here += counts[at];
+        packed += crowd[at];
+        if packed > 0 {
+            crowded.push(at);
+        }
+        total += u32::try_from(here).unwrap_or(0) + u32::from(packed > 0);
+    }
+    starts.push(total);
+    let nothing = Line {
+        lane: MOST_LANES,
+        part: Part::Through,
+    };
+    let mut lines = vec![nothing; place(total)];
+    let mut next: Vec<u32> = starts.clone();
+    let mut put = |at: usize, lane: u16, part: Part| {
+        lines[place(next[at])] = Line { lane, part };
+        next[at] += 1;
+    };
+    for edge in &strands.edges {
+        let lane = lanes[edge.strand];
+        let (from, to) = (place(edge.from), last(edge));
+        put(from, lane, Part::Below);
+        if to < rows {
+            put(to, lane, Part::Above);
+        }
+        if lane < MOST_LANES {
+            (from + 1..to).for_each(|at| put(at, lane, Part::Through));
+        }
+    }
+    for (at, strand) in &strands.joins {
+        put(place(*at), lanes[*strand], Part::Below);
+    }
+    for at in crowded {
+        put(at, MOST_LANES, Part::Through);
+    }
+    for at in 0..rows {
+        lines[place(starts[at])..place(starts[at + 1])].sort_unstable();
+    }
+    (starts, lines)
+}

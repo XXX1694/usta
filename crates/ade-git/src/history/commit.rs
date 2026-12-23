@@ -1,0 +1,50 @@
+use std::fmt;
+use std::sync::Arc;
+
+use chrono::{DateTime, Utc};
+
+const SHORT: usize = 7;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CommitId(pub(super) gix::ObjectId);
+
+impl CommitId {
+    pub fn parse(hex: &str) -> Option<Self> {
+        gix::ObjectId::from_hex(hex.as_bytes()).ok().map(Self)
+    }
+
+    pub fn short(&self) -> String {
+        self.0.to_hex_with_len(SHORT).to_string()
+    }
+}
+
+impl fmt::Display for CommitId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0.to_hex())
+    }
+}
+
+impl fmt::Debug for CommitId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.short())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Commit {
+    pub id: CommitId,
+    pub parents: Box<[CommitId]>,
+    pub subject: Box<str>,
+    pub author: Arc<str>,
+    pub seconds: i64,
+}
+
+impl Commit {
+    pub fn at(&self) -> DateTime<Utc> {
+        DateTime::from_timestamp(self.seconds, 0).unwrap_or_default()
+    }
+
+    pub fn is_merge(&self) -> bool {
+        self.parents.len() > 1
+    }
+}
