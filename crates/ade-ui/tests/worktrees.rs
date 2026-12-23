@@ -178,14 +178,12 @@ fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
         desk.problem(cx).is_some()
     });
     assert!(
-        desk.problem(cx)
-            .unwrap()
-            .contains("does not fit a branch"),
+        desk.problem(cx).unwrap().contains("does not fit a branch"),
         "{:?}",
         desk.problem(cx)
     );
     cx.update(|window, _| {
-        assert!(window.find(ids::NEW_SESSION_PROBLEM).visible());
+        assert!(window.find(ids::fault(ids::NEW_SESSION_FAULT)).visible());
         assert!(window.find(ids::NEW_SESSION_FORM).visible());
     });
     desk.cockpit.read_with(cx, |cockpit, _| {

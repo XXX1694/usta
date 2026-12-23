@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
 use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching};
+use crate::fault::Fault;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
 use crate::{demo, dialogs, layout_memory, prefs};
@@ -176,8 +177,7 @@ impl NewSessionForm {
     }
 
     fn first_focus(&self, cx: &App) -> Option<FocusHandle> {
-        let mends = self.in_the_way(cx).is_some_and(|told| told.step.is_some());
-        if mends {
+        if self.misses_a_step(cx) || self.fault(cx).is_some_and(|fault| fault.main.is_some()) {
             return Some(self.mend_focus.clone());
         }
         self.can_start(cx).then(|| self.start_focus.clone())
@@ -189,10 +189,24 @@ impl NewSessionForm {
             .flatten()
     }
 
+    fn misses_a_step(&self, cx: &App) -> bool {
+        self.in_the_way(cx).is_some_and(|told| told.step.is_some())
+    }
+
+    fn fault(&self, cx: &App) -> Option<Fault> {
+        let project = self.project.filter(|_| !self.misses_a_step(cx))?;
+        let view = self.cockpit.read(cx);
+        let of_the_worktree = view.slot_fault(project).cloned();
+        of_the_worktree.filter(|_| self.place(cx) == Place::Worktree)
+    }
+
     fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
             self.cockpit
                 .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
+        } else if let Some(mend) = self.fault(cx).and_then(|fault| fault.main) {
+            let cockpit = self.cockpit.clone();
+            window.defer(cx, move |window, cx| mend.run(&cockpit, window, cx));
         }
     }
 
@@ -255,7 +269,7 @@ impl NewSessionForm {
             self.waiting = false;
             let failed = self
                 .project
-                .is_some_and(|project| view.slot_problem(project).is_some());
+                .is_some_and(|project| view.slot_fault(project).is_some());
             if !failed {
                 window.close_dialog(cx);
             }

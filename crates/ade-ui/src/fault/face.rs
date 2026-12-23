@@ -2,8 +2,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Div, Entity, Hsla, IntoElement, Pixels, SharedString,
-    TestSupportExt, Window, div,
+    AnyElement, App, ClipboardItem, Div, Entity, FocusHandle, Hsla, IntoElement, Pixels,
+    SharedString, TestSupportExt, Window, div,
 };
 
 use super::{Fault, Mend, report};
@@ -54,6 +54,7 @@ pub(crate) struct Notice {
     cockpit: Entity<Cockpit>,
     sign_stands_beside: bool,
     yields: bool,
+    focus: Option<FocusHandle>,
     extra: Option<AnyElement>,
 }
 
@@ -65,6 +66,7 @@ impl Notice {
             cockpit: cockpit.clone(),
             sign_stands_beside: false,
             yields: false,
+            focus: None,
             extra: None,
         }
     }
@@ -89,6 +91,11 @@ impl Notice {
         self
     }
 
+    pub(crate) fn focused_by(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     pub(crate) fn closed_by(mut self, extra: impl IntoElement) -> Self {
         self.extra = Some(extra.into_any_element());
         self
@@ -109,7 +116,11 @@ impl RenderOnce for Notice {
         let is_open = *opened.read(cx) == Some(self.fault.name);
         let (ink, quiet): (Hsla, Hsla) = (cx.theme().foreground, cx.theme().muted_foreground);
         let main = self.fault.main.as_ref().map(|mend| {
-            let button = self.mends(mend, Button::new(ids::fault_main(place)));
+            let button = Button::new(ids::fault_main(place))
+                .when_some(self.focus.as_ref(), |button, focus| {
+                    button.track_focus(focus)
+                });
+            let button = self.mends(mend, button);
             match self.yields {
                 true => button.offered(ink, cx),
                 false => button.commit(false, cx),

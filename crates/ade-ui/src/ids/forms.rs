@@ -24,7 +24,7 @@ pub const NEW_SESSION_PLACE: &str = "new-session-place";
 pub const NEW_SESSION_PLACE_TABS: &str = "new-session-place-tabs";
 pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
-pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
+pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
 
 pub const SETTINGS: &str = "settings";
