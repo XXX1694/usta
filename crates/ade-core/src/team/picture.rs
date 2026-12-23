@@ -61,11 +61,13 @@ impl Picture {
     }
 
     pub fn is_over(&self) -> bool {
-        !self.members.is_empty() && self.members.iter().all(|member| !member.is_open())
+        let mut everyone = self.members.iter().chain([&self.main]);
+        !self.members.is_empty() && everyone.all(|member| !member.is_open())
     }
 
     pub fn ended(&self) -> Option<DateTime<Utc>> {
-        let last = self.members.iter().filter_map(Member::ended).max();
+        let everyone = self.members.iter().chain([&self.main]);
+        let last = everyone.filter_map(Member::ended).max();
         last.filter(|_| self.is_over())
     }
 
@@ -300,12 +302,16 @@ impl Picture {
 
     pub fn at_rest(mut self) -> Self {
         self.lets_go(self.at);
+        self.lead_is_done();
+        self.settles();
+        self
+    }
+
+    pub(super) fn lead_is_done(&mut self) {
         if self.main.is_open() {
             let heard = self.main.heard();
             self.main.ends(Standing::Done, heard);
         }
-        self.settles();
-        self
     }
 
     pub(super) fn lets_go(&mut self, at: DateTime<Utc>) {

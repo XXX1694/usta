@@ -79,8 +79,9 @@ fn a_member_is_at_work_until_it_reports_and_says_what_it_does_now() {
     assert_eq!(done.toll().unwrap().tokens, 31_000);
     assert_eq!(done.worked(crew.now()), TimeDelta::seconds(23));
     assert_eq!(picture.tokens(), Some(31_000));
-    assert!(picture.is_over());
-    assert_eq!(picture.took(), TimeDelta::seconds(23));
+    let rested = picture.at_rest();
+    assert!(rested.is_over());
+    assert_eq!(rested.took(), TimeDelta::seconds(23));
 }
 
 #[test]

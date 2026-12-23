@@ -37,6 +37,7 @@ pub struct Team {
     entries: Vec<Arc<Entry>>,
     members: HashSet<EventId>,
     let_go: Option<DateTime<Utc>>,
+    left_behind: Option<DateTime<Utc>>,
     revision: u64,
 }
 
@@ -107,6 +108,9 @@ impl Team {
         }
         if let Some(let_go) = self.let_go.filter(|let_go| *let_go <= at) {
             picture.lets_go(let_go);
+        }
+        if self.left_behind.is_some_and(|left| left <= at) {
+            picture.lead_is_done();
         }
         picture.settles();
         picture
@@ -208,7 +212,8 @@ impl Teams {
             matches!(&entry.what, What::Letter(letter) if letter.delivery == Delivery::Woke);
         let is_news = team.put(entry);
         if is_news && wakes {
-            let stirred = self.teams.remove(place);
+            let mut stirred = self.teams.remove(place);
+            stirred.left_behind = None;
             self.teams.push(stirred);
             self.parted = false;
         }
@@ -222,6 +227,11 @@ impl Teams {
             let was_there = team.began().is_some_and(|began| began <= at);
             was_there && !team.has_somebody_at_work(at)
         });
+        let last = self.teams.last_mut().filter(|_| self.parted);
+        if let Some(team) = last.filter(|team| team.left_behind.is_none()) {
+            team.left_behind = Some(at);
+            team.revision += 1;
+        }
     }
 
     fn home_of(&self, member: EventId) -> Option<usize> {

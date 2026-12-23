@@ -304,3 +304,25 @@ fn an_agent_the_turn_waits_for_is_told_apart_by_its_first_step() {
     crew.tell(step);
     assert_eq!(crew.picture().members[0].agent_id(), Some("a-server"));
 }
+
+#[test]
+fn a_team_is_over_when_whoever_leads_it_is_done_too() {
+    let mut crew = Crew::asked("Split the work");
+    let one = crew.launch(json!({ "description": "Add sub" }));
+    crew.reports(one, "Added sub.", None);
+    crew.pass(4);
+    crew.reads(None, "a.rs");
+    let at_work = crew.picture();
+    assert!(!at_work.is_over(), "the main agent still reads the result");
+    assert_eq!(at_work.ended(), None);
+    let rested = crew.picture().at_rest();
+    assert!(rested.is_over());
+
+    crew.pass(60);
+    crew.prompt("Now something else");
+    crew.reads(None, "b.rs");
+    let left = crew.picture();
+    assert!(left.is_over(), "the person went on to another thing");
+    assert_eq!(left.main.steps(), rested.main.steps());
+    assert_eq!(left.took(), rested.took());
+}

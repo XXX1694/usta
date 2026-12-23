@@ -15,6 +15,7 @@ pub(super) const DONE: &str = "Done";
 pub(super) const NO_REPORT: &str = "Ended without a report";
 pub(super) const NO_REASON: &str = "Stopped without saying why";
 pub(super) const MAIN: &str = "Main agent";
+pub(super) const LEAD_WORKS: &str = "Main agent at work";
 pub(super) const YOU: &str = "You";
 pub(super) const AN_AGENT: &str = "An agent";
 pub(super) const EVERYONE: &str = "Everyone";
@@ -171,7 +172,7 @@ pub(super) fn headline(picture: &Picture) -> Headline {
     let working = part(open, "at work");
     let (bright, rest) = match asking {
         Some(asking) => (asking, working),
-        None => (working.unwrap_or_default(), None),
+        None => (working.unwrap_or_else(|| LEAD_WORKS.to_owned()), None),
     };
     Headline {
         bright,

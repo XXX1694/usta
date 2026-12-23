@@ -185,7 +185,7 @@ impl TeamView {
                                 .truncate()
                                 .type_meta()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(SharedString::from(format!("also {}", others.join(", ")))),
+                                .child(SharedString::from(format!("also: {}", others.join(", ")))),
                         )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))

@@ -52,7 +52,7 @@ fn the_team_is_nameless_and_goes_through_everything_that_can_happen() {
     assert_eq!(standings(&after(2)), [Done, AsksYou, Works, Works]);
     assert_eq!(after(4).members[2].standing(), Failed);
     assert_eq!(after(5).members[2].rounds(), 2);
-    let over = after(usize::MAX);
+    let over = after(usize::MAX).at_rest();
     assert!(over.is_over());
     assert_eq!(standings(&over), [Done; 4]);
     assert_eq!(over.members[3].rounds(), 2);
