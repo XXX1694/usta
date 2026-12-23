@@ -39,6 +39,8 @@ pub struct Layout {
     #[serde(deserialize_with = "each_readable")]
     pub in_worktrees: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]
+    pub left_open: Vec<SessionId>,
+    #[serde(deserialize_with = "each_readable")]
     pub pinned: Vec<SessionId>,
     #[serde(deserialize_with = "each_readable")]
     pub folded: Vec<String>,

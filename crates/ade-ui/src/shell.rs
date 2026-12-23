@@ -81,6 +81,7 @@ impl Shell {
             );
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
+            cockpit.restore_left_open(kept.left_open.clone(), cx);
         });
         sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&kept.folded, cx));
         let subscriptions = [
@@ -150,6 +151,7 @@ impl Shell {
         let sidebar_hidden = view.sidebar_hidden();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
+        let left_open = view.open_now();
         let folded = self.sidebar.read(cx).folded();
         layout_memory::change(cx, |kept| {
             kept.sidebar_width = Some(widths.sidebar.into());
@@ -158,6 +160,7 @@ impl Shell {
             kept.panel_hidden = panel_hidden;
             kept.panel_waits = panel_waits;
             kept.pinned = pinned;
+            kept.left_open = left_open;
             kept.folded = folded;
         });
     }

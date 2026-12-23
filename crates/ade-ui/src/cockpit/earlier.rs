@@ -69,7 +69,7 @@ fn read(
 impl Cockpit {
     fn ended_in_window(&self, shelf: Shelf) -> impl Iterator<Item = &Arc<TaskSession>> {
         self.state.sessions().iter().filter(move |session| {
-            !session.is_active()
+            !self.state.is_open(session)
                 && session.project_id == Some(shelf.0)
                 && session.archived == shelf.1
                 && !self.is_pinned(session.id)
@@ -231,7 +231,7 @@ impl Cockpit {
             .state
             .sessions()
             .iter()
-            .filter(|session| !session.is_active() && !session.archived)
+            .filter(|session| !self.state.is_open(session) && !session.archived)
             .filter(|session| !self.is_pinned(session.id))
             .map(|session| EarlierTitle {
                 id: session.id,

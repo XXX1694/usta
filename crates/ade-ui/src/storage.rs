@@ -203,13 +203,18 @@ fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
 pub fn rested(mut session: TaskSession) -> TaskSession {
     if session.is_active() {
         let cut = cut_with_usta(&session);
+        let last_words = session.activity.take().filter(|_| {
+            let status = session.agent_status;
+            !session.prompt.is_empty()
+                && matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
+        });
         session.agent_status = match cut {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
         session.activity = Some(match &cut {
             Some(trouble) => trouble.cause.brief().to_owned(),
-            None => ENDED_WITH_USTA.to_owned(),
+            None => last_words.unwrap_or_else(|| ENDED_WITH_USTA.to_owned()),
         });
         session.trouble = cut;
         session.attention = None;
