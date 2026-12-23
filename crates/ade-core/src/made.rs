@@ -9,7 +9,7 @@ const SHORTEST_SUBJECT: usize = 6;
 const MAKING: [&str; 4] = ["commit", "merge", "cherry-pick", "revert"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Proof {
+pub enum Claim {
     Named,
     Told,
 }
@@ -46,16 +46,16 @@ impl GitCommand {
         (self.from - SLACK, self.to + SLACK)
     }
 
-    pub fn made(&self, hash: &str, subject: &str, at: DateTime<Utc>) -> Option<Proof> {
+    pub fn made(&self, hash: &str, subject: &str, at: DateTime<Utc>) -> Option<Claim> {
         let (from, to) = self.window();
         if at < from || at > to {
             return None;
         }
         if self.hashes().any(|told| hash.starts_with(told)) {
-            return Some(Proof::Told);
+            return Some(Claim::Told);
         }
         let named = subject.len() >= SHORTEST_SUBJECT && self.command.contains(subject);
-        named.then_some(Proof::Named)
+        named.then_some(Claim::Named)
     }
 
     fn hashes(&self) -> impl Iterator<Item = &str> {
@@ -107,7 +107,7 @@ mod tests {
             "ok\n[detached HEAD 1b00913c0] feat: a tree",
         ] {
             let command = GitCommand::of(&ran("git commit -F words.txt", said)).unwrap();
-            assert_eq!(command.made(HASH, "other", at(2)), Some(Proof::Told));
+            assert_eq!(command.made(HASH, "other", at(2)), Some(Claim::Told));
             assert_eq!(command.made(HASH, "other", at(60)), None, "another time");
             assert_eq!(command.made("ffff", "other", at(2)), None);
         }
@@ -118,7 +118,7 @@ mod tests {
         let line = "git add -A && git commit -qm 'feat: a tree of commits'";
         let command = GitCommand::of(&ran(line, "")).unwrap();
         let subject = "feat: a tree of commits";
-        assert_eq!(command.made(HASH, subject, at(1)), Some(Proof::Named));
+        assert_eq!(command.made(HASH, subject, at(1)), Some(Claim::Named));
         assert_eq!(command.made(HASH, subject, at(-30)), None);
         assert_eq!(command.made(HASH, "fix: other", at(1)), None);
         assert_eq!(command.made(HASH, "git", at(1)), None, "too short to tell");

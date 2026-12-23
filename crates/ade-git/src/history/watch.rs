@@ -76,6 +76,8 @@ mod tests {
             "worktrees/slot-1/logs/HEAD",
             "refs/stash",
             "COMMIT_EDITMSG",
+            "usta/checkpoints/HEAD",
+            "usta/checkpoints/refs/heads/main",
         ] {
             assert!(!moves_a_name(path), "{path}");
         }

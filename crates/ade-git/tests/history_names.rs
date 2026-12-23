@@ -10,7 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ade_git::{
-    ChangeKind, Distance, GitError, History, NameKind, Standing, commit_detail, commit_page,
+    ChangeKind, Checkpoints, Distance, GitError, History, NameKind, Standing, commit_detail, commit_page,
     create_branch, find_commit, watch_history,
 };
 use log::{assert_same, read};
@@ -112,6 +112,18 @@ fn a_worktree_is_a_living_branch() {
     let from_there = read(&folder);
     assert_eq!(from_there.branch(), Some("usta/login"));
     assert_eq!(from_there.lane(0), 0, "there its own line is the first");
+}
+
+#[test]
+fn the_points_an_agent_can_go_back_to_are_not_history() {
+    let repo = Repo::new();
+    repo.write("draft.txt", "not committed\n");
+    let points = Checkpoints::of(&repo.root, "session-1").unwrap();
+    points.take("before a try").unwrap();
+    assert_eq!(points.list().unwrap().len(), 1);
+    let ours = assert_same(&repo.root);
+    assert_eq!(ours.len(), 1);
+    assert_eq!(ours.names(0).len(), 1);
 }
 
 #[test]

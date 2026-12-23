@@ -2,7 +2,6 @@ use std::ops::Range;
 use std::panic::Location;
 use std::rc::Rc;
 
-use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
     InspectorElementId, LayoutId, Pixels, Style, Window, point, relative, size,
@@ -44,14 +43,6 @@ impl Grove {
             origin: bounds.origin,
             shifted: self.shifted,
         }
-    }
-}
-
-impl IntoElement for Grove {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
     }
 }
 

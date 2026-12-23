@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use ade_core::{GitCommand, Proof, SessionId};
+use ade_core::{Claim, GitCommand, SessionId};
 use ade_git::{CommitId, History};
 
 pub(crate) type Makers = HashMap<CommitId, SessionId>;
@@ -17,7 +17,7 @@ pub(super) fn makers(
         .map(|(at, commit)| (commit.seconds, at))
         .collect();
     by_time.sort_unstable();
-    let mut proven: HashMap<CommitId, (Proof, Option<SessionId>)> = HashMap::new();
+    let mut proven: HashMap<CommitId, (Claim, Option<SessionId>)> = HashMap::new();
     for command in commands {
         let (from, to) = command.window();
         let first = by_time.partition_point(|(seconds, _)| *seconds < from.timestamp());

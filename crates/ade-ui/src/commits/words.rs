@@ -101,6 +101,9 @@ pub(super) fn told(history: &History, at: usize, commit: &Commit) -> String {
         lines.push(HERE.to_owned());
     }
     lines.extend(standing(history.standing(at)).map(str::to_owned));
+    if history.is_shallow() && commit.parents.is_empty() {
+        lines.push(OLDER.to_owned());
+    }
     lines.join("\n")
 }
 

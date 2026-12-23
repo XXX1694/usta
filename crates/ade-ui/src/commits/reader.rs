@@ -1,11 +1,10 @@
-use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_git::{CommitDetail, CommitId, FileDiff};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Entity, FocusHandle, KeyDownEvent, ListAlignment, ListState,

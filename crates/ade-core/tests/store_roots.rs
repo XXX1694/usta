@@ -109,6 +109,9 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  ALTER TABLE sessions DROP COLUMN trouble;
                  ALTER TABLE sessions DROP COLUMN plan_five_hour_resets;
                  ALTER TABLE sessions DROP COLUMN plan_weekly_resets;
+                 DROP INDEX trace_events_git;
+                 DROP TRIGGER deleted_session_commit;
+                 DROP TABLE session_commits;
                  DROP TRIGGER deleted_session_unsent;
                  DROP TABLE unsent;
                  DROP TRIGGER deleted_session;

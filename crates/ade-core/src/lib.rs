@@ -35,7 +35,7 @@ pub use error::{StoreError, StoreTrouble};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
-pub use made::{GitCommand, Proof};
+pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use prefs::{PREFS_FILE, Prefs, PrefsError};
 pub use project::{Project, Surface, reordered};
