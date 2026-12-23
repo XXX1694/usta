@@ -49,7 +49,12 @@
 
 ### Changed
 
-- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there.
+- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there, and goes again when it is answered.
+- On a new install the side panel is hidden until an agent changes the first file. A layout you already have stays as it is.
+- Before the very first message Usta says that Claude Code has two short questions, what each means and what Enter does.
+- The first tasks to try stand still when a notice comes, and the one bright button is the one that leads on.
+- A tooltip comes only when you move the pointer onto a button, never because a button appeared under it.
+- The faint code in the background is gone from the side panel, and none of its words is cut any more.
 - A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.
 - Home starts with a sentence that says how many sessions need you, then lists every session in the order of attention. The line under a row fills as its tasks get done.
 - Roles of subagents, actions and states are icons; the word is in the tooltip.
