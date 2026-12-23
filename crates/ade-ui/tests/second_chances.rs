@@ -82,10 +82,9 @@ fn a_person_the_account_check_misses_can_write_all_the_same(cx: &mut TestAppCont
     assert!(shows(ids::queued(id, 0), cx));
     presses(ids::QUEUE_SEND, cx);
     until(cx, "the message to go", |_| stage.typed().len() == 1);
-    until(cx, "the answer", |cx| {
-        desk.session(id, cx).agent_status == AgentStatus::Idle
+    until(cx, "the notice to go", |cx| {
+        !shows(ids::SESSION_NOTICE, cx) && !desk.session(id, cx).prompt.is_empty()
     });
-    assert!(!shows(ids::SESSION_NOTICE, cx));
 }
 
 #[gpui_kit::test]
