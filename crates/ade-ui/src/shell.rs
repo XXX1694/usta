@@ -89,7 +89,7 @@ impl Shell {
         });
         sidebar.update(cx, |sidebar, cx| {
             sidebar.restore_folded(&kept.folded, cx);
-            sidebar.restore_commits(kept.commits_shown, kept.commits_height.map(px), cx);
+            sidebar.restore_commits(kept.commits_hidden, kept.commits_height.map(px), cx);
         });
         let subscriptions = [
             cx.observe(&cockpit, |this, _, cx| {
@@ -162,7 +162,7 @@ impl Shell {
         let pinned = view.pinned().to_vec();
         let sidebar = self.sidebar.read(cx);
         let folded = sidebar.folded();
-        let (commits_shown, commits_height) = (sidebar.commits_shown(), sidebar.commits_height());
+        let (commits_hidden, commits_height) = (sidebar.commits_hidden(), sidebar.commits_height());
         layout_memory::change(cx, |kept| {
             kept.sidebar_width = Some(widths.sidebar.into());
             kept.panel_width = Some(widths.panel.into());
@@ -171,7 +171,7 @@ impl Shell {
             kept.panel_waits = panel_waits;
             kept.pinned = pinned;
             kept.folded = folded;
-            kept.commits_shown = commits_shown;
+            kept.commits_hidden = commits_hidden;
             kept.commits_height = commits_height.map(f32::from);
         });
     }

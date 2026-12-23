@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use notify::RecursiveMode;
+
 use crate::error::GitError;
 use crate::relevance::Relevance;
 use crate::repo;
@@ -19,7 +21,34 @@ pub fn watch_history(
     let judge = Refs {
         common: common.clone(),
     };
-    begin(&[&common], judge, on_change)
+    begin(&[&common], RecursiveMode::Recursive, judge, on_change)
+}
+
+struct Birth {
+    git: PathBuf,
+}
+
+pub fn watch_for_git(
+    root: &Path,
+    on_change: impl Fn() + Send + 'static,
+) -> Result<Watch, GitError> {
+    let root = root.canonicalize()?;
+    let judge = Birth {
+        git: root.join(".git"),
+    };
+    begin(&[&root], RecursiveMode::NonRecursive, judge, on_change)
+}
+
+impl Judge for Birth {
+    fn judge(&self, event: &notify::Result<notify::Event>) -> Relevance {
+        let is_heard = event.as_ref().map_or(true, |event| {
+            event.need_rescan() || event.paths.iter().any(|path| path.starts_with(&self.git))
+        });
+        match is_heard {
+            true => Relevance::Change,
+            false => Relevance::Noise,
+        }
+    }
 }
 
 impl Judge for Refs {

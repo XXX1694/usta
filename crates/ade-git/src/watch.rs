@@ -38,7 +38,7 @@ pub fn watch(root: &Path, on_change: impl Fn() + Send + 'static) -> Result<Watch
     if !git_dir.starts_with(&root) {
         folders.push(&git_dir);
     }
-    begin(&folders, filter, on_change)
+    begin(&folders, RecursiveMode::Recursive, filter, on_change)
 }
 
 pub(crate) trait Judge: Send + 'static {
@@ -49,6 +49,7 @@ pub(crate) trait Judge: Send + 'static {
 
 pub(crate) fn begin(
     folders: &[&Path],
+    depth: RecursiveMode,
     judge: impl Judge,
     on_change: impl Fn() + Send + 'static,
 ) -> Result<Watch, GitError> {
@@ -61,7 +62,7 @@ pub(crate) fn begin(
         Config::default().with_event_kinds(EventKindMask::CORE),
     )?;
     for folder in folders {
-        watcher.watch(folder, RecursiveMode::Recursive)?;
+        watcher.watch(folder, depth)?;
     }
     let thread = thread::Builder::new()
         .name("usta-git-watch".to_owned())

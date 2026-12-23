@@ -88,7 +88,7 @@ pub(super) struct Inks {
 }
 
 impl Inks {
-    pub(super) fn of(cx: &App) -> Self {
+    pub(super) fn of(look: &Look, cx: &App) -> Self {
         let theme = cx.theme();
         let quiet = |hue: usize| {
             let hue: Hsla = rgb(drawn::SERIES[hue]).into();
@@ -98,7 +98,10 @@ impl Inks {
             lines: HUES.map(quiet),
             live: theme.primary,
             live_aside: mix(theme.background, theme.primary, token::HALF),
-            spine: fill::control(),
+            spine: match look.rests() {
+                true => mix(theme.background, fill::control(), token::HALF),
+                false => fill::control(),
+            },
             crowd: rgb(drawn::EDGE).into(),
             band: mix(theme.background, rgb(drawn::EDGE).into(), token::BAND_INK),
             ground: theme.background,
@@ -122,6 +125,10 @@ impl Inks {
 }
 
 impl Look {
+    pub(super) fn rests(&self) -> bool {
+        self.open.is_none()
+    }
+
     fn is_strong(&self, live: &Live) -> bool {
         let folder = Some(&live.folder);
         self.open.as_ref() == folder || self.pointed.as_ref() == folder

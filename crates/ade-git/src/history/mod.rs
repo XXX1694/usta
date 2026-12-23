@@ -23,7 +23,7 @@ pub use place::{commit_page, create_branch, find_commit};
 pub use refs::{Name, NameKind};
 pub use seen::{MOST_OPEN, View};
 pub use standing::{Distance, Standing};
-pub use watch::watch_history;
+pub use watch::{watch_for_git, watch_history};
 
 use graph::Graph;
 use lanes::{Before, Lanes, Place, Seat};

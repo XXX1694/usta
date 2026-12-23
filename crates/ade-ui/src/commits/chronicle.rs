@@ -105,6 +105,18 @@ impl Chronicle {
         self.shown().map(|book| book.page.clone())
     }
 
+    pub fn is_known(&self) -> bool {
+        self.has_a_tree().is_some()
+    }
+
+    pub(crate) fn has_a_tree(&self) -> Option<bool> {
+        match self.page()? {
+            Page::Written(history) => Some(!history.is_empty()),
+            Page::NoGit => Some(false),
+            Page::Reading | Page::Failed(_) => None,
+        }
+    }
+
     pub fn history(&self) -> Option<Arc<History>> {
         match &self.shown()?.page {
             Page::Written(history) => Some(Arc::clone(history)),

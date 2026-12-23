@@ -202,13 +202,6 @@ impl Cockpit {
         &self.terminals
     }
 
-    pub fn terminal_maximized(&self) -> bool {
-        self.terminal_maximized
-            && !self.panel_collapsed
-            && self.panel_tab == PanelTab::Terminal
-            && self.view == CenterView::Session
-    }
-
     pub fn availability(&self, agent: AgentKind) -> Availability {
         match agent {
             AgentKind::Claude => self.claude_availability(),
@@ -248,27 +241,6 @@ impl Cockpit {
 
     pub fn pending_only(&self) -> bool {
         self.pending_only
-    }
-
-    pub fn panel_tab(&self) -> PanelTab {
-        match self.panel_tab {
-            PanelTab::Team if self.team().is_none() => PanelTab::Changes,
-            tab => tab,
-        }
-    }
-
-    pub fn active_surface(&self) -> Option<Surface> {
-        let project = self.selected_project()?;
-        let devices = self
-            .selected
-            .map(|id| self.device_surfaces(id))
-            .unwrap_or_default();
-        [self.surface_of_the_agent(), self.surface]
-            .into_iter()
-            .flatten()
-            .find(|surface| project.has_surface(*surface) || devices.contains(surface))
-            .or_else(|| project.surfaces.first().copied())
-            .or_else(|| devices.first().copied())
     }
 
     pub fn skipped_events(&self) -> u64 {
@@ -365,29 +337,6 @@ impl Cockpit {
             self.pending_only = pending_only;
             cx.notify();
         }
-    }
-
-    pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
-        self.turn_from_commit();
-        self.panel_tab = tab;
-        self.reveal_panel();
-        if tab != PanelTab::Terminal {
-            self.terminal_maximized = false;
-        }
-        cx.notify();
-    }
-
-    pub fn show_chat(&mut self, cx: &mut Context<Self>) {
-        if self.terminal_maximized() {
-            self.terminal_maximized = false;
-            cx.notify();
-        }
-    }
-
-    pub fn show_surface(&mut self, surface: Surface, cx: &mut Context<Self>) {
-        self.surface = Some(surface);
-        self.stay_on(surface);
-        cx.notify();
     }
 
     pub fn reply(&self, reply: UserReply) -> bool {
