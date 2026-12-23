@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use ade_core::{AgentStatus, SessionId, TaskSession, time};
+use ade_core::{AgentStatus, Cause, SessionId, TaskSession, time};
 
 use crate::trouble;
 
@@ -20,6 +20,7 @@ pub struct Note {
 #[derive(Debug, Default)]
 pub struct Notifier {
     seen: HashMap<SessionId, AgentStatus>,
+    shared: HashMap<SessionId, Cause>,
 }
 
 fn was_busy(status: AgentStatus) -> bool {
@@ -32,8 +33,9 @@ fn was_busy(status: AgentStatus) -> bool {
 impl Notifier {
     pub fn session(&mut self, session: &TaskSession) -> Option<Note> {
         let now = session.agent_status;
+        let is_known = self.is_known_from_another(session);
         let before = self.seen.insert(session.id, now)?;
-        if before == now {
+        if before == now || is_known {
             return None;
         }
         let said = |fallback: &str| {
@@ -65,7 +67,23 @@ impl Notifier {
         })
     }
 
+    fn is_known_from_another(&mut self, session: &TaskSession) -> bool {
+        self.shared.remove(&session.id);
+        let shared = session
+            .trouble
+            .as_ref()
+            .filter(|trouble| trouble.cause.stops_every_agent() && !trouble.is_over)
+            .map(|trouble| trouble.cause.clone());
+        let Some(cause) = shared else {
+            return false;
+        };
+        let is_known = self.shared.values().any(|known| *known == cause);
+        self.shared.insert(session.id, cause);
+        is_known
+    }
+
     pub fn forget(&mut self, session: SessionId) {
+        self.shared.remove(&session);
         self.seen.remove(&session);
     }
 }
@@ -121,6 +139,32 @@ mod tests {
 
         notifier.forget(session.id);
         assert_eq!(notifier.session(&waiting), None);
+    }
+
+    #[test]
+    fn a_trouble_of_the_whole_account_is_announced_once() {
+        use ade_core::{Limit, Trouble};
+
+        let mut notifier = Notifier::default();
+        let stopped = |cause: Cause| {
+            let working = TaskSession::new("Totals", "", "/work/harbor_app");
+            let mut stopped = at(&working, AgentStatus::NeedsYou);
+            stopped.trouble = Some(Trouble::new(cause));
+            (at(&working, AgentStatus::Working), stopped)
+        };
+        let limit = || stopped(Cause::Limit(Limit::FiveHour));
+        let (first, second, other) = (limit(), limit(), stopped(Cause::Refused));
+        for (working, _) in [&first, &second, &other] {
+            notifier.session(working);
+        }
+        let note = notifier.session(&first.1).unwrap();
+        assert_eq!(note.message, "Plan limit used up");
+        assert_eq!(notifier.session(&second.1), None);
+        assert!(notifier.session(&other.1).is_some());
+
+        notifier.session(&first.0);
+        notifier.session(&second.0);
+        assert!(notifier.session(&second.1).is_some(), "it came anew");
     }
 
     #[test]

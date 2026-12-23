@@ -84,6 +84,14 @@ impl Cause {
         )
     }
 
+    pub fn stops_every_agent(&self) -> bool {
+        self.needs_an_account()
+            || matches!(
+                self,
+                Cause::Limit(_) | Cause::Overloaded | Cause::Offline | Cause::Billing
+            )
+    }
+
     pub fn needs_an_account(&self) -> bool {
         matches!(
             self,

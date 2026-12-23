@@ -42,7 +42,15 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .gap(space::S3)
         .type_prose()
         .text_color(cx.theme().muted_foreground)
-        .children(sentence.map(|said| div().max_w(width::SAMPLE).text_center().child(said)))
+        .children(sentence.map(|said| {
+            div()
+                .max_w(width::SAMPLE)
+                .text_center()
+                .when(said == ASK, |asked| {
+                    asked.type_title().text_color(cx.theme().foreground)
+                })
+                .child(said)
+        }))
         .children(examples)
         .children(opens.then(|| {
             Button::new(ids::SESSION_OPEN_TERMINAL)
