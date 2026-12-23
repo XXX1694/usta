@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{BusEvent, DiffStat, ProjectId, SessionId, TaskSession};
-use ade_git::{FileDiff, GitError, Snapshot, Watch};
+use ade_git::{FileDiff, GitError, Halfway, Snapshot, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -39,6 +39,7 @@ pub struct GitView {
     pub base: Option<String>,
     pub unmerged: u32,
     pub remote: bool,
+    pub under_way: Option<Halfway>,
 }
 
 impl GitView {
@@ -58,6 +59,7 @@ impl GitView {
             base,
             unmerged,
             remote: ade_git::has_origin(root).unwrap_or_default(),
+            under_way: ade_git::under_way(root),
         })
     }
 

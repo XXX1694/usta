@@ -2,11 +2,11 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, Held, StoreTrouble};
+use ade_core::{BusEvent, Held, StoreError, StoreTrouble};
 use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
-use super::{CenterView, Change, Cockpit};
+use super::{CenterView, Change, Cockpit, Trouble};
 use crate::fault::{Fault, about_a_stray, about_deafness, about_history, about_outage};
 use crate::place::{self, Stray};
 use crate::prefs;
@@ -23,6 +23,7 @@ pub(super) struct Keeping {
     opening: bool,
     wants_anew: bool,
     outage: Option<StoreTrouble>,
+    recorder: Option<watch::Receiver<Option<StoreTrouble>>>,
     deaf: Option<String>,
     stray: Option<Stray>,
     put_away: HashSet<&'static str>,
@@ -38,6 +39,7 @@ impl Default for Keeping {
             opening: false,
             wants_anew: false,
             outage: None,
+            recorder: None,
             deaf: None,
             stray: None,
             put_away: HashSet::new(),
@@ -81,6 +83,7 @@ impl Cockpit {
         self.keeping.opening = false;
         self.keeping.wants_anew = false;
         self.keeping._tries = Task::ready(());
+        self.keeping.recorder = Some(outage.clone());
         self.keeping._follows = cx.spawn(async move |this, cx| {
             while outage.changed().await.is_ok() {
                 if outage.borrow().is_some() {
@@ -125,6 +128,8 @@ impl Cockpit {
 
     pub(crate) fn history_was_changed(&mut self, cx: &mut Context<Self>) {
         self.keeping.opening = false;
+        let recorder = self.keeping.recorder.as_ref();
+        self.keeping.outage = recorder.and_then(|recorder| *recorder.borrow());
         self.refresh_earlier(cx);
         cx.emit(Change::HistoryRenewed);
         cx.notify();
@@ -134,6 +139,20 @@ impl Cockpit {
         self.keeping.opening = false;
         self.keeping.outage = Some(why);
         cx.notify();
+    }
+
+    pub(super) fn store_failed(
+        &mut self,
+        error: &StoreError,
+        told: Trouble,
+        cx: &mut Context<Self>,
+    ) {
+        tracing::warn!(%error, told = %told.title, "the store failed");
+        if error.trouble() == StoreTrouble::Damaged {
+            self.history_stays_as_it_is(StoreTrouble::Damaged, cx);
+        } else if self.keeping.outage.is_none() {
+            self.report(told, cx);
+        }
     }
 
     pub fn fault_of_history(&self) -> Option<Fault> {

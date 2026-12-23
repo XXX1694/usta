@@ -1,6 +1,9 @@
 use std::fmt;
+use std::path::Path;
 
 use gix::state::InProgress;
+
+use crate::repo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Halfway {
@@ -23,6 +26,10 @@ impl fmt::Display for Halfway {
             Halfway::Patches => "row of patches",
         })
     }
+}
+
+pub fn under_way(root: &Path) -> Option<Halfway> {
+    halfway(&repo::open(root).ok()?)
 }
 
 pub(crate) fn halfway(repo: &gix::Repository) -> Option<Halfway> {

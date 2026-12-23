@@ -33,7 +33,7 @@ pub use begin::{begin, introduce, introduces_everywhere};
 pub use collect::Collected;
 pub use diff::{FileDiff, changes};
 pub use error::{GitError, NotReady};
-pub use halfway::Halfway;
+pub use halfway::{Halfway, under_way};
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
 pub use lease::Holders;

@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use ade_git::Passing;
+use ade_git::{Halfway, Passing};
 use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
@@ -17,6 +17,7 @@ pub struct Mark {
     ahead: u32,
     has_server: bool,
     has_conflicts: bool,
+    under_way: Option<Halfway>,
 }
 
 impl Mark {
@@ -27,6 +28,7 @@ impl Mark {
             ahead: view.snapshot.ahead,
             has_server: view.remote,
             has_conflicts: view.snapshot.has_conflicts(),
+            under_way: view.under_way,
         }
     }
 }

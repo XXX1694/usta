@@ -119,9 +119,9 @@ impl Cockpit {
             this.update(cx, |this, cx| match written {
                 Ok(()) => this.refresh_earlier(cx),
                 Err(error) => {
-                    tracing::warn!(%error, "a session was not saved");
-                    let why = format!("It is back after a restart. {error}");
-                    this.report(Trouble::new("session-kept", NOT_KEPT, why), cx);
+                    let told =
+                        Trouble::new("session-kept", NOT_KEPT, "It is back after a restart.");
+                    this.store_failed(&error, told, cx);
                 }
             })
             .ok();
@@ -145,9 +145,9 @@ impl Cockpit {
             this.update(cx, |this, cx| match deleted {
                 Ok(()) => this.let_go_of(&session, cx),
                 Err(error) => {
-                    tracing::warn!(%error, "a session was not deleted");
-                    let why = format!("It is still in the list. {error}");
-                    this.report(Trouble::new("session-deleted", NOT_DELETED, why), cx);
+                    let told =
+                        Trouble::new("session-deleted", NOT_DELETED, "It is still in the list.");
+                    this.store_failed(&error, told, cx);
                 }
             })
             .ok();

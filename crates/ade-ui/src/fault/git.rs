@@ -71,12 +71,12 @@ pub(crate) fn about_an_address(address: String, session: SessionId, stopped: Fau
     let (headline, advice) = if stopped.name == name_of(Snag::Offline) {
         (
             "There is no way to this address",
-            "It may have a typing mistake, or this Mac is offline. Usta did not keep it.",
+            "Look for a typing mistake, or this Mac is offline. It was not kept.",
         )
     } else {
         (
             "There is no repository at this address",
-            "It may have a typing mistake, or your account does not see it. Usta did not keep it.",
+            "Look for a typing mistake, or your account does not see it. It was not kept.",
         )
     };
     let raw = stopped.raw.unwrap_or_default();

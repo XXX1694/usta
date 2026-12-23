@@ -127,6 +127,21 @@ fn a_note_goes_when_somebody_else_repairs_its_cause(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_note_goes_when_the_merge_it_offers_has_begun(cx: &mut TestAppContext) {
+    let (desk, _shell, cx) = started(cx);
+    shared(&desk);
+    a_colleague_pushes(&desk, "theirs.txt", "theirs\n");
+    desk.repo.write("mine.txt", "mine\n");
+    desk.repo.commit_all("mine");
+    push(&desk, cx);
+    assert_eq!(desk.said(cx), "The server has commits you do not have");
+    desk.repo.git(&["fetch", "--quiet", "origin"]);
+    desk.repo
+        .git(&["merge", "--no-commit", "--quiet", "origin/main"]);
+    wait_until(cx, "the note to go", |cx| desk.note(cx).is_none());
+}
+
+#[gpui_kit::test]
 fn a_lock_that_is_gone_takes_its_note_along(cx: &mut TestAppContext) {
     let (desk, _shell, cx) = started(cx);
     let lock = desk.repo.root.join(".git/index.lock");
