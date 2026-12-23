@@ -6,44 +6,66 @@ use crate::pool::project_key;
 use crate::repo;
 use crate::run::{Git, args};
 
-pub fn rehouse(old: &Path, new: &Path, home_root: &Path) -> Result<bool, GitError> {
-    let root = repo::root(&repo::open(new)?.main_repo()?)?;
-    let new = new.canonicalize()?;
-    let Some(old_root) = same_place_in(old, &new, &root) else {
+const POINTER: &str = "gitdir: ";
+
+pub fn rehouse(moved: &Path, home_root: &Path) -> Result<bool, GitError> {
+    let main = repo::open(moved)?.main_repo()?;
+    let (root, common) = (repo::root(&main)?, repo::common_dir(&main)?);
+    let Ok(home_root) = home_root.canonicalize() else {
         return Ok(false);
     };
-    let slots = home_root.join(project_key(&old_root));
-    if !slots.is_dir() {
-        return Ok(false);
-    }
-    let slots = slots.canonicalize()?;
     let known_as = home_root.join(project_key(&root));
-    if fs::symlink_metadata(&known_as).is_err() {
-        link(&slots, &known_as)?;
-    }
-    let kept: Vec<PathBuf> = fs::read_dir(&slots)?
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|slot| slot.join(".git").is_file())
-        .collect();
-    let paths: Vec<&str> = kept
-        .iter()
-        .map(|slot| repo::utf8(slot))
-        .collect::<Result<_, _>>()?;
-    if !paths.is_empty() {
+    let mut found = false;
+    for pool in folders_in(&home_root)? {
+        let kept: Vec<PathBuf> = folders_in(&pool)?
+            .into_iter()
+            .filter(|slot| belongs_to(&common, slot))
+            .collect();
+        if kept.is_empty() {
+            continue;
+        }
+        if fs::symlink_metadata(&known_as).is_err() {
+            link(&pool, &known_as)?;
+        }
+        let paths: Vec<&str> = kept
+            .iter()
+            .map(|slot| repo::utf8(slot))
+            .collect::<Result<_, _>>()?;
         Git::at(&root).run(&args(&[&["worktree", "repair"], &paths]))?;
+        found = true;
     }
-    Ok(true)
+    Ok(found)
 }
 
-fn same_place_in(old: &Path, new: &Path, root: &Path) -> Option<PathBuf> {
-    let inside = new.strip_prefix(root).ok()?;
-    if inside.as_os_str().is_empty() {
-        return Some(old.to_owned());
+fn folders_in(place: &Path) -> Result<Vec<PathBuf>, GitError> {
+    let mut folders = Vec::new();
+    for entry in fs::read_dir(place)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            folders.push(entry.path());
+        }
     }
-    old.ends_with(inside)
-        .then(|| old.ancestors().nth(inside.components().count()))?
-        .map(Path::to_path_buf)
+    folders.sort_unstable();
+    Ok(folders)
+}
+
+fn belongs_to(common: &Path, slot: &Path) -> bool {
+    let entry = slot.join(".git");
+    let Ok(pointer) = fs::read_to_string(&entry) else {
+        return false;
+    };
+    let name = pointer
+        .strip_prefix(POINTER)
+        .and_then(|admin| Path::new(admin.trim_end()).file_name());
+    let Some(name) = name else {
+        return false;
+    };
+    let kept = common.join("worktrees").join(name).join("gitdir");
+    let Ok(known) = fs::read_to_string(kept) else {
+        return false;
+    };
+    let same = |path: &Path| path.canonicalize().ok();
+    same(Path::new(known.trim_end())).is_some_and(|known| Some(known) == same(&entry))
 }
 
 #[cfg(unix)]
@@ -54,25 +76,4 @@ fn link(target: &Path, at: &Path) -> std::io::Result<()> {
 #[cfg(not(unix))]
 fn link(_: &Path, _: &Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_project_inside_a_repository_finds_where_the_repository_was() {
-        let place = |old: &str, new: &str, root: &str| {
-            same_place_in(Path::new(old), Path::new(new), Path::new(root))
-        };
-        assert_eq!(
-            place("/a/shop", "/b/shop", "/b/shop"),
-            Some("/a/shop".into())
-        );
-        assert_eq!(
-            place("/a/mono/web/app", "/b/mono/web/app", "/b/mono"),
-            Some("/a/mono".into())
-        );
-        assert_eq!(place("/a/elsewhere", "/b/mono/web", "/b/mono"), None);
-    }
 }
