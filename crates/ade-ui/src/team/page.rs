@@ -211,6 +211,7 @@ impl TeamView {
                     .w_full()
                     .type_body()
                     .text_color(theme.muted_foreground)
+                    .text_ellipsis()
                     .line_clamp(team::TASK_LINES)
                     .child(SharedString::from(asked)),
             )

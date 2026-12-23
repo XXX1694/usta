@@ -32,6 +32,7 @@ fn in_full(urgent: Urgent, is_beside: bool, cx: &App) -> Div {
     let whole = |text: String| {
         div()
             .w_full()
+            .text_ellipsis()
             .line_clamp(team::URGENT_LINES)
             .child(SharedString::from(text))
     };
@@ -53,6 +54,7 @@ fn in_full(urgent: Urgent, is_beside: bool, cx: &App) -> Div {
                         mono(what, cx)
                             .flex_1()
                             .min_w_0()
+                            .text_ellipsis()
                             .line_clamp(team::URGENT_LINES),
                     )
                 })

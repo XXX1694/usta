@@ -222,6 +222,7 @@ impl TeamView {
                     .py(space::S2)
                     .rounded(radius::MD)
                     .bg(fill::inset(cx))
+                    .text_ellipsis()
                     .line_clamp(team::ASKED_LINES),
             )
             .child(answers)

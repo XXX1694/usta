@@ -154,6 +154,7 @@ impl TeamView {
                 div()
                     .w_full()
                     .type_body()
+                    .text_ellipsis()
                     .line_clamp(team::FOUND_LINES)
                     .child(SharedString::from(cast.near(&first_words(text)))),
             )
