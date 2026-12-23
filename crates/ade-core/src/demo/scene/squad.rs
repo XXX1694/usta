@@ -4,8 +4,9 @@ use super::beat::{Act, Hire, Who};
 use super::teller::{Member, Teller};
 use crate::ids::EventId;
 use crate::letter::Delivery;
+use crate::session::AgentStatus;
 use crate::toll::Toll;
-use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 const REPORTED: &str = "Subagent reported back";
 
@@ -91,7 +92,28 @@ impl Teller {
         self.publish(letter, 0);
     }
 
+    pub(super) fn goes_on(&mut self, who: Who) {
+        let Some(by) = self.by(who).map(|by| by.launch) else {
+            return;
+        };
+        let own = self.open.take_if(|card| card.parent_id == Some(by));
+        let Some(mut card) = own else {
+            return;
+        };
+        if let TracePayload::Permission {
+            asked, decision, ..
+        } = &mut card.payload
+        {
+            *asked = None;
+            *decision = Some(PermissionDecision::AllowOnce);
+        }
+        self.publish(card, 0);
+        self.session.agent_status = AgentStatus::Working;
+        self.session.attention = None;
+    }
+
     pub(super) fn hands_in(&mut self, at: usize, text: &'static str, tokens: u64) {
+        self.goes_on(Who::Helper(at));
         let row = self.told_by(Who::Helper(at), TraceKind::Subagent, REPORTED);
         let agent = row.agent_id.clone();
         let report = row.with_payload(TracePayload::Report {

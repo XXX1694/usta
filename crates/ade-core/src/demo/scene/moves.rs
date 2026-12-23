@@ -211,6 +211,7 @@ impl Teller {
     }
 
     fn begins(&mut self, who: Who, step: &'static Step) {
+        self.goes_on(who);
         let by = match who {
             Who::Main => None,
             Who::Helper(at) => self.member(at),

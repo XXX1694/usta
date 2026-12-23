@@ -81,7 +81,7 @@ fn a_member_is_at_work_until_it_reports_and_says_what_it_does_now() {
     assert_eq!(picture.tokens(), Some(31_000));
     let rested = picture.at_rest();
     assert!(rested.is_over());
-    assert_eq!(rested.took(), TimeDelta::seconds(23));
+    assert_eq!(rested.took(), TimeDelta::seconds(24), "from the prompt");
 }
 
 #[test]

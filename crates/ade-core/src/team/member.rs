@@ -3,12 +3,10 @@ use std::sync::Arc;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::entry::{Entry, Launch, What};
-use super::span::{Span, SpanKind, Spans};
+use super::span::{QUIET, Span, SpanKind, Spans, Stretch, idle_while, joined};
 use crate::ids::EventId;
-use crate::timeline::RowLabel;
+use crate::timeline::{RowKind, RowLabel};
 use crate::toll::Toll;
-
-const QUIET: TimeDelta = TimeDelta::seconds(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
@@ -31,6 +29,13 @@ impl Standing {
 struct Ending {
     standing: Standing,
     at: DateTime<Utc>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Act {
+    id: EventId,
+    holds: bool,
+    stretch: Stretch,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +62,9 @@ pub struct Member {
     toll: Option<Toll>,
     ending: Option<Ending>,
     spans: Spans,
+    acts: Vec<Act>,
+    failures: Vec<DateTime<Utc>>,
+    drives: bool,
     pub(super) waits_for: Vec<EventId>,
 }
 
@@ -87,6 +95,9 @@ impl Member {
             toll: None,
             ending: None,
             spans,
+            acts: Vec::new(),
+            failures: Vec::new(),
+            drives: false,
             waits_for: Vec::new(),
         }
     }
@@ -147,6 +158,14 @@ impl Member {
 
     pub fn spans(&self) -> &[Span] {
         self.spans.all()
+    }
+
+    pub fn failures(&self) -> &[DateTime<Utc>] {
+        &self.failures
+    }
+
+    pub fn drives_a_device(&self) -> bool {
+        self.drives
     }
 
     pub fn rounds(&self) -> usize {
@@ -237,6 +256,21 @@ impl Member {
         self.running.iter().any(|entry| entry.id == launch)
     }
 
+    pub(super) fn at_work(&self) -> impl Iterator<Item = Stretch> + '_ {
+        self.spans.whole()
+    }
+
+    pub(super) fn waited_while(&mut self, others: Vec<Stretch>, now: DateTime<Utc>) {
+        let others = joined(others, now);
+        let acts = |holds: bool| {
+            let acts = self.acts.iter().filter(move |act| act.holds == holds);
+            joined(acts.map(|act| act.stretch).collect(), now)
+        };
+        let mut waits = idle_while(&others, &acts(false), self.began, now);
+        waits.extend(acts(true));
+        self.spans.rests_in(&joined(waits, now), now);
+    }
+
     pub(super) fn is_quiet(&self, at: DateTime<Utc>) -> bool {
         at - self.heard >= QUIET
     }
@@ -260,10 +294,23 @@ impl Member {
     pub(super) fn begins(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
         self.hear(at);
         self.running.push(Arc::clone(entry));
+        self.drives |= matches!(&entry.what, What::Step(step) if step.kind == RowKind::Device);
+        self.acts.push(Act {
+            id: entry.id,
+            holds: matches!(entry.what, What::Launch(_)),
+            stretch: Stretch {
+                from: at,
+                until: None,
+            },
+        });
     }
 
     pub(super) fn finishes(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
         self.running.retain(|running| running.id != entry.id);
+        let mut acts = self.acts.iter_mut().rev();
+        if let Some(act) = acts.find(|act| act.id == entry.id) {
+            act.stretch.until = Some(at);
+        }
         self.heard = self.heard.max(at);
         self.latest = Some(Arc::clone(entry));
     }
@@ -287,8 +334,16 @@ impl Member {
         }
     }
 
-    pub(super) fn says(&mut self, line: &str, at: DateTime<Utc>) {
+    pub(super) fn says(&mut self, id: EventId, line: &str, at: DateTime<Utc>) {
         self.hear(at);
+        self.acts.push(Act {
+            id,
+            holds: false,
+            stretch: Stretch {
+                from: at,
+                until: Some(at),
+            },
+        });
         self.said = Some(line.to_owned());
     }
 
@@ -310,6 +365,7 @@ impl Member {
 
     pub(super) fn fails(&mut self, why: &str, at: DateTime<Utc>) {
         self.ends(Standing::Failed, at);
+        self.failures.push(at);
         if !why.is_empty() {
             self.fault = Some(why.to_owned());
         }

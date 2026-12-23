@@ -34,6 +34,7 @@ const STILL_HERE: TimeDelta = TimeDelta::minutes(15);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Team {
     goal: Option<String>,
+    asked_at: Option<DateTime<Utc>>,
     entries: Vec<Arc<Entry>>,
     members: HashSet<EventId>,
     let_go: Option<DateTime<Utc>>,
@@ -55,7 +56,8 @@ impl Team {
     }
 
     pub fn began(&self) -> Option<DateTime<Utc>> {
-        self.entries.iter().map(|entry| entry.from).min()
+        let first = self.entries.iter().map(|entry| entry.from).min()?;
+        Some(self.asked_at.map_or(first, |asked| asked.min(first)))
     }
 
     pub fn heard(&self) -> Option<DateTime<Utc>> {
@@ -159,6 +161,7 @@ impl Team {
 pub struct Teams {
     teams: Vec<Team>,
     goal: Option<String>,
+    asked_at: Option<DateTime<Utc>>,
     parted: bool,
 }
 
@@ -223,8 +226,9 @@ impl Teams {
     fn prompted(&mut self, event: &TraceEvent) {
         let at = whole(event.started_at);
         self.goal = Some(event.summary.clone()).filter(|goal| !goal.is_empty());
+        self.asked_at = Some(at);
         self.parted = self.teams.last().is_none_or(|team| {
-            let was_there = team.began().is_some_and(|began| began <= at);
+            let was_there = team.began().is_some_and(|began| began < at);
             was_there && !team.has_somebody_at_work(at)
         });
         let last = self.teams.last_mut().filter(|_| self.parted);
@@ -264,6 +268,7 @@ impl Teams {
     fn open_a_team(&mut self) {
         self.teams.push(Team {
             goal: self.goal.clone(),
+            asked_at: self.asked_at,
             ..Team::default()
         });
         self.parted = false;

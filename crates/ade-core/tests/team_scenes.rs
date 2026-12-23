@@ -107,3 +107,23 @@ fn every_team_can_be_played_again_and_ends_as_it_was() {
         assert!(reel.length().as_secs() <= 15, "{}", scene.name());
     }
 }
+
+#[test]
+fn a_team_that_is_done_leaves_no_question_open() {
+    for scene in Scene::ALL.into_iter().filter(|scene| scene.has_a_team()) {
+        let mut staged = scene.set();
+        let mut events = std::mem::take(&mut staged.events);
+        while let Some(played) = staged.player.play() {
+            events.extend(played.events);
+        }
+        let mut last = std::collections::HashMap::new();
+        for event in &events {
+            if let BusEvent::Trace(trace) = event
+                && Some(trace.session_id) == staged.shown
+            {
+                last.insert(trace.id, trace.awaits_user());
+            }
+        }
+        assert!(last.into_values().all(|awaits| !awaits), "{}", scene.name());
+    }
+}

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
@@ -6,6 +6,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use super::entry::{Answer, Back, Entry, What};
 use super::member::{Member, Standing};
 use super::moment::{Moment, Part};
+use super::span::Stretch;
 use super::word::{Party, Word, WordKind};
 use crate::ids::EventId;
 use crate::letter::{Delivery, Letter};
@@ -107,6 +108,26 @@ impl Picture {
         self.files.iter().filter(|file| file.is_shared())
     }
 
+    pub fn marked(&self) -> HashSet<EventId> {
+        let on_one_file = self.shared_files().flat_map(|file| &file.by);
+        let mut marked: HashSet<EventId> = on_one_file.copied().flatten().collect();
+        let mut named: HashMap<&str, Vec<EventId>> = HashMap::new();
+        let mut drivers = Vec::new();
+        for member in &self.members {
+            let Some(key) = member.key() else {
+                continue;
+            };
+            let name = member.name().unwrap_or(member.task());
+            named.entry(name).or_default().push(key);
+            if member.drives_a_device() {
+                drivers.push(key);
+            }
+        }
+        let alike = named.into_values().chain([drivers]);
+        marked.extend(alike.filter(|keys| keys.len() > 1).flatten());
+        marked
+    }
+
     fn whoever(&mut self, key: Option<EventId>, entry: &Entry) -> &mut Member {
         let Some(key) = key else {
             return &mut self.main;
@@ -196,7 +217,7 @@ impl Picture {
                 self.whoever(by, entry).asks_you(entry, at);
                 self.say(WordKind::Ask, (Party::of(by), Party::You), moment);
             }
-            What::Said(line) => self.whoever(by, entry).says(line, at),
+            What::Said(line) => self.whoever(by, entry).says(entry.id, line, at),
             What::Report(_) | What::Fault(_) => {}
         }
     }
@@ -338,6 +359,24 @@ impl Picture {
             let holds = own.iter().any(|child| member.holds(*child));
             let rests = !member.has_a_step() && (holds || member.is_quiet(at));
             member.waits_for = if rests { own } else { Vec::new() };
+        }
+        self.finds_who_waited();
+    }
+
+    fn finds_who_waited(&mut self) {
+        let at_work: Vec<(Option<EventId>, Vec<Stretch>)> = self
+            .members
+            .iter()
+            .map(|member| (member.launched_by(), member.at_work().collect()))
+            .collect();
+        let at = self.at;
+        for member in std::iter::once(&mut self.main).chain(&mut self.members) {
+            let key = member.key();
+            let own = at_work.iter().filter(|(by, _)| *by == key);
+            let own: Vec<Stretch> = own.flat_map(|(_, spans)| spans).copied().collect();
+            if member.is_open() && !own.is_empty() {
+                member.waited_while(own, at);
+            }
         }
     }
 }

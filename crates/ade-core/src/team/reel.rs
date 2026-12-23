@@ -11,11 +11,11 @@ use crate::ids::EventId;
 
 const SHORTEST: f32 = 4.0;
 const LONGEST: f32 = 14.0;
-const PER_STOP: f32 = 0.45;
-const PER_STEP: f32 = 0.03;
+const PER_EVENT: f32 = 0.5;
+const PER_SILENCE: f32 = 0.5;
+const PER_STEP: f32 = 0.12;
 const LONGEST_SILENCE: f32 = 20.0;
 const PACE: f32 = 0.5;
-const LEAST: f32 = 0.05;
 const LAST_LOOK: f32 = 0.9;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -36,9 +36,9 @@ pub struct Reel {
     stops: Vec<Stop>,
 }
 
-fn weight(silence: TimeDelta) -> f32 {
-    let seconds = silence.as_seconds_f32().clamp(0.0, LONGEST_SILENCE);
-    (1.0 + seconds / PACE).ln()
+fn silence(length: TimeDelta) -> f32 {
+    let seconds = length.as_seconds_f32().clamp(0.0, LONGEST_SILENCE);
+    (1.0 + seconds / PACE).ln() / (1.0 + LONGEST_SILENCE / PACE).ln()
 }
 
 fn seconds(film: f32) -> Duration {
@@ -61,20 +61,21 @@ impl Reel {
         };
         let words = team.pictured(&moments, last).words;
         let told: HashSet<DateTime<Utc>> = words.iter().map(|word| word.at).collect();
-        let steps = moments.len().saturating_sub(words.len()) as f32;
-        let length = words.len() as f32 * PER_STOP + steps * PER_STEP;
-        let length = length.clamp(SHORTEST, LONGEST);
         let mut before = None;
         let weights: Vec<f32> = moments
             .iter()
             .map(|moment| {
                 let is_told = before != Some(moment.at) && told.contains(&moment.at);
-                let silence = moment.at - before.unwrap_or(first);
+                let silence = silence(moment.at - before.unwrap_or(first));
                 before = Some(moment.at);
-                weight(silence).max(if is_told { LEAST } else { 0.0 })
+                match is_told {
+                    true => PER_EVENT + silence * PER_SILENCE,
+                    false => silence * PER_STEP,
+                }
             })
             .collect();
         let whole: f32 = weights.iter().sum::<f32>().max(f32::EPSILON);
+        let length = whole.clamp(SHORTEST, LONGEST);
         let mut film = 0.0;
         let mut knots = vec![(Duration::ZERO, first)];
         for (moment, weight) in moments.iter().zip(weights) {
