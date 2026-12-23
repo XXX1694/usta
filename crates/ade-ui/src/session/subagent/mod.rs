@@ -51,6 +51,12 @@ pub(super) fn block(
         room: composer::room(view.composer_width.get()),
         now: time::now(),
         worked: view.cockpit.read(cx).worked(key, time::now()),
+        root: view
+            .cockpit
+            .read(cx)
+            .selected_session()
+            .map(|session| session.project_root.clone())
+            .unwrap_or_default(),
         sign: view.sign_where_needed(subagent, cx),
     };
     let hover = fill::hover(cx);

@@ -125,7 +125,11 @@ impl TeamView {
             .children(self.film_keys(picture, cx))
     }
 
-    pub(super) fn found(&self, picture: &Picture, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn found(
+        &self,
+        (picture, cast): (&Picture, &Cast),
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
         let last = picture.member(who_checked(picture)?)?;
         let (_, text) = last.report()?;
         let key = last.key();
@@ -151,7 +155,7 @@ impl TeamView {
                     .w_full()
                     .type_body()
                     .line_clamp(team::FOUND_LINES)
-                    .child(SharedString::from(first_words(text))),
+                    .child(SharedString::from(cast.near(&first_words(text)))),
             )
             .test_support();
         Some(block.into_any_element())
@@ -193,7 +197,10 @@ impl TeamView {
             .child(TALK)
             .child(inline_icon(IconName::ChevronDown).text_color(fill::idle(cx)))
             .on_click(cx.listener(|this, _, _, cx| this.turn_the_talk(cx)));
-        let title = self.walk.stop(Place::Talk, title.keyboard_ring(cx));
+        let title = match self.walked {
+            true => self.walk.stop(Place::Talk, title.keyboard_ring(cx)),
+            false => self.walk.stop(Place::Talk, title),
+        };
         h_flex()
             .flex_none()
             .w_full()

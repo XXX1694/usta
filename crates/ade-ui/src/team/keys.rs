@@ -40,6 +40,7 @@ impl TeamView {
             },
             "up" | "down" | "home" | "end" => {
                 self.walk.step(key);
+                self.walked = true;
             }
             _ => return false,
         }

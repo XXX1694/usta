@@ -179,7 +179,7 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> impl Into
             _ => came_back(),
         },
         came: match row {
-            Row::Member { member, .. } => around.eye.came(member),
+            Row::Member { member, .. } => around.eye.came(member).opened,
             _ => 1.0,
         },
     });

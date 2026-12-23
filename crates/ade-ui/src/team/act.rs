@@ -7,6 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Hsla, SharedString, Window, div, px};
 
 use super::around::Around;
+use super::eye::Fold;
 use super::who::Cast;
 use super::words::{self, Said};
 use crate::craft::shimmer;
@@ -69,7 +70,10 @@ pub(super) fn act(
     cx: &App,
 ) -> Option<Div> {
     let theme = cx.theme();
-    let said = words::now(member, around.cast);
+    let said = match around.eye.folded(member) {
+        Fold::Stands => words::last_act(member, around.cast)?,
+        _ => words::now(member, around.cast),
+    };
     let is_code = said.code.is_some();
     let face = match is_code {
         true => theme.mono_font_family.clone(),

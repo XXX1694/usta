@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use ade_core::team::Member;
 use ade_core::{BusEvent, Picture, Scene, Standing, Teams, time};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -57,7 +59,7 @@ pub(crate) fn members(cx: &App) -> AnyElement {
         .into_iter()
         .filter_map(|(scene, cues)| after(scene, cues))
     {
-        let cast = Cast::of(&picture);
+        let cast = Cast::of(&picture, Path::new(""));
         for member in &picture.members {
             if !met.contains(&member.standing()) {
                 met.push(member.standing());

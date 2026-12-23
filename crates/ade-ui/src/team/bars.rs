@@ -117,7 +117,8 @@ impl TeamView {
     }
 
     pub(super) fn bar(&self, member: &Member, around: &Around<'_>, cx: &Context<Self>) -> Div {
-        let between = |open: f32, folded: f32| open + (folded - open) * around.eye.folded(member);
+        let between =
+            |open: f32, folded: f32| open + (folded - open) * around.eye.folded(member).share();
         let (height, under) = match around.plan.is_tight {
             true => (team::BAR_TIGHT, team::UNDER_BAR_TIGHT),
             false => (

@@ -65,6 +65,7 @@ pub struct TeamView {
     only: Only,
     rests: HashMap<EventId, Rc<Rest>>,
     walk: Walk<Place>,
+    walked: bool,
     lit: Option<EventId>,
     kept_open: HashSet<Place>,
     places: Places,
@@ -98,6 +99,7 @@ impl TeamView {
             only: Only::default(),
             rests: HashMap::new(),
             walk: Walk::new(cx),
+            walked: false,
             lit: None,
             kept_open: HashSet::new(),
             places: Places::default(),
@@ -147,9 +149,14 @@ impl TeamView {
         cx.notify();
     }
 
-    pub fn take_the_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn take_the_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.walked = false;
         window.focus(self.walk.focus(), cx);
         cx.notify();
+    }
+
+    pub fn is_walked(&self) -> bool {
+        self.walked
     }
 
     pub fn lit(&self) -> Option<EventId> {
@@ -210,7 +217,8 @@ impl TeamView {
         if self.film.is_none() {
             self.seen.meet(&picture, at);
         }
-        let cast = Cast::of(&picture);
+        let session = self.cockpit.read(cx).selected_session()?;
+        let cast = Cast::of(&picture, &session.project_root);
         let beside = match self.film {
             Some(_) => HashSet::new(),
             None => self.shown_beside(&picture, cx),
@@ -254,7 +262,7 @@ impl TeamView {
             v_flex()
                 .size_full()
                 .child(view.head(whole.0, &eye, cx))
-                .children(view.found(whole.0, cx))
+                .children(view.found(whole, cx))
                 .child(
                     div()
                         .relative()
@@ -293,6 +301,7 @@ impl Render for TeamView {
             .size_full()
             .px(space::S3)
             .pb(space::S3)
+            .on_any_mouse_down(cx.listener(|this, _, _, _| this.walked = false))
             .on_key_down(cx.listener(|this, event, window, cx| {
                 if this.key(event, window, cx) {
                     cx.stop_propagation();

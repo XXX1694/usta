@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use ade_core::team::Member;
 use ade_core::{AgentKind, AgentStatus, EventId, Picture, Standing};
@@ -10,6 +11,7 @@ use super::words::MAIN;
 use crate::agent_look::{Sign, sign_of};
 use crate::emblem::emblem;
 use crate::fill;
+use crate::format::without_the_machine;
 use crate::ids;
 use crate::role::Role;
 use crate::tokens::team;
@@ -17,6 +19,7 @@ use crate::widgets::still_mark;
 
 pub(super) struct Cast {
     names: HashMap<EventId, String>,
+    root: PathBuf,
 }
 
 fn capitalized(kind: &str) -> String {
@@ -40,7 +43,7 @@ fn noun(member: &Member) -> String {
 }
 
 impl Cast {
-    pub(super) fn of(picture: &Picture) -> Self {
+    pub(super) fn of(picture: &Picture, root: &Path) -> Self {
         let told = |it: &Member| match (it.task(), it.name()) {
             ("", name) => name.map(str::to_owned),
             (task, _) => Some(task.to_owned()),
@@ -65,7 +68,12 @@ impl Cast {
         });
         Self {
             names: names.collect(),
+            root: root.to_owned(),
         }
+    }
+
+    pub(super) fn near(&self, text: &str) -> String {
+        without_the_machine(text, &self.root)
     }
 
     pub(super) fn name(&self, key: Option<EventId>) -> String {
@@ -155,7 +163,7 @@ mod tests {
         });
         let teams = Teams::from_events(own);
         let picture = teams.latest().unwrap().picture(Scene::held_at());
-        let cast = Cast::of(&picture);
+        let cast = Cast::of(&picture, Path::new("/work/shop"));
         let members = picture.members.iter();
         members.map(|member| cast.name(member.key())).collect()
     }

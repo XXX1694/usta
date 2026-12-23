@@ -125,7 +125,7 @@ impl TeamView {
                     .is_here(place)
                     .then(|| self.walk.sight_in(&self.rows)),
             );
-        match self.walk.is_focused(window) && self.walk.is_here(place) {
+        match self.walked && self.walk.is_focused(window) && self.walk.is_here(place) {
             true => self.walk.stop(place, row.keyboard_ring(cx)),
             false => self.walk.stop(place, row),
         }
@@ -152,7 +152,7 @@ impl TeamView {
         let place = Place::Member(key);
         let is_tight = around.plan.is_tight;
         let name = around.cast.name(key);
-        let urgent = urgent(member, around.picture);
+        let urgent = urgent(member, around.picture).map(|told| told.near(around.cast));
         let is_urgent = urgent.is_some();
         let asks = member.asks().first().map(|ask| ask.id);
         let is_beside = asks.is_some_and(|ask| around.beside.contains(&ask));
@@ -163,7 +163,7 @@ impl TeamView {
         };
         let is_over = !member.is_open();
         let quiet = if is_over {
-            folded.max(f32::from(is_urgent))
+            folded.share().max(f32::from(is_urgent))
         } else {
             0.0
         };
@@ -215,7 +215,7 @@ impl TeamView {
                     .when(marked, |line| {
                         line.children(sign(member).map(|sign| sign.mark(team::SIGN)))
                     })
-                    .children(act.map(|act| act.opacity(if is_over { folded } else { 1.0 }))),
+                    .children(act.map(|act| act.opacity(folded.words()))),
             )
             .child(
                 h_flex()
@@ -235,7 +235,7 @@ impl TeamView {
             true => (px(1.), team::TIGHT),
             false => (
                 space::S0_5,
-                team::OPEN + (team::FOLDED - team::OPEN) * folded,
+                team::OPEN + (team::FOLDED - team::OPEN) * folded.share(),
             ),
         };
         let under = match is_tight {
@@ -257,9 +257,11 @@ impl TeamView {
             .pt(over)
             .map(|row| match is_urgent {
                 true => row.pb(px(under)),
-                false => row.h(px(whole * came)),
+                false => row.h(px(whole * came.opened)),
             })
-            .when(came < 1.0, |row| row.overflow_hidden().opacity(came))
+            .when(came.moves(), |row| {
+                row.overflow_hidden().opacity(came.words)
+            })
             .when(light > 0.0, |row| {
                 let ground = fill::hover(cx);
                 row.child(

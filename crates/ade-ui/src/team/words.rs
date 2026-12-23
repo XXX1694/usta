@@ -56,6 +56,13 @@ impl Said {
         }
     }
 
+    fn near(self, cast: &Cast) -> Self {
+        Self {
+            text: cast.near(&self.text),
+            code: self.code.map(|code| cast.near(&code)),
+        }
+    }
+
     pub(super) fn whole(&self) -> String {
         match &self.code {
             Some(code) => format!("{} {code}", self.text),
@@ -83,6 +90,15 @@ fn waits(member: &Member, cast: &Cast) -> String {
 }
 
 pub(super) fn now(member: &Member, cast: &Cast) -> Said {
+    does(member, cast).near(cast)
+}
+
+pub(super) fn last_act(member: &Member, cast: &Cast) -> Option<Said> {
+    let (label, _) = member.doing()?;
+    Some(Said::step(label).near(cast))
+}
+
+fn does(member: &Member, cast: &Cast) -> Said {
     let report = || {
         let report = member.report().map(|(_, text)| text);
         report.or(member.said()).map(first_words)
@@ -202,6 +218,18 @@ pub(super) enum Urgent {
     Failed { why: String, next: String },
 }
 
+impl Urgent {
+    pub(super) fn near(self, cast: &Cast) -> Self {
+        match self {
+            Urgent::Asks(what) => Urgent::Asks(cast.near(&what)),
+            Urgent::Failed { why, next } => Urgent::Failed {
+                why: cast.near(&why),
+                next,
+            },
+        }
+    }
+}
+
 pub(super) fn urgent(member: &Member, picture: &Picture) -> Option<Urgent> {
     match member.standing() {
         Standing::AsksYou => match member.asks().first().map(|ask| &ask.what) {
@@ -261,13 +289,13 @@ pub(super) fn parties(word: &Word, cast: &Cast) -> (String, Option<String>) {
     (named(&word.from), to)
 }
 
-pub(super) fn told(word: &Word) -> String {
+pub(super) fn told(word: &Word, cast: &Cast) -> String {
     let line = match word.kind {
         WordKind::Report | WordKind::Fault => first_words(word.line()),
         WordKind::Task | WordKind::Message | WordKind::Ask => word.line().trim().to_owned(),
     };
     match (line.is_empty(), word.kind) {
-        (false, _) => line,
+        (false, _) => cast.near(&line),
         (true, WordKind::Fault) => NO_REASON.to_owned(),
         (true, _) => DONE.to_owned(),
     }

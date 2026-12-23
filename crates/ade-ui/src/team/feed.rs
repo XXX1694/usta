@@ -101,7 +101,7 @@ fn said_shortly(word: &Word, is_a_line: bool, cast: &Cast, cx: &App) -> Div {
         .truncate()
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(told(word)));
+        .child(SharedString::from(told(word, cast)));
     if !is_a_line {
         return v_flex().child(names(word, cast, cx)).child(line);
     }
@@ -165,7 +165,7 @@ impl TeamView {
                                     .min_w_0()
                                     .truncate()
                                     .text_color(told_ink(word, cx))
-                                    .child(SharedString::from(told(word))),
+                                    .child(SharedString::from(told(word, cast))),
                             )
                             .children(answer.map(|answer| {
                                 div()

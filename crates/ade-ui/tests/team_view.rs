@@ -536,3 +536,15 @@ fn a_long_report_of_the_check_does_not_bury_the_list(cx: &mut TestAppContext) {
     assert!(found.size.height < px(110.), "{:?}", found.size.height);
     assert!(row.bottom() < window.height, "the last agent is in sight");
 }
+
+#[gpui_kit::test]
+fn the_frame_of_the_keyboard_comes_only_with_a_key_that_walks(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let walks = |team: &TeamView, _: &_| team.is_walked();
+    set.press("cmd-shift-t");
+    assert!(!set.team.read_with(set.cx, walks), "it was only opened");
+    set.press("down");
+    assert!(set.team.read_with(set.cx, walks));
+    set.click(ids::TEAM_LAST);
+    assert!(!set.team.read_with(set.cx, walks), "the mouse took over");
+}

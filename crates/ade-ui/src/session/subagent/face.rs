@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_core::{AgentKind, AgentStatus, RowLabel, Subagent, SubagentState, TimelineItem};
@@ -18,7 +19,7 @@ use crate::cockpit::rests;
 use crate::craft::clock;
 use crate::emblem::emblem;
 use crate::fill;
-use crate::format::counted;
+use crate::format::{counted, without_the_machine};
 use crate::ids;
 use crate::role::Role;
 use crate::theme::layout;
@@ -44,6 +45,7 @@ pub(crate) struct Glance<'a> {
     pub room: Room,
     pub now: DateTime<Utc>,
     pub worked: Option<TimeDelta>,
+    pub root: PathBuf,
     pub sign: Option<Sign>,
 }
 
@@ -131,7 +133,10 @@ fn plain(text: impl Into<SharedString>) -> Div {
 
 fn second_line(glance: &Glance<'_>, cx: &App) -> Div {
     let subagent = glance.subagent;
-    let said = || subagent.report().map(|(_, text)| first_words(text));
+    let said = || {
+        let report = subagent.report().map(|(_, text)| first_words(text));
+        report.map(|told| without_the_machine(&told, &glance.root))
+    };
     match glance.state {
         SubagentState::Waiting => plain(WAITS),
         SubagentState::Working => match subagent.doing() {

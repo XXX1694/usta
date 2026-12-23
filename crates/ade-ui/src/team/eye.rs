@@ -7,7 +7,7 @@ use ade_core::{EventId, Picture, Reel, Standing};
 use chrono::{DateTime, Utc};
 
 use crate::tokens::ease_out;
-use crate::tokens::team::{ARRIVES, FOLDS, LIGHTS, PRUNED, TRAVEL};
+use crate::tokens::team::{LIGHTS, OPENS, PRUNED, STANDS, TRAVEL, opened, words_shown};
 
 pub(super) type Turn = (EventId, usize);
 
@@ -21,6 +21,54 @@ fn turned(member: &Member) -> Option<Turn> {
         _ => return None,
     };
     Some((member.key()?, turn))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Edge {
+    pub(super) opened: f32,
+    pub(super) words: f32,
+}
+
+impl Edge {
+    const WHOLE: Self = Self {
+        opened: 1.0,
+        words: 1.0,
+    };
+
+    fn after(passed: Duration) -> Self {
+        Self {
+            opened: opened(passed),
+            words: words_shown(passed),
+        }
+    }
+
+    pub(super) fn moves(self) -> bool {
+        self != Self::WHOLE
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Fold {
+    Open(Edge),
+    Stands,
+    Folds(Edge),
+}
+
+impl Fold {
+    pub(super) fn share(self) -> f32 {
+        match self {
+            Fold::Open(edge) => 1.0 - edge.opened,
+            Fold::Stands => 0.0,
+            Fold::Folds(edge) => edge.opened,
+        }
+    }
+
+    pub(super) fn words(self) -> f32 {
+        match self {
+            Fold::Open(edge) | Fold::Folds(edge) => edge.words,
+            Fold::Stands => 1.0,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -114,19 +162,40 @@ impl<'a> Eye<'a> {
         self.share_of((id, CAME), happened, length)
     }
 
-    pub(super) fn came(&self, member: &Member) -> f32 {
-        let key = member.key();
-        key.map_or(1.0, |key| self.share(key, member.began(), ARRIVES))
+    fn since(&self, turn: Turn, happened: DateTime<Utc>, length: Duration) -> Option<Duration> {
+        let passed = self.passed(turn, happened).filter(|_| !self.is_still);
+        let passed = passed.filter(|passed| *passed < length)?;
+        self.moves.set(true);
+        Some(passed)
     }
 
-    pub(super) fn folded(&self, member: &Member) -> f32 {
-        let Some(turn) = turned(member) else {
-            return f32::from(member.is_main() && !member.is_open());
+    pub(super) fn came(&self, member: &Member) -> Edge {
+        let turn = member.key().map(|key| (key, CAME));
+        let since = turn.and_then(|turn| self.since(turn, member.began(), OPENS));
+        since.map_or(Edge::WHOLE, Edge::after)
+    }
+
+    pub(super) fn folded(&self, member: &Member) -> Fold {
+        let is_done = matches!(member.standing(), Standing::Done | Standing::Left);
+        let settled = match is_done {
+            true => Fold::Folds(Edge::WHOLE),
+            false => Fold::Open(Edge::WHOLE),
         };
-        match member.ended() {
-            Some(ended) => self.share_of(turn, ended, FOLDS),
-            None if member.failed_before_this_round() => 0.0,
-            None => 1.0 - self.share_of(turn, member.round_began(), FOLDS),
+        let Some(turn) = turned(member) else {
+            return settled;
+        };
+        let Some(ended) = member.ended() else {
+            let came_from_a_fold = !member.failed_before_this_round();
+            let since = self.since(turn, member.round_began(), OPENS);
+            let since = since.filter(|_| came_from_a_fold);
+            return since.map_or(settled, |since| Fold::Open(Edge::after(since)));
+        };
+        let Some(since) = self.since(turn, ended, STANDS + OPENS) else {
+            return settled;
+        };
+        match since.checked_sub(STANDS) {
+            Some(since) => Fold::Folds(Edge::after(since)),
+            None => Fold::Stands,
         }
     }
 
@@ -253,5 +322,27 @@ mod tests {
         assert_eq!(look(false, 0), 1.0);
         assert_eq!(look(true, 0), 0.0);
         assert_eq!(look(true, 60_000), 1.0, "it was there when the film began");
+    }
+
+    #[test]
+    fn an_agent_that_ends_stands_for_a_while_and_then_folds() {
+        let at = Utc::now();
+        let (key, _, _) = launched(at);
+        let mut arrivals = Arrivals::default();
+        let now = Instant::now();
+        let mut done = launched(at).1;
+        arrivals.meet(&done, now);
+        done = done.at_rest();
+        arrivals.meet(&done, now);
+        assert_ne!(done.members[0].key(), Some(key));
+        let fold = |after: Duration, is_still| {
+            let eye = Eye::new(at, Seen::Live(&arrivals), now + after, is_still);
+            eye.folded(&done.members[0])
+        };
+        assert_eq!(fold(STANDS / 2, false), Fold::Stands);
+        let half = fold(STANDS + OPENS / 4, false);
+        assert!(half.share() > 0.4 && half.share() < 1.0, "{half:?}");
+        assert_eq!(fold(STANDS + OPENS, false), Fold::Folds(Edge::WHOLE));
+        assert_eq!(fold(Duration::ZERO, true), Fold::Folds(Edge::WHOLE));
     }
 }
