@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::halfway::Halfway;
+
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
     #[error("{0} is not inside a git repository with a worktree")]
@@ -14,6 +16,10 @@ pub enum GitError {
         minutes(*.0)
     )]
     CommitStopped(Duration),
+    #[error("the merge did not finish in {}, so it was stopped and taken back", minutes(*.0))]
+    MergeStopped(Duration),
+    #[error("a {0} is not finished here")]
+    Unfinished(Halfway),
     #[error("the commit message is empty")]
     EmptyMessage,
     #[error("there is nothing to commit")]
@@ -26,6 +32,8 @@ pub enum GitError {
     Conflicted(String),
     #[error("the repository has no remote named origin")]
     NoRemote,
+    #[error("origin has a history of its own, with {}", .0.join(", "))]
+    Strangers(Vec<String>),
     #[error(
         "{files} new files with {megabytes} MB are too much to keep, add what is built or \
          downloaded to .gitignore"
@@ -65,8 +73,8 @@ pub enum NotReady {
     Detached,
     #[error("it is on {current}, not on {into}")]
     OnAnotherBranch { current: String, into: String },
-    #[error("a merge is already in progress")]
-    Merging,
+    #[error("a {0} is not finished in it")]
+    Unfinished(Halfway),
     #[error("it has uncommitted changes")]
     Uncommitted,
 }

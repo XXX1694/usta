@@ -46,7 +46,9 @@
 - Push on the base branch. The button was dead there before.
 - A session that was cut off in the middle of its work stands under Needs you on Home until it goes on or is archived, for three days.
 - Two agents in the same files are told apart in Changes, and New session says when another agent works in the folder.
-- A history that is damaged or from a newer Usta is kept beside a new one, with your projects, without a terminal. A full disk and settings with a mistake say so in one line, which goes when it is over.
+- A repository on GitHub that was made with a README can be joined with your commits in one press. A wrong address of a server can be corrected where you typed it.
+- What a button runs in a terminal stands before it, also for installing git, Xcode and AXe.
+- A history that is damaged or from a newer Usta is kept beside a new one, with your projects, without a terminal, also when the damage shows while you work. A full disk and settings with a mistake say so in one line, which goes when it is over.
 - Preview offers to start the project with the command Usta knows, which stands beside the button, and says why the app ended: the port is taken, packages or a tool are missing. What a device needs (Xcode, its licence, a simulator, AXe, Android, Chrome) is told where it is needed, with one button.
 - Usta says when it runs from its disk image. Settings can take Usta's lines out of all projects.
 - The Dock icon jumps when an agent needs you and Usta is not in front, also when macOS blocks notifications.

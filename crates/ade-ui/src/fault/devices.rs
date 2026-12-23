@@ -6,6 +6,7 @@ use gpui_kit::assets::IconName;
 use super::{Errand, Fault, Mend};
 
 const XCODE: &str = "https://apps.apple.com/app/xcode/id497799835";
+const XCODE_APP: &str = "/Applications/Xcode.app";
 const STUDIO: &str = "https://developer.android.com/studio";
 const CHROME: &str = "https://www.google.com/chrome/";
 const AXE: &str = "https://github.com/cameroncooke/AXe";
@@ -47,6 +48,13 @@ pub(crate) fn about_lack(lack: Lack, around: &Around) -> Fault {
             "Xcode downloads one for the current iOS. It is large and takes a while.",
         )
         .mended_by(Mend::Run(Errand::DownloadSimulator)),
+        Lack::SimulatorSilent => Fault::new(
+            "simulator-silent",
+            IconName::Smartphone,
+            "The iPhone simulator does not answer",
+            "Open Xcode once, it may want to finish its setup. Usta looks again by itself.",
+        )
+        .mended_by(Mend::OpenApp(XCODE_APP.into(), "Open Xcode")),
         Lack::Axe => Fault::new(
             "axe-missing",
             IconName::ScanText,
@@ -102,11 +110,12 @@ mod tests {
     use super::super::rules;
     use super::*;
 
-    const EVERY: [Lack; 8] = [
+    const EVERY: [Lack; 9] = [
         Lack::Xcode,
         Lack::XcodeNotChosen,
         Lack::XcodeLicence,
         Lack::Simulator,
+        Lack::SimulatorSilent,
         Lack::Axe,
         Lack::AndroidTools,
         Lack::AndroidDevice,

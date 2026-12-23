@@ -74,6 +74,13 @@ pub(crate) fn about_outage(trouble: StoreTrouble) -> Fault {
             "New messages are not saved. They will be, once some space is free.",
         )
         .mended_by(Mend::OpenPane(Pane::Storage)),
+        StoreTrouble::Damaged => Fault::new(
+            "outage-damaged",
+            IconName::FileExclamationPoint,
+            "Your session history was damaged",
+            "New messages are not saved. A new one takes over what is open, the old file stays.",
+        )
+        .mended_by(Mend::OpenHistory(Opening::Anew)),
         _ => Fault::new(
             "outage",
             IconName::HardDrive,
@@ -190,6 +197,7 @@ mod tests {
             about_a_stray(&Stray::InACopy("/Users/dev/Downloads/Usta.app".into())),
             about_outage(StoreTrouble::Full),
             about_outage(StoreTrouble::Closed),
+            about_outage(StoreTrouble::Damaged),
         ]);
     }
 

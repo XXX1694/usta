@@ -1,7 +1,8 @@
 use super::super::rules;
 use super::*;
+use ade_git::Halfway;
 
-const EVERY: [Snag; 32] = [
+const EVERY: [Snag; 36] = [
     Snag::NoGit,
     Snag::LicenceWaits,
     Snag::Behind,
@@ -9,7 +10,8 @@ const EVERY: [Snag; 32] = [
     Snag::NoAccess,
     Snag::NoSuchRepository,
     Snag::Offline,
-    Snag::NoAnswer,
+    Snag::PushTooLong,
+    Snag::FetchTooLong,
     Snag::StrangeServer,
     Snag::Protected,
     Snag::ServerRefused,
@@ -18,6 +20,8 @@ const EVERY: [Snag; 32] = [
     Snag::CommitCheck,
     Snag::PushCheck,
     Snag::CheckTooLong,
+    Snag::MergeTooLong,
+    Snag::Unfinished(Halfway::CherryPick),
     Snag::NoIdentity,
     Snag::Signing,
     Snag::DiskFull,
@@ -26,6 +30,7 @@ const EVERY: [Snag; 32] = [
     Snag::ForeignOwner,
     Snag::EditsInTheWay,
     Snag::Unrelated,
+    Snag::FirstCommit,
     Snag::Changed,
     Snag::Conflicted,
     Snag::NoRemote,
@@ -54,17 +59,66 @@ fn doing() -> Doing {
 #[test]
 fn every_way_git_can_stop_has_plain_words_and_a_way_out() {
     let doing = doing();
-    let faults: Vec<Fault> = EVERY
-        .iter()
+    let page = "https://github.com/usta-dev/shop".to_owned();
+    let on_github = Around {
+        page: Some(page.clone()),
+        address: Some(page),
+        ..Around::default()
+    };
+    let known = Around {
+        has_answered: true,
+        is_for_one_project: true,
+        ..Around::default()
+    };
+    for around in [Around::default(), on_github, known] {
+        let faults: Vec<Fault> = EVERY
+            .iter()
+            .map(|snag| {
+                let fault = about_snag(*snag, &doing, around.clone());
+                let is_left = LEFT_TO_THE_PERSON.contains(snag);
+                assert_eq!(fault.answer().is_none(), is_left, "{snag:?} {around:?}");
+                assert!(fault.main.is_none() || fault.main != fault.also, "{snag:?}");
+                fault
+            })
+            .collect();
+        rules::hold_for(&faults);
+    }
+}
+
+#[test]
+fn a_wrong_address_is_corrected_where_it_was_typed() {
+    let session = SessionId::new();
+    let typed = "https://gihub.com/dev/shop.git".to_owned();
+    let faults: Vec<Fault> = [Snag::Offline, Snag::NoSuchRepository]
+        .into_iter()
         .map(|snag| {
-            let page = Some("https://github.com/usta-dev/shop".to_owned());
-            let fault = about_snag(*snag, &doing, page);
-            let is_left = LEFT_TO_THE_PERSON.contains(snag);
-            assert_eq!(fault.answer().is_none(), is_left, "{snag:?}");
-            fault
+            let stopped = about_snag(snag, &doing(), Around::default());
+            assert!(leads_nowhere(&stopped));
+            about_an_address(typed.clone(), session, stopped)
         })
         .collect();
     rules::hold_for(&faults);
+    for fault in faults {
+        assert_eq!(
+            fault.main,
+            Some(Mend::AddServer(session, Some(typed.clone())))
+        );
+    }
+    let behind = about_snag(Snag::Behind, &doing(), Around::default());
+    assert!(!leads_nowhere(&behind), "the address was right");
+}
+
+#[test]
+fn a_server_that_never_answered_may_have_a_wrong_address() {
+    let also = |has_answered| {
+        let around = Around {
+            has_answered,
+            ..Around::default()
+        };
+        about_snag(Snag::Offline, &doing(), around).also
+    };
+    assert!(matches!(also(false), Some(Mend::AddServer(_, _))));
+    assert_eq!(also(true), None);
 }
 
 #[test]
@@ -90,5 +144,23 @@ fn without_a_session_nobody_is_asked() {
         session: None,
         ..doing()
     };
-    assert_eq!(about_snag(Snag::CommitCheck, &doing, None).answer(), None);
+    assert_eq!(
+        about_snag(Snag::CommitCheck, &doing, Around::default()).answer(),
+        None
+    );
+}
+
+#[test]
+fn the_folder_git_names_is_trusted_not_the_one_inside_it() {
+    let error = GitError::Command {
+        args: vec!["commit".to_owned()],
+        stderr: "fatal: detected dubious ownership in repository at '/Volumes/Work'".to_owned(),
+    };
+    let fault = about_git(&error, &doing());
+    let top = Errand::TrustFolder("/Volumes/Work".into());
+    assert_eq!(fault.main, Some(Mend::Run(top)));
+    assert_eq!(
+        fault.command(),
+        Some("git config --global --add safe.directory '/Volumes/Work'")
+    );
 }

@@ -10,6 +10,12 @@ use crate::web;
 
 const XCODE: &str = "/Applications/Xcode.app";
 const STUDIO: &str = "/Applications/Android Studio.app";
+const ELSEWHERE: [&str; 4] = [
+    "unable to find utility",
+    "invalid active developer path",
+    "active developer directory",
+    "requires xcode",
+];
 const PATIENCE: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -18,6 +24,7 @@ pub enum Lack {
     XcodeNotChosen,
     XcodeLicence,
     Simulator,
+    SimulatorSilent,
     Axe,
     AndroidTools,
     AndroidDevice,
@@ -67,9 +74,15 @@ fn ios_from(asked: Result<String, String>, has_xcode: bool) -> Option<Lack> {
     match asked {
         Ok(listed) => (!lists_ios(&listed)).then_some(Lack::Simulator),
         Err(said) if said.to_lowercase().contains("license") => Some(Lack::XcodeLicence),
-        Err(_) if has_xcode => Some(Lack::XcodeNotChosen),
-        Err(_) => Some(Lack::Xcode),
+        Err(_) if !has_xcode => Some(Lack::Xcode),
+        Err(said) if points_elsewhere(&said) => Some(Lack::XcodeNotChosen),
+        Err(_) => Some(Lack::SimulatorSilent),
     }
+}
+
+fn points_elsewhere(said: &str) -> bool {
+    let said = said.to_lowercase();
+    ELSEWHERE.iter().any(|sign| said.contains(sign))
 }
 
 fn lists_ios(listed: &str) -> bool {
@@ -104,6 +117,19 @@ mod tests {
             Some(Lack::XcodeLicence)
         );
         assert_eq!(ios_from(said(""), false), Some(Lack::Xcode));
+        for trouble in [
+            "xcrun did not finish in 20 seconds",
+            "CoreSimulatorService connection became invalid.",
+            "",
+        ] {
+            assert_eq!(
+                ios_from(said(trouble), true),
+                Some(Lack::SimulatorSilent),
+                "{trouble}"
+            );
+        }
+        let tools = "xcode-select: error: tool 'simctl' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";
+        assert_eq!(ios_from(said(tools), true), Some(Lack::XcodeNotChosen));
     }
 
     #[test]

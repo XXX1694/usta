@@ -29,6 +29,7 @@ pub enum Change {
     SubagentsLeft(SessionId),
     Draft(SessionId),
     Committed(SessionId),
+    HistoryRenewed,
 }
 
 #[derive(Debug, Default)]

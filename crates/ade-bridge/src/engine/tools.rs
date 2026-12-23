@@ -31,6 +31,7 @@ impl Live {
             return;
         }
         self.moves_on(by, call, bus);
+        self.call_begins(by, call);
         let tool = call.tool_name.as_str();
         let named = call.named.as_deref();
         let doing = self.writing(tool, &call.tool_input);

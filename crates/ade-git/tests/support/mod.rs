@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -90,6 +91,13 @@ impl Repo {
         self.git(&["add", "-A"]);
         self.git(&["commit", "--quiet", "-m", message]);
         self.git(&["rev-parse", "--short=7", "HEAD"])
+    }
+
+    pub fn hook(&self, name: &str, body: &str) {
+        let path = self.path(".git/hooks").join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
     pub fn worktree(&self, name: &str, branch: &str) -> PathBuf {

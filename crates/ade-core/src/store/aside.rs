@@ -5,15 +5,11 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Local, Utc};
 
-const BESIDE: [&str; 2] = ["-wal", "-shm"];
+pub(super) const BESIDE: [&str; 2] = ["-wal", "-shm"];
 const MOST: u32 = 1_000;
 
 pub fn set_aside(file: &Path, now: DateTime<Utc>) -> io::Result<PathBuf> {
-    let day = now.with_timezone(&Local).format("%Y-%m-%d").to_string();
-    let kept = (1..MOST)
-        .map(|turn| named(file, &day, turn))
-        .find(|kept| fs::symlink_metadata(kept).is_err())
-        .ok_or(io::ErrorKind::AlreadyExists)?;
+    let kept = free_name(file, now)?;
     for ending in BESIDE {
         match fs::rename(with(file, ending), with(&kept, ending)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
@@ -22,6 +18,14 @@ pub fn set_aside(file: &Path, now: DateTime<Utc>) -> io::Result<PathBuf> {
     }
     fs::rename(file, &kept)?;
     Ok(kept)
+}
+
+pub(super) fn free_name(file: &Path, now: DateTime<Utc>) -> io::Result<PathBuf> {
+    let day = now.with_timezone(&Local).format("%Y-%m-%d").to_string();
+    (1..MOST)
+        .map(|turn| named(file, &day, turn))
+        .find(|kept| fs::symlink_metadata(kept).is_err())
+        .ok_or_else(|| io::ErrorKind::AlreadyExists.into())
 }
 
 fn named(file: &Path, day: &str, turn: u32) -> PathBuf {
@@ -37,7 +41,7 @@ fn named(file: &Path, day: &str, turn: u32) -> PathBuf {
     file.with_file_name(format!("{stem}-{day}{turn}{ending}"))
 }
 
-fn with(file: &Path, ending: &str) -> PathBuf {
+pub(super) fn with(file: &Path, ending: &str) -> PathBuf {
     let mut name = OsString::from(file);
     name.push(ending);
     PathBuf::from(name)
