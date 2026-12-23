@@ -1,4 +1,5 @@
 mod activity;
+mod aside;
 mod codec;
 mod handoff;
 mod manage;
@@ -18,6 +19,7 @@ use crate::bus::BusEvent;
 use crate::error::StoreError;
 use crate::project::Project;
 
+pub use aside::set_aside;
 pub use manage::{EarlierCount, EarlierTitle};
 
 #[derive(Debug)]

@@ -26,7 +26,7 @@ pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
-pub use error::StoreError;
+pub use error::{StoreError, StoreTrouble};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
@@ -38,7 +38,7 @@ pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
-pub use store::{EarlierCount, EarlierTitle, Store};
+pub use store::{EarlierCount, EarlierTitle, Store, set_aside};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
