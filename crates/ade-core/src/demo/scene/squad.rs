@@ -29,7 +29,7 @@ impl Teller {
     fn told_by(&mut self, who: Who, kind: TraceKind, summary: &str) -> TraceEvent {
         let by = self.by(who);
         let agent = by.as_ref().map_or(self.main, |by| by.agent.as_str());
-        let mut event = self.event(&agent.to_owned(), kind, summary);
+        let mut event = self.event(agent, kind, summary);
         event.parent_id = by.as_ref().map(|by| by.launch);
         event.agent_id = by.and_then(|by| self.name_of(by.launch));
         event

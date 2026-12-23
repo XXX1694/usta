@@ -48,7 +48,7 @@ fn a_team_read_from_the_store_is_the_team_that_was_seen() {
     let (seen, read) = (crew.team(), kept.latest().unwrap().clone());
     assert_eq!(seen.goal(), read.goal());
     assert_eq!(seen.picture(at), read.picture(at));
-    let ids: Vec<_> = read.picture(at).members.iter().cloned().collect();
+    let ids: Vec<_> = read.picture(at).members.to_vec();
     assert_eq!(ids[1].agent_id(), Some("a0000000000000002"));
 }
 

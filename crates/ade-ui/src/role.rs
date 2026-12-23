@@ -200,7 +200,7 @@ impl Role {
         }
         let first = task.split_whitespace().next().unwrap_or_default();
         let first = first.to_lowercase();
-        let is_russian = |deed: &str| deed.chars().any(|letter| !letter.is_ascii());
+        let is_russian = |deed: &str| !deed.is_ascii();
         let says = |deed: &str| match is_russian(deed) {
             true => first.starts_with(deed),
             false => first == deed,
