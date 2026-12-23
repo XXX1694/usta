@@ -92,6 +92,7 @@ impl Runner {
         session.plan = Some(PlanUsage {
             five_hour_percent: self.track.plan.0,
             weekly_percent: self.track.plan.1,
+            ..PlanUsage::default()
         });
         session.activity = Some("Reading the request".to_owned());
         self.session = session;

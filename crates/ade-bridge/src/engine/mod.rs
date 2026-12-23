@@ -10,6 +10,7 @@ mod questions;
 mod running;
 mod tools;
 mod transcript;
+mod trouble;
 mod turn;
 
 use std::collections::HashMap;
