@@ -10,6 +10,7 @@ impl Cockpit {
     }
 
     fn show_board(&mut self, cx: &mut Context<Self>) {
+        self.turn_from_commit();
         self.view = CenterView::Board;
         cx.notify();
     }

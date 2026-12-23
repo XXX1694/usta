@@ -5,7 +5,8 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
-use super::{NewSessionForm, Place, TITLE, usual_place};
+use super::place::usual_place;
+use super::{NewSessionForm, Place, TITLE};
 use crate::cockpit::Choices;
 use crate::fault::Notice;
 use crate::folio::{blank, labelled, measure, parted};
@@ -128,7 +129,9 @@ impl NewSessionForm {
         let name = blank(ids::NEW_SESSION_BRANCH, &self.branch)
             .named("Branch")
             .code();
-        let base = hint(format!("from {}", self.base(cx)), cx);
+        let from = self.from.map(|from| from.short());
+        let from = from.unwrap_or_else(|| self.base(cx).to_string());
+        let base = hint(format!("from {from}"), cx);
         let branch = h_flex()
             .w_full()
             .gap(space::S3)

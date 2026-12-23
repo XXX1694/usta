@@ -2,16 +2,16 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{Brought, FileDiff, GitError, Reverted};
+use ade_git::{Brought, CommitId, FileDiff, GitError, Reverted};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::outlived::Mark;
 use super::{Change, Cockpit, PanelTab};
 use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
 use crate::terminals::PUSH_TAB;
-use crate::toasts::SESSION_NOTE;
 
 const FALLBACK_BASE: &str = "main";
+const HEAD: &str = "HEAD";
 const HUNK_DISCARDED: &str = "Change discarded";
 const FILE_DISCARDED: &str = "Changes discarded";
 const PUSHED: &str = "Pushed";
@@ -65,7 +65,7 @@ impl GitNote {
         }
     }
 
-    fn only_tells(&self) -> bool {
+    pub(super) fn only_tells(&self) -> bool {
         self.fault.is_none() && self.undo.is_none()
     }
 
@@ -80,6 +80,7 @@ struct Done {
     open: Option<String>,
     undo: Option<Reverted>,
     committed: bool,
+    made: Option<CommitId>,
 }
 
 impl Done {
@@ -97,7 +98,7 @@ pub(super) struct Reviews {
     pub(super) notes: Vec<(PathBuf, GitNote)>,
     drafts: Vec<(SessionId, String)>,
     pub(super) waits: HashMap<PathBuf, Task<()>>,
-    passing: HashMap<PathBuf, Task<()>>,
+    pub(super) passing: HashMap<PathBuf, Task<()>>,
 }
 
 impl Reviews {
@@ -152,6 +153,7 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             .map(|commit| Done {
                 note: Some(format!("Committed as {commit}")),
                 committed: true,
+                made: ade_git::find_commit(root, HEAD).ok(),
                 ..Done::default()
             })
             .map_err(stopped),
@@ -220,30 +222,6 @@ fn go_on(
 impl Cockpit {
     pub(super) fn begin_review(&mut self, root: &Path) -> bool {
         self.reviews.begin(root)
-    }
-
-    pub(super) fn finish_review(
-        &mut self,
-        root: &Path,
-        note: Option<GitNote>,
-        cx: &mut Context<Self>,
-    ) {
-        self.reviews.passing.remove(root);
-        if note.as_ref().is_some_and(GitNote::only_tells) {
-            let (place, told) = (root.to_owned(), note.clone());
-            let passes = cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(SESSION_NOTE).await;
-                this.update(cx, |this, cx| {
-                    this.reviews
-                        .notes
-                        .retain(|(noted, note)| *noted != place || Some(note) != told.as_ref());
-                    cx.notify();
-                })
-                .ok();
-            });
-            self.reviews.passing.insert(root.to_owned(), passes);
-        }
-        self.reviews.finish(root, note);
     }
 
     pub fn git_busy(&self, session: SessionId) -> bool {
@@ -340,6 +318,9 @@ impl Cockpit {
     ) {
         let note = match done {
             Ok(done) => {
+                if let Some(made) = done.made {
+                    self.commit_was_made(session, made, cx);
+                }
                 if done.committed {
                     cx.emit(Change::Committed(session));
                 }

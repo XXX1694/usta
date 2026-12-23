@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 const TASKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tasks");
 const FILE: &str = "task.toml";
+const SHELVES: [&str; 5] = ["open", "closed", "hard", "hard-closed", "all"];
 const STATUS_LINE: &str = "\n\nEnd your last message with one line that says how it went: \
 `STATUS: done`, `STATUS: nothing to change` or `STATUS: blocked`.";
 
@@ -21,6 +22,8 @@ pub struct Task {
     pub language: String,
     #[serde(default)]
     pub closed: bool,
+    #[serde(default)]
+    pub hard: bool,
     pub minutes: u64,
     pub budget_usd: f64,
     pub prompt: String,
@@ -49,7 +52,7 @@ impl Task {
                 tasks.push(Self::load(&folder)?);
             }
         }
-        tasks.sort_by(|a, b| (a.closed, &a.id).cmp(&(b.closed, &b.id)));
+        tasks.sort_by(|a, b| (a.hard, a.closed, &a.id).cmp(&(b.hard, b.closed, &b.id)));
         Ok(tasks)
     }
 
@@ -57,8 +60,8 @@ impl Task {
         let tasks = Self::all()?;
         let names = crate::arguments::listed(which);
         for name in &names {
-            let known = matches!(name.as_str(), "open" | "closed" | "all")
-                || tasks.iter().any(|task| task.id == *name);
+            let known =
+                SHELVES.contains(&name.as_str()) || tasks.iter().any(|task| task.id == *name);
             if !known {
                 bail!("there is no task {name}");
             }
@@ -66,14 +69,20 @@ impl Task {
         Ok(tasks
             .into_iter()
             .filter(|task| {
-                names.iter().any(|name| match name.as_str() {
-                    "all" => true,
-                    "open" => !task.closed,
-                    "closed" => task.closed,
-                    id => task.id == id,
-                })
+                names
+                    .iter()
+                    .any(|name| name == "all" || *name == task.shelf() || *name == task.id)
             })
             .collect())
+    }
+
+    pub fn shelf(&self) -> &'static str {
+        match (self.hard, self.closed) {
+            (false, false) => "open",
+            (false, true) => "closed",
+            (true, false) => "hard",
+            (true, true) => "hard-closed",
+        }
     }
 
     pub fn told(&self) -> String {
@@ -87,10 +96,9 @@ mod tests {
 
     #[test]
     fn seven_tasks_are_open_and_three_are_closed() {
-        let tasks = Task::all().unwrap();
-        let closed = tasks.iter().filter(|task| task.closed).count();
-        assert_eq!((tasks.len(), closed), (10, 3));
-        for task in &tasks {
+        assert_eq!(Task::chosen("open").unwrap().len(), 7);
+        assert_eq!(Task::chosen("closed").unwrap().len(), 3);
+        for task in &Task::all().unwrap() {
             assert!(!task.checks.is_empty(), "{} has no checks", task.id);
             assert!(task.folder.join("check/check.sh").is_file(), "{}", task.id);
             assert!(task.folder.join("solution").is_dir(), "{}", task.id);

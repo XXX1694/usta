@@ -67,6 +67,7 @@ impl Live {
                         });
                     }
                 }
+                Entry::Note(note) => self.takes_the_cost(&note, bus),
                 Entry::Text(text) => {
                     if !self.streamed {
                         self.say(&text, bus);

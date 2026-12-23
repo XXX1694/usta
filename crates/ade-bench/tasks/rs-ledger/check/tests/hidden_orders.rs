@@ -1,4 +1,4 @@
-use ledger::{read, statements, Date};
+use ledger::{Date, read, statements};
 
 fn date(text: &str) -> Date {
     Date::parse(text).unwrap()

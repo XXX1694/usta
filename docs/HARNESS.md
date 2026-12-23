@@ -31,6 +31,7 @@ cargo run -p ade-bench -- report <folder>
 - The variants with Usta run the real bridge, hooks, tools, suggested agents and checks. Nobody is there to answer, so a permission card is denied, as in `claude -p` itself.
 - The price is what Claude Code reports, subagents included. `live-runs.log` beside the folder counts live runs and stops at 90.
 - Seven tasks are open, three are closed: nobody tunes on those, they run once, at the end.
+- Six more tasks are hard (`--tasks hard`, `--tasks hard-closed`): real faults of Usta, taken from its own history and judged case by case. `crates/ade-bench/tasks/FORMAT.md` says how they are built and what they need.
 
 ## Facts about Claude Code 2.1.357 the harness relies on
 
@@ -127,7 +128,7 @@ The runs lie on the owner's Mac in `.ade/runtime/harness` (not in git). The web 
 
 **The aim was 30 % and 25 % was reached.** What stands in the way:
 
-- Every run was solved in every variant, and no agent claimed a false "done". So this bench cannot show that the harness makes the agent smarter, only that it does not make it worse. Harder tasks are the next step for the bench.
+- Every run was solved in every variant, and no agent claimed a false "done". So this bench cannot show that the harness makes the agent smarter, only that it does not make it worse. The hard tasks below were added for that.
 - A lead on Opus costs about 0.18 dollars before it has read a line: 22,600 tokens written into the cache for an hour, at 8 dollars a million. A worker adds 15,900 tokens. On a task of 0.40 dollars that is half of the bill, and no instruction makes it smaller.
 - Two of the seven open tasks change no code. The lead does them itself in both harnesses, so there is little to save.
 - Three tasks did not get cheaper beyond the spread: the feature in three files, the red test, and the misleading error among the closed ones, which cost more.
@@ -179,3 +180,30 @@ The first round changed several things at once, to stay within 90 live runs. So 
 | Signs of life inside a long hook answer | A card was dropped after 36 s | Back: the script asks `/alive` instead |
 
 Not tried: a lower effort for workers and an earlier compaction in a live session. Both need more runs than were left.
+
+## Hard tasks, a first round
+
+The ten small tasks were solved by everybody, so they cannot tell who is smarter. The hard ones start from a commit of Usta before a real fix. The agent gets what a person would complain about and a document with the promises of the module; hidden tests count how many cases hold. The code before the fix holds 9 of the 44 cases, the real fix all of them.
+
+2026-12-23, Claude Code 2.1.357, Opus 5.6 with effort `high`, one run each, 40 minutes at most. The harness is the one of `81d3c12`.
+
+| Task | Bare: cases, $, minutes | Usta: cases, $, minutes |
+| - | - | - |
+| Going back lost a database | 12 of 12, 3.89, 21 | 12 of 12, at least 4.26, 40 (cut off by the limit) |
+| A frozen Usta halts the agent | 6 of 6, 2.23, 15 | 6 of 6, 2.38, 37 |
+| "Proven" although the tests were red | 12 of 14, 5.41, 28 | 13 of 14, 3.62, 21 |
+| A line typed into a free copy is gone | 3 of 3, 1.31, 7 | 3 of 3, 3.58, 28 |
+| Together | 33 of 35, 12.84, 72 | 34 of 35, 13.84, 126 |
+
+What it says, with one run each and other builds going on beside it:
+
+- **Handing the code to Sonnet costs no quality here.** The one case of difference is no win either.
+- **It costs time**: 126 minutes instead of 72. The lead waits for the worker, and a review sends it back.
+- **It does not pay on a small fix.** The real fix of the lost line adds two lines. Bare Claude Code added 116 lines of code, Usta 404: because data could be lost, the lead started a worker, a reviewer and a second worker, and paid 3.58 instead of 1.31. On the three larger tasks both wrote about the same amount.
+- **It paid on the largest change**, the proof: 3.62 instead of 5.41.
+- Both said "done" on the proof and both were wrong: a runner that checks nothing still counted as a check. These are the first false "done" of the bench.
+- The bench itself was wrong twice and was put right: `claude -p` stops workers ten minutes after the last turn of the lead (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` lifts that, a session in a terminal has no such limit), and macOS looks at a new script for some seconds when it first runs. One run was lost to the first fault, it is not in the table.
+
+Nothing in the instructions was changed after this round: one run each is too little to tune on. The two closed hard tasks have not been run.
+
+Worth trying next, each with two runs or more: no reviewer for a fix of a few lines, even where data can be lost; the lead makes a small fix itself once it has found the cause (`team_by_size`); before "done", the lead goes through the promises of the document one by one.

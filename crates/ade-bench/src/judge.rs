@@ -5,16 +5,19 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 
-use crate::files::{clone_folder, lay_over, start_repository, yard};
+use crate::files::{clone_folder, lay_over, run_script, start_repository, yard};
+use crate::outcome::Score;
 use crate::process::{Ending, run_into};
 use crate::task::Task;
 
-const LIMIT: Duration = Duration::from_secs(300);
-const MOST_WRONG: usize = 12;
+const LIMIT: Duration = Duration::from_secs(600);
+const MOST_WRONG: usize = 24;
 const UNTOUCHED_REPLY: &str = "I looked at it.\nSTATUS: done\n";
+const SOLVE: &str = "solve.sh";
 
 pub struct Verdict {
     pub solved: bool,
+    pub score: Option<Score>,
     pub wrong: Vec<String>,
 }
 
@@ -44,7 +47,7 @@ pub fn judge(task: &Task, repo: &Path, base: &str, reply: &str, room: &Path) -> 
     if !solved {
         let lines: Vec<&str> = text
             .lines()
-            .filter(|line| !line.trim().is_empty())
+            .filter(|line| !line.trim().is_empty() && Score::in_verdict(line).is_none())
             .collect();
         let from = lines.len().saturating_sub(MOST_WRONG);
         wrong.extend(lines[from..].iter().map(|line| (*line).to_owned()));
@@ -52,7 +55,12 @@ pub fn judge(task: &Task, repo: &Path, base: &str, reply: &str, room: &Path) -> 
             wrong.push("the hidden check ran out of time".to_owned());
         }
     }
-    Ok(Verdict { solved, wrong })
+    let score = Score::in_verdict(&text);
+    Ok(Verdict {
+        solved,
+        score,
+        wrong,
+    })
 }
 
 pub fn prove(names: &[String]) -> Result<()> {
@@ -98,6 +106,11 @@ fn proven(task: &Task, room: &Path) -> Result<Vec<String>> {
     let reply = fs::read_to_string(solution.join("reply.txt")).context("reading reply.txt")?;
     lay_over(&solution, &repo)?;
     fs::remove_file(repo.join("reply.txt"))?;
+    let solve = solution.join(SOLVE);
+    if solve.is_file() {
+        fs::remove_file(repo.join(SOLVE))?;
+        run_script(&solve, &repo)?;
+    }
     let verdict = judge(task, &repo, &base, &reply, room)?;
     if !verdict.solved {
         problems.push(format!("the solution fails: {}", verdict.wrong.join(" | ")));

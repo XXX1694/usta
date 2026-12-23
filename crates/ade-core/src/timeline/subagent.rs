@@ -8,6 +8,7 @@ use super::label::event_label;
 use super::row::{RowKind, RowLabel};
 use super::rows::Rows;
 use crate::ids::EventId;
+use crate::team::launched_agent;
 use crate::trace::{
     PermissionDecision, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
@@ -48,7 +49,7 @@ pub struct Subagent {
     ending: Option<Ending>,
 }
 
-pub(super) fn is_launch(event: &TraceEvent) -> bool {
+pub(crate) fn is_launch(event: &TraceEvent) -> bool {
     event.kind == TraceKind::Subagent && matches!(event.payload, TracePayload::Tool { .. })
 }
 
@@ -206,7 +207,7 @@ impl Subagent {
         let at = event.finished_at.unwrap_or(event.started_at);
         self.heard_at = self.heard_at.max(at);
         if self.agent_id.is_none() {
-            self.agent_id.clone_from(&event.agent_id);
+            self.agent_id = agent_of(&event);
         }
         if event.id == self.key {
             self.ending = launch_ending(&event).or(self.ending);
@@ -308,7 +309,7 @@ fn launch_ending(launch: &TraceEvent) -> Option<Ending> {
 
 fn text_of(event: &TraceEvent) -> &str {
     match &event.payload {
-        TracePayload::Text { text } => text,
+        TracePayload::Text { text } | TracePayload::Report { text, .. } => text,
         _ => &event.summary,
     }
 }
@@ -339,14 +340,28 @@ fn input_text<'a>(launch: &'a TraceEvent, key: &str) -> Option<&'a str> {
     }
 }
 
-fn verdict(summary: &str) -> SubagentState {
+pub(crate) fn failed_by_its_report(summary: &str) -> bool {
     let ending = summary
         .rsplit_once('"')
         .map_or(summary, |(_, ending)| ending);
-    let failed = ending
+    ending
         .split_whitespace()
-        .any(|word| FAILURES.contains(&word.trim_matches([':', ',', '.'])));
-    if failed {
+        .any(|word| FAILURES.contains(&word.trim_matches([':', ',', '.'])))
+}
+
+fn agent_of(event: &TraceEvent) -> Option<String> {
+    if is_launch(event) {
+        return launched_agent(output_of(event)?);
+    }
+    let told = || match &event.payload {
+        TracePayload::Report { agent, .. } => agent.clone(),
+        _ => None,
+    };
+    event.agent_id.clone().or_else(told)
+}
+
+fn verdict(summary: &str) -> SubagentState {
+    if failed_by_its_report(summary) {
         SubagentState::Failed
     } else {
         SubagentState::Done

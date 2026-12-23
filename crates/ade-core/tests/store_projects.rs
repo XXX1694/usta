@@ -148,7 +148,7 @@ fn projects_and_their_order_survive_a_restart() {
         let store = Store::open(&path).unwrap();
         store.upsert_project(&harbor).unwrap();
         store.upsert_project(&atlas).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 8);
+        assert_eq!(store.schema_version().unwrap(), 9);
     }
 
     let reopened = Store::open(&path).unwrap();
@@ -170,7 +170,7 @@ fn sessions_follow_a_project_to_its_new_folder_and_worktrees_stay_where_they_are
     }
 
     let moved = store
-        .rehouse_sessions(harbor.id, &harbor.root, "/elsewhere/harbor".as_ref())
+        .rehouse_sessions(harbor.id, &harbor.root, "/elsewhere/harbor".as_ref(), &[])
         .unwrap();
 
     assert_eq!(moved, 1);

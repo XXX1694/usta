@@ -12,6 +12,7 @@ const CODEX: &str = "exec codex";
 pub struct Host<'a> {
     pub shell: &'a str,
     pub claude: &'a str,
+    pub settings: Option<&'a str>,
 }
 
 impl<'a> From<&'a str> for Host<'a> {
@@ -19,7 +20,15 @@ impl<'a> From<&'a str> for Host<'a> {
         Self {
             shell,
             claude: CLAUDE,
+            settings: None,
         }
+    }
+}
+
+impl Host<'_> {
+    fn flags(self) -> String {
+        let quoted = self.settings.map(ade_bridge::quote);
+        quoted.map_or_else(String::new, |told| format!(" --settings {told}"))
     }
 }
 
@@ -65,7 +74,7 @@ impl Preset {
     }
 
     pub fn command<'a>(self, host: impl Into<Host<'a>>, session: &TaskSession) -> Command {
-        let Host { shell, claude } = host.into();
+        let Host { shell, claude, .. } = host.into();
         let line = match self {
             Preset::Shell => return Command::login_shell(shell),
             Preset::Claude => tab_line(claude, session, Conversation::New),
@@ -128,14 +137,14 @@ pub fn agent_command<'a>(
     session: &TaskSession,
     tools: Option<Offer<'_>>,
 ) -> Command {
-    let Host { shell, claude } = host.into();
+    let host = host.into();
     match session.agent {
-        AgentKind::Shell => Command::login_shell(shell),
-        AgentKind::Codex => Command::in_login_shell(shell, CODEX),
-        AgentKind::Claude => Command::in_login_shell(
-            shell,
-            launch_line(claude, session, Conversation::New, tools),
-        ),
+        AgentKind::Shell => Command::login_shell(host.shell),
+        AgentKind::Codex => Command::in_login_shell(host.shell, CODEX),
+        AgentKind::Claude => {
+            let line = launch_line(host.claude, session, Conversation::New, tools);
+            Command::in_login_shell(host.shell, line + &host.flags())
+        }
     }
 }
 
@@ -145,10 +154,11 @@ pub fn resume_command<'a>(
     conversation: &str,
     tools: Option<Offer<'_>>,
 ) -> Option<Command> {
-    let Host { shell, claude } = host.into();
+    let host = host.into();
     is_conversation_id(conversation).then(|| {
-        let line = launch_line(claude, session, Conversation::Known(conversation), tools);
-        Command::in_login_shell(shell, line)
+        let known = Conversation::Known(conversation);
+        let line = launch_line(host.claude, session, known, tools);
+        Command::in_login_shell(host.shell, line + &host.flags())
     })
 }
 
@@ -203,6 +213,7 @@ mod tests {
         let host = Host {
             shell: "/bin/zsh",
             claude: "/Users/someone/.local/bin/claude",
+            settings: None,
         };
         let asking = claude(PermissionMode::Default);
         let start = "exec /Users/someone/.local/bin/claude ";
@@ -282,6 +293,24 @@ mod tests {
             agent_command("/bin/zsh", &codex, Some(asked)).args[3],
             "exec codex"
         );
+    }
+
+    #[test]
+    fn a_session_that_starts_or_goes_on_is_given_its_status_line() {
+        let host = Host {
+            settings: Some(r#"{"statusLine":{}}"#),
+            ..Host::from("/bin/zsh")
+        };
+        let (asking, id) = (claude(PermissionMode::Default), "6020c294-1a2b");
+        let given = r#" --settings '{"statusLine":{}}'"#;
+        for command in [
+            agent_command(host, &asking, None),
+            resume_command(host, &asking, id, None).unwrap(),
+        ] {
+            assert!(command.args[3].ends_with(given), "{}", command.display());
+        }
+        let codex = session(AgentKind::Codex, PermissionMode::Default);
+        assert_eq!(agent_command(host, &codex, None).args[3], CODEX);
     }
 
     #[test]

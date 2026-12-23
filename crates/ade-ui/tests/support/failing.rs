@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_bridge::{Bridge, Forwarder};
+use ade_bridge::{Bridge, Forwarder, Installer};
 use ade_core::{EventBus, PermissionMode, Project, SessionId, TaskSession, Trouble};
 use ade_ui::Shell;
 use ade_ui::cockpit::{Choices, Cockpit};
@@ -45,7 +45,7 @@ pub struct Stage {
     pub folder: TempDir,
     pub bus: EventBus,
     home: TempDir,
-    _bridge: Bridge,
+    bridge: Bridge,
     _runtime: tokio::runtime::Runtime,
 }
 
@@ -73,11 +73,15 @@ impl Stage {
             folder: tempfile::tempdir().unwrap(),
             bus,
             home,
-            _bridge: bridge,
+            bridge,
             _runtime: runtime,
         };
         stage.plays(scene);
         stage
+    }
+
+    pub fn installer(&self) -> Installer {
+        self.bridge.installer()
     }
 
     pub fn plays(&self, scene: &str) {

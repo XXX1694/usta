@@ -128,8 +128,9 @@ impl Sidebar {
         self.cockpit.read(cx).shown_session() != Some(id)
     }
 
-    fn point_at(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        if self.pointed != Some(id) {
+    fn point_at(&mut self, id: SessionId, on: bool, cx: &mut Context<Self>) {
+        self.light_its_line(id, on, cx);
+        if on && self.pointed != Some(id) {
             self.pointed = Some(id);
             cx.notify();
         }
@@ -148,7 +149,9 @@ impl Sidebar {
         let spot = Spot::Session(id);
         let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
         let sidebar = cx.entity();
-        let pointed = move |cx: &mut App| sidebar.update(cx, |view, cx| view.point_at(id, cx));
+        let pointed = move |on: bool, cx: &mut App| {
+            sidebar.update(cx, |view, cx| view.point_at(id, on, cx));
+        };
         let row = pointed_row(ids::sidebar_session(id), selected, pointed, window, cx);
         if near {
             self.pointed = Some(id);

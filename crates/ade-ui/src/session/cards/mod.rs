@@ -8,11 +8,12 @@ mod question;
 mod rest;
 mod spent;
 
-pub(crate) use face::{Face, actions, face};
+pub(crate) use face::{Face, actions, face, wish};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, room};
 pub(super) use permission::permission;
 pub(super) use question::question;
+pub(crate) use rest::{Rest, aimed, not_yet, watched};
 pub(super) use spent::Spent;
 
 use ade_core::TraceEvent;

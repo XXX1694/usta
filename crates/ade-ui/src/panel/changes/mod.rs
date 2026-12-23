@@ -20,6 +20,10 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
 
+pub(crate) use self::file::{hidden_lines, story};
+pub(crate) use self::head::{file_place, sunk};
+pub(crate) use self::lines::side_of;
+
 use self::columns::Columns;
 use self::drafts::{Draft, MESSAGE};
 pub(super) use self::shelf::{Shelf, Shown};

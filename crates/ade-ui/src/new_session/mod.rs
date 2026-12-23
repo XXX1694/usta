@@ -1,15 +1,16 @@
 mod fields;
+mod place;
 mod view;
 
-use std::sync::Arc;
-
 use ade_core::{AgentKind, ProjectId};
+use ade_git::CommitId;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
-use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching, Worktrees};
+use self::place::{remember_the_place, usual_place};
+use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching};
 use crate::fault::Fault;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
@@ -25,23 +26,6 @@ pub enum Place {
     Worktree,
 }
 
-fn usual_place(project: Option<ProjectId>, cx: &App) -> Place {
-    let kept = layout_memory::current(cx).in_worktrees;
-    match project.is_some_and(|project| kept.contains(&project)) {
-        true => Place::Worktree,
-        false => Place::Folder,
-    }
-}
-
-fn remember_the_place(project: ProjectId, place: Place, cx: &mut App) {
-    layout_memory::change(cx, |kept| {
-        kept.in_worktrees.retain(|known| *known != project);
-        if place == Place::Worktree {
-            kept.in_worktrees.push(project);
-        }
-    });
-}
-
 pub struct NewSessionForm {
     cockpit: Entity<Cockpit>,
     project: Option<ProjectId>,
@@ -49,6 +33,7 @@ pub struct NewSessionForm {
     place: Place,
     branch: Entity<InputState>,
     offered_branch: Option<String>,
+    from: Option<CommitId>,
     setup: bool,
     waiting: bool,
     hurried: bool,
@@ -70,6 +55,33 @@ pub fn open(
         return;
     }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
+    show(form, window, cx);
+}
+
+pub fn open_from(
+    cockpit: &Entity<Cockpit>,
+    project: ProjectId,
+    from: CommitId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if demo::refuses(window, cx) {
+        return;
+    }
+    let form = cx.new(|cx| {
+        let mut form = NewSessionForm::new(cockpit.clone(), Some(project), window, cx);
+        form.from = Some(from);
+        form.place = Place::Worktree;
+        form
+    });
+    let branch = form.read(cx).branch.clone();
+    show(form, window, cx);
+    window.defer(cx, move |window, cx| {
+        branch.update(cx, |branch, cx| branch.focus(window, cx));
+    });
+}
+
+fn show(form: Entity<NewSessionForm>, window: &mut Window, cx: &mut App) {
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
@@ -124,6 +136,7 @@ impl NewSessionForm {
             place: usual_place(project, cx),
             branch,
             offered_branch: None,
+            from: None,
             setup: false,
             waiting: false,
             hurried: false,
@@ -156,6 +169,9 @@ impl NewSessionForm {
     }
 
     pub fn set_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        if self.project != Some(project) {
+            self.from = None;
+        }
         self.project = Some(project);
         self.place = usual_place(self.project, cx);
         self.learn_worktrees(cx);
@@ -274,7 +290,9 @@ impl NewSessionForm {
             return;
         }
         let place = self.place(cx);
-        remember_the_place(project, place, cx);
+        if self.from.is_none() {
+            remember_the_place(project, place, cx);
+        }
         if place == Place::Folder {
             window.close_dialog(cx);
             self.cockpit.update(cx, |cockpit, cx| {
@@ -286,6 +304,7 @@ impl NewSessionForm {
             project,
             choices,
             branch: self.branch_name(cx),
+            from: self.from,
             setup: self.setup && self.setup_command(cx).is_some(),
         };
         self.waiting = self
@@ -308,40 +327,6 @@ impl NewSessionForm {
         self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
     }
 
-    fn branch_name(&self, cx: &App) -> String {
-        let written = self.branch.read(cx).value().trim().to_owned();
-        let free = || self.worktrees(cx)?.free_branch.clone();
-        match written.is_empty() {
-            true => free().unwrap_or_default(),
-            false => written,
-        }
-    }
-
-    fn name_the_branch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let free = self
-            .worktrees(cx)
-            .and_then(|known| known.free_branch.clone());
-        if self.offered_branch != free {
-            self.offered_branch.clone_from(&free);
-            let shown = free.unwrap_or_default();
-            self.branch
-                .update(cx, |branch, cx| branch.set_placeholder(shown, window, cx));
-        }
-    }
-
-    fn is_looking(&self, cx: &App) -> bool {
-        let view = self.cockpit.read(cx);
-        let looks = self
-            .project
-            .is_some_and(|project| view.is_surveying(project));
-        let is_named = !self.branch.read(cx).value().trim().is_empty();
-        looks && (self.worktrees(cx).is_none() || !is_named)
-    }
-
-    fn worktrees<'a>(&self, cx: &'a App) -> Option<&'a Arc<Worktrees>> {
-        self.cockpit.read(cx).worktrees(self.project?)
-    }
-
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.name_the_branch(window, cx);
         if self.hurried && !self.is_looking(cx) {
@@ -359,19 +344,6 @@ impl NewSessionForm {
             }
         }
         cx.notify();
-    }
-
-    fn learn_worktrees(&self, cx: &mut Context<Self>) {
-        if let Some(project) = self.project {
-            self.cockpit.update(cx, |cockpit, cx| {
-                cockpit.review_worktrees(project, false, cx);
-            });
-        }
-    }
-
-    fn offers_worktree(&self, cx: &App) -> bool {
-        self.worktrees(cx)
-            .is_some_and(|known| known.repository && known.has_commits)
     }
 
     fn setup_command(&self, cx: &App) -> Option<String> {

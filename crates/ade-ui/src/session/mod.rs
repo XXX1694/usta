@@ -1,5 +1,6 @@
 mod actions;
 mod arrivals;
+pub(crate) mod beside;
 mod blank;
 mod board_line;
 pub(crate) mod cards;
@@ -50,6 +51,7 @@ use items::{Place, Shape};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
+pub(crate) use said::{first_words, said};
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};

@@ -21,6 +21,12 @@ pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
 }
 
 pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
+    rolled(id, scroll, body).when(scroll.offset().y < Pixels::ZERO, |page| {
+        page.child(edge(cx).top_0())
+    })
+}
+
+pub fn rolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
     let area = div()
         .id(id)
         .size_full()
@@ -37,9 +43,6 @@ pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement,
             scroll,
             area,
         ))
-        .when(scroll.offset().y < Pixels::ZERO, |page| {
-            page.child(edge(cx).top_0())
-        })
         .vertical_scrollbar(scroll)
 }
 

@@ -4,6 +4,7 @@ use std::path::{Component, Path, PathBuf};
 use notify::event::{EventKind, ModifyKind};
 
 use crate::ignored;
+use crate::watch::Judge;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Relevance {
@@ -27,31 +28,6 @@ impl Filter {
         };
         filter.relearn();
         filter
-    }
-
-    pub(crate) fn relearn(&mut self) {
-        if let Ok(directories) = ignored::directories(&self.root) {
-            self.ignored = directories.into_iter().collect();
-        }
-    }
-
-    pub(crate) fn judge(&self, event: &notify::Result<notify::Event>) -> Relevance {
-        let Ok(event) = event else {
-            return Relevance::Layout;
-        };
-        if event.need_rescan() {
-            return Relevance::Layout;
-        }
-        let reshapes = matches!(
-            event.kind,
-            EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_))
-        );
-        event
-            .paths
-            .iter()
-            .map(|path| self.weigh(path, reshapes))
-            .max()
-            .unwrap_or(Relevance::Noise)
     }
 
     fn weigh(&self, path: &Path, reshapes: bool) -> Relevance {
@@ -79,6 +55,33 @@ impl Filter {
             .ancestors()
             .filter_map(Path::to_str)
             .any(|ancestor| self.ignored.contains(ancestor))
+    }
+}
+
+impl Judge for Filter {
+    fn relearn(&mut self) {
+        if let Ok(directories) = ignored::directories(&self.root) {
+            self.ignored = directories.into_iter().collect();
+        }
+    }
+
+    fn judge(&self, event: &notify::Result<notify::Event>) -> Relevance {
+        let Ok(event) = event else {
+            return Relevance::Layout;
+        };
+        if event.need_rescan() {
+            return Relevance::Layout;
+        }
+        let reshapes = matches!(
+            event.kind,
+            EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_))
+        );
+        event
+            .paths
+            .iter()
+            .map(|path| self.weigh(path, reshapes))
+            .max()
+            .unwrap_or(Relevance::Noise)
     }
 }
 

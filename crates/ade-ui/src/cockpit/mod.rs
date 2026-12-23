@@ -5,6 +5,7 @@ mod begin;
 mod board;
 mod choices;
 mod commands;
+mod commits;
 mod devices;
 mod earlier;
 mod exits;
@@ -26,6 +27,7 @@ mod navigation;
 mod outlived;
 mod questions;
 mod readiness;
+mod rehouse;
 mod repair;
 mod review;
 mod run;
@@ -37,6 +39,7 @@ mod slots;
 mod stand_in;
 mod start;
 mod state;
+mod teams;
 mod trouble;
 mod undo;
 mod unsent;
@@ -53,10 +56,10 @@ use ade_core::{
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
-pub(crate) use agent::SCRIPT_NAME;
 pub use answers::Wait;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
+pub use commits::ReadCommit;
 pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -124,6 +127,7 @@ pub struct Cockpit {
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
@@ -177,6 +181,7 @@ impl Cockpit {
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
@@ -247,7 +252,10 @@ impl Cockpit {
     }
 
     pub fn panel_tab(&self) -> PanelTab {
-        self.panel_tab
+        match self.panel_tab {
+            PanelTab::Team if self.team().is_none() => PanelTab::Changes,
+            tab => tab,
+        }
     }
 
     pub fn active_surface(&self) -> Option<Surface> {
@@ -315,6 +323,7 @@ impl Cockpit {
         }
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
+        self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
@@ -335,11 +344,6 @@ impl Cockpit {
         }
     }
 
-    pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.show_panel(PanelTab::Changes, cx);
-        self.open_session(id, cx);
-    }
-
     pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.hold(id, cx);
         match self.pinned.iter().position(|pinned| *pinned == id) {
@@ -352,14 +356,8 @@ impl Cockpit {
         cx.notify();
     }
 
-    pub fn set_pending_only(&mut self, pending_only: bool, cx: &mut Context<Self>) {
-        if self.pending_only != pending_only {
-            self.pending_only = pending_only;
-            cx.notify();
-        }
-    }
-
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
+        self.turn_from_commit();
         self.panel_tab = tab;
         self.reveal_panel();
         if tab != PanelTab::Terminal {

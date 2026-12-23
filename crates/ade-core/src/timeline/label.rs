@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::row::{RowKind, RowLabel};
 use crate::deeds::{self, Tense};
+use crate::letter::{self, Letter};
 use crate::trace::{ToolStatus, TraceEvent, TracePayload};
 
 const NOTE_LIMIT: usize = 64;
@@ -36,6 +37,7 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         RowKind::Command | RowKind::Git => format!("Ran {} commands", events.len()),
         RowKind::Subagent => format!("{} subagents", events.len()),
         RowKind::Redrawn => format!("{} drawings", events.len()),
+        RowKind::Letter => format!("{} messages", events.len()),
         RowKind::Tool | RowKind::Work => capitalized(&used(events).unwrap_or_default()),
     };
     let code = match (kind, targets.as_slice()) {
@@ -190,6 +192,7 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
             code: target.map(first_line),
             note: outcome_of(event),
         },
+        RowKind::Letter => letter_label(event),
         RowKind::Subagent | RowKind::Redrawn => RowLabel {
             text: event.summary.clone(),
             code: None,
@@ -230,6 +233,26 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
                 note: None,
             },
         },
+    }
+}
+
+fn letter_label(event: &TraceEvent) -> RowLabel {
+    let letter = Letter::of(event);
+    let to = letter
+        .as_ref()
+        .map_or("", |letter| letter::addressee(&letter.to));
+    let is_lost = letter.as_ref().is_some_and(|it| it.delivery.is_lost());
+    let text = if event.is_running() {
+        format!("Writing to {to}")
+    } else if is_lost {
+        format!("Did not reach {to}")
+    } else {
+        format!("Wrote to {to}")
+    };
+    RowLabel {
+        text,
+        code: None,
+        note: Some(event.summary.clone()).filter(|line| !line.is_empty()),
     }
 }
 
@@ -312,6 +335,7 @@ pub(super) fn event_failed(event: &TraceEvent) -> bool {
     match &event.payload {
         TracePayload::Command { exit_code, .. } => exit_code.is_some_and(|code| code != 0),
         TracePayload::Tool { status, .. } => *status == ToolStatus::Failed,
+        TracePayload::Letter { delivery, .. } => delivery.is_lost(),
         _ => false,
     }
 }

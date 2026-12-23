@@ -15,11 +15,13 @@ const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
 
 pub(crate) struct Before {
+    branch: Option<String>,
     head: String,
     theirs: String,
     named: String,
     staged: Option<String>,
     merged: Option<String>,
+    brought: HashSet<String>,
 }
 
 impl Before {
@@ -28,12 +30,19 @@ impl Before {
         theirs: &str,
         merged: Option<String>,
     ) -> Result<Self, GitError> {
+        let head = commit(git, "HEAD")?;
+        let brought = match merged.as_deref() {
+            Some(merged) => changed(git, "ACDMT", &head, merged)?,
+            None => Vec::new(),
+        };
         Ok(Self {
-            head: commit(git, "HEAD")?,
+            branch: branch(git)?,
+            head,
             theirs: commit(git, theirs)?,
             named: theirs.to_owned(),
             staged: staged(git)?,
             merged,
+            brought: brought.into_iter().collect(),
         })
     }
 
@@ -41,19 +50,56 @@ impl Before {
         &self.theirs
     }
 
+    pub(crate) fn foretold(&self) -> Option<&str> {
+        self.merged.as_deref()
+    }
+
+    pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
+        self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
+    }
+
+    pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
+        if branch(git)? == self.branch && self.is_kept_whole(git)? {
+            Ok(Joined::Whole)
+        } else {
+            Err(GitError::WentOn)
+        }
+    }
+
+    fn has_arrived(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        let place = self.branch.as_deref().unwrap_or("HEAD");
+        git.succeeds(&["merge-base", "--is-ancestor", &self.theirs, place])
+    }
+
+    fn clears_what_is_left(&self, git: &Git<'_>) -> Result<(), GitError> {
+        let holds_it = ["merge-base", "--is-ancestor", &self.theirs, "HEAD"];
+        let is_left = merging(git)?.as_deref() == Some(self.theirs.as_str());
+        if is_left && git.succeeds(&holds_it)? {
+            git.run(&["merge", "--quit"])?;
+        }
+        Ok(())
+    }
+
+    fn is_kept_whole(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        let differs = differs_from(git, &self.head)?;
+        Ok(self.brought.iter().all(|path| differs.contains(path)))
+    }
+
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
-        if git.succeeds(&["merge-base", "--is-ancestor", &self.theirs, "HEAD"])? {
-            return Ok(Joined::Whole);
+        if self.has_arrived(&git)? {
+            self.clears_what_is_left(&git)?;
+            return self.arrives(&git);
         }
         let merging = merging(&git)?;
-        let is_ours = merging.as_deref() == Some(self.theirs.as_str());
+        let is_here = branch(&git)? == self.branch;
+        let is_ours = is_here && merging.as_deref() == Some(self.theirs.as_str());
         match halfway(&repo::open(root)?) {
             Some(Halfway::Merge) if is_ours => {}
             Some(begun) => return Err(GitError::Unfinished(begun)),
             None => {}
         }
-        let has_moved = commit(&git, "HEAD")? != self.head;
+        let has_moved = !is_here || commit(&git, "HEAD")? != self.head;
         let staged = staged(&git)?;
         if merging.is_none() && (has_moved || staged == self.staged) {
             return Err(stopped);
@@ -75,7 +121,10 @@ impl Before {
             }
             return Err(stopped);
         }
-        if merging.is_none() && self.is_all_there(&git)? {
+        if merging.is_none() {
+            if !self.is_all_there(&git)? {
+                return Err(GitError::PartlyThere(Box::new(stopped)));
+            }
             self.mark(root)?;
         }
         Err(GitError::LeftStanding(Box::new(stopped)))
@@ -128,18 +177,13 @@ impl Before {
 
     fn is_not_there(&self, git: &Git<'_>) -> Result<bool, GitError> {
         match self.merged {
-            Some(_) => self.stands_as_in(git, "HEAD"),
+            Some(_) => self.stands_as_in(git, &self.head),
             None => Ok(false),
         }
     }
 
     fn stands_as_in(&self, git: &Git<'_>, tree: &str) -> Result<bool, GitError> {
-        let merged = self.merged.as_deref().unwrap_or(&self.theirs);
-        let brought: HashSet<String> = changed(git, "ACDMT", &self.head, merged)?
-            .into_iter()
-            .collect();
-        let differs = git.run(&["diff-index", "--cached", "--name-only", "-z", tree])?;
-        Ok(!names_in(&differs).iter().any(|path| brought.contains(path)))
+        Ok(self.brought.is_disjoint(&differs_from(git, tree)?))
     }
 
     fn mark(&self, root: &Path) -> Result<(), GitError> {
@@ -164,8 +208,19 @@ impl Before {
     }
 }
 
+fn differs_from(git: &Git<'_>, tree: &str) -> Result<HashSet<String>, GitError> {
+    let list = ["diff-index", "--cached", "--name-only", "-z", tree];
+    Ok(names_in(&git.run(&list)?).into_iter().collect())
+}
+
 fn commit(git: &Git<'_>, name: &str) -> Result<String, GitError> {
     git.text(&["rev-parse", "--verify", &format!("{name}^{{commit}}")])
+}
+
+fn branch(git: &Git<'_>) -> Result<Option<String>, GitError> {
+    let output = git.output(&["symbolic-ref", "--quiet", "HEAD"])?;
+    let named = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    Ok(output.status.success().then_some(named))
 }
 
 fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {

@@ -9,6 +9,8 @@ const CHIP: &str = "machdep.cpu.brand_string";
 const PATH: &str = "<path>";
 const EMAIL: &str = "<email>";
 const KEY: &str = "<key>";
+const NAME: &str = "<name>";
+const DENIED: &str = " denied to ";
 const LEFT_OUT: &str = "The last lines of the terminal are left out, they may hold your work.";
 const KEYS: [&str; 14] = [
     "sk-",
@@ -136,6 +138,17 @@ fn shows_the_work(cause: &Cause) -> bool {
 }
 
 pub fn scrubbed(line: &str) -> String {
+    let Some((before, after)) = line.split_once(DENIED) else {
+        return without_places(line);
+    };
+    let rest = after.split_once(char::is_whitespace);
+    let rest = rest.map_or(String::new(), |(_, rest)| {
+        format!(" {}", without_places(rest))
+    });
+    format!("{}{DENIED}{NAME}{rest}", without_places(before))
+}
+
+fn without_places(line: &str) -> String {
     let mut clean = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(at) = rest.find(QUOTES) {
@@ -325,6 +338,10 @@ mod tests {
     fn a_name_and_a_key_are_hidden_whatever_they_look_like() {
         for (said, clean) in [
             ("signed in as anna@macbook", "signed in as <email>"),
+            (
+                "ERROR: Permission to co/shop.git denied to anna-b.",
+                "ERROR: Permission to <path> denied to <name>",
+            ),
             (
                 "Authorization: Bearer abc123",
                 "Authorization: Bearer <key>",

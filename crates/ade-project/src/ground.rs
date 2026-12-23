@@ -55,16 +55,36 @@ pub fn settings_file(root: &Path) -> PathBuf {
 }
 
 pub fn has_our_status_line(root: &Path, ours: &str) -> bool {
-    let text = fs::read_to_string(settings_file(root)).unwrap_or_default();
-    let settings: Value = serde_json::from_str(&text).unwrap_or_default();
-    settings
-        .pointer("/statusLine/command")
-        .and_then(Value::as_str)
-        .is_some_and(|command| command.contains(ours))
+    let line = |folder: &Path| {
+        let text = fs::read_to_string(settings_file(folder)).unwrap_or_default();
+        let settings: Value = serde_json::from_str(&text).unwrap_or_default();
+        let command = settings.pointer("/statusLine/command")?.as_str()?;
+        Some(command.contains(ours))
+    };
+    let is_replaced = main_checkout(root).and_then(|main| line(&main)) == Some(false);
+    !is_replaced && line(root) == Some(true)
 }
 
-pub fn carries_our_hooks(root: &Path, ours: &str) -> bool {
-    fs::read_to_string(settings_file(root)).is_ok_and(|text| text.contains(ours))
+fn main_checkout(root: &Path) -> Option<PathBuf> {
+    let top = root
+        .ancestors()
+        .find(|folder| folder.join(".git").exists())?;
+    let Ok(link) = fs::read_to_string(top.join(".git")) else {
+        return Some(top.to_path_buf());
+    };
+    let kept = top.join(link.trim().strip_prefix("gitdir:")?.trim());
+    let worktrees = kept.parent()?;
+    match worktrees.file_name()?.to_str()? {
+        "worktrees" => worktrees.parent()?.parent().map(Path::to_path_buf),
+        _ => Some(top.to_path_buf()),
+    }
+}
+
+pub fn identity(root: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+
+    let found = fs::metadata(root).ok()?;
+    Some((found.dev(), found.ino()))
 }
 
 fn look_through(

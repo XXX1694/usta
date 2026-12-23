@@ -4,6 +4,10 @@
 
 ### Added
 
+- The tree of commits under your sessions: Commits at the foot of the sidebar opens it. The first row always says which branch you are on and how many commits wait to be pushed or pulled, and a click leads to its newest one. The lines are your branch, the branches of the agents and those somebody worked on in the last day, four at most; one row brings the others. The sign of an agent sits on the newest commit of the branch it works on. A click opens a commit with its files; from there you copy its hash, open it on GitHub, or start a branch or a session.
+- The team: when Claude gives work to several agents, a tab of the side panel (`⌘⇧T`) shows them as one list: who called whom, what each does, how long and beside whom it worked, who waits for you and which file two of them changed. A click on an agent opens its task, steps, report and files, with one step to its place in the chat or to its changes. When the question of an agent is out of sight in the chat, it can be answered there. Replay shows in a few seconds how the work went.
+- The chat and the team tell the same time, name and number of agents. An agent called by another agent has its own sign, not the one of its caller.
+- The chat names whom an agent wrote to, and says when a message did not arrive.
 - `New version` at the foot of the sidebar, when a newer Usta is out: a click opens its download page. Usta asks GitHub once a day and sends nothing about you; Settings → Usta switches it off and shows the version you have.
 - `Report a Problem…` in the Help menu and `About Usta`: the versions of Usta, macOS and Claude Code, the chip and the state of your sessions, to copy for GitHub. Paths, names, code and keys are never in it, and you see the whole text before.
 
@@ -22,6 +26,13 @@
 - After a start in a new worktree, and in the first session you open after a start of Usta, the message box has the keyboard. What you typed was lost there.
 - When a notice such as "Your 5-hour limit is used up" came or went, the chat could flash empty for a moment.
 - A phone that goes away in the middle says "It does not answer. It may have been closed." instead of the words of adb.
+- The limits of the plan, the price and the exact context come in a worktree too, when another settings file of the repository has a status line of another Usta. A status line of your own there stays, and the project's page says so.
+- A folder that carries the hooks of Usta is no longer taken for a moved project by that alone. Usta knows the folder itself, or asks. Who still works in the old folder stays there, and Usta takes its lines out of a folder it leaves.
+- A part of the history that cannot be read no longer says that nothing is saved. A new history also takes the open conversations along.
+- Copied details name no files and no accounts, and a key inside the address of a server is not shown.
+- Getting the commits of the server never makes a merge over changes that somebody took back meanwhile, and never deletes a file that is only staged. Once a merge is made Usta never moves a branch back: it says when somebody went on working meanwhile, and sends nothing.
+- The way back from a wrong folder takes the lines of Usta out of it, and who works there stays there.
+- "Start a new history" works again after a first try that did not succeed.
 
 ## 0.2.0-beta, 2026-12-23
 

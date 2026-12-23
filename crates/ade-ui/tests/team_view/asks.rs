@@ -1,0 +1,80 @@
+use crate::stage::{BEATS, NARROW, WIDE, set};
+use crate::support::next_reply;
+use crate::support::wakeups::live_for;
+use ade_core::{PermissionDecision, Scene, Standing, UserReply};
+use ade_ui::ids;
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
+use std::time::Duration;
+
+#[gpui_kit::test]
+fn a_question_the_chat_shows_is_only_pointed_to(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    set.cue(2);
+    set.rest();
+    let card = set.question();
+    assert!(set.sees(ids::permission_card(card)));
+    assert!(!set.sees(ids::team_ask(card, "card")), "one Allow, not two");
+    let form = set.key(1);
+    set.click(ids::team_member(Some(form)));
+    assert_eq!(set.opened(), None, "the row leads to the card, not away");
+    let allow = ids::permission_action(card, "allow");
+    let led = set.cx.update(|window, _| window.find(allow).focused());
+    let card_has_it = set.cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(
+        led == Some(true) || card_has_it,
+        "the keyboard is in the card"
+    );
+    let (count, _watching) = set.wakeups();
+    live_for(Duration::from_secs(3), set.cx);
+    assert!(count.get() <= 3 * BEATS + 5, "{} in 3 s", count.get());
+}
+
+#[gpui_kit::test]
+fn a_question_out_of_sight_is_asked_beside_until_it_is_back(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
+    set.rest();
+    let card = set.question();
+    set.leave_the_end();
+    assert!(set.sees(ids::team_ask(card, "card")));
+    let form = ids::team_member(Some(set.key(1)));
+    let request = "flutter pub add image_cropper";
+    assert!(!set.label(form.clone()).contains(request), "once is enough");
+    set.click(ids::team_ask(card, "chat"));
+    assert!(
+        !set.sees(ids::team_ask(card, "card")),
+        "it is in sight again"
+    );
+    assert!(set.label(form).contains(request));
+}
+
+#[gpui_kit::test]
+fn a_permission_is_answered_from_the_team(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
+    assert_eq!(set.standing(1), Standing::AsksYou);
+    let card = set.question();
+    set.leave_the_chat_unrested();
+    let mut heard = set.bus.subscribe();
+    let allow = ids::team_ask(card, "Allow");
+    set.cx.update(|window, cx| window.click(allow.clone(), cx));
+    set.cx.run_until_parked();
+    assert!(heard.try_recv().is_none(), "it had only just come");
+
+    set.rest();
+    set.click(allow);
+    let UserReply::Permission { decision, .. } = next_reply(&mut heard) else {
+        panic!("not an answer to a permission");
+    };
+    assert_eq!(decision, PermissionDecision::AllowOnce);
+}
+
+#[gpui_kit::test]
+fn an_open_question_is_all_that_is_counted_in_amber(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    assert_eq!(set.glance(), (3, false));
+    set.cue(2);
+    set.rest();
+    assert_eq!(set.glance(), (1, true));
+}

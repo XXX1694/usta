@@ -124,6 +124,7 @@ struct Waiting {
     session: SessionId,
     hands: Hands,
     rest: Rc<Rest>,
+    seen: Cell<Option<bool>>,
 }
 
 #[derive(Default)]
@@ -139,6 +140,24 @@ impl HeldCards {
 
     pub(super) fn rest(&self, id: EventId) -> Option<&Rc<Rest>> {
         Some(&self.0.get(&id)?.rest)
+    }
+
+    pub(in super::super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(in super::super) fn holds(&self, id: EventId) -> bool {
+        self.0.contains_key(&id)
+    }
+
+    pub(in super::super) fn is_seen(&self, id: EventId) -> Option<bool> {
+        self.0.get(&id)?.seen.get()
+    }
+
+    pub(in super::super) fn saw(&self, id: EventId, seen: bool) {
+        if let Some(waiting) = self.0.get(&id) {
+            waiting.seen.set(Some(seen));
+        }
     }
 
     pub(super) fn rests(&self) -> impl Iterator<Item = &Rc<Rest>> {
@@ -225,6 +244,7 @@ impl SessionView {
             session: event.session_id,
             hands: Hands::Question(Options::new(options.len(), cx)),
             rest: Rc::default(),
+            seen: Cell::default(),
         });
     }
 
@@ -284,6 +304,7 @@ impl SessionView {
                     _subscriptions: subscriptions.collect(),
                 },
                 rest: Rc::default(),
+                seen: Cell::default(),
             },
         );
     }

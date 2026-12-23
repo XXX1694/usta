@@ -1,0 +1,24 @@
+@@ -0,0 +1,23 @@
++import 'dart:io';
++
++class ReceiptStore {
++  ReceiptStore(this._folder);
++
++  final Directory _folder;
++
++  Future<File> keep(ExpenseId expense, File photo) async {
++    final kept = File('${_folder.path}/$expense.jpg');
++    await _folder.create(recursive: true);
++    return photo.copy(kept.path);
++  }
++
++  File? of(ExpenseId expense) {
++    final kept = File('${_folder.path}/$expense.jpg');
++    return kept.existsSync() ? kept : null;
++  }
++
++  Future<void> drop(ExpenseId expense) async {
++    await of(expense)?.delete();
++  }
++}
++

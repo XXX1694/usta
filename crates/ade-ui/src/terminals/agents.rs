@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, SessionId, TaskSession};
+use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_terminal::Command;
 use gpui_kit::{App, Context, Entity, Window};
 
@@ -75,10 +75,24 @@ impl Terminals {
         self.claude_program = installed.program();
     }
 
-    fn host(&self) -> Host<'_> {
+    pub fn lend_the_status_line(&mut self, settings: String) {
+        self.status_line = Some(settings);
+    }
+
+    pub fn note_the_status_line(&mut self, project: ProjectId, is_ours: bool) {
+        match is_ours {
+            true => self.with_our_line.insert(project),
+            false => self.with_our_line.remove(&project),
+        };
+    }
+
+    fn host(&self, session: &TaskSession) -> Host<'_> {
+        let project = session.project_id;
+        let is_ours = project.is_some_and(|project| self.with_our_line.contains(&project));
         Host {
             shell: &self.shell,
             claude: &self.claude_program,
+            settings: self.status_line.as_deref().filter(|_| is_ours),
         }
     }
 
@@ -113,7 +127,7 @@ impl Terminals {
                 kind: session.agent,
                 resumed: None,
             },
-            command: agent_command(self.host(), session, self.offer(cx)),
+            command: agent_command(self.host(session), session, self.offer(cx)),
             directory: session.project_root.clone(),
         };
         self.open(session.id, launch, front, window, cx)
@@ -159,7 +173,7 @@ impl Terminals {
     ) -> TabId {
         let launch = Launch {
             origin: Origin::Preset(preset),
-            command: preset.command(self.host(), session),
+            command: preset.command(self.host(session), session),
             directory: session.project_root.clone(),
         };
         self.open(session.id, launch, true, window, cx)
@@ -184,13 +198,13 @@ impl Terminals {
     fn command_now(&self, origin: &Origin, session: &TaskSession, cx: &App) -> Option<Command> {
         match origin {
             Origin::Agent { resumed: None, .. } => {
-                Some(agent_command(self.host(), session, self.offer(cx)))
+                Some(agent_command(self.host(session), session, self.offer(cx)))
             }
             Origin::Agent {
                 resumed: Some(conversation),
                 ..
-            } => resume_command(self.host(), session, conversation, self.offer(cx)),
-            Origin::Preset(preset) => Some(preset.command(self.host(), session)),
+            } => resume_command(self.host(session), session, conversation, self.offer(cx)),
+            Origin::Preset(preset) => Some(preset.command(self.host(session), session)),
             Origin::Line(_) => None,
         }
     }

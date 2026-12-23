@@ -84,6 +84,13 @@ pub(super) struct Frame {
 impl Cockpit {
     fn want(&self) -> Want {
         let in_session = self.view == CenterView::Session && self.selected_session().is_some();
+        if self.commit_read().is_some() {
+            return Want {
+                sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
+                panel: true,
+                lead: Lead::Sidebar,
+            };
+        }
         Want {
             sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
             panel: in_session && !self.panel_collapsed && !self.terminal_maximized(),
@@ -173,6 +180,9 @@ impl Cockpit {
     }
 
     pub fn toggle_panel(&mut self, cx: &mut Context<Self>) {
+        if self.leave_commit(cx) {
+            return;
+        }
         if self.panel_in_view() {
             self.hide_panel();
         } else {

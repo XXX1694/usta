@@ -129,6 +129,10 @@ pub fn berkut(extent: Pixels, ink: Ink, mood: Mood) -> Canvas<()> {
     .size(extent)
 }
 
+pub fn stand(origin: Point<Pixels>, side: Pixels, color: Hsla, window: &mut Window) {
+    body(&frame(origin, side, Stance::default()), color, window);
+}
+
 fn paint(origin: Point<Pixels>, side: Pixels, ink: Ink, mood: Mood, window: &mut Window) {
     match mood {
         Mood::Still => body(&frame(origin, side, Stance::default()), ink.body, window),

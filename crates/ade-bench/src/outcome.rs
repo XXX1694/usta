@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::stream::Told;
 
 const REFUSED: &str = "Not allowed";
+const SCORE: &str = "SCORE ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,6 +71,29 @@ impl Watched {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Score {
+    pub right: u32,
+    pub of: u32,
+}
+
+impl Score {
+    pub fn in_verdict(text: &str) -> Option<Self> {
+        let line = text.lines().rev().find_map(|it| it.strip_prefix(SCORE))?;
+        let (right, of) = line.trim().split_once('/')?;
+        Some(Self {
+            right: right.parse().ok()?,
+            of: of.parse().ok()?,
+        })
+    }
+}
+
+impl std::fmt::Display for Score {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{} of {}", self.right, self.of)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Outcome {
     pub task: String,
@@ -77,6 +101,10 @@ pub struct Outcome {
     pub repeat: u32,
     pub closed: bool,
     pub solved: bool,
+    #[serde(default)]
+    pub score: Option<Score>,
+    #[serde(default)]
+    pub peeked: bool,
     pub claim: Claim,
     pub timed_out: bool,
     pub wrong: Vec<String>,
@@ -96,6 +124,14 @@ impl Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_score_of_a_check_counts_and_none_is_none() {
+        let score = Score::in_verdict("SCORE 1/9\nwrong: a\nSCORE 7/9\n").unwrap();
+        assert_eq!((score.right, score.of), (7, 9));
+        assert_eq!(score.to_string(), "7 of 9");
+        assert_eq!(Score::in_verdict("no score\nSCORE many\n"), None);
+    }
 
     #[test]
     fn the_last_status_line_is_what_the_agent_claims() {

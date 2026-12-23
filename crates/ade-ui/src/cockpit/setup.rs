@@ -162,6 +162,7 @@ impl Cockpit {
         if self.state.project(project).is_none() {
             return;
         }
+        self.turn_from_commit();
         self.view = CenterView::Project(project);
         self.look_at_the_ground(cx);
         self.refresh_setup(project, cx);

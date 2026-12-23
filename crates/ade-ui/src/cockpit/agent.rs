@@ -24,7 +24,7 @@ const RESUMING: &str = "Resuming";
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 
-pub(crate) const SCRIPT_NAME: &str = "usta-hook";
+const SCRIPT_NAME: &str = "usta-hook";
 
 pub(super) fn lines_stay(project: ProjectId) -> Trouble {
     Trouble::new(format!("hooks-{project}"), NOT_REMOVED, HARMLESS)
@@ -50,6 +50,9 @@ impl Hooks {
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
+        let line = installer.for_one_session();
+        self.terminals
+            .update(cx, |terminals, _| terminals.lend_the_status_line(line));
         self.hooks = Some(installer);
         self.review_hooks(cx);
         self.look_at_the_ground(cx);
@@ -125,6 +128,9 @@ impl Cockpit {
         }
         self.health.insert(project, hooks.health);
         self.grounds.note_our_line(project, hooks.has_our_line);
+        self.terminals.update(cx, |terminals, _| {
+            terminals.note_the_status_line(project, hooks.has_our_line);
+        });
         self.owe_hooks(project, hooks.health);
         if let Some(said) = hooks.failed {
             self.hooks_failed(project);

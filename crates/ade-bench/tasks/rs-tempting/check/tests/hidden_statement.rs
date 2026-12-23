@@ -1,4 +1,4 @@
-use housecosts::{read, Statement};
+use housecosts::{Statement, read};
 
 fn statement(journal: &str, flat: &str) -> String {
     let book = read(journal).unwrap();

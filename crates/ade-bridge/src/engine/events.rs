@@ -122,7 +122,16 @@ impl Live {
                 self.stop_failed(&by, &failure, bus);
             }
             HookKind::SubagentStart => self.subagent_started(&by),
-            HookKind::SubagentStop { .. } => self.subagent_stopped(&by, bus),
+            HookKind::SubagentStop {
+                last_assistant_message,
+                ..
+            } => {
+                self.subagent_stopped(&by, bus);
+                self.hands_in(&by, last_assistant_message.as_deref(), bus);
+            }
+            HookKind::TeammateIdle { teammate_name } => {
+                self.teammate_rests(&by, &teammate_name, bus);
+            }
             HookKind::TaskCreated {
                 task_id,
                 task_subject,
@@ -159,6 +168,7 @@ impl Live {
         if let Agent::Sub(id) = by {
             let launches = self.tools.launches(self.crew.signature(id).0);
             self.crew.launched_by_one_of(id, &launches);
+            self.roster.begins(id, None);
             self.crew.works(id);
             self.show_crew();
         }
@@ -179,14 +189,13 @@ impl Live {
             if let (Some(used), Agent::Sub(id)) = (report.used, &by) {
                 self.agent_spent(id, None, used, bus);
             }
-            if report.is_final() {
+            let went_on = self
+                .roster
+                .went_on_since(&report.task, report.call.as_deref());
+            if report.is_final() && !went_on {
                 self.subagent_stopped(&by, bus);
             }
-            let text = report.result.unwrap_or_else(|| report.summary.clone());
-            let row = self
-                .trace_by(&by, TraceKind::Subagent, shorten(&report.summary, SUMMARY))
-                .with_payload(TracePayload::Text { text });
-            bus.publish_trace(row.finished());
+            bus.publish_trace(self.report_row(&by, report));
         }
         self.announce_turn();
     }

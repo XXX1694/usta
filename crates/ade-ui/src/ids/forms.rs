@@ -2,6 +2,9 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const REFUSAL_QUIT: &str = "refusal-quit";
+pub const REFUSAL_MARK: &str = "refusal-mark";
+pub const SIDEBAR_RELEASE: &str = "sidebar-release";
 pub const QUESTION_TOLD: &str = "question-told";
 pub const QUESTION_ANSWER: &str = "question-answer";
 pub const QUESTION_CANCEL: &str = "question-cancel";

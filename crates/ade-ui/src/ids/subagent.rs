@@ -3,6 +3,10 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub fn subagent_spent(key: EventId) -> ElementId {
+    scoped("subagent-spent", key.to_string())
+}
+
 pub fn subagent(id: EventId) -> ElementId {
     scoped("subagent", id.to_string())
 }

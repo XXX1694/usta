@@ -86,6 +86,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             cockpit.watch_devices(phone, cx);
             cockpit.show_panel(PanelTab::Preview, cx);
         }
+        if scene.has_a_team() {
+            cockpit.show_panel(PanelTab::Team, cx);
+        }
     });
     session.update(cx, |view, cx| {
         for (session, turn) in turns {
