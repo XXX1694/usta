@@ -4,13 +4,13 @@ mod support;
 
 use ade_core::AgentStatus;
 use ade_ui::ids;
-use ade_ui::new_session;
+use ade_ui::{layout_memory, new_session};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::keys::{bind, press};
 use support::settings::{click, typed};
-use support::yard::desk;
+use support::yard::{branch_of, desk};
 use support::{feed, frame, open, use_fake_agent, wait_until, world};
 
 fn written(shell: &gpui_kit::Entity<ade_ui::Shell>, cx: &mut VisualTestContext) -> String {
@@ -73,4 +73,52 @@ fn a_session_in_a_new_worktree_can_be_written_to_at_once(cx: &mut TestAppContext
         cockpit.selected_session().unwrap().agent_status
     });
     assert_eq!(status, AgentStatus::Idle);
+}
+
+#[gpui_kit::test]
+fn a_second_session_in_a_worktree_is_two_keys(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    use_fake_agent(&shell, &desk.repo.base, cx);
+    let cockpit = bind(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.open_project(desk.project, cx));
+    frame(cx);
+
+    press(cx, "cmd-n");
+    wait_until(cx, "the project to be known as a repository", |cx| {
+        cx.update(|window, _| window.try_find(ids::NEW_SESSION_PLACE).is_some())
+    });
+    cx.update(|window, cx| window.within(ids::NEW_SESSION_PLACE_TABS).click(1usize, cx));
+    frame(cx);
+    press(cx, "enter");
+    let (first, folder) = desk.started(None, cx);
+    let branch = branch_of(&folder);
+    assert!(branch.starts_with("task/"), "{branch}");
+
+    press(cx, "cmd-n");
+    press(cx, "enter");
+    let (_, next) = desk.started(Some(first), cx);
+    assert_eq!(branch_of(&next), format!("{branch}-2"));
+}
+
+#[gpui_kit::test]
+fn a_session_in_the_folder_is_remembered_too(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    use_fake_agent(&shell, &desk.repo.base, cx);
+    let cockpit = bind(&shell, cx);
+    cx.update(|_, cx| {
+        layout_memory::change(cx, |kept| kept.in_worktrees = vec![desk.project]);
+    });
+    cockpit.update(cx, |cockpit, cx| cockpit.open_project(desk.project, cx));
+    frame(cx);
+    press(cx, "cmd-n");
+    wait_until(cx, "the project to be known as a repository", |cx| {
+        cx.update(|window, _| window.try_find(ids::NEW_SESSION_BRANCH).is_some())
+    });
+    cx.update(|window, cx| window.within(ids::NEW_SESSION_PLACE_TABS).click(0usize, cx));
+    frame(cx);
+    press(cx, "enter");
+    let kept = cx.update(|_, cx| layout_memory::current(cx).in_worktrees);
+    assert!(kept.is_empty());
 }

@@ -57,7 +57,7 @@ pub use run::isolate;
 pub use seed::cache_env;
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
-    ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, has_commits, is_repository,
-    snapshot,
+    ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,
+    is_repository, snapshot,
 };
 pub use watch::{Watch, watch};

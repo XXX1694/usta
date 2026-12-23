@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::ids::SessionId;
+use crate::ids::{ProjectId, SessionId};
 use crate::prefs::{PrefsError, replace_file};
 
 pub const LAYOUT_FILE: &str = "layout.json";
@@ -36,6 +36,8 @@ pub struct Layout {
     pub panel_waits: bool,
     #[serde(deserialize_with = "readable")]
     pub every_choice: bool,
+    #[serde(deserialize_with = "each_readable")]
+    pub in_worktrees: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]
     pub pinned: Vec<SessionId>,
     #[serde(deserialize_with = "each_readable")]

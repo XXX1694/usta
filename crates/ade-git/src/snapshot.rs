@@ -126,6 +126,30 @@ pub(crate) fn has_branch(repo: &gix::Repository, name: &str) -> Result<bool, Git
     Ok(repo.try_find_reference(full.as_str())?.is_some())
 }
 
+pub fn free_branch(root: &Path, wanted: &str) -> Result<String, GitError> {
+    let repo = repo::open(root)?;
+    let is_taken = |name: &str| -> Result<bool, GitError> {
+        let on_the_server = format!("refs/remotes/origin/{name}");
+        let is_known = repo.try_find_reference(on_the_server.as_str())?.is_some();
+        Ok(is_known || has_branch(&repo, name)?)
+    };
+    let folder_is_a_branch = match wanted.rsplit_once('/') {
+        Some((folder, _)) => is_taken(folder)?,
+        None => false,
+    };
+    let stem = match folder_is_a_branch {
+        true => wanted.replace('/', "-"),
+        false => wanted.to_owned(),
+    };
+    let mut name = stem.clone();
+    let mut next = 2;
+    while is_taken(&name)? {
+        name = format!("{stem}-{next}");
+        next += 1;
+    }
+    Ok(name)
+}
+
 pub(crate) fn ahead(repo: &gix::Repository, base: &str) -> Result<u32, GitError> {
     let Some(tip) = repo.head()?.id() else {
         return Ok(0);

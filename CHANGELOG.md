@@ -5,6 +5,7 @@
 ### Changed
 
 - A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there.
+- A session in a new worktree gets a free branch name by itself, and a project whose last session ran in a worktree offers one again: `⌘N` and Enter.
 
 ### Fixed
 

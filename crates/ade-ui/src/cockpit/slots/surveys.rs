@@ -19,6 +19,10 @@ impl Surveys {
         }
     }
 
+    pub(super) fn is_under_way(&self, project: ProjectId) -> bool {
+        self.0.contains_key(&project)
+    }
+
     pub(super) fn end(&mut self, project: ProjectId) -> Option<bool> {
         self.0.remove(&project).flatten()
     }
