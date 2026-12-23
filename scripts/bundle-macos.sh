@@ -8,11 +8,13 @@ out="$root/target/bundle"
 app="$out/Usta.app"
 stage="$out/dmg"
 dmg="$out/Usta-$version.dmg"
+draft="$out/draft.dmg"
+volume="$out/volume"
 
 cargo build --release -p ade-ui --manifest-path "$root/Cargo.toml"
 
 case "$app" in
-  */target/bundle/Usta.app) rm -rf "$app" "$stage" "$dmg" ;;
+  */target/bundle/Usta.app) rm -rf "$app" "$stage" "$dmg" "$draft" ;;
   *) echo "unexpected bundle path: $app" >&2; exit 1 ;;
 esac
 
@@ -42,14 +44,30 @@ PLIST
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 codesign --force --sign - "$app"
 
+again() {
+  tries=1
+  until "$@"; do
+    [ "$tries" -lt 4 ] || { echo "gave up after $tries tries: $1 $2" >&2; exit 1; }
+    tries=$((tries + 1))
+    sleep 5
+  done
+}
+
 cp -R "$app" "$stage/"
 ln -s /Applications "$stage/Applications"
-tries=1
-until hdiutil create -quiet -volname Usta -srcfolder "$stage" -ov -format UDZO "$dmg"; do
-  [ "$tries" -lt 4 ] || { echo "hdiutil failed $tries times" >&2; exit 1; }
-  tries=$((tries + 1))
-  sleep 5
-done
-rm -rf "$stage"
+mkdir -p "$stage/.background" "$volume"
+cp "$root/assets/dmg/window.tiff" "$stage/.background/window.tiff"
+cp "$root/assets/icon/usta-dark.icns" "$stage/.VolumeIcon.icns"
+again hdiutil create -quiet -volname Usta -srcfolder "$stage" -ov -fs HFS+ -format UDRW "$draft"
+hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "$volume" "$draft"
+trap 'hdiutil detach -quiet -force "$volume" || true' EXIT
+info="$(python3 "$root/assets/dmg/layout.py" "$volume")"
+xattr -wx com.apple.FinderInfo "$info" "$volume"
+rm -rf "$volume/.fseventsd" "$volume/.Trashes"
+again hdiutil detach -quiet "$volume"
+trap - EXIT
+again hdiutil convert -quiet "$draft" -ov -format UDZO -imagekey zlib-level=9 -o "$dmg"
+rm -rf "$stage" "$draft"
+rmdir "$volume"
 echo "$app"
 echo "$dmg"
