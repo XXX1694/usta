@@ -141,7 +141,7 @@ impl StatusLine {
         if limits.five_hour.is_none() && limits.seven_day.is_none() {
             return None;
         }
-        let used = |limit: Option<Limit>| limit.map_or(0, |limit| percent(limit.used_percentage));
+        let used = |limit: Option<Limit>| limit.map(|limit| percent(limit.used_percentage));
         let resets = |limit: Option<Limit>| limit.and_then(|limit| limit.resets_at);
         Some(PlanUsage {
             five_hour_percent: used(limits.five_hour),

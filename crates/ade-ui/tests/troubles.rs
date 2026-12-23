@@ -18,7 +18,7 @@ use support::{cockpit, feed, open, open_session, project, session, wait_until};
 const SETTINGS: &str = ".claude/settings.local.json";
 
 fn installer(home: &Path) -> Installer {
-    Installer::new(Forwarder::at(home)).respecting(home.join("no-user-settings.json"))
+    Installer::new(Forwarder::at(home))
 }
 
 fn said(cx: &mut VisualTestContext) -> Vec<String> {

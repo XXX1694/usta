@@ -11,7 +11,8 @@
 
 ### Fixed
 
-- The limits of the plan, the price and the exact context come in a worktree too, when another settings file of the repository has a status line of another Usta. A status line of your own there stays, and the project's page says so.
+- Usta no longer writes a status line into the settings of a project, and takes out the one it wrote before. So a status line of your own shows again when you start Claude Code yourself, and the limits and the price come in a worktree too.
+- The foot of the sidebar shows no "5h 0%" when Claude Code said nothing about five hours.
 - A folder that carries the hooks of Usta is no longer taken for a moved project by that alone. Usta knows the folder itself, or asks. Who still works in the old folder stays there, and Usta takes its lines out of a folder it leaves.
 - A part of the history that cannot be read no longer says that nothing is saved. A new history also takes the open conversations along.
 - Copied details name no files and no accounts, and a key inside the address of a server is not shown.

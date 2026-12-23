@@ -41,18 +41,17 @@ impl Spent {
     }
 }
 
-fn spent(plan: PlanUsage, now: DateTime<Utc>) -> [Spent; 2] {
-    let of = |label, name, percent, resets: Option<DateTime<Utc>>| Spent {
-        label,
-        name,
-        percent: if resets.is_some_and(|at| at <= now) {
-            0
-        } else {
-            percent
-        },
-        resets: resets.filter(|at| *at > now).map(|at| reset_time(at, now)),
+fn spent(plan: PlanUsage, now: DateTime<Utc>) -> Vec<Spent> {
+    let of = |label, name, percent: Option<u8>, resets: Option<DateTime<Utc>>| {
+        let is_past = resets.is_some_and(|at| at <= now);
+        Some(Spent {
+            label,
+            name,
+            percent: percent.map(|percent| if is_past { 0 } else { percent })?,
+            resets: resets.filter(|at| *at > now).map(|at| reset_time(at, now)),
+        })
     };
-    [
+    let told = [
         of(
             "5h",
             "5-hour",
@@ -60,7 +59,8 @@ fn spent(plan: PlanUsage, now: DateTime<Utc>) -> [Spent; 2] {
             plan.five_hour_resets_at,
         ),
         of("Week", "weekly", plan.weekly_percent, plan.weekly_resets_at),
-    ]
+    ];
+    told.into_iter().flatten().collect()
 }
 
 fn share(label: &str, percent: u8, cx: &App) -> impl IntoElement {
@@ -72,27 +72,26 @@ fn share(label: &str, percent: u8, cx: &App) -> impl IntoElement {
         .child(SharedString::from(format!("{label} {percent}%")))
 }
 
-fn usage(limits: &[Spent; 2], worded: bool, cx: &App) -> impl IntoElement {
+fn usage(limits: &[Spent], worded: bool, cx: &App) -> impl IntoElement {
     let said = limits.iter().map(Spent::told).collect::<Vec<_>>();
     let said = SharedString::from(said.join("\n"));
-    let [five_hour, weekly] = limits;
+    let room = if worded { limits.len() } else { 1 };
+    let shown = limits.iter().take(room).filter(|limit| !limit.is_near());
+    let shown: Vec<_> = shown
+        .map(|limit| share(limit.label, limit.percent, cx).into_any_element())
+        .collect();
     h_flex()
         .id(ids::PLAN_USAGE)
         .flex_none()
         .gap(space::S3)
         .type_caption()
         .text_color(cx.theme().muted_foreground)
-        .when(!five_hour.is_near(), |line| {
-            line.child(share(five_hour.label, five_hour.percent, cx))
-        })
-        .when(worded && !weekly.is_near(), |line| {
-            line.child(share(weekly.label, weekly.percent, cx))
-        })
+        .children(shown)
         .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
         .test_support()
 }
 
-fn nearly_spent(limits: &[Spent; 2], cx: &App) -> Option<impl IntoElement> {
+fn nearly_spent(limits: &[Spent], cx: &App) -> Option<impl IntoElement> {
     let near: Vec<SharedString> = limits
         .iter()
         .filter(|limit| limit.is_near())
@@ -175,12 +174,15 @@ mod tests {
     fn a_limit_that_is_nearly_spent_says_when_it_resets() {
         let now = DateTime::from_timestamp(1_798_000_000, 0).unwrap();
         let plan = PlanUsage {
-            five_hour_percent: 93,
-            weekly_percent: 41,
+            five_hour_percent: Some(93),
+            weekly_percent: Some(41),
             five_hour_resets_at: Some(now + TimeDelta::minutes(90)),
             weekly_resets_at: None,
         };
-        let [five_hour, weekly] = spent(plan, now);
+        let told = spent(plan, now);
+        let [five_hour, weekly] = told.as_slice() else {
+            panic!("both are told");
+        };
         assert!(five_hour.is_near() && !weekly.is_near());
         assert!(
             five_hour
@@ -188,7 +190,18 @@ mod tests {
                 .starts_with("93% of the 5-hour limit, resets ")
         );
         assert_eq!(weekly.told(), "41% of the weekly limit");
-        let [passed, _] = spent(plan, now + TimeDelta::minutes(90));
-        assert_eq!((passed.percent, passed.is_near()), (0, false));
+        let later = spent(plan, now + TimeDelta::minutes(90));
+        assert_eq!((later[0].percent, later[0].is_near()), (0, false));
+    }
+
+    #[test]
+    fn a_window_nobody_told_of_is_not_shown_as_empty() {
+        let plan = PlanUsage {
+            weekly_percent: Some(49),
+            ..PlanUsage::default()
+        };
+        let told = spent(plan, Utc::now());
+        let told: Vec<_> = told.iter().map(|it| (it.label, it.percent)).collect();
+        assert_eq!(told, [("Week", 49)]);
     }
 }

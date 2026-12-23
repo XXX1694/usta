@@ -81,7 +81,7 @@ pub struct Terminals {
     claude: Option<CliVersion>,
     claude_program: String,
     status_line: Option<String>,
-    with_our_line: HashSet<ProjectId>,
+    with_its_own_line: HashSet<ProjectId>,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -103,7 +103,7 @@ impl Terminals {
             claude: None,
             claude_program: self::preset::CLAUDE.to_owned(),
             status_line: None,
-            with_our_line: HashSet::new(),
+            with_its_own_line: HashSet::new(),
         }
     }
 

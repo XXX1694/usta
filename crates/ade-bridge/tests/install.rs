@@ -25,7 +25,7 @@ fn commands(settings: &Value, event: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_project_without_settings_gets_every_hook_and_the_status_line() {
+fn a_project_without_settings_gets_every_hook_and_no_status_line() {
     let home = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
     let installer = installer(home.path());
@@ -81,10 +81,9 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
         written["hooks"]["SessionStart"][0]["hooks"][0]["async"],
         true
     );
-    assert_eq!(
-        written["statusLine"]["command"],
-        forwarder.command("status", "")
-    );
+    assert!(written.get("statusLine").is_none());
+    let given: Value = serde_json::from_str(&installer.for_one_session()).unwrap();
+    assert_eq!(given["statusLine"], ours(home.path()));
     assert_eq!(installer.health(project.path()), Health::Installed);
     assert!(!project.path().join(".claude/settings.json").exists());
 }
@@ -146,19 +145,6 @@ fn removal_deletes_a_file_that_held_nothing_else() {
 #[test]
 fn a_status_line_chosen_elsewhere_is_not_overridden() {
     let home = tempfile::tempdir().unwrap();
-    let user = home.path().join("user-settings.json");
-    fs::write(
-        &user,
-        r#"{"statusLine": {"type": "command", "command": "mine"}}"#,
-    )
-    .unwrap();
-    let project = tempfile::tempdir().unwrap();
-    installer(home.path())
-        .respecting(&user)
-        .install(project.path())
-        .unwrap();
-    assert!(settings(project.path()).get("statusLine").is_none());
-
     let shared = tempfile::tempdir().unwrap();
     fs::create_dir_all(shared.path().join(".claude")).unwrap();
     let committed = shared.path().join(".claude/settings.json");
@@ -374,5 +360,41 @@ fn installing_and_removing_keeps_the_permissions_of_the_settings_file() {
         assert_eq!(kept(), mode);
         installer.remove(project.path()).unwrap();
         assert_eq!(kept(), mode);
+    }
+}
+
+fn ours(home: &Path) -> Value {
+    let command = Forwarder::at(home).command("status", "");
+    json!({ "type": "command", "command": command })
+}
+
+#[test]
+fn the_line_an_older_usta_wrote_is_taken_out_and_nobody_elses() {
+    let (home, project) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let installer = installer(home.path());
+    installer.install(project.path()).unwrap();
+    assert!(settings(project.path()).get("statusLine").is_none());
+
+    let elsewhere =
+        "[ -x '/elsewhere/bin/usta-hook' ] && '/elsewhere/bin/usta-hook' status || true";
+    let nearly = format!(
+        "{} | cut -c1-20",
+        ours(home.path())["command"].as_str().unwrap()
+    );
+    let line = |command: &str| json!({ "type": "command", "command": command });
+    for (line, stays) in [
+        (ours(home.path()), false),
+        (line(elsewhere), true),
+        (line(&nearly), true),
+        (line("~/.claude/statusline.sh"), true),
+    ] {
+        let mut old = settings(project.path());
+        old["statusLine"] = line.clone();
+        fs::write(Installer::settings_path(project.path()), old.to_string()).unwrap();
+        let is_current = installer.health(project.path()) == Health::Installed;
+        assert_eq!(is_current, stays, "{line}");
+        installer.install(project.path()).unwrap();
+        let kept = settings(project.path()).get("statusLine").cloned();
+        assert_eq!(kept, stays.then_some(line));
     }
 }

@@ -79,20 +79,20 @@ impl Terminals {
         self.status_line = Some(settings);
     }
 
-    pub fn note_the_status_line(&mut self, project: ProjectId, is_ours: bool) {
-        match is_ours {
-            true => self.with_our_line.insert(project),
-            false => self.with_our_line.remove(&project),
+    pub fn note_the_status_line(&mut self, project: ProjectId, is_its_own: bool) {
+        match is_its_own {
+            true => self.with_its_own_line.insert(project),
+            false => self.with_its_own_line.remove(&project),
         };
     }
 
     fn host(&self, session: &TaskSession) -> Host<'_> {
         let project = session.project_id;
-        let is_ours = project.is_some_and(|project| self.with_our_line.contains(&project));
+        let is_its_own = project.is_some_and(|it| self.with_its_own_line.contains(&it));
         Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref().filter(|_| is_ours),
+            settings: self.status_line.as_deref().filter(|_| !is_its_own),
         }
     }
 

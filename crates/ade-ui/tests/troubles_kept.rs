@@ -241,15 +241,15 @@ fn a_limit_near_its_end_says_when_it_resets(cx: &mut TestAppContext) {
     let harbor = project("harbor_app");
     let mut session = support::session(&harbor, "Fix the total", AgentStatus::Idle);
     session.plan = Some(PlanUsage {
-        five_hour_percent: 93,
-        weekly_percent: 41,
+        five_hour_percent: Some(93),
+        weekly_percent: Some(41),
         five_hour_resets_at: Some(time::now() + TimeDelta::minutes(90)),
         weekly_resets_at: None,
     });
     listed(&shell, cx, harbor, &session);
     assert!(shows(ids::PLAN_NEAR, cx));
     session.plan = Some(PlanUsage {
-        five_hour_percent: 40,
+        five_hour_percent: Some(40),
         ..session.plan.unwrap()
     });
     session.touch();

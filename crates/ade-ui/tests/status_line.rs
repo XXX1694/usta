@@ -69,7 +69,11 @@ fn told(line: &str, cx: &mut TestAppContext) -> (Option<u8>, bool, Vec<String>) 
     let own = desk
         .cockpit
         .read_with(cx, |cockpit, _| cockpit.keeps_its_own_status_line(project));
-    (plan.map(|plan| plan.five_hour_percent), own, stage.runs())
+    (
+        plan.and_then(|plan| plan.five_hour_percent),
+        own,
+        stage.runs(),
+    )
 }
 
 #[gpui_kit::test]

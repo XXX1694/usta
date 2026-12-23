@@ -89,7 +89,7 @@ async fn a_status_line_with_a_strange_reset_keeps_its_figures() {
     let plan = session.plan.unwrap();
     assert_eq!(
         (plan.five_hour_percent, plan.five_hour_resets_at),
-        (12, None)
+        (Some(12), None)
     );
 }
 

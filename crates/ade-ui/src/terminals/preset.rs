@@ -74,14 +74,15 @@ impl Preset {
     }
 
     pub fn command<'a>(self, host: impl Into<Host<'a>>, session: &TaskSession) -> Command {
-        let Host { shell, claude, .. } = host.into();
+        let host = host.into();
+        let tab = |conversation| tab_line(host.claude, session, conversation) + &host.flags();
         let line = match self {
-            Preset::Shell => return Command::login_shell(shell),
-            Preset::Claude => tab_line(claude, session, Conversation::New),
-            Preset::ClaudeContinue => tab_line(claude, session, Conversation::Last),
+            Preset::Shell => return Command::login_shell(host.shell),
+            Preset::Claude => tab(Conversation::New),
+            Preset::ClaudeContinue => tab(Conversation::Last),
             Preset::Codex => CODEX.to_owned(),
         };
-        Command::in_login_shell(shell, line)
+        Command::in_login_shell(host.shell, line)
     }
 }
 
@@ -306,6 +307,8 @@ mod tests {
         for command in [
             agent_command(host, &asking, None),
             resume_command(host, &asking, id, None).unwrap(),
+            Preset::Claude.command(host, &asking),
+            Preset::ClaudeContinue.command(host, &asking),
         ] {
             assert!(command.args[3].ends_with(given), "{}", command.display());
         }

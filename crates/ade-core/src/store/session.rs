@@ -53,7 +53,7 @@ struct SessionRow {
     attention: Option<String>,
     tasks: String,
     context: Option<(i64, i64)>,
-    plan: Option<(u8, u8)>,
+    plan: (Option<u8>, Option<u8>),
     agent_session: Option<String>,
     transcript: Option<String>,
     effort: Option<String>,
@@ -95,7 +95,7 @@ impl SessionRow {
             attention: row.get(19)?,
             tasks: row.get(20)?,
             context: context_used.zip(context_window),
-            plan: plan_five_hour.zip(plan_weekly),
+            plan: (plan_five_hour, plan_weekly),
             agent_session: row.get(25)?,
             transcript: row.get(26)?,
             effort: row.get(27)?,
@@ -136,7 +136,9 @@ impl SessionRow {
             window_tokens: uncount(window),
         });
         let (five_hour_resets, weekly_resets) = self.plan_resets;
-        session.plan = self.plan.map(|(five_hour, weekly)| PlanUsage {
+        let (five_hour, weekly) = self.plan;
+        let is_told = five_hour.is_some() || weekly.is_some();
+        session.plan = is_told.then(|| PlanUsage {
             five_hour_percent: five_hour,
             weekly_percent: weekly,
             five_hour_resets_at: five_hour_resets.and_then(DateTime::from_timestamp_millis),
@@ -204,8 +206,8 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
             serde_json::to_string(&session.tasks)?,
             session.context.map(|context| count(context.used_tokens)),
             session.context.map(|context| count(context.window_tokens)),
-            session.plan.map(|plan| plan.five_hour_percent),
-            session.plan.map(|plan| plan.weekly_percent),
+            session.plan.and_then(|plan| plan.five_hour_percent),
+            session.plan.and_then(|plan| plan.weekly_percent),
             session.agent_session,
             session
                 .transcript
