@@ -63,6 +63,10 @@ impl Hold {
 }
 
 impl SessionView {
+    pub fn foot_height(&self) -> Pixels {
+        self.hold.measured.borrow().foot.unwrap_or_default()
+    }
+
     pub(super) fn hold_the_text(&mut self) {
         if self.list.is_following_tail() {
             self.hold.anchor = self.hold.measured.borrow().seen;

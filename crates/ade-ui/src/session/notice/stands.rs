@@ -169,7 +169,7 @@ pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
     let (headline, advice) = match (greeting, is_open) {
         (Greeting::FirstSetup, false) => (
             "Claude Code has two short questions first",
-            "It asks in its own terminal, once on this Mac. Your message goes after that.",
+            "It asks in its own terminal, once on this Mac. Then your message can go.",
         ),
         (Greeting::FirstSetup, true) => (
             "First, how should Claude Code look?",
@@ -181,7 +181,7 @@ pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
         ),
         (Greeting::Trust, true) => (
             "Do you trust this folder?",
-            "Mark Yes for a project you know, then press Enter. It may then read, change and run it.",
+            "Mark Yes if you know it, then press Enter. Claude Code may then read, change and run it.",
         ),
     };
     Told::new(headline, advice)

@@ -291,7 +291,11 @@ impl Render for Shell {
         } else {
             home::home(&self.cockpit, window, cx)
         };
-        let backdrop = (!zones.is_empty()).then(|| field::field(zones, live, window, cx));
+        let foot = match in_session {
+            true => self.session.read(cx).foot_height(),
+            false => Pixels::ZERO,
+        };
+        let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
         let theme = cx.theme();
         let head = (!in_session).then(|| {
             column_head::column_head(

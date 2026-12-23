@@ -70,7 +70,7 @@ pub(crate) fn other_way(
     let ink = cx.theme().muted_foreground;
     let button = taking(id, step, cockpit, cx)
         .tooltip(CONSOLE)
-        .tooltip_placement(Placement::Right);
+        .tooltip_placement(Placement::Bottom);
     Some(button.word(ink, cx))
 }
 

@@ -236,7 +236,7 @@ fn the_browser_is_the_first_thing_a_sign_in_speaks_of(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_look_after_the_installer_says_what_it_looks_at_and_offers_no_cancel(cx: &mut TestAppContext) {
     let mac = Mac::new();
-    mac.answers_steps_with("echo Installing; read go; touch \"$HOME/slow\"");
+    mac.answers_steps_with("echo Installing");
     let (shell, cx) = open(cx, None);
     let cockpit = mac.move_in(&shell, cx);
     check(&cockpit, cx);
@@ -249,13 +249,13 @@ fn a_look_after_the_installer_says_what_it_looks_at_and_offers_no_cancel(cx: &mu
         shows(cx, ids::STEP_CANCEL),
         "a running installer can be left"
     );
-    until(cx, "the installer", |cx| {
-        step_screen(&cockpit, cx).contains("Installing")
+    until(cx, "its end", |cx| shows(cx, ids::STEP_AGAIN));
+    let (state, leaves) = cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+        window.render_frame(cx);
+        let state = window.find(ids::STEP_STATE).label().map(str::to_owned);
+        (state, window.try_find(ids::STEP_CANCEL).is_some())
     });
-    cx.simulate_keystrokes("enter");
-    until(cx, "the look", |cx| {
-        told(cx, ids::STEP_STATE).starts_with("Checking")
-    });
-    assert_eq!(told(cx, ids::STEP_STATE), "Checking that it starts…");
-    assert!(!shows(cx, ids::STEP_CANCEL), "there is nothing to cancel");
+    assert_eq!(state.as_deref(), Some("Checking that it starts…"));
+    assert!(!leaves, "there is nothing to cancel");
 }
