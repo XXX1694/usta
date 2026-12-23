@@ -37,6 +37,15 @@ pub struct CockpitState {
     deleted: HashSet<SessionId>,
 }
 
+fn was_cut_off(session: &TaskSession) -> bool {
+    session.agent_status == AgentStatus::Failed
+        && !session.archived
+        && session
+            .trouble
+            .as_ref()
+            .is_some_and(|trouble| trouble.cut_short)
+}
+
 impl CockpitState {
     pub fn projects(&self) -> &[Arc<Project>] {
         &self.projects
@@ -86,8 +95,18 @@ impl CockpitState {
         ordered
     }
 
+    pub fn cut_off(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
+        self.sessions.iter().filter(|session| was_cut_off(session))
+    }
+
+    pub fn on_home(&self) -> Vec<&Arc<TaskSession>> {
+        let mut shown = self.by_project();
+        shown.extend(self.cut_off());
+        shown
+    }
+
     pub fn pending(&self) -> Vec<&Arc<TaskSession>> {
-        self.by_project()
+        self.on_home()
             .into_iter()
             .filter(|session| HomeKey::of(session).waits_for_you())
             .collect()
@@ -104,6 +123,10 @@ impl CockpitState {
         self.projects
             .iter()
             .filter(|project| self.sessions_in(project.id).next().is_none())
+            .filter(|project| {
+                let mut cut = self.cut_off();
+                !cut.any(|session| session.project_id == Some(project.id))
+            })
             .map(|project| (project, self.last_ended(project.id)))
             .collect()
     }
@@ -128,6 +151,7 @@ impl CockpitState {
 
     pub fn needs_you_count(&self) -> usize {
         self.active_sessions()
+            .chain(self.cut_off())
             .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
             .count()
     }

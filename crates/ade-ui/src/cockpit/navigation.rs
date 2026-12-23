@@ -93,7 +93,17 @@ impl Cockpit {
                 })
                 .collect()
         };
+        let cut_off = self
+            .state
+            .cut_off()
+            .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
+            .map(|session| session.id);
         let mut waiting = in_group(HomeKey::NeedsYou);
+        waiting.extend(
+            cut_off
+                .filter(|id| !listed.contains(id))
+                .collect::<Vec<_>>(),
+        );
         if waiting.is_empty() {
             waiting = in_group(HomeKey::Review);
         }
