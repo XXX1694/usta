@@ -4,7 +4,7 @@ use ade_core::{TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{Context, Task};
 
-use super::stands::{Stands, news_due};
+use super::stands::news_due;
 use crate::session::SessionView;
 
 const MINUTE: i64 = 60_000;
@@ -17,17 +17,11 @@ pub(super) struct Minutes {
 }
 
 impl SessionView {
-    pub(super) fn keep_the_minutes(
-        &mut self,
-        session: &TaskSession,
-        stands: &Stands,
-        cx: &Context<Self>,
-    ) {
+    pub(super) fn keep_the_minutes(&mut self, session: &TaskSession, cx: &Context<Self>) {
         let now = time::now();
         let resets = session
             .trouble
             .as_ref()
-            .filter(|_| stands.acts.rests || !session.is_active())
             .and_then(|trouble| trouble.left(now));
         let quiet = news_due(session)
             .is_some()

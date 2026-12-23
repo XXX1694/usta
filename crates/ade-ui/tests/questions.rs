@@ -196,3 +196,29 @@ fn a_model_that_was_not_told_is_not_called_chosen(cx: &mut TestAppContext) {
     assert!(!session.trouble.unwrap().is_over);
     assert_eq!(stage.typed(), ["fix the total"]);
 }
+
+#[gpui_kit::test]
+fn a_continue_nobody_took_leads_to_the_terminal(cx: &mut TestAppContext) {
+    let stage = Stage::new(
+        "start; hear; prompt; fail server_error \"API Error: 500 Internal server error\"\n\
+         hear; hear; prompt; answer \"Done.\"; rest\n",
+    );
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    desk.is_in_trouble(id, cx);
+    assert_eq!(offers(cx), "Continue");
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    wait_until(cx, "the word to be swallowed", |_| stage.typed().len() == 2);
+    cx.executor().advance_clock(Duration::from_secs(7));
+    frame(cx);
+    assert_eq!(headline(cx), "Claude Code did not take your message");
+    assert_eq!(offers(cx), "Show terminal");
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    presses(ids::SESSION_NOTICE_ALSO, cx);
+    until(cx, "the agent to go on", |cx| {
+        desk.trouble(id, cx).is_none()
+    });
+    assert_eq!(stage.typed(), ["fix the total", "continue", "continue"]);
+}

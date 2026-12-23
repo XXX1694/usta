@@ -220,6 +220,7 @@ fn a_message_claude_code_did_not_take_is_kept_and_sent_again(cx: &mut TestAppCon
     assert_eq!(headline(cx), "Claude Code did not take your message");
     desk.says("then add tests", cx);
     assert_eq!(stage.typed().len(), 1, "nothing more goes into that dialog");
+    presses(ids::SESSION_NOTICE_MAIN, cx);
     presses(ids::SESSION_NOTICE_ALSO, cx);
     until(cx, "the answer", |cx| {
         desk.session(id, cx).agent_status == AgentStatus::Idle && stage.typed().len() == 2

@@ -5,7 +5,7 @@ use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, SessionId, TaskSession, 
 use chrono::TimeDelta;
 use gpui_kit::{App, Context};
 
-use super::Cockpit;
+use super::{Cockpit, Link};
 
 const EXITED: &str = "The agent exited";
 const STOPPED: &str = "The agent was stopped by a signal";
@@ -18,46 +18,64 @@ const SIGNALS: Range<i32> = 129..160;
 const FAULTS: [i32; 6] = [4, 5, 6, 8, 10, 11];
 const LAST_LINES: usize = 12;
 const NO_FOLDER: &str = "the working directory";
+const REFUSED: &str = "isn't trusted";
+const QUESTION: &str = "trust this";
+const NO_CONVERSATION: &str = "no conversation found";
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Exit {
     code: Option<i32>,
     signal: Option<i32>,
-    at_once: bool,
+    was_heard: bool,
+    is_young: bool,
     greeting: Option<Greeting>,
+    said: String,
 }
 
 impl Exit {
-    fn signal(self) -> Option<i32> {
+    fn signal(&self) -> Option<i32> {
         let told = self.code.filter(|code| SIGNALS.contains(code));
         self.signal.or(told.map(|code| code - BY_SIGNAL))
     }
 
-    fn cause(self) -> Option<Cause> {
-        if self.signal().is_none() && self.code == Some(0) {
+    fn cause(&self) -> Option<Cause> {
+        let signal = self.signal();
+        if signal.is_none() && self.code == Some(0) {
             return None;
         }
-        let is_fault = self.signal().is_some_and(|signal| FAULTS.contains(&signal));
-        if self.at_once && (is_fault || self.signal().is_none() && self.code.is_some()) {
-            return Some(match self.code {
-                Some(NOT_FOUND) => Cause::NotInstalled,
-                Some(DECLINED) if self.greeting == Some(Greeting::Trust) => Cause::FolderRefused,
-                _ => Cause::NotStarted,
-            });
+        let is_fault = signal.is_some_and(|signal| FAULTS.contains(&signal));
+        let ended_itself = is_fault || signal.is_none() && self.code.is_some();
+        if ended_itself && !self.was_heard {
+            return Some(self.failed_start());
         }
-        match (self.signal(), self.code) {
-            (Some(signal), _) if is_fault => Some(Cause::Crashed {
+        if ended_itself && self.is_young {
+            return Some(Cause::NotStarted);
+        }
+        Some(match (signal, self.code) {
+            (Some(signal), _) if is_fault => Cause::Crashed {
                 code: BY_SIGNAL + signal,
-            }),
-            (Some(signal), _) => Some(Cause::Killed {
+            },
+            (Some(signal), _) => Cause::Killed {
                 signal: Some(signal),
-            }),
-            (None, None) => Some(Cause::Killed { signal: None }),
-            (None, Some(code)) => Some(Cause::Crashed { code }),
+            },
+            (None, None) => Cause::Killed { signal: None },
+            (None, Some(code)) => Cause::Crashed { code },
+        })
+    }
+
+    fn failed_start(&self) -> Cause {
+        let said = self.said.to_lowercase();
+        let was_asked = self.greeting == Some(Greeting::Trust) && said.contains(QUESTION);
+        let refused = was_asked || said.contains(REFUSED);
+        match self.code {
+            Some(NOT_FOUND) => Cause::NotInstalled,
+            Some(DECLINED) if said.contains(NO_CONVERSATION) => Cause::ConversationGone,
+            Some(DECLINED) if refused => Cause::FolderRefused,
+            _ => Cause::NotStarted,
         }
     }
 
-    fn told(self) -> Option<String> {
+    fn told(&self) -> Option<String> {
         self.signal()
             .map(|signal| format!("signal {signal}"))
             .or(self.code.map(|code| format!("exit code {code}")))
@@ -88,6 +106,7 @@ impl Cockpit {
             .zip(since)
             .is_some_and(|(turn, since)| turn >= since);
         let is_young = since.is_some_and(|since| time::now() - since < AT_ONCE);
+        let was_heard = self.agent_link(&session) == Link::Heard;
         if session.agent != AgentKind::Claude {
             let (status, note) = plain_end(code);
             return self.settle(id, status, note, cx);
@@ -99,8 +118,10 @@ impl Cockpit {
                 .read(cx)
                 .agent(id)
                 .and_then(|tab| tab.view.read(cx).signal()),
-            at_once: is_young && !has_begun,
+            was_heard: was_heard || has_begun,
+            is_young: is_young && !has_begun,
             greeting: self.greets(id),
+            said: self.last_words(id, cx),
         };
         let Some(cause) = exit.cause() else {
             return self.settle(id, AgentStatus::Done, EXITED.to_owned(), cx);
@@ -112,7 +133,7 @@ impl Cockpit {
                 .is_some_and(|known| known.cut_short);
         let words = match cause {
             Cause::Killed { .. } => String::new(),
-            _ => self.last_words(id, cx),
+            _ => exit.said.clone(),
         };
         let mut trouble = Trouble::new(cause)
             .cutting_short(was_at_work)
@@ -175,54 +196,89 @@ impl Cockpit {
 mod tests {
     use super::*;
 
-    fn exit(code: i32) -> Exit {
+    fn unheard(code: i32) -> Exit {
         Exit {
             code: Some(code),
             ..Exit::default()
         }
     }
 
-    fn at_once(code: i32) -> Exit {
+    fn heard(code: i32) -> Exit {
         Exit {
-            at_once: true,
-            ..exit(code)
+            was_heard: true,
+            ..unheard(code)
         }
     }
 
     #[test]
-    fn an_end_at_the_start_is_not_a_crash() {
-        assert_eq!(at_once(127).cause(), Some(Cause::NotInstalled));
+    fn an_end_before_the_first_sign_of_life_is_a_failed_start() {
+        assert_eq!(unheard(127).cause(), Some(Cause::NotInstalled));
         for code in [1, 3, 126, 139] {
-            assert_eq!(at_once(code).cause(), Some(Cause::NotStarted), "{code}");
+            assert_eq!(unheard(code).cause(), Some(Cause::NotStarted), "{code}");
         }
-        let declined = Exit {
-            greeting: Some(Greeting::Trust),
-            ..at_once(1)
+        let young = Exit {
+            is_young: true,
+            ..heard(139)
         };
-        assert_eq!(declined.cause(), Some(Cause::FolderRefused));
+        assert_eq!(young.cause(), Some(Cause::NotStarted));
     }
 
     #[test]
-    fn who_leaves_at_once_without_an_error_has_simply_left() {
-        assert_eq!(at_once(0).cause(), None);
-        assert_eq!(exit(0).cause(), None);
+    fn a_refusal_needs_the_question_and_not_only_a_new_folder() {
+        let asked = |greeting, said: &str| {
+            let exit = Exit {
+                greeting,
+                said: said.to_owned(),
+                ..unheard(1)
+            };
+            exit.cause()
+        };
+        let no = "Claude Code didn't start because this folder isn't trusted.";
+        assert_eq!(asked(Some(Greeting::Trust), no), Some(Cause::FolderRefused));
+        assert_eq!(
+            asked(Some(Greeting::Trust), "error: native binary not installed"),
+            Some(Cause::NotStarted)
+        );
+        assert_eq!(asked(None, no), Some(Cause::FolderRefused));
+        let question = "Trust this folder?";
+        assert_eq!(
+            asked(Some(Greeting::Trust), question),
+            Some(Cause::FolderRefused)
+        );
+        assert_eq!(asked(None, question), Some(Cause::NotStarted));
+    }
+
+    #[test]
+    fn a_conversation_that_is_gone_is_told_from_a_broken_start() {
+        let gone = Exit {
+            said: "No conversation found with session ID: 5f0c2d0e".to_owned(),
+            ..unheard(1)
+        };
+        assert_eq!(gone.cause(), Some(Cause::ConversationGone));
+    }
+
+    #[test]
+    fn who_leaves_without_an_error_has_simply_left() {
+        assert_eq!(unheard(0).cause(), None);
+        assert_eq!(heard(0).cause(), None);
     }
 
     #[test]
     fn an_end_after_that_tells_a_crash_from_a_kill() {
         for code in [3, 127, 139] {
-            assert_eq!(exit(code).cause(), Some(Cause::Crashed { code }));
+            assert_eq!(heard(code).cause(), Some(Cause::Crashed { code }));
         }
         let by_nobody = Exit::default();
         assert_eq!(by_nobody.cause(), Some(Cause::Killed { signal: None }));
         let faulty = Exit {
             signal: Some(11),
+            was_heard: true,
             ..Exit::default()
         };
         assert_eq!(faulty.cause(), Some(Cause::Crashed { code: 139 }));
         assert_eq!(faulty.told().as_deref(), Some("signal 11"));
         let killed = Some(Cause::Killed { signal: Some(9) });
-        assert_eq!(exit(137).cause(), killed);
-        assert_eq!(at_once(137).cause(), killed);
+        assert_eq!(heard(137).cause(), killed);
+        assert_eq!(unheard(137).cause(), killed);
     }
 }

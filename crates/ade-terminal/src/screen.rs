@@ -1,6 +1,6 @@
 use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::{Dimensions, Scroll as GridScroll};
-use alacritty_terminal::index::{Column, Point, Side};
+use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::{Term, TermMode, viewport_to_point};
 
@@ -49,6 +49,25 @@ pub enum SelectionKind {
     Cells,
     Words,
     Lines,
+}
+
+pub(crate) fn foot<L>(term: &Term<L>, count: usize) -> Vec<String> {
+    let grid = term.grid();
+    let mut found: Vec<String> = (0..term.screen_lines())
+        .rev()
+        .filter_map(|line| i32::try_from(line).ok())
+        .map(|line| {
+            let row = &grid[Line(line)];
+            let text: String = (0..term.columns())
+                .map(|column| row[Column(column)].c)
+                .collect();
+            text.trim().to_owned()
+        })
+        .filter(|text| !text.is_empty())
+        .take(count)
+        .collect();
+    found.reverse();
+    found
 }
 
 pub(crate) fn modes<L>(term: &Term<L>) -> InputModes {

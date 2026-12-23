@@ -72,7 +72,7 @@ impl Live {
                 message,
                 notification_type,
             } => {
-                self.hears_of_the_wait(&notification_type);
+                self.hears_that_it_passed(&notification_type);
                 let asks = match notification_type.as_str() {
                     "agent_needs_input" | "elicitation_dialog" | "elicitation_url_dialog" => true,
                     "permission_prompt" => !self.asks_already(),

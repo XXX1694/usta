@@ -1,7 +1,11 @@
 use ade_core::{AgentStatus, Cause, Limit, ModelChoice, TaskSession, Trouble};
 use chrono::{DateTime, Local, TimeZone, Utc};
 
+use super::acts::Case;
 use super::when::{countdown, until};
+
+const AFTER_A_RESUME: &str = "Resume it, then Compact turns it into a summary.";
+const NOTHING_LOST: &str = "Nothing was said in it yet, so nothing is lost.";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Told {
@@ -55,13 +59,17 @@ where
             "Your Claude account is on hold",
             "Anthropic paused it. The account page says why and how to appeal.",
         ),
+        Cause::KeyRefused => Told::new(
+            "Claude did not accept your API key",
+            "Check the key or the token where you set it, then continue.",
+        ),
         Cause::Billing => Told::new(
             "Claude could not charge your account",
             "Check the payment or the credit balance, then continue.",
         ),
         Cause::Offline => Told::new(
             "No connection to Claude",
-            "Check the internet, the VPN or the proxy. Usta notices when it is back.",
+            "Check the internet, the VPN or the proxy, then continue.",
         ),
         Cause::ModelMissing => Told::new(
             format!("{} is not available to you", model_of(trouble)),
@@ -97,8 +105,8 @@ where
         Cause::NotStarted => Told::new(
             "Claude Code did not start",
             match trouble.said {
-                Some(_) => "It closed at once. These were its last words:",
-                None => "It closed at once and gave no reason.",
+                Some(_) => "It closed before it was ready. These were its last words:",
+                None => "It closed before it was ready and gave no reason.",
             },
         ),
         Cause::FolderMissing => Told::new(
@@ -109,10 +117,30 @@ where
             "Claude Code closed, this folder is not trusted",
             "Start again and answer Yes, if you know what is in the folder.",
         ),
+        Cause::ConversationGone => Told::new(
+            "Claude Code no longer has this conversation",
+            "Start again begins a new one. What was said here stays to read.",
+        ),
         Cause::Crashed { .. } => Told::new("Claude Code closed with an error", kept(trouble)),
         Cause::Killed { .. } => Told::new("Something stopped Claude Code", kept(trouble)),
         Cause::Cut => Told::new("Usta closed while the agent worked", kept(trouble)),
     }
+}
+
+pub fn told_of(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Told {
+    let mut told = told(trouble, now);
+    let advice = match &trouble.cause {
+        _ if trouble.is_over_at(now) => None,
+        Cause::ContextFull if !case.runs && case.returns => Some(AFTER_A_RESUME),
+        Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut if !case.returns => {
+            Some(NOTHING_LOST)
+        }
+        _ => None,
+    };
+    if let Some(advice) = advice {
+        told.advice = advice.to_owned();
+    }
+    told
 }
 
 fn kept(trouble: &Trouble) -> &'static str {
