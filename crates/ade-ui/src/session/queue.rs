@@ -1,3 +1,5 @@
+mod when;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -11,6 +13,7 @@ use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div,
 };
 
+use self::when::goes_when;
 use super::SessionView;
 use crate::cockpit::Wait;
 use crate::fill;
@@ -26,8 +29,6 @@ const GOES: &str = "Sent when the agent finishes";
 const WAITS: &str = "Waits for Send now";
 const SEND_NOW: &str = "Send now";
 const REMOVE: &str = "Remove";
-const GOES_AFTER_WORK: &str = "goes when the agent finishes";
-const GOES_AFTER_OTHERS: &str = "goes after the queued ones";
 
 fn takes_messages(session: &TaskSession) -> bool {
     match session.agent_status {
@@ -113,23 +114,6 @@ impl SessionView {
         self.flush_queue(cx);
         cx.notify();
         true
-    }
-
-    pub(super) fn goes_later(
-        &self,
-        session: SessionId,
-        cx: &Context<Self>,
-    ) -> Option<&'static str> {
-        let cockpit = self.cockpit.read(cx);
-        let known = cockpit.state().session(session);
-        let works = known.is_some_and(|session| session.main_agent_works());
-        match cockpit.waits_for(session, cx) {
-            Some(wait) => Some(goes_when(wait)),
-            None if works => Some(GOES_AFTER_WORK),
-            None => self
-                .queue_goes_first(session, cx)
-                .then_some(GOES_AFTER_OTHERS),
-        }
     }
 
     pub(super) fn queue_first(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
@@ -319,17 +303,6 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
                     .tooltip(REMOVE),
             ),
         )
-}
-
-fn goes_when(wait: Wait) -> &'static str {
-    match wait {
-        Wait::Start => "goes when Claude Code is ready",
-        Wait::Return => "goes when the session runs again",
-        Wait::Question => "goes after you answer in the terminal",
-        Wait::SignIn => "goes after you sign in",
-        Wait::Reset => "goes with Continue, after the reset",
-        Wait::Look | Wait::Answer => "goes when Claude Code answers again",
-    }
 }
 
 pub fn queue_list(
