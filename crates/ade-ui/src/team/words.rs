@@ -119,7 +119,7 @@ fn does(member: &Member, cast: &Cast) -> Said {
         Standing::Works if member.is_one_of_several() => Said::plain(WORKING),
         Standing::Works => match (member.doing(), member.said()) {
             (Some((label, _)), _) => Said::step(label),
-            (None, Some(said)) => Said::plain(said),
+            (None, Some(said)) => Said::plain(first_words(said)),
             (None, None) => Said::plain(THINKING),
         },
         Standing::AsksYou => match member.asks().first().map(|ask| &ask.what) {
@@ -143,6 +143,11 @@ fn does(member: &Member, cast: &Cast) -> Said {
 pub(super) fn span(length: TimeDelta) -> String {
     let seconds = length.num_seconds().max(0).unsigned_abs();
     clock(Duration::from_secs(seconds))
+}
+
+pub(super) fn runs(member: &Member) -> Option<String> {
+    let rounds = member.rounds();
+    (rounds > 1 && !member.is_open()).then(|| counted(rounds, "run"))
 }
 
 pub(super) fn stamp(length: TimeDelta) -> String {
@@ -217,7 +222,7 @@ pub(super) fn headline(picture: &Picture) -> Headline {
     }
     let mut open = vec![
         part(asks, verb),
-        part(picture.at_work(), "at work"),
+        part(picture.busy(), "at work"),
         part(count(picture, |it| it == Standing::Waits), "waiting"),
     ];
     let first = open.iter_mut().find_map(Option::take);

@@ -15,6 +15,7 @@ use crate::trace::{
 const APART: &str = "async_launched";
 const ANY_KIND: &str = "general-purpose";
 const MILLIS: u16 = 3;
+const MOST_SAID: usize = 600;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -125,6 +126,14 @@ impl Entry {
         })
     }
 
+    pub(super) fn label(&self, running: bool) -> Option<&RowLabel> {
+        match &self.what {
+            What::Step(step) if running => Some(&step.now),
+            What::Step(step) => Some(&step.done),
+            _ => None,
+        }
+    }
+
     pub fn is_step(&self) -> bool {
         matches!(self.what, What::Step(_))
     }
@@ -170,14 +179,19 @@ fn what_of(event: &TraceEvent) -> Option<What> {
             },
         })),
         (TraceKind::Error, _) => Some(What::Fault(event.summary.clone())),
-        (TraceKind::Message, _) if event.parent_id.is_none() => {
-            Some(What::Said(event.summary.clone()))
-        }
+        (TraceKind::Message, _) if event.parent_id.is_none() => Some(What::Said(words_of(event))),
         (TraceKind::GateCheck, TracePayload::Gate { check, status, .. }) => {
             Some(What::Step(checked(check, *status)))
         }
         (TraceKind::DeviceAction, _) if event.board_run().is_none() => None,
         _ => step(event).map(What::Step),
+    }
+}
+
+fn words_of(event: &TraceEvent) -> String {
+    match &event.payload {
+        TracePayload::Text { text } => text.chars().take(MOST_SAID).collect(),
+        _ => event.summary.clone(),
     }
 }
 

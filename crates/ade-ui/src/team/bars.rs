@@ -34,7 +34,8 @@ fn ink_of(kind: SpanKind, is_now: bool, cx: &App) -> Hsla {
         SpanKind::Asks => fill::waiting(cx),
         SpanKind::Work if is_now => cx.theme().ring,
         SpanKind::Waits if is_now => cx.theme().ring.opacity(team::WAITS_SHARE),
-        SpanKind::Work | SpanKind::Waits => came_back(),
+        SpanKind::Work => came_back(),
+        SpanKind::Waits => came_back().opacity(team::WAITED_SHARE),
     }
 }
 

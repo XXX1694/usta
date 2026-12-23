@@ -73,7 +73,7 @@ fn everything_one_can_click_is_reached_by_tab(cx: &mut TestAppContext) {
     let left = set.cues_left();
     set.cue(left);
     set.rest();
-    let (first, checker) = (set.key(0), set.key(3));
+    let first = set.key(0);
     let after = |set: &mut Set<'_>, start: &'static str, tabs: usize| {
         set.tab_to(start);
         (0..tabs).for_each(|_| set.press("tab"));
@@ -81,7 +81,7 @@ fn everything_one_can_click_is_reached_by_tab(cx: &mut TestAppContext) {
     };
     set.press("cmd-shift-t");
     after(&mut set, ids::TEAM_REPLAY, 1);
-    assert_eq!(set.opened(), Some(Some(checker)), "what the check found");
+    assert_eq!(set.opened(), Some(None), "the result leads to who told it");
     set.press("escape");
     after(&mut set, ids::TEAM_REPLAY, 3);
     assert_eq!(set.tab(), PanelTab::Changes, "the file two of them changed");

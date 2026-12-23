@@ -17,7 +17,7 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::role::Role;
-use crate::session::first_words;
+use crate::session::{first_sentences, first_words};
 use crate::tokens::{Type, radius, size, space, team};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
@@ -33,11 +33,25 @@ fn is_a_check(member: &Member) -> bool {
     )
 }
 
-pub(super) fn who_checked(picture: &Picture) -> Option<EventId> {
+fn who_checked(picture: &Picture) -> Option<EventId> {
     let checks = picture.members.iter().filter(|member| is_a_check(member));
     let told = checks.filter(|member| member.standing() == Standing::Done);
     let told = told.filter(|member| member.report().is_some() && picture.is_over());
     told.max_by_key(|member| member.ended())?.key()
+}
+
+fn has_the_last_word(picture: &Picture) -> bool {
+    let main = &picture.main;
+    let reported = picture.members.iter().filter_map(Member::ended).max();
+    let is_last = main.said_at().is_some_and(|said| Some(said) >= reported);
+    is_last && main.standing() == Standing::Done && picture.is_over()
+}
+
+pub(super) fn who_concludes(picture: &Picture) -> Option<Option<EventId>> {
+    match has_the_last_word(picture) {
+        true => Some(None),
+        false => who_checked(picture).map(Some),
+    }
 }
 
 impl TeamView {
@@ -129,9 +143,25 @@ impl TeamView {
         (picture, cast): (&Picture, &Cast),
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let last = picture.member(who_checked(picture)?)?;
-        let (_, text) = last.report()?;
-        let key = last.key();
+        let key = who_concludes(picture)?;
+        let member = picture.who(key)?;
+        let told = match key {
+            None => first_sentences(member.said()?),
+            Some(_) => first_words(member.report()?.1),
+        };
+        let told = SharedString::from(cast.near(&told));
+        let whose = key.map(|_| {
+            h_flex()
+                .gap(space::S2)
+                .type_meta()
+                .text_color(cx.theme().muted_foreground)
+                .child(mark(member, size::META_LINE, cx))
+                .child(FOUND)
+        });
+        let label = match key {
+            None => told.clone(),
+            Some(_) => SharedString::from(FOUND),
+        };
         let block = v_flex()
             .id(ids::TEAM_FOUND)
             .flex_none()
@@ -142,24 +172,17 @@ impl TeamView {
             .rounded(radius::MD)
             .cursor_pointer()
             .role(Aria::Button)
-            .aria_label(FOUND)
+            .aria_label(label)
             .keyboard_stop(cx)
             .on_click(cx.listener(move |this, _, window, cx| this.enter(key, window, cx)))
-            .child(
-                h_flex()
-                    .gap(space::S2)
-                    .type_meta()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(mark(last, size::META_LINE, cx))
-                    .child(FOUND),
-            )
+            .children(whose)
             .child(
                 div()
                     .w_full()
                     .type_body()
                     .text_ellipsis()
                     .line_clamp(team::FOUND_LINES)
-                    .child(SharedString::from(cast.near(&first_words(text)))),
+                    .child(told),
             )
             .test_support();
         Some(block.into_any_element())

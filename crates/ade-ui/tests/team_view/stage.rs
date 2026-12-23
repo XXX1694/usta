@@ -1,8 +1,8 @@
 use crate::support::wakeups::pass;
 use crate::support::{feed, frame, keys, open_on, trace};
 use ade_core::{
-    AgentStatus, BusEvent, EventBus, EventId, Scene, SessionId, Standing, TaskSession, ToolStatus,
-    TraceEvent, TraceKind, TracePayload, time,
+    AgentStatus, BusEvent, EventBus, EventId, Scene, SessionId, Standing, TaskSession,
+    TimelineItem, ToolStatus, TraceEvent, TraceKind, TracePayload, time,
 };
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::team::TeamView;
@@ -165,6 +165,39 @@ impl Set<'_> {
         edit(&mut now);
         now.updated_at += TimeDelta::milliseconds(5);
         feed(&self.shell, self.cx, vec![BusEvent::Session(Arc::new(now))]);
+        self.rest();
+    }
+
+    pub fn main_runs(&mut self, command: &str) {
+        let id = self.shown();
+        let session = self.cockpit.read_with(self.cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
+        });
+        let runs = TracePayload::Command {
+            command: command.to_owned(),
+            exit_code: None,
+            output: String::new(),
+        };
+        let event = trace(&session, TraceKind::Command, command).with_payload(runs);
+        let event = event.with_timestamps(time::now(), None);
+        feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
+        self.rest();
+    }
+
+    pub fn main_ends_with(&mut self, words: &str) {
+        let id = self.shown();
+        let mut last = self.cockpit.read_with(self.cx, |cockpit, _| {
+            let told = cockpit.state().timeline(id).unwrap();
+            let said = told.items().iter().rev().find_map(|item| match item {
+                TimelineItem::Text(event) => Some(TraceEvent::clone(event)),
+                _ => None,
+            });
+            said.unwrap()
+        });
+        last.payload = TracePayload::Text {
+            text: words.to_owned(),
+        };
+        feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(last))]);
         self.rest();
     }
 

@@ -89,6 +89,12 @@ impl Picture {
         busy.count().saturating_sub(self.doubles)
     }
 
+    pub fn busy(&self) -> usize {
+        let agents = self.at_work();
+        let lead = agents > 0 && self.main.standing() == Standing::Works;
+        agents + usize::from(lead)
+    }
+
     pub fn depth(&self, key: EventId) -> usize {
         let mut depth = 1;
         let mut next = self.member(key).and_then(Member::launched_by);

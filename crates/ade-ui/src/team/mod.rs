@@ -266,7 +266,7 @@ impl TeamView {
             cast: &cast,
             marked: &marked,
             beside: &beside,
-            found: head::who_checked(&picture),
+            found: head::who_concludes(&picture),
             plan: &plan,
             scale: Scale::of(&picture, &eye),
             eye: &eye,

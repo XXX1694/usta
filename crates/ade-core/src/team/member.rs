@@ -56,7 +56,7 @@ pub struct Member {
     asks: Vec<Arc<Entry>>,
     report: Option<Arc<Entry>>,
     fault: Option<String>,
-    said: Option<String>,
+    said: Option<(String, DateTime<Utc>)>,
     toll: Option<Toll>,
     ending: Option<Ending>,
     spans: Spans,
@@ -210,7 +210,11 @@ impl Member {
     }
 
     pub fn said(&self) -> Option<&str> {
-        self.said.as_deref()
+        self.said.as_ref().map(|(said, _)| said.as_str())
+    }
+
+    pub fn said_at(&self) -> Option<DateTime<Utc>> {
+        self.said.as_ref().map(|(_, at)| *at)
     }
 
     pub fn is_one_of_several(&self) -> bool {
@@ -268,7 +272,7 @@ impl Member {
             return None;
         }
         let is_now = self.running.iter().any(|entry| entry.id == newest.id);
-        step_label(newest, is_now).map(|label| (label, is_now))
+        newest.label(is_now).map(|label| (label, is_now))
     }
 
     pub fn latest(&self) -> Option<&Arc<Entry>> {
@@ -318,7 +322,7 @@ impl Member {
         self.hear(at);
         self.running.push(Arc::clone(entry));
         let is_newer = |known: &Arc<Entry>| known.from <= entry.from;
-        if step_label(entry, true).is_some() && self.newest.as_ref().is_none_or(is_newer) {
+        if entry.label(true).is_some() && self.newest.as_ref().is_none_or(is_newer) {
             self.newest = Some(Arc::clone(entry));
         }
         self.drives |= matches!(&entry.what, What::Step(step) if step.kind == RowKind::Device);
@@ -355,7 +359,7 @@ impl Member {
         self.hear(at);
         self.acts.begins(id, false, at);
         self.acts.finishes(id, at);
-        self.said = Some(line.to_owned());
+        self.said = Some((line.to_owned(), at));
     }
 
     pub(super) fn reports(&mut self, entry: &Arc<Entry>, toll: Option<Toll>) {
@@ -384,13 +388,5 @@ impl Member {
         if !why.is_empty() {
             self.fault = Some(why.to_owned());
         }
-    }
-}
-
-fn step_label(entry: &Entry, running: bool) -> Option<&RowLabel> {
-    match &entry.what {
-        What::Step(step) if running => Some(&step.now),
-        What::Step(step) => Some(&step.done),
-        _ => None,
     }
 }

@@ -65,7 +65,7 @@ impl TeamView {
         };
         let asks = who_asks(&picture);
         match asks {
-            0 => (picture.at_work(), false),
+            0 => (picture.busy(), false),
             _ => (asks, true),
         }
     }

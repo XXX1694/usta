@@ -121,8 +121,8 @@ impl Picture {
             let key = member.key();
             let own = at_work.iter().filter(|(by, _)| *by == key);
             let own: Vec<Stretch> = own.flat_map(|(_, spans)| spans).copied().collect();
-            if member.is_open() && !own.is_empty() {
-                member.waited_while(own, at);
+            if !own.is_empty() {
+                member.waited_while(own, member.ended().unwrap_or(at));
             }
         }
     }

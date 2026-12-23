@@ -72,18 +72,33 @@ fn in_full(urgent: Urgent, is_beside: bool, cx: &App) -> Div {
 fn clock(member: &Member, line: Pixels, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
     let stands = member.is_open() && cx.reduce_motion() && !around.eye.is_a_film();
     let spent = words::span(member.worked(around.eye.at));
-    (!member.is_main() && !stands).then(|| {
+    let told = words::runs(member).map(|runs| {
         div()
-            .id(ids::team_spent(member.key()))
-            .aria_label(spent.clone())
+            .id(ids::team_runs(member.key()))
+            .aria_label(runs.clone())
             .flex_none()
-            .min_w(team::TIME)
-            .text_right()
+            .text_color(fill::idle(cx))
+            .child(SharedString::from(runs))
+            .test_support()
+    });
+    (!member.is_main() && !stands).then(|| {
+        h_flex()
+            .flex_none()
+            .gap(space::S2)
             .type_note()
             .line_height(line)
-            .text_color(cx.theme().muted_foreground)
-            .child(SharedString::from(spent))
-            .test_support()
+            .children(told)
+            .child(
+                div()
+                    .id(ids::team_spent(member.key()))
+                    .aria_label(spent.clone())
+                    .flex_none()
+                    .min_w(team::TIME)
+                    .text_right()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(SharedString::from(spent))
+                    .test_support(),
+            )
             .into_any_element()
     })
 }
@@ -169,7 +184,7 @@ impl TeamView {
         } else {
             0.0
         };
-        let is_found = key.is_some() && around.found == key;
+        let is_found = around.found == Some(key);
         let is_told = !is_urgent && !is_found && !(is_tight && is_over);
         let title = div()
             .min_w_0()
@@ -192,6 +207,11 @@ impl TeamView {
             let spent = words::span(member.worked(around.eye.at));
             let clock = width_of(&spent, NOTE, face, FontWeight::NORMAL, window);
             let clock = clock.max(f32::from(team::TIME)) + f32::from(space::S1);
+            let runs = words::runs(member).map_or(0.0, |runs| {
+                let face = cx.theme().font_family.clone();
+                width_of(&runs, NOTE, face, FontWeight::NORMAL, window) + gap
+            });
+            let clock = clock + runs;
             let clock = if member.is_main() { 0.0 } else { clock };
             let sign = if marked {
                 f32::from(team::SIGN) + gap
