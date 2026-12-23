@@ -156,7 +156,7 @@ impl Rows<'_> {
         };
         let corner = point(self.x(most) - token::BAND / 2., from);
         let bar = Bounds::new(corner, size(token::BAND, to - from));
-        window.paint_quad(fill(bar, inks.crowd.opacity(shown)));
+        window.paint_quad(fill(bar, inks.band.opacity(shown)));
     }
 
     fn under_the_lines(&self, inks: &Inks, window: &mut Window) {

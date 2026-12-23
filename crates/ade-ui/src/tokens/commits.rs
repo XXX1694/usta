@@ -15,6 +15,7 @@ pub const APART: Pixels = px(8.);
 pub const LINE: Pixels = px(1.5);
 pub const SPINE: Pixels = px(2.);
 pub const BAND: Pixels = px(5.);
+pub const BAND_INK: f32 = 0.7;
 pub const BEND: Pixels = px(6.);
 pub const GAP: Pixels = px(2.);
 pub const UNDER: Pixels = px(1.);

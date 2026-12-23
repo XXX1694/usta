@@ -24,6 +24,8 @@ const THIS_HOUR: TimeDelta = TimeDelta::hours(1);
 const NOW: &str = "now";
 const HOUR: &str = "this hour";
 const PREFIX: usize = 32;
+const MERGE: &str = "merge";
+const INTO: &str = " into ";
 
 pub(super) fn when(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
     if (now - at).num_days() < FEW_DAYS {
@@ -75,6 +77,12 @@ fn quoted(text: &str) -> Vec<&str> {
 }
 
 fn merged(subject: &str) -> Option<String> {
+    let kind = prefix(subject);
+    if subject.starts_with(MERGE) && kind > 0 {
+        let what = subject[kind..].trim_start();
+        let what = what.split_once(INTO).map_or(what, |(what, _)| what);
+        return Some(format!("Merge {what}"));
+    }
     let (kind, rest) = subject.strip_prefix("Merge ")?.split_once(' ')?;
     let names = match kind {
         "branch" | "branches" | "tag" | "commit" => quoted(rest).join(" and "),
@@ -237,6 +245,8 @@ mod tests {
                 "Merge fix/total",
             ),
             ("Merge tag 'v1.2'", "Merge v1.2"),
+            ("merge: first-day into fd/commits", "Merge first-day"),
+            ("merge: the totals", "Merge the totals"),
             ("Merge the two lists", "Merge the two lists"),
             ("Merge branch", "Merge branch"),
         ] {

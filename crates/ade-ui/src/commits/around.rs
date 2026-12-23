@@ -9,7 +9,7 @@ use gpui_kit::{
 use super::row::{Told as _, arrows};
 use super::words;
 use crate::focus::Keyboard as _;
-use crate::tokens::{Type, commits as token, radius, space};
+use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -33,16 +33,18 @@ fn quiet_row(id: &'static str, cx: &App) -> Stateful<Div> {
 
 fn ring(cx: &App) -> Div {
     let ink = cx.theme().foreground;
-    div()
-        .flex_none()
+    let circle = h_flex()
         .size(token::HERE)
-        .flex()
-        .items_center()
         .justify_center()
         .rounded_full()
         .border(token::LINE)
         .border_color(ink)
-        .child(div().size(token::DOT).rounded_full().bg(ink))
+        .child(div().size(token::DOT).rounded_full().bg(ink));
+    h_flex()
+        .flex_none()
+        .size(size::ICON)
+        .justify_center()
+        .child(circle)
 }
 
 pub(super) fn where_i_am(history: &History, cx: &App) -> Option<Stateful<Div>> {
@@ -60,7 +62,7 @@ pub(super) fn where_i_am(history: &History, cx: &App) -> Option<Stateful<Div>> {
         .told_as(Some(words::here(history)))
         .test_support();
     let row = quiet_row(ids::COMMITS_HERE, cx)
-        .pl(token::LEAD - token::HERE / 2.)
+        .pl(token::LEAD - size::ICON / 2.)
         .gap(space::S2)
         .aria_label(said)
         .child(ring(cx))

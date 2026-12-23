@@ -318,3 +318,36 @@ fn another_choice_lays_the_lanes_anew_and_the_same_one_keeps_them() {
     let lanes = |told: &History| (0..told.len()).map(|at| told.lane(at)).collect::<Vec<_>>();
     assert_eq!(lanes(&again), lanes(&opened));
 }
+
+#[test]
+fn neighbours_that_meet_in_another_view_do_not_share_a_colour() {
+    let repo = Repo::empty();
+    let mut script = Script::new();
+    let root = script.commit("main", "root", &[]);
+    for side in 0..3 {
+        script.commit(&format!("side-{side}"), &format!("tip {side}"), &[root]);
+    }
+    script.put_into(&repo.root);
+    repo.git(&["reset", "--quiet", "--hard", "main"]);
+    let slot = repo.base.join("slot");
+    let place = slot.to_str().unwrap();
+    repo.git(&["worktree", "add", "--quiet", place, "side-1"]);
+    let first = look(&repo.root, View::default());
+    let tint = |told: &History, subject: &str| told.tint(row(told, subject));
+    assert_eq!(
+        tint(&first, "tip 0"),
+        tint(&first, "tip 2"),
+        "side-1 is between them"
+    );
+    let view = View {
+        open: Some(slot.canonicalize().unwrap()),
+        ..View::default()
+    };
+    let opened = Reading::of(first.log.clone(), view, Some(&first));
+    assert_eq!(opened.lane(row(&opened, "tip 1")), 0);
+    assert_ne!(
+        tint(&opened, "tip 0"),
+        tint(&opened, "tip 2"),
+        "now they are neighbours"
+    );
+}

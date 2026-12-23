@@ -6,7 +6,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Div, HighlightStyle, Hsla, Role, SharedString, Stateful, StyledText, TestSupportExt,
-    Window, div, svg,
+    Window, div, linear_color_stop, linear_gradient, svg,
 };
 
 use super::look::{Look, middle};
@@ -17,6 +17,7 @@ use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
 const MOST_NAMES: usize = 2;
+const ALONG: f32 = 90.;
 
 pub(super) struct Row<'a> {
     pub(super) commit: &'a Commit,
@@ -140,10 +141,22 @@ fn age(look: &Look, told: &Row<'_>, cx: &App) -> Div {
         .top_0()
         .right_0()
         .bottom_0()
-        .pl(space::S2)
         .bg(ground)
         .invisible()
         .group_hover(ROW_GROUP, |age| age.visible())
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(-space::S6)
+                .w(space::S6)
+                .bg(linear_gradient(
+                    ALONG,
+                    linear_color_stop(ground.opacity(0.), 0.),
+                    linear_color_stop(ground, 1.),
+                )),
+        )
         .child(words)
 }
 

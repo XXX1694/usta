@@ -99,10 +99,11 @@ impl Lanes {
         let seats: Vec<Option<Seat>> = (0..strands.all.len())
             .map(|at| remembered(graph, strands, at, &links, before?.0))
             .collect();
-        let anew =
-            before.is_some_and(|(before, anew)| anew || a_branch_was_born(graph, strands, before));
+        let chosen_anew = before.is_some_and(|(_, anew)| anew);
+        let anew = chosen_anew
+            || before.is_some_and(|(before, _)| a_branch_was_born(graph, strands, before));
         let lanes = given(strands, &seats, &ranked(strands, first), anew);
-        let places = tinted(strands, &lanes, &seats);
+        let places = tinted(strands, &lanes, &seats, chosen_anew);
         let dots: Vec<Place> = (0..row(graph.len()))
             .filter_map(|at| strands.owner(at).map(|owner| places[owner]))
             .collect();
@@ -236,7 +237,7 @@ fn given(strands: &Strands, seats: &[Option<Seat>], ranks: &[usize], anew: bool)
     lanes
 }
 
-fn tinted(strands: &Strands, lanes: &[u16], seats: &[Option<Seat>]) -> Vec<Place> {
+fn tinted(strands: &Strands, lanes: &[u16], seats: &[Option<Seat>], anew: bool) -> Vec<Place> {
     let mut beside: Vec<BTreeMap<u32, (u32, u8)>> = Vec::new();
     beside.resize_with(usize::from(MOST_LANES) + 2, BTreeMap::new);
     let mut places: Vec<Place> = lanes
@@ -251,19 +252,19 @@ fn tinted(strands: &Strands, lanes: &[u16], seats: &[Option<Seat>]) -> Vec<Place
     for at in old.into_iter().chain(new) {
         let lane = usize::from(lanes[at]);
         let Range { start, end } = span(&strands.all[at]);
-        let tint = match seats[at].filter(|seat| seat.lane != SPINE) {
-            Some(seat) => seat.tint,
-            None => {
-                let taken = |tint: u8| {
-                    [lane.saturating_sub(1), lane + 1].into_iter().any(|next| {
-                        let near = beside[next].range(..=end).rev();
-                        near.take_while(|(_, (to, _))| *to >= start)
-                            .any(|(_, (_, own))| *own == tint)
-                    })
-                };
-                (0..TINTS).find(|tint| !taken(*tint)).unwrap_or_default()
-            }
+        let taken = |tint: u8| {
+            [lane.saturating_sub(1), lane + 1].into_iter().any(|next| {
+                let near = beside[next].range(..=end).rev();
+                near.take_while(|(_, (to, _))| *to >= start)
+                    .any(|(_, (_, own))| *own == tint)
+            })
         };
+        let kept = seats[at]
+            .filter(|seat| seat.lane != SPINE)
+            .map(|seat| seat.tint)
+            .filter(|tint| !(anew && taken(*tint)));
+        let free = || (0..TINTS).find(|tint| !taken(*tint)).unwrap_or_default();
+        let tint = kept.unwrap_or_else(free);
         beside[lane].insert(start, (end, tint));
         places[at].tint = tint;
     }
