@@ -4,8 +4,8 @@ use crate::support::wakeups::live_for;
 use ade_core::{PermissionDecision, Scene, Standing, UserReply};
 use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, px};
 use std::time::Duration;
 
 #[gpui_kit::test]
@@ -134,6 +134,39 @@ fn a_command_whose_end_is_not_shown_cannot_be_allowed_beside(cx: &mut TestAppCon
         assert_eq!(set.sees(ids::team_ask(card, "Deny")), whole);
         assert!(set.sees(ids::team_ask(card, "chat")));
     }
+}
+
+#[gpui_kit::test]
+fn a_column_made_narrower_on_a_page_takes_allow_away(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let (narrow, wide) = (px(320.), px(560.));
+    set.cue(2);
+    let card = set.question();
+    let allow = ids::team_ask(card, "Allow");
+    set.leave_the_end();
+    let command = format!("echo {} && make", "a word or two ".repeat(20));
+    set.asks_for(card, &command);
+    set.widens_to(narrow);
+    assert!(!set.sees(allow.clone()), "its end is cut in the list");
+    set.widens_to(wide);
+    assert!(set.sees(allow.clone()), "the whole command is there");
+
+    let another = set.key(0);
+    set.click(ids::team_member(Some(another)));
+    assert_eq!(set.opened(), Some(Some(another)));
+    assert!(set.sees(allow.clone()), "and on a page");
+    set.widens_to(narrow);
+    assert!(set.sees(ids::team_ask(card, "chat")));
+    assert!(!set.sees(allow.clone()), "its end is cut on a page too");
+
+    set.widens_to(wide);
+    let mut heard = set.bus.subscribe();
+    set.narrows_unrested(narrow);
+    if set.sees(allow.clone()) {
+        set.cx.update(|window, cx| window.click(allow, cx));
+        set.cx.run_until_parked();
+    }
+    assert!(heard.try_recv().is_none(), "not in the very same frame");
 }
 
 #[gpui_kit::test]

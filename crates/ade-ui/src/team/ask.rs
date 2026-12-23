@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -10,7 +11,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, FontWeight, Pixels, SharedString, TestSupportExt, Window,
-    div, px,
+    canvas, div,
 };
 
 use super::TeamView;
@@ -90,23 +91,52 @@ fn is_shown_whole(text: &str, width: Pixels, window: &Window, cx: &App) -> bool 
     })
 }
 
-fn rest_of(card: EventId, window: &mut Window, cx: &mut App) -> Rc<Rest> {
-    let key = ids::team_ask(card, "rest");
-    let held = window.use_keyed_state(key, cx, |_, _| Rc::new(Rest::default()));
-    Rc::clone(held.read(cx))
+#[derive(Default)]
+struct Guard {
+    rest: Rc<Rest>,
+    width: Cell<Option<Pixels>>,
+}
+
+impl Guard {
+    fn of(card: EventId, window: &mut Window, cx: &mut App) -> Rc<Self> {
+        let key = ids::team_ask(card, "guard");
+        let held = window.use_keyed_state(key, cx, |_, _| Rc::new(Self::default()));
+        Rc::clone(held.read(cx))
+    }
+
+    fn shows_whole(&self, text: &str, window: &Window, cx: &App) -> bool {
+        let room = self.width.get().map(|width| width - space::S3 * 2.);
+        room.is_some_and(|room| is_shown_whole(text, room, window, cx))
+    }
+
+    fn measures(self: &Rc<Self>) -> impl IntoElement + use<> {
+        let guard = Rc::clone(self);
+        canvas(
+            move |bounds, window, cx| {
+                let width = Some(bounds.size.width);
+                if guard.width.replace(width) != width {
+                    window.defer(cx, |window, _| window.refresh());
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0()
+    }
 }
 
 impl TeamView {
     fn answer(
         &mut self,
-        (card, rest): (EventId, &Rest),
+        (card, guard, text): (EventId, &Guard, &str),
         (session_id, request_id): (SessionId, String),
         decision: PermissionDecision,
         click: &ClickEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !rest.is_meant(Some(click), now(cx)) {
+        let is_seen = guard.shows_whole(text, window, cx);
+        if !is_seen || !guard.rest.is_meant(Some(click), now(cx)) {
             return;
         }
         let reply = UserReply::Permission {
@@ -158,7 +188,8 @@ impl TeamView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let id = ask.id;
-        let rest = rest_of(id, window, cx);
+        let guard = Guard::of(id, window, cx);
+        let rest = Rc::clone(&guard.rest);
         let state = self.cockpit.read(cx).state();
         let event = state.timeline(self.shown?)?.event(id)?.clone();
         let asked = read(&event)?;
@@ -167,17 +198,17 @@ impl TeamView {
         if ready < 1.0 {
             window.request_animation_frame();
         }
-        let room = self.room_now().map(|room| px(room.width));
-        let width = room.map(|room| room - sheet::SLIP - space::S4 - space::S3 * 2.);
-        let is_whole = asked.is_plain
-            && width.is_some_and(|width| is_shown_whole(&asked.text, width, window, cx));
+        let text = SharedString::from(asked.text);
+        let is_measured = guard.width.get().is_some();
+        let is_whole = asked.is_plain && guard.shows_whole(&text, window, cx);
         let request = (asked.session, asked.request.clone());
         let button = |word: &'static str, decision: PermissionDecision| {
-            let (request, rest) = (request.clone(), Rc::clone(&rest));
+            let (request, text, guard) = (request.clone(), text.clone(), Rc::clone(&guard));
             Button::new(ids::team_ask(id, word))
                 .label(word)
                 .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                    this.answer((id, &rest), request.clone(), decision, click, window, cx);
+                    let card = (id, &*guard, &*text);
+                    this.answer(card, request.clone(), decision, click, window, cx);
                 }))
         };
         let ink = cx.theme().foreground;
@@ -239,19 +270,42 @@ impl TeamView {
                     ),
             )
             .child(
-                mono(asked.text, cx)
+                mono(text, cx)
+                    .relative()
                     .w_full()
                     .px(space::S3)
                     .py(space::S2)
                     .rounded(radius::MD)
                     .bg(fill::inset(cx))
                     .text_ellipsis()
-                    .line_clamp(team::ASKED_LINES),
+                    .line_clamp(team::ASKED_LINES)
+                    .child(guard.measures()),
             )
-            .child(answers)
+            .child(answers.when(!is_measured, |row| row.opacity(0.0)))
             .child(watched(&rest))
             .capture_any_mouse_down(aimed(&rest))
             .test_support();
         Some(card.into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{TestAppContext, px};
+
+    use super::*;
+
+    #[gpui_kit::test]
+    fn what_was_not_measured_or_does_not_fit_is_not_shown_whole(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let cx = cx.add_empty_window();
+        let long = "a word or two ".repeat(200);
+        cx.update(|window, cx| {
+            let guard = Guard::default();
+            assert!(!guard.shows_whole("ls", window, cx), "nobody measured it");
+            guard.width.set(Some(px(300.)));
+            assert!(guard.shows_whole("ls", window, cx));
+            assert!(!guard.shows_whole(&long, window, cx));
+        });
     }
 }
