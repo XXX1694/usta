@@ -6,13 +6,19 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
 use super::{NewSessionForm, Place, TITLE};
+use crate::cockpit::Choices;
 use crate::folio::{blank, labelled, measure, parted};
 use crate::ids;
 use crate::page::hint;
-use crate::terminals::agent_program;
+use crate::readiness::mend;
+use crate::status::agent_name;
 use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
+
+const CHOICES: &str = "Agent, model, effort and permissions";
+const FEWER: &str = "Fewer choices";
+const A_COPY: &str = "A separate copy of the project, on a branch of its own";
 
 impl NewSessionForm {
     fn chosen(&self, cx: &App) -> Option<Project> {
@@ -23,9 +29,88 @@ impl NewSessionForm {
     }
 
     fn absent(&self, cx: &App) -> Option<String> {
-        agent_program(self.choices.agent)
-            .filter(|_| self.agent_missing(cx))
-            .map(|program| format!("{program} was not found in your login shell"))
+        let other = self.choices.agent != AgentKind::Claude;
+        (other && self.agent_missing(cx))
+            .then(|| format!("{} is not on this Mac", agent_name(self.choices.agent)))
+    }
+
+    fn summary(&self) -> String {
+        let Choices {
+            agent,
+            mode,
+            model,
+            effort,
+            ..
+        } = self.choices;
+        match agent {
+            AgentKind::Claude => [
+                agent_name(agent),
+                model.label(),
+                effort.label(),
+                mode.label(),
+            ]
+            .join(" · "),
+            AgentKind::Codex | AgentKind::Shell => agent_name(agent).to_owned(),
+        }
+    }
+
+    fn folded_choices(&self, cx: &Context<Self>) -> Div {
+        let button = Button::new(ids::NEW_SESSION_CHOICES)
+            .label(self.summary())
+            .word(cx.theme().foreground, cx)
+            .ml(-press::PAD)
+            .tooltip(CHOICES)
+            .opens(cx)
+            .on_click(cx.listener(|form, _, _, cx| form.show_every_choice(true, cx)));
+        labelled("Agent", h_flex().w_full().child(button), cx)
+    }
+
+    fn choice_rows(&self, cx: &Context<Self>) -> Vec<Div> {
+        if !self.every_choice {
+            let absent = self
+                .absent(cx)
+                .map(|absent| labelled("", hint(absent, cx), cx));
+            return [self.folded_choices(cx)]
+                .into_iter()
+                .chain(absent)
+                .collect();
+        }
+        let fewer = Button::new(ids::NEW_SESSION_FEWER)
+            .label(FEWER)
+            .word(cx.theme().muted_foreground, cx)
+            .ml(-press::PAD)
+            .on_click(cx.listener(|form, _, _, cx| form.show_every_choice(false, cx)));
+        [self.agent_row(cx)]
+            .into_iter()
+            .chain(self.claude_rows(cx))
+            .chain([labelled("", h_flex().child(fewer), cx)])
+            .collect()
+    }
+
+    fn in_the_way_row(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let told = self.in_the_way(cx)?;
+        let explained = mend::explained(&told, cx);
+        let command = mend::command(&told, self.cockpit.read(cx).readiness(), cx)
+            .map(|command| command.pt(space::S2));
+        let act = mend::act(ids::NEW_SESSION_MEND, &told, &self.cockpit, cx)
+            .map(|act| act.commit(false, cx).track_focus(&self.mend_focus));
+        let other = mend::other_way(ids::NEW_SESSION_CONSOLE, &told, &self.cockpit, cx);
+        let acts = act.map(|act| {
+            h_flex()
+                .pt(space::S3)
+                .gap(space::S2)
+                .child(act)
+                .children(other)
+        });
+        Some(
+            v_flex()
+                .id(ids::NEW_SESSION_IN_THE_WAY)
+                .w_full()
+                .pt(space::S2)
+                .child(labelled("", explained.children(acts).children(command), cx))
+                .test_support()
+                .into_any_element(),
+        )
     }
 
     fn base(&self, cx: &App) -> String {
@@ -82,7 +167,11 @@ impl NewSessionForm {
         if !self.offers_worktree(cx) {
             return Vec::new();
         }
-        let tabs = h_flex().w_full().child(self.place_field(place, cx));
+        let copy = (place == Place::Worktree).then(|| hint(A_COPY, cx));
+        let tabs = v_flex()
+            .w_full()
+            .child(h_flex().w_full().child(self.place_field(place, cx)))
+            .children(copy);
         let below = (place == Place::Worktree).then(|| self.worktree_rows(cx));
         [labelled("Runs in", tabs, cx)]
             .into_iter()
@@ -109,14 +198,18 @@ impl NewSessionForm {
     }
 
     fn answers(&self, cx: &Context<Self>) -> Div {
-        let label = if self.waiting {
-            "Preparing…"
-        } else {
-            "Start"
+        let mends = self.in_the_way(cx).is_some_and(|told| told.step.is_some());
+        let label = match (self.waiting, mends) {
+            (true, _) => "Preparing…",
+            (false, true) if self.can_start(cx) => "Start anyway",
+            (false, _) => "Start",
         };
         let start = Button::new(ids::NEW_SESSION_START)
             .label(label)
-            .commit(!self.can_start(cx), cx)
+            .map(|start| match mends && self.can_start(cx) {
+                true => start.offered(cx.theme().foreground, cx),
+                false => start.commit(!self.can_start(cx), cx),
+            })
             .track_focus(&self.start_focus)
             .on_click(cx.listener(|form, _, window, cx| form.start(window, cx)));
         let cancel = Button::new(ids::NEW_SESSION_CANCEL)
@@ -160,8 +253,8 @@ impl Render for NewSessionForm {
             .gap(space::S1)
             .child(labelled("Project", project, cx))
             .children(self.place_rows(place, cx))
-            .child(self.agent_row(cx))
-            .children(self.claude_rows(cx))
+            .children(self.choice_rows(cx))
+            .children(self.in_the_way_row(cx))
             .child(
                 v_flex()
                     .w_full()

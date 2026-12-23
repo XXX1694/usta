@@ -12,6 +12,7 @@ mod look;
 mod manage;
 mod permission;
 mod preview;
+mod readiness;
 mod subagent;
 mod worktrees;
 
@@ -24,6 +25,7 @@ pub use look::*;
 pub use manage::*;
 pub use permission::*;
 pub use preview::*;
+pub use readiness::*;
 pub use subagent::*;
 pub use worktrees::*;
 

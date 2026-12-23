@@ -1,4 +1,5 @@
 mod agent;
+mod arrival;
 mod board;
 mod choices;
 mod commands;
@@ -13,6 +14,7 @@ mod kit;
 mod link;
 mod manage;
 mod navigation;
+mod readiness;
 mod review;
 mod run;
 mod setup;
@@ -45,6 +47,7 @@ pub use groups::{
 };
 pub use link::{Link, SendBlock};
 pub use manage::{Ending, given_name};
+pub use readiness::Watching;
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
@@ -100,7 +103,8 @@ pub struct Cockpit {
     terminal_maximized: bool,
     surface: Option<Surface>,
     skipped: u64,
-    claude: Availability,
+    watch: readiness::Watch,
+    arrival: arrival::Arrival,
     codex: Availability,
     hooks: Option<Installer>,
     health: HashMap<ProjectId, Health>,
@@ -118,7 +122,6 @@ pub struct Cockpit {
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
-    _probe: Option<[Task<()>; 2]>,
     _terminal_events: Subscription,
 }
 
@@ -146,7 +149,8 @@ impl Cockpit {
             terminal_maximized: false,
             surface: None,
             skipped: 0,
-            claude: Availability::Unknown,
+            watch: readiness::Watch::default(),
+            arrival: arrival::Arrival::default(),
             codex: Availability::Unknown,
             hooks: None,
             health: HashMap::new(),
@@ -164,7 +168,6 @@ impl Cockpit {
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
-            _probe: None,
             _terminal_events: terminal_events,
         }
     }
@@ -182,7 +185,7 @@ impl Cockpit {
 
     pub fn availability(&self, agent: AgentKind) -> Availability {
         match agent {
-            AgentKind::Claude => self.claude,
+            AgentKind::Claude => self.claude_availability(),
             AgentKind::Codex => self.codex,
             AgentKind::Shell => Availability::Found,
         }
@@ -297,6 +300,7 @@ impl Cockpit {
         }
         if !batch.is_empty() {
             self.follow_earlier(cx);
+            self.keep_looking(cx);
             cx.notify();
         }
     }
@@ -304,6 +308,7 @@ impl Cockpit {
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
         if self.view != CenterView::Home {
             self.view = CenterView::Home;
+            self.keep_looking(cx);
             cx.notify();
         }
     }

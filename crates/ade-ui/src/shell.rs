@@ -9,6 +9,7 @@ use crate::ages;
 use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
+use crate::demo;
 use crate::field;
 use crate::home;
 use crate::ids;
@@ -67,7 +68,10 @@ impl Shell {
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
-        cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.set_window_width(width, cx);
+            cockpit.follow_window(window, cx);
+        });
         let kept = layout_memory::current(cx);
         let kept_widths = (
             layout_memory::sidebar_width(&kept),
@@ -304,7 +308,9 @@ impl Render for Shell {
             panel,
         };
         let blank = self.panel.read(cx).is_blank(cx);
+        let arriving = view.shows_the_arrival();
         let zones = if maximized
+            || arriving
             || matches!(
                 shown,
                 CenterView::Project(_) | CenterView::Board | CenterView::Settings
@@ -312,7 +318,9 @@ impl Render for Shell {
             Vec::new()
         } else if in_session {
             match self.session.read(cx).row_count() {
-                0 => field::beside_nothing(columns, blank),
+                0 if !self.cockpit.read(cx).shows_first_tasks(cx) => {
+                    field::beside_nothing(columns, blank)
+                }
                 _ => field::beside_text(columns, blank),
             }
         } else {
@@ -356,32 +364,35 @@ impl Render for Shell {
                     .child(div().size_full().child(center)),
             )
             .children(toasts::layer(cx));
-        div()
+        v_flex()
             .relative()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
             .children(backdrop)
             .child(
-                h_resizable(ids::SHELL_COLUMNS)
-                    .with_state(&self.columns)
-                    .child(
-                        resizable_panel()
-                            .size(self.kept_widths.0)
-                            .size_range(layout::SIDEBAR_RANGE)
-                            .fixed()
-                            .visible(fit.sidebar)
-                            .child(kept(&self.sidebar)),
-                    )
-                    .child(resizable_panel().child(center))
-                    .child(
-                        resizable_panel()
-                            .size(self.kept_widths.1)
-                            .size_range(layout::PANEL_RANGE.start..widest)
-                            .fixed()
-                            .visible(fit.panel)
-                            .child(side_panel(&self.panel, &self.cockpit, cx)),
-                    ),
+                div().flex_1().min_h_0().child(
+                    h_resizable(ids::SHELL_COLUMNS)
+                        .with_state(&self.columns)
+                        .child(
+                            resizable_panel()
+                                .size(self.kept_widths.0)
+                                .size_range(layout::SIDEBAR_RANGE)
+                                .fixed()
+                                .visible(fit.sidebar)
+                                .child(kept(&self.sidebar)),
+                        )
+                        .child(resizable_panel().child(center))
+                        .child(
+                            resizable_panel()
+                                .size(self.kept_widths.1)
+                                .size_range(layout::PANEL_RANGE.start..widest)
+                                .fixed()
+                                .visible(fit.panel)
+                                .child(side_panel(&self.panel, &self.cockpit, cx)),
+                        ),
+                ),
             )
+            .children(demo::strip(cx))
     }
 }

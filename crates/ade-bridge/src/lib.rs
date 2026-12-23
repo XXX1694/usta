@@ -15,6 +15,7 @@ mod paste;
 mod patch;
 mod patience;
 mod private;
+pub mod readiness;
 mod report;
 mod server;
 mod shell_steps;

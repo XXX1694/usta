@@ -9,7 +9,7 @@ use ade_core::{
 };
 use ade_ui::cockpit::{CenterView, Cockpit, PanelTab};
 use ade_ui::new_session::NewSessionForm;
-use ade_ui::{ids, projects};
+use ade_ui::{ids, new_session, projects};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
@@ -131,7 +131,8 @@ fn adding_a_folder_detects_its_stack_and_a_missing_folder_is_reported(cx: &mut T
     .unwrap();
     let (shell, cx) = open(cx, None);
     let cockpit = cockpit(&shell, cx);
-    cx.update(|window, _| assert!(window.find(ids::HOME_START).visible()));
+    frame(cx);
+    cx.update(|window, _| assert!(window.find(ids::HOME_WELCOME).visible()));
 
     let root = folder.path().to_path_buf();
     let added = cx.update(|window, cx| projects::add(&cockpit, root, window, cx, |_, _, _| {}));
@@ -167,7 +168,7 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     use_plain_shell(&shell, cx);
     let cockpit = cockpit(&shell, cx);
 
-    cx.update(|window, cx| window.click(ids::SIDEBAR_NEW_SESSION, cx));
+    cx.update(|window, cx| new_session::open(&cockpit, None, window, cx));
     frame(cx);
     cx.update(|window, _| {
         assert!(window.find(ids::NEW_SESSION_FORM).visible());
@@ -180,6 +181,15 @@ fn the_new_session_dialog_starts_the_chosen_agent_in_the_project(cx: &mut TestAp
     let project = cockpit.update(cx, |cockpit, cx| {
         cockpit.register_project(Project::new("harbor_app", folder.path()), cx)
     });
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SIDEBAR_NEW_SESSION, cx));
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::NEW_SESSION_FORM).visible());
+        assert_ne!(window.find(ids::NEW_SESSION_START).disabled(), Some(true));
+    });
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_CANCEL, cx));
+    frame(cx);
     let form = cx.update(|window, cx| {
         let cockpit = cockpit.clone();
         cx.new(|cx| NewSessionForm::new(cockpit, None, window, cx))
@@ -355,6 +365,8 @@ fn a_model_is_picked_with_the_keys_without_leaving_the_dialog(cx: &mut TestAppCo
     harbor(folder.path(), &cockpit, cx);
 
     open_dialog(&cockpit, cx);
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_CHOICES, cx));
+    frame(cx);
     cx.update(|window, cx| window.click(ids::NEW_SESSION_MODEL, cx));
     frame(cx);
     press("down", cx);

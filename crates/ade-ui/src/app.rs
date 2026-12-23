@@ -14,6 +14,7 @@ use tokio::task::JoinHandle;
 
 use crate::cockpit::Cockpit;
 use crate::column_head;
+use crate::demo;
 use crate::glass;
 use crate::instance;
 use crate::launch::Launch;
@@ -175,6 +176,11 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         gallery::open(launch.smoke, cx);
         return;
     }
+    if launch.demo && launch.scene.is_none() {
+        demo::stand_here(cx);
+    } else if !launch.smoke {
+        demo::open_through(demo::another_usta, cx);
+    }
     open_main_window(launch, feeds, cx);
 }
 
@@ -187,9 +193,12 @@ fn connect(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if let Some(home) = home {
-        cockpit.update(cx, |cockpit, cx| cockpit.use_home(home, cx));
-    }
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.read_the_store(false, cx);
+        if let Some(home) = home {
+            cockpit.use_home(home, cx);
+        }
+    });
     let mut kept = None;
     match stored {
         Some(Ok(stored)) => {
@@ -290,8 +299,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         offscreen::put_the_pointer_aside(window, cx);
         let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
+        let reading = launch.store_path().is_some();
+        cockpit.update(cx, |cockpit, cx| cockpit.read_the_store(reading, cx));
         if !launch.smoke && launch.scene.is_none() {
-            cockpit.update(cx, |cockpit, cx| cockpit.probe_agents(cx));
+            cockpit.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
         }
         match (pretend, launch.scene) {
             (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),

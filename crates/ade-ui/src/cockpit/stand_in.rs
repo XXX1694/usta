@@ -26,7 +26,7 @@ impl Cockpit {
             sessions: sessions.into_iter().collect(),
             ear: Some(ear),
         };
-        self.claude = Availability::Found;
+        self.watch = std::mem::take(&mut self.watch).stand_in();
         self.codex = Availability::Found;
         cx.notify();
     }

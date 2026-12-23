@@ -1,0 +1,77 @@
+use std::sync::Arc;
+
+use ade_core::{AgentKind, Project, ProjectId};
+use gpui_kit::{App, Context, Window};
+
+use super::{CenterView, Cockpit};
+use crate::prefs;
+use crate::shortcuts::FocusComposer;
+
+#[derive(Debug, Default)]
+pub(super) struct Arrival {
+    project: Option<ProjectId>,
+    reading: bool,
+}
+
+impl Cockpit {
+    pub fn is_reading_the_store(&self) -> bool {
+        self.arrival.reading
+    }
+
+    pub fn read_the_store(&mut self, reading: bool, cx: &mut Context<Self>) {
+        self.arrival.reading = reading;
+        self.keep_looking(cx);
+        cx.notify();
+    }
+
+    pub fn is_arriving(&self) -> bool {
+        self.state.active_sessions().next().is_none()
+            && (self.state.projects().is_empty() || self.first_project().is_some())
+    }
+
+    pub fn shows_the_arrival(&self) -> bool {
+        self.view == CenterView::Home && self.is_arriving()
+    }
+
+    pub fn shows_first_tasks(&self, cx: &App) -> bool {
+        self.selected_session().is_some_and(|session| {
+            session.agent == AgentKind::Claude && self.has_agent(session.id, cx)
+        })
+    }
+
+    pub fn first_project(&self) -> Option<&Arc<Project>> {
+        if let Some(chosen) = self.arrival.project {
+            return self.state.project(chosen);
+        }
+        let [only] = self.state.projects() else {
+            return None;
+        };
+        let untouched = self.state.sessions().is_empty()
+            && self.earlier_count(only.id, false) == 0
+            && self.earlier_count(only.id, true) == 0;
+        (untouched && self.readiness().next_step().is_some()).then_some(only)
+    }
+
+    pub fn choose_first_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.arrival.project = Some(project);
+        self.keep_looking(cx);
+        cx.notify();
+    }
+
+    pub fn begin_when_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(project) = self.first_project().map(|project| project.id) else {
+            return false;
+        };
+        self.arrival.project = Some(project);
+        if !self.readiness().is_ready() || self.open_step(cx).is_some() {
+            return false;
+        }
+        self.arrival.project = None;
+        let choices = prefs::current(cx).into();
+        let began = self.start_session(project, choices, window, cx).is_some();
+        window.defer(cx, |window, cx| {
+            window.dispatch_action(Box::new(FocusComposer), cx);
+        });
+        began
+    }
+}

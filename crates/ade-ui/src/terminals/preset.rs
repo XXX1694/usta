@@ -5,7 +5,23 @@ use ade_terminal::Command;
 
 use super::claude::{Conversation, launch_line, tab_line};
 
+pub(super) const CLAUDE: &str = "claude";
 const CODEX: &str = "exec codex";
+
+#[derive(Clone, Copy, Debug)]
+pub struct Host<'a> {
+    pub shell: &'a str,
+    pub claude: &'a str,
+}
+
+impl<'a> From<&'a str> for Host<'a> {
+    fn from(shell: &'a str) -> Self {
+        Self {
+            shell,
+            claude: CLAUDE,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Preset {
@@ -48,11 +64,12 @@ impl Preset {
         }
     }
 
-    pub fn command(self, shell: &str, session: &TaskSession) -> Command {
+    pub fn command<'a>(self, host: impl Into<Host<'a>>, session: &TaskSession) -> Command {
+        let Host { shell, claude } = host.into();
         let line = match self {
             Preset::Shell => return Command::login_shell(shell),
-            Preset::Claude => tab_line(session, Conversation::New),
-            Preset::ClaudeContinue => tab_line(session, Conversation::Last),
+            Preset::Claude => tab_line(claude, session, Conversation::New),
+            Preset::ClaudeContinue => tab_line(claude, session, Conversation::Last),
             Preset::Codex => CODEX.to_owned(),
         };
         Command::in_login_shell(shell, line)
@@ -61,7 +78,7 @@ impl Preset {
 
 pub fn agent_program(agent: AgentKind) -> Option<&'static str> {
     match agent {
-        AgentKind::Claude => Some("claude"),
+        AgentKind::Claude => Some(CLAUDE),
         AgentKind::Codex => Some("codex"),
         AgentKind::Shell => None,
     }
@@ -101,24 +118,31 @@ impl Offer<'_> {
     }
 }
 
-pub fn agent_command(shell: &str, session: &TaskSession, tools: Option<Offer<'_>>) -> Command {
+pub fn agent_command<'a>(
+    host: impl Into<Host<'a>>,
+    session: &TaskSession,
+    tools: Option<Offer<'_>>,
+) -> Command {
+    let Host { shell, claude } = host.into();
     match session.agent {
         AgentKind::Shell => Command::login_shell(shell),
         AgentKind::Codex => Command::in_login_shell(shell, CODEX),
-        AgentKind::Claude => {
-            Command::in_login_shell(shell, launch_line(session, Conversation::New, tools))
-        }
+        AgentKind::Claude => Command::in_login_shell(
+            shell,
+            launch_line(claude, session, Conversation::New, tools),
+        ),
     }
 }
 
-pub fn resume_command(
-    shell: &str,
+pub fn resume_command<'a>(
+    host: impl Into<Host<'a>>,
     session: &TaskSession,
     conversation: &str,
     tools: Option<Offer<'_>>,
 ) -> Option<Command> {
+    let Host { shell, claude } = host.into();
     is_conversation_id(conversation).then(|| {
-        let line = launch_line(session, Conversation::Known(conversation), tools);
+        let line = launch_line(claude, session, Conversation::Known(conversation), tools);
         Command::in_login_shell(shell, line)
     })
 }
@@ -167,6 +191,27 @@ mod tests {
             None
         );
         assert_eq!(resume_command("/bin/zsh", &asking, "", None), None);
+    }
+
+    #[test]
+    fn claude_that_the_shell_does_not_see_is_started_from_its_place() {
+        let host = Host {
+            shell: "/bin/zsh",
+            claude: "/Users/someone/.local/bin/claude",
+        };
+        let asking = claude(PermissionMode::Default);
+        let start = "exec /Users/someone/.local/bin/claude ";
+        let started = [
+            agent_command(host, &asking, None),
+            resume_command(host, &asking, "6020c294-1a2b", None).unwrap(),
+            Preset::Claude.command(host, &asking),
+            Preset::ClaudeContinue.command(host, &session(AgentKind::Shell, PermissionMode::Plan)),
+        ];
+        for command in started {
+            assert!(command.args[3].starts_with(start), "{}", command.display());
+        }
+        let codex = session(AgentKind::Codex, PermissionMode::Default);
+        assert_eq!(agent_command(host, &codex, None).args[3], CODEX);
     }
 
     #[test]

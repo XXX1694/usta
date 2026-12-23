@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod drawing;
-
+pub mod welcome;
 pub mod space {
     use gpui_kit::{Pixels, px};
 
