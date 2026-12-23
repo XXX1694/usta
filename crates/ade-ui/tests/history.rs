@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use ade_core::{EventBus, Project, Store, StoreTrouble};
 use ade_ui::cockpit::{CenterView, Cockpit};
+use ade_ui::hearing::{self, Ear, Heard};
 use ade_ui::history::{Kept, settle};
 use ade_ui::prefs::{self, Loaded};
 use ade_ui::storage::Keeper;
@@ -153,6 +154,35 @@ fn a_history_that_may_not_be_opened_goes_on_by_itself(cx: &mut TestAppContext) {
     cx.executor()
         .advance_clock(std::time::Duration::from_secs(6));
     stand.waits_for_the_history(cx);
+}
+
+#[gpui_kit::test]
+fn a_bridge_that_did_not_start_tries_again_by_itself(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    let home = stand.folder.path().join("data");
+    fs::write(&home, "a file where the folder should be").unwrap();
+    let ear = Ear::new(stand.runtime.handle(), stand.bus.clone(), home.clone());
+    let heard = Heard::default();
+    let bridge = stand.runtime.block_on(ear.listen());
+    assert!(bridge.is_err());
+    cx.update(|_, cx| hearing::settle(&stand.cockpit, bridge, ear, &heard, cx));
+    frame(cx);
+    let told = |cx: &mut VisualTestContext| {
+        stand.cockpit.update(cx, |cockpit, cx| {
+            let fault = cockpit.fault_of_the_app(cx)?;
+            Some(fault.headline().to_owned())
+        })
+    };
+    assert_eq!(
+        told(cx).as_deref(),
+        Some("Usta does not hear the agents yet")
+    );
+
+    fs::remove_file(&home).unwrap();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(6));
+    wait_until(cx, "the bridge to start", |cx| told(cx).is_none());
+    assert!(heard.borrow().0.is_some());
 }
 
 #[gpui_kit::test]

@@ -1,12 +1,14 @@
 mod agent;
 mod answers;
 mod arrival;
+mod begin;
 mod board;
 mod choices;
 mod commands;
 mod devices;
 mod earlier;
 mod exits;
+mod farewell;
 mod files;
 mod frame;
 mod git;
@@ -15,6 +17,7 @@ mod groups;
 mod history;
 mod keeping;
 mod kit;
+mod lacks;
 mod link;
 mod manage;
 mod navigation;
@@ -22,6 +25,7 @@ mod readiness;
 mod repair;
 mod review;
 mod run;
+mod server;
 mod setup;
 mod sharing;
 mod slots;
@@ -116,6 +120,8 @@ pub struct Cockpit {
     reviews: review::Reviews,
     slots: slots::Slots,
     sharing: sharing::Sharing,
+    servers: server::Servers,
+    lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
@@ -167,6 +173,8 @@ impl Cockpit {
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
+            servers: server::Servers::default(),
+            lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
@@ -284,6 +292,7 @@ impl Cockpit {
                 self.links.forget(id);
                 self.repairs.forget(id);
                 self.sharing.forget(id);
+                self.servers.forget(id);
                 self.loaded.remove(&id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
@@ -314,28 +323,6 @@ impl Cockpit {
             self.keep_looking(cx);
             cx.notify();
         }
-    }
-
-    pub fn show_home(&mut self, cx: &mut Context<Self>) {
-        if self.view != CenterView::Home {
-            self.view = CenterView::Home;
-            self.keep_looking(cx);
-            cx.notify();
-        }
-    }
-
-    pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        if self.state.session(id).is_none() {
-            return;
-        }
-        if self.selected.replace(id) != Some(id) {
-            self.terminal_maximized = false;
-        }
-        self.view = CenterView::Session;
-        self.load_history(id, cx);
-        self.follow_git(&[], cx);
-        self.review_its_worktree(id, cx);
-        cx.notify();
     }
 
     pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {

@@ -18,6 +18,7 @@ const OFTEN: usize = 100;
 pub(super) struct Grounds {
     known: HashMap<ProjectId, Ground>,
     owed: HashSet<ProjectId>,
+    without_our_line: HashSet<ProjectId>,
     looking: bool,
     again: bool,
     looks: usize,
@@ -29,11 +30,29 @@ impl Default for Grounds {
         Self {
             known: HashMap::new(),
             owed: HashSet::new(),
+            without_our_line: HashSet::new(),
             looking: false,
             again: false,
             looks: 0,
             _next: Task::ready(()),
         }
+    }
+}
+
+impl Grounds {
+    pub(super) fn without_our_line(&self, project: ProjectId) -> bool {
+        self.without_our_line.contains(&project)
+    }
+
+    pub(super) fn owes_nothing(&mut self, project: ProjectId) {
+        self.owed.remove(&project);
+    }
+
+    pub(super) fn note_our_line(&mut self, project: ProjectId, is_ours: bool) {
+        match is_ours {
+            true => self.without_our_line.remove(&project),
+            false => self.without_our_line.insert(project),
+        };
     }
 }
 

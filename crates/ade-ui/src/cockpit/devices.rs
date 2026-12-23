@@ -71,6 +71,7 @@ impl Cockpit {
     }
 
     pub fn probe_devices(&mut self, cx: &mut Context<Self>) {
+        self.may_look_for_devices();
         let listing = cx.background_spawn(async { ThisMac::lacking() });
         self.devices._listing = Some(cx.spawn(async move |this, cx| {
             let listed = listing.await;

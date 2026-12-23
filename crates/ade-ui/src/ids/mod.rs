@@ -238,6 +238,7 @@ pub const PROJECT_TABS: &str = "project-tabs";
 pub const PROJECT_RUN: &str = "project-run";
 pub const PROJECT_NEW_SESSION: &str = "project-new-session";
 pub const PROJECT_SCROLL: &str = "project-scroll";
+pub const PROJECT_OWN_LINE: &str = "project-own-line";
 pub const PROJECT_PROBLEM: &str = "project-problem";
 pub const RUN_SETUP: &str = "run-setup";
 pub const RUN_DEV: &str = "run-dev";

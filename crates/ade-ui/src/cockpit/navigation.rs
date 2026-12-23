@@ -24,6 +24,30 @@ impl PanelTab {
 }
 
 impl Cockpit {
+    pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        if self.view != CenterView::Home {
+            self.view = CenterView::Home;
+            self.keep_looking(cx);
+            self.look_at_the_ground(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if self.state.session(id).is_none() {
+            return;
+        }
+        if self.selected.replace(id) != Some(id) {
+            self.terminal_maximized = false;
+        }
+        self.view = CenterView::Session;
+        self.load_history(id, cx);
+        self.look_at_the_ground(cx);
+        self.follow_git(&[], cx);
+        self.review_its_worktree(id, cx);
+        cx.notify();
+    }
+
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
         if self.view != CenterView::Settings {
             self.view = CenterView::Settings;

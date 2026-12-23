@@ -1,3 +1,4 @@
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -52,7 +53,7 @@ fn drawn_sign(place: &'static str, fault: &Fault, line: Pixels, ink: Hsla) -> An
 pub(crate) struct Notice {
     place: &'static str,
     fault: Fault,
-    cockpit: Entity<Cockpit>,
+    cockpit: Option<Entity<Cockpit>>,
     sign_stands_beside: bool,
     yields: bool,
     alone: bool,
@@ -65,7 +66,20 @@ impl Notice {
         Self {
             place,
             fault,
-            cockpit: cockpit.clone(),
+            cockpit: Some(cockpit.clone()),
+            sign_stands_beside: false,
+            yields: false,
+            alone: false,
+            focus: None,
+            extra: None,
+        }
+    }
+
+    pub(crate) fn only_drawn(place: &'static str, fault: Fault) -> Self {
+        Self {
+            place,
+            fault,
+            cockpit: None,
             sign_stands_beside: false,
             yields: false,
             alone: false,
@@ -112,9 +126,11 @@ impl Notice {
 
     fn mends(&self, mend: &Mend, button: Button) -> Button {
         let (mend, cockpit) = (mend.clone(), self.cockpit.clone());
-        button
-            .label(mend.label())
-            .on_click(move |_, window, cx| mend.run(&cockpit, window, cx))
+        button.label(mend.label()).on_click(move |_, window, cx| {
+            if let Some(cockpit) = &cockpit {
+                mend.run(cockpit, window, cx);
+            }
+        })
     }
 }
 
@@ -158,12 +174,17 @@ impl RenderOnce for Notice {
             Button::new(ids::fault_copy(place))
                 .label(COPY)
                 .word(quiet, cx)
-                .on_click(move |_, window, cx| copy(&fault, &cockpit, window, cx))
+                .on_click(move |_, window, cx| {
+                    if let Some(cockpit) = &cockpit {
+                        copy(&fault, cockpit, window, cx);
+                    }
+                })
         });
         let starts_with_a_word = main.is_none();
         let answers: Vec<Button> = [main, also, details, copy].into_iter().flatten().collect();
         let sign =
             (!self.sign_stands_beside).then(|| sign(place, &self.fault, size::LIVING_LINE, cx));
+        let command = self.fault.command;
         let told = self.fault.told;
         let words = match self.alone {
             true => spoken_alone(told, quiet),
@@ -174,6 +195,7 @@ impl RenderOnce for Notice {
             .w_full()
             .gap(if self.alone { space::S6 } else { space::S3 })
             .child(words)
+            .children(command.map(|command| exact(place, command, cx)))
             .children(raw.map(|raw| spelled(place, raw, cx)))
             .when(!answers.is_empty(), |body| {
                 body.child(
@@ -228,6 +250,16 @@ fn spoken_alone(told: Told, quiet: Hsla) -> Div {
                 .text_color(quiet)
                 .child(SharedString::from(told.advice)),
         )
+}
+
+fn exact(place: &'static str, command: String, cx: &App) -> impl IntoElement {
+    div()
+        .id(ids::fault_command(place))
+        .w_full()
+        .min_w_0()
+        .child(mono(command.clone(), cx).w_full())
+        .test_text(command)
+        .test_support()
 }
 
 fn spelled(place: &'static str, raw: String, cx: &App) -> AnyElement {

@@ -1,10 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
-use ade_project::Ground;
+use ade_project::{Ground, has_our_status_line};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
@@ -22,16 +22,24 @@ const RESUMING: &str = "Resuming";
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 
+const SCRIPT_NAME: &str = "usta-hook";
+
+pub(super) fn lines_stay(project: ProjectId) -> Trouble {
+    Trouble::new(format!("hooks-{project}"), NOT_REMOVED, HARMLESS)
+}
+
 struct Hooks {
     health: Health,
+    has_our_line: bool,
     ground: Option<Ground>,
     failed: Option<String>,
 }
 
 impl Hooks {
-    fn rest(health: Health) -> Self {
+    fn rest(health: Health, root: &Path) -> Self {
         Self {
             health,
+            has_our_line: has_our_status_line(root, SCRIPT_NAME),
             ground: None,
             failed: None,
         }
@@ -88,7 +96,7 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             let found = installer.health(&root);
             if !install && found != Health::Outdated {
-                return Hooks::rest(found);
+                return Hooks::rest(found, &root);
             }
             let failed = installer.install(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
@@ -96,6 +104,7 @@ impl Cockpit {
             });
             Hooks {
                 health: installer.health(&root),
+                has_our_line: has_our_status_line(&root, SCRIPT_NAME),
                 ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
                 failed,
             }
@@ -113,6 +122,7 @@ impl Cockpit {
             return;
         }
         self.health.insert(project, hooks.health);
+        self.grounds.note_our_line(project, hooks.has_our_line);
         self.owe_hooks(project, hooks.health);
         if let Some(said) = hooks.failed {
             self.hooks_failed(project);

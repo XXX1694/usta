@@ -13,7 +13,7 @@ use ade_bridge::{Forwarder, Health, Installer};
 use ade_core::{AgentStatus, BusEvent, Project, ProjectId, Store};
 use ade_project::settings_file;
 use ade_ui::cockpit::{CenterView, Choices, Cockpit};
-use ade_ui::{Shell, ids, projects, toasts};
+use ade_ui::{Shell, ids, new_session, projects, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
@@ -123,9 +123,6 @@ fn a_moved_folder_is_told_and_found_again_with_its_sessions(cx: &mut TestAppCont
 
     let there = stand.base.join("магазин");
     fs::rename(&here, &there).unwrap();
-    stand
-        .cockpit
-        .update(cx, |cockpit, cx| cockpit.look_at_the_ground(cx));
     stand.show(shop, cx);
     let (headline, _) = stand.said(shop, cx).unwrap();
     assert_eq!(headline, "The project folder is not there");
@@ -170,9 +167,12 @@ fn a_folder_that_comes_back_is_noticed_without_a_restart(cx: &mut TestAppContext
     fs::rename(&here, &away).unwrap();
     stand
         .cockpit
-        .update(cx, |cockpit, cx| cockpit.look_at_the_ground(cx));
+        .update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.show_home(cx));
     frame(cx);
-    assert!(stand.said(shop, cx).is_some());
+    assert!(stand.said(shop, cx).is_some(), "Home looks by itself");
 
     click(ids::home_mend(shop), cx);
     let shown = stand.cockpit.read_with(cx, |cockpit, _| cockpit.view());
@@ -273,6 +273,20 @@ fn a_read_only_folder_is_told_and_works_once_it_may_be_written(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn new_session_looks_at_the_folder_when_it_opens(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let here = stand.folder("shop");
+    let shop = stand.add(&here, cx);
+    fs::rename(&here, stand.base.join("away")).unwrap();
+    cx.update(|window, cx| new_session::open(&stand.cockpit, Some(shop), window, cx));
+    frame(cx);
+    assert!(stand.said(shop, cx).is_some());
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::NEW_SESSION_START).disabled(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
 fn a_folder_that_lets_nobody_in_is_not_added(cx: &mut TestAppContext) {
     let (stand, _shell, cx) = stand(cx);
     let root = stand.folder("secret");
@@ -318,4 +332,63 @@ fn the_whole_mac_is_not_a_project(cx: &mut TestAppContext) {
         .cockpit
         .read_with(cx, |cockpit, _| cockpit.state().projects().is_empty());
     assert!(is_empty);
+}
+
+#[gpui_kit::test]
+fn usta_leaves_every_project_on_one_press_and_takes_nothing_else_along(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, blog) = (stand.folder("shop"), stand.folder("blog"));
+    let file = settings_file(&shop);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "{ \"model\": \"opus\" }").unwrap();
+    let ids_of = [stand.add(&shop, cx), stand.add(&blog, cx)];
+    assert!(fs::read_to_string(&file).unwrap().contains("usta-hook"));
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+
+    click(ids::SETTINGS_LEAVE, cx);
+    click(ids::QUESTION_ANSWER, cx);
+
+    for id in ids_of {
+        assert_eq!(stand.health(id, cx), Some(Health::Missing));
+    }
+    let left = fs::read_to_string(&file).unwrap();
+    assert!(
+        left.contains("opus") && !left.contains("usta-hook"),
+        "{left}"
+    );
+    assert!(!settings_file(&blog).exists());
+    later(cx);
+    assert_eq!(
+        stand.health(ids_of[0], cx),
+        Some(Health::Missing),
+        "nobody puts them back"
+    );
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::SETTINGS_LEAVE).disabled(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn a_status_line_of_the_person_is_named_on_the_page(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let root = stand.folder("shop");
+    let file = settings_file(&root);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(
+        &file,
+        r#"{"statusLine":{"type":"command","command":"my-line"}}"#,
+    )
+    .unwrap();
+    let (shop, blog) = (stand.add(&root, cx), stand.folder("blog"));
+    let blog = stand.add(&blog, cx);
+    for (project, told) in [(shop, true), (blog, false)] {
+        stand.show(project, cx);
+        cx.update(|window, _| {
+            assert_eq!(window.try_find(ids::PROJECT_OWN_LINE).is_some(), told);
+        });
+    }
+    assert!(fs::read_to_string(&file).unwrap().contains("my-line"));
 }

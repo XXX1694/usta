@@ -151,6 +151,33 @@ fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_repository_that_cannot_be_read_does_not_look_unchanged(cx: &mut TestAppContext) {
+    let (desk, _shell, cx) = started(cx);
+    let told = |cx: &mut VisualTestContext| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let fault = cockpit.fault_of_reading(desk.session)?;
+            Some((fault.headline().to_owned(), fault.details()?.to_owned()))
+        })
+    };
+    assert_eq!(told(cx), None);
+    let head = desk.repo.root.join(".git/HEAD");
+    let kept = std::fs::read(&head).unwrap();
+    std::fs::write(&head, "nonsense").unwrap();
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.refresh_git(&desk.repo.root, cx));
+    wait_until(cx, "the trouble to be told", |cx| told(cx).is_some());
+    frame(cx);
+    cx.update(|window, _| assert!(window.find(ids::fault(ids::GIT)).visible()));
+
+    std::fs::write(&head, kept).unwrap();
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.refresh_git(&desk.repo.root, cx));
+    wait_until(cx, "the repository to be read again", |cx| {
+        told(cx).is_none()
+    });
+}
+
+#[gpui_kit::test]
 fn a_folder_without_git_can_begin_with_it(cx: &mut TestAppContext) {
     ade_git::isolate();
     let (shell, cx) = open(cx, None);

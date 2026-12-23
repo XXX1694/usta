@@ -3,11 +3,12 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ade_core::StoreTrouble;
-use gpui_kit::{App, Context, Task};
+use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
 use super::{CenterView, Cockpit};
-use crate::fault::{Fault, about_history, about_outage};
+use crate::fault::{Fault, about_a_stray, about_deafness, about_history, about_outage};
+use crate::place::{self, Stray};
 use crate::prefs;
 use crate::storage::{Opening, Shut};
 
@@ -21,6 +22,8 @@ pub(super) struct Keeping {
     door: Option<Door>,
     opening: bool,
     outage: Option<StoreTrouble>,
+    deaf: Option<String>,
+    stray: Option<Stray>,
     put_away: HashSet<&'static str>,
     _follows: Task<()>,
     _tries: Task<()>,
@@ -33,6 +36,8 @@ impl Default for Keeping {
             door: None,
             opening: false,
             outage: None,
+            deaf: None,
+            stray: None,
             put_away: HashSet::new(),
             _follows: Task::ready(()),
             _tries: Task::ready(()),
@@ -105,10 +110,38 @@ impl Cockpit {
         if self.keeping.shut.is_some() {
             return None;
         }
+        let deaf = self.keeping.deaf.as_deref().map(about_deafness);
+        let stray = self.keeping.stray.as_ref().map(about_a_stray);
         self.fault_of_saving()
             .into_iter()
+            .chain(deaf)
             .chain(prefs::fault(cx).filter(|_| self.view != CenterView::Settings))
+            .chain(stray)
             .find(|fault| !self.keeping.put_away.contains(&fault.name))
+    }
+
+    pub fn hears_nothing(&mut self, said: String, cx: &mut Context<Self>) {
+        self.keeping.deaf = Some(said);
+        cx.notify();
+    }
+
+    pub fn hears(&mut self, cx: &mut Context<Self>) {
+        if self.keeping.deaf.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    pub fn look_where_usta_stands(&mut self, cx: &mut Context<Self>) {
+        let looked = cx.background_spawn(async { place::strays() });
+        cx.spawn(async move |this, cx| {
+            let stray = looked.await;
+            this.update(cx, |this, cx| {
+                this.keeping.stray = stray;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub(crate) fn put_away(&mut self, name: &'static str, cx: &mut Context<Self>) {

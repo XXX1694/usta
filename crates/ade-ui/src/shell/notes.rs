@@ -49,6 +49,9 @@ impl Shell {
             self.toast(&note, id, window, cx);
         }
         if prefs::current(cx).system_notifications {
+            if note.urgent {
+                window.request_attention();
+            }
             let system = Notification::info(note.message)
                 .id1::<SessionNote>(ids::session_note(id))
                 .title(note.title)

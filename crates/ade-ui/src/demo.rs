@@ -50,7 +50,7 @@ pub(crate) fn can_be_seen(cx: &App) -> bool {
     known(cx).door.is_some()
 }
 
-fn bundle_of(program: &Path) -> Option<PathBuf> {
+pub(crate) fn bundle_of(program: &Path) -> Option<PathBuf> {
     let folder = program.parent()?;
     folder
         .ends_with(INSIDE_A_BUNDLE)

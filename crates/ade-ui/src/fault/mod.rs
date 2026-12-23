@@ -1,21 +1,27 @@
+mod devices;
 mod errand;
 mod face;
 mod git;
 mod mend;
 mod project;
 mod report;
+mod server;
 mod stage;
 mod storage;
 mod strip;
 mod worktree;
 
+pub(crate) use devices::{Around, about_lack};
 pub(crate) use errand::Errand;
 pub(crate) use face::{Notice, sign_in_a_list};
 pub(crate) use git::{Doing, about_git};
 pub(crate) use mend::{Mend, Pane};
-pub(crate) use project::{about_concern, about_ground, about_place};
+pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
+pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
 pub(crate) use stage::alone;
-pub(crate) use storage::{about_history, about_outage, about_settings};
+pub(crate) use storage::{
+    about_a_stray, about_deafness, about_history, about_outage, about_settings,
+};
 pub(crate) use strip::strip;
 pub(crate) use worktree::{about_conflict, about_neighbour, about_worktree};
 
@@ -32,6 +38,7 @@ pub struct Fault {
     pub(crate) main: Option<Mend>,
     pub(crate) also: Option<Mend>,
     pub(crate) raw: Option<String>,
+    pub(crate) command: Option<String>,
 }
 
 impl Fault {
@@ -49,6 +56,7 @@ impl Fault {
             main: None,
             also: None,
             raw: None,
+            command: None,
         }
     }
 
@@ -77,6 +85,11 @@ impl Fault {
         self
     }
 
+    pub(crate) fn by_command(mut self, command: &str) -> Self {
+        self.command = Some(command.to_owned());
+        self
+    }
+
     pub(crate) fn quiet(mut self) -> Self {
         self.waits = false;
         self
@@ -92,6 +105,10 @@ impl Fault {
 
     pub fn answer(&self) -> Option<&'static str> {
         self.main.as_ref().map(Mend::label)
+    }
+
+    pub fn command(&self) -> Option<&str> {
+        self.command.as_deref()
     }
 
     pub fn details(&self) -> Option<&str> {

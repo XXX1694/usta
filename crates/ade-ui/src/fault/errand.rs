@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::process::{Command as Process, Stdio};
 use std::time::Duration;
 
+use ade_devices::{Lack, lacks_for_ios};
 use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogId;
@@ -29,6 +30,9 @@ pub(crate) enum Errand {
     InstallGit,
     AcceptLicence,
     TrustFolder(PathBuf),
+    ChooseXcode,
+    DownloadSimulator,
+    InstallAxe,
 }
 
 impl Errand {
@@ -37,6 +41,9 @@ impl Errand {
             Errand::InstallGit => "Install git…",
             Errand::AcceptLicence => "Read and accept…",
             Errand::TrustFolder(_) => "Trust the folder…",
+            Errand::ChooseXcode => "Use Xcode…",
+            Errand::DownloadSimulator => "Download it…",
+            Errand::InstallAxe => "Install AXe…",
         }
     }
 
@@ -45,6 +52,9 @@ impl Errand {
             Errand::InstallGit => "Install git",
             Errand::AcceptLicence => "Accept Apple's licence",
             Errand::TrustFolder(_) => "Trust this folder",
+            Errand::ChooseXcode => "Use Xcode",
+            Errand::DownloadSimulator => "Download the iPhone simulator",
+            Errand::InstallAxe => "Install AXe",
         }
     }
 
@@ -52,6 +62,9 @@ impl Errand {
         match self {
             Errand::InstallGit => "xcode-select --install".to_owned(),
             Errand::AcceptLicence => "sudo xcodebuild -license".to_owned(),
+            Errand::ChooseXcode => "sudo xcode-select --switch /Applications/Xcode.app".to_owned(),
+            Errand::DownloadSimulator => "xcodebuild -downloadPlatform iOS".to_owned(),
+            Errand::InstallAxe => ade_devices::ios::AXE_HINT.to_owned(),
             Errand::TrustFolder(root) => {
                 let quoted = root.to_string_lossy().replace('\'', "'\\''");
                 format!("git config --global --add safe.directory '{quoted}'")
@@ -68,6 +81,9 @@ impl Errand {
                 "Space turns the pages, then type agree. This closes by itself"
             }
             Errand::TrustFolder(_) => "Working…",
+            Errand::ChooseXcode => "Type the password of this Mac, it is not shown as you type",
+            Errand::DownloadSimulator => "It closes by itself when the simulator is there",
+            Errand::InstallAxe => "It closes by itself when AXe is there",
         }
     }
 
@@ -84,6 +100,13 @@ impl Errand {
         match self {
             Errand::InstallGit => succeeds(DEVELOPER, &["-p"]) && succeeds("git", &["--version"]),
             Errand::AcceptLicence => succeeds("git", &["--version"]),
+            Errand::ChooseXcode => {
+                !matches!(lacks_for_ios(), Some(Lack::Xcode | Lack::XcodeNotChosen))
+            }
+            Errand::DownloadSimulator => {
+                !matches!(lacks_for_ios(), Some(lack) if lack != Lack::Axe)
+            }
+            Errand::InstallAxe => lacks_for_ios() != Some(Lack::Axe),
             Errand::TrustFolder(root) => {
                 succeeds("git", &["-C", &root.to_string_lossy(), "rev-parse"])
             }

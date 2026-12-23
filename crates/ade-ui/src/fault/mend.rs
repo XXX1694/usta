@@ -1,22 +1,27 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ade_core::{ProjectId, SessionId};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Window};
 
+use super::devices::page_label;
 use super::errand::{self, Errand};
-use super::storage::NEWEST;
 use crate::cockpit::{Cockpit, GitAction};
 use crate::storage::Opening;
 use crate::{prefs, projects, publish};
 
+const APPLICATIONS: &str = "/Applications";
 const FOLDERS: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
+const NOTIFICATIONS: &str =
+    "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=dev.usta.app";
 const STORAGE: &str = "x-apple.systempreferences:com.apple.settings.Storage";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Pane {
     Folders,
     Storage,
+    Notifications,
 }
 
 impl Pane {
@@ -24,12 +29,13 @@ impl Pane {
         match self {
             Pane::Folders => FOLDERS,
             Pane::Storage => STORAGE,
+            Pane::Notifications => NOTIFICATIONS,
         }
     }
 
     fn label(self) -> &'static str {
         match self {
-            Pane::Folders => "Open System Settings",
+            Pane::Folders | Pane::Notifications => "Open System Settings",
             Pane::Storage => "Open Storage settings",
         }
     }
@@ -39,6 +45,7 @@ impl Pane {
 pub(crate) enum Mend {
     FindFolder(ProjectId),
     RemoveProject(ProjectId),
+    OpenProjectAt(PathBuf),
     OpenFile(PathBuf),
     Reveal(PathBuf),
     OpenPane(Pane),
@@ -52,6 +59,11 @@ pub(crate) enum Mend {
     OpenSession(SessionId),
     OpenHistory(Opening),
     ResetSettings,
+    KeepAndRun(SessionId, String),
+    RunApp(SessionId),
+    InstallPackages(SessionId, String),
+    OpenApp(PathBuf, &'static str),
+    ShowTheApp(PathBuf),
     Run(Errand),
 }
 
@@ -60,11 +72,11 @@ impl Mend {
         match self {
             Mend::FindFolder(_) => "Find the folder…",
             Mend::RemoveProject(_) => "Remove project…",
+            Mend::OpenProjectAt(_) => "Open the project",
             Mend::OpenFile(_) => "Open the file",
             Mend::Reveal(_) => "Show in Finder",
             Mend::OpenPane(pane) => pane.label(),
-            Mend::OpenPage(page) if page == NEWEST => "Get the newest Usta",
-            Mend::OpenPage(_) => "Open its page",
+            Mend::OpenPage(page) => page_label(page).unwrap_or("Open its page"),
             Mend::Again(_, _) => "Try again",
             Mend::GetThem(_, _) => "Get them and push",
             Mend::PushInTerminal(_) => "Push in the terminal",
@@ -73,6 +85,10 @@ impl Mend {
             Mend::Ask(_, _) => "Ask the agent",
             Mend::OpenSession(_) => "Open the other session",
             Mend::ResetSettings => "Reset settings",
+            Mend::KeepAndRun(_, _) | Mend::RunApp(_) => "Run",
+            Mend::InstallPackages(_, _) => "Install them",
+            Mend::OpenApp(_, label) => label,
+            Mend::ShowTheApp(_) => "Show in Finder",
             Mend::OpenHistory(Opening::Again) => "Try again",
             Mend::OpenHistory(Opening::Anew) => "Start a new history",
             Mend::Run(errand) => errand.label(),
@@ -85,8 +101,21 @@ impl Mend {
             Mend::RemoveProject(project) => {
                 projects::confirm_removal(cockpit, *project, window, cx);
             }
-            Mend::OpenFile(file) => cx.open_with_system(file),
+            Mend::OpenProjectAt(root) => {
+                window.close_all_dialogs(cx);
+                cockpit.update(cx, |cockpit, cx| {
+                    let known = cockpit.state().project_at(root).map(|known| known.id);
+                    if let Some(project) = known {
+                        cockpit.open_project(project, cx);
+                    }
+                });
+            }
+            Mend::OpenFile(file) | Mend::OpenApp(file, _) => cx.open_with_system(file),
             Mend::Reveal(path) => cx.reveal_path(path),
+            Mend::ShowTheApp(app) => {
+                cx.open_with_system(Path::new(APPLICATIONS));
+                cx.reveal_path(app);
+            }
             Mend::OpenPane(pane) => cx.open_url(pane.address()),
             Mend::OpenPage(page) => cx.open_url(page),
             Mend::Again(session, action) => {
@@ -120,6 +149,22 @@ impl Mend {
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
             }
             Mend::ResetSettings => prefs::begin_anew(window, cx),
+            Mend::KeepAndRun(session, seen) => {
+                let (session, seen) = (*session, seen.clone());
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.keep_and_run(session, seen, window, cx)
+                });
+            }
+            Mend::RunApp(session) => {
+                let session = *session;
+                cockpit.update(cx, |cockpit, cx| cockpit.run_dev(session, window, cx));
+            }
+            Mend::InstallPackages(session, seen) => {
+                let (session, seen) = (*session, seen.clone());
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.install_packages(session, seen, window, cx)
+                });
+            }
             Mend::OpenHistory(opening) => {
                 let opening = *opening;
                 cockpit.update(cx, |cockpit, cx| cockpit.open_history(opening, cx));

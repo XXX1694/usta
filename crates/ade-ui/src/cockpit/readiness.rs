@@ -209,6 +209,7 @@ impl Cockpit {
 
     fn window_came_back(&mut self, cx: &mut Context<Self>) {
         self.look_at_the_ground(cx);
+        self.look_at_the_broken_setups(cx);
         let now = cx.background_executor().now();
         let Some(looked) = self.watch.looked_at else {
             return;

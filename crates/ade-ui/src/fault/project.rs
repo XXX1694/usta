@@ -88,6 +88,17 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
     }
 }
 
+pub(crate) fn about_usta_file(file: &Path, said: &str) -> Fault {
+    Fault::new(
+        "project-config",
+        IconName::FileExclamationPoint,
+        "Usta's file in this project has a mistake",
+        "Run and Checks wait until .ade/config.toml is correct. Details say where.",
+    )
+    .mended_by(Mend::OpenFile(file.to_owned()))
+    .said(said)
+}
+
 fn named(before: &str, name: &str, after: &str) -> String {
     const ROOM: usize = 20;
     if name.chars().count() <= ROOM {
@@ -166,6 +177,10 @@ mod tests {
             .iter()
             .map(|concern| about_concern(concern, "Очень длинное имя проекта в работе")),
         );
+        faults.push(about_usta_file(
+            Path::new("/work/shop/.ade/config.toml"),
+            "why",
+        ));
         rules::hold_for(&faults);
     }
 

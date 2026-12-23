@@ -93,7 +93,8 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
             IconName::Layers,
             "Every worktree of this project is in use",
             "Merge or end one of their sessions, or allow more of them in the project.",
-        ),
+        )
+        .mended_by(Mend::OpenProjectAt(doing.root.clone())),
         GitError::InvalidName(name) => Fault::new(
             "branch-name",
             IconName::GitBranch,

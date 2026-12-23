@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, TestSupportExt, div};
 
 use super::Panel;
-use super::preview::Stage;
+use super::preview::{Stage, below_it};
 use super::run_control::RunControl;
 use crate::detail::last_line;
 use crate::folio::above;
@@ -127,9 +127,14 @@ pub(super) fn runtime(
         Some(view) => div().size_full().child(view),
         None => idle(control, runs_here, cx),
     };
+    let ended = run_view(panel, session, cx)
+        .filter(|run| run.read(cx).exit().is_some())
+        .and_then(|_| panel.cockpit.read(cx).fault_of_the_app_in(session.id, cx))
+        .map(|fault| below_it(ids::SERVER, fault, panel, cx));
     let body = v_flex()
         .size_full()
         .child(div().flex_1().min_h_0().child(stage))
+        .children(ended)
         .when(!recent.is_empty(), |body| {
             body.child(
                 block("Requests", cx)

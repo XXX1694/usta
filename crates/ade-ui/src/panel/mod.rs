@@ -86,6 +86,17 @@ impl Panel {
         }
     }
 
+    fn follow_needs(&self, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
+        let surface = view.active_surface().filter(|_| shown);
+        let page = view.selected().filter(|_| surface == Some(Surface::Web));
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.look_while_shown(surface, cx);
+            cockpit.knock_while_shown(page, cx);
+        });
+    }
+
     pub fn has_viewed(&self, session: SessionId, path: &str) -> bool {
         self.viewed.contains_key(&(session, path.to_owned()))
     }
@@ -144,6 +155,7 @@ fn content_mark(content: impl Hash) -> u64 {
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
+        self.follow_needs(cx);
         self.measure_columns(cx);
         self.step_into_diff(window);
         let theme = cx.theme();

@@ -13,6 +13,7 @@ use crate::syntax::Lang;
 use crate::widgets::empty_state;
 
 const EMPTY: &str = "No changes yet";
+const READING: &str = "Reading the folder…";
 
 pub(super) fn changes(
     panel: &Panel,
@@ -20,9 +21,14 @@ pub(super) fn changes(
     files: &[FileView],
     cx: &Context<Panel>,
 ) -> AnyElement {
-    let loose = panel.cockpit.read(cx).has_no_repository(session);
+    let cockpit = panel.cockpit.read(cx);
+    let loose = cockpit.has_no_repository(session);
+    let nothing = match cockpit.is_reading_git_of(session) {
+        true => READING,
+        false => EMPTY,
+    };
     if files.is_empty() && !loose {
-        return empty_state(EMPTY, None, cx).into_any_element();
+        return empty_state(nothing, None, cx).into_any_element();
     }
     let body = match files.is_empty() {
         true => empty_state(EMPTY, None, cx).into_any_element(),

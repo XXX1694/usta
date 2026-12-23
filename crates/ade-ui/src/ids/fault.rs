@@ -8,6 +8,8 @@ pub const ERRAND_CLOSE: &str = "errand-close";
 pub const GROUND: &str = "ground";
 pub const GIT: &str = "git";
 pub const HISTORY: &str = "history";
+pub const DEVICE: &str = "device";
+pub const SERVER: &str = "server";
 pub const STRIP: &str = "strip";
 pub const STRIP_ADVICE: &str = "strip-advice";
 pub const STRIP_CLOSE: &str = "strip-close";
@@ -33,6 +35,10 @@ pub fn fault_also(place: &str) -> ElementId {
 
 pub fn fault_details(place: &str) -> ElementId {
     scoped("fault-details", place.to_owned())
+}
+
+pub fn fault_command(place: &str) -> ElementId {
+    scoped("fault-command", place.to_owned())
 }
 
 pub fn fault_raw(place: &str) -> ElementId {

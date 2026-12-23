@@ -62,6 +62,10 @@ pub(super) fn noted(
 ) -> Option<AnyElement> {
     let cockpit = panel.cockpit.read(cx);
     let Some(mut note) = cockpit.git_note(session).cloned() else {
+        if let Some(unread) = cockpit.fault_of_reading(session) {
+            let notice = Notice::new(ids::GIT, unread, &panel.cockpit);
+            return Some(framed(notice, cx));
+        }
         let shared = cockpit.fault_of_sharing(session)?;
         return Some(fault_block(session, shared, true, panel, cx));
     };
@@ -100,6 +104,10 @@ fn fault_block(
         true => notice.yields_to_another_button(),
         false => notice,
     };
+    framed(notice, cx)
+}
+
+fn framed(notice: Notice, cx: &App) -> AnyElement {
     div()
         .id(ids::CHANGES_NOTE)
         .flex_none()

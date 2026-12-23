@@ -165,7 +165,8 @@ impl Cockpit {
             return;
         };
         match self.run_state(session, cx) {
-            RunState::NoCommand | RunState::Unreviewed => self.open_session_project(session, cx),
+            RunState::NoCommand => self.offer_run(session, cx),
+            RunState::Unreviewed => self.open_session_project(session, cx),
             RunState::Idle(_) => {
                 self.run_dev(session, window, cx);
             }

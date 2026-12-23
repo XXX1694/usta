@@ -33,7 +33,10 @@ pub(crate) fn strip(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {
             })
     });
     let advice = SharedString::from(fault.advice().to_owned());
-    let whole = advice.clone();
+    let whole = match fault.details() {
+        Some(raw) => SharedString::from(format!("{advice}\n{raw}")),
+        None => advice.clone(),
+    };
     Some(
         h_flex()
             .id(ids::fault(ids::STRIP))

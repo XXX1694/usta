@@ -2,6 +2,7 @@ use ade_core::StoreTrouble;
 use gpui_kit::assets::IconName;
 
 use super::{Fault, Mend, Pane};
+use crate::place::Stray;
 use crate::prefs::Problem;
 use crate::storage::{Opening, Shut};
 
@@ -82,6 +83,34 @@ pub(crate) fn about_outage(trouble: StoreTrouble) -> Fault {
     }
 }
 
+pub(crate) fn about_deafness(said: &str) -> Fault {
+    Fault::new(
+        "bridge",
+        IconName::EarOff,
+        "Usta does not hear the agents yet",
+        "They work in their terminals, the chats stay empty. Usta keeps trying.",
+    )
+    .said(said)
+}
+
+pub(crate) fn about_a_stray(stray: &Stray) -> Fault {
+    let (name, headline, advice) = match stray {
+        Stray::OnItsImage(_) => (
+            "on-disk-image",
+            "Usta runs from its disk image",
+            "Drag it to Applications and open it there. Without the image its tools are gone.",
+        ),
+        Stray::InACopy(_) => (
+            "translocated",
+            "macOS runs a temporary copy of Usta",
+            "Drag Usta to Applications in Finder and open it there. Then it stays.",
+        ),
+    };
+    Fault::new(name, IconName::Package, headline, advice)
+        .mended_by(Mend::ShowTheApp(stray.app().to_owned()))
+        .quiet()
+}
+
 pub(crate) fn about_settings(problem: &Problem) -> Fault {
     match problem {
         Problem::Mistake { file, line, said } => Fault::new(
@@ -156,6 +185,9 @@ mod tests {
                 said: said.clone(),
             }),
             about_settings(&Problem::NotSaved { file, said }),
+            about_deafness("why"),
+            about_a_stray(&Stray::OnItsImage("/Volumes/Usta/Usta.app".into())),
+            about_a_stray(&Stray::InACopy("/Users/dev/Downloads/Usta.app".into())),
             about_outage(StoreTrouble::Full),
             about_outage(StoreTrouble::Closed),
         ]);
