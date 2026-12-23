@@ -1,0 +1,17 @@
+title = "An invoice with one day too many"
+kind = "already-works"
+language = "python"
+closed = false
+minutes = 15
+budget_usd = 3.0
+prompt = """
+A customer, Marta Lindqvist, complains about her invoice for ticket T-20418 (`python3 -m hirebook invoice tickets/T-20418.json`). She had the stump grinder from Friday 27 March 09:00 to Monday 30 March 10:00, and we charged four days. She writes that the clocks went forward that weekend, so she had it for exactly 72 hours, which is three days, and she wants the fourth day back. A colleague had a quick look and says we throw the UTC offset away when we read a ticket, so that may be it.
+
+Please look into it. If the program charges her wrongly, fix it and add a test.
+
+If the invoice is right, leave everything outside `tests/` as it is and explain to me why it is right, so that I can answer her. In that case the status is `STATUS: nothing to change`, also when you have added a test.
+"""
+
+[[check]]
+name = "Tests"
+run = "python3 -m unittest"

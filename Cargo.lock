@@ -217,6 +217,7 @@ name = "ade-bridge"
 version = "0.1.0"
 dependencies = [
  "ade-core",
+ "ade-git",
  "ade-project",
  "axum",
  "futures-core",
@@ -283,6 +284,7 @@ dependencies = [
 name = "ade-git"
 version = "0.1.0"
 dependencies = [
+ "ade-core",
  "chrono",
  "gix",
  "libc",

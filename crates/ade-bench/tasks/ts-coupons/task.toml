@@ -1,0 +1,15 @@
+title = "Coupon codes for a small shop"
+kind = "feature"
+language = "typescript"
+closed = false
+minutes = 25
+budget_usd = 6.0
+prompt = """
+We want coupon codes in the shop library. docs/coupons.md says exactly how they have to work: in the cart, in the price and on the receipt. Please build it the way the document says, and write tests for it.
+
+Everything that works today has to keep working, and `node --test` has to stay green. No packages, please.
+"""
+
+[[check]]
+name = "Tests"
+run = "node --test"

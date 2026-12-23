@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Boat tours</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Book a boat tour</h1>
+
+      <section id="form-view">
+        <form id="booking">
+          <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" type="text" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label for="tours">Tour</label>
+            <select id="tour" required>
+              <option value="">Please choose</option>
+              <option value="harbour">Harbour tour</option>
+              <option value="island">Island tour</option>
+              <option value="sunset">Sunset tour</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="date">Date *</label>
+            <input id="date" type="date" tabindex="1" required>
+          </div>
+          <div class="field">
+            <label>Adults</label>
+            <input id="adults" type="number" value="1" min="1" max="12">
+          </div>
+          <div class="field">
+            <label>Children</label>
+            <input id="children" type="number" value="0" min="0" max="11">
+          </div>
+          <div class="field">
+            <input id="lunch" type="checkbox">
+            <span>Packed lunch</span>
+          </div>
+          <div class="field">
+            <textarea id="note" rows="4" maxlength="200" placeholder="Message"></textarea>
+          </div>
+          <p class="sum">Total <strong id="total">€0.00</strong></p>
+          <div id="continue" class="button">Continue</div>
+        </form>
+      </section>
+
+      <section id="review" hidden>
+        <h2 id="review-title">Check your booking</h2>
+        <dl>
+          <dt>Name</dt>
+          <dd id="review-name"></dd>
+          <dt>Tour</dt>
+          <dd id="review-tour"></dd>
+          <dt>Total</dt>
+          <dd id="review-total"></dd>
+        </dl>
+        <div id="back" class="button">Back</div>
+      </section>
+    </main>
+  </body>
+</html>

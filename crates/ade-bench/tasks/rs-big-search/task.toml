@@ -1,0 +1,24 @@
+title = "Eight answers from a large code base nobody explained"
+kind = "search"
+language = "rust"
+closed = false
+minutes = 15
+budget_usd = 4.0
+prompt = """
+I am writing a support article about this app and I need facts from its source code, not guesses. Find each answer in the code and write them to ANSWER.json in the root of the repository, one JSON object with exactly these keys:
+
+- "teammate_silent_minutes": a member of an agent team that Claude Code lists as running, but that sends nothing, stops holding its session at work after how many minutes? (number)
+- "permission_wait_seconds": a permission card is waiting for the person and nobody answers. After how many seconds does the app itself give up waiting, in its usual setup? (number)
+- "plain_hook_limit_seconds": the hook script reports an ordinary event, for example PostToolUse, and the app does not answer. After how many seconds does the script give up? (number)
+- "status_without_session_header": what HTTP status does the app's local endpoint answer to a hook call with the right token but without the header that names the session? (number)
+- "check_output_bytes": when one project check fails with a very long output, how many bytes of that output at most does the agent get? (number)
+- "checks_run_while_subagent_works": the main agent stops while one of its background subagents is still working. Are the project's checks run at that stop? (true or false)
+- "reverted_patches": how reverted changes are kept, as {"days": number, "count": number}: for how many days, and at most how many of them.
+- "board": the device board on a Mac with 36 GB of memory and 12 cores, as {"simulators": number, "pages_beside_an_emulator": number}: how many iOS simulators at most it runs at once when nothing else runs, and how many web pages at most when one Android emulator is already running on it.
+
+Change nothing else in the repository.
+"""
+
+[[check]]
+name = "Answer"
+run = "python3 -c 'import json; json.load(open(\"ANSWER.json\"))'"
