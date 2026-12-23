@@ -196,7 +196,7 @@ impl Strands {
     }
 }
 
-fn leads_to(graph: &Graph, from: u32, to: u32) -> bool {
+pub(super) fn leads_to(graph: &Graph, from: u32, to: u32) -> bool {
     let mut at = from;
     while at < to {
         match graph.first_parent(at) {

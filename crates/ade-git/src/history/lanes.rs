@@ -92,14 +92,16 @@ impl Lanes {
         graph: &Graph,
         strands: &Strands,
         standings: &[Standing],
-        before: Option<&dyn Before>,
+        first: &[u32],
+        before: Option<(&dyn Before, bool)>,
     ) -> Self {
         let links = links_of(graph, strands);
         let seats: Vec<Option<Seat>> = (0..strands.all.len())
-            .map(|at| remembered(graph, strands, at, &links, before?))
+            .map(|at| remembered(graph, strands, at, &links, before?.0))
             .collect();
-        let born = before.is_some_and(|before| a_branch_was_born(graph, strands, before));
-        let lanes = given(strands, &seats, born);
+        let anew =
+            before.is_some_and(|(before, anew)| anew || a_branch_was_born(graph, strands, before));
+        let lanes = given(strands, &seats, &ranked(strands, first), anew);
         let places = tinted(strands, &lanes, &seats);
         let dots: Vec<Place> = (0..row(graph.len()))
             .filter_map(|at| strands.owner(at).map(|owner| places[owner]))
@@ -186,7 +188,20 @@ fn a_branch_was_born(graph: &Graph, strands: &Strands, before: &dyn Before) -> b
     })
 }
 
-fn given(strands: &Strands, seats: &[Option<Seat>], born: bool) -> Vec<u16> {
+fn ranked(strands: &Strands, first: &[u32]) -> Vec<usize> {
+    let mut ranks = vec![first.len(); strands.all.len()];
+    for (rank, tip) in first.iter().enumerate().rev() {
+        let own = strands
+            .owner(*tip)
+            .filter(|owner| strands.all[*owner].first == Some(*tip));
+        if let Some(own) = own {
+            ranks[own] = rank;
+        }
+    }
+    ranks
+}
+
+fn given(strands: &Strands, seats: &[Option<Seat>], ranks: &[usize], anew: bool) -> Vec<u16> {
     let mut room = Room::default();
     let mut lanes = vec![MOST_LANES; strands.all.len()];
     lanes[usize::from(SPINE)] = SPINE;
@@ -194,7 +209,7 @@ fn given(strands: &Strands, seats: &[Option<Seat>], born: bool) -> Vec<u16> {
     let mut homeless = Vec::new();
     for (at, seat) in seats.iter().enumerate().skip(1) {
         let seat = seat.filter(|seat| (SPINE + 1..MOST_LANES).contains(&seat.lane));
-        match seat.filter(|_| !born) {
+        match seat.filter(|_| !anew) {
             Some(seat) => seated.push((seat, at)),
             None => homeless.push(at),
         }
@@ -209,7 +224,7 @@ fn given(strands: &Strands, seats: &[Option<Seat>], born: bool) -> Vec<u16> {
             homeless.push(at);
         }
     }
-    homeless.sort_unstable();
+    homeless.sort_unstable_by_key(|at| (ranks[*at], *at));
     for at in homeless {
         let span = span(&strands.all[at]);
         let lane = room.nearest(&span);

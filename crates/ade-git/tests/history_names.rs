@@ -55,8 +55,6 @@ fn what_was_not_pushed_and_what_the_server_has_are_told_apart() {
         let mut commits = ours.commits().iter();
         commits.position(|commit| commit.subject.as_ref() == subject)
     };
-    assert_eq!(ours.apart(tip("mine again").unwrap()), 2);
-    assert_eq!(ours.apart(tip("theirs").unwrap()), 1);
     let theirs = ours.lines(tip("theirs").unwrap());
     assert!(
         theirs

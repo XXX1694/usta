@@ -7,8 +7,8 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ade_git::{CommitId, NameKind, history, history_after};
-use log::{Script, assert_no_dot_under_a_line, assert_same, assert_told, read};
+use ade_git::{CommitId, NameKind, View, read_log};
+use log::{Reading, Script, assert_no_dot_under_a_line, assert_same, assert_told, read};
 use support::{Repo, git, try_git};
 
 fn usta() -> Option<PathBuf> {
@@ -59,7 +59,7 @@ fn a_repository_without_commits_is_an_empty_history() {
     let repo = Repo::empty();
     let ours = read(&repo.root);
     assert!(ours.is_empty() && ours.is_whole());
-    assert_eq!(ours.branch(), Some("main"));
+    assert_eq!(ours.branch(), None);
     assert_eq!(ours.head(), None);
 }
 
@@ -67,7 +67,7 @@ fn a_repository_without_commits_is_an_empty_history() {
 fn a_folder_without_git_says_so() {
     ade_git::isolate();
     let folder = tempfile::tempdir().unwrap();
-    let read = history(folder.path(), |_| ());
+    let read = read_log(folder.path(), |_| ());
     assert!(matches!(
         read.map(|_| ()),
         Err(ade_git::GitError::NotARepository(_))
@@ -269,7 +269,7 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
         minutes += 1;
         let made = log::commit_later(&repo.root, from, minutes);
         repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);
-        let after = history_after(&repo.root, &before).unwrap().unwrap();
+        let after = before.after(&repo.root).unwrap();
         assert_told(&repo.root, &after);
         let own = repo.git(&["rev-list", "--first-parent", &made]);
         let born = from != branch;
@@ -298,9 +298,9 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
                 commit.subject
             );
         }
-        before = std::sync::Arc::new(after);
+        before = after;
     }
-    assert!(history_after(&repo.root, &before).unwrap().is_none());
+    assert!(before.after(&repo.root).is_none());
 }
 
 #[test]
@@ -319,10 +319,10 @@ fn a_branch_that_is_born_stands_next_to_my_line() {
         let minutes = i64::try_from(minutes).unwrap() + 1;
         let made = log::commit_later(&repo.root, "main", minutes);
         repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);
-        let after = history_after(&repo.root, &before).unwrap().unwrap();
+        let after = before.after(&repo.root).unwrap();
         assert_told(&repo.root, &after);
         assert_eq!(after.lane(0), 1, "{branch} is the newest");
-        before = std::sync::Arc::new(after);
+        before = after;
     }
     assert_ne!(before.lane(0), before.lane(1), "each has a line of its own");
 }
@@ -336,14 +336,14 @@ fn a_history_rewritten_in_the_terminal_is_read_again() {
     }
     let before = read(&repo.root);
     repo.git(&["commit", "--quiet", "--amend", "-m", "step 3, better"]);
-    let amended = history_after(&repo.root, &before).unwrap().unwrap();
+    let amended = before.after(&repo.root).unwrap();
     assert_told(&repo.root, &amended);
     assert_eq!(amended.len(), before.len());
 
     repo.git(&["reset", "--quiet", "--hard", "HEAD~2"]);
     repo.write("other.txt", "x\n");
     repo.commit_all("another way");
-    let reset = history_after(&repo.root, &amended).unwrap().unwrap();
+    let reset = amended.after(&repo.root).unwrap();
     assert_told(&repo.root, &reset);
     assert_eq!(reset.len(), before.len() - 1);
 }
@@ -374,9 +374,14 @@ fn fifty_thousand_commits_come_in_parts() {
 
     let began = Instant::now();
     let mut first = None;
-    let whole = history(&repo.root, |part| first = Some((began.elapsed(), part))).unwrap();
-    let all = began.elapsed();
+    let every = View::of_every_branch;
+    let whole = read_log(&repo.root, |part| {
+        let part = Reading::of(part, every(), None);
+        first = Some((began.elapsed(), part));
+    });
     let (soon, part) = first.expect("a long history comes in parts");
+    let whole = Reading::of(whole.unwrap(), every(), Some(&part));
+    let all = began.elapsed();
     eprintln!(
         "first {} rows after {soon:?}, {} rows in {} lanes after {all:?}",
         part.len(),

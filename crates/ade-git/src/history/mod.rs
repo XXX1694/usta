@@ -2,130 +2,158 @@ mod commit;
 mod detail;
 mod graph;
 mod lanes;
+mod log;
 mod place;
 mod refs;
+mod seen;
 mod standing;
 mod strands;
 mod walk;
 mod watch;
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 
 pub use commit::{Commit, CommitId};
 pub use detail::{CommitDetail, commit_detail};
 pub use lanes::{Line, MOST_LANES, Part, TINTS};
+pub use log::{Log, Telling, log_after, read_log};
 pub use place::{commit_page, create_branch, find_commit};
 pub use refs::{Name, NameKind};
+pub use seen::{MOST_OPEN, View};
 pub use standing::{Distance, Standing};
 pub use watch::watch_history;
 
-use crate::error::GitError;
-use crate::repo;
 use graph::Graph;
 use lanes::{Before, Lanes, Place, Seat};
-use refs::Refs;
+use seen::Pick;
 use strands::Strands;
-use walk::Walk;
-
-pub const FIRST_PART: usize = 400;
-pub const MOST_COMMITS: usize = 200_000;
-const OBJECT_CACHE: usize = 4 * 1024 * 1024;
 
 pub struct History {
-    commits: Vec<Arc<Commit>>,
-    places: HashMap<CommitId, u32>,
+    graph: Graph,
     lanes: Lanes,
     standings: Vec<Standing>,
-    apart: HashMap<u32, u32>,
     names: HashMap<u32, Vec<Name>>,
-    refs: Refs,
-    distance: Option<Distance>,
+    texts: Vec<String>,
+    here: Option<Name>,
+    head: Option<CommitId>,
+    distances: HashMap<String, Distance>,
+    own: HashMap<u32, u32>,
+    folded: usize,
+    every: bool,
     whole: bool,
-    authors: bool,
+    shallow: bool,
+    served: bool,
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Telling {
-    pub commits: Vec<Commit>,
-    pub names: Vec<Name>,
-    pub head: Option<CommitId>,
-    pub branch: Option<String>,
-    pub upstream: Option<CommitId>,
+impl Log {
+    pub fn seen(&self, view: &View, before: Option<&History>) -> History {
+        let Pick {
+            here,
+            first,
+            names,
+            folded,
+        } = self.picked(view);
+        let head = here.as_ref().map(|name| name.at).or(self.refs.head);
+        let tips: Vec<CommitId> = names
+            .iter()
+            .filter(|name| view.every || name.kind != NameKind::Tag)
+            .map(|name| name.at)
+            .chain(head)
+            .collect();
+        let graph = Graph::by_date(&self.walked(&tips));
+        let row_of = |id: Option<CommitId>| id.and_then(|id| graph.row_of(id));
+        let copy = here.as_ref().and_then(|name| self.refs.copy_of(name));
+        let strands = Strands::of(&graph, row_of(head), row_of(copy.map(|name| name.at)));
+        let standings: Vec<Standing> = graph
+            .commits
+            .iter()
+            .map(|commit| self.standing(commit.id))
+            .collect();
+        let texts: Vec<String> = match view.every {
+            true => Vec::new(),
+            false => names.iter().map(|name| name.text.clone()).collect(),
+        };
+        let is_other = |before: &History| {
+            let stands = |name: &Option<Name>| name.as_ref().map(|name| name.text.clone());
+            before.texts != texts || stands(&before.here) != stands(&here)
+        };
+        let anew = before.is_some_and(is_other);
+        let first: Vec<u32> = first
+            .into_iter()
+            .filter_map(|id| graph.row_of(id))
+            .collect();
+        let lanes = Lanes::lay(
+            &graph,
+            &strands,
+            &standings,
+            &first,
+            before.map(|before| (before as &dyn Before, anew)),
+        );
+        let mut named: HashMap<u32, Vec<Name>> = HashMap::new();
+        for name in &names {
+            if let Some(at) = graph.row_of(name.at) {
+                named.entry(at).or_default().push(name.clone());
+            }
+        }
+        History {
+            own: self.own_parts(&graph, &names),
+            distances: self.distances(&names),
+            graph,
+            lanes,
+            standings,
+            names: named,
+            texts,
+            here,
+            head,
+            folded,
+            every: view.every,
+            whole: self.whole,
+            shallow: !self.refs.shallow.is_empty(),
+            served: self.refs.has_server(),
+        }
+    }
 }
 
 impl History {
-    pub fn told(telling: Telling, before: Option<&History>) -> Self {
-        let found: Vec<Arc<Commit>> = telling.commits.into_iter().map(Arc::new).collect();
-        let refs = Refs {
-            names: telling.names,
-            head: telling.head,
-            branch: telling.branch,
-            upstream: telling.upstream,
-            shallow: Vec::new(),
-        };
-        Self::laid(&found, refs, true, before)
-    }
-
-    fn laid(found: &[Arc<Commit>], refs: Refs, whole: bool, before: Option<&History>) -> Self {
-        let graph = Graph::by_date(found);
-        let row_of = |id: Option<CommitId>| id.and_then(|id| graph.row_of(id));
-        let strands = Strands::of(&graph, row_of(refs.head), row_of(refs.upstream));
-        let (standings, distance) = standing::standings(&graph, &refs);
-        let before = before.map(|before| before as &dyn Before);
-        let lanes = Lanes::lay(&graph, &strands, &standings, before);
-        let apart = standing::apart(&graph, &refs, &standings);
-        let mut names: HashMap<u32, Vec<Name>> = HashMap::new();
-        for name in &refs.names {
-            if let Some(at) = graph.row_of(name.at) {
-                names.entry(at).or_default().push(name.clone());
-            }
-        }
-        let Graph {
-            commits, places, ..
-        } = graph;
-        let several = |pair: &[Arc<Commit>]| pair[0].author != pair[1].author;
-        Self {
-            authors: commits.windows(2).any(several),
-            commits,
-            places,
-            lanes,
-            standings,
-            apart,
-            names,
-            refs,
-            distance,
-            whole,
-        }
-    }
-
     pub fn len(&self) -> usize {
-        self.commits.len()
+        self.graph.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.commits.is_empty()
+        self.graph.len() == 0
     }
 
     pub fn is_whole(&self) -> bool {
         self.whole
     }
 
-    pub fn has_several_authors(&self) -> bool {
-        self.authors
+    pub fn is_shallow(&self) -> bool {
+        self.shallow
+    }
+
+    pub fn has_server(&self) -> bool {
+        self.served
+    }
+
+    pub fn folded(&self) -> usize {
+        self.folded
+    }
+
+    pub fn shows_every_branch(&self) -> bool {
+        self.every
     }
 
     pub fn commit(&self, at: usize) -> Option<&Arc<Commit>> {
-        self.commits.get(at)
+        self.graph.commits.get(at)
     }
 
     pub fn commits(&self) -> &[Arc<Commit>] {
-        &self.commits
+        &self.graph.commits
     }
 
     pub fn place_of(&self, id: CommitId) -> Option<usize> {
-        self.places.get(&id).map(|at| graph::place(*at))
+        self.graph.row_of(id).map(graph::place)
     }
 
     pub fn lane(&self, at: usize) -> u16 {
@@ -148,30 +176,36 @@ impl History {
         self.standings.get(at).copied().unwrap_or_default()
     }
 
-    pub fn apart(&self, at: usize) -> u32 {
-        let apart = self.apart.get(&graph::row(at));
-        apart.copied().unwrap_or_default()
-    }
-
     pub fn names(&self, at: usize) -> &[Name] {
         let names = self.names.get(&graph::row(at));
         names.map_or(&[], Vec::as_slice)
     }
 
-    pub fn head(&self) -> Option<CommitId> {
-        self.refs.head
+    pub fn own_part_ends(&self, tip: usize) -> usize {
+        let ends = self.own.get(&graph::row(tip));
+        ends.map_or(tip, |ends| graph::place(*ends))
+    }
+
+    pub fn here(&self) -> Option<&Name> {
+        self.here.as_ref()
     }
 
     pub fn branch(&self) -> Option<&str> {
-        self.refs.branch.as_deref()
+        let here = self.here.as_ref()?;
+        (here.kind == NameKind::Branch).then_some(here.text.as_str())
+    }
+
+    pub fn head(&self) -> Option<CommitId> {
+        self.head
     }
 
     pub fn distance(&self) -> Option<Distance> {
-        self.distance
+        self.distance_of(self.here.as_ref()?)
     }
 
-    pub fn is_shallow(&self) -> bool {
-        !self.refs.shallow.is_empty()
+    pub fn distance_of(&self, name: &Name) -> Option<Distance> {
+        let is_local = name.kind == NameKind::Branch;
+        is_local.then(|| self.distances.get(&name.text).copied())?
     }
 }
 
@@ -185,43 +219,4 @@ impl Before for History {
     fn place_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<Place> {
         self.lanes.place_of_link(link)
     }
-}
-
-pub fn history(root: &Path, first: impl FnOnce(Arc<History>)) -> Result<Arc<History>, GitError> {
-    let repo = opened(root)?;
-    let refs = Refs::read(&repo)?;
-    let unknown = |_: CommitId| None;
-    let mut walk = Walk::from(&repo, &refs, &unknown)?;
-    let mut more = walk.go_on(FIRST_PART)?;
-    let mut part = None;
-    if more {
-        let laid = Arc::new(History::laid(&walk.found, refs.clone(), false, None));
-        first(Arc::clone(&laid));
-        part = Some(laid);
-        more = walk.go_on(MOST_COMMITS)?;
-    }
-    let laid = History::laid(&walk.found, refs, !more, part.as_deref());
-    Ok(Arc::new(laid))
-}
-
-pub fn history_after(root: &Path, before: &History) -> Result<Option<History>, GitError> {
-    let repo = opened(root)?;
-    let refs = Refs::read(&repo)?;
-    if refs == before.refs {
-        return Ok(None);
-    }
-    let known = |id: CommitId| {
-        before
-            .place_of(id)
-            .map(|at| Arc::clone(&before.commits[at]))
-    };
-    let mut walk = Walk::from(&repo, &refs, &known)?;
-    let more = walk.go_on(MOST_COMMITS)?;
-    Ok(Some(History::laid(&walk.found, refs, !more, Some(before))))
-}
-
-fn opened(root: &Path) -> Result<gix::Repository, GitError> {
-    let mut repo = repo::open(root)?;
-    repo.object_cache_size_if_unset(OBJECT_CACHE);
-    Ok(repo)
 }

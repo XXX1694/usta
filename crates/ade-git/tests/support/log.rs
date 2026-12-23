@@ -2,27 +2,59 @@
 
 use std::collections::BTreeSet;
 use std::io::Write;
+use std::ops::Deref;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
-use ade_git::{History, Part, history};
+use ade_git::{History, Log, NameKind, Part, View, log_after, read_log};
 
 use super::git;
 
 pub type Edges = Vec<(String, BTreeSet<String>)>;
 
-const EVERYTHING: [&str; 6] = [
+const EVERYTHING: [&str; 4] = [
     "--exclude=refs/stash",
     "--exclude=refs/notes/*",
     "--exclude=refs/replace/*",
     "--all",
-    "--graph",
-    "--date-order",
 ];
 
+pub struct Reading {
+    pub log: Arc<Log>,
+    pub view: View,
+    pub history: History,
+}
+
+impl Deref for Reading {
+    type Target = History;
+
+    fn deref(&self) -> &History {
+        &self.history
+    }
+}
+
+impl Reading {
+    pub fn of(log: Arc<Log>, view: View, before: Option<&History>) -> Self {
+        let history = log.seen(&view, before);
+        Self { log, view, history }
+    }
+
+    pub fn after(&self, root: &Path) -> Option<Self> {
+        let log = log_after(root, &self.log).unwrap()?;
+        let view = self.view.clone();
+        Some(Self::of(Arc::new(log), view, Some(&self.history)))
+    }
+}
+
 pub fn told_by_git(root: &Path) -> Edges {
+    told_about(root, &EVERYTHING)
+}
+
+pub fn told_about(root: &Path, which: &[&str]) -> Edges {
     let mut args = vec!["-c", "core.commitGraph=false", "log"];
-    args.extend(EVERYTHING);
+    args.extend(["--graph", "--date-order"]);
+    args.extend(which);
     args.push("--format=%x01%H %P");
     git(root, &args)
         .lines()
@@ -66,11 +98,36 @@ pub fn id(history: &History, at: usize) -> String {
     history.commit(at).unwrap().id.to_string()
 }
 
-pub fn read(root: &Path) -> std::sync::Arc<History> {
-    history(root, |_| ()).unwrap()
+pub fn read(root: &Path) -> Reading {
+    look(root, View::of_every_branch())
 }
 
-pub fn assert_same(root: &Path) -> std::sync::Arc<History> {
+pub fn look(root: &Path, view: View) -> Reading {
+    Reading::of(read_log(root, |_| ()).unwrap(), view, None)
+}
+
+pub fn drawn_branches(history: &History) -> Vec<String> {
+    let names = (0..history.len()).flat_map(|at| history.names(at));
+    let mut names: Vec<String> = names
+        .filter_map(|name| match name.kind {
+            NameKind::Branch => Some(format!("refs/heads/{}", name.text)),
+            NameKind::Server => Some(format!("refs/remotes/{}", name.text)),
+            NameKind::Detached => Some(name.at.to_string()),
+            NameKind::Tag => None,
+        })
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+pub fn assert_told_of_its_branches(root: &Path, ours: &History) {
+    let branches = drawn_branches(ours);
+    let which: Vec<&str> = branches.iter().map(String::as_str).collect();
+    assert_eq!(drawn(ours), told_about(root, &which), "{branches:?}");
+    assert_no_dot_under_a_line(ours);
+}
+
+pub fn assert_same(root: &Path) -> Reading {
     let ours = read(root);
     assert_told(root, &ours);
     ours

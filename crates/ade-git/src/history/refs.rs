@@ -1,12 +1,15 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::commit::CommitId;
 use crate::error::GitError;
 use crate::repo;
+use crate::snapshot;
 
 const BRANCHES: &str = "refs/heads/";
 const SERVERS: &str = "refs/remotes/";
 const TAGS: &str = "refs/tags/";
+const ORIGIN: &str = "origin/";
 const SERVER_HEAD: &str = "/HEAD";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -24,14 +27,14 @@ pub struct Name {
     pub at: CommitId,
     pub folder: Option<PathBuf>,
     pub here: bool,
+    pub copy: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Refs {
     pub(super) names: Vec<Name>,
     pub(super) head: Option<CommitId>,
-    pub(super) branch: Option<String>,
-    pub(super) upstream: Option<CommitId>,
+    pub(super) trunk: Option<String>,
     pub(super) shallow: Vec<CommitId>,
 }
 
@@ -46,10 +49,10 @@ impl Refs {
         let mut refs = Refs {
             names: named(repo)?,
             head: repo.head()?.id().map(|id| CommitId(id.detach())),
-            branch: repo::branch(repo)?,
-            upstream: upstream(repo)?,
+            trunk: snapshot::default_branch_in(repo)?,
             shallow: shallow(repo)?,
         };
+        refs.find_copies(repo);
         let folder = repo::root(repo)?;
         for other in checkouts(repo)? {
             if other.folder != folder {
@@ -59,7 +62,7 @@ impl Refs {
         refs.check_out(
             Checkout {
                 folder,
-                branch: refs.branch.clone(),
+                branch: repo::branch(repo)?,
                 head: refs.head,
             },
             true,
@@ -73,6 +76,38 @@ impl Refs {
 
     pub(super) fn tips(&self) -> impl Iterator<Item = CommitId> + '_ {
         self.names.iter().map(|name| name.at).chain(self.head)
+    }
+
+    pub(super) fn copy_of(&self, name: &Name) -> Option<&Name> {
+        let copy = name.copy.as_ref()?;
+        let mut names = self.names.iter();
+        names.find(|name| name.kind == NameKind::Server && name.text == *copy)
+    }
+
+    fn find_copies(&mut self, repo: &gix::Repository) {
+        let texts = |kind: NameKind| -> HashSet<String> {
+            let names = self.names.iter().filter(|name| name.kind == kind);
+            names.map(|name| name.text.clone()).collect()
+        };
+        let (branches, servers) = (texts(NameKind::Branch), texts(NameKind::Server));
+        let is_taken = |own: &str| branches.contains(own) || self.trunk.as_deref() == Some(own);
+        let copy = |branch: &str| {
+            let followed = followed(repo, branch).filter(|name| servers.contains(name));
+            let namesake = |name: &String| without_server(name) == branch;
+            followed
+                .clone()
+                .filter(namesake)
+                .or_else(|| Some(format!("{ORIGIN}{branch}")).filter(|name| servers.contains(name)))
+                .or_else(|| followed.filter(|name| !is_taken(without_server(name))))
+        };
+        let copies: Vec<Option<String>> = self
+            .names
+            .iter()
+            .map(|name| (name.kind == NameKind::Branch).then(|| copy(&name.text))?)
+            .collect();
+        for (name, copy) in self.names.iter_mut().zip(copies) {
+            name.copy = copy;
+        }
     }
 
     fn check_out(&mut self, place: Checkout, here: bool) {
@@ -94,6 +129,7 @@ impl Refs {
                 at,
                 folder: Some(place.folder),
                 here,
+                copy: None,
             });
         }
     }
@@ -116,6 +152,7 @@ fn named(repo: &gix::Repository) -> Result<Vec<Name>, GitError> {
                 at: CommitId(id.detach()),
                 folder: None,
                 here: false,
+                copy: None,
             };
             found.push((full, name));
         }
@@ -159,17 +196,16 @@ fn checkout(repo: &gix::Repository, folder: Option<&Path>) -> Option<Checkout> {
     })
 }
 
-fn upstream(repo: &gix::Repository) -> Result<Option<CommitId>, GitError> {
-    let Some(branch) = repo.head_ref()? else {
-        return Ok(None);
-    };
-    let Some(Ok(name)) = branch.remote_tracking_ref_name(gix::remote::Direction::Fetch) else {
-        return Ok(None);
-    };
-    let Some(mut found) = repo.try_find_reference(name.as_ref())? else {
-        return Ok(None);
-    };
-    Ok(Some(CommitId(found.peel_to_id()?.detach())))
+fn followed(repo: &gix::Repository, branch: &str) -> Option<String> {
+    let full: gix::refs::FullName = format!("{BRANCHES}{branch}").try_into().ok()?;
+    let fetch = gix::remote::Direction::Fetch;
+    let name = repo.branch_remote_tracking_ref_name(full.as_ref(), fetch)?;
+    let name = repo::text(name.ok()?.as_bstr());
+    name.strip_prefix(SERVERS).map(str::to_owned)
+}
+
+fn without_server(name: &str) -> &str {
+    name.split_once('/').map_or(name, |(_, own)| own)
 }
 
 fn shallow(repo: &gix::Repository) -> Result<Vec<CommitId>, GitError> {

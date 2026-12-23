@@ -1,13 +1,14 @@
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 
-use super::graph::{BEYOND, Graph, place};
+use super::graph::{BEYOND, Graph, place, row};
 use super::refs::{NameKind, Refs};
 
 const LOCAL: u8 = 1;
 const SERVER: u8 = 2;
-const HEAD: u8 = 4;
-const UPSTREAM: u8 = 8;
-const COUNTED: usize = 999;
+const HERE: u8 = 1;
+const THERE: u8 = 2;
+const BOTH: u8 = HERE | THERE;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Standing {
@@ -23,7 +24,7 @@ pub struct Distance {
     pub behind: u32,
 }
 
-pub(super) fn standings(graph: &Graph, refs: &Refs) -> (Vec<Standing>, Option<Distance>) {
+pub(super) fn standings(graph: &Graph, refs: &Refs) -> Vec<Standing> {
     let mut reached = vec![0u8; graph.len()];
     let mut mark = |id, sign: u8| {
         if let Some(at) = graph.row_of(id) {
@@ -38,57 +39,72 @@ pub(super) fn standings(graph: &Graph, refs: &Refs) -> (Vec<Standing>, Option<Di
         }
     }
     if let Some(head) = refs.head {
-        mark(head, LOCAL | HEAD);
+        mark(head, LOCAL);
     }
-    if let Some(upstream) = refs.upstream {
-        mark(upstream, UPSTREAM);
-    }
-    let mut distance = Distance::default();
     for at in 0..reached.len() {
         let here = reached[at];
-        for parent in graph.parents(super::graph::row(at)) {
+        for parent in graph.parents(row(at)) {
             if *parent != BEYOND {
                 reached[place(*parent)] |= here;
             }
         }
-        match here & (HEAD | UPSTREAM) {
-            HEAD => distance.ahead += 1,
-            UPSTREAM => distance.behind += 1,
-            _ => {}
-        }
     }
     let has_server = refs.has_server();
-    let standings = reached
+    reached
         .into_iter()
-        .map(|sign| match sign & (LOCAL | SERVER) {
+        .map(|sign| match sign {
             LOCAL if has_server => Standing::OnlyHere,
             SERVER => Standing::OnlyThere,
             _ => Standing::Shared,
         })
-        .collect();
-    (standings, refs.upstream.and(refs.head).map(|_| distance))
+        .collect()
 }
 
-pub(super) fn apart(graph: &Graph, refs: &Refs, standings: &[Standing]) -> HashMap<u32, u32> {
-    let mut counts = HashMap::new();
-    for tip in refs.tips().filter_map(|id| graph.row_of(id)) {
-        if standings[place(tip)] != Standing::Shared && !counts.contains_key(&tip) {
-            counts.insert(tip, reach(graph, tip, standings));
+pub(super) fn distance(graph: &Graph, here: u32, there: u32) -> Distance {
+    let mut distance = Distance::default();
+    let mut signs: HashMap<u32, u8> = HashMap::new();
+    let mut waiting = BinaryHeap::new();
+    let mut apart = 0usize;
+    for (at, sign) in [(here, HERE), (there, THERE)] {
+        meet(at, sign, &mut signs, &mut waiting, &mut apart);
+    }
+    while apart > 0 {
+        let Some(Reverse(at)) = waiting.pop() else {
+            break;
+        };
+        let sign = signs.remove(&at).unwrap_or(BOTH);
+        match sign {
+            HERE => distance.ahead += 1,
+            THERE => distance.behind += 1,
+            _ => {}
+        }
+        if sign != BOTH {
+            apart -= 1;
+        }
+        for parent in graph.parents(at).iter().filter(|at| **at != BEYOND) {
+            meet(*parent, sign, &mut signs, &mut waiting, &mut apart);
         }
     }
-    counts
+    distance
 }
 
-fn reach(graph: &Graph, tip: u32, standings: &[Standing]) -> u32 {
-    let own = standings[place(tip)];
-    let mut seen = HashSet::from([tip]);
-    let mut waiting = vec![tip];
-    while let Some(at) = waiting.pop() {
-        for parent in graph.parents(at).iter().filter(|parent| **parent != BEYOND) {
-            if seen.len() < COUNTED && standings[place(*parent)] == own && seen.insert(*parent) {
-                waiting.push(*parent);
-            }
-        }
+fn meet(
+    at: u32,
+    sign: u8,
+    signs: &mut HashMap<u32, u8>,
+    waiting: &mut BinaryHeap<Reverse<u32>>,
+    apart: &mut usize,
+) {
+    let known = signs.get(&at).copied();
+    if known.is_none() {
+        waiting.push(Reverse(at));
     }
-    super::graph::row(seen.len())
+    let was_apart = known.is_some_and(|known| known != BOTH);
+    let now = known.unwrap_or_default() | sign;
+    signs.insert(at, now);
+    match (was_apart, now != BOTH) {
+        (false, true) => *apart += 1,
+        (true, false) => *apart -= 1,
+        _ => {}
+    }
 }
