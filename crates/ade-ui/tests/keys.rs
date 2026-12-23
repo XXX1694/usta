@@ -373,6 +373,7 @@ fn a_new_session_starts_with_what_was_chosen_in_settings(cx: &mut TestAppContext
             model: ModelChoice::Sonnet,
             effort: Effort::Max,
             orchestrates: false,
+            team_by_size: false,
         }
     );
 }

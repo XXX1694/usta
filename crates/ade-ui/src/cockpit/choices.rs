@@ -7,6 +7,7 @@ pub struct Choices {
     pub model: ModelChoice,
     pub effort: Effort,
     pub orchestrates: bool,
+    pub team_by_size: bool,
 }
 
 impl From<Prefs> for Choices {
@@ -17,6 +18,7 @@ impl From<Prefs> for Choices {
             model: prefs.default_model,
             effort: prefs.default_effort,
             orchestrates: prefs.orchestrator,
+            team_by_size: prefs.team_by_size,
         }
     }
 }
@@ -43,7 +45,8 @@ impl Choices {
                 .with_permission_mode(self.mode)
                 .with_model(self.model.label())
                 .with_effort(self.effort)
-                .orchestrating(self.orchestrates),
+                .orchestrating(self.orchestrates)
+                .choosing_the_team_by_size(self.team_by_size),
             AgentKind::Codex | AgentKind::Shell => {
                 session.with_permission_mode(PermissionMode::Default)
             }

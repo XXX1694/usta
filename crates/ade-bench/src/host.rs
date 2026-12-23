@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
+use std::fs::{self, OpenOptions};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,12 +14,18 @@ use ade_project::{Approvals, Gates, Kit, KitKind, suggest};
 use anyhow::{Context as _, Result, bail};
 
 use crate::claude::Launch;
+use crate::files::git;
 use crate::task::Task;
 
 const ORCHESTRATOR: &str = include_str!("../../ade-ui/src/terminals/orchestrator.txt");
 const BY_SIZE: &str = include_str!("../../ade-ui/src/terminals/by-size.txt");
 const TRIAL_BY_SIZE: &str = "size";
-const TRIALS: [&str; 1] = [TRIAL_BY_SIZE];
+const TRIAL_TEAMS: &str = "teams";
+const TRIAL_MAP: &str = "map";
+const TRIAL_LIGHT_WORKER: &str = "light";
+const TRIALS: [&str; 4] = [TRIAL_BY_SIZE, TRIAL_TEAMS, TRIAL_MAP, TRIAL_LIGHT_WORKER];
+const TEAMS_VARIABLE: &str = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS";
+const MOST_FOLDERS: usize = 24;
 const ROOM: usize = 4096;
 pub const TRACE: &str = "trace.jsonl";
 
@@ -54,6 +60,9 @@ pub fn host(hosted: &Hosted) -> Result<()> {
     ))?;
     bridge.installer().install(&hosted.repo)?;
     equip(&hosted.repo, &hosted.home)?;
+    if tries(TRIAL_LIGHT_WORKER) {
+        lighten(&hosted.repo)?;
+    }
     let project = Project::new("bench", &hosted.repo);
     Approvals::at(&hosted.home).approve(project.id, &Gates::of(task.checks))?;
     let session = TaskSession::new("Bench", "", &hosted.repo)
@@ -66,10 +75,16 @@ pub fn host(hosted: &Hosted) -> Result<()> {
     bus.publish_project(project);
     bus.publish_session(session.clone());
     runtime.spawn(watch(heard, bus.clone(), hosted.home.join(TRACE)));
-    println!(
-        "{}",
-        serde_json::to_string(&launch(&hosted.home, &session)?)?
-    );
+    let mut launch = launch(&hosted.home, &session)?;
+    if tries(TRIAL_TEAMS) {
+        launch.env.insert(TEAMS_VARIABLE.to_owned(), "1".to_owned());
+    }
+    if tries(TRIAL_MAP)
+        && let Some(instructions) = launch.args.get_mut(1)
+    {
+        instructions.push_str(&map(&hosted.repo)?);
+    }
+    println!("{}", serde_json::to_string(&launch)?);
     std::io::stdout().flush()?;
     std::io::stdin().read_to_end(&mut Vec::new())?;
     drop(bridge);
@@ -84,6 +99,36 @@ fn equip(repo: &Path, home: &Path) -> Result<()> {
         library.copy_into(KitKind::Agent, agent, &kit)?;
     }
     Ok(())
+}
+
+fn lighten(repo: &Path) -> Result<()> {
+    let file = repo.join(".claude/agents/implementer.md");
+    let text = fs::read_to_string(&file)?;
+    fs::write(
+        &file,
+        text.replacen("model: sonnet", "model: sonnet\neffort: medium", 1),
+    )?;
+    Ok(())
+}
+
+fn map(repo: &Path) -> Result<String> {
+    let files = git(repo, &["ls-files"])?;
+    let mut folders: BTreeMap<&str, usize> = BTreeMap::new();
+    for file in files.lines() {
+        let folder = file.rsplit_once('/').map_or(".", |(folder, _)| folder);
+        *folders.entry(folder).or_default() += 1;
+    }
+    let mut folders: Vec<_> = folders.into_iter().collect();
+    folders.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+    let listed: Vec<String> = folders
+        .iter()
+        .take(MOST_FOLDERS)
+        .map(|(folder, count)| format!("{folder} ({count})"))
+        .collect();
+    Ok(format!(
+        "\n\nMap of the project, folders with the number of files: {}",
+        listed.join(", ")
+    ))
 }
 
 fn launch(home: &Path, session: &TaskSession) -> Result<Launch> {

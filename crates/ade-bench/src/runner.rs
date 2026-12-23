@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, bail};
 
 use crate::claude::{Agent, Launch};
-use crate::files::{git, start_repository, yard};
+use crate::files::{clone_folder, git, start_repository, yard};
 use crate::host::TRACE;
 use crate::judge::judge;
 use crate::ledger::Ledger;
@@ -207,6 +207,10 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     let _ = git(&repo, &["add", "--all", "--intent-to-add"]);
     let change = git(&repo, &["diff", &base, "--", ".", ":!.claude"]).unwrap_or_default();
     fs::write(job.folder.join("change.diff"), change)?;
+    let proofs = home.join("proofs");
+    if proofs.is_dir() {
+        clone_folder(&proofs, &job.folder.join("proofs"))?;
+    }
     let trace = fs::read_to_string(home.join(TRACE)).unwrap_or_default();
     fs::write(job.folder.join(TRACE), &trace)?;
     let outcome = Outcome {
