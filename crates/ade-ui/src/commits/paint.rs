@@ -132,7 +132,7 @@ impl Rows<'_> {
                     let tall = token::SPINE + px(1.);
                     let corner = point(self.x(line.lane) - wide / 2., y - tall / 2.);
                     let gap = Bounds::new(corner, size(wide, tall));
-                    window.paint_quad(fill(gap, inks.ground));
+                    window.paint_quad(fill(gap, self.look.ground(at, inks)));
                 }
             }
         }
@@ -150,30 +150,25 @@ impl Rows<'_> {
         let middle = point(self.x(lane), self.top(at) + middle());
         let ink = self.look.dot_ink(at, inks);
         let side = dot_side(history, at);
+        let ground = self.look.ground(at, inks);
         if self.look.here == Some(at) {
-            disc(
-                middle,
-                token::HERE + token::GAP * 2.,
-                inks.ground,
-                None,
-                window,
-            );
-            disc(middle, token::HERE, inks.ground, Some(inks.here), window);
+            disc(middle, token::HERE + token::GAP * 2., ground, None, window);
+            disc(middle, token::HERE, ground, Some(inks.here), window);
             disc(middle, token::DOT, inks.here, None, window);
             return;
         }
         if self.look.is_by_agent(at) {
-            disc(middle, token::PERCH, inks.ground, None, window);
+            disc(middle, token::PERCH, ground, None, window);
             let half = token::MARK / 2.;
             let corner = point(middle.x - half, middle.y - half);
             berkut::stand(corner, token::MARK, ink, window);
             return;
         }
-        disc(middle, side + token::GAP * 2., inks.ground, None, window);
+        disc(middle, side + token::GAP * 2., ground, None, window);
         match history.standing(at) {
             Standing::OnlyHere => {
                 let side = side + token::LINE;
-                disc(middle, side, inks.ground, Some(ink), window);
+                disc(middle, side, ground, Some(ink), window);
             }
             Standing::Shared | Standing::OnlyThere => disc(middle, side, ink, None, window),
         }

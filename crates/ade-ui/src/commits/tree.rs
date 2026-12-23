@@ -160,9 +160,15 @@ impl Tree {
         let laid = self.laid.as_ref()?;
         let head = laid.history.head();
         let lanes = Lanes::fit(laid.history.width(), width);
+        let opened = self
+            .chronicle
+            .read(cx)
+            .opened()
+            .map(|opened| opened.read.id);
         Some(Rc::new(Look {
             room: width,
             makers: self.chronicle.read(cx).makers(),
+            chosen: opened.and_then(|id| laid.history.place_of(id)),
             lanes,
             here: head.and_then(|id| laid.history.place_of(id)),
             history: Arc::clone(&laid.history),

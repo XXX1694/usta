@@ -6,6 +6,7 @@ pub const ROW: Pixels = px(28.);
 pub const NAMES: Pixels = px(18.);
 pub const PITCH: Range<Pixels> = px(8.)..px(13.);
 pub const SHARE: f32 = 0.25;
+pub const REACH: f32 = 0.38;
 pub const ROOMY: Pixels = px(230.);
 pub const LEAD: Pixels = px(20.);
 pub const APART: Pixels = px(8.);

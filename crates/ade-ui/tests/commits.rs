@@ -248,3 +248,28 @@ fn a_worktree_of_an_agent_grows_beside_the_line_of_the_project(cx: &mut TestAppC
     assert_eq!(read.names(0)[0].folder.as_deref(), Some(slot.as_path()));
     assert_eq!(read.lane(1), 0, "the project stays in the first lane");
 }
+
+#[gpui_kit::test]
+fn the_demo_has_a_history_of_its_own(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.update(|_, cx| ade_ui::demo::stand_here(cx));
+    let (harbor, atlas) = (support::project("harbor_app"), support::project("atlas"));
+    let first = harbor.id;
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(Arc::new(harbor)),
+            BusEvent::Project(Arc::new(atlas)),
+        ],
+    );
+    let cockpit = support::cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.open_project(first, cx));
+    show_commits(&shell, cx);
+    let read = history(&shell, cx).unwrap();
+    assert!(read.len() > 5);
+    cx.update(|window, cx| window.click(ids::commit(id(&read, 0)), cx));
+    frame(cx);
+    assert!(is_shown(cx, ids::commit_file("src/totals.py")));
+}

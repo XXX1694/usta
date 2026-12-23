@@ -9,9 +9,10 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Task};
 use super::book::{listen, trouble};
 use super::makers::{Makers, makers};
 use super::opened::Opened;
+use super::show::project_at_work;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::fault::Fault;
-use crate::motion;
+use crate::{demo, motion};
 
 const KEPT: usize = 3;
 const ARRIVE_AT_ONCE: usize = 5;
@@ -206,7 +207,12 @@ impl Chronicle {
         let Some(root) = self.root_of(project, cx) else {
             return;
         };
-        if self.book(project).is_none_or(|book| book.root != root) {
+        if self.book(project).is_some_and(|book| book.root == root) {
+            return;
+        }
+        if demo::is_here(cx) {
+            self.show(project, project_at_work(), cx);
+        } else {
             self.begin(project, root, cx);
         }
     }

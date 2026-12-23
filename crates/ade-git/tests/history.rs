@@ -272,6 +272,7 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
         let after = history_after(&repo.root, &before).unwrap().unwrap();
         assert_told(&repo.root, &after);
         let own = repo.git(&["rev-list", "--first-parent", &made]);
+        let born = from != branch;
         assert_eq!(
             after.place_of(CommitId::parse(&made).unwrap()),
             Some(0),
@@ -286,7 +287,7 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
             );
             let stays = before.lane(was.unwrap()) == after.lane(is.unwrap());
             assert!(
-                stays || own.contains(&commit.id.to_string()),
+                stays || born || own.contains(&commit.id.to_string()),
                 "{branch}: {} is not of the branch that grew and changed its lane",
                 commit.subject
             );
@@ -294,6 +295,30 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
         before = std::sync::Arc::new(after);
     }
     assert!(history_after(&repo.root, &before).unwrap().is_none());
+}
+
+#[test]
+fn a_branch_that_is_born_stands_next_to_my_line() {
+    let repo = Repo::empty();
+    let mut script = Script::new();
+    let root = script.commit("main", "root", &[]);
+    for side in 0..9 {
+        let first = script.commit(&format!("side-{side}"), "side", &[root]);
+        script.commit(&format!("side-{side}"), "side again", &[first]);
+    }
+    script.commit("main", "main", &[root]);
+    script.put_into(&repo.root);
+    let mut before = read(&repo.root);
+    for (minutes, branch) in ["login", "dark"].into_iter().enumerate() {
+        let minutes = i64::try_from(minutes).unwrap() + 1;
+        let made = log::commit_later(&repo.root, "main", minutes);
+        repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);
+        let after = history_after(&repo.root, &before).unwrap().unwrap();
+        assert_told(&repo.root, &after);
+        assert_eq!(after.lane(0), 1, "{branch} is the newest");
+        before = std::sync::Arc::new(after);
+    }
+    assert_ne!(before.lane(0), before.lane(1), "each has a line of its own");
 }
 
 #[test]

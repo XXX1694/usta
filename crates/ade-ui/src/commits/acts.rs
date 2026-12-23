@@ -6,6 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, ClipboardItem, Context, Entity, Window};
 
 use super::chronicle::Chronicle;
+use crate::demo;
 use crate::dialogs::{Naming, ask_for_name};
 use crate::new_session;
 use crate::toasts::{self, Toast};
@@ -96,6 +97,9 @@ pub(super) fn name_a_branch(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if demo::refuses(window, cx) {
+        return;
+    }
     let field = cx.new(|cx| InputState::new(window, cx).placeholder("fix/login-button"));
     let naming = Naming {
         title: NAME_IT,

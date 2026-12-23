@@ -24,17 +24,14 @@ impl Lanes {
     pub(super) fn fit(wanted: u16, room: Pixels) -> Self {
         let wanted = wanted.max(1);
         let gaps = f32::from(wanted.saturating_sub(1).max(1));
-        let room = room * token::SHARE;
-        let pitch = (room / gaps).clamp(token::PITCH.start, token::PITCH.end);
-        let holds = (room / pitch).floor().max(1.);
+        let pitch = room * token::SHARE / gaps;
+        let pitch = pitch.clamp(token::PITCH.start, token::PITCH.end).floor();
+        let holds = (room * token::REACH / pitch).floor().max(1.);
         let most = (0..wanted)
             .rev()
             .find(|lane| f32::from(*lane) <= holds)
             .unwrap_or_default();
-        Self {
-            pitch: px(f32::from(pitch).floor()),
-            most,
-        }
+        Self { pitch, most }
     }
 
     pub(super) fn x(&self, lane: u16) -> Pixels {
@@ -60,6 +57,7 @@ pub(super) struct Look {
     pub(super) here: Option<usize>,
     pub(super) room: Pixels,
     pub(super) makers: Arc<Makers>,
+    pub(super) chosen: Option<usize>,
 }
 
 pub(super) struct Inks {
@@ -67,6 +65,7 @@ pub(super) struct Inks {
     spine: Hsla,
     crowd: Hsla,
     pub(super) ground: Hsla,
+    chosen: Hsla,
     pub(super) here: Hsla,
 }
 
@@ -87,6 +86,7 @@ impl Inks {
             spine: fill::control(),
             crowd: rgb(drawn::EDGE).into(),
             ground: theme.background,
+            chosen: fill::hover(cx),
             here: theme.foreground,
         }
     }
@@ -172,6 +172,13 @@ impl Look {
     pub(super) fn is_by_agent(&self, at: usize) -> bool {
         let commit = self.history.commit(at);
         commit.is_some_and(|commit| self.makers.contains_key(&commit.id))
+    }
+
+    pub(super) fn ground(&self, at: usize, inks: &Inks) -> Hsla {
+        match self.chosen == Some(at) {
+            true => inks.chosen,
+            false => inks.ground,
+        }
     }
 
     fn widest(&self, at: usize) -> u16 {

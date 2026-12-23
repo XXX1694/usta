@@ -156,12 +156,29 @@ fn remembered(
     None
 }
 
+fn a_branch_was_born(graph: &Graph, strands: &Strands, before: &dyn Before) -> bool {
+    let is_known = |at: u32| before.seat_of(graph.commits[place(at)].id).is_some();
+    let new = (0..row(graph.len())).take_while(|at| !is_known(*at));
+    let mut owners = new.filter_map(|at| strands.owner(at));
+    owners.any(|owner| {
+        let mut at = strands.all[owner].first;
+        while let Some(here) = at.filter(|here| strands.owner(*here) == Some(owner)) {
+            if is_known(here) {
+                return false;
+            }
+            at = graph.first_parent(here);
+        }
+        true
+    })
+}
+
 fn given(
     graph: &Graph,
     strands: &Strands,
     links: &HashMap<usize, Link>,
     before: Option<&dyn Before>,
 ) -> Vec<u16> {
+    let before = before.filter(|before| !a_branch_was_born(graph, strands, *before));
     let mut room = Room::default();
     let mut lanes = vec![MOST_LANES; strands.all.len()];
     lanes[usize::from(SPINE)] = SPINE;

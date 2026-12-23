@@ -5,7 +5,9 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::book::doing;
 use super::chronicle::Chronicle;
+use super::show::told_in_the_demo;
 use crate::cockpit::ReadCommit;
+use crate::demo;
 use crate::fault::{Fault, about_git};
 
 pub(crate) struct Opened {
@@ -24,6 +26,14 @@ impl Chronicle {
         let Some(read) = read else {
             return;
         };
+        if demo::is_here(cx) {
+            let history = self.history();
+            let commit = history.and_then(|told| told.commit(told.place_of(read.id)?).cloned());
+            if let (Some(commit), Some(opened)) = (commit, &mut self.opened) {
+                opened.detail = Some(Ok(Arc::new(told_in_the_demo(&commit))));
+            }
+            return;
+        }
         let Some(root) = self.root_of(read.project, cx) else {
             return;
         };

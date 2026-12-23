@@ -3,7 +3,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{SessionId, time};
-use ade_git::{History, NameKind};
+use ade_git::{
+    ChangeKind, Commit, CommitDetail, DiffLine, FileDiff, History, Hunk, LineKind, NameKind,
+};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Pixels, TestSupportExt, Window, div};
 
@@ -20,26 +22,79 @@ const DAY: i64 = 24 * HOUR;
 pub(crate) fn project_at_work() -> History {
     let now = time::now().timestamp();
     let mut story = Sample::by("Dana Ospan");
-    let start = story.commit("Start the shop", now - 40 * DAY, &[]);
-    let items = story.commit("feat: the first items", now - 9 * DAY, &[start]);
+    let start = story.commit("Start the project", now - 40 * DAY, &[]);
+    let screen = story.commit("feat: the first screen", now - 9 * DAY, &[start]);
     story.written_by("Timur Akhmet");
-    let count = story.commit("fix(cart): count every item", now - 5 * DAY, &[items]);
+    let count = story.commit("fix(totals): count every item", now - 5 * DAY, &[screen]);
     story.written_by("Dana Ospan");
-    let words = story.commit("docs: say what this is", now - 4 * DAY, &[items]);
-    let test = story.commit("test(cart): an empty cart", now - 3 * DAY, &[count]);
+    let words = story.commit("docs: say what this is", now - 4 * DAY, &[screen]);
+    let test = story.commit("test(totals): an empty list", now - 3 * DAY, &[count]);
     let merged = story.commit("merge: the totals", now - 2 * DAY, &[words, test]);
-    let pots = story.commit("feat: sell teapots", now - 20 * HOUR, &[merged]);
-    let enter = story.commit("feat(login): a field for the name", now - 3 * HOUR, &[pots]);
-    let theirs = story.commit("feat: sell trays", now - 2 * HOUR, &[pots]);
-    let tea = story.commit("docs: tell about the tea", now - 50 * MINUTE, &[pots]);
-    let dark = story.commit("feat(theme): a dark page", now - 35 * MINUTE, &[tea]);
+    let money = story.commit("feat: other currencies", now - 20 * HOUR, &[merged]);
+    let enter = story.commit(
+        "feat(login): a field for the name",
+        now - 3 * HOUR,
+        &[money],
+    );
+    let theirs = story.commit("fix: a price without cents", now - 2 * HOUR, &[money]);
+    let guide = story.commit("docs: how to run it", now - 50 * MINUTE, &[money]);
+    let dark = story.commit("feat(theme): a dark page", now - 35 * MINUTE, &[guide]);
     let check = story.commit("test(login): a wrong password", now - 9 * MINUTE, &[enter]);
     story.name(NameKind::Tag, "v1.0", merged);
     story.name(NameKind::Server, "origin/main", theirs);
     story.worktree("usta/login", check, "/work/slot-1");
     story.worktree("usta/dark-page", dark, "/work/slot-2");
-    story.here("main", tea, Some(theirs));
+    story.here("main", guide, Some(theirs));
     story.told(None)
+}
+
+const BEFORE: &str = "total = sum(prices)";
+const AFTER: &str = "total = sum(price * count for price, count in items)";
+
+fn line(kind: LineKind, text: &str) -> DiffLine {
+    let removed = kind == LineKind::Removed;
+    DiffLine {
+        kind,
+        old_line: removed.then_some(12),
+        new_line: (!removed).then_some(12),
+        text: text.to_owned(),
+        missing_newline: false,
+    }
+}
+
+pub(super) fn told_in_the_demo(commit: &Commit) -> CommitDetail {
+    let hunk = Hunk {
+        old_start: 12,
+        old_len: 1,
+        new_start: 12,
+        new_len: 1,
+        section: None,
+        lines: vec![
+            line(LineKind::Removed, BEFORE),
+            line(LineKind::Added, AFTER),
+        ],
+    };
+    CommitDetail {
+        id: commit.id,
+        parents: commit.parents.to_vec(),
+        subject: commit.subject.to_string(),
+        body: String::new(),
+        author: commit.author.to_string(),
+        email: String::new(),
+        at: commit.at(),
+        files: vec![FileDiff {
+            path: "src/totals.py".to_owned(),
+            old_path: None,
+            kind: ChangeKind::Modified,
+            staged: false,
+            added: 1,
+            removed: 1,
+            binary: false,
+            too_large: false,
+            hunks: vec![hunk],
+        }],
+        left_out: 0,
+    }
 }
 
 pub(crate) fn still(history: History, width: Pixels, opened: usize) -> AnyElement {
@@ -53,6 +108,7 @@ pub(crate) fn still(history: History, width: Pixels, opened: usize) -> AnyElemen
     let look = Rc::new(Look {
         room: width,
         makers: Arc::new(makers),
+        chosen: Some(opened),
         lanes,
         shape: Arc::new(Shape::of(&history)),
         live: Arc::new(live_lines(&history, &tips)),
