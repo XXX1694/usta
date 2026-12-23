@@ -11,6 +11,7 @@ use gpui_kit::{App, AsyncApp, Context, Entity, Subscription, Task, WeakEntity, W
 
 use super::{Availability, Cockpit};
 use crate::readiness::step::{self, StepView};
+use crate::sight;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 const PATIENCE_GROWS: u32 = 6;

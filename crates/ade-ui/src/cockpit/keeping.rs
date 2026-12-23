@@ -2,11 +2,11 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, StoreTrouble};
+use ade_core::{BusEvent, Held, StoreTrouble};
 use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
-use super::{CenterView, Cockpit};
+use super::{CenterView, Change, Cockpit};
 use crate::fault::{Fault, about_a_stray, about_deafness, about_history, about_outage};
 use crate::place::{self, Stray};
 use crate::prefs;
@@ -111,18 +111,22 @@ impl Cockpit {
         cx.defer(move |cx| door(opening, cx));
     }
 
-    pub(crate) fn all_held(&self) -> Vec<BusEvent> {
+    pub(crate) fn all_held(&self) -> Held {
         let projects = self.state.projects().iter().cloned();
         let sessions = self.state.sessions().iter().cloned();
-        projects
+        let events = projects
             .map(BusEvent::Project)
-            .chain(sessions.map(BusEvent::Session))
-            .collect()
+            .chain(sessions.map(BusEvent::Session));
+        Held {
+            events: events.collect(),
+            ..Held::default()
+        }
     }
 
     pub(crate) fn history_was_changed(&mut self, cx: &mut Context<Self>) {
         self.keeping.opening = false;
         self.refresh_earlier(cx);
+        cx.emit(Change::HistoryRenewed);
         cx.notify();
     }
 

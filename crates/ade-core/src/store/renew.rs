@@ -20,10 +20,14 @@ const FRESH: &str = "-new";
 const NOTE: &str = "-kept";
 const NO_LOG_BESIDE: &str = "DELETE";
 
-type Unsaid = HashMap<SessionId, Unsent>;
+#[derive(Clone, Debug, Default)]
+pub struct Held {
+    pub events: Vec<BusEvent>,
+    pub unsent: HashMap<SessionId, Unsent>,
+}
 
 pub fn renew(file: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
-    prepare(file, &[], &Unsaid::new())?;
+    prepare(file, &Held::default())?;
     Ok(change_over(file, now)?)
 }
 
@@ -40,12 +44,14 @@ impl Store {
     pub fn renew(
         &self,
         file: &Path,
-        held: &[BusEvent],
+        mut held: Held,
         now: DateTime<Utc>,
     ) -> Result<PathBuf, StoreError> {
-        let unsaid = self.unsent().unwrap_or_default();
+        for (session, words) in self.unsent().unwrap_or_default() {
+            held.unsent.entry(session).or_insert(words);
+        }
         let mut connection = self.lock()?;
-        prepare(file, held, &unsaid)?;
+        prepare(file, &held)?;
         *connection = Connection::open_in_memory()?;
         let changed = change_over(file, now);
         *connection = Self::ready(Connection::open(file)?)?;
@@ -62,7 +68,7 @@ impl Store {
     }
 }
 
-fn prepare(file: &Path, held: &[BusEvent], unsaid: &Unsaid) -> Result<(), StoreError> {
+fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
     let fresh = with(file, FRESH);
     remove(&fresh)?;
     for ending in BESIDE {
@@ -72,13 +78,13 @@ fn prepare(file: &Path, held: &[BusEvent], unsaid: &Unsaid) -> Result<(), StoreE
     let left = projects_left_in(file)
         .into_iter()
         .map(|project| BusEvent::Project(Arc::new(project)));
-    for event in left.chain(held.iter().cloned()) {
+    for event in left.chain(held.events.iter().cloned()) {
         bear(match &event {
             BusEvent::Session(session) => store.keep_marks(session),
             other => store.record(slice::from_ref(other)),
         })?;
     }
-    for (session, words) in unsaid {
+    for (session, words) in &held.unsent {
         bear(store.keep_unsent(*session, words))?;
     }
     store.closes()

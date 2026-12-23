@@ -2,72 +2,17 @@
 
 mod support;
 
-use std::path::PathBuf;
-
 use ade_core::{AgentKind, Project};
-use ade_ui::Shell;
 use ade_ui::cockpit::{Choices, GitAction, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::agent::written;
-use support::repo::{commit_all, git, write};
-use support::review::{Desk, FILE, desk};
-use support::settings::{click, typed};
+use support::review::FILE;
+use support::server::{a_colleague_pushes, push, shared, started, tips};
+use support::settings::click;
 use support::{cockpit, frame, open, use_plain_shell, wait_until};
-
-fn origin(desk: &Desk) -> PathBuf {
-    let origin = desk.repo.base.join("origin.git");
-    let address = origin.to_str().unwrap();
-    git(&desk.repo.base, &["init", "--quiet", "--bare", address]);
-    origin
-}
-
-fn shared(desk: &Desk) -> PathBuf {
-    let origin = origin(desk);
-    let address = origin.to_str().unwrap();
-    desk.repo.git(&["remote", "add", "origin", address]);
-    desk.repo
-        .git(&["push", "--quiet", "--set-upstream", "origin", "main"]);
-    origin
-}
-
-fn a_colleague_pushes(desk: &Desk, file: &str, text: &str) {
-    let other = desk.repo.base.join("colleague");
-    let origin = desk.repo.base.join("origin.git");
-    git(
-        &desk.repo.base,
-        &[
-            "clone",
-            "--quiet",
-            origin.to_str().unwrap(),
-            other.to_str().unwrap(),
-        ],
-    );
-    write(&other, file, text);
-    commit_all(&other, "from a colleague");
-    git(&other, &["push", "--quiet", "origin", "main"]);
-}
-
-fn tips(desk: &Desk) -> (String, String) {
-    let there = desk.repo.base.join("origin.git");
-    let mine = desk.repo.git(&["rev-parse", "HEAD"]);
-    (mine, git(&there, &["rev-parse", "refs/heads/main"]))
-}
-
-fn push(desk: &Desk, cx: &mut VisualTestContext) {
-    desk.cockpit.update(cx, |cockpit, cx| {
-        cockpit.git_act(desk.session, GitAction::Push, cx)
-    });
-    desk.wait_for_git(cx);
-}
-
-fn started(cx: &mut TestAppContext) -> (Desk, Entity<Shell>, &mut VisualTestContext) {
-    let (shell, cx) = open(cx, None);
-    let desk = desk(&shell, cx);
-    (desk, shell, cx)
-}
 
 #[gpui_kit::test]
 fn a_push_behind_the_server_is_repaired_in_one_press(cx: &mut TestAppContext) {
@@ -137,42 +82,6 @@ fn a_merge_somebody_resolves_survives_an_older_button(cx: &mut TestAppContext) {
     assert_eq!(desk.said(cx), "A merge is not finished here");
     assert_eq!(desk.repo.read(FILE), "mine and theirs\n");
     assert!(desk.repo.root.join(".git/MERGE_HEAD").exists());
-}
-
-#[gpui_kit::test]
-fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
-    let (desk, _shell, cx) = started(cx);
-    let origin = origin(&desk);
-
-    click(ids::CHANGES_OPEN_PR, cx);
-    typed(
-        ids::QUESTION_NAME,
-        desk.repo.base.join("nowhere.git").to_str().unwrap(),
-        cx,
-    );
-    click(ids::QUESTION_ANSWER, cx);
-    desk.wait_for_git(cx);
-    assert_eq!(desk.said(cx), "The server has no such repository");
-    assert_eq!(
-        desk.repo.git(&["remote"]),
-        "",
-        "a wrong address is not kept"
-    );
-
-    click(ids::fault_main(ids::GIT), cx);
-    typed(ids::QUESTION_NAME, origin.to_str().unwrap(), cx);
-    click(ids::QUESTION_ANSWER, cx);
-    desk.wait_for_git(cx);
-    assert_eq!(desk.note(cx), Some(("Pushed".to_owned(), false)));
-    let (mine, there) = tips(&desk);
-    assert_eq!(mine, there);
-    desk.wait_for(cx, "the push to be seen", |view| {
-        view.remote && view.snapshot.upstream.is_some()
-    });
-    frame(cx);
-    cx.update(|window, _| {
-        assert_eq!(window.find(ids::CHANGES_OPEN_PR).disabled(), Some(true));
-    });
 }
 
 #[gpui_kit::test]

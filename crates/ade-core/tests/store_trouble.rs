@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, EventBus, Project, Stage, Store, StoreTrouble, TaskSession, TraceEvent, TraceKind,
-    Unsent, left_aside, projects_left_in, renew, set_aside, spawn_recorder, time,
+    BusEvent, EventBus, Held, Project, Stage, Store, StoreTrouble, TaskSession, TraceEvent,
+    TraceKind, Unsent, left_aside, projects_left_in, renew, set_aside, spawn_recorder, time,
 };
 use rusqlite::Connection;
 
@@ -150,11 +150,11 @@ async fn a_history_damaged_at_work_is_changed_under_the_hands_of_those_who_write
     let store = Arc::new(Store::open(&file).unwrap());
     let shop = Project::new("shop", "/work/shop");
     let session = TaskSession::new("Fix the total", "prompt", "/work/shop").with_project(shop.id);
-    let held = [
+    let events = vec![
         BusEvent::Project(Arc::new(shop.clone())),
         BusEvent::Session(Arc::new(session.clone())),
     ];
-    store.record(&held).unwrap();
+    store.record(&events).unwrap();
     let unsent = Unsent {
         text: "half a word".to_owned(),
         ..Unsent::default()
@@ -183,9 +183,13 @@ async fn a_history_damaged_at_work_is_changed_under_the_hands_of_those_who_write
     let told = tokio::time::timeout(patience, outage.wait_for(Option::is_some));
     assert_eq!(*told.await.unwrap().unwrap(), Some(StoreTrouble::Damaged));
 
+    let held = Held {
+        events,
+        unsent: [(session.id, unsent.clone())].into(),
+    };
     let (changing, place) = (Arc::clone(&store), file.clone());
     let changed =
-        tokio::task::spawn_blocking(move || changing.renew(&place, &held, time::now())).await;
+        tokio::task::spawn_blocking(move || changing.renew(&place, held, time::now())).await;
     let kept = changed.unwrap().unwrap();
 
     let over = tokio::time::timeout(patience, outage.wait_for(Option::is_none));

@@ -28,6 +28,8 @@ pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Faul
     .quiet()
 }
 
+pub(crate) const FULL: &str = "worktrees-full";
+
 pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> Fault {
     let first = files.first().map_or("", String::as_str);
     let place = match files.len() {
@@ -90,7 +92,7 @@ pub(crate) fn about_the_project_folder(reason: &NotReady, root: PathBuf) -> Faul
 pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
     match error {
         GitError::PoolFull => Fault::new(
-            "worktrees-full",
+            FULL,
             IconName::Layers,
             "Every worktree of this project is in use",
             "Merge or end one of their sessions, or allow more of them in the project.",

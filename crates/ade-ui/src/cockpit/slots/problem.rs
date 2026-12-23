@@ -1,10 +1,13 @@
 use ade_core::ProjectId;
+use ade_git::Passing;
 
+use super::{SlotRow, Worktrees};
 use crate::cockpit::Cockpit;
-use crate::fault::Fault;
+use crate::fault::{FULL, Fault};
 use crate::toasts::Toast;
 
 pub(super) struct Problem {
+    is_of_the_survey: bool,
     fault: Fault,
     said: String,
 }
@@ -12,7 +15,30 @@ pub(super) struct Problem {
 impl From<Fault> for Problem {
     fn from(fault: Fault) -> Self {
         let said = format!("{}. {}", fault.headline(), fault.advice());
-        Self { fault, said }
+        Self {
+            is_of_the_survey: false,
+            fault,
+            said,
+        }
+    }
+}
+
+impl Problem {
+    pub(super) fn of_the_survey(fault: Fault) -> Self {
+        Self {
+            is_of_the_survey: true,
+            ..Self::from(fault)
+        }
+    }
+
+    pub(super) fn passing(&self) -> Option<Passing> {
+        self.fault.passing.clone()
+    }
+
+    pub(super) fn is_over(&self, found: &Worktrees, limit: u8, has_passed: bool) -> bool {
+        let is_free = |row: &SlotRow| row.slot.holder.is_none();
+        let has_room = found.slots.len() < usize::from(limit) || found.slots.iter().any(is_free);
+        self.is_of_the_survey || has_passed || (self.fault.name == FULL && has_room)
     }
 }
 

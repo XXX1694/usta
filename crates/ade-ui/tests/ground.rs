@@ -2,21 +2,25 @@
 
 mod support;
 
+use std::cell::Cell;
 use std::fs;
 use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
 
 use ade_bridge::Health;
-use ade_core::ProjectId;
+use ade_core::{AgentStatus, BusEvent, Project, ProjectId};
 use ade_project::settings_file;
 use ade_ui::cockpit::{CenterView, Choices};
-use ade_ui::{Shell, ids, new_session, toasts};
+use ade_ui::{Shell, ids, new_session, sight, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use support::failing::{headline, offers};
+use support::repo::Repo;
 use support::settings::click;
 use support::stand::{Stand, allow, asked, later, stand};
-use support::{frame, use_fake_agent};
+use support::{frame, use_fake_agent, use_plain_shell, wait_until};
 
 #[gpui_kit::test]
 fn a_folder_that_comes_back_is_noticed_without_a_restart(cx: &mut TestAppContext) {
@@ -250,4 +254,111 @@ fn a_status_line_of_the_person_is_named_on_the_page(cx: &mut TestAppContext) {
         });
     }
     assert!(fs::read_to_string(&file).unwrap().contains("my-line"));
+}
+
+#[gpui_kit::test]
+fn a_project_whose_disk_is_away_is_named_when_usta_leaves(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, blog) = (stand.folder("shop"), stand.folder("blog"));
+    let ids_of = [stand.add(&shop, cx), stand.add(&blog, cx)];
+    let away = stand.base.join("away");
+    fs::rename(&shop, &away).unwrap();
+
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
+    frame(cx);
+
+    let told = cx.update(|_, cx| toasts::shown(cx));
+    let heading = told[0].heading().map(ToString::to_string);
+    assert_eq!(heading.as_deref(), Some("Usta's lines stay in shop"));
+    assert_eq!(stand.health(ids_of[1], cx), Some(Health::Missing));
+    let count = stand
+        .cockpit
+        .read_with(cx, |cockpit, _| cockpit.projects_with_hooks());
+    assert_eq!(count, 1, "Remove can be pressed again");
+
+    fs::rename(&away, &shop).unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
+    frame(cx);
+    assert!(!settings_file(&shop).exists());
+}
+
+#[gpui_kit::test]
+fn a_window_nobody_sees_looks_at_nothing(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let here = stand.folder("shop");
+    let shop = stand.add(&here, cx);
+    let asked = Rc::new(Cell::new(0));
+    let counts = Rc::clone(&asked);
+    stand.cockpit.update(cx, |cockpit, _| {
+        cockpit.look_with(Rc::new(move |root| {
+            counts.set(counts.get() + 1);
+            Box::pin(async move { ade_project::look(&root) })
+        }));
+    });
+    fs::remove_dir_all(&here).unwrap();
+    stand.show(shop, cx);
+    assert!(stand.said(shop, cx).is_some());
+    later(cx);
+    let before = asked.get();
+    assert!(before >= 2, "it looks while somebody sees it");
+
+    cx.update(|_, cx| sight::tell(false, cx));
+    for _ in 0..10 {
+        later(cx);
+    }
+    assert!(asked.get() <= before + 1, "{} after {before}", asked.get());
+    fs::create_dir(&here).unwrap();
+    assert!(stand.said(shop, cx).is_some());
+
+    cx.update(|_, cx| sight::tell(true, cx));
+    frame(cx);
+    assert_eq!(stand.said(shop, cx), None, "it looks at once");
+}
+
+#[gpui_kit::test]
+fn a_session_opened_without_its_disk_finds_its_repository_again(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    use_plain_shell(&shell, cx);
+    let repo = Repo::new();
+    let away = repo.base.join("away");
+    let shop = stand.add(&repo.root, cx);
+    fs::rename(&repo.root, &away).unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.look_at_the_ground(cx));
+    frame(cx);
+    assert!(stand.said(shop, cx).is_some());
+    let session = support::session(
+        &Project::new("shop", &repo.root).with_id(shop),
+        "Cart",
+        AgentStatus::Idle,
+    );
+    support::feed(
+        &shell,
+        cx,
+        vec![BusEvent::Session(Arc::new(session.clone()))],
+    );
+    support::open_session(&shell, cx, session.id);
+    let lacks_git = |cx: &mut VisualTestContext| {
+        stand.cockpit.read_with(cx, |cockpit, _| {
+            let known = cockpit.state().session(session.id).unwrap();
+            cockpit.has_no_repository(known)
+        })
+    };
+    wait_until(cx, "git to be missed", |cx| lacks_git(cx));
+
+    fs::rename(&away, &repo.root).unwrap();
+    later(cx);
+
+    wait_until(cx, "git to be found again", |cx| {
+        stand.cockpit.read_with(cx, |cockpit, _| {
+            let known = cockpit.state().session(session.id).unwrap();
+            cockpit.git_of(known).is_some()
+        })
+    });
+    assert!(!lacks_git(cx));
 }

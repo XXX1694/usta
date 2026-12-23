@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Cause, EventBus, GateStatus, Recorder, Store, StoreError,
+    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Held, Recorder, Store, StoreError,
     StoreTrouble, TaskSession, Trouble, left_aside, renew, spawn_recorder, time,
 };
 use anyhow::{Context as _, Result};
@@ -137,11 +137,11 @@ impl Keeper {
     pub fn change_at_work(
         &self,
         store: Arc<Store>,
-        held: Vec<BusEvent>,
+        held: Held,
     ) -> impl Future<Output = Result<Option<PathBuf>, Shut>> + use<> {
         let (file, place) = (self.file.clone(), self.file.clone());
         let renewed = self.runtime.spawn_blocking(move || {
-            store.renew(&file, &held, time::now()).context(KEEPING)?;
+            store.renew(&file, held, time::now()).context(KEEPING)?;
             Ok(left_aside(&file))
         });
         async move {

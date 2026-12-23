@@ -1,9 +1,14 @@
-use std::path::{Path, PathBuf};
+mod around;
+mod asks;
+
+use std::path::PathBuf;
 
 use ade_core::SessionId;
 use ade_git::{GitError, Snag, snag};
 use gpui_kit::assets::IconName;
 
+use self::around::Around;
+use self::asks::*;
 use super::{Errand, Fault, Mend, Pane};
 use crate::cockpit::GitAction;
 
@@ -41,51 +46,6 @@ impl Doing {
 
     fn pushes_by_hand(&self) -> Option<Mend> {
         self.session.map(Mend::PushInTerminal)
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-struct Around {
-    page: Option<String>,
-    address: Option<String>,
-    has_answered: bool,
-    is_for_one_project: bool,
-    untrusted: Option<PathBuf>,
-}
-
-impl Around {
-    fn of(snag: Snag, error: &GitError, root: &Path) -> Self {
-        let is_about_the_server = matches!(
-            snag,
-            Snag::NoAccess
-                | Snag::NoSuchRepository
-                | Snag::Unrelated
-                | Snag::FirstCommit
-                | Snag::SignIn
-                | Snag::StrangeServer
-                | Snag::Offline
-        );
-        Self {
-            page: is_about_the_server
-                .then(|| ade_git::home_page(root))
-                .flatten(),
-            address: is_about_the_server
-                .then(|| ade_git::origin_address(root))
-                .flatten(),
-            has_answered: is_about_the_server && ade_git::has_met_origin(root),
-            is_for_one_project: snag == Snag::NoIdentity && !ade_git::introduces_everywhere(root),
-            untrusted: ade_git::untrusted_folder(error),
-        }
-    }
-
-    fn corrects(&self, doing: &Doing) -> Option<Mend> {
-        doing
-            .session
-            .map(|session| Mend::AddServer(session, self.address.clone()))
-    }
-
-    fn corrects_if_new(&self, doing: &Doing) -> Option<Mend> {
-        self.corrects(doing).filter(|_| !self.has_answered)
     }
 }
 
@@ -376,18 +336,6 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         .maybe_also(doing.again()),
     }
 }
-
-const MOVE_TO_A_BRANCH: &str = "The server refused my push because this branch is protected. Move my unpushed commits to a new branch with a fitting name and leave this branch as it is on the server. Do not force anything.";
-const FOLLOW_THE_SERVER: &str = "The server refused my push. Run the push again to read its answer, tell me what its rule asks for, and change the unpushed commits so that it takes them. Do not force anything.";
-const TAKE_OUT_THE_LARGE: &str = "The server refused my push because a file in the unpushed commits is too large. Find it, take it out of those commits, keep it on the disk and in .gitignore. Do not touch commits that are pushed already.";
-const TAKE_OUT_THE_SECRET: &str = "The server refused my push because the unpushed commits hold a secret. Find it without printing it, take it out of those commits, move it to a file that git ignores and tell me which key to renew. Do not touch commits that are pushed already.";
-const REPAIR_THE_CHECK: &str = "The commit was stopped by a git hook of this project. Run the hook, read what it says, repair the cause and tell me what you changed. Do not skip the hook and do not commit.";
-const REPAIR_THE_PUSH_CHECK: &str = "The push was stopped by the pre-push hook of this project. Run the hook, read what it says, repair the cause and tell me what you changed. Do not skip the hook and do not push.";
-const FIND_WHAT_HANGS: &str = "A git merge in this project did not end in ten minutes, so it was stopped and taken back. Find out what hangs, a git hook or the signing of commits, and tell me. Change nothing yet.";
-const FINISH_IT: &str = "Look at git status and tell me in plain words what is left. Then finish it so that both sides keep their meaning, and run the checks. Throw nothing away and do not push.";
-const RESOLVE_THE_MERGE: &str = "There are unresolved merge conflicts in this folder. Bring both sides together so that both changes keep their meaning, then run the checks and tell me what you decided.";
-const MAKE_A_BRANCH: &str = "HEAD is detached here. Make a branch with a fitting name from this commit and switch to it, keep all uncommitted changes.";
-const EXPLAIN_GIT: &str = "A git command failed in this project. Look at git status and at what is unusual in this repository, tell me in plain words what is wrong and what you suggest. Change nothing yet.";
 
 fn name_of(snag: Snag) -> &'static str {
     match snag {
