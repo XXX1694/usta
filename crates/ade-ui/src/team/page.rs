@@ -108,7 +108,7 @@ impl TeamView {
         let denied = (member.denied() > 0).then(|| format!("{} denied", member.denied()));
         let spent = (!member.is_main()).then(|| words::span(member.worked(eye.at)));
         let cost = member.toll().map(|toll| cost(toll.tokens));
-        let name = (!member.is_main()).then(|| cast.name(key));
+        let name = (!member.is_main()).then(|| cast.short(key));
         let facts = [name, spent, steps, cost, denied];
         let facts: Vec<String> = facts.into_iter().flatten().collect();
         let is_alone = picture.members.len() < 2;

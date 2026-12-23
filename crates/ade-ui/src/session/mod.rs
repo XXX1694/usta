@@ -46,6 +46,7 @@ mod unsent;
 pub(crate) mod usage;
 mod walk;
 
+pub(crate) use beside::CardsMoved;
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
 pub(crate) use jump::jump_button;

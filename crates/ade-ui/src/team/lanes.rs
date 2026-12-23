@@ -81,6 +81,14 @@ impl Lanes {
         self.free.len()
     }
 
+    pub(super) fn starts_at(&self, party: &Party, row: usize) -> bool {
+        let Party::Member(key) = party else {
+            return false;
+        };
+        let mut runs = self.runs.iter();
+        runs.any(|run| run.who == Some(*key) && run.from == row)
+    }
+
     pub(super) fn lane_at(&self, who: Key, row: usize) -> Option<usize> {
         let mut runs = self.runs.iter().rev().filter(|run| run.who == who);
         let run = runs.find(|run| run.from <= row && run.until.is_none_or(|until| row <= until))?;

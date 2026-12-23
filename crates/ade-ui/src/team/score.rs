@@ -14,7 +14,7 @@ use super::TeamView;
 use super::eye::Eye;
 use super::paint::{Mark, line, on_the_way, sketch};
 use super::scale::Scale;
-use super::tree::{doing, in_order, title_of, travels};
+use super::tree::{doing, in_order, is_tight, title_of, travels};
 use super::who::{Cast, mark};
 use super::words;
 use crate::fill;
@@ -26,6 +26,7 @@ use crate::tokens::{Type, radius, size, space, team};
 type Key = Option<EventId>;
 
 const LEAST_BAR: f32 = 3.0;
+const TICK: f32 = 5.0;
 
 struct Bar {
     row: usize,
@@ -134,20 +135,25 @@ impl Score {
     }
 
     fn marks(self, width: f32) -> Vec<Mark> {
-        let middle = |row: usize| row as f32 * self.row + self.row / 2.0;
+        let middle = |row: usize| (row + 1) as f32 * self.row - team::UNDER_BAR - team::BAR / 2.0;
         let bottom = self.rows as f32 * self.row;
         let upright = |x: f32, ink: Hsla| line(vec![Spot::new(x, 0.0), Spot::new(x, bottom)], ink);
         let mut marks: Vec<Mark> = self
             .ticks
             .iter()
-            .map(|share| upright(share * width, self.grid))
+            .map(|share| {
+                let x = share * width;
+                line(vec![Spot::new(x, 0.0), Spot::new(x, TICK)], self.grid)
+            })
             .collect();
         let main = vec![
             Spot::new(0.0, middle(0)),
             Spot::new(self.now * width, middle(0)),
         ];
         marks.push(line(main, self.grid));
-        for reach in self.reaches.iter().filter(|reach| !reach.is_a_message) {
+        let is_small = self.rows <= team::CROWD;
+        let handed = self.reaches.iter().filter(|reach| !reach.is_a_message);
+        for reach in handed.filter(|_| is_small) {
             marks.push(Mark::Line {
                 points: reach.points(width, middle),
                 ink: reach.ink,
@@ -209,43 +215,44 @@ impl Reach {
     }
 }
 
-fn axis(scale: Scale, label: Pixels, cx: &App) -> Div {
+fn axis(scale: Scale, cx: &App) -> Div {
     let whole = scale.whole.num_milliseconds() as f32;
     let marks = scale.ticks().map(|tick| {
         let share = tick.num_milliseconds() as f32 / whole;
-        (share < 0.95).then(|| {
+        (share < 0.94).then(|| {
             div()
                 .absolute()
                 .left(relative(share))
                 .pl(space::S1)
-                .child(SharedString::from(words::span(tick)))
+                .whitespace_nowrap()
+                .child(SharedString::from(words::stamp(tick)))
         })
     });
-    h_flex()
+    div()
+        .relative()
         .flex_none()
         .w_full()
         .h(team::AXIS)
         .type_note()
         .text_color(fill::idle(cx))
-        .child(div().flex_none().w(label))
-        .child(div().relative().flex_1().h_full().children(marks.flatten()))
+        .children(marks.flatten())
 }
 
 impl TeamView {
-    fn lane_label(
+    fn lane(
         &self,
         member: &Member,
-        (height, label): (Pixels, Pixels),
+        height: Pixels,
         (cast, is_alone): (&Cast, bool),
+        eye: &Eye<'_>,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let key = member.key();
-        let is_compact = height < team::ROW;
-        let line = if is_compact { height } else { size::TITLE_LINE };
+        let ground = cx.theme().background;
+        let is_compact = height < team::LANE_ROW;
         let is_live = member.is_open();
         let title = div()
-            .w_full()
             .min_w_0()
             .truncate()
             .type_body()
@@ -256,15 +263,16 @@ impl TeamView {
             })
             .when(is_live, |title| title.font_medium())
             .child(SharedString::from(title_of(member, cast)));
+        let is_told = eye.is_a_film() || !is_live || !cx.reduce_motion();
+        let spent = (!member.is_main() && is_told).then(|| words::span(member.worked(eye.at)));
         let hover = fill::hover(cx);
         let row = h_flex()
             .id(ids::team_member(key))
             .relative()
-            .flex_none()
-            .w(label)
+            .w_full()
             .h(height)
-            .when(!is_compact, |row| row.items_start().pt(space::S1))
-            .px(space::S2)
+            .items_start()
+            .pt(space::S0_5)
             .gap(space::S2)
             .rounded(radius::MD)
             .role(Aria::Button)
@@ -276,14 +284,37 @@ impl TeamView {
             .hover(move |row| row.bg(hover))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.open_member(key, cx)))
-            .child(mark(member, is_alone, line, cx))
+            .child(
+                div()
+                    .flex_none()
+                    .bg(ground)
+                    .child(mark(member, is_alone, size::TITLE_LINE, cx)),
+            )
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(title)
-                    .when(!is_compact, |body| body.child(doing(member, cast, cx))),
+                    .items_start()
+                    .child(div().max_w_full().bg(ground).pr(space::S2).child(title))
+                    .when(!is_compact, |body| {
+                        body.child(
+                            doing(member, cast, cx)
+                                .max_w_full()
+                                .bg(ground)
+                                .pr(space::S2),
+                        )
+                    }),
             )
+            .children(spent.map(|spent| {
+                div()
+                    .flex_none()
+                    .pl(space::S2)
+                    .bg(ground)
+                    .type_note()
+                    .line_height(size::TITLE_LINE)
+                    .text_color(cx.theme().muted_foreground)
+                    .child(SharedString::from(spent))
+            }))
             .children(
                 self.walk
                     .is_here(key)
@@ -301,50 +332,48 @@ impl TeamView {
         picture: &Picture,
         cast: &Cast,
         eye: &Eye<'_>,
-        width: Pixels,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let rows = in_order(picture);
-        let height = match rows.len() > team::CROWD {
-            true => team::COMPACT,
-            false => team::ROW,
+        let height = match is_tight(picture, window) {
+            true => team::LANE_COMPACT,
+            false => team::LANE_ROW,
         };
-        let label = (width * team::LABEL_SHARE).min(team::LABEL_MOST);
         let is_alone = picture.members.len() < 2;
         let score = Score::of(&rows, picture, eye, height, cx);
-        let labels = rows.iter().map(|(member, _)| {
-            self.lane_label(member, (height, label), (cast, is_alone), window, cx)
-        });
-        let whole = height * rows.len() as f32;
-        let lanes = h_flex()
+        let lanes = rows
+            .iter()
+            .map(|(member, _)| self.lane(member, height, (cast, is_alone), eye, window, cx));
+        let drawn = v_flex()
+            .relative()
             .flex_none()
             .w_full()
-            .h(whole)
-            .items_start()
-            .child(v_flex().flex_none().children(labels))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .h(whole)
-                    .child(sketch(move |size| score.marks(f32::from(size.width)))),
-            );
+            .h(height * rows.len() as f32)
+            .child(sketch(move |size| score.marks(f32::from(size.width))))
+            .children(lanes);
         v_flex()
             .size_full()
-            .child(axis(Scale::of(picture, eye), label, cx))
+            .px(space::S2)
+            .child(axis(Scale::of(picture, eye), cx))
             .child(
                 div()
                     .id(ids::TEAM_ROWS)
                     .flex_none()
                     .w_full()
-                    .max_h(relative(team::TREE_SHARE))
+                    .max_h(relative(team::SCORE_SHARE))
                     .overflow_y_scroll()
                     .track_scroll(&self.rows)
-                    .child(lanes),
+                    .child(drawn),
             )
-            .children(self.shared_files(picture, cx))
-            .child(self.feed(picture, cast, eye, cx))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .mx(-space::S2)
+                    .children(self.shared_files(picture, cx))
+                    .child(self.feed(picture, cast, eye, cx)),
+            )
             .into_any_element()
     }
 }

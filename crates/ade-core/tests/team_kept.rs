@@ -186,6 +186,7 @@ fn a_member_knows_when_it_worked_when_it_asked_and_when_it_slept() {
     );
     let rested = crew.picture().at_rest();
     assert_eq!(rested.members[0].standing(), Standing::Left);
+    assert_eq!(rested.main.standing(), Standing::Done);
 }
 
 #[test]
@@ -290,4 +291,16 @@ fn a_long_team_forgets_its_oldest_steps_and_never_a_word() {
     let picture = team.picture(crew.now());
     assert_eq!(picture.words.len(), 2);
     assert_eq!(picture.words[1].to, Party::Main);
+}
+
+#[test]
+fn an_agent_the_turn_waits_for_is_told_apart_by_its_first_step() {
+    let mut crew = Crew::asked("Look at both");
+    let launch = crew.waited_for("Read the server");
+    let unknown = crew.picture();
+    assert_eq!(unknown.members[0].agent_id(), None);
+    let mut step = by(launch.id, crew.turn.read("a.rs"));
+    step.agent_id = Some("a-server".to_owned());
+    crew.tell(step);
+    assert_eq!(crew.picture().members[0].agent_id(), Some("a-server"));
 }

@@ -350,9 +350,11 @@ pub(crate) fn failed_by_its_report(summary: &str) -> bool {
 }
 
 fn agent_of(event: &TraceEvent) -> Option<String> {
+    if is_launch(event) {
+        return launched_agent(output_of(event)?);
+    }
     let told = || match &event.payload {
         TracePayload::Report { agent, .. } => agent.clone(),
-        _ if is_launch(event) => launched_agent(output_of(event)?),
         _ => None,
     };
     event.agent_id.clone().or_else(told)

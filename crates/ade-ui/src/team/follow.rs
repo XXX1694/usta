@@ -3,14 +3,32 @@ use std::time::Instant;
 
 use ade_core::team::Member;
 use ade_core::{Picture, SessionId, Standing, time};
-use gpui_kit::{App, Context, Window, point};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 
 use super::film::Film;
+use super::lanes::Lanes;
+use super::thread::open_now;
 use super::tree::in_order;
-use super::{Only, TeamView};
+use super::{Look, Only, TeamView};
 use crate::cockpit::rests;
 use crate::motion::now;
-use crate::tokens::{motion, team};
+use crate::tokens::{motion, space, team};
+
+#[derive(Clone, Copy)]
+pub(super) struct End {
+    stands: bool,
+    of: Pixels,
+}
+
+impl Default for End {
+    fn default() -> Self {
+        Self {
+            stands: true,
+            of: px(0.),
+        }
+    }
+}
 
 pub(super) struct Kept {
     session: SessionId,
@@ -29,7 +47,7 @@ impl TeamView {
             self.member = None;
             self.only = Only::default();
             self.stepping = None;
-            self.told.set(0);
+            self.end.set(End::default());
             self.seen.forget();
             self.rests.clear();
             self.kept.replace(None);
@@ -79,19 +97,58 @@ impl TeamView {
     }
 
     pub(super) fn lay_the_walk(&mut self, picture: &Picture, window: &Window, cx: &App) {
-        let rows = in_order(picture);
-        let order = rows.iter().map(|(member, _)| member.key()).collect();
+        let order = match self.look {
+            Look::Thread => {
+                let open = open_now(picture, &Lanes::of(picture));
+                open.iter().map(|member| member.key()).collect()
+            }
+            Look::Tree | Look::Score => {
+                let rows = in_order(picture);
+                rows.iter().map(|(member, _)| member.key()).collect()
+            }
+        };
         let held = self.walk.holds(window, cx);
         self.walk.lay(order, None, held);
     }
 
-    pub(super) fn keep_the_end_in_sight(&self, rows: usize) {
-        let before = self.told.replace(rows);
-        let (at, most) = (self.feed.offset(), self.feed.max_offset());
-        let was_at_the_end = before == 0 || at.y.abs() + team::WORD >= most.y.abs();
-        if rows != before && was_at_the_end {
-            self.feed.scroll_to_bottom();
+    pub(super) fn at_the_end(&self) -> impl IntoElement + use<> {
+        let (feed, end) = (self.feed.clone(), Rc::clone(&self.end));
+        let room = feed.bounds().size.height;
+        canvas(
+            move |_, window, cx| {
+                if feed.bounds().size.height != room {
+                    window.defer(cx, |window, _| window.refresh());
+                }
+                let most = feed.max_offset().y.abs();
+                let is_there = feed.offset().y.abs() + px(1.) >= most;
+                let End { stands, of } = end.get();
+                if of == most {
+                    end.set(End {
+                        stands: is_there,
+                        of,
+                    });
+                    return;
+                }
+                end.set(End { stands, of: most });
+                if stands && !is_there {
+                    feed.set_offset(point(px(0.), -most));
+                    window.defer(cx, |window, _| window.refresh());
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_0()
+    }
+
+    pub(super) fn spare_room(&self, rows: usize) -> Pixels {
+        let row = team::WORD + space::S1;
+        let room = self.feed.bounds().size.height;
+        let told = row * rows as f32 - space::S1 + space::S4;
+        if room <= row || told <= room {
+            return Pixels::ZERO;
         }
+        px(f32::from(room + space::S1 - space::S4) % f32::from(row))
     }
 
     pub(super) fn keep_the_clock(&mut self, cx: &Context<Self>) {
@@ -113,7 +170,7 @@ impl TeamView {
         };
         let film = Film::of(team);
         self.film = Some(film);
-        self.told.set(0);
+        self.end.set(End::default());
         self.start(cx);
     }
 
@@ -121,7 +178,7 @@ impl TeamView {
         self.film = None;
         self.stepping = None;
         self.seen.forget();
-        self.told.set(0);
+        self.end.set(End::default());
         cx.notify();
     }
 
@@ -193,6 +250,6 @@ impl TeamView {
         let to = if down { at.y - step } else { at.y + step };
         let least = -most.y.abs();
         self.page
-            .set_offset(point(at.x, to.clamp(least, gpui_kit::Pixels::ZERO)));
+            .set_offset(point(at.x, to.clamp(least, Pixels::ZERO)));
     }
 }

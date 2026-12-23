@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 
 use super::TeamView;
-use super::words::{BACK_TO_NOW, span};
+use super::words::{BACK_TO_NOW, stamp};
 use crate::fill;
 use crate::ids;
 use crate::motion::now;
@@ -144,7 +144,7 @@ impl TeamView {
         let began = film.reel.time_at(Duration::ZERO)?;
         let ended = film.reel.time_at(whole)?;
         let moment = film.reel.time_at(at)?;
-        let told = format!("{} / {}", span(moment - began), span(ended - began));
+        let told = format!("{} / {}", stamp(moment - began), stamp(ended - began));
         let (icon, word) = match film.plays() {
             true => (IconName::Pause, PAUSE),
             false => (IconName::Play, PLAY),

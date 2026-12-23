@@ -31,12 +31,12 @@ use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
 use crate::motion::now;
-use crate::session::SessionView;
 use crate::session::cards::Rest;
+use crate::session::{CardsMoved, SessionView};
 use crate::tokens::space;
 use eye::{Arrivals, Eye, Seen};
 use film::Film;
-use follow::Kept;
+use follow::{End, Kept};
 use who::Cast;
 
 const LOOK: &str = "USTA_TEAM_LOOK";
@@ -79,11 +79,11 @@ pub struct TeamView {
     rows: ScrollHandle,
     feed: ScrollHandle,
     page: ScrollHandle,
-    told: Cell<usize>,
+    end: Rc<Cell<End>>,
     kept: RefCell<Option<Kept>>,
     ticking: Option<Task<()>>,
     stepping: Option<Task<()>>,
-    _following: Subscription,
+    _following: [Subscription; 2],
 }
 
 impl TeamView {
@@ -92,7 +92,10 @@ impl TeamView {
         session: Entity<SessionView>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let following = cx.observe(&cockpit, |this, _, cx| this.follow(cx));
+        let following = [
+            cx.observe(&cockpit, |this, _, cx| this.follow(cx)),
+            cx.subscribe(&session, |_, _, _: &CardsMoved, cx| cx.notify()),
+        ];
         Self {
             cockpit,
             session,
@@ -107,7 +110,7 @@ impl TeamView {
             rows: ScrollHandle::new(),
             feed: ScrollHandle::new(),
             page: ScrollHandle::new(),
-            told: Cell::new(0),
+            end: Rc::default(),
             kept: RefCell::default(),
             ticking: None,
             stepping: None,
@@ -168,9 +171,9 @@ impl TeamView {
         });
     }
 
-    fn show_card(&mut self, _: EventId, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_card(&mut self, card: EventId, window: &mut Window, cx: &mut Context<Self>) {
         self.session
-            .update(cx, |session, cx| session.reach_request(window, cx));
+            .update(cx, |session, cx| session.reach_card(card, window, cx));
     }
 
     fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -179,7 +182,13 @@ impl TeamView {
         let live = self.live(cx)?;
         self.end_the_film_at_its_end(at);
         let picture = match &self.film {
-            Some(film) => Rc::new(film.reel.picture(film.at(at))?),
+            Some(film) => {
+                let picture = film.reel.picture(film.at(at))?;
+                Rc::new(match film.is_over(at) && live.main.ended().is_some() {
+                    true => picture.at_rest(),
+                    false => picture,
+                })
+            }
             None => live,
         };
         if self.film.is_none() {
@@ -211,11 +220,10 @@ impl TeamView {
             let team = view.cockpit.read(cx).team()?;
             view.page((team, key), whole, &eye, cx)
         });
-        let width = view.cockpit.read(cx).panel_width() - space::S3 * 2.;
         let body = page.unwrap_or_else(|| {
             let drawn = match view.look {
                 Look::Tree => view.tree(whole.0, whole.1, &eye, window, cx),
-                Look::Score => view.score(whole.0, whole.1, &eye, width, window, cx),
+                Look::Score => view.score(whole.0, whole.1, &eye, window, cx),
                 Look::Thread => view.thread(whole.0, whole.1, &eye, window, cx),
             };
             v_flex()

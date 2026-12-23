@@ -106,6 +106,32 @@ impl Set<'_> {
         }
     }
 
+    fn question(&mut self) -> EventId {
+        let id = self.shown();
+        self.cockpit.read_with(self.cx, |cockpit, _| {
+            let told = cockpit.state().timeline(id).unwrap();
+            told.awaiting_user().unwrap().key()
+        })
+    }
+
+    fn leave_the_chat_unrested(&mut self) {
+        let id = self.shown();
+        let first = self.cockpit.read_with(self.cx, |cockpit, _| {
+            cockpit.state().timeline(id).unwrap().items()[0].key()
+        });
+        let session = self
+            .shell
+            .read_with(self.cx, |shell, _| shell.session().clone());
+        session.update(self.cx, |session, cx| assert!(session.go_to(first, cx)));
+        frame(self.cx);
+        frame(self.cx);
+    }
+
+    fn leave_the_end(&mut self) {
+        self.leave_the_chat_unrested();
+        self.rest();
+    }
+
     fn tab(&mut self) -> PanelTab {
         self.cockpit
             .read_with(self.cx, |cockpit, _| cockpit.panel_tab())
@@ -208,15 +234,40 @@ fn a_file_of_two_agents_is_named_and_opens_its_changes(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
-fn a_permission_is_answered_from_the_team(cx: &mut TestAppContext) {
+fn a_question_the_chat_shows_is_only_pointed_to(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     set.cue(2);
+    set.rest();
+    let card = set.question();
+    assert!(set.sees(ids::permission_card(card)));
+    assert!(set.sees(ids::team_ask(card, "way")));
+    assert!(!set.sees(ids::team_ask(card, "card")), "one Allow, not two");
+    let (count, _watching) = set.wakeups();
+    live_for(Duration::from_secs(3), set.cx);
+    assert!(count.get() <= 4, "{} wakeups in 3 s", count.get());
+}
+
+#[gpui_kit::test]
+fn a_question_out_of_sight_is_asked_beside_until_it_is_back(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
+    set.rest();
+    let card = set.question();
+    set.leave_the_end();
+    assert!(set.sees(ids::team_ask(card, "card")));
+    assert!(!set.sees(ids::team_ask(card, "way")));
+    set.click(ids::team_ask(card, "chat"));
+    assert!(set.sees(ids::team_ask(card, "way")), "it is in sight again");
+    assert!(!set.sees(ids::team_ask(card, "card")));
+}
+
+#[gpui_kit::test]
+fn a_permission_is_answered_from_the_team(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
     assert_eq!(set.standing(1), Standing::AsksYou);
-    let id = set.shown();
-    let card = set.cockpit.read_with(set.cx, |cockpit, _| {
-        let told = cockpit.state().timeline(id).unwrap();
-        told.awaiting_user().unwrap().key()
-    });
+    let card = set.question();
+    set.leave_the_chat_unrested();
     let mut heard = set.bus.subscribe();
     let allow = ids::team_ask(card, "Allow");
     set.cx.update(|window, cx| window.click(allow.clone(), cx));

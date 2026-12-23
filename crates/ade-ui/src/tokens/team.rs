@@ -13,19 +13,23 @@ pub const LANE: f32 = 24.;
 pub const ROW: Pixels = px(48.);
 pub const COMPACT: Pixels = px(28.);
 pub const CROWD: usize = 7;
+pub const LOW: Pixels = px(720.);
 pub const WORD: Pixels = px(44.);
 pub const TIME: Pixels = px(36.);
 pub const CORNER: f32 = 7.;
 pub const DOT: f32 = 3.5;
 pub const TREE_SHARE: f32 = 0.56;
+pub const SCORE_SHARE: f32 = 0.68;
 
-pub const LABEL_SHARE: f32 = 0.42;
-pub const LABEL_MOST: Pixels = px(260.);
+pub const LANE_ROW: Pixels = px(62.);
+pub const LANE_COMPACT: Pixels = px(37.);
 pub const AXIS: Pixels = px(22.);
-pub const BAR: f32 = 8.;
+pub const BAR: f32 = 6.;
+pub const UNDER_BAR: f32 = 5.;
 
 pub const THREAD: f32 = 16.;
-pub const THREADS_MOST: usize = 9;
+pub const THREADS_ROOM: f32 = 96.;
+pub const THREAD_BEND: f32 = 14.;
 
 pub const ASKED_LINES: usize = 8;
 pub const TASK_LINES: usize = 6;

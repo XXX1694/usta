@@ -1,13 +1,15 @@
 use std::rc::Rc;
 
-use ade_core::team::Entry;
+use ade_core::team::{Entry, What};
 use ade_core::{
     AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload, UserReply,
 };
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, ClickEvent, Context, Role as Aria, SharedString, TestSupportExt, Window, div,
+};
 
 use super::TeamView;
 use super::who::{Cast, mark};
@@ -23,6 +25,7 @@ use crate::words::Words as _;
 const ALLOW: &str = "Allow";
 const DENY: &str = "Deny";
 const IN_THE_CHAT: &str = "Read it in the chat";
+const ANSWER_THERE: &str = "Answer in the chat";
 const ASKS: &str = "asks you something";
 
 struct Asked {
@@ -118,17 +121,57 @@ impl TeamView {
         let mut cards = Vec::new();
         for (member, ask) in open {
             let line = mark(member, is_alone, size::TITLE_LINE, cx);
-            let name = cast.name(member.key());
-            cards.extend(self.ask_card(ask, line, &name, window, cx));
+            if self.session.read(cx).shows_card(ask.id) {
+                cards.push(self.way_to_the_card(ask, line, cx));
+                continue;
+            }
+            let name = cast.short(member.key());
+            let task = member.task();
+            cards.extend(self.ask_card(ask, line, (&name, task), window, cx));
         }
         cards
+    }
+
+    fn way_to_the_card(&self, ask: &Entry, sign: AnyElement, cx: &Context<Self>) -> AnyElement {
+        let id = ask.id;
+        let what = match &ask.what {
+            What::Ask(asked) => asked.what.clone(),
+            _ => String::new(),
+        };
+        let hover = fill::hover(cx);
+        h_flex()
+            .id(ids::team_ask(id, "way"))
+            .flex_none()
+            .w_full()
+            .h(size::ROW_XL)
+            .mt(space::S2)
+            .px(space::S2)
+            .gap(space::S2)
+            .rounded(radius::MD)
+            .role(Aria::Button)
+            .aria_label(format!("{ANSWER_THERE}: {what}"))
+            .hover(move |row| row.bg(hover))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, window, cx| this.show_card(id, window, cx)))
+            .child(sign)
+            .child(div().flex_1().min_w_0().child(mono(what, cx).truncate()))
+            .child(
+                div()
+                    .flex_none()
+                    .type_meta()
+                    .font_medium()
+                    .text_color(fill::waiting(cx))
+                    .child(ANSWER_THERE),
+            )
+            .test_support()
+            .into_any_element()
     }
 
     fn ask_card(
         &mut self,
         ask: &Entry,
         sign: AnyElement,
-        name: &str,
+        (name, task): (&str, &str),
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -185,14 +228,29 @@ impl TeamView {
             .slip(cx)
             .child(waits(!is_sent, cx))
             .child(
-                h_flex().w_full().gap(space::S2).child(sign).child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .type_body()
-                        .font_semibold()
-                        .child(SharedString::from(asked.title)),
-                ),
+                h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap(space::S2)
+                    .child(sign)
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .type_body()
+                                    .font_semibold()
+                                    .child(SharedString::from(asked.title)),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .type_meta()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child(SharedString::from(task.to_owned())),
+                            ),
+                    ),
             )
             .child(
                 mono(asked.text, cx)

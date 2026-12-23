@@ -1,6 +1,6 @@
 use ade_core::team::Member;
 use ade_core::{Party, Picture, Word, WordKind};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
 
@@ -14,6 +14,7 @@ use crate::tokens::{Type, radius, size, space, team};
 use crate::widgets::ROW_GROUP;
 
 const ARROW: &str = "→";
+const TALK: &str = "Messages";
 
 fn author<'a>(word: &Word, picture: &'a Picture) -> Option<&'a Member> {
     match &word.from {
@@ -146,29 +147,33 @@ impl TeamView {
             .enumerate()
             .map(|(place, word)| self.word_row(word, place, (picture, cast), eye, cx))
             .collect();
-        self.keep_the_end_in_sight(rows.len());
         v_flex()
             .flex_1()
             .min_h_0()
             .w_full()
-            .child(self.feed_head(picture, cast, cx))
+            .child(self.feed_head(TALK, picture, cast, cx))
             .child(
-                v_flex()
-                    .id(ids::TEAM_FEED)
+                div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .font_normal()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.feed)
                     .child(
-                        v_flex()
-                            .flex_none()
-                            .w_full()
-                            .pb(space::S4)
-                            .gap(space::S1)
-                            .children(rows),
-                    ),
+                        div()
+                            .id(ids::TEAM_FEED)
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.feed)
+                            .child(
+                                v_flex()
+                                    .flex_none()
+                                    .w_full()
+                                    .pb(space::S4 + self.spare_room(rows.len()))
+                                    .gap(space::S1)
+                                    .children(rows),
+                            ),
+                    )
+                    .child(self.at_the_end()),
             )
     }
 }

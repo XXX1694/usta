@@ -21,7 +21,6 @@ use crate::tokens::{Type, radius, size, space, team};
 use crate::widgets::{inline_icon, mono};
 use ade_core::timeline::file_name;
 
-const TALK: &str = "Messages";
 const CHANGED_BY_SEVERAL: &str = "changed by";
 
 fn is_a_check(member: &Member) -> bool {
@@ -52,7 +51,7 @@ impl TeamView {
         let replay = (!eye.is_a_film() && picture.words.len() > 1).then(|| {
             Button::new(ids::TEAM_REPLAY)
                 .ghost()
-                .icon(IconName::Play)
+                .icon(IconName::RotateCcw)
                 .tooltip(REPLAY)
                 .on_click(cx.listener(|this, _, _, cx| this.open_film(cx)))
         });
@@ -136,7 +135,13 @@ impl TeamView {
         Some(block.into_any_element())
     }
 
-    pub(super) fn feed_head(&self, picture: &Picture, cast: &Cast, cx: &Context<Self>) -> Div {
+    pub(super) fn feed_head(
+        &self,
+        title: &'static str,
+        picture: &Picture,
+        cast: &Cast,
+        cx: &Context<Self>,
+    ) -> Div {
         let all: Vec<Only> = std::iter::once(Only::Everyone)
             .chain(
                 in_order(picture)
@@ -172,7 +177,7 @@ impl TeamView {
                     .type_caption()
                     .font_medium()
                     .text_color(cx.theme().muted_foreground)
-                    .child(TALK),
+                    .child(title),
             )
             .children(filter)
     }
@@ -183,7 +188,7 @@ impl TeamView {
             .map(|file| {
                 let signs = file.by.iter().filter_map(|key| {
                     let member = picture.who(*key).filter(|member| !member.is_main())?;
-                    Some(sign(member).mark(team::SIGN).into_any_element())
+                    Some(sign(member)?.mark(team::SIGN).into_any_element())
                 });
                 let path = file.path.clone();
                 let hover = fill::hover(cx);

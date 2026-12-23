@@ -162,6 +162,10 @@ impl Picture {
         if moment.part != Part::Opens {
             self.closes(moment, by);
         }
+        let mut members = self.members.iter_mut();
+        if let Some(member) = members.find(|it| by.is_some() && it.key() == by) {
+            member.known_as(moment.entry.agent_id.as_deref());
+        }
     }
 
     fn opens(&mut self, moment: &Moment, by: Option<EventId>) {
@@ -296,6 +300,10 @@ impl Picture {
 
     pub fn at_rest(mut self) -> Self {
         self.lets_go(self.at);
+        if self.main.is_open() {
+            let heard = self.main.heard();
+            self.main.ends(Standing::Done, heard);
+        }
         self.settles();
         self
     }

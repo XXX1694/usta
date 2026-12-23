@@ -16,6 +16,7 @@ use super::paint::{Mark, line, on_the_way, sketch};
 use super::tree::{doing, title_of};
 use super::who::{Cast, mark, sign};
 use super::words::{self, since, told};
+use crate::agent_look::Sign;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
@@ -24,17 +25,38 @@ use crate::tokens::{Type, radius, size, space, team};
 
 type Key = Option<EventId>;
 
+const FROM_NOW: &str = "Now, and back in time";
 const KNOT: f32 = 3.0;
 const BESIDE: f32 = 5.0;
+const BELOW: f32 = 2.0;
 
-fn width(lanes: &Lanes) -> f32 {
-    let lanes = lanes.count().min(team::THREADS_MOST);
-    lanes as f32 * team::THREAD
+#[derive(Clone, Copy)]
+struct Room {
+    pitch: f32,
+    left: f32,
 }
 
-fn across(lane: usize) -> f32 {
-    let lane = lane.min(team::THREADS_MOST - 1);
-    f32::from(space::S2) + lane as f32 * team::THREAD
+impl Room {
+    fn of(lanes: &Lanes) -> Self {
+        let count = lanes.count() as f32;
+        let pitch = team::THREAD.min(team::THREADS_ROOM / count);
+        Self {
+            pitch,
+            left: count * pitch + f32::from(space::S2),
+        }
+    }
+
+    fn across(self, lane: usize) -> f32 {
+        f32::from(space::S2) + lane as f32 * self.pitch
+    }
+}
+
+pub(super) fn open_now<'a>(picture: &'a Picture, lanes: &Lanes) -> Vec<&'a Member> {
+    let last = picture.words.len();
+    let members = picture.members.iter().filter(|member| member.is_open());
+    let mut open: Vec<&Member> = std::iter::once(&picture.main).chain(members).collect();
+    open.sort_by_key(|member| lanes.lane_at(member.key(), last));
+    open
 }
 
 fn down(row: usize) -> f32 {
@@ -52,27 +74,44 @@ fn thread_ink(member: Option<&Member>, is_open: bool, cx: &App) -> Hsla {
     }
 }
 
-fn threads(lanes: &Lanes, picture: &Picture, open: &[Key], eye: &Eye<'_>, cx: &App) -> Vec<Mark> {
+fn threads(
+    (lanes, room): (&Lanes, Room),
+    picture: &Picture,
+    open: &[Key],
+    eye: &Eye<'_>,
+    cx: &App,
+) -> Vec<Mark> {
     let mut marks = Vec::new();
     let count = picture.words.len();
     let quiet: Hsla = rgb(drawn::EDGE).into();
+    let told = |row: usize| down((open.len() + count).saturating_sub(row + 1));
     for run in lanes.runs() {
-        let is_open = run.until.is_none();
-        let own_row = open.iter().position(|key| *key == run.who);
-        let end = match (run.until, own_row) {
-            (Some(until), _) => until,
-            (None, Some(at)) => count + at,
-            (None, None) => continue,
-        };
-        let x = across(run.lane);
+        let x = room.across(run.lane);
         let ink = match run.who {
             None => quiet,
-            who => thread_ink(picture.who(who), is_open, cx),
+            who => thread_ink(picture.who(who), run.until.is_none(), cx),
         };
-        marks.push(line(
-            vec![Spot::new(x, down(run.from)), Spot::new(x, down(end))],
-            ink,
-        ));
+        let began = match run.who {
+            None => told(run.from),
+            Some(_) => told(run.from) - team::THREAD_BEND,
+        };
+        let points = match run.until {
+            Some(until) => {
+                let word = picture.words.get(until);
+                let fails = word.is_some_and(|word| word.kind == WordKind::Fault);
+                let bend = if fails { 0.0 } else { team::THREAD_BEND };
+                vec![Spot::new(x, told(until) + bend), Spot::new(x, began)]
+            }
+            None => {
+                let Some(row) = open.iter().position(|key| *key == run.who) else {
+                    continue;
+                };
+                let y = down(row) + BELOW;
+                let beside = room.left + f32::from(space::S1);
+                vec![Spot::new(beside, y), Spot::new(x, y), Spot::new(x, began)]
+            }
+        };
+        marks.push(line(points, ink));
     }
     for (row, word) in picture.words.iter().enumerate() {
         let lane = |party: &Party| match party {
@@ -80,25 +119,38 @@ fn threads(lanes: &Lanes, picture: &Picture, open: &[Key], eye: &Eye<'_>, cx: &A
             Party::Member(key) => lanes.lane_at(Some(*key), row),
             Party::You | Party::Stranger(_) => None,
         };
-        let y = down(row);
+        let y = told(row);
         let share = eye.share(word.id(), word.at, team::TRAVEL);
         let ink = match word.kind {
             WordKind::Message => cx.theme().muted_foreground,
             _ => quiet,
         };
-        let from = lane(&word.from).map(across);
-        if let (Some(from), Some(to)) = (from, lane(&word.to).map(across))
+        let from = lane(&word.from).map(|lane| room.across(lane));
+        if let (Some(from), Some(to)) = (from, lane(&word.to).map(|lane| room.across(lane)))
             && word.kind != WordKind::Fault
         {
             let edge = if from < to { to - BESIDE } else { to + BESIDE };
-            let way = vec![Spot::new(from, y), Spot::new(edge, y)];
+            let way = match word.kind {
+                WordKind::Report => vec![
+                    Spot::new(from, y + team::THREAD_BEND),
+                    Spot::new(from, y),
+                    Spot::new(to, y),
+                ],
+                _ if lanes.starts_at(&word.to, row) => vec![
+                    Spot::new(from, y),
+                    Spot::new(to, y),
+                    Spot::new(to, y - team::THREAD_BEND),
+                ],
+                _ => vec![Spot::new(from, y), Spot::new(edge, y)],
+            };
+            let has_a_head = way.len() == 2;
             marks.push(Mark::Line {
                 points: way.clone(),
                 ink,
                 shown: share,
                 dashed: false,
             });
-            if share >= 1.0 {
+            if share >= 1.0 && has_a_head {
                 marks.push(Mark::Head {
                     tip: Spot::new(edge, y),
                     from: Spot::new(from, y),
@@ -109,7 +161,7 @@ fn threads(lanes: &Lanes, picture: &Picture, open: &[Key], eye: &Eye<'_>, cx: &A
         }
         if let Some(from) = from {
             let tint = match &word.from {
-                Party::Member(key) => picture.member(*key).map(|member| sign(member).ink()),
+                Party::Member(key) => picture.member(*key).and_then(sign).map(Sign::ink),
                 _ => Some(cx.theme().ring),
             };
             marks.push(Mark::Dot {
@@ -262,48 +314,39 @@ impl TeamView {
         cx: &Context<Self>,
     ) -> AnyElement {
         let lanes = Lanes::of(picture);
-        let main = std::iter::once(&picture.main);
-        let open: Vec<&Member> = picture
-            .members
-            .iter()
-            .filter(|member| member.is_open())
-            .chain(main)
-            .collect();
+        let open = open_now(picture, &lanes);
         let keys: Vec<Key> = open.iter().map(|member| member.key()).collect();
-        let marks = threads(&lanes, picture, &keys, eye, cx);
-        let told = picture.words.iter().enumerate();
-        let mut rows: Vec<AnyElement> = told
-            .map(|word| self.told_row(word, (picture, cast), eye, cx))
-            .collect();
-        rows.extend(
-            open.iter()
-                .map(|member| self.now_row(member, (picture, cast), eye, window, cx)),
-        );
-        self.keep_the_end_in_sight(rows.len());
-        let left = px(width(&lanes)) + space::S2;
+        let room = Room::of(&lanes);
+        let marks = threads((&lanes, room), picture, &keys, eye, cx);
+        let now = open
+            .iter()
+            .map(|member| self.now_row(member, (picture, cast), eye, window, cx));
+        let told = picture.words.iter().enumerate().rev();
+        let told = told.map(|word| self.told_row(word, (picture, cast), eye, cx));
+        let rows: Vec<AnyElement> = now.chain(told).collect();
         v_flex()
             .size_full()
-            .child(self.feed_head(picture, cast, cx))
             .children(self.shared_files(picture, cx))
+            .child(self.feed_head(FROM_NOW, picture, cast, cx))
             .child(
-                div()
-                    .id(ids::TEAM_FEED)
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.feed)
-                    .child(
-                        v_flex()
-                            .relative()
-                            .flex_none()
-                            .w_full()
-                            .pl(left)
-                            .pb(space::S4)
-                            .gap(space::S1)
-                            .children(rows)
-                            .child(sketch(move |_| marks)),
-                    ),
+                div().relative().flex_1().min_h_0().w_full().child(
+                    div()
+                        .id(ids::TEAM_FEED)
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.feed)
+                        .child(
+                            v_flex()
+                                .relative()
+                                .flex_none()
+                                .w_full()
+                                .pl(px(room.left))
+                                .pb(space::S4)
+                                .gap(space::S1)
+                                .children(rows)
+                                .child(sketch(move |_| marks)),
+                        ),
+                ),
             )
             .into_any_element()
     }

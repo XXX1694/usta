@@ -126,6 +126,12 @@ impl SessionView {
             .child(own)
     }
 
+    pub(super) fn foot_of(&self, ix: usize, key: EventId) -> Option<(Pixels, Pixels)> {
+        let row = self.list.bounds_for_item(ix)?;
+        let height = self.hold.measured.borrow().heights.get(&key).copied()?;
+        Some((row.top() + height, height))
+    }
+
     pub(super) fn remember_the_top(&self, cx: &App) {
         let ix = self.list.logical_scroll_top().item_ix;
         let seen =

@@ -102,6 +102,13 @@ impl Plan {
     }
 }
 
+pub(super) fn is_tight(picture: &Picture, window: &Window) -> bool {
+    let asks = |member: &Member| member.standing() == Standing::AsksYou;
+    let is_low = window.viewport_size().height < team::LOW;
+    let gives_room_to_a_question = is_low && picture.members.iter().any(asks);
+    picture.members.len() >= team::CROWD || gives_room_to_a_question
+}
+
 pub(super) fn travels(word: &Word) -> Option<(Key, Key)> {
     let key = |party: &Party| match party {
         Party::Main => Some(None),
@@ -244,7 +251,7 @@ impl TeamView {
                 .flex_none()
                 .type_meta()
                 .text_color(fill::idle(cx))
-                .child(SharedString::from(cast.name(key)))
+                .child(SharedString::from(cast.short(key)))
         });
         let body = if is_compact {
             h_flex()
@@ -253,7 +260,9 @@ impl TeamView {
                 .h_full()
                 .gap(space::S3)
                 .child(title.flex_1())
-                .child(doing(member, cast, cx).max_w(relative(0.45)))
+                .when(!is_told_by_its_look(member), |line| {
+                    line.child(doing(member, cast, cx).max_w(relative(0.45)))
+                })
         } else {
             v_flex().flex_1().min_w_0().child(title.w_full()).child(
                 h_flex()
@@ -310,7 +319,7 @@ impl TeamView {
         cx: &Context<Self>,
     ) -> AnyElement {
         let rows = in_order(picture);
-        let height = match rows.len() > team::CROWD {
+        let height = match is_tight(picture, window) {
             true => team::COMPACT,
             false => team::ROW,
         };
@@ -343,6 +352,10 @@ impl TeamView {
             .child(self.feed(picture, cast, eye, cx))
             .into_any_element()
     }
+}
+
+fn is_told_by_its_look(member: &Member) -> bool {
+    member.standing() == Standing::Done
 }
 
 pub(super) fn state_ink(member: &Member, cx: &App) -> Hsla {

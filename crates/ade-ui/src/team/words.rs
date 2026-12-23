@@ -69,13 +69,17 @@ pub(super) fn standing(member: &Member) -> &'static str {
 
 fn waits(member: &Member, cast: &Cast) -> String {
     match member.waits_for() {
-        [only] => format!("Waits for {}", cast.within(Some(*only))),
+        [only] if cast.has_a_name(*only) => format!("Waits for {}", cast.name(Some(*only))),
+        [only] => format!("Waits for: {}", cast.name(Some(*only))),
         many => format!("Waits for {}", counted(many.len(), "agent")),
     }
 }
 
 pub(super) fn now(member: &Member, cast: &Cast) -> Said {
-    let report = || member.report().map(|(_, text)| first_words(text));
+    let report = || {
+        let report = member.report().map(|(_, text)| text);
+        report.or(member.said()).map(first_words)
+    };
     match member.standing() {
         Standing::Starts => Said::plain(STARTING),
         Standing::Works => match (member.doing(), member.said()) {
@@ -105,8 +109,17 @@ pub(super) fn span(length: TimeDelta) -> String {
     clock(Duration::from_secs(seconds))
 }
 
+pub(super) fn stamp(length: TimeDelta) -> String {
+    let seconds = length.num_seconds().max(0);
+    let (hours, minutes) = (seconds / 3_600, seconds / 60 % 60);
+    match hours {
+        0 => format!("{minutes}:{:02}", seconds % 60),
+        _ => format!("{hours}:{minutes:02}:{:02}", seconds % 60),
+    }
+}
+
 pub(super) fn since(picture: &Picture, at: DateTime<Utc>) -> String {
-    span(at - picture.began)
+    stamp(at - picture.began)
 }
 
 pub(super) fn cost(count: u64) -> String {
@@ -180,9 +193,10 @@ pub(super) fn parties(word: &Word, cast: &Cast) -> (String, Option<String>) {
         Party::Stranger(name) if ade_core::deeds::is_an_id(name) => AN_AGENT.to_owned(),
         Party::Stranger(name) => name.clone(),
     };
-    let to = match word.kind {
-        WordKind::Fault => None,
-        _ => Some(named(&word.to)),
+    let to = match (word.kind, &word.to) {
+        (WordKind::Fault, _) => None,
+        (WordKind::Task, Party::Member(key)) => Some(cast.short(Some(*key))),
+        (_, to) => Some(named(to)),
     };
     (named(&word.from), to)
 }

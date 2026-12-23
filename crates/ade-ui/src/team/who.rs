@@ -4,7 +4,7 @@ use ade_core::team::Member;
 use ade_core::{AgentKind, AgentStatus, EventId, Picture, Standing};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Hsla, Pixels};
+use gpui_kit::{AnyElement, App, Hsla, Pixels, div};
 
 use super::words::MAIN;
 use crate::agent_look::{Sign, sign_of};
@@ -15,8 +15,14 @@ use crate::role::Role;
 use crate::tokens::{space, team};
 use crate::widgets::still_mark;
 
+struct Called {
+    name: String,
+    role: String,
+    is_given: bool,
+}
+
 pub(super) struct Cast {
-    names: HashMap<EventId, String>,
+    called: HashMap<EventId, Called>,
 }
 
 fn capitalized(kind: &str) -> String {
@@ -41,37 +47,55 @@ fn noun(member: &Member) -> String {
 
 impl Cast {
     pub(super) fn of(picture: &Picture) -> Self {
+        let has_no_word = |it: &&Member| it.name().is_none() && it.task().is_empty();
         let mut alike: HashMap<String, usize> = HashMap::new();
-        let nameless = || picture.members.iter().filter(|it| it.name().is_none());
-        for member in nameless() {
+        for member in picture.members.iter().filter(has_no_word) {
             *alike.entry(noun(member)).or_default() += 1;
         }
         let mut met: HashMap<String, usize> = HashMap::new();
-        let named = picture.members.iter().filter_map(|member| {
-            let key = member.key()?;
-            if let Some(name) = member.name() {
-                return Some((key, name.to_owned()));
-            }
-            let noun = noun(member);
+        let mut numbered = |noun: String| {
             let place = met.entry(noun.clone()).or_default();
             *place += 1;
             let is_one_of_many = alike.get(&noun).is_some_and(|count| *count > 1);
-            Some((
-                key,
-                match is_one_of_many {
-                    true => format!("{noun} {place}"),
-                    false => noun,
-                },
-            ))
+            match is_one_of_many {
+                true => format!("{noun} {place}"),
+                false => noun,
+            }
+        };
+        let called = picture.members.iter().filter_map(|member| {
+            let role = noun(member);
+            let name = match (member.name(), member.task()) {
+                (Some(name), _) => name.to_owned(),
+                (None, "") => numbered(role.clone()),
+                (None, task) => task.to_owned(),
+            };
+            let called = Called {
+                name,
+                role,
+                is_given: member.name().is_some(),
+            };
+            Some((member.key()?, called))
         });
         Self {
-            names: named.collect(),
+            called: called.collect(),
         }
     }
 
     pub(super) fn name(&self, key: Option<EventId>) -> String {
-        let known = key.and_then(|key| self.names.get(&key));
-        known.cloned().unwrap_or_else(|| MAIN.to_owned())
+        let known = key.and_then(|key| self.called.get(&key));
+        known.map_or_else(|| MAIN.to_owned(), |called| called.name.clone())
+    }
+
+    pub(super) fn short(&self, key: Option<EventId>) -> String {
+        let known = key.and_then(|key| self.called.get(&key));
+        match known {
+            Some(called) if !called.is_given => called.role.clone(),
+            _ => self.name(key),
+        }
+    }
+
+    pub(super) fn has_a_name(&self, key: EventId) -> bool {
+        self.called.get(&key).is_some_and(|called| called.is_given)
     }
 
     pub(super) fn within(&self, key: Option<EventId>) -> String {
@@ -82,8 +106,13 @@ impl Cast {
     }
 }
 
-pub(super) fn sign(member: &Member) -> Sign {
-    sign_of(member.agent_id().or(Some(member.kind())))
+pub(super) fn sign(member: &Member) -> Option<Sign> {
+    if let Some(agent) = member.agent_id() {
+        return Some(sign_of(Some(agent)));
+    }
+    let key = member.key()?;
+    let is_yet_to_be_known = member.standing() == Standing::Starts;
+    (!is_yet_to_be_known).then(|| sign_of(Some(&key.to_string())))
 }
 
 pub(super) fn ink(standing: Standing, cx: &App) -> Hsla {
@@ -136,7 +165,9 @@ pub(super) fn mark(member: &Member, is_alone: bool, line: Pixels, cx: &App) -> A
         .h(line)
         .gap(space::S0_5)
         .when(!is_alone, |mark| {
-            mark.child(slot(sign(member).mark(team::SIGN)))
+            mark.child(slot(
+                div().children(sign(member).map(|sign| sign.mark(team::SIGN))),
+            ))
         })
         .child(role)
         .into_any_element()
@@ -164,17 +195,20 @@ mod tests {
     }
 
     #[test]
-    fn whoever_has_no_name_is_called_by_role_and_counted_among_the_like() {
+    fn whoever_has_no_name_is_called_by_its_task() {
         assert_eq!(
             cast(Scene::Team),
             [
-                "Implementer 1",
-                "Implementer 2",
-                "Implementer 3",
-                "Verifier"
+                "Keep receipts on the phone",
+                "Add a receipt in the expense form",
+                "Send receipts when there is a network",
+                "Check the parts together",
             ]
         );
         assert_eq!(cast(Scene::TeamNamed), ["storage", "form", "upload"]);
-        assert_eq!(cast(Scene::TeamOne), ["Explorer"]);
+        assert_eq!(
+            cast(Scene::TeamOne),
+            ["Find what makes the list of trips slow"]
+        );
     }
 }
