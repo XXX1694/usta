@@ -156,7 +156,9 @@ impl Cockpit {
         let watching = Watching {
             _eye: Rc::clone(&self.watch.eyes),
         };
-        self.keep_looking(cx);
+        if self.watch.looked_at.is_some() {
+            self.look(cx);
+        }
         watching
     }
 

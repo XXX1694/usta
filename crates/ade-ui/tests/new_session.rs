@@ -13,7 +13,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use support::keys::{has_focus, press};
-use support::mac::{API_KEY, Mac, SIGNED_IN, until};
+use support::mac::{API_KEY, Mac, SIGNED_IN, SIGNED_OUT, until};
 use support::repo::Repo;
 use support::{cockpit, frame, open, use_plain_shell, wait_until};
 
@@ -96,6 +96,25 @@ fn a_signed_out_person_is_told_here_and_may_start_anyway(cx: &mut TestAppContext
         !shows(cx, ids::NEW_SESSION_IN_THE_WAY)
     });
     assert_eq!(label(cx, ids::NEW_SESSION_START), "Start");
+}
+
+#[gpui_kit::test]
+fn somebody_who_signed_out_elsewhere_is_told_when_the_form_opens(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    mac.account("bin", SIGNED_IN);
+    let folder = tempfile::tempdir().unwrap();
+    let (_, cockpit, cx) = looked(&mac, folder.path(), cx);
+    assert!(!shows(cx, ids::NEW_SESSION_IN_THE_WAY));
+    cx.update(|window, cx| window.close_dialog(cx));
+    frame(cx);
+
+    mac.account("bin", SIGNED_OUT);
+    open_form(&cockpit, cx);
+    until(cx, "the word about the account", |cx| {
+        shows(cx, ids::NEW_SESSION_MEND)
+    });
+    assert_eq!(label(cx, ids::NEW_SESSION_MEND), "Sign in");
 }
 
 #[gpui_kit::test]
