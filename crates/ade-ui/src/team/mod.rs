@@ -135,6 +135,11 @@ impl TeamView {
         cx.notify();
     }
 
+    pub fn take_the_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(self.walk.focus(), cx);
+        cx.notify();
+    }
+
     pub fn opened(&self) -> Option<Option<EventId>> {
         self.member
     }

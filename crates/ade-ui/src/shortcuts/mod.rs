@@ -340,7 +340,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let cockpit = shell.read(cx).cockpit().clone();
         if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {
             toasts::push(Toast::info(NO_TEAM).key(NO_TEAM), window, cx);
+            return;
         }
+        let team = shell.read(cx).panel().read(cx).team().clone();
+        team.update(cx, |team, cx| team.take_the_keyboard(window, cx));
     });
     in_cockpit::<NextSession>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.step_session(1, cx);

@@ -178,15 +178,17 @@ fn the_chat_leads_to_the_team_while_it_is_out_of_sight(cx: &mut TestAppContext) 
     set.press("cmd-shift-g");
     set.press("cmd-shift-t");
     assert_eq!(set.tab(), PanelTab::Team);
+    set.click(ids::team_member(None));
+    set.press("escape");
+    assert_eq!(set.opened(), None, "the key brought the keyboard along");
 }
 
 #[gpui_kit::test]
 fn the_team_is_walked_without_a_mouse(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
-    let (storage, form) = (set.key(0), set.key(1));
-    set.click(ids::team_member(Some(storage)));
-    set.press("escape");
-    assert_eq!(set.opened(), None);
+    let form = set.key(1);
+    set.press("cmd-shift-t");
+    set.press("down");
     set.press("down");
     set.press("enter");
     assert_eq!(set.opened(), Some(Some(form)));
@@ -302,8 +304,7 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
     }
     set.rest();
     let last = set.key(14);
-    set.click(ids::team_member(None));
-    set.press("escape");
+    set.press("cmd-shift-t");
     set.press("end");
     set.press("enter");
     let opened = set.opened().flatten();
