@@ -44,9 +44,9 @@ impl Commits {
         let tree = cx.new(|cx| Tree::new(chronicle.clone(), cx));
         cx.observe(&tree, |_, _, cx| cx.notify()).detach();
         let variant = match std::env::var(VARIANT).as_deref() {
-            Ok("b") => Variant::Floors,
+            Ok("a") => Variant::Switch,
             Ok("c") => Variant::Unfolds,
-            _ => Variant::Switch,
+            _ => Variant::Floors,
         };
         Self {
             chronicle,

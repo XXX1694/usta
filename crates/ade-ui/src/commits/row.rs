@@ -12,8 +12,8 @@ use gpui_kit::{
 use super::look::Look;
 use super::words;
 use crate::motion::hover_fill;
-use crate::tokens::{Type, commits as token, inner_ring, radius, size, space, toc};
-use crate::widgets::{ROW_GROUP, glyph, maker_mark};
+use crate::tokens::{Type, commits as token, inner_ring, mix, radius, size, space, toc};
+use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
 const MOST_NAMES: usize = 3;
@@ -21,7 +21,6 @@ const MOST_NAMES: usize = 3;
 pub(super) struct Row<'a> {
     pub(super) commit: &'a Commit,
     pub(super) at: usize,
-    pub(super) by_agent: bool,
     pub(super) chosen: bool,
     pub(super) lit: bool,
     pub(super) ink: f32,
@@ -46,7 +45,7 @@ pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App
         .on_hover(track)
         .role(Role::ListItem)
         .aria_label(spoken)
-        .pl(look.lanes.text())
+        .pl(look.text(told.at))
         .pr(space::S2)
         .child(subject(look, told, cx))
         .children(names(look, told.at, cx))
@@ -68,14 +67,15 @@ fn words_ink(look: &Look, told: &Row<'_>, cx: &App) -> Hsla {
 }
 
 fn subject(look: &Look, told: &Row<'_>, cx: &App) -> Div {
-    let text = SharedString::from(told.commit.subject.to_string());
-    let kind = words::prefix(&text);
+    let (kind, words) = words::shown(&told.commit.subject, look.is_roomy(told.at));
+    let text = SharedString::from(words.to_owned());
     let aside = HighlightStyle {
         color: Some(fill::idle(cx).opacity(told.ink)),
         ..HighlightStyle::default()
     };
     let quiet = (kind > 0).then_some((0..kind, aside));
     h_flex()
+        .relative()
         .h(token::ROW)
         .flex_none()
         .w_full()
@@ -91,28 +91,33 @@ fn subject(look: &Look, told: &Row<'_>, cx: &App) -> Div {
                 .text_color(words_ink(look, told, cx))
                 .child(StyledText::new(text).with_highlights(quiet)),
         )
-        .child(aside_of(look, told, cx))
+        .child(age(look, told, cx))
 }
 
-fn aside_of(look: &Look, told: &Row<'_>, cx: &App) -> Div {
-    let quiet = fill::idle(cx).opacity(told.ink);
-    let standing = match look.history.standing(told.at) {
-        Standing::Shared => None,
-        Standing::OnlyHere => Some(IconName::ArrowUp),
-        Standing::OnlyThere => Some(IconName::ArrowDown),
+fn age(look: &Look, told: &Row<'_>, cx: &App) -> Div {
+    let now = time::now();
+    let said = SharedString::from(words::when(told.commit.at(), now));
+    let words = div()
+        .type_note()
+        .text_color(fill::idle(cx).opacity(told.ink))
+        .child(said);
+    if words::begins_a_time(&look.history, told.at, now) {
+        return h_flex().flex_none().child(words);
+    }
+    let ground = match told.chosen {
+        true => fill::hover(cx),
+        false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
     };
-    let when = words::when(told.commit.at(), time::now());
     h_flex()
-        .flex_none()
-        .gap(space::S1)
-        .children(told.by_agent.then(|| maker_mark(token::MARK, told.ink, cx)))
-        .children(standing.map(|icon| glyph(icon, size::DIGIT + space::S0_5, false, cx)))
-        .child(
-            div()
-                .type_note()
-                .text_color(quiet)
-                .child(SharedString::from(when)),
-        )
+        .absolute()
+        .top_0()
+        .right_0()
+        .bottom_0()
+        .pl(space::S2)
+        .bg(ground)
+        .invisible()
+        .group_hover(ROW_GROUP, |age| age.visible())
+        .child(words)
 }
 
 fn sign(name: &Name) -> IconName {
@@ -168,6 +173,13 @@ fn names(look: &Look, at: usize, cx: &App) -> Option<Div> {
                     .text_color(fill::idle(cx))
                     .child(SharedString::from(format!("+{more}"))),
             )
-        });
+        })
+        .children(words::apart(&look.history, at).map(|apart| {
+            div()
+                .flex_none()
+                .tabular()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(apart))
+        }));
     Some(div().mt(-space::S1).child(line.test_support()))
 }

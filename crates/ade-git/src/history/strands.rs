@@ -129,6 +129,7 @@ impl Strands {
     fn tie_loose_ends(&mut self, rows: u32) {
         let mut loose = std::mem::take(&mut self.loose);
         loose.sort_by_key(|end| (end.to, end.from));
+        self.reach_up_from_the_spine(&mut loose);
         let mut beside: Vec<usize> = Vec::new();
         let mut parent = NONE;
         for end in loose {
@@ -160,6 +161,22 @@ impl Strands {
                 from: end.from,
                 to: end.to,
                 strand,
+            });
+        }
+    }
+
+    fn reach_up_from_the_spine(&mut self, loose: &mut Vec<Loose>) {
+        let Some(top) = self.all.first().and_then(|spine| spine.first) else {
+            return;
+        };
+        let merged = |end: &Loose| end.to == top && end.strand.is_none();
+        if let Some(at) = loose.iter().position(merged) {
+            let Loose { from, to, .. } = loose.remove(at);
+            self.above[place(top)] = from;
+            self.edges.push(Edge {
+                from,
+                to,
+                strand: 0,
             });
         }
     }

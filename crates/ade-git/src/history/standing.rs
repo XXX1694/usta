@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use super::graph::{BEYOND, Graph, place};
 use super::refs::{NameKind, Refs};
 
@@ -5,6 +7,7 @@ const LOCAL: u8 = 1;
 const SERVER: u8 = 2;
 const HEAD: u8 = 4;
 const UPSTREAM: u8 = 8;
+const COUNTED: usize = 999;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Standing {
@@ -64,4 +67,28 @@ pub(super) fn standings(graph: &Graph, refs: &Refs) -> (Vec<Standing>, Option<Di
         })
         .collect();
     (standings, refs.upstream.and(refs.head).map(|_| distance))
+}
+
+pub(super) fn apart(graph: &Graph, refs: &Refs, standings: &[Standing]) -> HashMap<u32, u32> {
+    let mut counts = HashMap::new();
+    for tip in refs.tips().filter_map(|id| graph.row_of(id)) {
+        if standings[place(tip)] != Standing::Shared && !counts.contains_key(&tip) {
+            counts.insert(tip, reach(graph, tip, standings));
+        }
+    }
+    counts
+}
+
+fn reach(graph: &Graph, tip: u32, standings: &[Standing]) -> u32 {
+    let own = standings[place(tip)];
+    let mut seen = HashSet::from([tip]);
+    let mut waiting = vec![tip];
+    while let Some(at) = waiting.pop() {
+        for parent in graph.parents(at).iter().filter(|parent| **parent != BEYOND) {
+            if seen.len() < COUNTED && standings[place(*parent)] == own && seen.insert(*parent) {
+                waiting.push(*parent);
+            }
+        }
+    }
+    super::graph::row(seen.len())
 }

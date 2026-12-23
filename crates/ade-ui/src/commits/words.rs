@@ -1,5 +1,5 @@
 use ade_git::{Commit, Distance, History, Name, NameKind, Standing};
-use chrono::{DateTime, Datelike, Local, Utc};
+use chrono::{DateTime, Datelike, Local, TimeDelta, Utc};
 
 use crate::format::age;
 
@@ -13,6 +13,10 @@ pub(super) const ON_THE_SERVER: &str = "Only on the server";
 pub(super) const HERE: &str = "You are here";
 pub(super) const OLDER: &str = "Older commits are not on this Mac";
 const FEW_DAYS: i64 = 14;
+const JUST_NOW: TimeDelta = TimeDelta::minutes(5);
+const THIS_HOUR: TimeDelta = TimeDelta::hours(1);
+const NOW: &str = "now";
+const HOUR: &str = "this hour";
 const PREFIX: usize = 32;
 
 pub(super) fn when(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
@@ -25,6 +29,21 @@ pub(super) fn when(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
         false => "%b %Y",
     };
     day.format(form).to_string()
+}
+
+pub(super) fn begins_a_time(history: &History, at: usize, now: DateTime<Utc>) -> bool {
+    let time_of = |at: usize| {
+        let past = now - history.commit(at)?.at();
+        Some(if past < JUST_NOW {
+            NOW.to_owned()
+        } else if past < THIS_HOUR {
+            HOUR.to_owned()
+        } else {
+            when(now - past, now)
+        })
+    };
+    let before = at.checked_sub(1).and_then(time_of);
+    before != time_of(at)
 }
 
 pub(super) fn on_the_day(at: DateTime<Utc>) -> String {
@@ -42,6 +61,24 @@ pub(super) fn prefix(subject: &str) -> usize {
         && word.bytes().all(|letter| letter.is_ascii_lowercase())
         && kind.matches('(').count() == kind.matches(')').count();
     if is_kind { kind.len() + 1 } else { 0 }
+}
+
+pub(super) fn shown(subject: &str, roomy: bool) -> (usize, &str) {
+    let kind = prefix(subject);
+    if roomy {
+        return (kind, subject);
+    }
+    (0, subject[kind..].trim_start())
+}
+
+pub(super) fn apart(history: &History, at: usize) -> Option<String> {
+    let count = history.apart(at);
+    let sign = match history.standing(at) {
+        Standing::OnlyHere => "↑",
+        Standing::OnlyThere => "↓",
+        Standing::Shared => return None,
+    };
+    (count > 0).then(|| format!("{sign}{count}"))
 }
 
 pub(super) fn shown_names(names: &[Name]) -> Vec<&Name> {
@@ -109,9 +146,8 @@ pub(super) fn told(history: &History, at: usize, commit: &Commit) -> String {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeDelta;
-
     use super::*;
+    use crate::commits::sample::told as told_history;
 
     #[test]
     fn the_kind_of_a_commit_steps_back_and_a_sentence_does_not() {
@@ -123,12 +159,36 @@ mod tests {
     }
 
     #[test]
+    fn a_narrow_row_leaves_the_kind_to_the_tooltip() {
+        assert_eq!(shown("feat(ui): a tree", false), (0, "a tree"));
+        assert_eq!(shown("feat(ui): a tree", true), (9, "feat(ui): a tree"));
+        assert_eq!(shown("Merge: a tree", false), (0, "Merge: a tree"));
+    }
+
+    #[test]
     fn old_commits_are_dated_and_new_ones_have_an_age() {
         let now = DateTime::from_timestamp(1_798_000_000, 0).unwrap_or_default();
         assert_eq!(when(now - TimeDelta::hours(3), now), "3h");
         assert_eq!(when(now - TimeDelta::days(13), now), "13d");
         let year = when(now - TimeDelta::days(500), now);
         assert!(year.ends_with(|letter: char| letter.is_ascii_digit()) && year.contains(' '));
+    }
+
+    #[test]
+    fn a_time_is_said_once_for_all_its_commits() {
+        let now = DateTime::from_timestamp(1_798_000_000, 0).unwrap_or_default();
+        let ago = |minutes: i64| (now - TimeDelta::minutes(minutes)).timestamp();
+        let line = [
+            ("f", ago(1_500)),
+            ("e", ago(130)),
+            ("d", ago(121)),
+            ("c", ago(50)),
+            ("b", ago(20)),
+            ("a", ago(1)),
+        ];
+        let history = told_history(&line);
+        let said: Vec<bool> = (0..6).map(|at| begins_a_time(&history, at, now)).collect();
+        assert_eq!(said, [true, true, false, true, false, true]);
     }
 
     #[test]

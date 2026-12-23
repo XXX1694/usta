@@ -86,7 +86,6 @@ impl Tree {
         let told = Row {
             commit,
             at,
-            by_agent: maker.is_some(),
             chosen: self.is_open(id, cx),
             lit: self.at == Some(id) && self.focus.is_focused(window),
             ink,
@@ -157,11 +156,14 @@ impl Tree {
         }
     }
 
-    fn look(&self, width: Pixels) -> Option<Rc<Look>> {
+    fn look(&self, width: Pixels, cx: &App) -> Option<Rc<Look>> {
         let laid = self.laid.as_ref()?;
         let head = laid.history.head();
+        let lanes = Lanes::fit(laid.history.width(), width);
         Some(Rc::new(Look {
-            lanes: Lanes::fit(laid.history.width(), width),
+            room: width,
+            makers: self.chronicle.read(cx).makers(),
+            lanes,
             here: head.and_then(|id| laid.history.place_of(id)),
             history: Arc::clone(&laid.history),
             shape: Arc::clone(&laid.shape),
@@ -191,7 +193,7 @@ impl Tree {
             other => return Err(state::instead(other, &self.chronicle, cx)),
         };
         self.lay(history, cx);
-        let Some(look) = self.look(width) else {
+        let Some(look) = self.look(width, cx) else {
             return Err(state::instead(None, &self.chronicle, cx));
         };
         let (new, share) = self.arriving(window, cx);

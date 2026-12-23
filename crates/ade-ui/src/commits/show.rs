@@ -2,7 +2,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::time;
+use ade_core::{SessionId, time};
 use ade_git::{History, NameKind};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Pixels, TestSupportExt, Window, div};
@@ -46,8 +46,14 @@ pub(crate) fn still(history: History, width: Pixels, opened: usize) -> AnyElemen
     let tips: Vec<usize> = (0..history.len())
         .filter(|at| history.names(*at).iter().any(|name| name.folder.is_some()))
         .collect();
+    let maker = SessionId::new();
+    let by_agents = tips.iter().filter_map(|at| history.commit(*at));
+    let makers = by_agents.map(|commit| (commit.id, maker)).collect();
+    let lanes = Lanes::fit(history.width(), width);
     let look = Rc::new(Look {
-        lanes: Lanes::fit(history.width(), width),
+        room: width,
+        makers: Arc::new(makers),
+        lanes,
         shape: Arc::new(Shape::of(&history)),
         live: Arc::new(live_lines(&history, &tips)),
         here: history.head().and_then(|head| history.place_of(head)),
@@ -63,7 +69,6 @@ pub(crate) fn still(history: History, width: Pixels, opened: usize) -> AnyElemen
             let told = Row {
                 commit,
                 at,
-                by_agent: tips.contains(&at),
                 chosen: at == opened,
                 lit: false,
                 ink: 1.0,

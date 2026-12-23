@@ -3,6 +3,7 @@ use std::ops::Range;
 
 use super::commit::CommitId;
 use super::graph::{BEYOND, Graph, place, row};
+use super::standing::Standing;
 use super::strands::{Edge, Strand, Strands};
 
 pub const MOST_LANES: u16 = 48;
@@ -19,6 +20,7 @@ pub enum Part {
 pub struct Line {
     pub lane: u16,
     pub part: Part,
+    pub far: bool,
 }
 
 type Link = (CommitId, Option<CommitId>);
@@ -77,13 +79,18 @@ pub(super) trait Before {
 }
 
 impl Lanes {
-    pub(super) fn lay(graph: &Graph, strands: &Strands, before: Option<&dyn Before>) -> Self {
+    pub(super) fn lay(
+        graph: &Graph,
+        strands: &Strands,
+        standings: &[Standing],
+        before: Option<&dyn Before>,
+    ) -> Self {
         let links = links_of(graph, strands);
         let lanes = given(graph, strands, &links, before);
         let dots: Vec<u16> = (0..row(graph.len()))
             .map(|at| strands.owner(at).map_or(MOST_LANES, |owner| lanes[owner]))
             .collect();
-        let (starts, lines) = drawn(graph.len(), strands, &lanes);
+        let (starts, lines) = drawn(strands, &lanes, standings);
         let widest = lines
             .iter()
             .map(|line| line.lane)
@@ -191,7 +198,8 @@ fn given(
     lanes
 }
 
-fn drawn(rows: usize, strands: &Strands, lanes: &[u16]) -> (Vec<u32>, Vec<Line>) {
+fn drawn(strands: &Strands, lanes: &[u16], standings: &[Standing]) -> (Vec<u32>, Vec<Line>) {
+    let rows = standings.len();
     let mut crowd = vec![0i64; rows + 1];
     let mut counts = vec![0i64; rows + 1];
     let last = |edge: &Edge| place(edge.to).min(rows);
@@ -228,29 +236,32 @@ fn drawn(rows: usize, strands: &Strands, lanes: &[u16]) -> (Vec<u32>, Vec<Line>)
     let nothing = Line {
         lane: MOST_LANES,
         part: Part::Through,
+        far: false,
     };
     let mut lines = vec![nothing; place(total)];
     let mut next: Vec<u32> = starts.clone();
-    let mut put = |at: usize, lane: u16, part: Part| {
-        lines[place(next[at])] = Line { lane, part };
+    let mut put = |at: usize, lane: u16, part: Part, far: bool| {
+        lines[place(next[at])] = Line { lane, part, far };
         next[at] += 1;
     };
     for edge in &strands.edges {
         let lane = lanes[edge.strand];
         let (from, to) = (place(edge.from), last(edge));
-        put(from, lane, Part::Below);
+        let far = standings[from] == Standing::OnlyThere;
+        put(from, lane, Part::Below, far);
         if to < rows {
-            put(to, lane, Part::Above);
+            put(to, lane, Part::Above, far);
         }
         if lane < MOST_LANES {
-            (from + 1..to).for_each(|at| put(at, lane, Part::Through));
+            (from + 1..to).for_each(|at| put(at, lane, Part::Through, far));
         }
     }
     for (at, strand) in &strands.joins {
-        put(place(*at), lanes[*strand], Part::Below);
+        let far = standings[place(*at)] == Standing::OnlyThere;
+        put(place(*at), lanes[*strand], Part::Below, far);
     }
     for at in crowded {
-        put(at, MOST_LANES, Part::Through);
+        put(at, MOST_LANES, Part::Through, false);
     }
     for at in 0..rows {
         lines[place(starts[at])..place(starts[at + 1])].sort_unstable();

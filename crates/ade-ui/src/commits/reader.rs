@@ -198,18 +198,15 @@ impl Reader {
         let title = known.map_or_else(|| acts::MAKER.to_owned(), |known| known.title.clone());
         let chronicle = self.chronicle.clone();
         Some(
-            h_flex()
-                .gap(space::S2)
-                .child(maker_mark(size::ICON, SETTLED, cx))
-                .child(
-                    Button::new(ids::COMMIT_MAKER)
-                        .label(title)
-                        .word(cx.theme().foreground, cx)
-                        .tooltip(acts::MAKER)
-                        .on_click(move |_, window, cx| {
-                            acts::go_to_maker(&chronicle, id, window, cx);
-                        }),
-                ),
+            h_flex().child(maker_mark(size::ICON, SETTLED, cx)).child(
+                Button::new(ids::COMMIT_MAKER)
+                    .label(title)
+                    .word(cx.theme().foreground, cx)
+                    .tooltip(acts::MAKER)
+                    .on_click(move |_, window, cx| {
+                        acts::go_to_maker(&chronicle, id, window, cx);
+                    }),
+            ),
         )
     }
 

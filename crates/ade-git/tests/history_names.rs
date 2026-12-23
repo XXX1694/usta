@@ -10,8 +10,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ade_git::{
-    ChangeKind, Checkpoints, Distance, GitError, History, NameKind, Standing, commit_detail, commit_page,
-    create_branch, find_commit, watch_history,
+    ChangeKind, Checkpoints, Distance, GitError, History, NameKind, Part, Standing, commit_detail,
+    commit_page, create_branch, find_commit, watch_history,
 };
 use log::{assert_same, read};
 use support::{Repo, git};
@@ -51,6 +51,19 @@ fn what_was_not_pushed_and_what_the_server_has_are_told_apart() {
         behind: 1,
     };
     assert_eq!(ours.distance(), Some(expected));
+    let tip = |subject: &str| {
+        let mut commits = ours.commits().iter();
+        commits.position(|commit| commit.subject.as_ref() == subject)
+    };
+    assert_eq!(ours.apart(tip("mine again").unwrap()), 2);
+    assert_eq!(ours.apart(tip("theirs").unwrap()), 1);
+    let theirs = ours.lines(tip("theirs").unwrap());
+    assert!(
+        theirs
+            .iter()
+            .filter(|line| line.part == Part::Below)
+            .all(|line| line.far)
+    );
 }
 
 #[test]

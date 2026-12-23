@@ -152,6 +152,22 @@ fn branches_merged_into_each_other_keep_their_lines() {
 }
 
 #[test]
+fn a_branch_that_took_my_commits_is_reached_from_my_own_lane() {
+    let repo = Repo::empty();
+    let mut script = Script::new();
+    let root = script.commit("main", "root", &[]);
+    let other = script.commit("other", "other", &[root]);
+    let mine = script.commit("main", "mine", &[root]);
+    let other = script.commit("other", "take mine", &[other, mine]);
+    let other = script.commit("other", "go on", &[other]);
+    script.commit("other", "take mine again", &[other, mine]);
+    script.put_into(&repo.root);
+    let ours = assert_same(&repo.root);
+    assert_eq!(ours.width(), 2);
+    assert_no_dot_under_a_line(&ours);
+}
+
+#[test]
 fn dozens_of_branches_from_one_commit_stand_side_by_side() {
     let repo = Repo::empty();
     let mut script = Script::new();

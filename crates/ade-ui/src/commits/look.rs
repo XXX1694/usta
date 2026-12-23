@@ -5,6 +5,7 @@ use ade_git::{History, Line, MOST_LANES, Part, Standing};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, Pixels, px, rgb};
 
+use super::makers::Makers;
 use super::shape::Shape;
 use crate::fill;
 use crate::theme::drawn;
@@ -40,8 +41,8 @@ impl Lanes {
         token::LEAD + self.pitch * f32::from(lane.min(self.most))
     }
 
-    pub(super) fn text(&self) -> Pixels {
-        self.x(self.most) + token::APART + token::DOT / 2.
+    fn text_after(&self, lane: u16) -> Pixels {
+        self.x(lane) + token::APART + token::DOT / 2.
     }
 }
 
@@ -57,6 +58,8 @@ pub(super) struct Look {
     pub(super) lanes: Lanes,
     pub(super) live: Arc<Vec<Live>>,
     pub(super) here: Option<usize>,
+    pub(super) room: Pixels,
+    pub(super) makers: Arc<Makers>,
 }
 
 pub(super) struct Inks {
@@ -88,11 +91,16 @@ impl Inks {
         }
     }
 
-    fn lane(&self, lane: u16) -> Hsla {
-        match lane {
+    fn lane(&self, lane: u16, far: bool) -> Hsla {
+        let ink = match lane {
             0 => self.spine,
             MOST_LANES.. => self.crowd,
             lane => self.lines[usize::from(lane - 1) % HUES.len()],
+        };
+        if far {
+            mix(self.ground, ink, token::FAR)
+        } else {
+            ink
         }
     }
 }
@@ -104,34 +112,76 @@ impl Look {
             .any(|live| live.lane == lane && live.rows.contains(&at))
     }
 
-    pub(super) fn ink(&self, at: usize, lane: u16, inks: &Inks) -> Hsla {
+    fn is_live_line(&self, at: usize, line: &Line) -> bool {
+        let own = self.history.lane(at);
+        match line.part {
+            Part::Through => self.is_live(at, line.lane),
+            Part::Above => at > 0 && self.is_live(at, line.lane) && self.is_live(at - 1, line.lane),
+            Part::Below if line.lane < own => self.is_live(at, own),
+            Part::Below => self.is_live(at + 1, line.lane),
+        }
+    }
+
+    pub(super) fn dot_ink(&self, at: usize, inks: &Inks) -> Hsla {
+        let lane = self.history.lane(at);
         if self.is_live(at, lane) {
             return inks.lines[LIVE];
         }
-        let ink = inks.lane(lane);
-        match self.history.standing(at) {
-            Standing::OnlyThere if lane == self.history.lane(at) => {
-                mix(inks.ground, ink, token::FAR)
-            }
-            _ => ink,
-        }
+        let far = self.history.standing(at) == Standing::OnlyThere;
+        inks.lane(lane, far)
     }
 
-    pub(super) fn bend_ink(&self, at: usize, line: &Line, inks: &Inks) -> Hsla {
-        let own = self.history.lane(at);
-        let lane = match line.part {
-            Part::Below => own.max(line.lane),
-            Part::Above | Part::Through => line.lane,
-        };
-        if line.part == Part::Below && self.is_live(at + 1, line.lane) {
+    pub(super) fn line_ink(&self, at: usize, line: &Line, inks: &Inks) -> Hsla {
+        if self.is_live_line(at, line) {
             return inks.lines[LIVE];
         }
-        self.ink(at, lane, inks)
+        if self.reaches_up(at, line) {
+            return inks.lane(0, true);
+        }
+        let lane = match line.part {
+            Part::Below => self.history.lane(at).max(line.lane),
+            Part::Above | Part::Through => line.lane,
+        };
+        inks.lane(lane, line.far)
     }
-}
 
-pub(super) fn thickness(lane: u16) -> Pixels {
-    if lane == 0 { token::SPINE } else { token::LINE }
+    fn reaches_up(&self, at: usize, line: &Line) -> bool {
+        let above_me = match line.part {
+            Part::Above => self.here >= Some(at),
+            Part::Through | Part::Below => self.here > Some(at),
+        };
+        line.lane == 0 && above_me
+    }
+
+    pub(super) fn thickness(&self, at: usize, line: &Line) -> Pixels {
+        if line.lane == 0 && !self.reaches_up(at, line) {
+            token::SPINE
+        } else {
+            token::LINE
+        }
+    }
+
+    pub(super) fn passes_under(&self) -> bool {
+        self.lanes.pitch >= token::WIDE
+    }
+
+    pub(super) fn text(&self, at: usize) -> Pixels {
+        self.lanes.text_after(self.widest(at))
+    }
+
+    pub(super) fn is_by_agent(&self, at: usize) -> bool {
+        let commit = self.history.commit(at);
+        commit.is_some_and(|commit| self.makers.contains_key(&commit.id))
+    }
+
+    fn widest(&self, at: usize) -> u16 {
+        let lines = self.history.lines(at).iter().map(|line| line.lane);
+        lines.fold(self.history.lane(at), u16::max)
+    }
+
+    pub(super) fn is_roomy(&self, at: usize) -> bool {
+        self.room - self.text(at) >= token::ROOMY
+    }
 }
 
 pub(super) fn middle() -> Pixels {
@@ -185,7 +235,7 @@ mod tests {
         assert_eq!(crowd.pitch, token::PITCH.start);
         assert!(crowd.most < 12, "{}", crowd.most);
         assert_eq!(crowd.x(39), crowd.x(crowd.most));
-        assert!(crowd.text() < px(216.) * 0.55);
+        assert!(crowd.text_after(39) < px(216.) * 0.55);
         assert_eq!(Lanes::fit(0, px(264.)).most, 0);
     }
 

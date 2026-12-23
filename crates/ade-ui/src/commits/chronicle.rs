@@ -135,6 +135,11 @@ impl Chronicle {
         self.history_of(self.project?)
     }
 
+    pub(super) fn makers(&self) -> Arc<Makers> {
+        let shown = self.shown().map(|book| Arc::clone(&book.makers));
+        shown.unwrap_or_default()
+    }
+
     pub fn maker_of(&self, id: CommitId) -> Option<SessionId> {
         self.shown()?.makers.get(&id).copied()
     }

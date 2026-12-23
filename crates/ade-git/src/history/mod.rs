@@ -38,6 +38,7 @@ pub struct History {
     places: HashMap<CommitId, u32>,
     lanes: Lanes,
     standings: Vec<Standing>,
+    apart: HashMap<u32, u32>,
     names: HashMap<u32, Vec<Name>>,
     refs: Refs,
     distance: Option<Distance>,
@@ -71,8 +72,10 @@ impl History {
         let graph = Graph::by_date(found);
         let row_of = |id: Option<CommitId>| id.and_then(|id| graph.row_of(id));
         let strands = Strands::of(&graph, row_of(refs.head), row_of(refs.upstream));
-        let lanes = Lanes::lay(&graph, &strands, before.map(|before| before as &dyn Before));
         let (standings, distance) = standing::standings(&graph, &refs);
+        let before = before.map(|before| before as &dyn Before);
+        let lanes = Lanes::lay(&graph, &strands, &standings, before);
+        let apart = standing::apart(&graph, &refs, &standings);
         let mut names: HashMap<u32, Vec<Name>> = HashMap::new();
         for name in &refs.names {
             if let Some(at) = graph.row_of(name.at) {
@@ -89,6 +92,7 @@ impl History {
             places,
             lanes,
             standings,
+            apart,
             names,
             refs,
             distance,
@@ -138,6 +142,11 @@ impl History {
 
     pub fn standing(&self, at: usize) -> Standing {
         self.standings.get(at).copied().unwrap_or_default()
+    }
+
+    pub fn apart(&self, at: usize) -> u32 {
+        let apart = self.apart.get(&graph::row(at));
+        apart.copied().unwrap_or_default()
     }
 
     pub fn names(&self, at: usize) -> &[Name] {
