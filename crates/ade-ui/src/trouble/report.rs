@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(
             told,
             "Usta 0.2.0 (31), macOS 15.6, Claude Code unknown\n\
-             Trouble: Claude Code closed with an error\n\
+             Trouble: Stopped, reason unknown\n\
              Code: 1\n\
              Seen: 2026-12-23 04:26 UTC\n\
              Claude Code said:\n\

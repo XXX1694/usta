@@ -71,14 +71,23 @@ struct Quiet<'a> {
 }
 
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
-    let how = match &last.trouble {
-        Some(trouble) if last.agent_status == AgentStatus::Failed => trouble.cause.brief(),
+    let age = age(last.updated_at, now);
+    let is_now = age == "now";
+    match &last.trouble {
+        Some(trouble) if last.agent_status == AgentStatus::Failed => {
+            let brief = trouble.cause.brief();
+            return match is_now {
+                true => brief.to_owned(),
+                false => format!("{brief}, {age} ago"),
+            };
+        }
         _ if nothing_was_said(last) => return NOT_STARTED.to_owned(),
-        _ => status_label(last.agent_status),
-    };
-    match age(last.updated_at, now).as_str() {
-        "now" => format!("{how} now"),
-        age => format!("{how} {age} ago"),
+        _ => {}
+    }
+    let how = status_label(last.agent_status);
+    match is_now {
+        true => format!("{how} now"),
+        false => format!("{how} {age} ago"),
     }
 }
 
@@ -228,4 +237,34 @@ fn project_row(
             .child(frame)
             .child(progress_rule(None, false, cx)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{Cause, Trouble};
+    use chrono::TimeDelta;
+
+    use super::*;
+
+    #[test]
+    fn a_trouble_is_not_run_together_with_its_time() {
+        let mut last = TaskSession::new("Totals", "fix the total", "/work/shop");
+        last.agent_status = AgentStatus::Failed;
+        last.trouble = Some(Trouble::new(Cause::Cut));
+        let after = |minutes| last.updated_at + TimeDelta::minutes(minutes);
+        assert_eq!(ended(&last, after(0)), "Usta closed while it worked");
+        assert_eq!(
+            ended(&last, after(5)),
+            "Usta closed while it worked, 5m ago"
+        );
+    }
+
+    #[test]
+    fn a_plain_end_keeps_its_time_beside_it() {
+        let mut last = TaskSession::new("Totals", "fix the total", "/work/shop");
+        last.agent_status = AgentStatus::Failed;
+        let after = |minutes| last.updated_at + TimeDelta::minutes(minutes);
+        assert_eq!(ended(&last, after(0)), "Failed now");
+        assert_eq!(ended(&last, after(5)), "Failed 5m ago");
+    }
 }

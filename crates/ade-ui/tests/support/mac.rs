@@ -45,7 +45,7 @@ pub struct Mac {
     home: TempDir,
 }
 
-fn known_to_macos(name: &str, script: &str) -> PathBuf {
+pub fn known_to_macos(name: &str, script: &str) -> PathBuf {
     let mut hasher = DefaultHasher::new();
     script.hash(&mut hasher);
     let folder = std::env::temp_dir().join("usta-stand-ins");
@@ -69,7 +69,7 @@ impl Mac {
         mac
     }
 
-    fn link(&self, name: &str, target: &Path) -> PathBuf {
+    pub fn link(&self, name: &str, target: &Path) -> PathBuf {
         let path = self.path(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         if !path.exists() {

@@ -64,6 +64,7 @@
 
 ### Fixed
 
+- On a busy Mac a new agent could stay "starting" although it was ready, and the first message never went. Its first sign of life now counts from the moment it was launched.
 - Enter in the New session dialog starts the session; it used to close the dialog and start nothing.
 - The New session dialog stays open while a worktree is being prepared.
 - The effort chip keeps its level after a restart.
