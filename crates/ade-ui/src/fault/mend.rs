@@ -4,8 +4,10 @@ use ade_core::{ProjectId, SessionId};
 use gpui_kit::{App, Entity, Window};
 
 use super::errand::{self, Errand};
+use super::storage::NEWEST;
 use crate::cockpit::{Cockpit, GitAction};
-use crate::{projects, publish};
+use crate::storage::Opening;
+use crate::{prefs, projects, publish};
 
 const FOLDERS: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
@@ -48,6 +50,8 @@ pub(crate) enum Mend {
     AddServer(SessionId),
     Ask(SessionId, String),
     OpenSession(SessionId),
+    OpenHistory(Opening),
+    ResetSettings,
     Run(Errand),
 }
 
@@ -59,6 +63,7 @@ impl Mend {
             Mend::OpenFile(_) => "Open the file",
             Mend::Reveal(_) => "Show in Finder",
             Mend::OpenPane(pane) => pane.label(),
+            Mend::OpenPage(page) if page == NEWEST => "Get the newest Usta",
             Mend::OpenPage(_) => "Open its page",
             Mend::Again(_, _) => "Try again",
             Mend::GetThem(_, _) => "Get them and push",
@@ -67,6 +72,9 @@ impl Mend {
             Mend::AddServer(_) => "Add the address…",
             Mend::Ask(_, _) => "Ask the agent",
             Mend::OpenSession(_) => "Open the other session",
+            Mend::ResetSettings => "Reset settings",
+            Mend::OpenHistory(Opening::Again) => "Try again",
+            Mend::OpenHistory(Opening::Anew) => "Start a new history",
             Mend::Run(errand) => errand.label(),
         }
     }
@@ -110,6 +118,11 @@ impl Mend {
             Mend::OpenSession(session) => {
                 let session = *session;
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
+            }
+            Mend::ResetSettings => prefs::begin_anew(window, cx),
+            Mend::OpenHistory(opening) => {
+                let opening = *opening;
+                cockpit.update(cx, |cockpit, cx| cockpit.open_history(opening, cx));
             }
             Mend::Run(errand) => errand::open(cockpit, errand.clone(), window, cx),
         }

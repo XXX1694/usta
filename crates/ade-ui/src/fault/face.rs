@@ -12,6 +12,7 @@ use crate::emblem::emblem;
 use crate::page::Leaf;
 use crate::toasts::{self, Toast};
 use crate::tokens::{Type, press, radius, size, space};
+use crate::trouble::Told;
 use crate::trouble::report::Versions;
 use crate::widgets::mono;
 use crate::words::Words as _;
@@ -23,7 +24,7 @@ const COPY: &str = "Copy details";
 const COPIED: &str = "Details copied, without paths and names";
 const COPIED_KEY: &str = "details-copied";
 
-fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
+pub(super) fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
     let ink = match fault.waits {
         true => fill::waiting(cx),
         false => cx.theme().muted_foreground,
@@ -54,6 +55,7 @@ pub(crate) struct Notice {
     cockpit: Entity<Cockpit>,
     sign_stands_beside: bool,
     yields: bool,
+    alone: bool,
     focus: Option<FocusHandle>,
     extra: Option<AnyElement>,
 }
@@ -66,6 +68,7 @@ impl Notice {
             cockpit: cockpit.clone(),
             sign_stands_beside: false,
             yields: false,
+            alone: false,
             focus: None,
             extra: None,
         }
@@ -88,6 +91,12 @@ impl Notice {
 
     pub(crate) fn yields_to_another_button(mut self) -> Self {
         self.yields = true;
+        self
+    }
+
+    pub(crate) fn alone(mut self) -> Self {
+        self.alone = true;
+        self.sign_stands_beside = true;
         self
     }
 
@@ -155,43 +164,23 @@ impl RenderOnce for Notice {
         let answers: Vec<Button> = [main, also, details, copy].into_iter().flatten().collect();
         let sign =
             (!self.sign_stands_beside).then(|| sign(place, &self.fault, size::LIVING_LINE, cx));
-        let headline = SharedString::from(self.fault.told.headline);
-        let words = v_flex()
-            .w_full()
-            .min_w_0()
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_start()
-                    .gap(space::S2)
-                    .children(sign)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .type_living()
-                            .font_medium()
-                            .child(headline),
-                    )
-                    .children(self.extra),
-            )
-            .child(
-                div()
-                    .type_body()
-                    .text_color(quiet)
-                    .child(SharedString::from(self.fault.told.advice)),
-            );
+        let told = self.fault.told;
+        let words = match self.alone {
+            true => spoken_alone(told, quiet),
+            false => spoken(told, sign, self.extra, quiet),
+        };
         v_flex()
             .id(ids::fault(place))
             .w_full()
-            .gap(space::S3)
+            .gap(if self.alone { space::S6 } else { space::S3 })
             .child(words)
             .children(raw.map(|raw| spelled(place, raw, cx)))
             .when(!answers.is_empty(), |body| {
                 body.child(
                     h_flex()
                         .w_full()
-                        .when(starts_with_a_word, |row| row.ml(-press::PAD))
+                        .when(self.alone, |row| row.justify_center())
+                        .when(starts_with_a_word && !self.alone, |row| row.ml(-press::PAD))
                         .flex_wrap()
                         .gap(space::S1)
                         .children(answers),
@@ -199,6 +188,46 @@ impl RenderOnce for Notice {
             })
             .test_support()
     }
+}
+
+fn spoken(told: Told, sign: Option<AnyElement>, extra: Option<AnyElement>, quiet: Hsla) -> Div {
+    let headline = div()
+        .flex_1()
+        .min_w_0()
+        .type_living()
+        .font_medium()
+        .child(SharedString::from(told.headline));
+    let first = h_flex()
+        .w_full()
+        .items_start()
+        .gap(space::S2)
+        .children(sign)
+        .child(headline)
+        .children(extra);
+    let advice = div()
+        .type_body()
+        .text_color(quiet)
+        .child(SharedString::from(told.advice));
+    v_flex().w_full().min_w_0().child(first).child(advice)
+}
+
+fn spoken_alone(told: Told, quiet: Hsla) -> Div {
+    v_flex()
+        .w_full()
+        .items_center()
+        .text_center()
+        .gap(space::S2)
+        .child(
+            div()
+                .type_display()
+                .child(SharedString::from(told.headline)),
+        )
+        .child(
+            div()
+                .type_prose()
+                .text_color(quiet)
+                .child(SharedString::from(told.advice)),
+        )
 }
 
 fn spelled(place: &'static str, raw: String, cx: &App) -> AnyElement {

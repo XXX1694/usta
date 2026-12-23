@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
+use crate::fault::Notice;
 use crate::folio::measure;
 use crate::ids;
 use crate::key_caps::key_caps;
@@ -333,8 +334,8 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         under: None,
         actions: None,
     };
-    let problem = prefs::problem(cx)
-        .map(|problem| page::remark(leaf, ids::SETTINGS_PROBLEM, problem, cx.theme().danger));
+    let problem = prefs::fault(cx)
+        .map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf, cx));
     let column = leaf
         .column()
         .id(ids::SETTINGS)

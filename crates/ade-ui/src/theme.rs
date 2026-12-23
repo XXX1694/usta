@@ -161,6 +161,7 @@ pub mod layout {
     pub const HAIRLINE: Pixels = px(1.);
     pub const DIALOG_WIDTH: Pixels = px(520.);
     pub const ALERT_WIDTH: Pixels = px(420.);
+    pub const STAGE_WIDTH: Pixels = px(720.);
     pub const PALETTE_WIDTH: Pixels = px(640.);
     pub const PALETTE_HEIGHT: Pixels = px(420.);
 }

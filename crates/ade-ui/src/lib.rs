@@ -28,6 +28,7 @@ mod folio;
 mod format;
 mod gallery;
 pub mod glass;
+pub mod history;
 mod home;
 pub mod ids;
 pub mod instance;

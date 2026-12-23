@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
 
 use super::Store;
 use super::codec::{millis, parse_id, timestamp};
@@ -106,6 +106,21 @@ pub(super) fn remove(connection: &Connection, id: ProjectId) -> Result<(), Store
     connection.execute("DELETE FROM sessions WHERE project_id = ?1", params![id])?;
     connection.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
     Ok(())
+}
+
+pub fn projects_left_in(file: &Path) -> Vec<Project> {
+    let left = || -> rusqlite::Result<Vec<Project>> {
+        let connection = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut statement = connection.prepare(&format!(
+            "SELECT {COLUMNS} FROM projects ORDER BY position, created_at, id"
+        ))?;
+        let rows = statement.query_map([], ProjectRow::read)?;
+        Ok(rows
+            .map_while(Result::ok)
+            .filter_map(|row| row.decode().ok())
+            .collect())
+    };
+    left().unwrap_or_default()
 }
 
 impl Store {

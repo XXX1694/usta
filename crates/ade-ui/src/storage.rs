@@ -1,9 +1,10 @@
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Recorder, Store, TaskSession, Trouble,
-    spawn_recorder,
+    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Recorder, Store, StoreError, StoreTrouble,
+    TaskSession, Trouble, projects_left_in, set_aside, spawn_recorder, time,
 };
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
@@ -52,6 +53,89 @@ pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Resul
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         Ok(Stored { store, recorder })
     })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shut {
+    pub trouble: StoreTrouble,
+    pub said: String,
+    pub file: PathBuf,
+}
+
+impl Shut {
+    fn new(error: &anyhow::Error, file: &Path) -> Self {
+        let of_the_store = |cause: &(dyn std::error::Error + 'static)| {
+            cause.downcast_ref::<StoreError>().map(StoreError::trouble)
+        };
+        let of_the_disk = |cause: &(dyn std::error::Error + 'static)| {
+            Some(match cause.downcast_ref::<io::Error>()?.kind() {
+                io::ErrorKind::StorageFull => StoreTrouble::Full,
+                io::ErrorKind::PermissionDenied
+                | io::ErrorKind::ReadOnlyFilesystem
+                | io::ErrorKind::NotFound => StoreTrouble::Closed,
+                _ => StoreTrouble::Unknown,
+            })
+        };
+        let trouble = error
+            .chain()
+            .find_map(|cause| of_the_store(cause).or_else(|| of_the_disk(cause)));
+        Self {
+            trouble: trouble.unwrap_or(StoreTrouble::Unknown),
+            said: format!("{error:#}"),
+            file: file.to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opening {
+    Again,
+    Anew,
+}
+
+#[derive(Clone)]
+pub struct Keeper {
+    runtime: Handle,
+    bus: EventBus,
+    file: PathBuf,
+}
+
+impl Keeper {
+    pub fn new(runtime: &Handle, bus: EventBus, file: PathBuf) -> Self {
+        Self {
+            runtime: runtime.clone(),
+            bus,
+            file,
+        }
+    }
+
+    pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+        let opened = start(&self.runtime, self.bus.clone(), self.file.clone());
+        let file = self.file.clone();
+        async move {
+            let opened = opened.await.unwrap_or_else(|error| Err(error.into()));
+            opened.map_err(|error| Shut::new(&error, &file))
+        }
+    }
+
+    pub fn begin_anew(&self) -> impl Future<Output = Result<(Stored, PathBuf), Shut>> + use<> {
+        let keeper = self.clone();
+        let file = self.file.clone();
+        let moved = self.runtime.spawn_blocking(move || {
+            let projects = projects_left_in(&file);
+            let kept = set_aside(&file, time::now()).context("keeping the old history")?;
+            let store = open(&file)?;
+            for project in &projects {
+                store.upsert_project(project)?;
+            }
+            Ok(kept)
+        });
+        async move {
+            let moved = moved.await.unwrap_or_else(|error| Err(error.into()));
+            let kept = moved.map_err(|error| Shut::new(&error, &keeper.file))?;
+            Ok((keeper.open().await?, kept))
+        }
+    }
 }
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {

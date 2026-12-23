@@ -85,3 +85,24 @@ async fn the_recorder_says_when_it_cannot_write_and_when_it_can_again() {
     over.await.unwrap().unwrap();
     assert_eq!(store.projects().unwrap(), [project]);
 }
+
+#[test]
+fn the_projects_of_a_newer_or_hurt_store_can_still_be_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let shop = Project::new("shop", "/work/shop");
+    Store::open(&file).unwrap().upsert_project(&shop).unwrap();
+    let connection = Connection::open(&file).unwrap();
+    connection
+        .execute_batch("DROP TABLE sessions; ALTER TABLE projects ADD COLUMN colour TEXT;")
+        .unwrap();
+    connection
+        .pragma_update(None, "user_version", 9_999)
+        .unwrap();
+    drop(connection);
+    assert_eq!(projects_left_in(&file), [shop]);
+
+    fs::write(&file, "nothing left").unwrap();
+    assert!(projects_left_in(&file).is_empty());
+    assert!(projects_left_in(&folder.path().join("missing.db")).is_empty());
+}

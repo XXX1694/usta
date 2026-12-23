@@ -13,6 +13,7 @@ mod git;
 mod ground;
 mod groups;
 mod history;
+mod keeping;
 mod kit;
 mod link;
 mod manage;
@@ -53,6 +54,7 @@ pub use git::{GitView, Review};
 pub use groups::{
     GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
 };
+pub use keeping::Door;
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
@@ -107,6 +109,7 @@ pub struct Cockpit {
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
+    keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
     grounds: ground::Grounds,
@@ -157,6 +160,7 @@ impl Cockpit {
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
+            keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
             grounds: ground::Grounds::default(),

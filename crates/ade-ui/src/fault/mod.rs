@@ -4,6 +4,9 @@ mod git;
 mod mend;
 mod project;
 mod report;
+mod stage;
+mod storage;
+mod strip;
 mod worktree;
 
 pub(crate) use errand::Errand;
@@ -11,6 +14,9 @@ pub(crate) use face::{Notice, sign_in_a_list};
 pub(crate) use git::{Doing, about_git};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use project::{about_concern, about_ground, about_place};
+pub(crate) use stage::alone;
+pub(crate) use storage::{about_history, about_outage, about_settings};
+pub(crate) use strip::strip;
 pub(crate) use worktree::{about_conflict, about_neighbour, about_worktree};
 
 use gpui_kit::assets::IconName;

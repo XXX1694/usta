@@ -1,19 +1,63 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use ade_core::Prefs;
+use ade_core::{Prefs, PrefsError, set_aside, time};
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
-use gpui_kit::{App, AppContext as _, Global, SharedString, Task};
+use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
+use crate::fault::{Fault, about_settings};
 use crate::outbox::Outbox;
+use crate::toasts::{self, Toast};
 
 pub const SAVE_DELAY: Duration = Duration::from_millis(400);
-const NOT_KEPT: &str = "Changes made now are not kept";
+const LOOKS_EVERY: Duration = Duration::from_secs(3);
+const KEPT: &str = "Your old settings are kept";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Problem {
+    Mistake {
+        file: PathBuf,
+        line: usize,
+        said: String,
+    },
+    Closed {
+        file: PathBuf,
+        said: String,
+    },
+    NotSaved {
+        file: PathBuf,
+        said: String,
+    },
+}
+
+impl From<PrefsError> for Problem {
+    fn from(error: PrefsError) -> Self {
+        let said = error.to_string();
+        match error {
+            PrefsError::Parse { path, source } => Problem::Mistake {
+                file: path,
+                line: source.line().max(1),
+                said,
+            },
+            PrefsError::Read { path, .. } => Problem::Closed { file: path, said },
+            PrefsError::Write { path, .. } => Problem::NotSaved { file: path, said },
+        }
+    }
+}
+
+impl Problem {
+    fn unread(&self) -> Option<&PathBuf> {
+        match self {
+            Problem::Mistake { file, .. } | Problem::Closed { file, .. } => Some(file),
+            Problem::NotSaved { .. } => None,
+        }
+    }
+}
 
 pub struct Loaded {
     pub prefs: Prefs,
     pub file: Option<PathBuf>,
-    pub problem: Option<String>,
+    pub problem: Option<Problem>,
 }
 
 impl Loaded {
@@ -34,7 +78,7 @@ impl Loaded {
             Err(error) => Self {
                 prefs: Prefs::default(),
                 file: None,
-                problem: Some(format!("{error}. {NOT_KEPT}.")),
+                problem: Some(error.into()),
             },
         }
     }
@@ -44,9 +88,10 @@ impl Loaded {
 struct AppPrefs {
     current: Prefs,
     file: Option<PathBuf>,
-    problem: Option<SharedString>,
+    problem: Option<Problem>,
     outbox: Outbox<Prefs>,
     saving: Option<Task<()>>,
+    looking: Option<Task<()>>,
 }
 
 impl Global for AppPrefs {}
@@ -56,10 +101,12 @@ pub fn install(loaded: Loaded, cx: &mut App) {
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
-        problem: loaded.problem.map(SharedString::from),
+        problem: loaded.problem,
         outbox: Outbox::default(),
         saving: None,
+        looking: None,
     });
+    look_for_the_repair(cx);
     cx.on_app_quit(|cx| {
         let outbox = cx.default_global::<AppPrefs>().outbox.clone();
         cx.background_spawn(async move {
@@ -85,9 +132,84 @@ pub fn current(cx: &App) -> Prefs {
         .map_or_else(Prefs::default, |prefs| prefs.current)
 }
 
-pub fn problem(cx: &App) -> Option<SharedString> {
-    cx.try_global::<AppPrefs>()
-        .and_then(|prefs| prefs.problem.clone())
+pub fn fault(cx: &App) -> Option<Fault> {
+    let prefs = cx.try_global::<AppPrefs>()?;
+    prefs.problem.as_ref().map(about_settings)
+}
+
+fn look_for_the_repair(cx: &mut App) {
+    let problem = &cx.default_global::<AppPrefs>().problem;
+    let Some(file) = problem.as_ref().and_then(Problem::unread).cloned() else {
+        return;
+    };
+    let looking = cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(LOOKS_EVERY).await;
+            let wanted = file.clone();
+            let read = cx.background_spawn(async move { Prefs::load(&wanted) });
+            match read.await {
+                Ok(prefs) => return cx.update(|cx| take(prefs, file, cx)),
+                Err(error) => cx.update(|cx| tell(error.into(), cx)),
+            }
+        }
+    });
+    cx.default_global::<AppPrefs>().looking = Some(looking);
+}
+
+fn tell(problem: Problem, cx: &mut App) {
+    let prefs = cx.default_global::<AppPrefs>();
+    if prefs.problem.as_ref() != Some(&problem) {
+        prefs.problem = Some(problem);
+        cx.refresh_windows();
+    }
+}
+
+fn take(current: Prefs, file: PathBuf, cx: &mut App) {
+    follow_motion(current.reduce_motion, cx);
+    let prefs = cx.default_global::<AppPrefs>();
+    prefs.current = current;
+    prefs.file = Some(file);
+    prefs.problem = None;
+    cx.refresh_windows();
+}
+
+pub(crate) fn begin_anew(window: &mut Window, cx: &mut App) {
+    let prefs = cx.default_global::<AppPrefs>();
+    let current = prefs.current;
+    let unread = prefs.problem.as_ref().and_then(Problem::unread).cloned();
+    let Some(file) = unread else {
+        return;
+    };
+    prefs.looking = None;
+    let wanted = file.clone();
+    let begun = cx.background_spawn(async move {
+        let kept = set_aside(&wanted, time::now()).map_err(|source| PrefsError::Write {
+            path: wanted.clone(),
+            source,
+        })?;
+        current.save(&wanted).map(|()| kept)
+    });
+    window
+        .spawn(cx, async move |cx| {
+            let begun = begun.await;
+            cx.update(|window, cx| match begun {
+                Ok(kept) => {
+                    take(current, file, cx);
+                    let name = kept.file_name().unwrap_or_default().to_string_lossy();
+                    let toast = Toast::info(name.into_owned())
+                        .title(KEPT)
+                        .key(KEPT)
+                        .on_click(move |_, cx| cx.reveal_path(&kept));
+                    toasts::push(toast, window, cx);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "the old settings could not be put aside");
+                    look_for_the_repair(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
 }
 
 pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
@@ -115,9 +237,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
             };
             cx.update(|cx| {
                 let prefs = cx.default_global::<AppPrefs>();
-                prefs.problem = saved
-                    .err()
-                    .map(|error| SharedString::from(format!("{error}. {NOT_KEPT}.")));
+                prefs.problem = saved.err().map(Problem::from);
                 cx.refresh_windows();
             });
         })

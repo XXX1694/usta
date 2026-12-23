@@ -42,7 +42,7 @@ pub fn shortcut_row(at: usize) -> ElementId {
 }
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
-pub const SETTINGS_PROBLEM: &str = "settings-problem";
+pub const SETTINGS_FAULT: &str = "settings";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";

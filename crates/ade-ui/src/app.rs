@@ -10,7 +10,6 @@ use anyhow::{Context as _, Result};
 use gpui_kit::{
     App, AppContext as _, Bounds, Entity, TaskExt as _, Window, WindowBounds, WindowOptions, size,
 };
-use tokio::task::JoinHandle;
 
 use crate::cockpit::Cockpit;
 use crate::column_head;
@@ -21,13 +20,13 @@ use crate::launch::Launch;
 use crate::offscreen;
 use crate::shell::Shell;
 use crate::stage;
-use crate::storage::Stored;
+use crate::storage::{Keeper, Shut, Stored};
 use crate::terminals::ToolServer;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::{
-    assets, gallery, layout_memory, prefs, projects, quit, shortcuts, smoke, storage, terminal,
-    theme, tools,
+    assets, gallery, history, layout_memory, prefs, projects, quit, shortcuts, smoke, storage,
+    terminal, theme, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -38,7 +37,7 @@ const BACKGROUND_THREADS: usize = 2;
 struct Feeds {
     subscription: BusSubscription,
     bus: EventBus,
-    storage: Option<JoinHandle<Result<Stored>>>,
+    keeper: Option<Keeper>,
     bridge: Option<Result<Bridge, String>>,
     tooling: Option<Tooling>,
     pretend: Option<Toolbox>,
@@ -107,13 +106,13 @@ pub fn run(launch: Launch) -> Result<()> {
         (bridge, Tooling { toolbox, server })
     });
     let (bridge, tooling) = served.unzip();
-    let storage = launch
+    let keeper = launch
         .store_path()
-        .map(|path| storage::start(runtime.handle(), bus.clone(), path));
+        .map(|path| Keeper::new(runtime.handle(), bus.clone(), path));
     let feeds = Feeds {
         subscription,
         bus,
-        storage,
+        keeper,
         bridge,
         tooling,
         pretend,
@@ -187,7 +186,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
 fn connect(
     cockpit: &Entity<Cockpit>,
     bridge: Option<Result<Bridge, String>>,
-    stored: Option<Result<Stored, String>>,
+    stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
     tooling: Option<Tooling>,
     window: &mut Window,
@@ -199,24 +198,9 @@ fn connect(
             cockpit.use_home(home, cx);
         }
     });
-    let mut kept = None;
-    match stored {
-        Some(Ok(stored)) => {
-            let store = Arc::clone(&stored.store);
-            cockpit.update(cx, |cockpit, cx| cockpit.use_store(store, cx));
-            let stored = Arc::new(stored);
-            quit::save_first(Arc::clone(&stored), cx);
-            kept = Some(stored);
-        }
-        Some(Err(problem)) => {
-            tracing::error!(%problem, "the store is not available");
-            toasts::push(
-                Toast::error(format!("Nothing will be saved: {problem}")),
-                window,
-                cx,
-            );
-        }
-        None => {}
+    let kept = history::Kept::default();
+    if let Some((stored, keeper)) = stored {
+        history::settle(cockpit, stored, keeper, &kept, window, cx);
     }
     let (mut running, mut closing) = (None, None);
     match bridge {
@@ -247,7 +231,8 @@ fn connect(
     let leaving = Rc::new(RefCell::new((kept, running, closing)));
     cx.on_app_quit(move |cx| {
         ade_project::gates::stop_all();
-        let (stored, bridge, toolbox) = leaving.take();
+        let (kept, bridge, toolbox) = leaving.take();
+        let stored = kept.take();
         let saved = stored.map(|stored| cx.background_spawn(storage::put_away(stored)));
         let retired = quit::at_once(move || {
             if let Some(toolbox) = toolbox {
@@ -269,11 +254,12 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     let Feeds {
         subscription,
         bus,
-        storage,
+        keeper,
         bridge,
         tooling,
         pretend,
     } = feeds;
+    let opened_store = keeper.as_ref().map(Keeper::open);
     let usual = || {
         let size = size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
         (None, Bounds::centered(None, size, cx))
@@ -316,29 +302,26 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
-        if let Some(problem) = prefs::problem(cx) {
-            toasts::push(
-                Toast::error(format!("Settings were not read: {problem}")),
-                window,
-                cx,
-            );
-        }
         shell
     });
     cx.spawn(async move |cx| {
         let (window, shell) = opened.await?;
-        let stored = match storage {
-            Some(storage) => Some(match storage.await {
-                Ok(Ok(stored)) => Ok(stored),
-                Ok(Err(error)) => Err(format!("{error:#}")),
-                Err(error) => Err(error.to_string()),
-            }),
+        let stored = match opened_store {
+            Some(opened) => Some(opened.await),
             None => None,
         };
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
-            connect(&cockpit, bridge, stored, home, tooling, window, cx);
+            connect(
+                &cockpit,
+                bridge,
+                stored.zip(keeper),
+                home,
+                tooling,
+                window,
+                cx,
+            );
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
                 projects::add(&cockpit, folder, window, cx).detach();

@@ -21,6 +21,7 @@ use crate::project::Project;
 
 pub use aside::set_aside;
 pub use manage::{EarlierCount, EarlierTitle};
+pub use project::projects_left_in;
 
 #[derive(Debug)]
 pub struct Store {
