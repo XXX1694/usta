@@ -7,6 +7,7 @@ use super::standing::Standing;
 use super::strands::{Edge, Strand, Strands};
 
 pub const MOST_LANES: u16 = 48;
+pub const TINTS: u8 = 3;
 const SPINE: u16 = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -20,18 +21,25 @@ pub enum Part {
 pub struct Line {
     pub lane: u16,
     pub part: Part,
+    pub tint: u8,
     pub far: bool,
 }
 
 type Link = (CommitId, Option<CommitId>);
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Place {
+    pub(super) lane: u16,
+    pub(super) tint: u8,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Lanes {
-    pub(super) dots: Vec<u16>,
+    pub(super) dots: Vec<Place>,
     pub(super) width: u16,
     starts: Vec<u32>,
     lines: Vec<Line>,
-    links: HashMap<Link, u16>,
+    links: HashMap<Link, Place>,
 }
 
 #[derive(Default)]
@@ -71,11 +79,12 @@ fn span(strand: &Strand) -> Range<u32> {
 pub(super) struct Seat {
     pub(super) row: usize,
     pub(super) lane: u16,
+    pub(super) tint: u8,
 }
 
 pub(super) trait Before {
     fn seat_of(&self, id: CommitId) -> Option<Seat>;
-    fn lane_of_link(&self, link: &Link) -> Option<u16>;
+    fn place_of_link(&self, link: &Link) -> Option<Place>;
 }
 
 impl Lanes {
@@ -86,15 +95,20 @@ impl Lanes {
         before: Option<&dyn Before>,
     ) -> Self {
         let links = links_of(graph, strands);
-        let lanes = given(graph, strands, &links, before);
-        let dots: Vec<u16> = (0..row(graph.len()))
-            .map(|at| strands.owner(at).map_or(MOST_LANES, |owner| lanes[owner]))
+        let seats: Vec<Option<Seat>> = (0..strands.all.len())
+            .map(|at| remembered(graph, strands, at, &links, before?))
             .collect();
-        let (starts, lines) = drawn(strands, &lanes, standings);
+        let born = before.is_some_and(|before| a_branch_was_born(graph, strands, before));
+        let lanes = given(strands, &seats, born);
+        let places = tinted(strands, &lanes, &seats);
+        let dots: Vec<Place> = (0..row(graph.len()))
+            .filter_map(|at| strands.owner(at).map(|owner| places[owner]))
+            .collect();
+        let (starts, lines) = drawn(strands, &places, standings);
         let widest = lines
             .iter()
             .map(|line| line.lane)
-            .chain(dots.iter().copied());
+            .chain(dots.iter().map(|dot| dot.lane));
         Self {
             width: widest.max().map_or(0, |lane| lane + 1),
             dots,
@@ -102,7 +116,7 @@ impl Lanes {
             lines,
             links: links
                 .into_iter()
-                .map(|(strand, link)| (link, lanes[strand]))
+                .map(|(strand, link)| (link, places[strand]))
                 .collect(),
         }
     }
@@ -114,7 +128,7 @@ impl Lanes {
         }
     }
 
-    pub(super) fn lane_of_link(&self, link: &Link) -> Option<u16> {
+    pub(super) fn place_of_link(&self, link: &Link) -> Option<Place> {
         self.links.get(link).copied()
     }
 }
@@ -143,8 +157,8 @@ fn remembered(
     let Some(first) = strands.all[strand].first else {
         let link = links.get(&strand)?;
         let row = before.seat_of(link.0)?.row;
-        let lane = before.lane_of_link(link)?;
-        return Some(Seat { row, lane });
+        let Place { lane, tint } = before.place_of_link(link)?;
+        return Some(Seat { row, lane, tint });
     };
     let mut at = Some(first);
     while let Some(here) = at.filter(|here| strands.owner(*here) == Some(strand)) {
@@ -172,23 +186,15 @@ fn a_branch_was_born(graph: &Graph, strands: &Strands, before: &dyn Before) -> b
     })
 }
 
-fn given(
-    graph: &Graph,
-    strands: &Strands,
-    links: &HashMap<usize, Link>,
-    before: Option<&dyn Before>,
-) -> Vec<u16> {
-    let before = before.filter(|before| !a_branch_was_born(graph, strands, *before));
+fn given(strands: &Strands, seats: &[Option<Seat>], born: bool) -> Vec<u16> {
     let mut room = Room::default();
     let mut lanes = vec![MOST_LANES; strands.all.len()];
     lanes[usize::from(SPINE)] = SPINE;
     let mut seated: Vec<(Seat, usize)> = Vec::new();
     let mut homeless = Vec::new();
-    for at in 1..strands.all.len() {
-        let seat = before
-            .and_then(|before| remembered(graph, strands, at, links, before))
-            .filter(|seat| (SPINE + 1..MOST_LANES).contains(&seat.lane));
-        match seat {
+    for (at, seat) in seats.iter().enumerate().skip(1) {
+        let seat = seat.filter(|seat| (SPINE + 1..MOST_LANES).contains(&seat.lane));
+        match seat.filter(|_| !born) {
             Some(seat) => seated.push((seat, at)),
             None => homeless.push(at),
         }
@@ -215,7 +221,41 @@ fn given(
     lanes
 }
 
-fn drawn(strands: &Strands, lanes: &[u16], standings: &[Standing]) -> (Vec<u32>, Vec<Line>) {
+fn tinted(strands: &Strands, lanes: &[u16], seats: &[Option<Seat>]) -> Vec<Place> {
+    let mut beside: Vec<BTreeMap<u32, (u32, u8)>> = Vec::new();
+    beside.resize_with(usize::from(MOST_LANES) + 2, BTreeMap::new);
+    let mut places: Vec<Place> = lanes
+        .iter()
+        .map(|lane| Place {
+            lane: *lane,
+            tint: 0,
+        })
+        .collect();
+    let known = |at: &usize| seats[*at].is_some_and(|seat| seat.lane != SPINE);
+    let (old, new): (Vec<usize>, Vec<usize>) = (1..lanes.len()).partition(known);
+    for at in old.into_iter().chain(new) {
+        let lane = usize::from(lanes[at]);
+        let Range { start, end } = span(&strands.all[at]);
+        let tint = match seats[at].filter(|seat| seat.lane != SPINE) {
+            Some(seat) => seat.tint,
+            None => {
+                let taken = |tint: u8| {
+                    [lane.saturating_sub(1), lane + 1].into_iter().any(|next| {
+                        let near = beside[next].range(..=end).rev();
+                        near.take_while(|(_, (to, _))| *to >= start)
+                            .any(|(_, (_, own))| *own == tint)
+                    })
+                };
+                (0..TINTS).find(|tint| !taken(*tint)).unwrap_or_default()
+            }
+        };
+        beside[lane].insert(start, (end, tint));
+        places[at].tint = tint;
+    }
+    places
+}
+
+fn drawn(strands: &Strands, places: &[Place], standings: &[Standing]) -> (Vec<u32>, Vec<Line>) {
     let rows = standings.len();
     let mut crowd = vec![0i64; rows + 1];
     let mut counts = vec![0i64; rows + 1];
@@ -228,7 +268,7 @@ fn drawn(strands: &Strands, lanes: &[u16], standings: &[Standing]) -> (Vec<u32>,
             counts[to] += 1;
             counts[to + 1] -= 1;
         }
-        let crowded = lanes[edge.strand] == MOST_LANES;
+        let crowded = places[edge.strand].lane == MOST_LANES;
         let sum = if crowded { &mut crowd } else { &mut counts };
         sum[from + 1] += 1;
         sum[to] -= 1;
@@ -253,32 +293,43 @@ fn drawn(strands: &Strands, lanes: &[u16], standings: &[Standing]) -> (Vec<u32>,
     let nothing = Line {
         lane: MOST_LANES,
         part: Part::Through,
+        tint: 0,
         far: false,
     };
     let mut lines = vec![nothing; place(total)];
     let mut next: Vec<u32> = starts.clone();
-    let mut put = |at: usize, lane: u16, part: Part, far: bool| {
-        lines[place(next[at])] = Line { lane, part, far };
+    let mut put = |at: usize, own: Place, part: Part, far: bool| {
+        let Place { lane, tint } = own;
+        lines[place(next[at])] = Line {
+            lane,
+            part,
+            tint,
+            far,
+        };
         next[at] += 1;
     };
     for edge in &strands.edges {
-        let lane = lanes[edge.strand];
+        let own = places[edge.strand];
         let (from, to) = (place(edge.from), last(edge));
         let far = standings[from] == Standing::OnlyThere;
-        put(from, lane, Part::Below, far);
+        put(from, own, Part::Below, far);
         if to < rows {
-            put(to, lane, Part::Above, far);
+            put(to, own, Part::Above, far);
         }
-        if lane < MOST_LANES {
-            (from + 1..to).for_each(|at| put(at, lane, Part::Through, far));
+        if own.lane < MOST_LANES {
+            (from + 1..to).for_each(|at| put(at, own, Part::Through, far));
         }
     }
     for (at, strand) in &strands.joins {
         let far = standings[place(*at)] == Standing::OnlyThere;
-        put(place(*at), lanes[*strand], Part::Below, far);
+        put(place(*at), places[*strand], Part::Below, far);
     }
     for at in crowded {
-        put(at, MOST_LANES, Part::Through, false);
+        let crowd = Place {
+            lane: MOST_LANES,
+            tint: 0,
+        };
+        put(at, crowd, Part::Through, false);
     }
     for at in 0..rows {
         lines[place(starts[at])..place(starts[at + 1])].sort_unstable();

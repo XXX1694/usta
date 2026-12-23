@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 pub use commit::{Commit, CommitId};
 pub use detail::{CommitDetail, commit_detail};
-pub use lanes::{Line, MOST_LANES, Part};
+pub use lanes::{Line, MOST_LANES, Part, TINTS};
 pub use place::{commit_page, create_branch, find_commit};
 pub use refs::{Name, NameKind};
 pub use standing::{Distance, Standing};
@@ -24,7 +24,7 @@ pub use watch::watch_history;
 use crate::error::GitError;
 use crate::repo;
 use graph::Graph;
-use lanes::{Before, Lanes, Seat};
+use lanes::{Before, Lanes, Place, Seat};
 use refs::Refs;
 use strands::Strands;
 use walk::Walk;
@@ -129,7 +129,11 @@ impl History {
     }
 
     pub fn lane(&self, at: usize) -> u16 {
-        self.lanes.dots.get(at).copied().unwrap_or_default()
+        self.lanes.dots.get(at).map_or(0, |dot| dot.lane)
+    }
+
+    pub fn tint(&self, at: usize) -> u8 {
+        self.lanes.dots.get(at).map_or(0, |dot| dot.tint)
     }
 
     pub fn lines(&self, at: usize) -> &[Line] {
@@ -174,12 +178,12 @@ impl History {
 impl Before for History {
     fn seat_of(&self, id: CommitId) -> Option<Seat> {
         let row = self.place_of(id)?;
-        let lane = self.lane(row);
-        Some(Seat { row, lane })
+        let (lane, tint) = (self.lane(row), self.tint(row));
+        Some(Seat { row, lane, tint })
     }
 
-    fn lane_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<u16> {
-        self.lanes.lane_of_link(link)
+    fn place_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<Place> {
+        self.lanes.place_of_link(link)
     }
 }
 

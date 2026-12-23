@@ -291,6 +291,12 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
                 "{branch}: {} is not of the branch that grew and changed its lane",
                 commit.subject
             );
+            assert_eq!(
+                before.tint(was.unwrap()),
+                after.tint(is.unwrap()),
+                "{branch}: {} keeps its colour",
+                commit.subject
+            );
         }
         before = std::sync::Arc::new(after);
     }

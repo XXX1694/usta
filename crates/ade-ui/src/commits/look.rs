@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use ade_git::{History, Line, MOST_LANES, Part, Standing};
+use ade_git::{History, Line, MOST_LANES, Part, Standing, TINTS};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, Pixels, rgb};
 
@@ -11,7 +11,7 @@ use crate::fill;
 use crate::theme::drawn;
 use crate::tokens::{commits as token, mix};
 
-const HUES: [usize; 3] = [1, 3, 2];
+const HUES: [usize; TINTS as usize] = [1, 3, 2];
 const LIVE: usize = HUES.len();
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,11 +91,11 @@ impl Inks {
         }
     }
 
-    fn lane(&self, lane: u16, far: bool) -> Hsla {
+    fn lane(&self, lane: u16, tint: u8, far: bool) -> Hsla {
         let ink = match lane {
             0 => self.spine,
             MOST_LANES.. => self.crowd,
-            lane => self.lines[usize::from(lane - 1) % HUES.len()],
+            _ => self.lines[usize::from(tint) % HUES.len()],
         };
         if far {
             mix(self.ground, ink, token::FAR)
@@ -128,7 +128,7 @@ impl Look {
             return inks.lines[LIVE];
         }
         let far = self.history.standing(at) == Standing::OnlyThere;
-        inks.lane(lane, far)
+        inks.lane(lane, self.history.tint(at), far)
     }
 
     pub(super) fn line_ink(&self, at: usize, line: &Line, inks: &Inks) -> Hsla {
@@ -136,13 +136,13 @@ impl Look {
             return inks.lines[LIVE];
         }
         if self.reaches_up(at, line) {
-            return inks.lane(0, true);
+            return inks.lane(0, 0, true);
         }
-        let lane = match line.part {
-            Part::Below => self.history.lane(at).max(line.lane),
-            Part::Above | Part::Through => line.lane,
-        };
-        inks.lane(lane, line.far)
+        let own = self.history.lane(at);
+        if line.part == Part::Below && own > line.lane {
+            return inks.lane(own, self.history.tint(at), line.far);
+        }
+        inks.lane(line.lane, line.tint, line.far)
     }
 
     fn reaches_up(&self, at: usize, line: &Line) -> bool {

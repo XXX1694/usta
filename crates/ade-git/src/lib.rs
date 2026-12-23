@@ -39,8 +39,8 @@ pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
     Commit, CommitDetail, CommitId, Distance, History, Line, MOST_COMMITS, MOST_LANES, Name,
-    NameKind, Part, Standing, Telling, commit_detail, commit_page, create_branch, find_commit,
-    history, history_after, watch_history,
+    NameKind, Part, Standing, TINTS, Telling, commit_detail, commit_page, create_branch,
+    find_commit, history, history_after, watch_history,
 };
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
