@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use ade_core::{BusEvent, Checkpoint, CheckpointNews, GoBack, TaskSession, WentBack};
+use ade_core::{BusEvent, Checkpoint, CheckpointNews, GoBack, Proof, TaskSession, WentBack};
 use serde_json::{Value, json};
 
 use support::{Rig, by, hook, report, rig, stop};
@@ -254,29 +254,65 @@ async fn a_resumed_session_hears_which_files_are_not_committed_yet() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_file_somebody_else_changed_after_the_check_leaves_the_proof_open() {
+type Change = fn(&Path);
+
+async fn proof_when(change_after_the_check: impl Fn(&Path), in_git: bool) -> Proof {
     let mut rig = rig().await;
-    let folder = repository();
-    works_in(&mut rig, folder.path()).await;
+    let folder = if in_git {
+        repository()
+    } else {
+        tempfile::tempdir().unwrap()
+    };
+    let root = folder.path();
+    works_in(&mut rig, root).await;
     asks(&rig, "Add coupons").await;
-    taken(&mut rig).await;
+    news(&mut rig).await;
     rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
         .await;
-    std::fs::write(folder.path().join("cart.rs"), "two\n").unwrap();
+    std::fs::write(root.join("spare.rs"), "spare\n").unwrap();
+    for name in ["cart.rs", "coupons.rs"] {
+        std::fs::write(root.join(name), "two\n").unwrap();
+        let edit = json!({
+            "tool_name": "Edit",
+            "tool_use_id": format!("toolu_{name}"),
+            "tool_input": { "file_path": root.join(name), "old_string": "a", "new_string": "b" },
+            "tool_response": { "filePath": root.join(name), "structuredPatch": [] },
+        });
+        rig.told("PostToolUse", edit).await;
+    }
     tokio::time::sleep(Duration::from_millis(30)).await;
     let mut call = support::bash("toolu_test", "cargo test");
     rig.told("PreToolUse", call.clone()).await;
     call["tool_response"] = json!({ "stdout": "ok", "stderr": "" });
     rig.told("PostToolUse", call).await;
-    std::fs::write(folder.path().join("by hand.rs"), "x\n").unwrap();
+    change_after_the_check(root);
     rig.told("Stop", stop("Done.", &[])).await;
-    let proof = rig
-        .until("the proof", |event| match event {
-            BusEvent::Proof(proof) => Some(ade_core::Proof::clone(proof)),
-            _ => None,
-        })
-        .await;
-    assert_eq!(proof.changes.len(), 2);
-    assert!(!proof.is_proven(), "{proof:?}");
+    rig.until("the proof", |event| match event {
+        BusEvent::Proof(proof) => Some(Proof::clone(proof)),
+        _ => None,
+    })
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_somebody_else_changed_after_the_check_leaves_the_proof_open() {
+    let untouched = proof_when(|_| {}, true).await;
+    assert!(untouched.is_proven(), "{untouched:?}");
+    let changes: [(&str, Change); 3] = [
+        ("a new file", |root| {
+            std::fs::write(root.join("by hand.rs"), "x\n").unwrap();
+        }),
+        ("a file put back as it was", |root| {
+            std::fs::write(root.join("cart.rs"), "one\n").unwrap();
+        }),
+        ("an old file under a new name", |root| {
+            std::fs::rename(root.join("spare.rs"), root.join("coupons.rs")).unwrap();
+        }),
+    ];
+    for (what, change) in changes {
+        let proof = proof_when(change, true).await;
+        assert!(!proof.is_proven(), "{what}: {proof:?}");
+    }
+    let put_back = |root: &Path| std::fs::write(root.join("cart.rs"), "x\n").unwrap();
+    assert!(!proof_when(put_back, false).await.is_proven());
 }

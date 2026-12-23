@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -132,14 +133,18 @@ fn share_files(folder: &Path, other: &Path, session: SessionId) -> bool {
 }
 
 fn last_touched(folder: &Path, changes: &[ProvenChange]) -> Option<DateTime<Utc>> {
-    let root = Checkpoints::of(folder, "any").ok()?.root().to_path_buf();
+    let root = Checkpoints::of(folder, "any").map(|kept| kept.root().to_path_buf());
+    let root = root.unwrap_or_else(|_| folder.to_path_buf());
     let touched = changes.iter().filter_map(|change| {
         let file = root.join(&change.path);
         let there = file
             .ancestors()
-            .take_while(|place| place.starts_with(&root))
+            .take_while(|place| *place != root)
+            .chain([root.as_path()])
             .find_map(|place| fs::symlink_metadata(place).ok())?;
-        Some(DateTime::<Utc>::from(there.modified().ok()?))
+        let nanoseconds = u32::try_from(there.ctime_nsec()).unwrap_or_default();
+        let moved = DateTime::from_timestamp(there.ctime(), nanoseconds)?;
+        Some(moved.max(there.modified().ok()?.into()))
     });
     touched.max()
 }
@@ -170,12 +175,13 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
         let mut proof = task.proof;
         let words = task.last_words.as_deref().and_then(first_sentence);
         proof.ends(words);
-        if let Some(changes) = changes_in(&task.folder, session, task.point.as_deref()) {
-            if let Some(at) = last_touched(&task.folder, &changes) {
-                proof.may_have_changed(at);
-            }
-            proof.changes = changes;
+        let counted = changes_in(&task.folder, session, task.point.as_deref());
+        let edited = last_touched(&task.folder, &proof.changes);
+        let found = last_touched(&task.folder, counted.as_deref().unwrap_or_default());
+        if let Some(at) = edited.max(found) {
+            proof.may_have_changed(at);
         }
+        proof.changes = counted.unwrap_or(proof.changes);
         let shares = |other: &PathBuf| share_files(&task.folder, other, session);
         proof.shared = task.beside.iter().any(shares);
         if !proof.says_something() {
