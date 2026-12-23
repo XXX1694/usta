@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use ade_core::{AgentKind, AgentStatus, Project, ProjectId, SessionId};
+use ade_git::CommitId;
 use ade_ui::Shell;
 use ade_ui::cockpit::{Choices, Cockpit, SlotStart};
 use gpui_kit::test::TestWindowExt;
@@ -23,13 +24,22 @@ impl Desk {
     }
 
     pub fn start(&self, branch: &str, cx: &mut VisualTestContext) -> bool {
+        self.start_from(branch, None, cx)
+    }
+
+    pub fn start_from(
+        &self,
+        branch: &str,
+        from: Option<CommitId>,
+        cx: &mut VisualTestContext,
+    ) -> bool {
         cx.update(|window, cx| {
             self.cockpit.update(cx, |cockpit, cx| {
                 let wanted = SlotStart {
                     project: self.project,
                     choices: Choices::default().of(AgentKind::Shell),
                     branch: branch.to_owned(),
-                    from: None,
+                    from,
                     setup: false,
                 };
                 cockpit.start_in_slot(wanted, window, cx)

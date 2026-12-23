@@ -14,6 +14,7 @@ use support::history::{Told, history, id, show_commits, told, wait_for_commits};
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
 use support::repo::{Repo, commit_all, git, write};
+use support::wakeups::{live_for, watch};
 use support::{command_said, feed, frame, open, wait_until};
 
 fn desk(cx: &mut TestAppContext) -> (Entity<Shell>, Told, &mut VisualTestContext) {
@@ -132,6 +133,18 @@ fn a_commit_made_in_the_terminal_takes_its_place_softly(cx: &mut TestAppContext)
     let settled = bounds(cx, ids::commit(before)).unwrap();
     assert!(settled.top() > rested.top() + px(20.));
     assert!(is_shown(cx, ids::commit(id(&read, 0))));
+}
+
+#[gpui_kit::test]
+fn a_resting_tree_asks_for_no_frames(cx: &mut TestAppContext) {
+    let (shell, told, cx) = desk(cx);
+    told.repo.write("src/total.rs", "fn total() -> u32 { 3 }\n");
+    told.repo.commit_all("fix: three is three");
+    wait_for_commits(&shell, 3, cx);
+    live_for(Duration::from_secs(1), cx);
+    let heard = watch(&shell, cx);
+    live_for(Duration::from_secs(2), cx);
+    assert_eq!(heard.count(), 0);
 }
 
 #[gpui_kit::test]

@@ -290,3 +290,26 @@ fn enter_with_a_branch_starts_the_worktree_and_the_dialog_stays_until_it_is_read
         assert!(!session.orchestrates);
     });
 }
+
+#[gpui_kit::test]
+fn a_session_from_a_commit_begins_at_that_commit(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let old = ade_git::find_commit(&desk.repo.root, "HEAD").unwrap();
+    desk.repo.write("src/app.txt", "newer\n");
+    desk.repo.commit_all("newer");
+
+    assert!(desk.start_from("usta/from-there", Some(old), cx));
+    let (_, slot) = desk.started(None, cx);
+    let at = ade_git::find_commit(&slot, "HEAD").unwrap();
+    assert_eq!(at, old);
+    assert_eq!(branch_of(&slot), "usta/from-there");
+
+    assert!(desk.start_from("main", Some(old), cx));
+    wait_until(cx, "the name to be refused", |cx| {
+        desk.problem(cx).is_some()
+    });
+    let said = desk.problem(cx).unwrap();
+    assert!(said.contains("exists already"), "{said}");
+    assert_eq!(branch_of(&desk.repo.root), "main");
+}
