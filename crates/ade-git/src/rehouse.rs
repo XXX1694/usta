@@ -17,15 +17,18 @@ pub fn rehouse(moved: &Path, home_root: &Path) -> Result<bool, GitError> {
     let known_as = home_root.join(project_key(&root));
     let mut found = false;
     for pool in folders_in(&home_root)? {
-        let kept: Vec<PathBuf> = folders_in(&pool)?
-            .into_iter()
-            .filter(|slot| belongs_to(&common, slot))
-            .collect();
+        let mut kept = folders_in(&pool)?;
+        kept.retain(|slot| belongs_to(&common, slot));
         if kept.is_empty() {
             continue;
         }
         if fs::symlink_metadata(&known_as).is_err() {
             link(&pool, &known_as)?;
+            found = true;
+        }
+        kept.retain(|slot| !is_joined(&common, slot));
+        if kept.is_empty() {
+            continue;
         }
         let paths: Vec<&str> = kept
             .iter()
@@ -49,23 +52,32 @@ fn folders_in(place: &Path) -> Result<Vec<PathBuf>, GitError> {
     Ok(folders)
 }
 
+fn pointer_of(slot: &Path) -> Option<PathBuf> {
+    let pointer = fs::read_to_string(slot.join(".git")).ok()?;
+    Some(PathBuf::from(pointer.strip_prefix(POINTER)?.trim_end()))
+}
+
+fn kept_as(common: &Path, slot: &Path) -> Option<PathBuf> {
+    Some(
+        common
+            .join("worktrees")
+            .join(pointer_of(slot)?.file_name()?),
+    )
+}
+
 fn belongs_to(common: &Path, slot: &Path) -> bool {
-    let entry = slot.join(".git");
-    let Ok(pointer) = fs::read_to_string(&entry) else {
-        return false;
-    };
-    let name = pointer
-        .strip_prefix(POINTER)
-        .and_then(|admin| Path::new(admin.trim_end()).file_name());
-    let Some(name) = name else {
-        return false;
-    };
-    let kept = common.join("worktrees").join(name).join("gitdir");
-    let Ok(known) = fs::read_to_string(kept) else {
-        return false;
-    };
-    let same = |path: &Path| path.canonicalize().ok();
-    same(Path::new(known.trim_end())).is_some_and(|known| Some(known) == same(&entry))
+    let known = kept_as(common, slot).and_then(|kept| fs::read_to_string(kept.join("gitdir")).ok());
+    known.is_some_and(|known| is_same(Path::new(known.trim_end()), &slot.join(".git")))
+}
+
+fn is_joined(common: &Path, slot: &Path) -> bool {
+    let ends = pointer_of(slot).zip(kept_as(common, slot));
+    ends.is_some_and(|(pointer, kept)| is_same(&pointer, &kept))
+}
+
+fn is_same(one: &Path, other: &Path) -> bool {
+    let (one, other) = (one.canonicalize(), other.canonicalize());
+    one.is_ok_and(|one| other.is_ok_and(|other| one == other))
 }
 
 #[cfg(unix)]
