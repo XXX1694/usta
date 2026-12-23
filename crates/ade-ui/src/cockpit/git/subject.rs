@@ -1,4 +1,4 @@
-use ade_core::{TaskSession, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{RowKind, TaskSession, TimelineItem, TraceEvent, TracePayload};
 
 use crate::cockpit::Cockpit;
 
@@ -50,28 +50,109 @@ impl Cockpit {
 
     pub fn commit_subject(&self, session: &TaskSession) -> Option<String> {
         let committed = self.git_of(session)?.snapshot.committed_at;
-        let is_new = |prompt: &TraceEvent| {
-            committed.is_none_or(|committed| prompt.started_at.timestamp() > committed)
-        };
-        let prompts = self.state.timeline(session.id)?.items().iter().rev();
-        let asked = prompts.filter_map(|item| match item {
-            TimelineItem::Prompt(prompt) => Some(&**prompt),
-            _ => None,
-        });
-        let first = asked
-            .take_while(|prompt| is_new(prompt))
-            .filter_map(|prompt| Some((prompt, subject(text_of(prompt))?)))
-            .last();
-        let (prompt, said) = first?;
-        let opens = text_of(prompt) == session.prompt;
+        let items = self.state.timeline(session.id)?.items();
+        let turns = turns_since(items, committed);
+        let edited = turns.iter().find(|turn| turn.edits);
+        let last = || turns.last().filter(|_| self.works_alone(session));
+        let turn = edited.or_else(last)?;
+        let opens = turn.asked == session.prompt;
         let named = Some(&session.title).filter(|title| opens && !title.ends_with(CUT));
-        named.and_then(|title| subject(title)).or(Some(said))
+        named
+            .and_then(|title| subject(title))
+            .or_else(|| Some(turn.subject.clone()))
     }
+
+    fn works_alone(&self, session: &TaskSession) -> bool {
+        let is_beside = |other: &TaskSession| {
+            other.id != session.id && other.project_root == session.project_root
+        };
+        let mut others = self.state.sessions().iter();
+        !others.any(|other| is_beside(other) && self.state.is_open(other))
+    }
+}
+
+struct Turn<'a> {
+    asked: &'a str,
+    subject: String,
+    edits: bool,
+}
+
+fn edits(item: &TimelineItem) -> bool {
+    match item {
+        TimelineItem::Row(row) => row.events_of(RowKind::Edit).next().is_some(),
+        TimelineItem::Subagent(subagent) => subagent.items().iter().any(edits),
+        _ => false,
+    }
+}
+
+fn turns_since(items: &[TimelineItem], committed: Option<i64>) -> Vec<Turn<'_>> {
+    let mut turns = Vec::new();
+    let mut has_edits = false;
+    for item in items.iter().rev() {
+        let TimelineItem::Prompt(prompt) = item else {
+            has_edits |= edits(item);
+            continue;
+        };
+        if committed.is_some_and(|committed| prompt.started_at.timestamp() <= committed) {
+            break;
+        }
+        let asked = text_of(prompt);
+        let edits = std::mem::take(&mut has_edits);
+        turns.extend(subject(asked).map(|subject| Turn {
+            asked,
+            subject,
+            edits,
+        }));
+    }
+    turns.reverse();
+    turns
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use ade_core::{SessionId, Stage, Timeline, TraceKind};
+    use chrono::DateTime;
+
     use super::*;
+
+    fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
+        let payload = match kind {
+            TraceKind::FileEdit => TracePayload::FileEdit {
+                path: said.to_owned(),
+                added: 1,
+                removed: 0,
+                diff: String::new(),
+            },
+            _ => TracePayload::Text {
+                text: said.to_owned(),
+            },
+        };
+        let mut event = TraceEvent::new(SessionId::new(), Stage::Implementer, "claude", kind, said)
+            .with_payload(payload);
+        event.started_at = DateTime::from_timestamp(at, 0).unwrap();
+        Arc::new(event)
+    }
+
+    #[test]
+    fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
+        let timeline = Timeline::from_events([
+            told(TraceKind::Prompt, "Count the items", 10),
+            told(TraceKind::FileEdit, "cart.js", 11),
+            told(TraceKind::Prompt, "What is left to do", 20),
+            told(TraceKind::Prompt, "Add the tax", 30),
+            told(TraceKind::FileEdit, "tax.js", 31),
+        ]);
+        let named = |committed: Option<i64>| {
+            let turns = turns_since(timeline.items(), committed);
+            let edited = turns.into_iter().find(|turn| turn.edits);
+            edited.map(|turn| turn.subject)
+        };
+        assert_eq!(named(None).as_deref(), Some("Count the items"));
+        assert_eq!(named(Some(15)).as_deref(), Some("Add the tax"));
+        assert_eq!(named(Some(35)), None);
+    }
 
     #[test]
     fn a_task_becomes_one_short_line() {
