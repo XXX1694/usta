@@ -181,6 +181,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub orchestrates: bool,
     #[serde(default)]
+    pub team_by_size: bool,
+    #[serde(default)]
     pub activity: Option<String>,
     #[serde(default)]
     pub attention: Option<String>,
@@ -236,6 +238,7 @@ impl TaskSession {
             model: None,
             effort: None,
             orchestrates: false,
+            team_by_size: false,
             activity: None,
             attention: None,
             tasks: Vec::new(),
@@ -282,6 +285,11 @@ impl TaskSession {
 
     pub fn orchestrating(mut self, orchestrates: bool) -> Self {
         self.orchestrates = orchestrates;
+        self
+    }
+
+    pub fn choosing_the_team_by_size(mut self, by_size: bool) -> Self {
+        self.team_by_size = by_size;
         self
     }
 

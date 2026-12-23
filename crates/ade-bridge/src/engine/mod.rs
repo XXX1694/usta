@@ -304,6 +304,19 @@ impl Engine {
                     live.stop_asked(ask, last, answer, &self.checks, &self.bus);
                 }
             }
+            Incoming::Ask { event, answer, .. }
+                if matches!(event.kind, HookKind::SessionStart { .. }) =>
+            {
+                live.absorb(&event.common);
+                let plan = match live.session.project_id {
+                    Some(project) => self.checks.approved(project).await,
+                    None => None,
+                };
+                if let HookKind::SessionStart { source } = event.kind {
+                    let named = plan.as_ref().and_then(brief::named);
+                    let _ = answer.send(live.brief_at_start(&source, named));
+                }
+            }
             Incoming::Event { event, .. } => {
                 if transcript::settles(&event.kind) {
                     live.catch_up(&self.bus).await;

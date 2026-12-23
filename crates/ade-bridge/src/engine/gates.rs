@@ -83,6 +83,12 @@ pub(crate) struct Checks {
 }
 
 impl Checks {
+    pub(super) async fn approved(&self, project: ProjectId) -> Option<Gates> {
+        let approvals = self.approvals.clone();
+        let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
+        loaded.await.ok()?.ok()?
+    }
+
     fn start(
         &self,
         session: SessionId,

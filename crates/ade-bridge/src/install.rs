@@ -35,7 +35,6 @@ const GUARDING: &str = "Checking the command in Usta";
 const GUARDING_EDITS: &str = "Checking the edit in Usta";
 const KEEPING: &str = "Remembering the files as they are";
 const REMEMBERING: &str = "Reading what Usta kept about this session";
-const REMEMBERED_STARTS: &str = "resume|compact";
 const EDITING_TOOLS: &str = "Edit|Write|MultiEdit|NotebookEdit";
 const GUARD_SECONDS: u32 = 10;
 
@@ -179,10 +178,7 @@ impl Installer {
         groups.push(guard(EDITING_TOOLS, GUARDING_EDITS));
         groups.push((
             "SessionStart".to_owned(),
-            json!({
-                "matcher": REMEMBERED_STARTS,
-                "hooks": [within("guard", GUARD_SECONDS, "SessionStart", REMEMBERING)],
-            }),
+            json!({ "hooks": [within("guard", GUARD_SECONDS, "SessionStart", REMEMBERING)] }),
         ));
         groups.push((
             "UserPromptSubmit".to_owned(),

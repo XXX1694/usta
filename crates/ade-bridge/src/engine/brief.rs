@@ -1,56 +1,63 @@
 use ade_core::{GateStatus, TaskState};
+use ade_project::Gates;
 use serde_json::{Value, json};
 
 use super::Live;
 use crate::agent::Agent;
 use crate::describe::shorten;
-use crate::event::HookKind;
 
 const LONGEST: usize = 1_500;
 const GOAL: usize = 300;
 const TITLE: usize = 90;
 const MOST_TASKS: usize = 10;
 const MOST_FILES: usize = 12;
-const HEAD: &str = "Facts Usta kept about this session:";
+const HEAD: &str = "Facts from Usta about this session:";
 
 pub(super) fn context(event: &str, text: &str) -> Value {
     json!({ "hookSpecificOutput": { "hookEventName": event, "additionalContext": text } })
 }
 
-impl Live {
-    pub(super) fn brief(&self, kind: &HookKind, by: &Agent) -> Option<Value> {
-        let (event, facts) = match kind {
-            HookKind::SessionStart { source }
-                if matches!(source.as_str(), "compact" | "resume") =>
-            {
-                ("SessionStart", self.facts_for_the_main_agent())
-            }
-            HookKind::SubagentStart => ("SubagentStart", self.facts_for_a_subagent(by)),
-            _ => return None,
-        };
-        (!facts.is_empty()).then(|| {
-            let text = format!("{HEAD}\n{}", facts.join("\n"));
-            context(event, &shorten_lines(&text))
-        })
-    }
+fn told(event: &str, facts: Vec<String>) -> Option<Value> {
+    (!facts.is_empty()).then(|| {
+        let text = format!("{HEAD}\n{}", facts.join("\n"));
+        context(event, &shorten_lines(&text))
+    })
+}
 
-    fn facts_for_the_main_agent(&self) -> Vec<String> {
-        let known = [
+pub(super) fn named(plan: &Gates) -> Option<String> {
+    let lines: Vec<String> = plan
+        .checks
+        .iter()
+        .map(|check| format!("`{}`", shorten(&check.run, TITLE)))
+        .collect();
+    (!lines.is_empty()).then(|| {
+        format!(
+            "- Usta runs these checks itself when you stop: {}",
+            lines.join(", ")
+        )
+    })
+}
+
+impl Live {
+    pub(super) fn brief_at_start(&self, source: &str, checks: Option<String>) -> Option<Value> {
+        let goes_on = matches!(source, "compact" | "resume");
+        let kept = [
             self.plan(),
             self.changed(),
             self.checks(),
             self.others(None),
         ];
-        let known: Vec<String> = known.into_iter().flatten().collect();
-        if known.is_empty() {
-            return known;
-        }
-        self.goal().into_iter().chain(known).collect()
+        let kept: Vec<String> = kept.into_iter().flatten().filter(|_| goes_on).collect();
+        let goal = self.goal().filter(|_| !kept.is_empty());
+        told(
+            "SessionStart",
+            checks.into_iter().chain(goal).chain(kept).collect(),
+        )
     }
 
-    fn facts_for_a_subagent(&self, by: &Agent) -> Vec<String> {
+    pub(super) fn brief_for_a_subagent(&self, by: &Agent) -> Option<Value> {
         let known = [self.changed(), self.others(Some(by))];
-        known.into_iter().flatten().collect()
+        told("SubagentStart", known.into_iter().flatten().collect())
     }
 
     fn goal(&self) -> Option<String> {

@@ -17,6 +17,9 @@ use crate::claude::Launch;
 use crate::task::Task;
 
 const ORCHESTRATOR: &str = include_str!("../../ade-ui/src/terminals/orchestrator.txt");
+const BY_SIZE: &str = include_str!("../../ade-ui/src/terminals/by-size.txt");
+const TRIAL_BY_SIZE: &str = "size";
+const TRIALS: [&str; 1] = [TRIAL_BY_SIZE];
 const ROOM: usize = 4096;
 pub const TRACE: &str = "trace.jsonl";
 
@@ -31,9 +34,11 @@ pub struct Hosted {
 }
 
 pub fn host(hosted: &Hosted) -> Result<()> {
-    if let Some(trial) = hosted.trials.first() {
+    let unknown = |trial: &&String| !TRIALS.contains(&trial.as_str());
+    if let Some(trial) = hosted.trials.iter().find(unknown) {
         bail!("this harness does not know the trial {trial}");
     }
+    let tries = |trial: &str| hosted.trials.iter().any(|known| known == trial);
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -56,7 +61,8 @@ pub fn host(hosted: &Hosted) -> Result<()> {
         .with_model(hosted.model.as_str())
         .with_effort(Effort::from_level(&hosted.effort).context("unknown effort")?)
         .with_permission_mode(PermissionMode::Auto)
-        .orchestrating(true);
+        .orchestrating(true)
+        .choosing_the_team_by_size(tries(TRIAL_BY_SIZE));
     bus.publish_project(project);
     bus.publish_session(session.clone());
     runtime.spawn(watch(heard, bus.clone(), hosted.home.join(TRACE)));
@@ -85,9 +91,14 @@ fn launch(home: &Path, session: &TaskSession) -> Result<Launch> {
     let id = session.id.to_string();
     let tools = ade_mcp::registration(&program, home, &id);
     let allowed = format!("mcp__{}__*", ade_mcp::catalog::SERVER);
+    let instructions = if session.team_by_size {
+        BY_SIZE
+    } else {
+        ORCHESTRATOR
+    };
     let args = [
         "--append-system-prompt",
-        ORCHESTRATOR.trim(),
+        instructions.trim(),
         "--mcp-config",
         &tools,
         "--allowedTools",

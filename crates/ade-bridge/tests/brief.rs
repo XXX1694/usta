@@ -2,7 +2,10 @@
 
 mod support;
 
-use ade_core::{TraceKind, TracePayload};
+use std::time::Duration;
+
+use ade_core::{ProjectId, TaskSession, TraceKind, TracePayload};
+use ade_project::{Approvals, Check, Gates};
 use serde_json::{Value, json};
 
 use support::{Rig, bash, by, hook, rig};
@@ -80,6 +83,30 @@ async fn after_compaction_the_agent_gets_the_facts_and_a_fresh_start_gets_none()
     assert!(told.chars().count() <= 1_500);
     let fresh = context(&rig, "SessionStart", json!({ "source": "startup" })).await;
     assert_eq!(fresh, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_session_hears_which_checks_run_by_themselves() {
+    let mut rig = rig().await;
+    let project = ProjectId::new();
+    let gates = Gates::of([Check::new("tests", "cargo test --quiet")]);
+    Approvals::at(rig.home.path())
+        .approve(project, &gates)
+        .unwrap();
+    let mut session = TaskSession::clone(&rig.session);
+    session.project_id = Some(project);
+    session.touch();
+    session.updated_at += Duration::from_millis(5);
+    rig.bus.publish_session(session);
+    rig.quiet().await;
+    let told = context(&rig, "SessionStart", json!({ "source": "startup" })).await;
+    assert_eq!(
+        told.as_deref(),
+        Some(
+            "Facts from Usta about this session:\n\
+             - Usta runs these checks itself when you stop: `cargo test --quiet`"
+        )
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
