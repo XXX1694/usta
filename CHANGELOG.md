@@ -20,6 +20,7 @@
 ### Fixed
 
 - After a start in a new worktree, and in the first session you open after a start of Usta, the message box has the keyboard. What you typed was lost there.
+- When a notice such as "Your 5-hour limit is used up" came or went, the chat could flash empty for a moment.
 
 ## 0.2.0-beta, 2026-12-23
 

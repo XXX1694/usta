@@ -94,6 +94,9 @@ impl SessionView {
     pub(super) fn hide_what_is_told_below(&mut self, cx: &Context<Self>) {
         let hidden = self.hidden_row(cx);
         if hidden != self.notice.hidden {
+            if let Some(shown_again) = self.notice.hidden {
+                self.expect_a_line(shown_again, cx);
+            }
             self.notice.hidden = hidden;
             self.list.remeasure_items(0..self.list.item_count());
         }
