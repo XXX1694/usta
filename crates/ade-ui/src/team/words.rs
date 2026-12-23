@@ -197,7 +197,7 @@ pub(super) fn headline(picture: &Picture) -> Headline {
         count(picture, |it| it == Standing::Left),
         "without a report",
     );
-    let stopped = part(count(picture, |it| it == Standing::Stopped), "stopped");
+    let stopped = part(picture.stopped(), "stopped");
     let failed = part(count(picture, |it| it == Standing::Failed), "failed");
     let joined = |parts: Vec<Option<String>>| -> String {
         let told: Vec<String> = parts.into_iter().flatten().collect();

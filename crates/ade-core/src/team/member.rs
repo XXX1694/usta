@@ -225,9 +225,9 @@ impl Member {
         self.launched
     }
 
-    pub(super) fn is_yet_to_be_met(&self) -> bool {
+    pub(super) fn was_never_met(&self) -> bool {
         let is_known = self.agent.is_some() || self.steps > 0 || !self.asks.is_empty();
-        self.launched && self.is_open() && !is_known
+        self.launched && !is_known && self.report().is_none()
     }
 
     pub fn is_open(&self) -> bool {

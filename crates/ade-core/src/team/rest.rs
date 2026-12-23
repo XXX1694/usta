@@ -47,30 +47,44 @@ impl Picture {
     }
 
     pub(super) fn tells_nobody_twice(&mut self) {
-        let mut awaited: HashMap<String, usize> = HashMap::new();
-        for launch in self.members.iter().filter(|it| it.is_yet_to_be_met()) {
-            *awaited.entry(launch.kind().to_owned()).or_default() += 1;
+        let mut open: HashMap<String, usize> = HashMap::new();
+        let mut over: HashMap<String, usize> = HashMap::new();
+        for launch in self.members.iter().filter(|it| it.was_never_met()) {
+            let pool = if launch.is_open() {
+                &mut open
+            } else {
+                &mut over
+            };
+            *pool.entry(launch.kind().to_owned()).or_default() += 1;
         }
         let everyone = std::mem::take(&mut self.members);
         let mut doubled = Vec::new();
         for mut member in everyone {
-            let place = awaited.get_mut(member.kind());
-            let place = place.filter(|left| **left > 0 && !member.was_launched());
-            let Some(left) = place else {
+            let kind = member.kind().to_owned();
+            let place = |pool: &mut HashMap<String, usize>| {
+                let left = pool.get_mut(&kind).filter(|left| **left > 0);
+                left.map(|left| *left -= 1).is_some()
+            };
+            let is_nameless = !member.was_launched();
+            let is_at_work = is_nameless && place(&mut open);
+            if !is_at_work && !(is_nameless && place(&mut over)) {
                 self.members.push(member);
                 continue;
-            };
-            *left -= 1;
-            doubled.push(member.kind().to_owned());
-            if member.is_open() && member.asks().is_empty() {
-                self.unplaced.push(member);
-            } else {
-                member.is_a_double = true;
-                self.doubles += 1;
-                self.members.push(member);
             }
+            doubled.push(kind);
+            let is_told = member.report().is_some() || member.standing() == Standing::Failed;
+            if member.asks().is_empty() && !is_told {
+                self.unplaced.push(member);
+                continue;
+            }
+            member.is_a_double = true;
+            match is_at_work {
+                true => self.doubles += 1,
+                false => self.doubles_over += 1,
+            }
+            self.members.push(member);
         }
-        for launch in self.members.iter_mut().filter(|it| it.is_yet_to_be_met()) {
+        for launch in self.members.iter_mut().filter(|it| it.was_never_met()) {
             launch.is_one_of_several = doubled.iter().any(|kind| kind == launch.kind());
         }
     }
