@@ -1,7 +1,7 @@
-use std::io::Read;
 use std::process::Stdio;
-use std::thread;
 use std::time::{Duration, Instant};
+
+use ade_core::ChildOutput;
 
 use crate::program::Program;
 
@@ -22,8 +22,7 @@ fn everything_said(program: &Program, args: &[&str], patience: Duration) -> Opti
         .stderr(Stdio::piped())
         .spawn()
         .ok()?;
-    let printed = drained(child.stdout.take());
-    let complained = drained(child.stderr.take());
+    let mut heard = ChildOutput::of(&mut child);
     let deadline = Instant::now() + patience;
     while child.try_wait().ok()?.is_none() {
         if Instant::now() >= deadline {
@@ -31,19 +30,9 @@ fn everything_said(program: &Program, args: &[&str], patience: Duration) -> Opti
             let _ = child.wait();
             return None;
         }
-        thread::sleep(POLL);
+        heard.listen(POLL);
     }
-    let mut said = printed.join().unwrap_or_default();
-    said.push_str(&complained.join().unwrap_or_default());
-    Some(said)
-}
-
-fn drained<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<String> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        String::from_utf8_lossy(&bytes).into_owned()
-    })
+    let (printed, complained) = heard.rest();
+    let said = [printed, complained].concat();
+    Some(String::from_utf8_lossy(&said).into_owned())
 }

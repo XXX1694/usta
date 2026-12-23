@@ -23,11 +23,8 @@ impl Stray {
 pub fn strays() -> Option<Stray> {
     let program = std::env::current_exe().ok()?;
     let app = crate::demo::bundle_of(&program)?;
-    let listed = Command::new(MOUNT)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+    let mut asked = Command::new(MOUNT);
+    let listed = ade_core::output_of(asked.stdin(Stdio::null())).ok()?;
     judge(&app, &String::from_utf8_lossy(&listed.stdout))
 }
 

@@ -1,11 +1,10 @@
 mod tag;
 
-use std::io::Read as _;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::time;
+use ade_core::{ChildOutput, time};
 use gpui_kit::{App, AppContext as _, Global, Task};
 
 pub(crate) use self::tag::Release;
@@ -17,7 +16,8 @@ const LATEST: &str = "https://api.github.com/repos/XXX1694/usta/releases/latest"
 const PAGE: &str = "https://github.com/XXX1694/usta/releases/latest";
 const AGENT: &str = "Usta";
 const LONGEST: &str = "10";
-const MOST_BYTES: u64 = 1024 * 1024;
+const MOST_BYTES: usize = 1024 * 1024;
+const LOOK: Duration = Duration::from_millis(20);
 const ANSWERED_WITH_AN_ERROR: i32 = 22;
 const ANSWERED_TOO_MUCH: i32 = 63;
 const A_DAY: i64 = 24 * 60 * 60;
@@ -54,15 +54,17 @@ fn heard_from(mut asked: Command) -> Heard {
     let Ok(mut asked) = asked.stdout(Stdio::piped()).spawn() else {
         return Heard::Nobody;
     };
-    let mut told = Vec::new();
-    if let Some(answer) = asked.stdout.take() {
-        answer.take(MOST_BYTES + 1).read_to_end(&mut told).ok();
+    let mut heard = ChildOutput::of(&mut asked);
+    let is_too_long = |heard: &ChildOutput| heard.printed_so_far() > MOST_BYTES;
+    while !is_too_long(&heard) && matches!(asked.try_wait(), Ok(None)) {
+        heard.listen(LOOK);
     }
-    let is_too_long = told.len() as u64 > MOST_BYTES;
-    if is_too_long {
+    if is_too_long(&heard) {
         asked.kill().ok();
     }
     let ended = asked.wait().ok();
+    let (told, _) = heard.rest();
+    let is_too_long = told.len() > MOST_BYTES;
     let code = ended.and_then(|status| status.code());
     match code {
         _ if is_too_long => Heard::Refused,
@@ -158,5 +160,13 @@ mod tests {
         let long = "/usr/bin/head -c 3000000 /dev/zero";
         assert_eq!(says(long), Heard::Refused, "no version is that long");
         assert_eq!(says("exec /usr/bin/yes"), Heard::Refused);
+    }
+
+    #[test]
+    fn a_pipe_somebody_took_along_does_not_hold_the_question_for_ever() {
+        let begun = std::time::Instant::now();
+        let heard = says("printf hello; sleep 30 &");
+        assert_eq!(heard, Heard::Answer("hello".to_owned()));
+        assert!(begun.elapsed().as_secs() < 15);
     }
 }

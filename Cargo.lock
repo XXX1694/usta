@@ -236,6 +236,7 @@ name = "ade-core"
 version = "0.2.0"
 dependencies = [
  "chrono",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
@@ -250,6 +251,7 @@ dependencies = [
 name = "ade-devices"
 version = "0.2.0"
 dependencies = [
+ "ade-core",
  "base64 0.23.1",
  "block2 0.6.2",
  "bytes",
@@ -335,7 +337,9 @@ dependencies = [
 name = "ade-terminal"
 version = "0.2.0"
 dependencies = [
+ "ade-core",
  "alacritty_terminal",
+ "libc",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

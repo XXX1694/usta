@@ -121,7 +121,8 @@ impl Terminal {
             drain_on_exit: true,
             env,
         };
-        let pty = tty::new(&pty_options, options.size.window(), 0)?;
+        let size = options.size.window();
+        let pty = ade_core::starts_alone(|| tty::new(&pty_options, size, 0))?;
         let event_loop = EventLoop::new(Arc::clone(&term), proxy, pty, true, false)?;
         shared.connect(event_loop.channel());
         drop(event_loop.spawn());

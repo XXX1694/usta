@@ -78,12 +78,9 @@ mod clone {
     }
 
     fn volume(path: &Path) -> Option<(String, String)> {
-        let output = Command::new("/bin/df")
-            .arg("-Y")
-            .arg(path)
-            .stdin(Stdio::null())
-            .output()
-            .ok()?;
+        let mut asked = Command::new("/bin/df");
+        asked.arg("-Y").arg(path).stdin(Stdio::null());
+        let output = ade_core::output_of(&mut asked).ok()?;
         if !output.status.success() {
             return None;
         }

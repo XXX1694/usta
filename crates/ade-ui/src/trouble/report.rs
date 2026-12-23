@@ -54,12 +54,9 @@ pub struct Versions {
 }
 
 fn chip() -> Option<String> {
-    let told = Command::new(SYSCTL)
-        .args(["-n", CHIP])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+    let mut asked = Command::new(SYSCTL);
+    asked.args(["-n", CHIP]).stdin(Stdio::null());
+    let told = ade_core::output_of(&mut asked).ok()?;
     let name = String::from_utf8_lossy(&told.stdout).trim().to_owned();
     Some(name).filter(|name| !name.is_empty())
 }

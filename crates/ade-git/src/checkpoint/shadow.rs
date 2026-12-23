@@ -2,11 +2,10 @@ use std::fs::{self, File};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use ade_core::ProvenChange;
+use ade_core::{ChildOutput, ProvenChange};
 
 use super::files::listed;
 use crate::error::GitError;
@@ -19,6 +18,7 @@ const INDEX: &str = "index";
 pub(super) const RETURN_INDEX: &str = "return-index";
 const MOST_PACKED_FILES: usize = 60;
 const LIMIT: Duration = Duration::from_secs(120);
+const LOOK: Duration = Duration::from_millis(20);
 const RAW: &str = "* -text -filter -ident -working-tree-encoding\n";
 const CONFIG: &str = "[core]\n\tbare = false\n\thooksPath = /dev/null\n\tfsmonitor = false\n\
      \tsplitIndex = false\n\tlogAllRefUpdates = false\n\tautocrlf = false\n\tsafecrlf = false\n\
@@ -297,37 +297,54 @@ fn finished(mut command: Command, arguments: &[&str], input: &[u8]) -> Result<Ve
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let leader = i32::try_from(child.id()).ok();
     let pipe = child.stdin.take();
-    let (done, ended) = mpsc::channel::<()>();
-    let (output, timed_out) = thread::scope(|scope| {
+    let mut heard = ChildOutput::of(&mut child);
+    let deadline = Instant::now() + LIMIT;
+    let status = thread::scope(|scope| {
         scope.spawn(move || {
             if let Some(mut pipe) = pipe {
                 let _ = std::io::Write::write_all(&mut pipe, input);
             }
         });
-        let watching = scope.spawn(move || {
-            let is_late = ended.recv_timeout(LIMIT) == Err(mpsc::RecvTimeoutError::Timeout);
-            if let Some(leader) = leader.filter(|_| is_late) {
-                unsafe {
-                    libc::kill(leader, libc::SIGKILL);
-                }
+        loop {
+            if let Some(status) = child.try_wait()? {
+                return Ok(Some(status));
             }
-            is_late
-        });
-        let output = child.wait_with_output();
-        let _ = done.send(());
-        (output, watching.join().unwrap_or(false))
+            if Instant::now() >= deadline {
+                child.kill()?;
+                child.wait()?;
+                return Ok(None);
+            }
+            heard.listen(LOOK);
+        }
     });
-    let output = output?;
-    if timed_out {
+    let status = status.map_err(|error: std::io::Error| GitError::from(error))?;
+    let Some(status) = status else {
         return Err(GitError::TimedOut(arguments.join(" ")));
-    }
-    if output.status.success() {
-        return Ok(output.stdout);
+    };
+    let (printed, complained) = heard.rest();
+    if status.success() {
+        return Ok(printed);
     }
     Err(GitError::Command {
         args: arguments.iter().map(|it| (*it).to_owned()).collect(),
-        stderr: text(&output.stderr),
+        stderr: text(&complained),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pipe_somebody_took_along_does_not_hold_a_point_for_ever() {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "cat; sleep 30 &"]);
+        let input = "an hour of work\n".repeat(200_000).into_bytes();
+        let begun = Instant::now();
+        let said = finished(command, &["cat"], &input).unwrap();
+        assert_eq!(said.len(), input.len());
+        assert!(said == input, "nothing is lost");
+        assert!(begun.elapsed() < Duration::from_secs(15));
+    }
 }

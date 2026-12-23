@@ -1,9 +1,11 @@
 use std::env;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use ade_core::ChildOutput;
 
 use crate::error::{DeviceError, SILENT};
 use crate::leash::Leash;
@@ -154,8 +156,7 @@ impl Program {
         leash: &Leash,
     ) -> Result<Vec<u8>, DeviceError> {
         leash.hold(child.id());
-        let printed = drain(child.stdout.take());
-        let complained = drain(child.stderr.take());
+        let mut heard = ChildOutput::of(&mut child);
         let deadline = Instant::now() + patience;
         let status = loop {
             if leash.is_cut() {
@@ -173,10 +174,9 @@ impl Program {
                 child.wait()?;
                 return Err(DeviceError::TimedOut(self.spoken(args)));
             }
-            thread::sleep(POLL);
+            heard.listen(POLL);
         };
-        let printed = printed.join().unwrap_or_default();
-        let complained = complained.join().unwrap_or_default();
+        let (printed, complained) = heard.rest();
         if status.success() {
             return Ok(printed);
         }
@@ -211,16 +211,6 @@ fn pour<W: Write + Send + 'static>(pipe: Option<W>, input: String) {
     });
 }
 
-fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
-        }
-        bytes
-    })
-}
-
 fn last_lines(text: &str) -> String {
     let lines: Vec<&str> = text
         .lines()
@@ -232,5 +222,23 @@ fn last_lines(text: &str) -> String {
         SILENT.to_owned()
     } else {
         kept
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LONG: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn a_pipe_somebody_took_along_does_not_hold_a_tool_for_ever() {
+        let sh = Program::at("/bin/sh");
+        let begun = Instant::now();
+        let said = sh.text(&["-c", "printf said; sleep 30 &"], LONG).unwrap();
+        assert_eq!(said, "said");
+        let wrong = sh.text(&["-c", "echo wrong >&2; sleep 30 & exit 3"], LONG);
+        assert!(wrong.unwrap_err().to_string().contains("wrong"));
+        assert!(begun.elapsed() < Duration::from_secs(20));
     }
 }

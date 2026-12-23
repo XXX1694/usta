@@ -5,12 +5,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use ade_core::takes_nothing_along;
+
 use super::axe::AxeHand;
 use super::canvas::Canvas;
 use super::fault::Fault;
 use super::way::{End, Power, Running, Stage};
 use crate::error::DeviceError;
 use crate::live::{Act, Pace, Picture, Surface};
+use crate::parting::joined;
 use crate::program::Program;
 
 const THREAD: &str = "usta-axe-stream";
@@ -19,6 +22,7 @@ const EVERY: &str = "30";
 const FEW: &str = "5";
 const LOOK_FOR_A_TURN: Duration = Duration::from_secs(1);
 const CANVASES: usize = 3;
+const LAST_WORDS: Duration = Duration::from_millis(1500);
 
 type Shared = Arc<Mutex<AxeHand>>;
 
@@ -77,13 +81,12 @@ impl Stream {
             "--fps",
             every,
         ];
-        let mut child = self
-            .axe
-            .command(&words)
+        let mut command = self.axe.command(&words);
+        command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
+        let mut child = takes_nothing_along(&mut command).spawn()?;
         let Some(said) = child.stdout.take() else {
             return Err(DeviceError::Parse("axe has no pipe".to_owned()));
         };
@@ -109,7 +112,7 @@ impl Stream {
             flowing.stopped.store(true, Ordering::SeqCst);
             let _ = flowing.child.kill();
             let _ = flowing.child.wait();
-            let _ = flowing.reader.join();
+            joined(flowing.reader, LAST_WORDS);
         }
     }
 }
