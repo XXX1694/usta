@@ -2,6 +2,7 @@
 
 mod support;
 
+use ade_bridge::readiness::Account;
 use ade_core::{AgentStatus, Cause};
 use ade_ui::ids;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -11,6 +12,9 @@ use support::frame;
 use support::mac::{SIGNED_IN, SIGNED_OUT, until};
 
 const EXPIRED: &str = "Your sign-in to Claude has expired";
+const GONE: &str = "case \"$*\" in *--resume*) echo 'No conversation found with session ID: 5f0c2d0e' >&2\n\
+    tell SessionEnd ',\"reason\":\"other\"'; exit 1 ;; esac\n\
+    start; hear; prompt; answer \"Done.\"; hear; prompt; answer \"Done.\"; rest\n";
 const ANSWERS: &str = "start; hear; prompt; answer \"Done.\"; rest\n";
 
 fn failing(code: &str, words: &str) -> String {
@@ -58,6 +62,44 @@ fn closing_the_sign_in_does_not_pretend_that_it_worked(cx: &mut TestAppContext) 
     frame(cx);
     assert_eq!(headline(cx), EXPIRED);
     assert_eq!(offers(cx), "Sign in…");
+
+    stage.mac.answers_steps_with("exit 0");
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    until(cx, "the sign-in to be believed", |cx| {
+        headline(cx) == "You are signed in"
+    });
+}
+
+#[gpui_kit::test]
+fn a_sign_in_is_believed_by_a_claude_code_that_cannot_tell_the_account(cx: &mut TestAppContext) {
+    let stage = Stage::new(&failing(
+        "authentication_failed",
+        "Login expired · Please run /login",
+    ));
+    stage.mac.write("bin/version", "2.1.200 (Claude Code)\n");
+    let (desk, cx) = stage.opens(cx);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    until(cx, "the account to stay unknown", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            matches!(cockpit.readiness().account, Account::Unknown(_))
+        })
+    });
+    desk.says("fix the total", cx);
+    desk.is_in_trouble(id, cx);
+    assert_eq!(headline(cx), EXPIRED);
+
+    stage.mac.answers_steps_with("exit 1");
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    until(cx, "the sign-in to fail", |cx| sees(ids::STEP, cx));
+    support::mac::passes(std::time::Duration::from_secs(4), cx);
+    presses(ids::STEP_CANCEL, cx);
+    until(cx, "the dialog to close", |cx| !sees(ids::STEP, cx));
+    support::mac::passes(std::time::Duration::from_secs(4), cx);
+    frame(cx);
+    assert_eq!(headline(cx), EXPIRED);
 
     stage.mac.answers_steps_with("exit 0");
     presses(ids::SESSION_NOTICE_MAIN, cx);
@@ -127,11 +169,7 @@ fn a_conversation_that_is_gone_can_be_begun_anew(cx: &mut TestAppContext) {
         desk.session(id, cx).agent_status == AgentStatus::Done
     });
 
-    stage.plays(
-        "case \"$*\" in *--resume*) echo 'No conversation found with session ID: 5f0c2d0e' >&2\n\
-         tell SessionEnd ',\"reason\":\"other\"'; exit 1 ;; esac\n\
-         start; hear; prompt; answer \"Done.\"; rest\n",
-    );
+    stage.plays(GONE);
     cx.update(|window, cx| {
         desk.cockpit.update(cx, |cockpit, cx| {
             assert!(cockpit.resume_session(id, window, cx));
