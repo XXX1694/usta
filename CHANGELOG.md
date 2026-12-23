@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Git no longer stays "busy" until a terminal is closed. In a rare moment a terminal that had just started kept a pipe of Usta open.
 - Usta no longer writes a status line into the settings of a project, and takes out the one it wrote before. So a status line of your own shows again when you start Claude Code yourself, and the limits and the price come in a worktree too.
 - The foot of the sidebar shows no "5h 0%" when Claude Code said nothing about five hours.
 - After a start in a new worktree, and in the first session you open after a start of Usta, the message box has the keyboard. What you typed was lost there.
