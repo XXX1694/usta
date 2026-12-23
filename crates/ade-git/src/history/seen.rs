@@ -65,6 +65,15 @@ impl Reach<'_> {
         self.chosen.push(name);
     }
 
+    fn take_first_of(&mut self, names: Vec<usize>) {
+        for name in names {
+            self.take(name);
+            if !self.heads.is_empty() {
+                return;
+            }
+        }
+    }
+
     fn open(&mut self, tip: u32) -> bool {
         let mut found = vec![tip];
         self.reached[place(tip)] = true;
@@ -161,10 +170,8 @@ impl Log {
                 reach.take(name);
             }
         }
-        for name in self.when_nothing_is_there() {
-            if reach.heads.is_empty() {
-                reach.take(name);
-            }
+        if reach.heads.is_empty() {
+            reach.take_first_of(self.when_nothing_is_there());
         }
         for (at, name) in self.refs.names.iter().enumerate() {
             if name.kind == NameKind::Branch && view.named.contains(&name.text) {
