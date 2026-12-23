@@ -33,6 +33,10 @@ impl Acts {
         }
     }
 
+    pub(super) fn went_on_after(&self, at: DateTime<Utc>) -> bool {
+        self.0.iter().any(|act| act.stretch.from > at)
+    }
+
     pub(super) fn left_behind(&self, from: DateTime<Utc>) -> Option<DateTime<Utc>> {
         let later = self.0.iter().map(|act| act.stretch.from);
         later.filter(|later| *later > from + SIDE_BY_SIDE).min()

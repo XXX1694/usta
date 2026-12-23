@@ -241,6 +241,9 @@ impl Member {
 
     pub fn doing(&self) -> Option<(&RowLabel, bool)> {
         let newest = self.newest.as_ref()?;
+        if self.acts.went_on_after(newest.from) {
+            return None;
+        }
         let is_now = self.running.iter().any(|entry| entry.id == newest.id);
         step_label(newest, is_now).map(|label| (label, is_now))
     }

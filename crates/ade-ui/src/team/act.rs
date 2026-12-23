@@ -18,7 +18,8 @@ use crate::tokens::{Type, mix, motion, space, team};
 use crate::widgets::{dot, inline_icon, mono};
 
 const LEAST_LETTERS: usize = 14;
-const COMMAND_WORDS: usize = 2;
+const LEAST_WORDS: usize = 2;
+const LOOPS: [&str; 5] = ["for", "while", "until", "if", "["];
 const META: f32 = 13.;
 
 fn told(said: Said, cx: &App) -> Div {
@@ -47,16 +48,40 @@ fn runs(member: &Member, around: &Around<'_>, cx: &App) -> bool {
     is_now && is_seen_live && member.standing() == Standing::Works
 }
 
+fn without_the_way_there(command: &str) -> &str {
+    let after = command
+        .strip_prefix("cd ")
+        .and_then(|it| it.split_once("&& "));
+    after.map_or(command, |(_, rest)| rest.trim_start())
+}
+
+fn says_something(word: &str) -> bool {
+    word.starts_with(|first: char| first.is_alphanumeric() || first == '.' || first == '/')
+}
+
+fn start_of(command: &str, room: f32, width: impl Fn(&str) -> f32) -> Option<String> {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    if words.first().is_none_or(|first| LOOPS.contains(first)) {
+        return None;
+    }
+    let told = |count: usize| words[..count].join(" ");
+    let fits = (LEAST_WORDS..=words.len())
+        .rev()
+        .filter(|count| says_something(words[count - 1]));
+    let mut fits = fits.map(told).filter(|start| width(start) <= room);
+    fits.next()
+}
+
 fn in_room(said: &Said, room: f32, width: impl Fn(&str) -> f32) -> Option<String> {
-    let whole = said.code.as_deref().unwrap_or(&said.text);
+    let whole = said
+        .code
+        .as_deref()
+        .map_or(said.text.as_str(), without_the_way_there);
     if width(whole) <= room {
         return Some(whole.to_owned());
     }
-    let is_a_command = said.code.is_some() && whole.contains(' ');
-    if is_a_command {
-        let start: Vec<&str> = whole.split_whitespace().take(COMMAND_WORDS).collect();
-        let start = start.join(" ");
-        return (width(&start) <= room).then_some(start);
+    if said.code.is_some() && whole.contains(' ') {
+        return start_of(whole, room, width);
     }
     let least: String = whole.chars().take(LEAST_LETTERS).collect();
     (width(&least) <= room).then(|| whole.to_owned())
@@ -153,14 +178,21 @@ mod tests {
     }
 
     #[test]
-    fn a_command_is_told_whole_or_by_its_first_two_words_or_not_at_all() {
-        let command = Some("flutter test test/sync");
-        assert_eq!(shown("Running", command, 22).as_deref(), command);
+    fn a_command_is_told_by_as_many_of_its_first_words_as_fit() {
+        let command = Some("python3 -m unittest tests.test_money");
+        let at = |letters| shown("Running", command, letters);
+        assert_eq!(at(36).as_deref(), command);
+        assert_eq!(at(30).as_deref(), Some("python3 -m unittest"));
+        assert_eq!(at(12), None, "two words that say nothing");
         assert_eq!(
-            shown("Running", command, 21).as_deref(),
+            shown("Running", Some("flutter test test/sync"), 13).as_deref(),
             Some("flutter test")
         );
-        assert_eq!(shown("Running", command, 11), None);
+        assert_eq!(
+            shown("Running", Some("cd /a/b && ls -la"), 9).as_deref(),
+            Some("ls -la")
+        );
+        assert_eq!(shown("Running", Some("flutter test x"), 11), None);
     }
 
     #[test]

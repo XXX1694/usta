@@ -223,3 +223,27 @@ fn a_call_whose_end_nobody_told_does_not_keep_its_agent_from_waiting() {
     assert_eq!(picture.main.waits_for().len(), 1);
     assert_eq!(kinds(&picture.main).last(), Some(&SpanKind::Waits));
 }
+
+#[test]
+fn whoever_went_on_to_speak_no_longer_does_its_last_step() {
+    let mut crew = Crew::asked("Split the work");
+    child(&mut crew, "Add mul");
+    crew.reads(None, "a.rs");
+    assert!(crew.picture().main.doing().is_some());
+    crew.pass(2);
+    let words = crew.turn.event(TraceKind::Message, "Three parts, at once.");
+    crew.tell(words);
+    child(&mut crew, "Add sub");
+    let picture = crew.picture();
+    assert_eq!(picture.main.doing(), None);
+    assert_eq!(picture.main.said(), Some("Three parts, at once."));
+    crew.pass(1);
+    crew.reads(None, "b.rs");
+    let (label, _) = crew
+        .picture()
+        .main
+        .doing()
+        .map(|(it, now)| (it.clone(), now))
+        .unwrap();
+    assert_eq!(label.code.as_deref(), Some("b.rs"));
+}
