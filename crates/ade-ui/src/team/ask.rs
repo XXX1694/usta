@@ -8,7 +8,10 @@ use ade_core::{
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ClickEvent, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, ClickEvent, Context, FontWeight, Pixels, SharedString, TestSupportExt, Window,
+    div, px,
+};
 
 use super::TeamView;
 use super::who::{Cast, mark};
@@ -17,7 +20,7 @@ use crate::ids;
 use crate::motion::now;
 use crate::session::cards::{Rest, aimed, not_yet, waits, watched, wish};
 use crate::surface::Card as _;
-use crate::tokens::{Type, press, radius, sheet, size, space, team};
+use crate::tokens::{Type, face, press, radius, sheet, size, space, team};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
 
@@ -31,11 +34,11 @@ struct Asked {
     request: String,
     title: String,
     text: String,
-    is_whole: bool,
+    is_plain: bool,
 }
 
 fn read(event: &TraceEvent) -> Option<Asked> {
-    let (request, title, text, is_whole) = match &event.payload {
+    let (request, title, text, is_plain) = match &event.payload {
         TracePayload::Permission {
             request_id,
             tool,
@@ -49,8 +52,7 @@ fn read(event: &TraceEvent) -> Option<Asked> {
                 let is_command = asked.kind == AskedKind::Command;
                 is_command && asked.hidden == 0 && asked.notes.is_empty() && !asked.in_terminal
             });
-            let fits = text.lines().count() <= team::ASKED_LINES;
-            (request_id, wish(tool), text, is_plain && fits)
+            (request_id, wish(tool), text, is_plain)
         }
         TracePayload::Question {
             request_id,
@@ -65,25 +67,45 @@ fn read(event: &TraceEvent) -> Option<Asked> {
         request: request.clone(),
         title,
         text: ade_core::asked::revealed(text.trim_end()).into_owned(),
-        is_whole,
+        is_plain,
     })
 }
 
-impl TeamView {
-    fn rest_of(&mut self, card: EventId) -> Rc<Rest> {
-        Rc::clone(self.rests.entry(card).or_default())
-    }
+fn is_shown_whole(text: &str, width: Pixels, window: &Window, cx: &App) -> bool {
+    let mut style = window.text_style();
+    style.font_family = cx.theme().mono_font_family.clone();
+    style.font_weight = FontWeight::NORMAL;
+    let run = style.to_run(text.len());
+    let system = window.text_system();
+    let lines = system.shape_text(
+        text.to_owned().into(),
+        face::META,
+        &[run],
+        Some(width),
+        None,
+    );
+    lines.is_ok_and(|lines| {
+        let drawn = lines.iter().map(|line| line.wrap_boundaries().len() + 1);
+        drawn.sum::<usize>() <= team::ASKED_LINES
+    })
+}
 
+fn rest_of(card: EventId, window: &mut Window, cx: &mut App) -> Rc<Rest> {
+    let key = ids::team_ask(card, "rest");
+    let held = window.use_keyed_state(key, cx, |_, _| Rc::new(Rest::default()));
+    Rc::clone(held.read(cx))
+}
+
+impl TeamView {
     fn answer(
         &mut self,
-        card: EventId,
+        (card, rest): (EventId, &Rest),
         (session_id, request_id): (SessionId, String),
         decision: PermissionDecision,
         click: &ClickEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let rest = self.rest_of(card);
         if !rest.is_meant(Some(click), now(cx)) {
             return;
         }
@@ -99,21 +121,18 @@ impl TeamView {
         cx.notify();
     }
 
-    pub(super) fn shown_beside(&mut self, picture: &Picture, cx: &App) -> HashSet<EventId> {
+    pub(super) fn shown_beside(&self, picture: &Picture, cx: &App) -> HashSet<EventId> {
         let everyone = std::iter::once(&picture.main).chain(&picture.members);
         let open = everyone.flat_map(|member| member.asks()).map(|ask| ask.id);
-        let open: Vec<EventId> = open.collect();
-        self.rests.retain(|card, _| open.contains(card));
         let session = self.session.read(cx);
-        let out_of_sight = open.into_iter().filter(|ask| !session.shows_card(*ask));
-        out_of_sight.collect()
+        open.filter(|ask| !session.shows_card(*ask)).collect()
     }
 
     pub(super) fn asks(
         &mut self,
         (picture, cast): (&Picture, &Cast),
         beside: &HashSet<EventId>,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let everyone = std::iter::once(&picture.main).chain(&picture.members);
@@ -135,11 +154,11 @@ impl TeamView {
         ask: &Entry,
         sign: AnyElement,
         name: &str,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let id = ask.id;
-        let rest = self.rest_of(id);
+        let rest = rest_of(id, window, cx);
         let state = self.cockpit.read(cx).state();
         let event = state.timeline(self.shown?)?.event(id)?.clone();
         let asked = read(&event)?;
@@ -148,20 +167,24 @@ impl TeamView {
         if ready < 1.0 {
             window.request_animation_frame();
         }
+        let room = self.room_now().map(|room| px(room.width));
+        let width = room.map(|room| room - sheet::SLIP - space::S4 - space::S3 * 2.);
+        let is_whole = asked.is_plain
+            && width.is_some_and(|width| is_shown_whole(&asked.text, width, window, cx));
         let request = (asked.session, asked.request.clone());
         let button = |word: &'static str, decision: PermissionDecision| {
-            let request = request.clone();
+            let (request, rest) = (request.clone(), Rc::clone(&rest));
             Button::new(ids::team_ask(id, word))
                 .label(word)
                 .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                    this.answer(id, request.clone(), decision, click, window, cx);
+                    this.answer((id, &rest), request.clone(), decision, click, window, cx);
                 }))
         };
         let ink = cx.theme().foreground;
         let in_the_chat = Button::new(ids::team_ask(id, "chat"))
             .label(IN_THE_CHAT)
             .on_click(cx.listener(move |this, _, window, cx| this.show_card(id, window, cx)));
-        let answers = match asked.is_whole {
+        let answers = match is_whole {
             true => h_flex()
                 .gap(space::S2)
                 .opacity(not_yet(ready))

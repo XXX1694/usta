@@ -2,6 +2,7 @@ use crate::stage::{BEATS, NARROW, WIDE, set};
 use crate::support::next_reply;
 use crate::support::wakeups::live_for;
 use ade_core::{PermissionDecision, Scene, Standing, UserReply};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
@@ -77,4 +78,60 @@ fn an_open_question_is_all_that_is_counted_in_amber(cx: &mut TestAppContext) {
     set.cue(2);
     set.rest();
     assert_eq!(set.glance(), (1, true));
+}
+
+#[gpui_kit::test]
+fn a_card_that_comes_back_stands_still_again_before_it_is_answered(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
+    set.rest();
+    let card = set.question();
+    let allow = ids::team_ask(card, "Allow");
+    set.leave_the_end();
+    assert!(set.sees(allow.clone()));
+    let mut heard = set.bus.subscribe();
+
+    set.click(ids::team_ask(card, "chat"));
+    assert!(!set.sees(allow.clone()), "the chat shows it");
+    set.leave_the_chat_unrested();
+    set.cx.update(|window, cx| window.click(allow.clone(), cx));
+    set.cx.run_until_parked();
+    assert!(heard.try_recv().is_none(), "it came under the pointer");
+
+    set.rest();
+    set.turn_to(PanelTab::Changes);
+    assert!(!set.sees(allow.clone()));
+    set.turn_to(PanelTab::Team);
+    set.cx.update(|window, cx| window.click(allow.clone(), cx));
+    set.cx.run_until_parked();
+    assert!(heard.try_recv().is_none(), "the tab was only just opened");
+
+    set.rest();
+    set.click(allow);
+    let UserReply::Permission { decision, .. } = next_reply(&mut heard) else {
+        panic!("not an answer to a permission");
+    };
+    assert_eq!(decision, PermissionDecision::AllowOnce);
+}
+
+#[gpui_kit::test]
+fn a_command_whose_end_is_not_shown_cannot_be_allowed_beside(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
+    let card = set.question();
+    set.leave_the_end();
+    let long = format!(
+        "echo {} && rm -rf ~/Documents",
+        "a word or two ".repeat(120)
+    );
+    for (command, whole) in [
+        ("flutter pub add image_picker", true),
+        (long.as_str(), false),
+    ] {
+        set.asks_for(card, command);
+        set.rest();
+        assert_eq!(set.sees(ids::team_ask(card, "Allow")), whole, "{command}");
+        assert_eq!(set.sees(ids::team_ask(card, "Deny")), whole);
+        assert!(set.sees(ids::team_ask(card, "chat")));
+    }
 }

@@ -41,7 +41,6 @@ impl TeamView {
             self.stepping = None;
             self.end.set(End::default());
             self.seen.forget();
-            self.rests.clear();
             self.lit = None;
             self.kept_open.clear();
             self.places.borrow_mut().clear();

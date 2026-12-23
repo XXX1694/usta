@@ -1,6 +1,8 @@
 use crate::support::wakeups::pass;
-use crate::support::{frame, keys, open_on};
-use ade_core::{EventBus, EventId, Scene, SessionId, Standing, time};
+use crate::support::{feed, frame, keys, open_on};
+use ade_core::{
+    BusEvent, EventBus, EventId, Scene, SessionId, Standing, TraceEvent, TracePayload, time,
+};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::team::TeamView;
 use ade_ui::{Shell, stage};
@@ -10,6 +12,7 @@ use gpui_kit::{
 };
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 const SETTLED: usize = 90;
 pub const BEATS: usize = 25;
@@ -121,6 +124,27 @@ impl Set<'_> {
             let told = cockpit.state().timeline(id).unwrap();
             told.awaiting_user().unwrap().key()
         })
+    }
+
+    pub fn turn_to(&mut self, tab: PanelTab) {
+        self.cockpit
+            .update(self.cx, |cockpit, cx| cockpit.show_panel(tab, cx));
+        frame(self.cx);
+        frame(self.cx);
+    }
+
+    pub fn asks_for(&mut self, card: EventId, command: &str) {
+        let id = self.shown();
+        let mut event = self.cockpit.read_with(self.cx, |cockpit, _| {
+            let told = cockpit.state().timeline(id).unwrap();
+            TraceEvent::clone(told.event(card).unwrap())
+        });
+        let TracePayload::Permission { asked, detail, .. } = &mut event.payload else {
+            panic!("not a permission");
+        };
+        command.clone_into(detail);
+        command.clone_into(&mut asked.as_mut().unwrap().text);
+        feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
     }
 
     pub fn leave_the_chat_unrested(&mut self) {

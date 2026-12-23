@@ -20,7 +20,7 @@ mod wires;
 mod words;
 
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use ade_core::{EventId, SessionId};
@@ -36,7 +36,6 @@ use crate::ids;
 use crate::motion::now;
 use crate::session::SessionView;
 use crate::session::beside::CardsMoved;
-use crate::session::cards::Rest;
 use crate::tokens::space;
 use around::Around;
 use eye::{Arrivals, Eye, Seen};
@@ -63,7 +62,6 @@ pub struct TeamView {
     film: Option<Film>,
     member: Option<Option<EventId>>,
     only: Only,
-    rests: HashMap<EventId, Rc<Rest>>,
     walk: Walk<Place>,
     walked: bool,
     lit: Option<EventId>,
@@ -97,7 +95,6 @@ impl TeamView {
             film: None,
             member: None,
             only: Only::default(),
-            rests: HashMap::new(),
             walk: Walk::new(cx),
             walked: false,
             lit: None,
