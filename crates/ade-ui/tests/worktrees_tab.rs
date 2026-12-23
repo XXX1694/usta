@@ -73,7 +73,7 @@ fn the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused(cx: &mut 
     });
     cx.update(|window, _| {
         assert!(window.find(ids::worktree(1)).visible());
-        assert!(window.find(ids::WORKTREES_PROBLEM).visible());
+        assert!(window.find(ids::fault(ids::WORKTREE)).visible());
     });
 
     click(ids::WORKTREES_TIDY, cx);
@@ -147,7 +147,7 @@ fn a_worktree_left_with_commits_is_merged_from_the_list_or_the_refusal_is_explai
         desk.problem(cx)
     );
     assert_eq!(ahead(cx), Some(1));
-    cx.update(|window, _| assert!(window.find(ids::WORKTREES_PROBLEM).visible()));
+    cx.update(|window, _| assert!(window.find(ids::fault(ids::WORKTREE)).visible()));
 
     desk.repo.git(&["checkout", "--", "src/app.txt"]);
     click(ids::worktree_merge(1), cx);
@@ -163,7 +163,7 @@ fn a_worktree_left_with_commits_is_merged_from_the_list_or_the_refusal_is_explai
     );
     cx.update(|window, _| {
         assert!(window.try_find(ids::worktree_merge(1)).is_none());
-        assert!(window.try_find(ids::WORKTREES_PROBLEM).is_none());
+        assert!(window.try_find(ids::fault(ids::WORKTREE)).is_none());
     });
 }
 

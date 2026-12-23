@@ -159,7 +159,8 @@ fn a_disk_that_does_not_answer_holds_up_nobody_else(cx: &mut TestAppContext) {
             })
         })
     };
-    fs::remove_dir(&shop).unwrap();
+    let away = stand.base.join("away");
+    fs::rename(&shop, &away).unwrap();
     stand.cockpit.update(cx, |cockpit, cx| {
         cockpit.look_with(look);
         cockpit.look_at_the_ground(cx);
@@ -183,7 +184,7 @@ fn a_disk_that_does_not_answer_holds_up_nobody_else(cx: &mut TestAppContext) {
         Some("This folder does not answer")
     );
     assert_eq!(asked.get(), 1, "nobody is sent after the first one");
-    fs::create_dir(&shop).unwrap();
+    fs::rename(&away, &shop).unwrap();
     later(cx);
     assert_eq!(headline(ids_of[1], cx), None);
 

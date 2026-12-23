@@ -148,9 +148,10 @@ mod tests {
         assert_eq!(faults[1].answer(), Some("Install them"));
         assert_eq!(faults[2].headline(), "Node.js is not on this Mac");
         assert_eq!(faults[3].headline(), "flutter is not on this Mac");
-        assert_eq!(faults[4].details(), Some("boom"));
+        assert_eq!(faults[4].headline(), "our-server was not found");
+        assert_eq!(faults[5].details(), Some("boom"));
         assert_eq!(faults[1].command(), Some("npm install"));
-        for whole in &faults[5..] {
+        for whole in &faults[6..] {
             assert_eq!(whole.command(), Some(long), "a command is never cut");
         }
     }

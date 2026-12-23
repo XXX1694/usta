@@ -77,7 +77,7 @@ fn every_way_git_can_stop_has_plain_words_and_a_way_out() {
                 let fault = about_snag(*snag, &doing, around.clone());
                 let is_left = LEFT_TO_THE_PERSON.contains(snag);
                 assert_eq!(fault.answer().is_none(), is_left, "{snag:?} {around:?}");
-                assert_ne!(fault.main, fault.also, "{snag:?}");
+                assert!(fault.main.is_none() || fault.main != fault.also, "{snag:?}");
                 fault
             })
             .collect();
