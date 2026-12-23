@@ -3,7 +3,7 @@
 mod support;
 
 use ade_core::{AgentSpent, BusEvent};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use support::{Rig, by, rig, subagent};
 
@@ -83,4 +83,60 @@ async fn what_a_subagent_used_is_told_for_a_launch_that_waited_and_for_one_that_
         (told[1].last_context_tokens, told[1].milliseconds),
         (52_000, 61_000)
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_odd_cost_or_cache_does_not_cost_the_whole_status_line() {
+    let line = |cost: &Value, cache: &Value| {
+        json!({
+            "session_id": "s",
+            "model": { "id": "claude-opus-5-6", "display_name": "Opus 5.6" },
+            "context_window": { "context_window_size": 200_000, "used_percentage": 40.0 },
+            "cost": cost,
+            "prompt_cache": cache,
+        })
+        .to_string()
+    };
+    let cost = json!({ "total_cost_usd": 1.25 });
+    let warm = json!({ "hit_ratio": 0.9, "misses": 2 });
+    for odd in [
+        json!("1.25"),
+        json!(1.25),
+        json!([1.25]),
+        json!({ "total_cost_usd": "1.25" }),
+    ] {
+        let mut rig = rig().await;
+        rig.send("/status/", &line(&odd, &warm)).await;
+        rig.quiet().await;
+        let told = rig.latest_session();
+        assert!(told.context.is_some(), "{odd} cost the whole line");
+        assert_eq!(told.model.as_deref(), Some("Opus 5.6"), "{odd}");
+        assert_eq!(told.spent, None, "{odd}");
+    }
+    for (odd, hit, misses) in [
+        (json!("warm"), None, 0),
+        (json!([0.9, 2]), None, 0),
+        (json!({ "hit_ratio": "high", "misses": 2 }), None, 2),
+        (json!({ "hit_ratio": 0.9, "misses": -1 }), Some(90), 0),
+        (
+            json!({ "hit_ratio": 0.9, "misses": 2, "last_miss_cause": "model_changed" }),
+            Some(90),
+            2,
+        ),
+        (
+            json!({ "hit_ratio": 0.9, "misses": 2, "last_miss_cause": { "causes": "tools" } }),
+            Some(90),
+            2,
+        ),
+    ] {
+        let mut rig = rig().await;
+        rig.send("/status/", &line(&cost, &odd)).await;
+        rig.quiet().await;
+        let told = rig.latest_session();
+        assert!(told.context.is_some(), "{odd} cost the whole line");
+        let spent = told.spent.unwrap();
+        assert!((spent.dollars - 1.25).abs() < f64::EPSILON);
+        assert_eq!((spent.cache_hit_percent, spent.cache_misses), (hit, misses));
+        assert_eq!(spent.last_miss, None, "{odd}");
+    }
 }

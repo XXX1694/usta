@@ -104,13 +104,8 @@ fn ignored_files_are_neither_kept_nor_touched() {
     fs::write(repo.path(".git/info/exclude"), "private.txt\n").unwrap();
     repo.write("private.txt", "mine\n");
     let point = kept(&repo.root).take("first").unwrap();
-    let own = repo.path(".git/usta/checkpoints");
-    let name = format!("refs/usta/{SESSION}/{}", point.id);
-    let own = own.to_string_lossy().into_owned();
-    let files = git(
-        &repo.root,
-        &["--git-dir", &own, "ls-tree", "-r", "--name-only", &name],
-    );
+    let files = support::files_of_point(&repo, SESSION, &point.id);
+    assert!(files.contains("src/cart.rs"));
     for secret in [".env", "out.bin", "private.txt"] {
         assert!(!files.contains(secret), "{files}");
     }

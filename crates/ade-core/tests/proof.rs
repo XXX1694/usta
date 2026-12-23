@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use ade_core::{GateStatus, Proof, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
+use ade_core::{
+    GateStatus, Proof, ProvenCheck, SessionId, Stage, TraceEvent, TraceKind, TracePayload,
+};
 use chrono::{DateTime, TimeDelta, Utc};
 
 fn at(second: i64) -> DateTime<Utc> {
@@ -41,6 +43,27 @@ fn device(second: i64, action: &str, detail: &str, capture: Option<&str>) -> Tra
         capture: capture.map(str::to_owned),
     };
     event(second, TraceKind::DeviceAction, payload)
+}
+
+fn lasting(from: i64, to: i64, event: TraceEvent) -> TraceEvent {
+    event.with_timestamps(at(from), Some(at(to)))
+}
+
+fn command(second: i64, command: &str, exit_code: Option<i32>) -> TraceEvent {
+    let payload = TracePayload::Command {
+        command: command.to_owned(),
+        exit_code,
+        output: String::new(),
+    };
+    event(second, TraceKind::Command, payload)
+}
+
+fn passed(second: i64, run: &str) -> TraceEvent {
+    command(second, run, Some(0))
+}
+
+fn failed(second: i64, run: &str) -> TraceEvent {
+    command(second, run, Some(1))
 }
 
 fn proof(events: &[TraceEvent]) -> Proof {
@@ -120,4 +143,187 @@ fn the_page_tells_the_facts_and_nothing_empty() {
         assert!(page.contains(part), "{part} is missing in {page}");
     }
     assert!(!page.contains("Run by the agent") && !page.contains("Pressed Book"));
+}
+
+const UNCHECKED: &str = "No check has passed since the last change";
+
+#[test]
+fn a_check_under_way_while_a_file_changed_proves_nothing() {
+    let under_way = |check: TraceEvent| {
+        proof(&[edit(1, "a.rs"), edit(3, "a.rs"), lasting(2, 5, check)]).unproven()
+    };
+    assert_eq!(under_way(passed(5, "cargo test")), [UNCHECKED]);
+    assert_eq!(under_way(gate(5, "tests", GateStatus::Passed)), [UNCHECKED]);
+    let slow_change = proof(&[
+        edit(1, "a.rs"),
+        lasting(3, 4, passed(4, "cargo test")),
+        lasting(2, 6, passed(6, "python3 generate.py")),
+    ]);
+    assert_eq!(slow_change.unproven(), [UNCHECKED]);
+    let after = [edit(1, "a.rs"), lasting(1, 5, passed(5, "cargo test"))];
+    assert!(proof(&after).is_proven());
+}
+
+#[test]
+fn a_command_that_may_have_written_files_counts_as_a_change() {
+    let after_a_check =
+        |last: TraceEvent| proof(&[edit(1, "a.rs"), passed(2, "cargo test"), last]).unproven();
+    for run in [
+        "python3 generate.py",
+        "sed -i '' s/a/b/ src/a.rs",
+        "echo 'pub fn a() {}' > src/a.rs",
+        "find . -name '*.orig' -delete",
+        "git checkout src/a.rs",
+        "cat <<'EOF' > src/a.rs\nEOF",
+        "echo \"it is",
+        "npm run lint -- --fix",
+        "npm test && ./generate.sh",
+    ] {
+        assert_eq!(after_a_check(passed(3, run)), [UNCHECKED], "{run}");
+        assert_eq!(
+            after_a_check(command(3, run, None)),
+            [UNCHECKED],
+            "{run} without a result"
+        );
+    }
+    let mut helper = passed(3, "python3 generate.py");
+    helper.agent_id = Some("a0000000000000001".to_owned());
+    assert_eq!(after_a_check(helper), [UNCHECKED]);
+    for run in [
+        "ls -la && cat src/a.rs | head -5 2>/dev/null",
+        "find . -name '*.rs' | wc -l",
+        "sed -n '1,20p' src/a.rs; grep -rn 'a > b' src",
+        "git --no-pager diff --stat && git log --oneline -3",
+        "node --version",
+        "cargo clippy 2>&1",
+    ] {
+        let open = after_a_check(passed(3, run));
+        assert!(open.is_empty(), "{run}: {open:?}");
+    }
+}
+
+#[test]
+fn a_check_behind_a_change_in_the_same_command_holds() {
+    let own = |run: &str| {
+        let run = lasting(2, 9, passed(9, run));
+        proof(&[edit(1, "a.rs"), run]).is_proven()
+    };
+    assert!(own("./generate.sh && cargo test"));
+    assert!(own("./generate.sh\ncargo test"));
+    assert!(!own("cargo test && ./generate.sh"));
+    assert!(!own("./generate.sh & cargo test"));
+}
+
+#[test]
+fn a_look_at_the_device_before_the_last_change_does_not_count() {
+    let seen = |second| device(second, "check_passed", "The total is right", None);
+    let tests = |second| gate(second, "tests", GateStatus::Passed);
+    let early = proof(&[
+        edit(1, "page.html"),
+        seen(2),
+        edit(3, "page.html"),
+        tests(4),
+    ]);
+    assert_eq!(early.unproven().len(), 1, "{:?}", early.unproven());
+    assert_eq!(early.seen[0].at, at(2));
+    assert!(early.unproven()[0].contains("on a device"));
+    let late = proof(&[
+        edit(1, "page.html"),
+        seen(2),
+        edit(3, "page.html"),
+        tests(4),
+        seen(5),
+    ]);
+    assert!(late.is_proven(), "{:?}", late.unproven());
+}
+
+#[test]
+fn a_failed_run_stays_open_until_the_same_command_passes() {
+    let after = |more: &[TraceEvent]| {
+        let mut events = vec![
+            edit(1, "a.rs"),
+            passed(2, "cargo clippy"),
+            failed(3, "npm test"),
+        ];
+        events.extend_from_slice(more);
+        proof(&events).unproven()
+    };
+    assert_eq!(after(&[]), ["`npm test` failed"]);
+    assert_eq!(after(&[passed(4, "npm run lint")]), ["`npm test` failed"]);
+    assert!(after(&[passed(4, "npm  test 2>&1")]).is_empty());
+    assert!(after(&[passed(4, "npm test && npm run lint")]).is_empty());
+
+    let chain = "npm test && npm run lint";
+    let broken = proof(&[edit(1, "a.rs"), failed(2, chain)]);
+    assert_eq!(broken.unproven(), [format!("`{chain}` failed")]);
+    assert!(broken.markdown().contains(&format!("- `{chain}` failed")));
+    let mended = proof(&[edit(1, "a.rs"), failed(2, chain), passed(3, chain)]);
+    assert!(mended.is_proven(), "{:?}", mended.unproven());
+    assert_eq!(mended.ran.len(), 2);
+
+    let elsewhere = proof(&[
+        edit(1, "a.rs"),
+        failed(2, "cd web && npm test"),
+        passed(3, "cd api && npm test"),
+    ]);
+    assert_eq!(elsewhere.unproven(), ["`cd web && npm test` failed"]);
+}
+
+#[test]
+fn a_command_that_was_not_allowed_neither_failed_nor_changed_anything() {
+    let refused = |run: &str| {
+        let payload = TracePayload::Command {
+            command: run.to_owned(),
+            exit_code: Some(1),
+            output: "Not allowed".to_owned(),
+        };
+        event(3, TraceKind::Command, payload)
+    };
+    for run in ["npm test", "rm -r src"] {
+        let events = [edit(1, "a.rs"), passed(2, "cargo test"), refused(run)];
+        assert!(proof(&events).is_proven(), "{run}");
+    }
+}
+
+#[test]
+fn a_check_that_was_not_run_again_holds_until_something_changes() {
+    let row = |second| {
+        let payload = TracePayload::Gate {
+            check: "tests".to_owned(),
+            command: "make tests".to_owned(),
+            status: GateStatus::Passed,
+            output: ProvenCheck::not_run_again("tests"),
+        };
+        event(second, TraceKind::GateCheck, payload)
+    };
+    let held = proof(&[edit(1, "a.rs"), row(2)]);
+    assert!(held.is_proven(), "{:?}", held.unproven());
+    let page = held.markdown();
+    assert!(
+        page.contains("`make tests` passed earlier, not run again"),
+        "{page}"
+    );
+    let changed = proof(&[edit(1, "a.rs"), row(2), edit(3, "a.rs")]);
+    assert_eq!(changed.unproven(), [UNCHECKED]);
+    assert!(!proof(&[row(1)]).says_something());
+
+    let ran_here = proof(&[
+        edit(1, "a.rs"),
+        gate(2, "tests", GateStatus::Passed),
+        row(3),
+    ]);
+    assert!(ran_here.markdown().contains("`make tests` passed\n"));
+}
+
+#[test]
+fn work_of_another_session_in_the_same_folder_is_said() {
+    let mut shared = proof(&[edit(1, "a.rs"), gate(2, "tests", GateStatus::Passed)]);
+    shared.shared = true;
+    assert_eq!(
+        shared.unproven(),
+        ["Another session worked in this folder at the same time, its changes may be counted here"]
+    );
+    let mut answer = proof(&[]);
+    answer.shared = true;
+    assert!(answer.is_proven());
 }

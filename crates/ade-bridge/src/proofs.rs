@@ -15,6 +15,11 @@ const FOLDER: &str = "proofs";
 const KEPT: usize = 20;
 const SETTLING: Duration = Duration::from_millis(400);
 
+struct Place {
+    folder: PathBuf,
+    is_at_work: bool,
+}
+
 struct Task {
     proof: Proof,
     folder: PathBuf,
@@ -28,13 +33,23 @@ struct Due {
 }
 
 pub(crate) async fn collect(home: PathBuf, bus: EventBus, mut heard: BusSubscription) {
-    let mut folders: HashMap<SessionId, PathBuf> = HashMap::new();
+    let mut places: HashMap<SessionId, Place> = HashMap::new();
     let mut points: HashMap<SessionId, String> = HashMap::new();
     let mut tasks: HashMap<SessionId, Task> = HashMap::new();
     loop {
         match heard.recv().await {
             BusRecv::Event(BusEvent::Session(session)) => {
-                folders.insert(session.id, session.project_root.clone());
+                let place = Place {
+                    folder: session.project_root.clone(),
+                    is_at_work: is_at_work(&session),
+                };
+                if place.is_at_work {
+                    let others = tasks.iter_mut().filter(|(id, _)| **id != session.id);
+                    for (_, task) in others {
+                        task.proof.shared |= is_the_same(&task.folder, &place.folder);
+                    }
+                }
+                places.insert(session.id, place);
                 if has_come_to_rest(&session)
                     && let Some(task) = tasks.remove(&session.id)
                 {
@@ -56,8 +71,14 @@ pub(crate) async fn collect(home: PathBuf, bus: EventBus, mut heard: BusSubscrip
             BusRecv::Event(BusEvent::Trace(event)) => {
                 let session = event.session_id;
                 if let Some(asked) = asked_in(&event) {
-                    let proof = Proof::begins(session, asked, event.started_at);
-                    let folder = folders.get(&session).cloned().unwrap_or_default();
+                    let mut proof = Proof::begins(session, asked, event.started_at);
+                    let folder = places
+                        .get(&session)
+                        .map(|place| place.folder.clone())
+                        .unwrap_or_default();
+                    proof.shared = places.iter().any(|(id, place)| {
+                        *id != session && place.is_at_work && is_the_same(&folder, &place.folder)
+                    });
                     let task = Task {
                         proof,
                         folder,
@@ -72,7 +93,7 @@ pub(crate) async fn collect(home: PathBuf, bus: EventBus, mut heard: BusSubscrip
             BusRecv::Event(BusEvent::SessionDeleted(session)) => {
                 tasks.remove(&session);
                 points.remove(&session);
-                folders.remove(&session);
+                places.remove(&session);
                 let gone = home.join(FOLDER).join(session.to_string());
                 let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(gone)).await;
             }
@@ -88,6 +109,14 @@ fn has_come_to_rest(session: &TaskSession) -> bool {
             session.agent_status,
             AgentStatus::Working | AgentStatus::NeedsYou
         )
+}
+
+fn is_at_work(session: &TaskSession) -> bool {
+    session.waits_for_subagents || session.agent_status == AgentStatus::Working
+}
+
+fn is_the_same(folder: &Path, other: &Path) -> bool {
+    !folder.as_os_str().is_empty() && folder == other
 }
 
 fn asked_in(event: &TraceEvent) -> Option<&str> {

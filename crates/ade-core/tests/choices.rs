@@ -155,6 +155,9 @@ fn how_a_session_leads_its_team_comes_back_from_the_store() {
             .choosing_the_team_by_size(by_size);
         store.upsert_session(&session).unwrap();
         let kept = store.session(session.id).unwrap().unwrap();
-        assert_eq!((kept.orchestrates, kept.team_by_size), (orchestrates, by_size));
+        assert_eq!(
+            (kept.orchestrates, kept.team_by_size),
+            (orchestrates, by_size)
+        );
     }
 }

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use ade_core::Checkpoint;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -15,6 +17,8 @@ pub(super) struct About {
     pub(super) left_out: Vec<String>,
     #[serde(default)]
     pub(super) ignored: Option<Vec<String>>,
+    #[serde(default)]
+    pub(super) modes: BTreeMap<String, u32>,
     #[serde(default)]
     pub(super) late: bool,
 }

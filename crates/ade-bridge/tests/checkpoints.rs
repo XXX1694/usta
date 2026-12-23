@@ -173,14 +173,15 @@ async fn when_the_task_is_over_its_proof_is_written_beside_the_data_of_the_sessi
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn files_do_not_go_back_under_another_session_at_work_in_the_same_folder() {
+async fn files_do_not_go_back_under_another_session_at_work_in_the_same_repository() {
     let mut rig = rig().await;
     let folder = repository();
+    std::fs::create_dir(folder.path().join("app")).unwrap();
     works_in(&mut rig, folder.path()).await;
     asks(&rig, "Add coupons").await;
     let point = taken(&mut rig).await;
     let mine = rig.session.clone();
-    let other = TaskSession::new("Other", "", folder.path());
+    let other = TaskSession::new("Other", "", folder.path().join("app"));
     rig.bus.publish_session(other.clone());
     rig.quiet().await;
     rig.session = other;
@@ -235,4 +236,20 @@ async fn a_project_taken_out_of_usta_leaves_no_stored_files_behind() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("the points are still there");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resumed_session_hears_which_files_are_not_committed_yet() {
+    let mut rig = rig().await;
+    let folder = repository();
+    works_in(&mut rig, folder.path()).await;
+    std::fs::write(folder.path().join("cart.rs"), "two\n").unwrap();
+    std::fs::write(folder.path().join("new file.rs"), "").unwrap();
+    let body = hook("SessionStart", json!({ "source": "resume" }));
+    let (status, body) = rig.send("/ask/SessionStart", &body).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(
+        body.contains("- Files not committed yet: cart.rs, new file.rs"),
+        "{body}"
+    );
 }

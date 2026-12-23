@@ -1,6 +1,11 @@
+use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
+
 use ade_core::{GateStatus, TaskState};
 use ade_project::Gates;
 use serde_json::{Value, json};
+use tokio::process::Command;
 
 use super::Live;
 use crate::agent::Agent;
@@ -11,10 +16,35 @@ const GOAL: usize = 300;
 const TITLE: usize = 90;
 const MOST_TASKS: usize = 10;
 const MOST_FILES: usize = 12;
+const GIT_MAY_TAKE: Duration = Duration::from_millis(700);
 const HEAD: &str = "Facts from Usta about this session:";
 
 pub(super) fn context(event: &str, text: &str) -> Value {
     json!({ "hookSpecificOutput": { "hookEventName": event, "additionalContext": text } })
+}
+
+async fn not_committed(folder: &Path) -> Option<String> {
+    let status = ["--no-optional-locks", "status", "--porcelain", "-z"];
+    let asked = Command::new("git")
+        .args(status)
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let output = tokio::time::timeout(GIT_MAY_TAKE, asked).await.ok()?.ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let paths: Vec<&str> = text
+        .split('\0')
+        .filter(|entry| entry.as_bytes().get(2) == Some(&b' '))
+        .map(|entry| &entry[3..])
+        .collect();
+    let shown = paths[..paths.len().min(MOST_FILES)].join(", ");
+    let more = match paths.len().saturating_sub(MOST_FILES) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    (!paths.is_empty()).then(|| format!("- Files not committed yet: {shown}{more}"))
 }
 
 fn told(event: &str, facts: Vec<String>) -> Option<Value> {
@@ -39,14 +69,17 @@ pub(super) fn named(plan: &Gates) -> Option<String> {
 }
 
 impl Live {
-    pub(super) fn brief_at_start(&self, source: &str, checks: Option<String>) -> Option<Value> {
+    pub(super) async fn brief_at_start(
+        &self,
+        source: &str,
+        checks: Option<String>,
+    ) -> Option<Value> {
         let goes_on = matches!(source, "compact" | "resume");
-        let kept = [
-            self.plan(),
-            self.changed(),
-            self.checks(),
-            self.others(None),
-        ];
+        let changed = match self.changed() {
+            None if goes_on => not_committed(&self.session.project_root).await,
+            known => known,
+        };
+        let kept = [self.plan(), changed, self.checks(), self.others(None)];
         let kept: Vec<String> = kept.into_iter().flatten().filter(|_| goes_on).collect();
         let goal = self.goal().filter(|_| !kept.is_empty());
         told(

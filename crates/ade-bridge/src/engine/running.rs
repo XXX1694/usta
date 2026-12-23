@@ -27,8 +27,24 @@ pub(super) struct Tools {
 
 pub(super) enum Outcome {
     Done(String),
+    Launched(String),
     Failed(String),
     Unheard,
+}
+
+impl Outcome {
+    pub(super) fn of(response: &Value, said: String) -> Self {
+        let is_known = match response.get("backgroundTaskId") {
+            None | Some(Value::Null) => true,
+            Some(Value::String(task)) => task.is_empty(),
+            Some(_) => false,
+        };
+        if is_known {
+            Outcome::Done(said)
+        } else {
+            Outcome::Launched(said)
+        }
+    }
 }
 
 impl Tools {
@@ -125,6 +141,7 @@ impl Tools {
 pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
     let (code, done, said) = match outcome {
         Outcome::Done(said) => (Some(0), ToolStatus::Completed, Some(said)),
+        Outcome::Launched(said) => (None, ToolStatus::Completed, Some(said)),
         Outcome::Failed(said) => (Some(1), ToolStatus::Failed, Some(said)),
         Outcome::Unheard => (None, ToolStatus::Completed, None),
     };

@@ -201,3 +201,34 @@ async fn a_file_changed_there_and_back_is_noticed_and_told_to_the_one_who_did_it
         .unwrap();
     assert!(told.contains("cart.rs"), "{told}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_subagent_in_the_same_circle_is_told_too_and_a_pass_starts_anew() {
+    let mut rig = rig().await;
+    let tries = |call: Value, times: usize| vec![call; times];
+    let circles = |rig: &Rig| {
+        let rows = rig.rows().into_iter();
+        rows.filter(|row| row.kind == TraceKind::Error).count()
+    };
+    for (told, agent) in [(1, A), (2, B)] {
+        rig.told("SubagentStart", by(agent, json!({}))).await;
+        for mut call in tries(by(agent, bash("toolu_make", "make")), 4) {
+            call["error"] = "Exit code 2\nno rule".into();
+            rig.told("PostToolUseFailure", call).await;
+        }
+        let next = by(agent, bash("toolu_next", "make"));
+        let fact = context(&rig, "PreToolUse", next).await;
+        assert!(fact.is_some(), "{agent} was not told");
+        assert_eq!(circles(&rig), told);
+    }
+    let mut launched = by(A, bash("toolu_launch", "make"));
+    launched["tool_input"]["run_in_background"] = true.into();
+    for (call, told) in [(launched, 2), (by(A, bash("toolu_pass", "make")), 3)] {
+        rig.told("PostToolUse", call).await;
+        for mut call in tries(by(A, bash("toolu_make", "make")), 3) {
+            call["error"] = "Exit code 2\nno rule".into();
+            rig.told("PostToolUseFailure", call).await;
+        }
+        assert_eq!(circles(&rig), told);
+    }
+}

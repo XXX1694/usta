@@ -1,10 +1,13 @@
+mod rows;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::{
-    AgentStatus, EventBus, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, EventBus, EventId, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind,
+    TracePayload,
 };
-use ade_project::gates::{self, Checked, FilesState, Outcome, Progress, Report};
+use ade_project::gates::{self, FilesState, Progress, Report};
 use ade_project::{Approvals, Gates};
 use serde_json::json;
 use tokio::sync::mpsc::UnboundedSender;
@@ -16,8 +19,8 @@ use super::turn::Turn;
 use crate::agent::Agent;
 use crate::describe::said_line;
 use crate::server::Incoming;
+use rows::{could_not_run, not_run_again, settled, still_failing};
 
-const SHOWN_OUTPUT: usize = 16 * 1024;
 const SUMMARY: usize = 120;
 const FINISHED: &str = "Finished";
 const FIXING: &str = "Fixing what the checks found";
@@ -31,7 +34,7 @@ Then find the cause anew from that list, with a fresh subagent where you can sta
 #[derive(Debug)]
 pub(crate) enum Step {
     Nothing,
-    Unchanged,
+    Unchanged(Gates),
     Progress(Progress),
     Done {
         report: Report,
@@ -121,7 +124,7 @@ impl Checks {
                 files,
             });
             if known.is_some() && known == memory.passed {
-                return tell(Step::Unchanged);
+                return tell(Step::Unchanged(plan));
             }
             let ordered = plan.starting_with(&memory.failed);
             let report = gates::run(&shell, &folder, &ordered, |progress| {
@@ -151,6 +154,7 @@ pub(super) struct GateRun {
     ask: u64,
     answer: Option<Answer>,
     task: JoinHandle<()>,
+    looked: TraceEvent,
     rows: HashMap<String, TraceEvent>,
     said: String,
 }
@@ -189,6 +193,7 @@ impl Live {
         self.gate = Some(GateRun {
             ask,
             answer: Some(answer),
+            looked: self.trace(TraceKind::GateCheck, ""),
             task: checks.start(
                 self.session.id,
                 ask,
@@ -213,8 +218,12 @@ impl Live {
                     self.end_turn(run.said);
                 }
             }
-            Step::Unchanged => {
+            Step::Unchanged(plan) => {
                 if let Some(mut run) = self.gate.take() {
+                    for check in &plan.checks {
+                        let row = run.looked.clone().with_id(EventId::new());
+                        bus.publish_trace(not_run_again(row, check));
+                    }
                     release(&mut run, None);
                     self.gate_tries = 0;
                     self.session.gate_status = GateStatus::Passed;
@@ -342,48 +351,5 @@ impl GateRun {
 fn release(run: &mut GateRun, decision: Option<serde_json::Value>) {
     if let Some(answer) = run.answer.take() {
         let _ = answer.send(decision);
-    }
-}
-
-fn settled(row: TraceEvent, checked: &Checked) -> TraceEvent {
-    let status = match checked.outcome {
-        Outcome::Passed => GateStatus::Passed,
-        Outcome::Skipped => GateStatus::NotRun,
-        _ => GateStatus::Failed,
-    };
-    let output = gates::ending(&checked.output, SHOWN_OUTPUT).to_owned();
-    row.with_summary(format!(
-        "{}: {}",
-        checked.check.name,
-        checked.outcome.label()
-    ))
-    .with_payload(TracePayload::Gate {
-        check: checked.check.name.clone(),
-        command: checked.check.run.clone(),
-        status,
-        output,
-    })
-    .finished()
-}
-
-fn could_not_run(report: &Report) -> String {
-    let reasons = report
-        .failures()
-        .map(|checked| format!("{} {}", checked.check.name, checked.outcome.label()))
-        .collect::<Vec<_>>()
-        .join("; ");
-    format!("Checks could not run: {reasons}")
-}
-
-fn still_failing(report: &Report, tries: u32) -> String {
-    let names = report
-        .failures()
-        .map(|checked| checked.check.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    match tries {
-        0 => format!("{names} failed"),
-        1 => format!("{names} failed again after 1 retry"),
-        tries => format!("{names} failed again after {tries} retries"),
     }
 }

@@ -1,5 +1,7 @@
 use ade_core::{ContextUsage, Effort, PlanUsage, Spent};
-use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct StatusLine {
@@ -15,25 +17,25 @@ pub struct StatusLine {
     pub rate_limits: Option<RateLimits>,
     #[serde(default, deserialize_with = "crate::effort::reported")]
     pub effort: Option<Effort>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unless_odd")]
     pub cost: Option<Cost>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unless_odd")]
     pub prompt_cache: Option<PromptCache>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 pub struct Cost {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unless_odd")]
     pub total_cost_usd: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct PromptCache {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unless_odd")]
     pub hit_ratio: Option<f64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unless_odd")]
     pub misses: Option<u32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "unless_odd")]
     pub last_miss_cause: Option<MissCause>,
 }
 
@@ -83,6 +85,16 @@ pub struct RateLimits {
 pub struct Limit {
     #[serde(default)]
     pub used_percentage: f64,
+}
+
+fn unless_odd<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    source: D,
+) -> Result<Option<T>, D::Error> {
+    let written = Value::deserialize(source)?;
+    if written.is_array() {
+        return Ok(None);
+    }
+    Ok(serde_json::from_value(written).ok())
 }
 
 impl StatusLine {

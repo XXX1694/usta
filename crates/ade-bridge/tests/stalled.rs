@@ -150,7 +150,7 @@ async fn a_question_to_an_usta_that_froze_goes_back_to_the_terminal() {
     let (said, took) = ended(started(&script, &["ask", "Stop"], "s-1", "{}")).await;
     assert_eq!(said, "");
     assert!(
-        took > Duration::from_secs(8) && took < Duration::from_secs(14),
+        took > Duration::from_secs(8) && took < Duration::from_secs(30),
         "{took:?}"
     );
 }

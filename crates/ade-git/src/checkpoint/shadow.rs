@@ -14,6 +14,7 @@ use crate::run::Git;
 
 const FOLDER: &str = "usta/checkpoints";
 const LOCK: &str = "usta/checkpoints.lock";
+const READY: &str = "info/attributes";
 const INDEX: &str = "index";
 pub(super) const RETURN_INDEX: &str = "return-index";
 const MOST_PACKED_FILES: usize = 60;
@@ -66,7 +67,7 @@ impl Shadow {
         git_dir: &Path,
         common: &Path,
     ) -> Result<Option<Self>, GitError> {
-        if !git_dir.join(FOLDER).join("HEAD").is_file() {
+        if !git_dir.join(FOLDER).join(READY).is_file() {
             return Ok(None);
         }
         Self::open(root, git_dir, common).map(Some)
@@ -88,7 +89,7 @@ impl Shadow {
         for left in [INDEX, RETURN_INDEX] {
             let _ = fs::remove_file(shadow.own.join(format!("{left}.lock")));
         }
-        if !shadow.own.join("HEAD").is_file() {
+        if !shadow.own.join(READY).is_file() {
             shadow.begin()?;
         }
         Ok(shadow)
@@ -102,10 +103,12 @@ impl Shadow {
         main.run(&["init", "--quiet", "--bare", "--template=", &format, &own])?;
         let config = self.own.join("config");
         let written = fs::read_to_string(&config)?;
-        let worktree = format!("[core]\n\tworktree = {}\n", quoted(&self.root));
-        fs::write(&config, format!("{written}{CONFIG}{worktree}"))?;
+        if !written.contains(CONFIG) {
+            let worktree = format!("[core]\n\tworktree = {}\n", quoted(&self.root));
+            fs::write(&config, format!("{written}{CONFIG}{worktree}"))?;
+        }
         fs::create_dir_all(self.own.join("info"))?;
-        fs::write(self.own.join("info/attributes"), RAW)?;
+        fs::write(self.own.join(READY), RAW)?;
         Ok(())
     }
 
@@ -175,7 +178,7 @@ impl Shadow {
         head: Option<&str>,
     ) -> Result<(), GitError> {
         let wanted = match head {
-            Some(head) => format!("{commit}\n^{head}\n"),
+            Some(head) => format!("{commit}\n^{head}\n^{head}^{{tree}}\n"),
             None => format!("{commit}\n"),
         };
         let list = ["rev-list", "--objects", "--no-object-names", "--stdin"];

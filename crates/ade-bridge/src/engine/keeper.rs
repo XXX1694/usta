@@ -90,29 +90,37 @@ impl Live {
     pub(super) fn go_back(
         &mut self,
         wanted: &GoBack,
-        others_at_work: bool,
+        others_at_work: Vec<PathBuf>,
         bus: &EventBus,
         teller: Option<Teller>,
     ) {
         let session = self.session.id;
-        let refusal = match (self.is_at_work(), others_at_work) {
-            (true, _) => Some(AT_WORK),
-            (false, true) => Some(OTHERS_AT_WORK),
-            (false, false) => None,
+        let refused = |why: &str| CheckpointNews::Refused {
+            reason: why.to_owned(),
         };
-        if let Some(refusal) = refusal {
-            let reason = refusal.to_owned();
-            bus.publish_checkpoint(session, CheckpointNews::Refused { reason });
+        if self.is_at_work() {
+            bus.publish_checkpoint(session, refused(AT_WORK));
             return;
         }
         let folder = self.session.project_root.clone();
         let (id, bus) = (wanted.checkpoint.clone(), bus.clone());
         tokio::spawn(async move {
             let going = tokio::task::spawn_blocking(move || {
-                Checkpoints::of(&folder, &session.to_string())?.go_back(&id)
+                let kept = Checkpoints::of(&folder, &session.to_string())?;
+                let shares = |other: &PathBuf| {
+                    Checkpoints::of(other, &session.to_string())
+                        .is_ok_and(|other| other.root() == kept.root())
+                };
+                if others_at_work.iter().any(shares) {
+                    return Ok(None);
+                }
+                kept.go_back(&id).map(Some)
             });
             let news = match going.await {
-                Ok(Ok(went)) => {
+                Ok(Ok(None)) => CheckpointNews::Refused {
+                    reason: OTHERS_AT_WORK.to_owned(),
+                },
+                Ok(Ok(Some(went))) => {
                     if let Some(teller) = teller {
                         let _ = teller.send(Told::WentBack(session, fact(&went)));
                     }
@@ -150,12 +158,6 @@ pub(super) fn sweep(folder: PathBuf) {
 pub(super) fn forget(session: SessionId, folder: PathBuf) {
     quietly("forget", move || {
         Checkpoints::of(&folder, &session.to_string())?.forget()
-    });
-}
-
-pub(super) fn forget_everybody(folder: PathBuf) {
-    quietly("forget a project", move || {
-        Checkpoints::forget_everybody(&folder)
     });
 }
 

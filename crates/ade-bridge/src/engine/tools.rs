@@ -145,7 +145,7 @@ impl Live {
             }
         }
         let said = output(response, OUTPUT_LIMIT);
-        bus.publish_trace(settled(row, Outcome::Done(said)));
+        bus.publish_trace(settled(row, Outcome::of(response, said)));
     }
 
     pub(super) fn agent_spent(&self, id: &str, model: Option<&str>, used: Used, bus: &EventBus) {

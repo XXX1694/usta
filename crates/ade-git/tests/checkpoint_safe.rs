@@ -174,10 +174,7 @@ fn a_file_ignored_since_is_no_longer_stored_and_nobody_else_may_look() {
     repo.write("keys.txt", "SECOND-SECRET\n");
     let point = kept(&repo.root).take("second").unwrap();
     let own = repo.path(".git/usta/checkpoints");
-    let folder = own.to_string_lossy().into_owned();
-    let name = format!("refs/usta/{SESSION}/{}", point.id);
-    let list = ["--git-dir", &folder, "ls-tree", "-r", "--name-only", &name];
-    assert!(!git(&repo.root, &list).contains("keys.txt"));
+    assert!(!support::files_of_point(&repo, SESSION, &point.id).contains("keys.txt"));
     let mode = fs::metadata(&own).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
     kept(&repo.root).forget().unwrap();
@@ -226,4 +223,87 @@ fn a_point_taken_while_the_agent_already_worked_says_so() {
     assert!(late.late);
     assert!(kept(&repo.root).list().unwrap()[0].late);
     assert!(!kept(&repo.root).take("second").unwrap().late);
+}
+
+#[test]
+fn a_name_that_only_changed_its_case_comes_back_and_nothing_is_lost() {
+    let repo = a_shop();
+    repo.write("Readme.txt", "read me\n");
+    repo.write("Lib/part.rs", "part\n");
+    repo.commit_all("names");
+    let point = kept(&repo.root).take("first").unwrap();
+    repo.git(&["mv", "Readme.txt", "readme.txt"]);
+    fs::rename(repo.path("Lib"), repo.path("aside")).unwrap();
+    fs::rename(repo.path("aside"), repo.path("lib")).unwrap();
+    repo.git(&["add", "--all"]);
+    repo.write("readme.txt", "changed\n");
+    let went = kept(&repo.root).go_back(&point.id).unwrap();
+    assert!(went.failed.is_empty(), "{:?}", went.failed);
+    let mut names: Vec<String> = fs::read_dir(&repo.root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert!(names.contains(&"Readme.txt".to_owned()), "{names:?}");
+    assert_eq!(repo.read("Readme.txt"), "read me\n");
+    assert_eq!(repo.read("Lib/part.rs"), "part\n");
+}
+
+#[test]
+fn what_is_committed_is_not_stored_a_second_time() {
+    let repo = a_shop();
+    let mut noise = String::new();
+    let mut seed = 1_u64;
+    for _ in 0..200_000 {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        noise.push_str(&format!("{seed:x}\n"));
+    }
+    repo.write("data.txt", &noise);
+    repo.commit_all("data");
+    repo.write("src/cart.rs", "two\n");
+    kept(&repo.root).take("first").unwrap();
+    let mut sizes = Vec::new();
+    weigh(&repo.path(".git/usta/checkpoints/objects"), &mut sizes);
+    let stored: u64 = sizes.iter().sum();
+    assert!(stored < 100_000, "{stored}");
+}
+
+fn weigh(folder: &Path, sizes: &mut Vec<u64>) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_dir() {
+            weigh(&entry.path(), sizes);
+        } else {
+            sizes.push(entry.metadata().unwrap().len());
+        }
+    }
+}
+
+#[test]
+fn a_store_that_was_only_half_made_is_finished_first() {
+    let repo = a_shop();
+    let own = repo.path(".git/usta/checkpoints");
+    fs::create_dir_all(&own).unwrap();
+    git(&own, &["init", "--quiet", "--bare", "."]);
+    repo.git(&["config", "core.autocrlf", "input"]);
+    repo.write("windows.txt", "a\r\n");
+    let point = kept(&repo.root).take("first").unwrap();
+    fs::remove_file(repo.path("windows.txt")).unwrap();
+    kept(&repo.root).go_back(&point.id).unwrap();
+    assert_eq!(repo.read("windows.txt"), "a\r\n");
+}
+
+#[test]
+fn a_private_file_that_was_deleted_comes_back_private() {
+    let repo = a_shop();
+    repo.write("token.txt", "one\n");
+    fs::set_permissions(repo.path("token.txt"), fs::Permissions::from_mode(0o600)).unwrap();
+    let point = kept(&repo.root).take("first").unwrap();
+    fs::remove_file(repo.path("token.txt")).unwrap();
+    kept(&repo.root).go_back(&point.id).unwrap();
+    let mode = fs::metadata(repo.path("token.txt"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
 }

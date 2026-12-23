@@ -1,7 +1,7 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use super::files::{Links, covers, files_in};
@@ -29,6 +29,7 @@ pub(super) struct Going<'a> {
     pub(super) unknown_now: &'a [String],
     pub(super) unknown_then: &'a [String],
     pub(super) may_remove: bool,
+    pub(super) modes: &'a BTreeMap<String, u32>,
 }
 
 impl Going<'_> {
@@ -47,14 +48,37 @@ impl Going<'_> {
             }
         }
         let removed: HashSet<&str> = way.removed.iter().map(String::as_str).collect();
+        let files = self.files_behind(&way.removed);
+        let mut stays = HashSet::new();
         for path in wanted {
-            if unknown(self.unknown_now, &path) || self.is_in_the_way(&path, &removed) {
+            let same = self.file_behind(&path).and_then(|file| files.get(&file));
+            let is_same = same.is_some_and(|name| *name != path);
+            let is_unknown = unknown(self.unknown_now, &path);
+            if is_unknown || (!is_same && self.is_in_the_way(&path, &removed)) {
+                stays.extend(same.cloned());
                 way.kept.push(path);
             } else {
                 way.written.push(path);
             }
         }
+        let (kept, removed): (Vec<String>, Vec<String>) = std::mem::take(&mut way.removed)
+            .into_iter()
+            .partition(|path| stays.contains(path));
+        way.removed = removed;
+        way.kept.extend(kept);
         Ok(way)
+    }
+
+    fn file_behind(&self, path: &str) -> Option<(u64, u64)> {
+        let about = fs::symlink_metadata(self.root.join(path)).ok()?;
+        (!about.is_dir()).then(|| (about.dev(), about.ino()))
+    }
+
+    fn files_behind(&self, paths: &[String]) -> HashMap<(u64, u64), String> {
+        paths
+            .iter()
+            .filter_map(|path| Some((self.file_behind(path)?, path.clone())))
+            .collect()
     }
 
     fn is_in_the_way(&self, path: &str, removed: &HashSet<&str>) -> bool {
@@ -91,12 +115,20 @@ impl Going<'_> {
             clear(&staging)?;
             return Err(error);
         }
+        let files = self.files_behind(&way.written);
+        let is_written_over = |gone: &str| {
+            let file = self.file_behind(gone);
+            file.is_some_and(|file| files.contains_key(&file))
+        };
         let (blocking, others): (Vec<String>, Vec<String>) = std::mem::take(&mut way.removed)
             .into_iter()
-            .partition(|gone| way.written.iter().any(|path| clash(gone, path)));
+            .partition(|gone| {
+                is_written_over(gone) || way.written.iter().any(|path| clash(gone, path))
+            });
         self.remove_all(blocking, &mut way);
         for path in std::mem::take(&mut way.written) {
-            match put(&staging.join(&path), &self.root.join(&path)) {
+            let mode = self.modes.get(&path).copied();
+            match put(&staging.join(&path), &self.root.join(&path), mode) {
                 Ok(()) => way.written.push(path),
                 Err(error) => way.failed.push(format!("{path}: {error}")),
             }
@@ -151,7 +183,7 @@ fn clear(folder: &Path) -> io::Result<()> {
     }
 }
 
-fn put(from: &Path, to: &Path) -> io::Result<()> {
+fn put(from: &Path, to: &Path, mode: Option<u32>) -> io::Result<()> {
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }
@@ -162,6 +194,8 @@ fn put(from: &Path, to: &Path) -> io::Result<()> {
         } else if old.is_file() && about.is_file() {
             fs::set_permissions(from, permissions(&old, &about))?;
         }
+    } else if let Some(mode) = mode.filter(|_| about.is_file()) {
+        fs::set_permissions(from, fs::Permissions::from_mode(mode))?;
     }
     match fs::rename(from, to) {
         Err(error) if error.kind() == ErrorKind::CrossesDevices => {

@@ -20,12 +20,19 @@ struct Failure {
     times: u32,
 }
 
+#[derive(Debug, PartialEq, Eq, Hash)]
+enum Circle {
+    Command(String),
+    File(String),
+    Silence,
+}
+
 #[derive(Default)]
 pub(super) struct Loops {
     failures: HashMap<(Agent, String), Failure>,
     edits: HashMap<String, VecDeque<(String, String)>>,
     waiting: Vec<(Agent, String)>,
-    told: HashSet<String>,
+    told: HashSet<(Agent, Circle)>,
 }
 
 impl Loops {
@@ -53,6 +60,8 @@ impl Loops {
 
     fn passed(&mut self, by: &Agent, command: &str) {
         self.failures.remove(&(by.clone(), command.to_owned()));
+        self.told
+            .remove(&(by.clone(), Circle::Command(command.to_owned())));
     }
 
     fn edited(&mut self, path: &str, before: &str, after: &str) -> Option<String> {
@@ -73,6 +82,10 @@ impl Loops {
                 file_name(path)
             )
         })
+    }
+
+    fn is_news(&mut self, by: &Agent, circle: Circle) -> bool {
+        self.told.insert((by.clone(), circle))
     }
 
     fn fact_for(&mut self, by: &Agent) -> Option<String> {
@@ -113,18 +126,25 @@ impl Live {
         let said = error
             .as_str()
             .map_or_else(|| error.to_string(), str::to_owned);
-        if let Some(fact) = self.loops.failed(by, text(input, "command"), &said) {
+        let command = text(input, "command");
+        if let Some(fact) = self.loops.failed(by, command, &said)
+            && self.loops.is_news(by, Circle::Command(command.to_owned()))
+        {
             self.warn(by, CIRCLES, fact, bus);
         }
     }
 
     pub(super) fn a_tool_worked(&mut self, by: &Agent, tool: &str, input: &Value, bus: &EventBus) {
         match tool {
-            "Bash" => self.loops.passed(by, text(input, "command")),
+            "Bash" if input.get("run_in_background") != Some(&Value::Bool(true)) => {
+                self.loops.passed(by, text(input, "command"));
+            }
             "Edit" => {
                 let (before, after) = (text(input, "old_string"), text(input, "new_string"));
                 let path = text(input, "file_path");
-                if let Some(fact) = self.loops.edited(path, before, after) {
+                if let Some(fact) = self.loops.edited(path, before, after)
+                    && self.loops.is_news(by, Circle::File(path.to_owned()))
+                {
                     self.warn(by, CIRCLES, fact, bus);
                 }
             }
@@ -135,7 +155,10 @@ impl Live {
     pub(super) fn notice_silent_subagents(&mut self, now: Instant, bus: &EventBus) {
         for (id, name, minutes) in self.crew.silent(now) {
             let agent = Agent::Sub(id);
-            if self.waits_on(&agent) || self.tools.is_busy(&agent) {
+            if self.waits_on(&agent)
+                || self.tools.is_busy(&agent)
+                || !self.loops.is_news(&agent, Circle::Silence)
+            {
                 continue;
             }
             let fact = format!("The subagent {name} has sent nothing for {minutes} minutes.");
@@ -144,9 +167,6 @@ impl Live {
     }
 
     fn warn(&mut self, by: &Agent, what: &str, fact: String, bus: &EventBus) {
-        if !self.loops.told.insert(fact.clone()) {
-            return;
-        }
         let row = self
             .trace_by(by, TraceKind::Error, what)
             .with_payload(TracePayload::Text { text: fact.clone() });
@@ -165,6 +185,10 @@ impl Live {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use ade_core::TaskSession;
+
     use super::*;
 
     #[test]
@@ -205,5 +229,24 @@ mod tests {
         let fact = loops.edited("/w/cart.rs", "a", "b").unwrap();
         assert!(fact.contains("cart.rs"), "{fact}");
         assert_eq!(loops.edited("/w/cart.rs", "b", "c"), None);
+    }
+
+    #[test]
+    fn every_silent_subagent_is_told_once() {
+        let bus = EventBus::new(16);
+        let mut heard = bus.subscribe();
+        let mut live = Live::new(TaskSession::new("Cart", "", "/w"));
+        for id in ["a1", "a2"] {
+            live.crew.meet(id, Some("general-purpose"));
+            live.crew.works(id);
+        }
+        let later = Instant::now() + Duration::from_secs(3_600);
+        live.notice_silent_subagents(later, &bus);
+        live.notice_silent_subagents(later, &bus);
+        let mut told = 0;
+        while heard.try_recv().is_some() {
+            told += 1;
+        }
+        assert_eq!(told, 2);
     }
 }

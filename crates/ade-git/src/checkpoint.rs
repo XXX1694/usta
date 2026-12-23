@@ -12,7 +12,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::error::GitError;
 use crate::repo;
-use files::{ignored_by_git, seen_by_git};
+use files::{Seen, ignored_by_git, seen_by_git};
 use going::Going;
 use points::About;
 use shadow::Shadow;
@@ -84,6 +84,7 @@ impl Checkpoints {
             unknown_now: &saved.left_out,
             unknown_then: &unknown_then,
             may_remove,
+            modes: &then.modes,
         };
         let way = going.plan(&now, &wanted)?;
         let way = going.go(&wanted, way)?;
@@ -110,11 +111,6 @@ impl Checkpoints {
             .map_or(Ok(()), |shadow| shadow.drop_all_of(&self.session))
     }
 
-    pub fn forget_everybody(folder: &Path) -> Result<(), GitError> {
-        let any = Self::of(folder, "any")?;
-        any.existing()?.map_or(Ok(()), Shadow::vanish)
-    }
-
     pub fn sweep_the_old(folder: &Path) -> Result<(), GitError> {
         let any = Self::of(folder, "any")?;
         any.existing()?
@@ -129,7 +125,7 @@ impl Checkpoints {
         Shadow::existing(&self.root, &self.git_dir, &self.common)
     }
 
-    fn take_up(&self, shadow: &Shadow) -> Result<Vec<String>, GitError> {
+    fn take_up(&self, shadow: &Shadow) -> Result<Seen, GitError> {
         let seen = seen_by_git(&self.root)?;
         let stay: std::collections::HashSet<&str> = seen.taken.iter().map(String::as_str).collect();
         let known = shadow.known()?;
@@ -141,13 +137,13 @@ impl Checkpoints {
                 .collect()
         };
         if shadow.take_up(&seen.taken, &gone(&stay)).is_ok() {
-            return Ok(seen.left_out);
+            return Ok(seen);
         }
         drop(stay);
         let seen = seen.without_the_unreadable(&self.root);
         shadow.start_anew()?;
         shadow.take_up(&seen.taken, &[])?;
-        Ok(seen.left_out)
+        Ok(seen)
     }
 
     fn take_in(
@@ -164,8 +160,10 @@ impl Checkpoints {
             .take(LONGEST_NOTE)
             .collect();
         let keep = || {
+            let seen = self.take_up(shadow)?;
             let about = About {
-                left_out: self.take_up(shadow)?,
+                left_out: seen.left_out,
+                modes: seen.modes,
                 ignored: ignored_by_git(&self.root)?,
                 head: shadow.head(),
                 late: begun.load(Ordering::SeqCst),

@@ -97,6 +97,62 @@ Its documentation (`antigravity.google/docs/llms.txt` and the pages it lists) wa
 | Sandbox, permission rules, `/goal`, schedules, workflows | Claude Code has them; Usta builds none of its own | Was there |
 | Cloud agents, its own sign-in, quotas | Usta runs the person's own Claude Code | Not taken |
 
-## Measurements
+## Measurements on the bench
 
-(filled in as the rounds go)
+2026-12-23, Claude Code 2.1.357, Opus 5.6 with effort `high`, two runs of every open task. The price is the bill of Claude Code in dollars, both runs side by side.
+
+OPEN_TABLE
+
+SUMS
+
+**The aim was 30 % and 25 % was reached.** What stands in the way:
+
+- Every run was solved in every variant, and no agent claimed a false "done". So this bench cannot show that the harness makes the agent smarter, only that it does not make it worse. Harder tasks are the next step for the bench.
+- A lead on Opus costs about 0.18 dollars before it has read a line: 22,600 tokens written into the cache for an hour, at 8 dollars a million. A worker adds 15,900 tokens. On a task of 0.40 dollars that is half of the bill, and no instruction makes it smaller.
+- Two of the seven tasks change no code. The lead does them itself in both harnesses, so there is little to save.
+- Large work saves most: six parsers cost 1.13 instead of 2.10.
+- The spread is wide. The same instructions gave 0.90 and 1.89 on the web page. A difference below 15 % between two single runs says nothing here.
+
+**In the window.** Two tasks were repeated in an ordinary session of the app, driven without a screen, with the owner's plugins off. Both harnesses solved both with one worker on Sonnet. Counted from the transcripts with the prices above: the ledger 0.58 now and 0.56 before, the coupons 0.86 now and 1.13 before, together 15 % less. A session in the terminal starts at 33,800 tokens instead of 20,500, so the fixed part weighs more there.
+
+**The owner's plugins** were weighed from 201 recorded sessions of the last weeks instead of a run, because the 90 live runs were used up: the first request of a terminal session has 52,800 tokens in the middle of the list, a clean one 33,800. The plugins, skills and rules of the person cost about 19,000 tokens, 0.15 dollars, at the start of every session.
+
+### The rounds
+
+| Round | What was different | A solved task, $ | By size, $ |
+| - | - | - | - |
+| Before | The harness of `798ee1d` | 0.93 | |
+| 1 | Hand over early, one worker, a brief that points instead of retelling, new agents, short failures of checks, checks named at the start | 0.78 | 0.72 |
+| 2 | The lead finds an unknown cause itself, workers always on Sonnet, screens only with Usta's tools | 0.69 | 0.83 |
+| 3 | Workers in the background, one batch of corrections, a stricter rule for screens | 0.74 | |
+| 3, screens put right | A screen is tried once, a short script is allowed; only the web page was run again | 0.69 | |
+
+### What stayed, and why
+
+| Change | Measured | Before | Now |
+| - | - | - | - |
+| Hand over early to one worker on Sonnet | Open tasks, two runs each | 0.93 | 0.69 |
+| Large work to one or two workers instead of six | Six parsers | 2.33 · 1.87 | 1.09 · 1.17 |
+| The lead looks for an unknown cause itself | Ledger, round 1 against rounds 2 and 3 | 0.69 | 0.37 · 0.41 · 0.46 |
+| Workers in the background | Workers that could be sent back to their work with a message. The bench keeps no transcripts, the app does | 0 of 2 | 2 of 3 |
+| A screen is tried once | Web page | 1.48 · 1.24 | 1.25 · 0.86 |
+| A failed check is told in its first real errors | `cargo test` with 2 errors under 150 warnings, 39,339 bytes | 12,288 bytes | 1,706 bytes |
+| Checks that passed are not run again | A second stop without a changed file | the whole check | one look by git, about 20 ms |
+| A guard that gives up | Usta frozen, per command | 10 s each time | 3 s once |
+| Facts at resume and after compaction | Seen in a live session at start, resume and `/compact`: once each | nothing | 40 to 200 tokens, 21 to 83 ms |
+| Files kept before a message | 400 files | nothing | 101 ms |
+| Circles, proofs, the stand-in model | Tests only: they cost no tokens until something happens | | |
+
+### What was tried and taken back
+
+| Tried | Measured | Verdict |
+| - | - | - |
+| Team by the size of the task (`team_by_size`) | 0.72 and 0.83 in two rounds, against 0.69 | Not cheaper than handing over. Stays as a setting, off |
+| Workers on Opus for faults nobody understands | Ledger 0.69 | Back: two contexts on Opus cost more than one |
+| Nobody writes a browser script, only Usta's tools | Web page 0.89 · 1.91 · 1.89 · 0.90 | Back: a date popup and a phone nobody asked for took up to 148 calls |
+| A map of the folders in the instructions | Search task 0.65 against 0.64 · 0.70 | Back: no difference |
+| Agent teams (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`) | Six parsers 1.16 against 1.09 · 1.17 | Not switched on: no gain, and `SendMessage` works without it |
+| A worker with four tools only | First request 8,500 tokens instead of 15,900; refactoring 0.73 against 0.64 · 0.68, coupons 0.68 against 0.63 · 0.82 | Back: the bill did not fall, and the worker lost the tools of the project |
+| Signs of life inside a long hook answer | A card was dropped after 36 s | Back: the script asks `/alive` instead |
+
+Not tried: a lower effort for workers and an earlier compaction in a live session. Both need more runs than were left.

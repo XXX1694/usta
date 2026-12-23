@@ -312,7 +312,7 @@ impl Engine {
                 };
                 if let HookKind::SessionStart { source } = event.kind {
                     let named = plan.as_ref().and_then(brief::named);
-                    let _ = answer.send(live.brief_at_start(&source, named));
+                    let _ = answer.send(live.brief_at_start(&source, named).await);
                 }
             }
             Incoming::Event { event, .. } => {

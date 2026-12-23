@@ -1,5 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use crate::error::GitError;
@@ -9,11 +10,14 @@ const LARGEST_FILE: u64 = 32 * 1024 * 1024;
 const MOST_NEW_BYTES: u64 = 512 * 1024 * 1024;
 const MOST_NEW_FILES: usize = 20_000;
 const MOST_IGNORED: usize = 5_000;
+const MOST_MODES: usize = 5_000;
+const USUAL_MODES: [u32; 2] = [0o644, 0o755];
 
 #[derive(Debug, Default)]
 pub(super) struct Seen {
     pub(super) taken: Vec<String>,
     pub(super) left_out: Vec<String>,
+    pub(super) modes: BTreeMap<String, u32>,
 }
 
 pub(super) fn listed(bytes: &[u8]) -> Vec<String> {
@@ -89,6 +93,10 @@ pub(super) fn seen_by_git(root: &Path) -> Result<Seen, GitError> {
             if is_new {
                 new_files += 1;
                 new_bytes = new_bytes.saturating_add(about.len());
+            }
+            let mode = about.permissions().mode() & 0o777;
+            if about.is_file() && !USUAL_MODES.contains(&mode) && seen.modes.len() < MOST_MODES {
+                seen.modes.insert(path.clone(), mode);
             }
             seen.taken.push(path);
         } else {

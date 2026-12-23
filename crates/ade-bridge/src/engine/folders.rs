@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 use ade_core::{BusEvent, GoBack, TaskSession};
@@ -16,16 +15,12 @@ impl Engine {
     }
 
     pub(super) fn go_back(&mut self, wanted: &GoBack) {
-        let Some(folder) = self
+        let others_at_work: Vec<PathBuf> = self
             .sessions
-            .get(&wanted.session_id)
-            .map(|live| live.session.project_root.clone())
-        else {
-            return;
-        };
-        let others_at_work = self.sessions.iter().any(|(id, live)| {
-            *id != wanted.session_id && live.session.project_root == folder && live.is_at_work()
-        });
+            .iter()
+            .filter(|(id, live)| **id != wanted.session_id && live.is_at_work())
+            .map(|(_, live)| live.session.project_root.clone())
+            .collect();
         let teller = self.teller.clone();
         if let Some(live) = self.sessions.get_mut(&wanted.session_id) {
             live.go_back(wanted, others_at_work, &self.bus, teller);
@@ -55,13 +50,13 @@ impl Engine {
                 }
             }
             BusEvent::ProjectRemoved(project) => {
-                let folders: HashSet<PathBuf> = self
+                let gone = self
                     .sessions
-                    .values()
-                    .filter(|live| live.session.project_id == Some(*project))
-                    .map(|live| live.session.project_root.clone())
-                    .collect();
-                folders.into_iter().for_each(keeper::forget_everybody);
+                    .iter()
+                    .filter(|(_, live)| live.session.project_id == Some(*project));
+                for (id, live) in gone {
+                    keeper::forget(*id, live.session.project_root.clone());
+                }
             }
             _ => {}
         }

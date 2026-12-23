@@ -7,13 +7,16 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use ade_core::{GateStatus, ProjectId, TaskSession, TraceKind, TracePayload};
+use ade_core::{
+    BusEvent, GateStatus, ProjectId, Proof, TaskSession, TraceEvent, TraceKind, TracePayload,
+};
 use ade_project::{Approvals, Check, Gates};
 use serde_json::{Value, json};
 
-use support::{Rig, hook, rig, stop};
+use support::{Rig, bash, hook, rig, stop};
 
 const AGAIN: &str = "second fix in a row";
+const HELD: &str = "not run again, no file changed since it passed";
 
 fn repository() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
@@ -64,10 +67,32 @@ async fn stops(rig: &mut Rig, scratch: Option<&Path>) -> Option<String> {
     Some(answer["reason"].as_str().unwrap().to_owned())
 }
 
+async fn proof(rig: &mut Rig) -> Proof {
+    if let Some(proof) = rig.seen.iter().rev().find_map(proof_in) {
+        rig.seen.retain(|event| proof_in(event).is_none());
+        return proof;
+    }
+    let proof = rig.until("the proof", proof_in).await;
+    rig.seen.retain(|event| proof_in(event).is_none());
+    proof
+}
+
+fn proof_in(event: &BusEvent) -> Option<Proof> {
+    match event {
+        BusEvent::Proof(proof) => Some(Proof::clone(proof)),
+        _ => None,
+    }
+}
+
+fn rows(rig: &Rig, held: bool) -> Vec<TraceEvent> {
+    let mut rows = rig.rows();
+    rows.retain(|row| row.kind == TraceKind::GateCheck && row.summary.contains(HELD) == held);
+    rows
+}
+
 fn ran(rig: &Rig) -> Vec<String> {
-    rig.rows()
+    rows(rig, false)
         .into_iter()
-        .filter(|row| row.kind == TraceKind::GateCheck)
         .filter_map(|row| match row.payload {
             TracePayload::Gate { check, .. } => Some(check),
             _ => None,
@@ -79,17 +104,83 @@ fn ran(rig: &Rig) -> Vec<String> {
 async fn checks_that_passed_are_not_run_again_until_a_file_changes() {
     let mut rig = rig().await;
     let folder = repository();
-    checked_by(&mut rig, folder.path(), &[("tests", "true")]).await;
+    let runs = tempfile::tempdir().unwrap();
+    let counted = runs.path().join("runs");
+    let count = || std::fs::read_to_string(&counted).unwrap().lines().count();
+    let tests = format!("echo run >> '{}'", counted.display());
+    checked_by(
+        &mut rig,
+        folder.path(),
+        &[("tests", &tests), ("lint", "true")],
+    )
+    .await;
 
     assert_eq!(stops(&mut rig, None).await, None);
-    assert_eq!(ran(&rig).len(), 1);
+    assert_eq!((ran(&rig).len(), count()), (2, 1));
+    assert!(rows(&rig, true).is_empty());
     assert_eq!(stops(&mut rig, None).await, None);
-    assert_eq!(ran(&rig).len(), 1);
+    assert_eq!((ran(&rig).len(), count()), (2, 1));
     assert_eq!(rig.latest_session().gate_status, GateStatus::Passed);
+
+    let held = rows(&rig, true);
+    assert_eq!(held.len(), 2);
+    for (row, (name, run)) in held
+        .iter()
+        .zip([("tests", tests.as_str()), ("lint", "true")])
+    {
+        let said = format!("{name}: {HELD}");
+        let payload = TracePayload::Gate {
+            check: name.to_owned(),
+            command: run.to_owned(),
+            status: GateStatus::Passed,
+            output: said.clone(),
+        };
+        assert_eq!((&row.summary, &row.payload), (&said, &payload));
+        assert!(!row.is_running());
+    }
 
     std::fs::write(folder.path().join("code.txt"), "two").unwrap();
     assert_eq!(stops(&mut rig, None).await, None);
-    assert_eq!(ran(&rig).len(), 2);
+    assert_eq!((ran(&rig).len(), count()), (4, 2));
+    assert_eq!(rows(&rig, true).len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_proof_counts_a_check_that_was_not_run_again() {
+    let mut rig = rig().await;
+    let folder = repository();
+    checked_by(&mut rig, folder.path(), &[("tests", "true")]).await;
+    let path = folder.path().join("code.txt");
+    for after in ["ls", "./generate.sh"] {
+        rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+            .await;
+        let edit = json!({
+            "tool_name": "Edit",
+            "tool_use_id": format!("toolu_edit_{after}"),
+            "tool_input": { "file_path": path, "old_string": "a", "new_string": "b" },
+            "tool_response": { "filePath": path, "structuredPatch": [] },
+        });
+        rig.told("PostToolUse", edit).await;
+        rig.told("PostToolUse", bash(&format!("toolu_{after}"), after))
+            .await;
+        assert_eq!(stops(&mut rig, None).await, None);
+        let proof = proof(&mut rig).await;
+        assert_eq!(proof.checks.len(), 1);
+        assert!(proof.is_proven(), "{after}: {:?}", proof.unproven());
+    }
+    assert_eq!((ran(&rig).len(), rows(&rig, true).len()), (1, 1));
+
+    rig.told("UserPromptSubmit", json!({ "prompt": "What is it?" }))
+        .await;
+    rig.seen.clear();
+    assert_eq!(stops(&mut rig, None).await, None);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    rig.quiet().await;
+    let told = rig
+        .seen
+        .iter()
+        .any(|event| matches!(event, BusEvent::Proof(_)));
+    assert!(!told, "an answer without a change needs no proof");
 }
 
 #[tokio::test(flavor = "multi_thread")]
