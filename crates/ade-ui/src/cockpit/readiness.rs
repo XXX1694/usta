@@ -11,6 +11,7 @@ use gpui_kit::{App, AsyncApp, Context, Entity, Subscription, Task, WeakEntity, W
 
 use super::{Availability, Cockpit};
 use crate::readiness::step::{self, StepView};
+use crate::sight;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 const PATIENCE_GROWS: u32 = 6;
@@ -198,13 +199,10 @@ impl Cockpit {
             }),
             cx.observe_window_visibility(window, |this, shows, _, cx| {
                 this.watch.hidden = !shows.is_visible();
+                sight::tell(shows.is_visible(), cx);
                 this.keep_looking(cx);
             }),
         ]);
-    }
-
-    pub(super) fn is_hidden(&self) -> bool {
-        self.watch.hidden
     }
 
     fn window_came_back(&mut self, cx: &mut Context<Self>) {

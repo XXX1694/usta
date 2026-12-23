@@ -2,7 +2,9 @@
 
 mod support;
 
-use ade_git::{GitError, compare_url, has_origin, home_page, push, set_origin, snapshot};
+use ade_git::{
+    GitError, compare_url, has_origin, home_page, push, restore_origin, set_origin, snapshot,
+};
 use support::Repo;
 
 fn with_origin_url(url: &str) -> Repo {
@@ -128,4 +130,29 @@ fn a_repository_without_a_remote_gets_one_and_its_page() {
         home_page(&repo.root).as_deref(),
         Some("https://github.com/usta-dev/shop")
     );
+}
+
+#[test]
+fn an_address_can_be_corrected_and_the_one_before_comes_back() {
+    let repo = with_origin_url("https://github.com/usta-dev/usta.git");
+    let before = set_origin(&repo.root, "https://github.com/usta-dev/shop.git").unwrap();
+    assert_eq!(
+        before.as_deref(),
+        Some("https://github.com/usta-dev/usta.git")
+    );
+    assert_eq!(
+        repo.git(&["remote", "get-url", "origin"]),
+        "https://github.com/usta-dev/shop.git"
+    );
+    restore_origin(&repo.root, before.as_deref()).unwrap();
+    assert_eq!(
+        repo.git(&["remote", "get-url", "origin"]),
+        "https://github.com/usta-dev/usta.git"
+    );
+
+    let lonely = Repo::new();
+    let before = set_origin(&lonely.root, "https://github.com/usta-dev/shop.git").unwrap();
+    assert_eq!(before, None);
+    restore_origin(&lonely.root, before.as_deref()).unwrap();
+    assert!(!has_origin(&lonely.root).unwrap());
 }

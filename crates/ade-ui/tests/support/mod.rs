@@ -12,7 +12,9 @@ pub mod pointer;
 pub mod repo;
 pub mod review;
 pub mod scripted;
+pub mod server;
 pub mod settings;
+pub mod stand;
 pub mod wakeups;
 pub mod yard;
 

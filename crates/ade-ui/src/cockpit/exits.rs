@@ -6,6 +6,7 @@ use chrono::TimeDelta;
 use gpui_kit::{App, Context};
 
 use super::{Cockpit, Link};
+use crate::terminal::without_gaps;
 
 const EXITED: &str = "The agent exited";
 const STOPPED: &str = "The agent was stopped by a signal";
@@ -18,9 +19,9 @@ const SIGNALS: Range<i32> = 129..160;
 const FAULTS: [i32; 6] = [4, 5, 6, 8, 10, 11];
 const LAST_LINES: usize = 12;
 const NO_FOLDER: &str = "the working directory";
-const REFUSED: &str = "isn't trusted";
-const QUESTION: &str = "trust this";
-const NO_CONVERSATION: &str = "no conversation found";
+const REFUSED: &str = "isn'ttrusted";
+const QUESTION: &str = "trustthis";
+const NO_CONVERSATION: &str = "noconversationfound";
 
 #[derive(Clone, Debug, Default)]
 struct Exit {
@@ -64,7 +65,7 @@ impl Exit {
     }
 
     fn failed_start(&self) -> Cause {
-        let said = self.said.to_lowercase();
+        let said = without_gaps(&self.said);
         let was_asked = self.greeting == Some(Greeting::Trust) && said.contains(QUESTION);
         let refused = was_asked || said.contains(REFUSED);
         match self.code {
@@ -255,6 +256,32 @@ mod tests {
             ..unheard(1)
         };
         assert_eq!(gone.cause(), Some(Cause::ConversationGone));
+    }
+
+    #[test]
+    fn the_reason_is_understood_however_the_terminal_cuts_it() {
+        let cut_at = |said: &str, width: usize| {
+            let letters: Vec<char> = said.chars().collect();
+            let lines: Vec<String> = letters
+                .chunks(width)
+                .map(|line| line.iter().collect::<String>().trim_end().to_owned())
+                .collect();
+            let exit = Exit {
+                said: lines.join("\n"),
+                ..unheard(1)
+            };
+            exit.cause()
+        };
+        let no = "Claude Code didn't start because this folder isn't trusted.";
+        let gone = "No conversation found with session ID: 5f0c2d0e";
+        for width in 20..100 {
+            assert_eq!(cut_at(no, width), Some(Cause::FolderRefused), "{width}");
+            assert_eq!(
+                cut_at(gone, width),
+                Some(Cause::ConversationGone),
+                "{width}"
+            );
+        }
     }
 
     #[test]

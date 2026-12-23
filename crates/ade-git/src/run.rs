@@ -115,7 +115,7 @@ impl<'a> Git<'a> {
         }
     }
 
-    fn output_within(&self, args: &[&str], limit: Duration) -> Result<Output, GitError> {
+    pub(crate) fn output_within(&self, args: &[&str], limit: Duration) -> Result<Output, GitError> {
         output_within(&mut self.command(args), limit)?
             .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }

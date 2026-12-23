@@ -12,6 +12,7 @@ use crate::storage::rested;
 const PAGE: usize = 8;
 const SEARCHABLE: usize = 2_000;
 const UNREAD: &str = "The earlier sessions could not be read";
+const STILL_THERE: &str = "They are still there. Restart Usta to read them again.";
 
 type Shelf = (ProjectId, bool);
 
@@ -318,8 +319,6 @@ impl Cockpit {
     }
 
     fn say_unread(&mut self, error: &StoreError, cx: &mut Context<Self>) {
-        tracing::warn!(%error, "the earlier sessions could not be read");
-        let why = format!("Restart Usta to read them again. {error}");
-        self.report(Trouble::new("earlier", UNREAD, why), cx);
+        self.store_failed(error, Trouble::new("earlier", UNREAD, STILL_THERE), cx);
     }
 }

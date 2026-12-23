@@ -1,0 +1,134 @@
+use std::collections::HashMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::slice;
+use std::sync::Arc;
+
+use chrono::{DateTime, Utc};
+use rusqlite::Connection;
+
+use super::Store;
+use super::aside::{BESIDE, free_name, with};
+use super::project::projects_left_in;
+use crate::bus::BusEvent;
+use crate::error::StoreError;
+use crate::ids::SessionId;
+use crate::unsent::Unsent;
+
+const FRESH: &str = "-new";
+const NOTE: &str = "-kept";
+const NO_LOG_BESIDE: &str = "DELETE";
+
+#[derive(Clone, Debug, Default)]
+pub struct Held {
+    pub events: Vec<BusEvent>,
+    pub unsent: HashMap<SessionId, Unsent>,
+}
+
+pub fn renew(file: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
+    prepare(file, &Held::default())?;
+    Ok(change_over(file, now)?)
+}
+
+pub fn left_aside(file: &Path) -> Option<PathBuf> {
+    let note = with(file, NOTE);
+    let name = fs::read_to_string(&note).ok()?;
+    if let Err(error) = fs::remove_file(&note) {
+        tracing::warn!(%error, "the note about the old history stays");
+    }
+    Some(file.with_file_name(name)).filter(|kept| kept.exists())
+}
+
+impl Store {
+    pub fn renew(
+        &self,
+        file: &Path,
+        mut held: Held,
+        now: DateTime<Utc>,
+    ) -> Result<PathBuf, StoreError> {
+        for (session, words) in self.unsent().unwrap_or_default() {
+            held.unsent.entry(session).or_insert(words);
+        }
+        let mut connection = self.lock()?;
+        prepare(file, &held)?;
+        *connection = Connection::open_in_memory()?;
+        let changed = change_over(file, now);
+        *connection = Self::ready(Connection::open(file)?)?;
+        Ok(changed?)
+    }
+
+    fn closes(self) -> Result<(), StoreError> {
+        let connection = self
+            .connection
+            .into_inner()
+            .map_err(|_| StoreError::Poisoned)?;
+        connection.pragma_update(None, "journal_mode", NO_LOG_BESIDE)?;
+        connection.close().map_err(|(_, error)| error.into())
+    }
+}
+
+fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
+    let fresh = with(file, FRESH);
+    remove(&fresh)?;
+    for ending in BESIDE {
+        remove(&with(&fresh, ending))?;
+    }
+    let store = Store::open(&fresh)?;
+    let left = projects_left_in(file)
+        .into_iter()
+        .map(|project| BusEvent::Project(Arc::new(project)));
+    for event in left.chain(held.events.iter().cloned()) {
+        bear(match &event {
+            BusEvent::Session(session) => store.keep_marks(session),
+            other => store.record(slice::from_ref(other)),
+        })?;
+    }
+    for (session, words) in &held.unsent {
+        bear(store.keep_unsent(*session, words))?;
+    }
+    store.closes()
+}
+
+fn bear(kept: Result<(), StoreError>) -> Result<(), StoreError> {
+    match kept {
+        Err(error) if error.is_about_the_data() => {
+            tracing::warn!(%error, "one thing did not come along into the new history");
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+fn change_over(file: &Path, now: DateTime<Utc>) -> io::Result<PathBuf> {
+    let kept = free_name(file, now)?;
+    keep_under(file, &kept)?;
+    let name = kept.file_name().unwrap_or_default();
+    fs::write(with(file, NOTE), name.as_encoded_bytes())?;
+    for ending in BESIDE {
+        match fs::rename(with(file, ending), with(&kept, ending)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    fs::rename(with(file, FRESH), file)?;
+    Ok(kept)
+}
+
+fn keep_under(file: &Path, kept: &Path) -> io::Result<()> {
+    if fs::hard_link(file, kept).is_ok() {
+        return Ok(());
+    }
+    let copied = fs::copy(file, kept).map(drop);
+    if copied.is_err() {
+        remove(kept)?;
+    }
+    copied
+}
+
+fn remove(file: &Path) -> io::Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}

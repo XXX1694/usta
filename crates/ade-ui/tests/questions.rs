@@ -10,12 +10,16 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::failing::{Desk, Stage, headline, offers, presses, shows};
-use support::mac::until;
+use support::mac::{passes, until};
 use support::{agent_screen, frame, later, wait_until};
 
 const ASKS: &str = "Claude Code asks something in its terminal";
 const CHOICE: &str = "printf ' Do you want to proceed?\\n > 1. Yes\\n   2. No\\n\\n Esc to cancel - Tab to amend\\n'";
+const WRAPPED: &str = "printf ' > 1. Default\\n   2. Opus\\n\\n Enter to select - Up/Down to navigate - Esc to\\n cancel\\n'";
 const WIPED: &str = "printf '\\033[2J\\033[Hready\\n'";
+const BEGINS: &str = r#"tell PreToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1"'"#;
+const NOTICE: &str = r#"tell Notification ',"message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"'"#;
+const ENDS: &str = r#"tell PostToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1","tool_response":{"stdout":"src"}'"#;
 
 fn answers_in_the_terminal(desk: &Desk, text: &str, cx: &mut VisualTestContext) {
     presses(ids::SESSION_NOTICE_MAIN, cx);
@@ -53,13 +57,10 @@ fn tries_every_way_to_type(desk: &Desk, id: SessionId, cx: &mut VisualTestContex
 
 #[gpui_kit::test]
 fn nothing_is_typed_into_a_question_only_the_terminal_shows(cx: &mut TestAppContext) {
-    let stage = Stage::new(
-        r#"start; hear; prompt
-tell Notification ',"message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"'
-hear; tell PreToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1"'
-answer "Done."; hear; prompt; answer "Done."; hear; prompt; answer "Done."; rest
-"#,
-    );
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; {BEGINS}; {CHOICE}; {NOTICE}\nhear; {WIPED}; {ENDS}\n\
+         answer \"Done.\"; hear; prompt; answer \"Done.\"; hear; prompt; answer \"Done.\"; rest\n"
+    ));
     let (desk, cx) = stage.opens(cx);
     let id = desk.begins(stage.folder.path(), cx);
     desk.is_ready(id, cx);
@@ -87,6 +88,74 @@ answer "Done."; hear; prompt; answer "Done."; hear; prompt; answer "Done."; rest
         ["fix the total", "1", "then add tests", "and the docs"],
         "no Escape and no Shift-Tab came before the answer"
     );
+}
+
+#[gpui_kit::test]
+fn an_answered_question_is_over_before_the_approved_command_ends(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; {BEGINS}; {CHOICE}; {NOTICE}\nhear; {WIPED}; hear; rest\n"
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the question", |cx| headline(cx) == ASKS);
+    passes(Duration::from_secs(10), cx);
+    frame(cx);
+    assert_eq!(headline(cx), ASKS, "nobody has answered yet");
+
+    answers_in_the_terminal(&desk, "1", cx);
+    until(cx, "the question to be over", |cx| {
+        desk.session(id, cx).agent_status == AgentStatus::Working
+    });
+    assert!(!shows(ids::SESSION_NOTICE, cx));
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("and the docs", cx);
+        window.press("cmd-enter", cx);
+    });
+    until(cx, "the message to go at once", |_| {
+        stage.typed().len() == 3
+    });
+    assert_eq!(stage.typed(), ["fix the total", "1", "and the docs"]);
+}
+
+#[gpui_kit::test]
+fn a_question_the_screen_never_showed_is_not_called_answered(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; {BEGINS}; {NOTICE}\nhear; {ENDS}; rest\n"
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the question", |cx| headline(cx) == ASKS);
+    passes(Duration::from_secs(10), cx);
+    frame(cx);
+    assert_eq!(headline(cx), ASKS);
+    answers_in_the_terminal(&desk, "1", cx);
+    until(cx, "the work to go on", |cx| {
+        desk.session(id, cx).agent_status == AgentStatus::Working
+    });
+    assert!(!shows(ids::SESSION_NOTICE, cx));
+}
+
+#[gpui_kit::test]
+fn a_choice_with_a_wrapped_foot_is_seen(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; answer \"Done.\"; {WRAPPED}\nhear; rest\n"
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the choice", |cx| {
+        agent_screen(&desk.shell, id, cx).contains("cancel")
+            && desk.session(id, cx).agent_status == AgentStatus::Idle
+    });
+    tries_every_way_to_type(&desk, id, cx);
+    assert_eq!(stage.typed(), ["fix the total"]);
+    assert_eq!(headline(cx), ASKS);
 }
 
 #[gpui_kit::test]

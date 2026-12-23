@@ -144,6 +144,7 @@ impl SessionView {
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
                         Change::Draft(_) => this.take_drafts(window, cx),
+                        Change::HistoryRenewed => this.keep_all_unsent(cx),
                         change => this.apply(change, window, cx),
                     }
                 }),

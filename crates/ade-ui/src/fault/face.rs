@@ -3,7 +3,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Div, Entity, FocusHandle, Hsla, IntoElement, Pixels,
+    AnyElement, App, ClipboardItem, Div, Entity, FocusHandle, Hsla, IntoElement, Pixels, Role,
     SharedString, TestSupportExt, Window, div,
 };
 
@@ -11,6 +11,7 @@ use super::{Fault, Mend, report};
 use crate::cockpit::Cockpit;
 use crate::emblem::emblem;
 use crate::page::Leaf;
+use crate::readiness::mend;
 use crate::toasts::{self, Toast};
 use crate::tokens::{Type, press, radius, size, space};
 use crate::trouble::Told;
@@ -253,12 +254,12 @@ fn spoken_alone(told: Told, quiet: Hsla) -> Div {
 }
 
 fn exact(place: &'static str, command: String, cx: &App) -> impl IntoElement {
-    div()
+    let line = SharedString::from(command);
+    mend::shown(line.clone(), cx)
         .id(ids::fault_command(place))
-        .w_full()
-        .min_w_0()
-        .child(mono(command.clone(), cx).w_full())
-        .test_text(command)
+        .role(Role::Group)
+        .aria_label(line.clone())
+        .test_text(line)
         .test_support()
 }
 
@@ -288,9 +289,8 @@ fn copy(fault: &Fault, cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut 
         .read(cx)
         .claude_version()
         .map(|version| version.to_string());
-    let (name, raw) = (fault.name, fault.raw.clone().unwrap_or_default());
-    let read =
-        cx.background_spawn(async move { report::report(name, &raw, &Versions::read(claude)) });
+    let fault = fault.clone();
+    let read = cx.background_spawn(async move { report::report(&fault, &Versions::read(claude)) });
     window
         .spawn(cx, async move |cx| {
             let told = read.await;

@@ -63,6 +63,7 @@ mod settings;
 mod shell;
 pub mod shortcuts;
 mod sidebar;
+pub mod sight;
 mod signal;
 mod smoke;
 pub mod stage;

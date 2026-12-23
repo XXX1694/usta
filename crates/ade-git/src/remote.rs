@@ -24,22 +24,41 @@ pub fn has_origin(root: &Path) -> Result<bool, GitError> {
     Ok(origin(&repo::open(root)?).is_some())
 }
 
-pub fn set_origin(root: &Path, address: &str) -> Result<(), GitError> {
+pub fn set_origin(root: &Path, address: &str) -> Result<Option<String>, GitError> {
     let address = address.trim();
     let is_plain =
         !address.is_empty() && !address.starts_with('-') && !address.contains(char::is_whitespace);
     if !is_plain {
         return Err(GitError::InvalidName(address.to_owned()));
     }
+    let repo = repo::open(root)?;
+    let before = origin(&repo);
+    let act = match before {
+        Some(_) => "set-url",
+        None => "add",
+    };
+    Git::at(&repo::root(&repo)?).run(&["remote", act, "origin", address])?;
+    Ok(before)
+}
+
+pub fn restore_origin(root: &Path, before: Option<&str>) -> Result<(), GitError> {
     let root = repo::worktree(root)?;
-    Git::at(&root).run(&["remote", "add", "origin", address])?;
+    match before {
+        Some(address) => Git::at(&root).run(&["remote", "set-url", "origin", address])?,
+        None => Git::at(&root).run(&["remote", "remove", "origin"])?,
+    };
     Ok(())
 }
 
-pub fn forget_origin(root: &Path) -> Result<(), GitError> {
-    let root = repo::worktree(root)?;
-    Git::at(&root).run(&["remote", "remove", "origin"])?;
-    Ok(())
+pub fn origin_address(root: &Path) -> Option<String> {
+    origin(&repo::open(root).ok()?)
+}
+
+pub fn has_met_origin(root: &Path) -> bool {
+    let known = ["for-each-ref", "--count=1", "refs/remotes/origin/"];
+    Git::at(root)
+        .output(&known)
+        .is_ok_and(|answer| !answer.stdout.is_empty())
 }
 
 pub fn home_page(root: &Path) -> Option<String> {

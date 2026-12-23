@@ -8,6 +8,7 @@ use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, PanelTab, RunState, Saved};
 use crate::fault::{Fault, about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
+use crate::sight;
 use crate::terminals::RUN_TAB;
 
 const KNOCKS_EVERY: Duration = Duration::from_secs(2);
@@ -111,14 +112,13 @@ impl Cockpit {
         self.servers.knocking = wanted.map(|id| {
             let knocking = cx.spawn(async move |this, cx| {
                 loop {
+                    cx.update(sight::returns).await;
                     let address = this.update(cx, |this, _| {
                         if !this.shows_the_page_of(id) {
                             this.servers.knocking = None;
                             return Err(());
                         }
-                        let is_hidden = this.is_hidden();
-                        let address = this.preview_address(id).filter(|_| !is_hidden);
-                        Ok(address.map(str::to_owned))
+                        Ok(this.preview_address(id).map(str::to_owned))
                     });
                     let Ok(Ok(address)) = address else {
                         return;

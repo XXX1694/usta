@@ -29,6 +29,7 @@ impl Live {
             return;
         }
         self.moves_on(by, call, bus);
+        self.call_begins(by, call);
         let tool = call.tool_name.as_str();
         let named = call.named.as_deref();
         self.uses_a_tool(by, activity(tool, &call.tool_input, named));

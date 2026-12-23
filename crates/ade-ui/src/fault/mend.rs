@@ -6,7 +6,7 @@ use gpui_kit::{App, Entity, Window};
 
 use super::devices::page_label;
 use super::errand::{self, Errand};
-use crate::cockpit::{Cockpit, GitAction};
+use crate::cockpit::{Cockpit, FETCH_LINE, GitAction, PUSH_LINE};
 use crate::storage::Opening;
 use crate::{prefs, projects, publish};
 
@@ -52,9 +52,11 @@ pub(crate) enum Mend {
     OpenPage(String),
     Again(SessionId, GitAction),
     GetThem(SessionId, Box<GitAction>),
+    JoinThem(SessionId, Box<GitAction>),
     PushInTerminal(SessionId),
+    FetchInTerminal(SessionId),
     Introduce(SessionId, Option<Box<GitAction>>),
-    AddServer(SessionId),
+    AddServer(SessionId, Option<String>),
     Ask(SessionId, String),
     OpenSession(SessionId),
     OpenHistory(Opening),
@@ -79,9 +81,12 @@ impl Mend {
             Mend::OpenPage(page) => page_label(page).unwrap_or("Open its page"),
             Mend::Again(_, _) => "Try again",
             Mend::GetThem(_, _) => "Get them and push",
+            Mend::JoinThem(_, _) => "Join them and push",
             Mend::PushInTerminal(_) => "Push in the terminal",
+            Mend::FetchInTerminal(_) => "Get them in the terminal",
             Mend::Introduce(_, _) => "Say who you are…",
-            Mend::AddServer(_) => "Add the address…",
+            Mend::AddServer(_, None) => "Add the address…",
+            Mend::AddServer(_, Some(_)) => "Change the address…",
             Mend::Ask(_, _) => "Ask the agent",
             Mend::OpenSession(_) => "Open the other session",
             Mend::ResetSettings => "Reset settings",
@@ -92,6 +97,15 @@ impl Mend {
             Mend::OpenHistory(Opening::Again) => "Try again",
             Mend::OpenHistory(Opening::Anew) => "Start a new history",
             Mend::Run(errand) => errand.label(),
+        }
+    }
+
+    pub(crate) fn line(&self) -> Option<String> {
+        match self {
+            Mend::Run(errand) => Some(errand.line()),
+            Mend::PushInTerminal(_) => Some(PUSH_LINE.to_owned()),
+            Mend::FetchInTerminal(_) => Some(FETCH_LINE.to_owned()),
+            _ => None,
         }
     }
 
@@ -126,16 +140,25 @@ impl Mend {
                 let (session, brings) = (*session, GitAction::BringIn(then.clone()));
                 cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, brings, cx));
             }
-            Mend::PushInTerminal(session) => {
-                let session = *session;
+            Mend::JoinThem(session, then) => {
+                let (session, joins) = (*session, GitAction::JoinIn(then.clone()));
+                cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, joins, cx));
+            }
+            Mend::PushInTerminal(session) | Mend::FetchInTerminal(session) => {
+                let (session, line) = match self {
+                    Mend::FetchInTerminal(_) => (*session, FETCH_LINE),
+                    _ => (*session, PUSH_LINE),
+                };
                 cockpit.update(cx, |cockpit, cx| {
-                    cockpit.push_in_terminal(session, window, cx)
+                    cockpit.git_in_terminal(session, line, window, cx)
                 });
             }
             Mend::Introduce(session, then) => {
                 publish::introduce(cockpit, *session, then.clone(), window, cx);
             }
-            Mend::AddServer(session) => publish::add_server(cockpit, *session, window, cx),
+            Mend::AddServer(session, address) => {
+                publish::add_server(cockpit, *session, address.clone(), window, cx);
+            }
             Mend::Ask(session, words) => {
                 let (session, words) = (*session, words.clone());
                 cockpit.update(cx, |cockpit, cx| {

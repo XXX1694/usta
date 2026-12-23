@@ -233,8 +233,9 @@ fn a_message_claude_code_did_not_take_is_kept_and_sent_again(cx: &mut TestAppCon
 fn a_question_only_the_terminal_shows_leads_there(cx: &mut TestAppContext) {
     let stage = Stage::new(
         r#"start; hear; prompt
+tell PreToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1"'
 tell Notification ',"message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"'
-hear; tell PreToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1"'; rest
+hear; tell PostToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1","tool_response":{"stdout":"src"}'; rest
 "#,
     );
     let (desk, cx) = stage.opens(cx);

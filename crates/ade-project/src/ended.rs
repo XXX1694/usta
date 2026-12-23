@@ -6,17 +6,53 @@ const PORT_SIGNS: [&str; 5] = [
     "port is already allocated",
 ];
 const PORT_FIELD: &str = "port:";
-const PACKAGE_SIGNS: [&str; 6] = [
-    "cannot find module",
-    "cannot find package",
+const MISSING_PACKAGE: [&str; 2] = ["cannot find module", "cannot find package"];
+const PACKAGE_SIGNS: [&str; 4] = [
     "modulenotfounderror",
     "node_modules missing",
     "could not find gem",
     "run `npm install`",
 ];
-const RUNNERS: [&str; 13] = [
+const RUNNERS: [&str; 27] = [
     "npm", "npx", "pnpm", "yarn", "bun", "node", "deno", "cargo", "go", "python", "python3",
-    "flutter", "docker",
+    "flutter", "docker", "php", "composer", "uv", "poetry", "ruby", "bundle", "java", "gradle",
+    "mvn", "make", "dotnet", "mix", "swift", "just",
+];
+const FROM_PACKAGES: [&str; 26] = [
+    "vite",
+    "next",
+    "nuxt",
+    "nuxi",
+    "astro",
+    "react-scripts",
+    "webpack",
+    "ng",
+    "vue-cli-service",
+    "tsx",
+    "ts-node",
+    "nodemon",
+    "concurrently",
+    "turbo",
+    "expo",
+    "remix",
+    "svelte-kit",
+    "parcel",
+    "rollup",
+    "esbuild",
+    "tsc",
+    "gatsby",
+    "storybook",
+    "cross-env",
+    "wrangler",
+    "eleventy",
+];
+const OF_THE_SHELL: [&str; 6] = [
+    ".zshrc:",
+    ".zprofile:",
+    ".zshenv:",
+    ".bashrc:",
+    ".bash_profile:",
+    ".profile:",
 ];
 const LONGEST_PORT: usize = 5;
 
@@ -25,11 +61,13 @@ pub enum Ended {
     PortTaken(Option<u16>),
     NoPackages,
     NoTool(String),
+    NotFound(String),
     Unknown,
 }
 
 pub fn why_it_ended(printed: &str) -> Ended {
-    for line in printed.lines().rev() {
+    let lines = printed.lines().rev().filter(|line| !is_of_the_shell(line));
+    for line in lines {
         let said = line.to_lowercase();
         if speaks_of_a_port(&said) {
             return Ended::PortTaken(printed.lines().rev().find_map(named_port));
@@ -37,14 +75,33 @@ pub fn why_it_ended(printed: &str) -> Ended {
         if PACKAGE_SIGNS.iter().any(|sign| said.contains(sign)) {
             return Ended::NoPackages;
         }
-        if let Some(tool) = missing_command(line) {
-            return match RUNNERS.contains(&tool) {
-                true => Ended::NoTool(tool.to_owned()),
+        if MISSING_PACKAGE.iter().any(|sign| said.contains(sign)) {
+            return match names_a_file(line) {
+                true => Ended::Unknown,
                 false => Ended::NoPackages,
+            };
+        }
+        if let Some(tool) = missing_command(line) {
+            return if FROM_PACKAGES.contains(&tool) {
+                Ended::NoPackages
+            } else if RUNNERS.contains(&tool) {
+                Ended::NoTool(tool.to_owned())
+            } else {
+                Ended::NotFound(tool.to_owned())
             };
         }
     }
     Ended::Unknown
+}
+
+fn is_of_the_shell(line: &str) -> bool {
+    let place = line.split_whitespace().next().unwrap_or_default();
+    OF_THE_SHELL.iter().any(|file| place.contains(file))
+}
+
+fn names_a_file(line: &str) -> bool {
+    let quoted = line.split(['\'', '"']).nth(1).unwrap_or_default();
+    quoted.starts_with(['.', '/'])
 }
 
 fn missing_command(line: &str) -> Option<&str> {
@@ -125,6 +182,35 @@ mod tests {
             (
                 "bash: flutter: command not found",
                 Ended::NoTool("flutter".to_owned()),
+            ),
+            (
+                "Error: Cannot find module './cart'\nRequire stack:\n- /work/shop/server.js",
+                Ended::Unknown,
+            ),
+            (
+                "Error: Cannot find module '/work/shop/server.js'\n    at node:internal",
+                Ended::Unknown,
+            ),
+            (
+                "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'express' imported from /work/shop/app.js",
+                Ended::NoPackages,
+            ),
+            (
+                "zsh:1: command not found: php",
+                Ended::NoTool("php".to_owned()),
+            ),
+            ("sh: uv: command not found", Ended::NoTool("uv".to_owned())),
+            (
+                "sh: our-server: command not found",
+                Ended::NotFound("our-server".to_owned()),
+            ),
+            (
+                "/Users/dev/.zshrc:12: command not found: rbenv\n\n> dev\n> node server.js\n\nboom",
+                Ended::Unknown,
+            ),
+            (
+                "/Users/dev/.bash_profile: line 3: nvm: command not found",
+                Ended::Unknown,
             ),
             ("Segmentation fault", Ended::Unknown),
             ("", Ended::Unknown),

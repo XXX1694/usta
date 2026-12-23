@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,16 +12,24 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
 use crate::fault::{Fault, about_ground};
+use crate::sight;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(3);
 const LATER_EVERY: Duration = Duration::from_secs(15);
 const OFTEN: usize = 100;
+const PATIENCE: Duration = Duration::from_secs(4);
+const NO_ANSWER: &str = "It did not answer in four seconds.";
+
+pub type Looked = Pin<Box<dyn Future<Output = Option<Ground>> + Send>>;
+pub type Look = Rc<dyn Fn(PathBuf) -> Looked>;
 
 pub(super) struct Grounds {
     known: HashMap<ProjectId, Ground>,
     owed: HashSet<ProjectId>,
     without_our_line: HashSet<ProjectId>,
-    looking: bool,
+    look: Look,
+    looking: HashSet<ProjectId>,
+    stuck: HashSet<ProjectId>,
     again: bool,
     looks: usize,
     _next: Task<()>,
@@ -31,7 +41,9 @@ impl Default for Grounds {
             known: HashMap::new(),
             owed: HashSet::new(),
             without_our_line: HashSet::new(),
-            looking: false,
+            look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
+            looking: HashSet::new(),
+            stuck: HashSet::new(),
             again: false,
             looks: 0,
             _next: Task::ready(()),
@@ -91,11 +103,15 @@ impl Cockpit {
         self.learn_grounds(vec![(project, found)], cx);
     }
 
+    pub fn look_with(&mut self, look: Look) {
+        self.grounds.look = look;
+    }
+
     pub fn look_at_the_ground(&mut self, cx: &mut Context<Self>) {
         if self.hooks.is_none() {
             return;
         }
-        if self.grounds.looking {
+        if !self.grounds.looking.is_empty() {
             self.grounds.again = true;
             return;
         }
@@ -105,31 +121,75 @@ impl Cockpit {
             .iter()
             .map(|project| (project.id, project.root.clone()))
             .collect();
-        self.grounds
-            .known
-            .retain(|known, _| projects.iter().any(|(project, _)| project == known));
-        self.grounds.looking = true;
+        let is_known = |known: &ProjectId| projects.iter().any(|(project, _)| project == known);
+        self.grounds.known.retain(|known, _| is_known(known));
+        self.grounds.stuck.retain(is_known);
         self.grounds._next = Task::ready(());
-        let looked = cx.background_spawn(async move {
-            projects
-                .into_iter()
-                .map(|(project, root)| (project, ade_project::look(&root)))
-                .collect::<Vec<_>>()
-        });
+        let stuck = self.grounds.stuck.clone();
+        let asked: Vec<(ProjectId, PathBuf)> = projects
+            .into_iter()
+            .filter(|(project, _)| !stuck.contains(project))
+            .collect();
+        self.grounds.looking = asked.iter().map(|(project, _)| *project).collect();
+        if asked.is_empty() {
+            return self.look_again_later(cx);
+        }
+        for (project, root) in asked {
+            self.look_at_one(project, root, cx);
+        }
+    }
+
+    fn look_at_one(&mut self, project: ProjectId, root: PathBuf, cx: &mut Context<Self>) {
+        let mut looked = cx.background_spawn((self.grounds.look)(root.clone()));
         cx.spawn(async move |this, cx| {
-            let found = looked.await;
+            let limit = cx.background_executor().timer(PATIENCE);
+            let in_time = tokio::select! {
+                ground = &mut looked => Some(ground),
+                () = limit => None,
+            };
+            if let Some(ground) = in_time {
+                this.update(cx, |this, cx| this.has_looked(project, &root, ground, cx))
+                    .ok();
+                return;
+            }
+            let went_on = this.update(cx, |this, cx| {
+                this.grounds.stuck.insert(project);
+                let silent = Ground::Silent(NO_ANSWER.to_owned());
+                this.has_looked(project, &root, Some(silent), cx);
+            });
+            if went_on.is_err() {
+                return;
+            }
+            let ground = looked.await;
             this.update(cx, |this, cx| {
-                this.grounds.looking = false;
-                this.learn_grounds(found, cx);
-                if std::mem::take(&mut this.grounds.again) {
-                    this.look_at_the_ground(cx);
-                } else {
-                    this.look_again_later(cx);
-                }
+                this.grounds.stuck.remove(&project);
+                this.has_looked(project, &root, ground, cx);
             })
             .ok();
         })
         .detach();
+    }
+
+    fn has_looked(
+        &mut self,
+        project: ProjectId,
+        root: &Path,
+        ground: Option<Ground>,
+        cx: &mut Context<Self>,
+    ) {
+        self.grounds.looking.remove(&project);
+        let stands_there = |known: &Arc<Project>| known.root == root;
+        if self.state.project(project).is_some_and(stands_there) {
+            self.learn_grounds(vec![(project, ground)], cx);
+        }
+        if !self.grounds.looking.is_empty() {
+            return;
+        }
+        if std::mem::take(&mut self.grounds.again) {
+            self.look_at_the_ground(cx);
+        } else {
+            self.look_again_later(cx);
+        }
     }
 
     fn look_again_later(&mut self, cx: &mut Context<Self>) {
@@ -145,12 +205,8 @@ impl Cockpit {
         };
         self.grounds._next = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(pause).await;
-            this.update(cx, |this, cx| {
-                if !this.is_hidden() {
-                    this.look_at_the_ground(cx);
-                }
-            })
-            .ok();
+            cx.update(sight::returns).await;
+            this.update(cx, |this, cx| this.look_at_the_ground(cx)).ok();
         });
     }
 
@@ -159,12 +215,16 @@ impl Cockpit {
             if self.state.project(project).is_none() || self.ground_of(project) == ground.as_ref() {
                 continue;
             }
+            let was_away = self.is_out_of_reach(project);
             let was_deaf = self.ground_of(project).is_some_and(Ground::keeps_usta_deaf);
             let is_deaf = ground.as_ref().is_some_and(Ground::keeps_usta_deaf);
             match ground {
                 Some(ground) => self.grounds.known.insert(project, ground),
                 None => self.grounds.known.remove(&project),
             };
+            if was_away && !self.is_out_of_reach(project) {
+                self.track_anew(project, cx);
+            }
             if was_deaf && !is_deaf {
                 self.ground_is_firm(project, cx);
             }
@@ -236,7 +296,7 @@ impl Cockpit {
                 tracing::warn!(%error, "older sessions still name the old folder");
             }
             if let Some(pool) = pool
-                && let Err(error) = ade_git::rehouse(&old, &new, &pool)
+                && let Err(error) = ade_git::rehouse(&new, &pool)
             {
                 tracing::warn!(%error, "the worktrees did not find the moved project");
             }

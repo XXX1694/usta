@@ -4,13 +4,14 @@ mod support;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use ade_core::{EventBus, Project, Store, StoreTrouble};
+use ade_core::{AgentStatus, BusEvent, EventBus, Project, Store, StoreTrouble};
 use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::hearing::{self, Ear, Heard};
 use ade_ui::history::{Kept, settle};
 use ade_ui::prefs::{self, Loaded};
-use ade_ui::storage::Keeper;
+use ade_ui::storage::{Keeper, Opening};
 use ade_ui::{ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -77,6 +78,59 @@ fn files(folder: &Path) -> Vec<String> {
     names
 }
 
+fn hurt(file: &Path) {
+    let damage = "PRAGMA writable_schema=ON; \
+                  UPDATE sqlite_master SET rootpage=99999 WHERE name='trace_events'; \
+                  PRAGMA schema_version=4242;";
+    let hurt = std::process::Command::new("/usr/bin/sqlite3")
+        .arg("-unsafe-testing")
+        .arg(file)
+        .arg(damage)
+        .status()
+        .unwrap();
+    assert!(hurt.success());
+}
+
+#[gpui_kit::test]
+fn damage_met_while_reading_is_told_once_in_plain_words(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    stand.opens(cx);
+    let shop = Project::new("shop", "/work/shop");
+    let done = support::session(&shop, "Old one", AgentStatus::Done);
+    let events = [
+        BusEvent::Project(Arc::new(shop)),
+        BusEvent::Session(Arc::new(done.clone())),
+    ];
+    Store::open(&stand.file()).unwrap().record(&events).unwrap();
+    for event in events {
+        stand.bus.publish(event);
+    }
+    wait_until(cx, "the session to be known", |cx| {
+        stand
+            .cockpit
+            .read_with(cx, |cockpit, _| cockpit.state().session(done.id).is_some())
+    });
+    hurt(&stand.file());
+
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.archive_session(done.id, true, cx));
+
+    let told = |cx: &mut VisualTestContext| {
+        stand.cockpit.update(cx, |cockpit, cx| {
+            let fault = cockpit.fault_of_the_app(cx)?;
+            Some(fault.headline().to_owned())
+        })
+    };
+    wait_until(cx, "the damage to be told", |cx| told(cx).is_some());
+    assert_eq!(
+        told(cx).as_deref(),
+        Some("Your session history was damaged")
+    );
+    let toasts = cx.update(|_, cx| toasts::shown(cx));
+    assert!(toasts.is_empty(), "said twice");
+}
+
 #[gpui_kit::test]
 fn a_damaged_history_is_kept_and_a_new_one_begins_on_a_press(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
@@ -137,6 +191,94 @@ fn a_newer_history_leaves_its_projects_in_a_new_one(cx: &mut TestAppContext) {
             .cockpit
             .read_with(cx, |cockpit, _| cockpit.state().project(shop.id).is_some())
     });
+}
+
+#[gpui_kit::test]
+fn a_press_while_usta_tries_again_is_not_lost(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    fs::write(stand.file(), "only words. ".repeat(100)).unwrap();
+    stand.opens(cx);
+    stand.cockpit.update(cx, |cockpit, cx| {
+        cockpit.open_history(Opening::Again, cx);
+        cockpit.open_history(Opening::Anew, cx);
+    });
+    stand.waits_for_the_history(cx);
+    assert_eq!(files(stand.folder.path()).len(), 2);
+}
+
+#[gpui_kit::test]
+fn a_kill_in_the_middle_does_not_hide_where_the_old_history_is(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    let aside = "usta-2026-12-23.db";
+    fs::write(stand.folder.path().join(aside), "the old one").unwrap();
+    fs::write(stand.folder.path().join("usta.db-kept"), aside).unwrap();
+    stand.opens(cx);
+    assert_eq!(stand.headline(cx), None);
+    let told = cx.update(|_, cx| toasts::shown(cx));
+    assert_eq!(told[0].message().as_ref(), aside);
+}
+
+#[gpui_kit::test]
+fn a_history_damaged_at_work_has_a_way_out_and_keeps_what_is_open(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    stand.opens(cx);
+    let shop = Project::new("shop", "/work/shop");
+    let session = support::session(&shop, "Fix the total", AgentStatus::Idle);
+    stand.bus.publish(BusEvent::Project(Arc::new(shop.clone())));
+    stand
+        .bus
+        .publish(BusEvent::Session(Arc::new(session.clone())));
+    let known = |cx: &mut VisualTestContext| {
+        stand.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.state().session(session.id).is_some()
+        })
+    };
+    wait_until(cx, "the session to be known", |cx| known(cx));
+    let stored = || Store::open(&stand.file()).unwrap().session(session.id);
+    wait_until(cx, "the session to be stored", |_| {
+        stored().unwrap().is_some()
+    });
+    hurt(&stand.file());
+    let mut renamed = session.clone();
+    renamed.rename("Fix the sum");
+    stand.bus.publish(BusEvent::Session(Arc::new(renamed)));
+    let told = |cx: &mut VisualTestContext| {
+        stand.cockpit.update(cx, |cockpit, cx| {
+            let fault = cockpit.fault_of_the_app(cx)?;
+            Some((fault.headline().to_owned(), fault.answer()))
+        })
+    };
+    wait_until(cx, "the damage to be told", |cx| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(4));
+        told(cx).is_some()
+    });
+    assert_eq!(
+        told(cx),
+        Some((
+            "Your session history was damaged".to_owned(),
+            Some("Start a new history")
+        ))
+    );
+    frame(cx);
+
+    click(ids::fault_main(ids::STRIP), cx);
+
+    wait_until(cx, "the damage to be over", |cx| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(6));
+        told(cx).is_none()
+    });
+    assert!(known(cx), "nothing on screen went away");
+    let told_beside = cx.update(|_, cx| toasts::shown(cx));
+    for toast in &told_beside {
+        assert!(!toast.message().contains("sqlite"), "{}", toast.message());
+    }
+    wait_until(cx, "the change to be stored", |_| {
+        let kept = stored().unwrap();
+        kept.is_some_and(|kept| kept.title == "Fix the sum")
+    });
+    assert_eq!(files(stand.folder.path()).len(), 2);
 }
 
 #[gpui_kit::test]
