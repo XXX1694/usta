@@ -37,13 +37,14 @@ impl<'a> Newcomer<'a> {
         let (desk, cx) = stage.opens(cx);
         cx.simulate_resize(size(px(room.0), px(room.1)));
         let config: PathBuf = stage.settings(NEVER_SET_UP);
-        desk.cockpit.update(cx, |cockpit, cx| {
-            cockpit.read_greetings_from(Some(config));
-            if !panel {
-                cockpit.toggle_panel(cx);
-            }
-        });
+        desk.cockpit
+            .update(cx, |cockpit, _| cockpit.read_greetings_from(Some(config)));
         let id = desk.begins(stage.folder.path(), cx);
+        if !panel {
+            desk.cockpit
+                .update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
+            frame(cx);
+        }
         wait_until(cx, "the first question", |cx| {
             agent_screen(&desk.shell, id, cx).contains("Choose a look")
         });
