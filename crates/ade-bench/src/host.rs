@@ -23,7 +23,14 @@ const TRIAL_BY_SIZE: &str = "size";
 const TRIAL_TEAMS: &str = "teams";
 const TRIAL_MAP: &str = "map";
 const TRIAL_LIGHT_WORKER: &str = "light";
-const TRIALS: [&str; 4] = [TRIAL_BY_SIZE, TRIAL_TEAMS, TRIAL_MAP, TRIAL_LIGHT_WORKER];
+const TRIAL_LEAN_WORKER: &str = "lean";
+const TRIALS: [&str; 5] = [
+    TRIAL_BY_SIZE,
+    TRIAL_TEAMS,
+    TRIAL_MAP,
+    TRIAL_LIGHT_WORKER,
+    TRIAL_LEAN_WORKER,
+];
 const TEAMS_VARIABLE: &str = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS";
 const MOST_FOLDERS: usize = 24;
 const ROOM: usize = 4096;
@@ -61,7 +68,10 @@ pub fn host(hosted: &Hosted) -> Result<()> {
     bridge.installer().install(&hosted.repo)?;
     equip(&hosted.repo, &hosted.home)?;
     if tries(TRIAL_LIGHT_WORKER) {
-        lighten(&hosted.repo)?;
+        tell_the_worker(&hosted.repo, "effort: medium")?;
+    }
+    if tries(TRIAL_LEAN_WORKER) {
+        tell_the_worker(&hosted.repo, "tools: Bash, Read, Edit, Write")?;
     }
     let project = Project::new("bench", &hosted.repo);
     Approvals::at(&hosted.home).approve(project.id, &Gates::of(task.checks))?;
@@ -101,13 +111,11 @@ fn equip(repo: &Path, home: &Path) -> Result<()> {
     Ok(())
 }
 
-fn lighten(repo: &Path) -> Result<()> {
+fn tell_the_worker(repo: &Path, line: &str) -> Result<()> {
     let file = repo.join(".claude/agents/implementer.md");
     let text = fs::read_to_string(&file)?;
-    fs::write(
-        &file,
-        text.replacen("model: sonnet", "model: sonnet\neffort: medium", 1),
-    )?;
+    let told = format!("model: sonnet\n{line}");
+    fs::write(&file, text.replacen("model: sonnet", &told, 1))?;
     Ok(())
 }
 

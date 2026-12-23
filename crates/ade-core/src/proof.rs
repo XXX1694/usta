@@ -1,3 +1,5 @@
+mod ran;
+
 use std::fmt::Write as _;
 
 use chrono::{DateTime, Utc};
@@ -23,10 +25,6 @@ const SCREENS: [&str; 14] = [
     "xib",
     "storyboard",
     "astro",
-];
-const TESTING: [&str; 12] = [
-    " test", "test ", "pytest", "unittest", "vitest", "jest", "analyze", "clippy", "tsc", "lint",
-    " check", "verify",
 ];
 const MOST: usize = 200;
 const LINE: usize = 240;
@@ -142,15 +140,17 @@ impl Proof {
                 command,
                 exit_code: Some(code),
                 ..
-            } if TESTING.iter().any(|sign| command.contains(sign)) => latest(
-                &mut self.ran,
-                ProvenCheck {
-                    name: String::new(),
-                    command: short(command),
-                    passed: *code == 0,
-                    at,
-                },
-            ),
+            } => {
+                if let Some(check) = ran::check_in(command, *code == 0) {
+                    let check = ProvenCheck {
+                        name: String::new(),
+                        command: short(check),
+                        passed: *code == 0,
+                        at,
+                    };
+                    latest(&mut self.ran, check);
+                }
+            }
             TracePayload::Device {
                 action,
                 detail,
