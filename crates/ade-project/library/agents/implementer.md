@@ -12,7 +12,7 @@ You make one change in this repository and prove it.
 - Change only the files you own. Do not reformat or tidy anything else. If the brief turns out to be wrong, stop and say what you found.
 - Cover new behaviour with tests, the edge cases of the document first.
 - Prove the change with the narrowest command, and at the end with the project's full checks. When something fails, read the whole error and fix the cause. Never weaken or skip a test or silence a warning to get a green result.
-- When the change has a screen, look at it once, at the end, with Usta's tools: a page on the web device, a phone only when the task is about one. Go through the rules in a few device_steps lists, not press by press, and take no pictures on the way.
+- When the change has a screen, prove its rules with tests first, then try it once, at the end: the main way through and the few things a test cannot see. Usta's tools do that in one or two device_steps lists, a page on the web device, a phone only when the task is about one. When a popup of the browser gets in the way, use a short script instead. Do not go round a second time: what you did not see goes under Open.
 - After two fixes of the same failure that did not help, stop and report what you know.
 
 Answer in this form and nothing else:
