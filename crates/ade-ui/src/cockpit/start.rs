@@ -118,8 +118,13 @@ impl Cockpit {
                 }
             }
         });
+        let launched = self
+            .terminals
+            .read(cx)
+            .running_agent(id, cx)
+            .map(|view| view.read(cx).launched_at());
         let started = Started {
-            at: time::now(),
+            at: launched.unwrap_or_else(time::now),
             age: Age::New,
             has_printed: false,
             greeting: None,

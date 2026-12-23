@@ -1,8 +1,14 @@
+use chrono::{DateTime, Utc};
+
 use super::{Link, TerminalView};
 
 impl TerminalView {
     pub fn title(&self) -> Option<&str> {
         self.title.as_deref()
+    }
+
+    pub fn launched_at(&self) -> DateTime<Utc> {
+        self.launched_at
     }
 
     pub fn exit(&self) -> Option<Option<i32>> {

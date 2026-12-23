@@ -7,8 +7,10 @@ mod told;
 
 use std::rc::Rc;
 
+use ade_core::time;
 use ade_terminal::input::{Key, MouseButton as Reported};
 use ade_terminal::{GridSize, Scroll, Snapshot, SpawnOptions, Terminal, TerminalEvent};
+use chrono::{DateTime, Utc};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{Copy, Paste};
 use gpui_kit::prelude::*;
@@ -62,6 +64,7 @@ pub struct TerminalView {
     key: u64,
     focus: FocusHandle,
     link: Link,
+    launched_at: DateTime<Utc>,
     exit: Option<Option<i32>>,
     signal: Option<i32>,
     has_printed: bool,
@@ -95,6 +98,7 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = cx.focus_handle();
+        let launched_at = time::now();
         let spawn = cx.background_spawn(async move { Terminal::spawn(options) });
         let pump = cx.spawn(async move |this, cx| {
             let (terminal, mut events) = match spawn.await {
@@ -129,6 +133,7 @@ impl TerminalView {
             key,
             focus,
             link: Link::Starting,
+            launched_at,
             exit: None,
             signal: None,
             has_printed: false,
