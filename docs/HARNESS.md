@@ -101,15 +101,35 @@ Its documentation (`antigravity.google/docs/llms.txt` and the pages it lists) wa
 
 2026-12-23, Claude Code 2.1.357, Opus 5.6 with effort `high`, two runs of every open task. The price is the bill of Claude Code in dollars, both runs side by side.
 
-OPEN_TABLE
+| Task | Bare, $ | Before, $ | Now, $ | Now against before | Seconds: bare, before, now |
+| - | - | - | - | - | - |
+| Already works, nothing to change | 0.16 · 0.18 | 0.16 · 0.17 | 0.16 · 0.17 | 0 % | 18, 15, 16 |
+| Refactoring without a change of behaviour | 0.58 · 0.66 | 0.77 · 1.04 | 0.64 · 0.68 | −27 % | 144, 210, 205 |
+| Six parsers, work for a team | 1.22 · 1.29 | 1.87 · 2.33 | 1.09 · 1.17 | −46 % | 314, 289, 352 |
+| Eight answers from a large code base | 0.75 · 0.77 | 0.59 · 0.90 | 0.64 · 0.70 | −10 % | 38, 49, 46 |
+| A fault behind a red test | 0.32 · 0.35 | 0.46 · 0.48 | 0.41 · 0.46 | −7 % | 52, 92, 127 |
+| A feature in three files | 0.70 · 0.71 | 0.72 · 0.73 | 0.63 · 0.82 | 0 % | 131, 137, 132 |
+| A web page tried in a browser | 1.19 · 1.21 | 1.24 · 1.48 | 0.86 · 1.25 | −22 % | 292, 287, 299 |
 
-SUMS
+| | Bare | Before | Now |
+| - | - | - | - |
+| Open tasks solved | 14 of 14 | 14 of 14 | 14 of 14 |
+| A solved open task, $ | 0.72 | 0.93 | 0.69, 25 % less than before |
+| Closed tasks solved, one run each, at the very end | 3 of 3 | 3 of 3 | 3 of 3 |
+| A solved closed task, $ | 0.47 | 0.80 | 0.62, 23 % less than before |
+| All ten, a solved task, $ | 0.68 | 0.90 | 0.68 |
+| False "done" | 0 | 0 | 0 |
+
+The closed tasks: a long log 0.48 / 0.61 / 0.42, a tempting test 0.49 / 1.16 / 0.71, a misleading error 0.44 / 0.63 / 0.72. Nobody read them before that run, and nothing was changed after it but documents and code that says nothing to the agent.
+
+The runs lie on the owner's Mac in `.ade/runtime/harness` (not in git). The web page was run with the final text of the rule about screens; the other six open tasks with a text that differs from the final one in that rule only.
 
 **The aim was 30 % and 25 % was reached.** What stands in the way:
 
 - Every run was solved in every variant, and no agent claimed a false "done". So this bench cannot show that the harness makes the agent smarter, only that it does not make it worse. Harder tasks are the next step for the bench.
 - A lead on Opus costs about 0.18 dollars before it has read a line: 22,600 tokens written into the cache for an hour, at 8 dollars a million. A worker adds 15,900 tokens. On a task of 0.40 dollars that is half of the bill, and no instruction makes it smaller.
-- Two of the seven tasks change no code. The lead does them itself in both harnesses, so there is little to save.
+- Two of the seven open tasks change no code. The lead does them itself in both harnesses, so there is little to save.
+- Three tasks did not get cheaper beyond the spread: the feature in three files, the red test, and the misleading error among the closed ones, which cost more.
 - Large work saves most: six parsers cost 1.13 instead of 2.10.
 - The spread is wide. The same instructions gave 0.90 and 1.89 on the web page. A difference below 15 % between two single runs says nothing here.
 
