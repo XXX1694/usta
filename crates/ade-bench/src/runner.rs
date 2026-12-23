@@ -21,6 +21,7 @@ use crate::task::Task;
 use crate::variant::Variant;
 
 pub const RESULT: &str = "result.json";
+pub const CHANGE: &str = "change.diff";
 
 #[derive(Clone, Debug)]
 pub struct Plan {
@@ -207,7 +208,7 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     let verdict = judge(&job.task, &repo, &base, &told.reply, &room)?;
     let _ = git(&repo, &["add", "--all", "--intent-to-add"]);
     let change = git(&repo, &["diff", &base, "--", ".", ":!.claude"]).unwrap_or_default();
-    fs::write(job.folder.join("change.diff"), change)?;
+    fs::write(job.folder.join(CHANGE), change)?;
     let proofs = home.join("proofs");
     if proofs.is_dir() {
         clone_folder(&proofs, &job.folder.join("proofs"))?;

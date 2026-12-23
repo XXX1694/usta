@@ -28,7 +28,7 @@ fn installed(forwarder: &Forwarder, event: &str, matcher: Option<&str>) -> Strin
     let text = std::fs::read_to_string(Installer::settings_path(project.path())).unwrap();
     let settings: Value = serde_json::from_str(&text).unwrap();
     let groups = settings["hooks"][event].as_array().unwrap().clone();
-    groups
+    let command = groups
         .iter()
         .filter(|group| group["matcher"].as_str() == matcher)
         .flat_map(|group| group["hooks"].as_array().unwrap().clone())
@@ -36,7 +36,16 @@ fn installed(forwarder: &Forwarder, event: &str, matcher: Option<&str>) -> Strin
         .unwrap()["command"]
         .as_str()
         .unwrap()
-        .to_owned()
+        .to_owned();
+    let macos_has_looked_at_the_script = Command::new("/bin/sh")
+        .args(["-c", &command])
+        .env_remove("USTA_SESSION")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(macos_has_looked_at_the_script.success());
+    command
 }
 
 fn called(command: &str, session: &str, payload: &str) -> Child {
