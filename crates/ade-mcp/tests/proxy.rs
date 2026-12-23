@@ -18,10 +18,12 @@ use support::{FakeMachine, Notes};
 #[derive(Clone, Default)]
 struct Recorded {
     asked: Arc<Mutex<Vec<(String, Value)>>>,
+    named: Arc<Mutex<Vec<Option<String>>>>,
 }
 
 impl Forward for Recorded {
-    async fn forward(&self, tool: String, arguments: Value) -> Reply {
+    async fn forward(&self, tool: String, arguments: Value, tool_use: Option<String>) -> Reply {
+        self.named.lock().unwrap().push(tool_use);
         self.asked.lock().unwrap().push((tool.clone(), arguments));
         match tool.as_str() {
             "device_screenshot" => Reply {
@@ -80,7 +82,7 @@ async fn the_catalogue_is_offered_and_calls_are_passed_on_with_their_arguments()
         .map(|entry| entry.name.to_owned())
         .collect();
     assert_eq!(offered, catalogue);
-    assert_eq!(offered.len(), 15);
+    assert_eq!(offered.len(), 24);
     assert!(offered.contains(&"report_progress".to_owned()));
     for entry in catalog::entries() {
         assert_eq!(entry.input["type"], "object", "{}", entry.name);
@@ -155,7 +157,7 @@ async fn a_call_travels_from_the_agent_through_the_bridge_to_the_device() {
     let opened = ask(
         &client,
         "open_app",
-        json!({ "target": "http://localhost:5173" }),
+        json!({ "target": "http://localhost:5173", "look": false }),
     )
     .await;
     assert_eq!(opened.is_error, Some(false), "{}", text_of(&opened));
@@ -174,5 +176,22 @@ async fn a_call_travels_from_the_agent_through_the_bridge_to_the_device() {
         notes.taken(),
         ["start web", "open http://localhost:5173", "tree"]
     );
+    client.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_id_claude_code_gives_a_call_goes_with_it() {
+    let recorded = Recorded::default();
+    let client = client_of(recorded.clone()).await;
+    let named: CallToolRequestParams = serde_json::from_value(json!({
+        "name": "device_tap",
+        "arguments": { "ref": "e1" },
+        "_meta": { "claudecode/toolUseId": "toolu_01AbC", "progressToken": 2 }
+    }))
+    .unwrap();
+    client.call_tool(named).await.unwrap();
+    ask(&client, "device_tap", json!({ "ref": "e1" })).await;
+    let named = recorded.named.lock().unwrap().clone();
+    assert_eq!(named, [Some("toolu_01AbC".to_owned()), None]);
     client.cancel().await.unwrap();
 }

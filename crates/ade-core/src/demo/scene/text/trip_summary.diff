@@ -1,0 +1,18 @@
+@@ -21,9 +21,16 @@ class TripSummary extends StatelessWidget {
+         children: [
+           Text(trip.name, style: context.text.title),
+           TotalLine(total: trip.total),
+-          Text('${trip.people.length} people'),
++          const SizedBox(height: 16),
++          for (final debt in settleUp.debts(trip.expenses))
++            DebtRow(
++              from: debt.from,
++              to: debt.to,
++              amount: debt.amount,
++              onSettled: () => onSettled(debt),
++            ),
+         ],
+       ),
+     );
+   }
+ }

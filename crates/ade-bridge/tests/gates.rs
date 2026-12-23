@@ -142,7 +142,7 @@ async fn after_the_allowed_tries_the_agent_may_stop_and_the_session_says_the_che
     assert_eq!(session.gate_status, GateStatus::Failed);
     assert_eq!(
         session.attention.as_deref(),
-        Some("The checks still fail after one more try: lint")
+        Some("lint failed again after 1 retry")
     );
 
     let prompt = json!({
@@ -217,7 +217,7 @@ async fn checks_stop_when_the_hook_goes_away() {
     rig.quiet().await;
     let session = rig.latest_session();
     assert_eq!(session.gate_status, GateStatus::NotRun);
-    assert_eq!(session.activity.as_deref(), Some("The checks were stopped"));
+    assert_eq!(session.activity.as_deref(), Some("Checks stopped"));
     assert_eq!(
         gate_rows(&rig),
         [("slow".to_owned(), GateStatus::NotRun, String::new())]
@@ -250,7 +250,7 @@ async fn a_check_that_cannot_start_is_the_users_problem_and_not_the_agents() {
     assert_eq!(session.gate_status, GateStatus::Failed);
     let attention = session.attention.clone().unwrap_or_default();
     assert!(
-        attention.starts_with("The checks could not run: lint could not start"),
+        attention.starts_with("Checks could not run: lint could not start"),
         "{attention}"
     );
 }

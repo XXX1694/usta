@@ -63,6 +63,16 @@ fn into_the_rows(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> SessionId
     panic!("Tab never reached a row of Home");
 }
 
+fn tab_to(stop: ElementId, cx: &mut VisualTestContext) {
+    for _ in 0..4 {
+        if has_focus(cx, stop.clone()) {
+            return;
+        }
+        press(cx, "tab");
+    }
+    assert!(has_focus(cx, stop));
+}
+
 #[gpui_kit::test]
 fn arrows_walk_the_rows_of_home_and_enter_opens_one(cx: &mut TestAppContext) {
     let (shell, cx) = home(3, cx);
@@ -88,14 +98,7 @@ fn the_menu_of_a_row_opens_from_the_keyboard(cx: &mut TestAppContext) {
     assert!(bounds(cx, MENU).is_some());
     press(cx, "escape");
     assert_eq!(on_a_row(&shell, cx), Some(id));
-    let more = ids::session_more("home", id);
-    for _ in 0..4 {
-        if has_focus(cx, more.clone()) {
-            break;
-        }
-        press(cx, "tab");
-    }
-    assert!(has_focus(cx, more));
+    tab_to(ids::session_more("home", id), cx);
     press(cx, "enter");
     assert!(bounds(cx, MENU).is_some());
 }
@@ -104,6 +107,7 @@ fn the_menu_of_a_row_opens_from_the_keyboard(cx: &mut TestAppContext) {
 fn the_steps_of_a_row_unfold_from_the_keyboard(cx: &mut TestAppContext) {
     let (shell, cx) = home(2, cx);
     let id = into_the_rows(&shell, cx);
+    tab_to(ids::home_answer(id), cx);
     press(cx, "tab");
     press(cx, "enter");
     assert!(bounds(cx, ids::home_steps_list(id)).is_some());
@@ -140,4 +144,21 @@ fn a_row_below_the_fold_scrolls_into_view(cx: &mut TestAppContext) {
         bounds(cx, ids::HOME_SCROLL).unwrap(),
     );
     assert!(row.top() >= page.top() && row.bottom() <= page.bottom());
+}
+
+#[gpui_kit::test]
+fn a_screen_reader_finds_the_rows_below_the_window(cx: &mut TestAppContext) {
+    let (shell, cx) = home(48, cx);
+    let all: Vec<SessionId> = cockpit(&shell, cx).read_with(cx, |view, _| {
+        let sessions = view.state().sessions();
+        sessions.iter().map(|session| session.id).collect()
+    });
+    let missing = |cx: &mut VisualTestContext| {
+        let rows = all.iter().map(|id| row(*id));
+        rows.filter(|row| bounds(cx, row.clone()).is_none()).count()
+    };
+    assert!(missing(cx) > 0, "rows out of sight are not built");
+    cx.simulate_accessibility_activation();
+    frame(cx);
+    assert_eq!(missing(cx), 0);
 }

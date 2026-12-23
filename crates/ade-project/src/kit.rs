@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config::write_inside;
 use crate::error::ProjectError;
-use crate::frontmatter::Document;
+use crate::frontmatter::{Document, model_in};
 use crate::safe::leads_outside;
 
 const SKILL_FILE: &str = "SKILL.md";
@@ -18,6 +18,8 @@ const ROLES: [(&str, &str); 4] = [
     ("reviewer", include_str!("../library/agents/reviewer.md")),
     ("qa", include_str!("../library/agents/qa.md")),
 ];
+
+const BEFORE: [(&str, &str); 1] = [("qa", include_str!("../library/before/qa.md"))];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum KitKind {
@@ -48,6 +50,7 @@ pub struct KitItem {
     pub kind: KitKind,
     pub name: String,
     pub description: String,
+    pub model: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,7 +81,7 @@ impl Kit {
 
     pub fn seed(&self) -> Result<(), ProjectError> {
         if self.home.exists() {
-            return Ok(());
+            return self.renew();
         }
         fs::create_dir_all(&self.home).map_err(|source| ProjectError::Unwritable {
             path: self.home.clone(),
@@ -86,6 +89,20 @@ impl Kit {
         })?;
         for (name, text) in ROLES {
             self.write(KitKind::Agent, &Document::parse(text, name))?;
+        }
+        Ok(())
+    }
+
+    fn renew(&self) -> Result<(), ProjectError> {
+        for (name, before) in BEFORE {
+            let untouched = Document::parse(before, name);
+            let is_untouched = |known: Document| known == untouched;
+            let now = ROLES.iter().find(|(role, _)| *role == name);
+            if let Some((_, text)) = now
+                && self.read(KitKind::Agent, name).is_ok_and(is_untouched)
+            {
+                self.write(KitKind::Agent, &Document::parse(text, name))?;
+            }
         }
         Ok(())
     }
@@ -143,6 +160,7 @@ impl Kit {
                     items.push(KitItem {
                         kind,
                         name: name.to_owned(),
+                        model: model_in(&document.extra),
                         description: document.description,
                     });
                 }
@@ -168,7 +186,7 @@ impl Kit {
         let path = self.path(kind, &document.name)?;
         if document.description.trim().is_empty() {
             return Err(ProjectError::Invalid(format!(
-                "the {} {} needs a description: Claude Code uses it to decide when to load it",
+                "the {} {} needs a description",
                 kind.label(),
                 document.name
             )));

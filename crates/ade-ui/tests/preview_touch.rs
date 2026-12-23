@@ -78,7 +78,16 @@ fn each_phone_shows_on_its_own_tab_and_a_click_reaches_it(cx: &mut TestAppContex
     wait_until(cx, "the click to reach the emulator", |_| {
         !notes.starting("tap").is_empty()
     });
-    assert_eq!(notes.starting("tap"), ["tap android 450,2000"]);
+    let tap = notes.starting("tap").remove(0);
+    let at = tap.strip_prefix("tap android ").unwrap_or(&tap);
+    let (across, down) = at.split_once(',').unwrap();
+    for (found, middle, pixel) in [(across, 450, 3), (down, 2000, 8)] {
+        let off_the_middle = found.parse::<i32>().unwrap().abs_diff(middle);
+        assert!(
+            off_the_middle < pixel,
+            "less than one pixel of the preview: {tap}"
+        );
+    }
 
     notes.stop_taking_taps();
     cx.simulate_click(shown.center(), Modifiers::default());

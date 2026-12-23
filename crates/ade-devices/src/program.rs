@@ -1,13 +1,15 @@
 use std::env;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::error::{DeviceError, SILENT};
+use crate::leash::Leash;
 
 const POLL: Duration = Duration::from_millis(20);
+const UTF8_LOCALE: &str = "en_US.UTF-8";
 const USUAL_PLACES: [&str; 3] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 
 pub fn find_program(name: &str, also_in: &[PathBuf]) -> Option<PathBuf> {
@@ -73,20 +75,100 @@ impl Program {
     }
 
     pub fn output(&self, args: &[&str], patience: Duration) -> Result<Vec<u8>, DeviceError> {
-        let mut child = self
+        let child = self
             .command(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
+        self.outcome(child, args, patience, &Leash::default())
+    }
+
+    pub(crate) fn text_on(
+        &self,
+        leash: &Leash,
+        args: &[&str],
+        patience: Duration,
+    ) -> Result<String, DeviceError> {
+        if leash.is_cut() {
+            return Err(self.given_up(args));
+        }
+        let child = self
+            .command(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let bytes = self.outcome(child, args, patience, leash)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub fn fed(
+        &self,
+        args: &[&str],
+        input: &str,
+        patience: Duration,
+    ) -> Result<String, DeviceError> {
+        let mut child = self
+            .command(args)
+            .env("LC_ALL", UTF8_LOCALE)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        pour(child.stdin.take(), input.to_owned());
+        let bytes = self.outcome(child, args, patience, &Leash::default())?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub(crate) fn fed_unwaited(&self, args: &[&str], input: &str) -> Result<(), DeviceError> {
+        let mut child = self
+            .command(args)
+            .env("LC_ALL", UTF8_LOCALE)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        if let Some(mut pipe) = child.stdin.take() {
+            pipe.write_all(input.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn through(&self, shell: &Path, script: &str, words: &[&str]) -> Program {
+        let mut leading = vec!["-c".to_owned(), script.to_owned(), self.name()];
+        leading.extend(words.iter().map(|word| (*word).to_owned()));
+        leading.push(self.path.to_string_lossy().into_owned());
+        leading.extend(self.leading.iter().cloned());
+        Program {
+            path: shell.to_owned(),
+            leading,
+        }
+    }
+
+    fn outcome(
+        &self,
+        mut child: Child,
+        args: &[&str],
+        patience: Duration,
+        leash: &Leash,
+    ) -> Result<Vec<u8>, DeviceError> {
+        leash.hold(child.id());
         let printed = drain(child.stdout.take());
         let complained = drain(child.stderr.take());
         let deadline = Instant::now() + patience;
         let status = loop {
+            if leash.is_cut() {
+                child.kill()?;
+                child.wait()?;
+                return Err(self.given_up(args));
+            }
             if let Some(status) = child.try_wait()? {
+                leash.let_go();
                 break status;
             }
             if Instant::now() >= deadline {
+                leash.let_go();
                 child.kill()?;
                 child.wait()?;
                 return Err(DeviceError::TimedOut(self.spoken(args)));
@@ -109,12 +191,24 @@ impl Program {
         })
     }
 
+    fn given_up(&self, args: &[&str]) -> DeviceError {
+        DeviceError::Refused(format!("{} was given up", self.spoken(args)))
+    }
+
     fn spoken(&self, args: &[&str]) -> String {
         let mut words = vec![self.name()];
         words.extend(self.leading.iter().cloned());
         words.extend(args.iter().take(4).map(|part| (*part).to_owned()));
         words.join(" ")
     }
+}
+
+fn pour<W: Write + Send + 'static>(pipe: Option<W>, input: String) {
+    thread::spawn(move || {
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.write_all(input.as_bytes());
+        }
+    });
 }
 
 fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8>> {

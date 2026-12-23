@@ -15,24 +15,24 @@ use gpui_kit::base::text::CodeBlock;
 use gpui_kit::{HighlightStyle, Hsla, SharedString, rgb};
 
 pub use self::rows::{
-    HunkPlace, Side, code_block, code_column, code_rows, diff_cell, gutter, quiet_line,
+    HunkPlace, Numbering, Side, code_block, code_column, code_rows, diff_cell, gutter, quiet_line,
 };
 pub use self::text::CodeText;
 use self::text::Highlights;
 use crate::syntax::{Lang, Lexer, Spans, Token, highlight};
 
-const TEXT: u32 = 0xd4d4d8;
-const KEYWORD: u32 = 0xb4a1f0;
-const STRING: u32 = 0x9fd19a;
-const NUMBER: u32 = 0xe5b87c;
-const FUNCTION: u32 = 0x7fb2f2;
-const TYPE: u32 = 0xe8d58e;
-const PROPERTY: u32 = 0xe6a3be;
-const TAG: u32 = 0xec9a8a;
-const COMMENT: u32 = 0x9a9aa4;
-const OPERATOR: u32 = 0xa1a1aa;
-const ADDED: u32 = 0x6fcf73;
-const REMOVED: u32 = 0xf07b82;
+const TEXT: u32 = 0xd6d6d6;
+const KEYWORD: u32 = 0xb8a9f5;
+const STRING: u32 = 0x98d6a0;
+const NUMBER: u32 = 0xf0bd85;
+const FUNCTION: u32 = 0x86bdf7;
+const TYPE: u32 = 0xe6cf85;
+const PROPERTY: u32 = 0xeba6c4;
+const TAG: u32 = 0xf2a08f;
+const COMMENT: u32 = 0x949494;
+const OPERATOR: u32 = 0xa6a6a6;
+const ADDED: u32 = 0x5cd67a;
+const REMOVED: u32 = 0xff7a7a;
 
 const PAINT_CACHE: usize = 4_096;
 

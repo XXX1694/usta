@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
-use ade_core::{GateStatus, TaskSession};
+use ade_core::{GateStatus, SessionId, TaskSession};
 use chrono::{DateTime, Utc};
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Entity, Hsla, Pixels, SharedString, TestSupportExt, Window, div,
 };
 
 use super::Sidebar;
@@ -14,9 +15,10 @@ use super::keys::Spot;
 use crate::cockpit::{Cockpit, is_moving};
 use crate::fill;
 use crate::format::{age, tokens};
+use crate::lazy::lazy;
 use crate::signal::{Flag, mark};
-use crate::surface::list_row;
-use crate::tokens::{Type, size, space};
+use crate::surface::pointed_row;
+use crate::tokens::{Type, mix, size, space, toc};
 use crate::widgets::ROW_GROUP;
 use crate::{ids, session_menu};
 
@@ -104,8 +106,36 @@ fn caption(session: &TaskSession, place: Option<String>, cx: &App) -> AnyElement
 }
 
 impl Sidebar {
-    pub(super) fn session_row(
+    pub(super) fn late_row(
         &self,
+        session: &Arc<TaskSession>,
+        selected: bool,
+        now: DateTime<Utc>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let here = self.walk.is_here(Spot::Session(session.id));
+        let (sidebar, session) = (cx.entity(), Arc::clone(session));
+        lazy(height(&session), here, move |window, cx| {
+            sidebar.update(cx, |sidebar, cx| {
+                sidebar.session_row(&session, selected, now, window, cx)
+            })
+        })
+        .into_any_element()
+    }
+
+    fn moves(&self, id: SessionId, cx: &App) -> bool {
+        self.cockpit.read(cx).shown_session() != Some(id)
+    }
+
+    fn point_at(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if self.pointed != Some(id) {
+            self.pointed = Some(id);
+            cx.notify();
+        }
+    }
+
+    fn session_row(
+        &mut self,
         session: &Arc<TaskSession>,
         selected: bool,
         now: DateTime<Utc>,
@@ -116,8 +146,18 @@ impl Sidebar {
         let moving = is_moving(session);
         let spot = Spot::Session(id);
         let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
-        let row = list_row(ids::sidebar_session(id), selected, window, cx);
-        let actions = trailing(&self.cockpit, session, moving, near, now, cx);
+        let sidebar = cx.entity();
+        let pointed = move |cx: &mut App| sidebar.update(cx, |view, cx| view.point_at(id, cx));
+        let row = pointed_row(ids::sidebar_session(id), selected, pointed, window, cx);
+        if near {
+            self.pointed = Some(id);
+        }
+        let acts = self.pointed == Some(id);
+        let under = match selected {
+            true => fill::hover(cx),
+            false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
+        };
+        let actions = trailing(&self.cockpit, session, moving, (near, acts), under, now, cx);
         let theme = cx.theme();
         let place = self
             .cockpit
@@ -125,19 +165,24 @@ impl Sidebar {
             .state()
             .project_of(session)
             .map(|project| project.name.clone());
+        let asks = Flag::of(session) == Some(Flag::NeedsYou);
         let lit = selected || moving || Flag::of(session) == Some(Flag::Ready);
         let title = h_flex()
             .w_full()
             .min_w_0()
             .gap(space::S2)
-            .type_body()
+            .type_meta()
             .text_color(if lit {
                 theme.foreground
             } else {
                 theme.muted_foreground
             })
-            .when(moving, |title| title.font_medium())
-            .child(mark(session, selected, PLACE, cx))
+            .map(|title| match (selected, asks) {
+                (true, _) => title.font_semibold(),
+                (false, true) => title.font_medium(),
+                (false, false) => title,
+            })
+            .child(mark(session, selected, self.moves(id, cx), PLACE, cx))
             .child(
                 div()
                     .flex_1()
@@ -151,6 +196,7 @@ impl Sidebar {
         self.walkable(row, spot, title_said, cx)
             .group(ROW_GROUP)
             .h(height(session))
+            .pr(space::S2)
             .child(
                 v_flex()
                     .flex_1()
@@ -170,37 +216,46 @@ fn trailing(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
     moving: bool,
-    near: bool,
+    (near, acts): (bool, bool),
+    under: Hsla,
     now: DateTime<Utc>,
     cx: &App,
 ) -> Div {
-    let more = session_menu::more(cockpit, session.id, PLACE)
-        .absolute()
-        .top_0()
-        .right_0()
-        .bottom_0()
-        .items_center()
-        .when(!near, |more| {
-            more.invisible()
-                .group_hover(ROW_GROUP, |more| more.visible())
-        });
+    let more = acts.then(|| {
+        session_menu::more(cockpit, session.id, PLACE)
+            .absolute()
+            .top_0()
+            .right_0()
+            .bottom_0()
+            .items_center()
+            .pl(space::S1)
+            .bg(under)
+            .when(!near, |more| {
+                more.invisible()
+                    .group_hover(ROW_GROUP, |more| more.visible())
+            })
+    });
     h_flex()
         .relative()
         .flex_none()
         .justify_end()
         .h(size::KEY)
-        .min_w(size::KEY)
-        .when(!moving, |slot| {
-            slot.child(
+        .map(|slot| {
+            if moving {
+                return slot.w(Pixels::ZERO);
+            }
+            let said = SharedString::from(age(session.updated_at, now));
+            slot.min_w(size::KEY).child(
                 div()
                     .type_caption()
                     .text_color(cx.theme().muted_foreground)
                     .when(near, |age| age.invisible())
                     .group_hover(ROW_GROUP, |age| age.invisible())
-                    .child(SharedString::from(age(session.updated_at, now))),
+                    .child(said.clone())
+                    .test_text(said),
             )
         })
-        .child(more)
+        .children(more)
 }
 
 #[cfg(test)]

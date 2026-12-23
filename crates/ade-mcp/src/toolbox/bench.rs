@@ -4,16 +4,22 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use ade_core::deeds;
 use ade_core::{EventBus, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
-use ade_devices::{Device, DeviceError, Frame};
+use ade_devices::{DeviceError, Frame};
 use tokio::sync::watch;
 
-use super::machine::Machine;
+use super::acts::Acts;
+use super::board::Tape;
+use super::machine::{Machine, WEB};
+use super::naming::{Calls, Names};
 use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
 
 const AGENT: &str = "usta";
 const MOST_DEVICES: usize = 4;
+pub(crate) const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with \
+                                   device_stop in the session that started it.";
 
 pub(crate) struct Work {
     pub gate: Gatekeeper,
@@ -63,6 +69,11 @@ pub(crate) enum Choice {
 pub(crate) struct Bench {
     pub session: SessionId,
     pub machine: Arc<dyn Machine>,
+    pub acts: Acts,
+    pub tape: Tape,
+    pub names: Arc<Names>,
+    pub calls: Calls,
+    most: usize,
     bus: EventBus,
     captures: PathBuf,
     started: Arc<AtomicUsize>,
@@ -78,10 +89,36 @@ impl Bench {
         bus: EventBus,
         captures: PathBuf,
         started: Arc<AtomicUsize>,
+        names: Arc<Names>,
+    ) -> Arc<Self> {
+        Self::holding(
+            MOST_DEVICES,
+            session,
+            machine,
+            bus,
+            captures,
+            started,
+            names,
+        )
+    }
+
+    pub(crate) fn holding(
+        most: usize,
+        session: SessionId,
+        machine: Arc<dyn Machine>,
+        bus: EventBus,
+        captures: PathBuf,
+        started: Arc<AtomicUsize>,
+        names: Arc<Names>,
     ) -> Arc<Self> {
         Arc::new(Self {
             session,
             machine,
+            acts: Acts::default(),
+            tape: Tape::default(),
+            names,
+            calls: Calls::default(),
+            most,
             bus,
             captures,
             started,
@@ -101,7 +138,7 @@ impl Bench {
     }
 
     pub(crate) fn reserve(&self) -> bool {
-        let taken = |started: usize| (started < MOST_DEVICES).then_some(started + 1);
+        let taken = |started: usize| (started < self.most).then_some(started + 1);
         self.started
             .try_update(Ordering::SeqCst, Ordering::SeqCst, taken)
             .is_ok()
@@ -128,17 +165,12 @@ impl Bench {
     }
 
     pub(crate) fn step(&self, platform: &str, action: &str, detail: &str, capture: Option<String>) {
-        let summary = if detail.is_empty() {
-            action.replace('_', " ")
-        } else {
-            format!("{} · {detail}", action.replace('_', " "))
-        };
         let event = TraceEvent::new(
             self.session,
             Stage::Direct,
             AGENT,
             TraceKind::DeviceAction,
-            summary,
+            deeds::told_step(action, detail),
         )
         .with_payload(TracePayload::Device {
             platform: platform.to_owned(),
@@ -166,9 +198,9 @@ impl Bench {
         Some(file.to_string_lossy().into_owned())
     }
 
-    pub(crate) fn attach(&self, work: &mut Work, id: &str, device: Box<dyn Device>) {
-        work.screens.push(Screen::start(id, device));
-        work.active = Some(id.to_owned());
+    pub(crate) fn attach(&self, work: &mut Work, screen: Arc<Screen>) {
+        work.active = Some(screen.id.clone());
+        work.screens.push(screen);
         self.moved(work);
     }
 
@@ -176,30 +208,62 @@ impl Bench {
         work.active = Some(id.to_owned());
     }
 
-    pub(crate) fn detach(&self, work: &mut Work, id: &str) -> Result<bool, DeviceError> {
-        let Some(at) = work.screens.iter().position(|screen| screen.id == id) else {
-            return Ok(false);
-        };
+    pub(crate) fn let_go(&self, id: &str) -> Result<(), DeviceError> {
+        let gone = self.taken_out(&mut self.work(), id);
+        gone.map_or(Ok(()), |screen| screen.stop())
+    }
+
+    pub(crate) fn taken_out(&self, work: &mut Work, id: &str) -> Option<Arc<Screen>> {
+        let at = work.screens.iter().position(|screen| screen.id == id)?;
         let screen = work.screens.remove(at);
         if work.active.as_deref() == Some(id) {
             work.active = work.screens.last().map(|screen| screen.id.clone());
         }
         self.release();
         self.moved(work);
-        screen.stop()?;
-        Ok(true)
+        Some(screen)
+    }
+
+    pub(crate) fn bring(&self, id: &str) -> Result<Arc<Screen>, String> {
+        if !self.reserve() {
+            return Err(TOO_MANY.to_owned());
+        }
+        let started = self.machine.start(id).map_err(|error| {
+            self.release();
+            error.to_string()
+        })?;
+        let screen = Screen::start(id, started);
+        if screen.platform != WEB {
+            if self.names.of(id).is_none() {
+                self.names.learn(&self.machine.list());
+            }
+            if let Some(name) = self.names.of(id) {
+                screen.call_it(name);
+            }
+        }
+        Ok(screen)
+    }
+
+    pub(crate) fn send_away(&self, screen: &Screen) {
+        self.release();
+        if let Err(error) = screen.stop() {
+            tracing::warn!(%error, "a device nobody needed was not stopped");
+        }
     }
 
     pub(crate) fn close(&self) {
         self.open.store(false, Ordering::SeqCst);
-        let mut work = self.work();
-        let ids: Vec<String> = work
-            .screens
-            .iter()
-            .map(|screen| screen.id.clone())
-            .collect();
-        for id in ids {
-            let _ = self.detach(&mut work, &id);
+        let screens = {
+            let mut work = self.work();
+            let ids: Vec<String> = work.screens.iter().map(|it| it.id.clone()).collect();
+            ids.into_iter()
+                .filter_map(|id| self.taken_out(&mut work, &id))
+                .collect::<Vec<_>>()
+        };
+        for screen in screens {
+            if let Err(error) = screen.stop() {
+                tracing::warn!(%error, "a device was not stopped");
+            }
         }
     }
 }

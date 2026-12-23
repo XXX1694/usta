@@ -1,22 +1,19 @@
 use std::time::Instant;
 
 use ade_core::TaskSession;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Role, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Entity, Role, SharedString, TestSupportExt, Window, div};
 
-use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::{self, Reveal};
-use crate::steps::{figures, glide, meter, rail};
+use crate::steps::list;
 use crate::tokens::{Type, radius, space};
-use crate::widgets::inline_icon;
 
-const SHOW: &str = "Show the steps";
-const HIDE: &str = "Hide the steps";
+const SHOW: &str = "Show tasks";
+const HIDE: &str = "Hide tasks";
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Fold {
@@ -36,23 +33,26 @@ impl Steps {
         Self { state, fold }
     }
 
-    pub(super) fn toggle(
-        &self,
-        session: &TaskSession,
-        drawn: bool,
-        stop: bool,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
+    pub(super) fn unfolded(&self, session: &TaskSession, window: &Window, cx: &App) -> bool {
+        self.reveal(session, window, cx).shown()
+    }
+
+    fn reveal(&self, session: &TaskSession, window: &Window, cx: &App) -> Reveal {
+        let id = ids::home_steps(session.id);
+        Reveal::new(&id, self.fold.open, self.fold.since, window, cx)
+    }
+
+    pub(super) fn toggle(&self, session: &TaskSession, stop: bool, cx: &App) -> AnyElement {
         let progress = session.task_progress();
-        let shown = glide(ids::task_meter(session.id), progress, window, cx);
-        let state = self.state.clone();
+        let (state, told) = (self.state.clone(), self.state.clone());
         let open = self.fold.open;
+        let (quiet, bright) = (cx.theme().muted_foreground, cx.theme().foreground);
         h_flex()
             .id(ids::home_steps(session.id))
             .flex_none()
             .gap(space::S1)
             .px(space::S1)
+            .mx(-space::S1)
             .rounded(radius::MD)
             .cursor_pointer()
             .role(Role::Button)
@@ -60,9 +60,11 @@ impl Steps {
             .aria_expanded(open)
             .when(stop, |toggle| toggle.keyboard_stop(cx))
             .type_meta()
-            .text_color(cx.theme().muted_foreground)
-            .hover(|toggle| toggle.bg(fill::selected(cx)))
+            .tabular()
+            .text_color(quiet)
+            .hover(move |toggle| toggle.text_color(bright))
             .tooltip(move |window, cx| {
+                let open = told.read(cx).open;
                 Tooltip::new(if open { HIDE } else { SHOW }).build(window, cx)
             })
             .on_click(move |_, _, cx| {
@@ -76,18 +78,10 @@ impl Steps {
                     cx.notify();
                 });
             })
-            .map(|toggle| {
-                if drawn {
-                    toggle.child(meter(shown, progress, cx))
-                } else {
-                    toggle.child(figures(progress))
-                }
-            })
-            .child(inline_icon(if open {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronRight
-            }))
+            .child(SharedString::from(format!(
+                "{}/{}",
+                progress.done, progress.total
+            )))
             .test_support()
             .into_any_element()
     }
@@ -98,21 +92,14 @@ impl Steps {
         window: &Window,
         cx: &App,
     ) -> Option<AnyElement> {
-        let reveal = Reveal::new(
-            &ids::home_steps(session.id),
-            self.fold.open,
-            self.fold.since,
-            window,
-            cx,
-        );
+        let reveal = self.reveal(session, window, cx);
         reveal.shown().then(|| {
             reveal.wrap(
                 div()
                     .id(ids::home_steps_list(session.id))
                     .w_full()
-                    .px(space::CARD)
                     .pb(space::S3)
-                    .child(rail(&session.tasks, session.activity.as_deref(), cx))
+                    .child(list(&session.tasks, cx))
                     .test_support(),
             )
         })

@@ -1,5 +1,7 @@
 mod fold;
 mod keys;
+pub(crate) mod leaf;
+mod opening;
 mod quiet;
 mod rows;
 mod welcome;
@@ -7,28 +9,26 @@ mod welcome;
 use std::sync::Arc;
 
 use ade_core::{Project, ProjectId, TaskSession, time};
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, Stateful, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Entity, Hsla, TestSupportExt, Window, div};
 
 use self::keys::{Keys, Spot};
+use self::leaf::{Leaf, heading};
 use self::rows::session_row;
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
 use crate::fill;
-use crate::format::counted;
-use crate::segmented::{Segment, segmented};
-use crate::surface::grouped;
-use crate::theme::layout;
-use crate::tokens::space;
-use crate::{ids, new_session, page};
+use crate::tokens::{Type, leaf as paper, space};
+use crate::words::Words as _;
+use crate::{ids, page};
 
-const ALL: &str = "All";
-const WAITING: &str = "Waiting";
-const WAITING_AT: usize = 1;
-const NOTHING_WAITS: &str = "Nothing is waiting for you";
-const SHOW_ALL: &str = "Show all sessions";
+pub use crate::tokens::leaf::PAGE;
 
+const NOTHING_WAITS: &str = "Nothing is waiting";
+const SHOW_ALL: &str = "Show all";
+
+#[derive(Clone)]
 struct Entry {
     session: Arc<TaskSession>,
     project: Option<Arc<Project>>,
@@ -42,7 +42,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         return welcome::welcome(cockpit, cx);
     }
     let now = time::now();
-    let roomy = center_width(cockpit, cx) >= layout::INBOX_ROOMY;
+    let leaf = Leaf::of(center_width(cockpit, cx));
     let pending_only = cockpit.read(cx).pending_only();
     let sections = placed(cockpit, pending_only, cx);
     let quiet: Vec<ProjectId> = if pending_only {
@@ -60,32 +60,39 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let groups: Vec<AnyElement> = sections
         .into_iter()
         .map(|(key, entries)| {
-            let rows: Vec<Stateful<Div>> = entries
+            let rows: Vec<AnyElement> = entries
                 .iter()
-                .map(|entry| session_row(cockpit, entry, &keys, roomy, now, window, cx))
+                .enumerate()
+                .map(|(at, entry)| {
+                    let title = (at == 0).then(|| key.title());
+                    session_row(cockpit, (entry, title), &keys, leaf, now, window, cx)
+                        .into_any_element()
+                })
                 .collect();
-            let waiting = key == HomeKey::NeedsYou;
-            group(ids::home_section(key), key.title(), rows, waiting, cx)
+            let ink = section_ink(key, cx);
+            group(ids::home_section(key), key.title(), ink, rows, leaf)
         })
         .collect();
     let nothing = groups.is_empty() && pending_only;
     let projects = (!pending_only)
-        .then(|| quiet::rows(cockpit, &keys, now, window, cx))
+        .then(|| quiet::rows(cockpit, &keys, leaf, now, window, cx))
         .filter(|rows| !rows.is_empty());
-    let body = page::column()
-        .child(header(cockpit, pending_only, cx))
-        .when(nothing, |body| body.child(nothing_waits(cockpit, cx)))
+    let quiet = cx.theme().muted_foreground;
+    let body = leaf
+        .column()
+        .child(opening::opening(cockpit, pending_only, leaf, cx))
+        .when(nothing, |body| body.child(nothing_waits(cockpit, leaf, cx)))
         .children(groups)
-        .children(projects.map(|rows| group(ids::HOME_PROJECTS, "Projects", rows, false, cx)));
+        .children(projects.map(|rows| group(ids::HOME_PROJECTS, quiet::TITLE, quiet, rows, leaf)));
     let scroll = keys.scroll(cx);
     div()
         .size_full()
         .on_key_down(move |event, window, cx| keys.walked(event, window, cx))
-        .child(page::scrolled(ids::HOME_SCROLL, &scroll, body))
+        .child(page::scrolled(ids::HOME_SCROLL, &scroll, body, cx))
         .into_any_element()
 }
 
-fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {
+pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {
     let view = cockpit.read(cx);
     let widths = view.fit_widths();
     if view.sidebar_shown() {
@@ -114,137 +121,46 @@ fn placed(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Vec<(HomeK
         .collect()
 }
 
+pub(super) fn section_ink(key: HomeKey, cx: &App) -> Hsla {
+    match key {
+        HomeKey::NeedsYou => fill::waiting(cx),
+        _ => cx.theme().muted_foreground,
+    }
+}
+
 fn group(
     id: impl Into<gpui_kit::ElementId>,
     title: &'static str,
-    rows: Vec<Stateful<Div>>,
-    waiting: bool,
-    cx: &App,
+    ink: Hsla,
+    rows: Vec<AnyElement>,
+    leaf: Leaf,
 ) -> AnyElement {
     v_flex()
         .id(id)
         .w_full()
-        .gap(space::S2)
-        .child(page::section(title, Some(rows.len()), cx))
-        .child(grouped(rows, waiting, cx))
+        .pt(paper::SECTION)
+        .when(!leaf.annotated(), |group| group.child(heading(title, ink)))
+        .children(rows)
         .test_support()
         .into_any_element()
 }
 
-fn headline(needing: usize, ready: usize) -> String {
-    match (needing, ready) {
-        (0, 0) => "Nothing needs you".to_owned(),
-        (0, 1) => "1 session is ready for review".to_owned(),
-        (0, many) => format!("{many} sessions are ready for review"),
-        (1, _) => "1 session needs you".to_owned(),
-        (many, _) => format!("{many} sessions need you"),
-    }
-}
-
-fn summary(working: usize, ready: usize, projects: usize) -> String {
-    let mut parts = Vec::new();
-    if working > 0 {
-        parts.push(format!("{working} working"));
-    }
-    if ready > 0 {
-        parts.push(format!("{ready} ready for review"));
-    }
-    if parts.is_empty() {
-        parts.push("No agent is working".to_owned());
-    }
-    parts.push(counted(projects, "project"));
-    parts.join(" · ")
-}
-
-fn header(cockpit: &Entity<Cockpit>, pending_only: bool, cx: &App) -> Div {
-    let state = cockpit.read(cx).state();
-    let within = |key: HomeKey| {
-        state
-            .active_sessions()
-            .filter(|session| HomeKey::of(session) == key)
-            .count()
-    };
-    let (needing, ready) = (state.needs_you_count(), within(HomeKey::Review));
-    let summary = summary(
-        within(HomeKey::Working),
-        if needing > 0 { ready } else { 0 },
-        state.projects().len(),
-    );
-    let pending = state.pending().len();
-    let filter = cockpit.clone();
-    let launcher = cockpit.clone();
-    h_flex()
-        .items_start()
-        .gap(space::S4)
-        .child(page::title(
-            headline(needing, ready),
-            Some(page::subtitle(summary, cx)),
-        ))
-        .child(
-            h_flex()
-                .flex_none()
-                .gap(space::S3)
-                .child(segmented(
-                    ids::HOME_PENDING,
-                    [
-                        Segment::new(ALL),
-                        Segment::new(WAITING).counted(pending, fill::waiting(cx)),
-                    ],
-                    if pending_only { WAITING_AT } else { 0 },
-                    move |at: &usize, _, cx| {
-                        let only = *at == WAITING_AT;
-                        filter.update(cx, |cockpit, cx| cockpit.set_pending_only(only, cx));
-                    },
-                    cx,
-                ))
-                .child(
-                    Button::new(ids::HOME_NEW_SESSION)
-                        .primary()
-                        .label("New session")
-                        .on_click(move |_, window, cx| {
-                            new_session::open(&launcher, None, window, cx);
-                        }),
-                ),
-        )
-}
-
-fn nothing_waits(cockpit: &Entity<Cockpit>, cx: &App) -> Div {
+fn nothing_waits(cockpit: &Entity<Cockpit>, leaf: Leaf, cx: &App) -> Div {
     let show_all = cockpit.clone();
-    v_flex()
-        .items_center()
-        .gap(space::S3)
-        .py(space::S12)
+    let body = v_flex()
+        .items_start()
+        .gap(space::S2)
+        .type_prose()
         .text_color(cx.theme().muted_foreground)
         .child(NOTHING_WAITS)
         .child(
             Button::new(ids::HOME_SHOW_ALL)
-                .outline()
                 .label(SHOW_ALL)
+                .word(cx.theme().foreground, cx)
+                .ml(-space::S3)
                 .on_click(move |_, _, cx| {
                     show_all.update(cx, |cockpit, cx| cockpit.set_pending_only(false, cx));
                 }),
-        )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_headline_answers_whether_anything_needs_the_person() {
-        assert_eq!(headline(0, 0), "Nothing needs you");
-        assert_eq!(headline(0, 1), "1 session is ready for review");
-        assert_eq!(headline(0, 2), "2 sessions are ready for review");
-        assert_eq!(headline(1, 2), "1 session needs you");
-        assert_eq!(headline(3, 0), "3 sessions need you");
-    }
-
-    #[test]
-    fn the_summary_names_only_what_there_is() {
-        assert_eq!(
-            summary(3, 1, 4),
-            "3 working · 1 ready for review · 4 projects"
         );
-        assert_eq!(summary(0, 0, 1), "No agent is working · 1 project");
-    }
+    leaf.row(None, body).pt(paper::SECTION)
 }

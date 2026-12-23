@@ -14,6 +14,7 @@ mod overwrite;
 mod paste;
 mod patch;
 mod patience;
+mod private;
 mod report;
 mod server;
 mod shell_steps;
@@ -37,7 +38,7 @@ pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quot
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
 pub use status::StatusLine;
-pub use tools::{Answering, CallError, Tools, call};
+pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
 pub use transcript::{Entry, Tail};
 
 const FALLBACK_SHELL: &str = "/bin/sh";

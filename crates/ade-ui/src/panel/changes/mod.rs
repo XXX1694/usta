@@ -1,3 +1,4 @@
+mod columns;
 mod comment;
 mod drafts;
 mod file;
@@ -17,24 +18,21 @@ use ade_git::{ChangeKind, FileDiff};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
+use gpui_kit::{AnyElement, Context, Entity, FocusHandle, TestSupportExt, Window, div, list};
 
+use self::columns::Columns;
 use self::drafts::Draft;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
-use crate::cockpit::GitAction;
-use crate::dialogs::{Question, Weight, ask};
+use crate::cockpit::{GitAction, ShowFile};
+use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 
-const DISCARD_NOTE: &str =
-    "The file goes back to the last commit. Usta keeps the discarded text as a patch.";
-const DISCARD_NEW_NOTE: &str = "The new file is deleted. Usta keeps its text as a patch.";
-const MERGE_NOTE: &str =
-    "The merge is made in the project folder. If files conflict, nothing is changed.";
-const PUSH_NOTE: &str =
-    "The branch is pushed to origin, then the page for a new pull request opens in the browser.";
+const DISCARD_NOTE: &str = "It goes back to the last commit. A patch is kept.";
+const DISCARD_NEW_NOTE: &str = "The new file is deleted. A patch is kept.";
+const PUSH_NOTE: &str = "The browser then opens a new pull request.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -45,11 +43,13 @@ pub(super) struct Target {
 }
 
 pub(super) struct ReviewState {
-    pub(super) split: bool,
+    columns: Columns,
     pub(super) target: Option<Target>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
+    pub(super) field: FocusHandle,
     pub(super) shelf: Shelf,
+    pub(super) wanted: Option<ShowFile>,
     walk: Walk<Stop>,
     lit: Option<Stop>,
     written_for: Option<SessionId>,
@@ -59,7 +59,7 @@ pub(super) struct ReviewState {
 
 impl ReviewState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Panel>) -> Self {
-        let comment = cx.new(|cx| InputState::new(window, cx).placeholder("Comment for the agent"));
+        let comment = cx.new(|cx| InputState::new(window, cx).placeholder("Comment"));
         let message = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
         cx.subscribe_in(
             &comment,
@@ -77,12 +77,17 @@ impl ReviewState {
             }
         })
         .detach();
+        for field in [&comment, &message] {
+            cx.observe(field, |_, _, cx| cx.notify()).detach();
+        }
         Self {
-            split: false,
+            columns: Columns::default(),
             target: None,
             comment,
             message,
+            field: cx.focus_handle(),
             shelf: Shelf::new(),
+            wanted: None,
             walk: Walk::new(cx),
             lit: None,
             written_for: None,
@@ -110,6 +115,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
     match view {
         Some(view) => {
             panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
+            panel.lead_to_the_wanted(session.id);
             git::review(panel, session, &view, cx)
         }
         None => {
@@ -142,14 +148,13 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
 }
 
 impl Panel {
-    pub fn shows_split(&self) -> bool {
-        self.review.split
-    }
-
-    pub fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
-        if self.review.split != split {
-            self.review.split = split;
-            cx.notify();
+    fn lead_to_the_wanted(&mut self, session: SessionId) {
+        let wanted = self
+            .review
+            .wanted
+            .take_if(|wanted| wanted.session == session);
+        if let Some(wanted) = wanted {
+            self.review.shelf.lead_to(&wanted.path);
         }
     }
 
@@ -212,7 +217,7 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let question = Question {
-            title: format!("Push {branch} and open a pull request?").into(),
+            title: format!("Push {branch} to origin?").into(),
             note: PUSH_NOTE.into(),
             answer: "Push and open",
             weight: Weight::Usual,

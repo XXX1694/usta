@@ -10,8 +10,6 @@ use crate::format::counted;
 use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space};
 
-const DIFF_TINT: f32 = 0.10;
-
 const GUTTER_DIGITS: u32 = 2;
 const NEW_FILE: &str = "New file";
 const DELETED_FILE: &str = "Deleted file";
@@ -29,6 +27,29 @@ impl Side {
             Side::Same => "",
             Side::Added => "+",
             Side::Removed => "−",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Numbering {
+    New,
+    Old,
+}
+
+impl Numbering {
+    pub fn of(new: impl IntoIterator<Item = Option<u32>>) -> Self {
+        if new.into_iter().any(|number| number.is_some()) {
+            Numbering::New
+        } else {
+            Numbering::Old
+        }
+    }
+
+    pub fn number(self, old: Option<u32>, new: Option<u32>) -> Option<u32> {
+        match self {
+            Numbering::New => new,
+            Numbering::Old => old,
         }
     }
 }
@@ -56,8 +77,8 @@ pub fn diff_cell(
     let theme = cx.theme();
     let (tone, tint) = match side {
         Side::Same => (transparent_black(), None),
-        Side::Added => (theme.success, Some(theme.success.opacity(DIFF_TINT))),
-        Side::Removed => (theme.danger, Some(theme.danger.opacity(DIFF_TINT))),
+        Side::Added => (theme.success, Some(fill::added())),
+        Side::Removed => (theme.danger, Some(fill::removed())),
     };
     let number_color = if side == Side::Same {
         fill::idle(cx)
@@ -159,7 +180,8 @@ fn without_sign(line: &DetailLine) -> &str {
 }
 
 pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div> {
-    let number = |line: &DetailLine| line.new.or(line.old);
+    let numbering = Numbering::of(lines.iter().map(|line| line.new));
+    let number = |line: &DetailLine| numbering.number(line.old, line.new);
     let numbered = lines.iter().any(DetailLine::is_numbered);
     let signed = numbered || lines.iter().any(|line| side_of(line) != Side::Same);
     let width = numbered.then(|| gutter(lines.iter().map(number)));
@@ -201,8 +223,6 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .py(space::S2)
         .rounded(radius::LG)
         .overflow_hidden()
-        .border_1()
-        .border_color(theme.border)
         .bg(fill::inset(cx))
         .font_family(theme.mono_font_family.clone())
         .type_code()
@@ -258,6 +278,22 @@ mod tests {
         assert_eq!(narrow, size::DIGIT * 2. + space::S4);
         assert_eq!(wide, size::DIGIT * 4. + space::S4);
         assert_eq!(gutter([]), narrow);
+    }
+
+    #[test]
+    fn a_removed_line_has_no_number_unless_the_whole_file_is_removed() {
+        let edited = [(Some(8), Some(8)), (Some(9), None), (None, Some(9))];
+        let numbering = Numbering::of(edited.map(|(_, new)| new));
+        assert_eq!(
+            edited.map(|(old, new)| numbering.number(old, new)),
+            [Some(8), None, Some(9)]
+        );
+        let deleted = [(Some(1), None), (Some(2), None)];
+        let numbering = Numbering::of(deleted.map(|(_, new)| new));
+        assert_eq!(
+            deleted.map(|(old, new)| numbering.number(old, new)),
+            [Some(1), Some(2)]
+        );
     }
 
     #[test]

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::row::{RowKind, ToolRow};
 use super::subagent::Subagent;
 use crate::ids::EventId;
-use crate::trace::{TraceEvent, TraceKind};
+use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TimelineItem {
@@ -15,6 +15,7 @@ pub enum TimelineItem {
     Permission(Arc<TraceEvent>),
     Question(Arc<TraceEvent>),
     Error(Arc<TraceEvent>),
+    Drawing(Arc<TraceEvent>),
 }
 
 impl TimelineItem {
@@ -26,6 +27,9 @@ impl TimelineItem {
             TraceKind::Permission => Some(TimelineItem::Permission(event)),
             TraceKind::Question => Some(TimelineItem::Question(event)),
             TraceKind::Error => Some(TimelineItem::Error(event)),
+            TraceKind::Drawing if matches!(event.payload, TracePayload::Drawing { .. }) => {
+                Some(TimelineItem::Drawing(event))
+            }
             _ => RowKind::of(&event).map(|kind| TimelineItem::Row(ToolRow::new(kind, event))),
         }
     }
@@ -39,7 +43,8 @@ impl TimelineItem {
             | TimelineItem::Gate(event)
             | TimelineItem::Permission(event)
             | TimelineItem::Question(event)
-            | TimelineItem::Error(event) => event.id,
+            | TimelineItem::Error(event)
+            | TimelineItem::Drawing(event) => event.id,
         }
     }
 
@@ -74,7 +79,8 @@ impl TimelineItem {
             | TimelineItem::Gate(event)
             | TimelineItem::Permission(event)
             | TimelineItem::Question(event)
-            | TimelineItem::Error(event) => Some(event),
+            | TimelineItem::Error(event)
+            | TimelineItem::Drawing(event) => Some(event),
         }
     }
 
@@ -103,7 +109,8 @@ impl TimelineItem {
             | TimelineItem::Gate(known)
             | TimelineItem::Permission(known)
             | TimelineItem::Question(known)
-            | TimelineItem::Error(known) => *known = event,
+            | TimelineItem::Error(known)
+            | TimelineItem::Drawing(known) => *known = event,
         }
     }
 }

@@ -228,7 +228,7 @@ fn keys_reach_the_panel_the_composer_and_the_settings(cx: &mut TestAppContext) {
     );
 
     press(cx, "cmd-k");
-    cx.update(|window, cx| window.input("write to", cx));
+    cx.update(|window, cx| window.input("write a message", cx));
     frame(cx);
     press(cx, "enter");
     assert!(focused(cx), "the composer has the focus after the palette");

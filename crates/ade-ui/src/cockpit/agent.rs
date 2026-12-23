@@ -16,7 +16,7 @@ const PRESS_ENTER: &str =
 const NOT_INSTALLED: &str = "Claude Code hooks were not installed";
 const NOT_REMOVED: &str = "Claude Code hooks were not removed";
 const HOOK_FILE: &str = ".claude/settings.local.json";
-const RESUMING: &str = "Picking up the conversation";
+const RESUMING: &str = "Resuming";
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
@@ -127,7 +127,11 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> bool {
         let text = text.trim();
-        let view = (!text.is_empty() && self.send_block_for(session, cx).is_none())
+        let ready = !text.is_empty() && self.send_block_for(session, cx).is_none();
+        if ready && self.stand_in_hears(session, text) {
+            return true;
+        }
+        let view = ready
             .then(|| self.terminals.read(cx).running_agent(session, cx))
             .flatten();
         let Some(view) = view else {

@@ -12,8 +12,6 @@ use crate::ids;
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::row_icon;
 
-const KEYS: &str = "↑ ↓ to choose · Enter to run · Esc to close";
-
 impl SessionView {
     pub(super) fn slash_picks(&self, cx: &Context<Self>) -> Vec<Pick> {
         let written = self.composer.read(cx).value();
@@ -115,19 +113,11 @@ pub fn panel(rows: impl IntoIterator<Item = impl IntoElement>, cx: &App) -> Div 
     v_flex()
         .p(space::S1)
         .gap(space::S0_5)
-        .rounded(radius::XL)
+        .rounded(radius::LG)
         .border_1()
         .border_color(theme.border)
         .bg(theme.popover)
         .children(rows)
-        .child(
-            div()
-                .px(space::S3)
-                .py(space::S1)
-                .type_caption()
-                .text_color(theme.muted_foreground)
-                .child(KEYS),
-        )
 }
 
 pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
@@ -146,8 +136,8 @@ pub fn row(pick: Pick, chosen: bool, divided: bool, cx: &App) -> Stateful<Div> {
         .px(space::S3)
         .gap(space::S2)
         .rounded(radius::MD)
-        .when(chosen, |row| row.bg(fill::selected(cx)))
-        .hover(|row| row.bg(fill::hover(cx)))
+        .when(chosen, |row| row.bg(fill::menu_row(cx)))
+        .hover(|row| row.bg(fill::menu_row(cx)))
         .when(danger && divided, |row| {
             row.mt(space::S1).border_t_1().border_color(theme.border)
         })

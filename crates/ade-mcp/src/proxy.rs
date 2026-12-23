@@ -6,20 +6,28 @@ use std::time::Duration;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 
-use crate::catalog;
 use crate::reply::Reply;
+use crate::{catalog, drawing};
 
 const PATIENCE: Duration = Duration::from_secs(330);
+const TOOL_USE: &str = "claudecode/toolUseId";
+const CANCELLED: &str = "The call was cancelled.";
 const NOT_RUNNING: &str = "Usta is not running, so its device tools cannot answer. Open Usta \
                            and start the session there.";
 
 pub trait Forward: Send + Sync + 'static {
-    fn forward(&self, tool: String, arguments: Value) -> impl Future<Output = Reply> + Send;
+    fn forward(
+        &self,
+        tool: String,
+        arguments: Value,
+        tool_use: Option<String>,
+    ) -> impl Future<Output = Reply> + Send;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -40,7 +48,12 @@ impl<F: Forward> Proxy<F> {
                     Value::Object(input) => input,
                     _ => serde_json::Map::new(),
                 };
-                Tool::new(entry.name, entry.about, Arc::new(input))
+                let tool = Tool::new(entry.name, entry.about, Arc::new(input));
+                if drawing::is_drawing(entry.name) {
+                    tool.annotate(ToolAnnotations::new().read_only(true))
+                } else {
+                    tool
+                }
             })
             .collect();
         Self { forward, tools }
@@ -54,7 +67,11 @@ impl<F: Forward> ServerHandler for Proxy<F> {
                 catalog::SERVER,
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions(catalog::INSTRUCTIONS)
+            .with_instructions(format!(
+                "{} {}",
+                drawing::INSTRUCTIONS,
+                catalog::INSTRUCTIONS
+            ))
     }
 
     async fn list_tools(
@@ -68,7 +85,7 @@ impl<F: Forward> ServerHandler for Proxy<F> {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
         if !self.tools.iter().any(|tool| tool.name == name) {
@@ -78,7 +95,13 @@ impl<F: Forward> ServerHandler for Proxy<F> {
             ));
         }
         let arguments = Value::Object(request.arguments.unwrap_or_default());
-        let reply = self.forward.forward(name, arguments).await;
+        let tool_use = context.meta.0.get(TOOL_USE).and_then(Value::as_str);
+        let tool_use = tool_use.map(str::to_owned);
+        let forwarded = self.forward.forward(name, arguments, tool_use);
+        let reply = tokio::select! {
+            reply = forwarded => reply,
+            () = context.ct.cancelled() => Reply::refused(CANCELLED),
+        };
         let mut content = vec![ContentBlock::text(reply.text)];
         if let Some(picture) = reply.picture {
             content.push(ContentBlock::image(picture.data, picture.mime));
@@ -120,8 +143,10 @@ impl OverBridge {
 }
 
 impl Forward for OverBridge {
-    async fn forward(&self, tool: String, arguments: Value) -> Reply {
-        match ade_bridge::call(&self.home, &self.session, &tool, &arguments, PATIENCE).await {
+    async fn forward(&self, tool: String, arguments: Value, tool_use: Option<String>) -> Reply {
+        let tool_use = tool_use.as_deref();
+        let (home, session) = (&self.home, &self.session);
+        match ade_bridge::call(home, session, &tool, &arguments, tool_use, PATIENCE).await {
             Ok(answer) => serde_json::from_value(answer)
                 .unwrap_or_else(|_| Reply::refused("Usta gave an answer that cannot be read.")),
             Err(ade_bridge::CallError::NotRunning) => Reply::refused(NOT_RUNNING),

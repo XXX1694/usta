@@ -164,10 +164,15 @@ fn tap_needs_a_known_element_that_is_on_the_screen() {
 }
 
 #[test]
-fn type_text_passes_the_text_as_one_argument() {
+fn type_text_hands_the_text_over_where_nobody_else_reads_it() {
     let stage = Stage::open();
     let xcrun = xcrun(&stage);
-    let axe = stage.fake("axe").on(DESCRIBE, says(SCREEN)).build();
+    let typing = to_the_simulator("type --stdin");
+    let axe = stage
+        .fake("axe")
+        .on(DESCRIBE, says(SCREEN))
+        .hearing(&typing, says(""))
+        .build();
     let mut device = attached(&xcrun, Some(&axe));
     device.tree().unwrap();
 
@@ -181,11 +186,12 @@ fn type_text_passes_the_text_as_one_argument() {
         lines(&[
             DESCRIBE,
             &to_the_simulator("tap -x 196 -y 302"),
-            &to_the_simulator("type pat@example.com"),
-            &to_the_simulator("type <it's a $HOME; test>"),
-            &format!("type --udid {UDID} -- -5"),
+            &typing,
+            &typing,
+            &typing,
         ])
     );
+    assert_eq!(axe.heard(), "pat@example.comit's a $HOME; test-5");
 }
 
 #[test]

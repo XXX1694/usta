@@ -1,22 +1,35 @@
 use std::sync::Arc;
 
-use ade_core::{PermissionDecision, RowLabel, TraceEvent, TracePayload, UserReply};
+use ade_core::{AgentKind, EventId, PermissionDecision, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria, TestSupportExt,
+    div,
+};
 
 use super::super::SessionView;
-use super::super::rows::{Line, line};
+use super::super::entry;
+use super::super::items::speaker;
+use super::super::sheet::Sheet;
 use super::asker::Asker;
+use super::beside;
 use super::face::{Face, actions, face, is_plan};
+use crate::emblem::emblem;
+use crate::fill;
 use crate::ids;
+use crate::role::Role;
 use crate::status::agent_name;
+use crate::tokens::{size, space};
+use crate::widgets::mono;
+use crate::words::Words as _;
 
 fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
     match decision {
-        PermissionDecision::AllowOnce if plan => "Plan approved",
-        PermissionDecision::AllowAcceptingEdits if plan => "Plan approved, edits accepted",
+        PermissionDecision::AllowOnce if plan => "Approved",
+        PermissionDecision::AllowAcceptingEdits if plan => "Approved, edits accepted",
         PermissionDecision::Deny if plan => "Kept planning",
         PermissionDecision::AllowOnce => "Allowed",
         PermissionDecision::AllowAlways => "Always allowed",
@@ -31,37 +44,57 @@ fn answered(
     tool: &str,
     detail: &str,
     decision: PermissionDecision,
+    sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let refused = matches!(
-        decision,
-        PermissionDecision::Deny | PermissionDecision::Cancelled
-    );
-    let label = RowLabel {
-        text: decision_word(decision, is_plan(tool)).to_owned(),
-        code: Some(ade_core::asked::revealed(detail).into_owned()),
-        note: None,
+    let word = decision_word(decision, is_plan(tool));
+    let icon = match decision {
+        PermissionDecision::Deny => IconName::Ban,
+        PermissionDecision::Cancelled => IconName::X,
+        _ => IconName::Check,
     };
-    line(
-        Line {
-            id: ids::permission_card(event.id),
-            icon: if refused {
-                IconName::ShieldAlert
-            } else {
-                IconName::ShieldCheck
-            },
-            tint: None,
-            label,
-            extra: None,
-            toggle: None,
-        },
+    let detail = ade_core::asked::revealed(detail).into_owned();
+    let plan = is_plan(tool);
+    let said = if plan {
+        div().child(detail)
+    } else {
+        mono(detail, cx)
+    };
+    let body = h_flex()
+        .gap(space::S2)
+        .child(said.min_w_0().truncate().text_color(cx.theme().foreground))
+        .child(
+            div()
+                .id(ids::decided(event.id))
+                .flex_none()
+                .role(Aria::Label)
+                .aria_label(word)
+                .child(word)
+                .test_support(),
+        );
+    entry::answered(
+        ids::permission_card(event.id),
+        event.id,
+        icon,
+        word,
+        body,
+        sheet,
         cx,
     )
+}
+
+fn own_mark(view: &SessionView, event: &TraceEvent, cx: &Context<SessionView>) -> AnyElement {
+    let state = view.cockpit.read(cx).state();
+    let agent = state
+        .session(event.session_id)
+        .map_or(AgentKind::Claude, |session| session.agent);
+    speaker(event.id, agent, size::HEADLINE, cx)
 }
 
 pub(in super::super) fn permission(
     view: &SessionView,
     event: &Arc<TraceEvent>,
+    sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let TracePayload::Permission {
@@ -75,7 +108,7 @@ pub(in super::super) fn permission(
         return div().into_any_element();
     };
     if let Some(decision) = decision {
-        return answered(event, tool, detail, *decision, cx);
+        return answered(event, tool, detail, *decision, sheet, cx);
     }
     let id = event.id;
     let Some(held) = view.cards.get(id) else {
@@ -92,15 +125,11 @@ pub(in super::super) fn permission(
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
     let asker = Asker::of(event, main, launch.map(Arc::as_ref));
-    let in_terminal = cockpit
-        .terminals()
-        .read(cx)
-        .running_agent(session_id, cx)
-        .is_some();
+    let in_terminal = cockpit.has_agent(session_id, cx);
     let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
         Button::new(ids::permission_action(id, "terminal"))
-            .outline()
+            .word(cx.theme().foreground, cx)
             .label(if moved {
                 "Answer in terminal"
             } else {
@@ -115,7 +144,7 @@ pub(in super::super) fn permission(
         .into_iter()
         .map(|(decision, button)| {
             let request_id = request_id.clone();
-            button.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
                 let reason = (decision == PermissionDecision::Deny)
                     .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
                     .flatten();
@@ -125,7 +154,7 @@ pub(in super::super) fn permission(
                     decision,
                     reason,
                 };
-                this.reply(id, reply, window, cx);
+                this.reply_if_meant(id, Some(click), reply, window, cx);
             }))
         });
     let (footer, terminal) = if moved {
@@ -133,19 +162,58 @@ pub(in super::super) fn permission(
     } else {
         (answers.collect(), terminal)
     };
+    let sign = match &asker.kind {
+        Some(kind) => {
+            let ink = fill::waiting(cx);
+            let icon = Role::of(kind).icon();
+            emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink)
+                .test_support()
+                .into_any_element()
+        }
+        None => own_mark(view, event, cx),
+    };
+    let (beside_it, inline) = sheet.placed(sign);
     let card = held.card.clone();
     let shown = Face {
         id,
         agent: &asker.name,
+        kind: asker.kind.as_deref(),
+        sign: inline,
         task: asker.task.as_deref(),
         tool,
         asked: asked.as_ref(),
         detail,
         held,
         sent,
+        ready: view.ready_share(id, cx),
     };
-    face(shown, footer, terminal, cx)
+    let open = Button::new(ids::permission_action(id, "whole"))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
+    let slip = view
+        .guarded(id, face(shown, footer, terminal, open, cx))
         .test_support()
-        .track_focus(&card)
-        .into_any_element()
+        .track_focus(&card);
+    let note = beside_it.and_then(|sign| beside(event, sign, sheet, cx));
+    sheet.row(note, slip).into_any_element()
+}
+
+impl SessionView {
+    fn read_whole(&mut self, card: EventId, cx: &mut Context<Self>) {
+        let whole = self.cards.show_whole(card);
+        let row = (0..self.list.item_count()).rev().find(|ix| {
+            self.item_at(*ix, cx)
+                .is_some_and(|(item, _)| item.key() == card)
+        });
+        match row {
+            Some(item_ix) if whole => self.list.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: Pixels::ZERO,
+            }),
+            _ => {
+                self.list.set_follow_mode(FollowMode::Tail);
+                self.list.scroll_to_end();
+            }
+        }
+        cx.notify();
+    }
 }

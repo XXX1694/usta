@@ -47,7 +47,7 @@ const BLOC_TEST_FIX_DIFF: &str = "@@ -17,7 +17,7 @@ void main() {\n     blocTest
 
 const FAILED_TEST_OUTPUT: &str = "00:04 +13 -1: test/auth/auth_bloc_test.dart: emits unlocked when biometrics succeed [E]\n  Expected: [AuthState.unlocked()]\n    Actual: []\n  MissingPluginException(No implementation found for method authenticate on channel plugins.flutter.io/local_auth)\n00:05 +13 -1: Some tests failed.";
 
-const BIOMETRIC_UNLOCK: Job = Job {
+pub(super) const BIOMETRIC_UNLOCK: Job = Job {
     title: "Biometric unlock on the sign-in screen",
     prompt: "Add Face ID / fingerprint unlock to the sign-in screen and keep the password path as a fallback.",
     branch: "feature/biometric-unlock",

@@ -12,7 +12,7 @@ use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
 use crate::cockpit::GitAction;
-use crate::code::{HunkPlace, code_column, gutter, quiet_line};
+use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
@@ -21,12 +21,11 @@ use crate::theme::layout;
 use crate::tokens::space;
 use crate::widgets::Idle as _;
 
-const TOP_OF_FILE: &str = "Top of the file";
-const BINARY: &str = "Binary file, not shown";
-const TOO_LARGE: &str = "Over 1 MB, too large to show";
-const TYPE_CHANGED: &str = "The type of the file changed";
+const BINARY: &str = "Binary file";
+const TOO_LARGE: &str = "Over 1 MB, not shown";
+const TYPE_CHANGED: &str = "File type changed";
 const EMPTY_NEW: &str = "New file, empty";
-const EMPTY_DELETED: &str = "Deleted file, it was empty";
+const EMPTY_DELETED: &str = "Deleted file, empty";
 const CONFLICT: &str = "Conflict: choose what stays, then stage the file";
 
 fn story(file: &FileDiff) -> Option<String> {
@@ -161,8 +160,9 @@ fn hunks(
     let mut commented = false;
     let mut shown_to = None;
     let lang = Lang::of_path(&file.path);
-    let numbers = file.hunks.iter().flat_map(|hunk| &hunk.lines);
-    let gutter = gutter(numbers.flat_map(|line| [line.old_line, line.new_line]));
+    let numbers = || file.hunks.iter().flat_map(|hunk| &hunk.lines);
+    let gutter = gutter(numbers().flat_map(|line| [line.old_line, line.new_line]));
+    let numbering = Numbering::of(numbers().map(|line| line.new_line));
     let mut body = sunk(cx).children(story(file).map(|story| quiet_line(story, space::S3, cx)));
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
@@ -184,7 +184,7 @@ fn hunks(
                 .filter(|_| lang.is_some_and(Lang::has_sections)),
             shown_to,
         };
-        let title = place.title().unwrap_or_else(|| TOP_OF_FILE.to_owned());
+        let title = place.title().unwrap_or_default();
         shown_to = hunk.lines.iter().rev().find_map(|line| line.new_line);
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
@@ -202,6 +202,7 @@ fn hunks(
             place: drawn.place(),
             lang,
             gutter,
+            numbering,
         };
         body = add_rows(body, panel.shows_split(), &rows, shown, cx);
     }
@@ -245,7 +246,7 @@ fn undo(
         .tooltip(if whole_file {
             "Discard this file"
         } else {
-            "Undo this change in the file"
+            "Discard this change"
         })
         .idle(cx, busy || file.binary)
         .on_click(cx.listener(move |this, _, window, cx| {

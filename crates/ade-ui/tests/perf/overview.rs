@@ -1,0 +1,69 @@
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, BusEvent, TaskSession};
+use ade_ui::Shell;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use super::{FRAMES, Frames, within_budget};
+use crate::support::{feed, open, project, session};
+
+const PROJECTS: usize = 12;
+const STATUSES: [AgentStatus; 4] = [
+    AgentStatus::Working,
+    AgentStatus::NeedsYou,
+    AgentStatus::ReadyForReview,
+    AgentStatus::Idle,
+];
+
+fn overview(cx: &mut TestAppContext) -> (Entity<Shell>, Vec<TaskSession>, &mut VisualTestContext) {
+    let (shell, cx) = open(cx, None);
+    let mut events = Vec::new();
+    let mut sessions = Vec::new();
+    for at in 0..PROJECTS {
+        let owner = project(&format!("project_{at}"));
+        sessions.extend(STATUSES.iter().enumerate().map(|(task, status)| {
+            session(&owner, &format!("Task {task} of project {at}"), *status)
+        }));
+        events.push(BusEvent::Project(Arc::new(owner)));
+    }
+    let told = sessions.iter().cloned();
+    events.extend(told.map(|session| BusEvent::Session(Arc::new(session))));
+    feed(&shell, cx, events);
+    (shell, sessions, cx)
+}
+
+fn updates(
+    name: &'static str,
+    (shell, sessions): (&Entity<Shell>, &[TaskSession]),
+    cx: &mut VisualTestContext,
+) -> Frames {
+    let mut home = Frames::new(name);
+    for at in 0..FRAMES {
+        let mut said = sessions[at % sessions.len()].clone();
+        said.activity = Some(format!("Editing file {at}"));
+        said.touch();
+        said.updated_at += chrono::Duration::milliseconds(i64::try_from(at).unwrap() + 1);
+        home.frame(cx, |cx| {
+            feed(shell, cx, vec![BusEvent::Session(Arc::new(said))])
+        });
+    }
+    home
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn a_full_overview_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    let (shell, sessions, cx) = overview(cx);
+    let name = "overview_48_sessions_1_update_a_frame";
+    let home = updates(name, (&shell, &sessions), cx);
+    within_budget(home.report(), "the overview");
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn an_overview_with_every_row_built_for_a_screen_reader(cx: &mut TestAppContext) {
+    let (shell, sessions, cx) = overview(cx);
+    cx.simulate_accessibility_activation();
+    let name = "overview_48_sessions_under_accessibility";
+    updates(name, (&shell, &sessions), cx).report();
+}

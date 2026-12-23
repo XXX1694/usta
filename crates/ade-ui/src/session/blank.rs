@@ -1,29 +1,25 @@
 use ade_bridge::Health;
 use ade_core::{AgentKind, TaskSession};
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
 use crate::cockpit::{Cockpit, Link, Standing};
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
+use crate::words::Words as _;
 
-const IN_TERMINAL: &str = "This session runs in the Terminal tab.";
-const NOTHING_LEFT: &str = "This session left no messages.";
-const WORKTREE_TAKEN: &str =
-    "Another session works in this worktree now. This one can be resumed when that one is done.";
-const WORKTREE_GONE: &str =
-    "This session's worktree was removed. Its branch is still in the repository.";
-const NO_HOOKS: &str =
-    "Claude Code hooks are not installed in this project, so nothing shows here.";
-const BROKEN_SETTINGS: &str =
-    "Usta cannot read .claude/settings.local.json in this project, so nothing shows here.";
-const STARTING: &str = "Waiting for Claude Code to start.";
-const CONNECTED: &str = "Claude Code is connected. Write a message below.";
-const SILENT: &str =
-    "No events from Claude Code yet. If it is asking something, answer in the terminal.";
-const RESUMABLE: &str = "This conversation can be picked up where it stopped.";
+const IN_TERMINAL: &str = "Runs in the terminal";
+const NOTHING_LEFT: &str = "No messages";
+const WORKTREE_TAKEN: &str = "Another session holds the worktree. Resume when it is done.";
+const WORKTREE_GONE: &str = "The worktree was removed, its branch is still there";
+const NO_HOOKS: &str = "Claude Code hooks are not installed";
+const BROKEN_SETTINGS: &str = "Nothing shows until .claude/settings.local.json is fixed";
+const STARTING: &str = "Claude Code is starting";
+const CONNECTED: &str = "Claude Code is ready";
+const SILENT: &str = "Claude Code is silent, it may be asking in the terminal";
+const RESUMABLE: &str = "Session ended";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -33,12 +29,7 @@ enum Action {
 }
 
 fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (&'static str, Option<Action>) {
-    let running = cockpit
-        .terminals()
-        .read(cx)
-        .running_agent(session.id, cx)
-        .is_some();
-    if !running {
+    if !cockpit.has_agent(session.id, cx) {
         return match cockpit.can_resume(session.id, cx) {
             true => (RESUMABLE, Some(Action::Resume)),
             false if session.is_active() => (IN_TERMINAL, Some(Action::Terminal)),
@@ -59,7 +50,7 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (&'static str, O
         Some(Health::Missing | Health::Outdated) => (NO_HOOKS, Some(Action::Hooks)),
         Some(Health::Unreadable) => (BROKEN_SETTINGS, Some(Action::Terminal)),
         _ => match cockpit.agent_link(session) {
-            Link::Heard => (CONNECTED, Some(Action::Terminal)),
+            Link::Heard => (CONNECTED, None),
             Link::Starting => (STARTING, Some(Action::Terminal)),
             Link::Silent => (SILENT, Some(Action::Terminal)),
         },
@@ -90,8 +81,8 @@ pub(super) fn silent_bar(
             .child(div().flex_1().child(SILENT))
             .child(
                 Button::new(ids::SESSION_SILENT_TERMINAL)
-                    .ghost()
-                    .label("Open the terminal")
+                    .label("Open terminal")
+                    .word(cx.theme().foreground, cx)
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
                     }),
@@ -120,8 +111,8 @@ pub(super) fn resume_bar(
             .child(div().flex_1().child(RESUMABLE))
             .child(
                 Button::new(ids::SESSION_RESUME)
-                    .ghost()
                     .label("Resume")
+                    .word(cx.theme().foreground, cx)
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| {
                             cockpit.resume_session(id, window, cx);
@@ -144,17 +135,18 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .items_center()
         .justify_center()
         .gap(space::S3)
+        .type_prose()
         .text_color(cx.theme().muted_foreground)
-        .child(sentence)
+        .child(div().max_w(width::SAMPLE).text_center().child(sentence))
         .children(action.map(|action| {
             let (button, label) = match action {
-                Action::Terminal => (ids::SESSION_OPEN_TERMINAL, "Open the terminal"),
+                Action::Terminal => (ids::SESSION_OPEN_TERMINAL, "Open terminal"),
                 Action::Hooks => (ids::SESSION_INSTALL_HOOKS, "Install hooks"),
                 Action::Resume => (ids::SESSION_RESUME, "Resume"),
             };
             Button::new(button)
-                .outline()
                 .label(label)
+                .offered(cx.theme().foreground, cx)
                 .on_click(move |_, window, cx| {
                     cockpit.update(cx, |cockpit, cx| match action {
                         Action::Terminal => cockpit.open_terminal(window, cx),

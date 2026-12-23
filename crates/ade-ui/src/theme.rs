@@ -3,10 +3,14 @@ use std::rc::Rc;
 use gpui_kit::App;
 use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 
-pub const UI_FONT: &str = "Manrope";
+pub const UI_FONT: &str = ".SystemUIFont";
+#[cfg(target_os = "macos")]
+pub const MONO_FONT: &str = ".AppleSystemUIFontMonospaced";
+#[cfg(not(target_os = "macos"))]
 pub const MONO_FONT: &str = "JetBrains Mono";
+pub const TERMINAL_FONT: &str = "JetBrains Mono";
 
-const UI_FONT_SIZE: f32 = 14.0;
+const UI_FONT_SIZE: f32 = 15.0;
 const MONO_FONT_SIZE: f32 = 13.0;
 
 macro_rules! palette {
@@ -20,6 +24,7 @@ pub fn apply(cx: &mut App, bundled_fonts: bool) {
     let config = Rc::new(usta_dark(bundled_fonts));
     Theme::update(cx, |theme| {
         theme.apply_config(&config);
+        theme.focus_ring = false;
     });
 }
 
@@ -29,84 +34,86 @@ fn usta_dark(bundled_fonts: bool) -> ThemeConfig {
     config.mode = ThemeMode::Dark;
     config.font_size = Some(UI_FONT_SIZE);
     config.mono_font_size = Some(MONO_FONT_SIZE);
-    config.radius = Some(6);
-    config.radius_lg = Some(8);
+    config.radius = Some(5);
+    config.radius_lg = Some(7);
     config.shadow = Some(false);
     if bundled_fonts {
         config.font_family = Some(UI_FONT.into());
         config.mono_font_family = Some(MONO_FONT.into());
     }
     palette!(config.colors, {
-        background: "#141417",
-        foreground: "#ededf0",
-        border: "#2b2b31",
-        input: "#3e3e46",
-        ring: "#2fd3c1",
-        caret: "#ededf0",
-        selection: "#2fd3c14d",
-        accent: "#2a2a30",
-        accent_foreground: "#ededf0",
-        muted: "#0e0e10",
-        muted_foreground: "#a0a0aa",
-        group_box: "#1c1c20",
-        group_box_foreground: "#ededf0",
-        popover: "#1f1f24",
-        popover_foreground: "#ededf0",
-        primary: "#2fd3c1",
-        primary_hover: "#52dccd",
-        primary_active: "#26bcab",
-        primary_foreground: "#0b0d10",
-        secondary: "#1c1c20",
-        secondary_hover: "#2a2a30",
-        secondary_active: "#34343c",
-        secondary_foreground: "#ededf0",
-        danger: "#f07b82",
-        danger_hover: "#f4949a",
-        danger_active: "#dc656d",
-        danger_foreground: "#141417",
-        success: "#6fcf73",
-        success_hover: "#8ad88d",
-        success_active: "#5cbd60",
-        success_foreground: "#141417",
-        warning: "#e2a646",
-        warning_hover: "#e8b663",
-        warning_active: "#d09535",
-        warning_foreground: "#141417",
-        info: "#2fd3c1",
-        info_hover: "#52dccd",
-        info_active: "#26bcab",
-        info_foreground: "#0b0d10",
-        link: "#52dccd",
-        sidebar: "#0e0e10",
-        sidebar_foreground: "#ededf0",
-        sidebar_border: "#2b2b31",
-        sidebar_accent: "#2a2a30",
-        sidebar_accent_foreground: "#ededf0",
-        sidebar_primary: "#2fd3c1",
-        sidebar_primary_foreground: "#0b0d10",
-        title_bar: "#0e0e10",
-        title_bar_border: "#2b2b31",
-        status_bar: "#0e0e10",
-        status_bar_border: "#2b2b31",
-        list: "#141417",
-        list_even: "#141417",
-        list_head: "#1c1c20",
-        list_hover: "#2a2a30",
-        list_active: "#34343c",
-        list_active_border: "#2fd3c1",
-        tab_bar: "#141417",
-        tab: "#141417",
-        tab_active: "#34343c",
-        tab_active_foreground: "#ededf0",
-        tab_foreground: "#a0a0aa",
-        tab_bar_segmented: "#2a2a30",
-        switch: "#73737e",
-        progress_bar: "#2fd3c1",
+        background: "#050505",
+        foreground: "#ededed",
+        border: "#242424",
+        input: "#656565",
+        ring: "#2ddcc8",
+        caret: "#2ddcc8",
+        selection: "#2ddcc840",
+        accent: "#262626",
+        accent_foreground: "#ededed",
+        muted: "#0d0d0d",
+        muted_foreground: "#9b9b9b",
+        group_box: "#141414",
+        group_box_foreground: "#ededed",
+        popover: "#161616",
+        popover_foreground: "#ededed",
+        primary: "#2ddcc8",
+        primary_hover: "#66ebdc",
+        primary_active: "#1db5a4",
+        primary_foreground: "#050505",
+        secondary: "#141414",
+        secondary_hover: "#1a1a1a",
+        secondary_active: "#222222",
+        secondary_foreground: "#ededed",
+        danger: "#ff7a7a",
+        danger_hover: "#ff9a9a",
+        danger_active: "#e06060",
+        danger_foreground: "#050505",
+        success: "#5cd67a",
+        success_hover: "#82e199",
+        success_active: "#45b862",
+        success_foreground: "#050505",
+        warning: "#f7b53c",
+        warning_hover: "#fac76a",
+        warning_active: "#dc9c24",
+        warning_foreground: "#050505",
+        info: "#2ddcc8",
+        info_hover: "#66ebdc",
+        info_active: "#1db5a4",
+        info_foreground: "#050505",
+        link: "#ededed",
+        sidebar: "#050505",
+        sidebar_foreground: "#ededed",
+        sidebar_border: "#242424",
+        sidebar_accent: "#1a1a1a",
+        sidebar_accent_foreground: "#ededed",
+        sidebar_primary: "#2ddcc8",
+        sidebar_primary_foreground: "#050505",
+        title_bar: "#050505",
+        title_bar_border: "#242424",
+        status_bar: "#050505",
+        status_bar_border: "#242424",
+        list: "#050505",
+        list_even: "#050505",
+        list_head: "#141414",
+        list_hover: "#1a1a1a",
+        list_active: "#222222",
+        list_active_border: "#2ddcc8",
+        tab_bar: "#050505",
+        tab: "#050505",
+        tab_active: "#222222",
+        tab_active_foreground: "#ededed",
+        tab_foreground: "#9b9b9b",
+        tab_bar_segmented: "#1a1a1a",
+        switch: "#757575",
+        progress_bar: "#2ddcc8",
         scrollbar: "#00000000",
-        scrollbar_thumb: "#3e3e46",
-        scrollbar_thumb_hover: "#5a5a64",
-        skeleton: "#1c1c20",
-        overlay: "#0000008c",
+        scrollbar_thumb: "#3a3a3a",
+        scrollbar_thumb_hover: "#5c5c5c",
+        button_active: "#2a2a2a",
+        button_hover: "#1a1a1a",
+        skeleton: "#141414",
+        overlay: "#000000a6",
     });
     config
 }
@@ -122,6 +129,7 @@ pub mod layout {
     #[cfg(not(target_os = "macos"))]
     pub const LIGHTS_ROOM: Pixels = px(12.);
     pub const CORNER_ROOM: Pixels = px(180.);
+    pub const HEAD_TAKES: Pixels = px(120.);
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
@@ -136,20 +144,16 @@ pub mod layout {
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     pub const CENTER_MIN: Pixels = px(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
-    pub const CONTENT_WIDTH: Rems = rems(52.);
-    pub const INBOX_WIDTH: Rems = rems(64.);
-    pub const INBOX_ROOMY: Pixels = px(840.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
-    pub const BUBBLE_SHARE: f32 = 0.82;
     pub const NOTE_SHARE: f32 = 0.45;
-    pub const YIELDS_FIRST: f32 = 100.;
+    pub const TITLE_SHARE: f32 = 0.62;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
-    pub const TERMINAL_PADDING: Pixels = px(12.);
+    pub const TERMINAL_PADDING: Pixels = px(20.);
     pub const TERMINAL_LINE_HEIGHT: f32 = 1.4;
     pub const TERMINAL_CELL_ASPECT: f32 = 0.6;
     pub const WHEEL_BURST: u32 = 12;
@@ -162,7 +166,28 @@ pub mod layout {
 }
 
 pub mod ansi {
-    pub const BLACK: u32 = 0x222226;
+    pub const BLACK: u32 = 0x3a3a3a;
     pub const NORMAL: [u32; 6] = [0xe5636b, 0x46c08a, 0xe2a646, 0x5b9cf5, 0xb58ae6, 0x4fb8c9];
     pub const BRIGHT: [u32; 6] = [0xf08a90, 0x7ad4ab, 0xedc27a, 0x8bbaf8, 0xcdaef0, 0x84d0dc];
+}
+
+pub mod ink {
+    pub const CONTROL: u32 = 0xc8c8c8;
+    pub const OFF: u32 = 0x5a5a5a;
+}
+
+pub mod diff {
+    pub const ADDED: u32 = 0x00c853;
+    pub const REMOVED: u32 = 0xff2d3d;
+}
+
+pub mod drawn {
+    pub const EDGE: u32 = 0x3d3d3d;
+    pub const SERIES: [u32; 5] = [0x17a998, 0x7d86f2, 0xd0609f, 0x3f9be0, 0x6a6a6a];
+}
+
+pub mod device {
+    pub const BEZEL: u32 = 0x050505;
+    pub const FINGER: u32 = 0xffffff;
+    pub const FINGER_EDGE: u32 = 0x141414;
 }

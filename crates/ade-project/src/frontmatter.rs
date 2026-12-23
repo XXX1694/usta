@@ -12,6 +12,27 @@ pub struct Document {
     pub body: String,
 }
 
+const MODEL: &str = "model";
+
+pub fn model_in(extra: &[String]) -> Option<String> {
+    let line = extra.iter().find(|line| key_of(line) == Some(MODEL))?;
+    let model = scalar(&[line.as_str()]);
+    (!model.is_empty()).then_some(model)
+}
+
+pub fn choose_model(extra: &mut Vec<String>, model: Option<&str>) {
+    let chosen = model.map(|model| format!("{MODEL}: {}", quoted(model)));
+    match (
+        extra.iter().position(|line| key_of(line) == Some(MODEL)),
+        chosen,
+    ) {
+        (Some(at), Some(line)) => extra[at] = line,
+        (Some(at), None) => drop(extra.remove(at)),
+        (None, Some(line)) => extra.push(line),
+        (None, None) => {}
+    }
+}
+
 impl Document {
     pub fn new(
         name: impl Into<String>,

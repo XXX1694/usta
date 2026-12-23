@@ -119,8 +119,8 @@ impl Runner {
     fn count_working(&mut self, working: usize) {
         self.session.waits_for_subagents = true;
         self.session.activity = Some(match working {
-            1 => "1 subagent is working".to_owned(),
-            many => format!("{many} subagents are working"),
+            1 => "1 subagent working".to_owned(),
+            many => format!("{many} subagents working"),
         });
         self.publish_session();
     }

@@ -1,0 +1,90 @@
+wait 1500
+next 5
+wait 1500
+record start c-take.mp4 fps=60
+wait 300
+next
+wait 1300
+move 1230 500
+wait 200
+down 1230 500
+move 1230.0 499.6
+wait 16.6667
+move 1230.0 498.3
+wait 16.6667
+move 1229.9 496.3
+wait 16.6667
+move 1229.9 493.5
+wait 16.6667
+move 1229.8 490.0
+wait 16.6667
+move 1229.7 485.9
+wait 16.6667
+move 1229.6 481.2
+wait 16.6667
+move 1229.5 476.0
+wait 16.6667
+move 1229.4 470.3
+wait 16.6667
+move 1229.2 464.2
+wait 16.6667
+move 1229.1 457.6
+wait 16.6667
+move 1229.0 450.7
+wait 16.6667
+move 1228.8 443.6
+wait 16.6667
+move 1228.7 436.1
+wait 16.6667
+move 1228.5 428.5
+wait 16.6667
+move 1228.3 420.8
+wait 16.6667
+move 1228.2 412.9
+wait 16.6667
+move 1228.0 405.0
+wait 16.6667
+move 1227.8 397.1
+wait 16.6667
+move 1227.7 389.2
+wait 16.6667
+move 1227.5 381.5
+wait 16.6667
+move 1227.3 373.9
+wait 16.6667
+move 1227.2 366.4
+wait 16.6667
+move 1227.0 359.3
+wait 16.6667
+move 1226.9 352.4
+wait 16.6667
+move 1226.8 345.8
+wait 16.6667
+move 1226.6 339.7
+wait 16.6667
+move 1226.5 334.0
+wait 16.6667
+move 1226.4 328.8
+wait 16.6667
+move 1226.3 324.1
+wait 16.6667
+move 1226.2 320.0
+wait 16.6667
+move 1226.1 316.5
+wait 16.6667
+move 1226.1 313.7
+wait 16.6667
+move 1226.0 311.7
+wait 16.6667
+move 1226.0 310.4
+wait 16.6667
+move 1226.0 310.0
+wait 16.6667
+up 1226 310
+wait 1500
+screenshot c-mid.png
+wait 700
+move 1000 700
+wait 3200
+record stop
+screenshot c-end.png

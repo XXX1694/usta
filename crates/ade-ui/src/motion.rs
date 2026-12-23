@@ -5,9 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div, px,
-};
+use gpui_kit::{Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div};
 
 use crate::tokens::{ease_out, motion};
 
@@ -17,13 +15,6 @@ fn child(id: &ElementId, name: &'static str) -> ElementId {
 
 pub fn now(cx: &App) -> Instant {
     cx.background_executor().now()
-}
-
-pub fn ticker(length: Duration) -> Animation {
-    let steps = length.as_millis() / motion::STEP.as_millis().max(1);
-    Animation::new(length)
-        .repeat_synced()
-        .with_steps(usize::try_from(steps).unwrap_or(1).max(1))
 }
 
 pub fn progress(
@@ -52,15 +43,14 @@ struct Hover {
     since: Option<Instant>,
 }
 
-pub fn hover_fill(
+pub fn hovering(
     id: &ElementId,
-    fill: Hsla,
     window: &mut Window,
     cx: &mut App,
-) -> (Hsla, impl Fn(&bool, &mut Window, &mut App) + 'static) {
+) -> (f32, impl Fn(&bool, &mut Window, &mut App) + 'static) {
     let state = window.use_keyed_state(child(id, "hovered"), cx, |_, _| Hover::default());
     let Hover { on, since } = *state.read(cx);
-    let shown = fill.opacity(progress(on, since, motion::FAST, window, cx));
+    let share = progress(on, since, motion::FAST, window, cx);
     let track = move |now_on: &bool, _: &mut Window, cx: &mut App| {
         let at = now(cx);
         state.update(cx, |hover, cx| {
@@ -73,7 +63,17 @@ pub fn hover_fill(
             }
         });
     };
-    (shown, track)
+    (share, track)
+}
+
+pub fn hover_fill(
+    id: &ElementId,
+    fill: Hsla,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Hsla, impl Fn(&bool, &mut Window, &mut App) + 'static) {
+    let (share, track) = hovering(id, window, cx);
+    (fill.opacity(share), track)
 }
 
 pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElement {
@@ -84,7 +84,7 @@ pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElemen
     body.with_animation(
         id,
         Animation::new(motion::BASE).with_easing(ease_out),
-        |body, shown| body.opacity(shown).top(px(motion::SLIDE * (1.0 - shown))),
+        |body, shown| body.opacity(shown),
     )
     .into_any_element()
 }

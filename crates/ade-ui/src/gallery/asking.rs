@@ -7,6 +7,7 @@ use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, ViewElement, 
 
 use crate::session::cards::{Face, Held, actions, face};
 use crate::tokens::{Type, space, width};
+use crate::words::Words as _;
 
 const AGENT: &str = "Claude";
 
@@ -91,11 +92,11 @@ impl IntoElement for Asking {
 }
 
 fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
-    let held = window.use_keyed_state(SharedString::from(sample.key), cx, |window, cx| {
-        Held::new(AGENT, window, cx)
-    });
     let asked = (sample.asked)();
     let plan = asked.kind == AskedKind::Plan;
+    let held = window.use_keyed_state(SharedString::from(sample.key), cx, |window, cx| {
+        Held::new(plan, window, cx)
+    });
     held.update(cx, |held, _| held.fit(plan, window));
     let held = held.read(cx);
     let id = sample_id(sample.key);
@@ -105,22 +106,26 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         .collect();
     let terminal = (asked.hidden > 0).then(|| {
         Button::new(SharedString::from(format!("{}-terminal", sample.key)))
-            .outline()
             .label("Show in terminal")
+            .word(cx.theme().foreground, cx)
     });
     let card = face(
         Face {
             id,
             agent: AGENT,
+            kind: None,
+            sign: None,
             task: None,
             tool: sample.tool,
             asked: Some(&asked),
             detail: "",
             held,
             sent: false,
+            ready: 1.0,
         },
         footer,
         terminal,
+        Button::new(SharedString::from(format!("{}-whole", sample.key))),
         cx,
     );
     v_flex()

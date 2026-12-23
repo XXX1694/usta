@@ -112,6 +112,11 @@ pub(super) enum Step {
         action: &'static str,
         detail: &'static str,
     },
+    Draw {
+        key: &'static str,
+        title: &'static str,
+        drawing: &'static str,
+    },
     Together(&'static [Part]),
     TaskStart(usize),
     TaskDone(usize),

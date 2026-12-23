@@ -48,7 +48,7 @@ fn an_edit_made_by_someone_else_shows_up_and_one_hunk_is_taken_back(cx: &mut Tes
     assert!(text.contains("line 2\n") && !text.contains("line two"));
     assert!(text.contains("line 27 and a half"));
     assert_eq!((left.files[0].added, left.files[0].removed), (1, 0));
-    assert!(desk.said(cx).starts_with("Undone"), "{}", desk.said(cx));
+    assert_eq!(desk.said(cx), "Change discarded");
     cx.update(|window, _| assert!(window.find(ids::CHANGES_NOTE).visible()));
     click(ids::CHANGES_NOTE_CLOSE, cx);
     cx.update(|window, _| assert!(window.try_find(ids::CHANGES_NOTE).is_none()));

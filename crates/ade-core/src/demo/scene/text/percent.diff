@@ -1,0 +1,12 @@
+@@ -27,8 +27,10 @@ class SplitController extends ChangeNotifier {
+   void weigh(PersonId person, int weight) {
+-    _weights[person] = weight;
++    final others = _split.whole - (_split.weights[person] ?? 0);
++    final most = _split.kind == SplitKind.percent ? 100 - others : weight;
++    _weights[person] = weight.clamp(0, most);
+     _split = Split(_split.kind, Map.of(_weights));
+     notifyListeners();
+   }
+ 
+   Money get left => _split.left(amount);
+ }

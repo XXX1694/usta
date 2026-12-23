@@ -1,31 +1,44 @@
-use std::cell::Cell;
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_ui::Shell;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, Entity, Subscription, VisualTestContext};
 
+const UNTIL_CARDS_REST: usize = 40;
 pub const TICK: Duration = Duration::from_micros(16_667);
 
+type Heard = Rc<RefCell<Vec<Instant>>>;
+
 pub struct Wakeups {
-    count: Rc<Cell<usize>>,
+    heard: Heard,
+    since: Instant,
     _watching: Vec<Subscription>,
 }
 
 impl Wakeups {
     pub fn count(&self) -> usize {
-        self.count.get()
+        self.heard.borrow().len()
+    }
+
+    pub fn frames(&self) -> usize {
+        let heard = self.heard.borrow();
+        let frame = |at: &Instant| (*at - self.since).as_nanos() / TICK.as_nanos();
+        heard.iter().map(frame).collect::<BTreeSet<_>>().len()
     }
 }
 
-fn tally<W: 'static>(entity: &Entity<W>, count: &Rc<Cell<usize>>, cx: &mut App) -> Subscription {
-    let count = count.clone();
-    cx.observe(entity, move |_, _| count.set(count.get() + 1))
+fn tally<W: 'static>(entity: &Entity<W>, heard: &Heard, cx: &mut App) -> Subscription {
+    let heard = heard.clone();
+    cx.observe(entity, move |_, cx| {
+        heard.borrow_mut().push(cx.background_executor().now());
+    })
 }
 
 pub fn watch(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Wakeups {
-    let count = Rc::new(Cell::new(0));
+    let heard = Heard::default();
     let (sidebar, center, panel, project) = shell.read_with(cx, |shell, _| {
         (
             shell.sidebar().clone(),
@@ -36,16 +49,28 @@ pub fn watch(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Wakeups {
     });
     let watching = cx.update(|_, cx| {
         vec![
-            tally(shell, &count, cx),
-            tally(&sidebar, &count, cx),
-            tally(&center, &count, cx),
-            tally(&panel, &count, cx),
-            tally(&project, &count, cx),
+            tally(shell, &heard, cx),
+            tally(&sidebar, &heard, cx),
+            tally(&center, &heard, cx),
+            tally(&panel, &heard, cx),
+            tally(&project, &heard, cx),
         ]
     });
     Wakeups {
-        count,
+        heard,
+        since: cx.executor().now(),
         _watching: watching,
+    }
+}
+
+pub fn live_for(time: Duration, cx: &mut VisualTestContext) {
+    for at in 0..time.as_millis() {
+        cx.executor().advance_clock(Duration::from_millis(1));
+        cx.run_until_parked();
+        if at.is_multiple_of(TICK.as_millis()) {
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_until_parked();
+        }
     }
 }
 
@@ -62,4 +87,8 @@ pub fn pass(ticks: usize, cx: &mut VisualTestContext) -> usize {
         cx.update(|window, cx| window.render_frame(cx));
     }
     requested
+}
+
+pub fn let_cards_rest(cx: &mut VisualTestContext) {
+    pass(UNTIL_CARDS_REST, cx);
 }

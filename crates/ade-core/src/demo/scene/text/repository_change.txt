@@ -1,0 +1,10 @@
+   Future<ExpenseResult> save(ExpenseDraft draft) async {
+-    return _api.create(draft);
++    if (!await _connection.isOnline) {
++      await _queue.enqueue(draft);
++      return ExpenseResult.queued(draft.id);
++    }
++    final saved = await _api.create(draft);
++    unawaited(_queue.flush(_api.create));
++    return saved;
+   }

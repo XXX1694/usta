@@ -17,10 +17,13 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{SystemNotificationResponse, TestAppContext, VisualTestContext};
 
+use support::wakeups::pass;
 use support::{
     agent_screen, cockpit, feed, frame, next_reply, open, open_session, project, session, trace,
     use_fake_agent, use_plain_shell, wait_until, world,
 };
+
+const ARRIVED: usize = 40;
 
 #[gpui_kit::test]
 fn a_restored_session_shows_its_history_with_nothing_left_waiting(cx: &mut TestAppContext) {
@@ -303,7 +306,7 @@ fn a_question_can_be_left_to_the_terminal_while_the_agent_runs(cx: &mut TestAppC
     let card = question.id;
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(question))]);
     cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
-    frame(cx);
+    pass(ARRIVED, cx);
     while heard.try_recv().is_some() {}
 
     cx.update(|window, cx| {

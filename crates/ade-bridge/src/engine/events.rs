@@ -12,7 +12,7 @@ use crate::status::StatusLine;
 
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
-const CLOSED: &str = "The conversation was closed";
+const CLOSED: &str = "Conversation closed";
 
 impl Live {
     pub(super) fn handle(&mut self, event: HookEvent, bus: &EventBus) {
@@ -30,9 +30,9 @@ impl Live {
                     && self.session.agent_status != AgentStatus::Working
                 {
                     self.session.activity = Some(match source.as_str() {
-                        "resume" => "Picked up where it stopped".to_owned(),
-                        "clear" => "Started over with a clean conversation".to_owned(),
-                        _ => "Waiting for your first message".to_owned(),
+                        "resume" => "Resumed".to_owned(),
+                        "clear" => "Conversation cleared".to_owned(),
+                        _ => "No messages yet".to_owned(),
                     });
                 }
             }

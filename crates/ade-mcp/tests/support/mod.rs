@@ -1,6 +1,9 @@
 #![allow(dead_code)]
 
+pub mod desk;
+pub mod harbor;
 pub mod phones;
+pub mod stand_in;
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -12,6 +15,22 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 pub const PNG: [u8; 6] = [0x89, b'P', b'N', b'G', 1, 2];
+
+pub fn picture(shade: u8) -> Frame {
+    let pixels = image::RgbImage::from_pixel(8, 4, image::Rgb([shade; 3]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    pixels
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    Frame::png(bytes.into_inner())
+}
+
+pub fn without_a_look(mut arguments: Value) -> Value {
+    if arguments.get("look").is_none() && arguments.is_object() {
+        arguments["look"] = Value::Bool(false);
+    }
+    arguments
+}
 
 #[derive(Clone, Default)]
 pub struct Notes {
@@ -102,7 +121,7 @@ impl Device for FakeDevice {
 
     fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
         let number = self.notes.frames.fetch_add(1, Ordering::SeqCst);
-        Ok(Some(Frame::jpeg(vec![0xff, 0xd8, number])))
+        Ok(Some(picture(number)))
     }
 
     fn rest(&mut self) {
@@ -164,6 +183,7 @@ pub struct Desk {
 
 impl Desk {
     pub async fn call(&self, tool: &str, arguments: Value) -> Reply {
+        let arguments = without_a_look(arguments);
         self.toolbox.call(self.session, tool, arguments).await
     }
 

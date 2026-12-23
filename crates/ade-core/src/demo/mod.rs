@@ -4,6 +4,7 @@ mod harbor_fixes;
 mod ledger;
 mod pulse;
 mod runner;
+mod scene;
 mod script;
 
 use std::path::PathBuf;
@@ -16,6 +17,7 @@ use crate::bus::EventBus;
 use crate::project::Project;
 use crate::session::{DiffStat, TaskSession};
 use crate::time;
+pub use scene::{Call, Called, Played, Player, Scene, Staged};
 use script::{PastSession, ProjectSpec};
 
 const PROJECTS: [&ProjectSpec; 4] = [

@@ -16,9 +16,17 @@ pub(super) enum Spot {
     Project(ProjectId),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Acts {
+    Unasked,
+    Pointed,
+    Shown,
+}
+
 struct State {
     walk: Walk<Spot>,
     scroll: ScrollHandle,
+    pointed: Option<Spot>,
 }
 
 #[derive(Clone)]
@@ -29,6 +37,7 @@ impl Keys {
         let state = window.use_keyed_state(ids::HOME_KEYS, cx, |_, cx| State {
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
+            pointed: None,
         });
         let held = state.read(cx).walk.holds(window, cx);
         state.update(cx, |state, _| state.walk.lay(order, None, held));
@@ -45,6 +54,26 @@ impl Keys {
 
     pub(super) fn is_near(&self, spot: Spot, window: &Window, cx: &App) -> bool {
         self.is_here(spot, cx) && self.0.read(cx).walk.holds(window, cx)
+    }
+
+    pub(super) fn acts(&self, spot: Spot, window: &Window, cx: &mut App) -> Acts {
+        if self.is_near(spot, window, cx) {
+            self.0.update(cx, |state, _| state.pointed = Some(spot));
+            Acts::Shown
+        } else if self.0.read(cx).pointed == Some(spot) {
+            Acts::Pointed
+        } else {
+            Acts::Unasked
+        }
+    }
+
+    pub(super) fn point_at(&self, spot: Spot, cx: &mut App) {
+        self.0.update(cx, |state, cx| {
+            if state.pointed != Some(spot) {
+                state.pointed = Some(spot);
+                cx.notify();
+            }
+        });
     }
 
     pub(super) fn stop<E: InteractiveElement>(&self, spot: Spot, row: E, cx: &App) -> E {

@@ -125,7 +125,9 @@ fn a_single_element_is_read_like_a_list_of_one() {
 #[test]
 fn the_role_falls_back_to_the_ax_role() {
     assert_eq!(single(r#"{"role":"AXStaticText"}"#).role, "text");
-    assert_eq!(single(r#"{"role":"AXSecureTextField"}"#).role, "textbox");
+    let secret = single(r#"{"role":"AXSecureTextField"}"#);
+    assert_eq!(secret.role, "textbox");
+    assert!(secret.secret && !secret.outline().contains("secret"));
     assert_eq!(single(r#"{"type":null,"role":"AXLink"}"#).role, "link");
     assert_eq!(single(r#"{"type":"","role":"Heading"}"#).role, "heading");
     assert_eq!(

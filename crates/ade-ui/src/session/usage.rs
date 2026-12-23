@@ -1,7 +1,6 @@
 use crate::widgets::Idle as _;
 use ade_core::{ContextUsage, TaskSession};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -10,13 +9,15 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, Stateful, TestSuppor
 use super::SessionView;
 use super::controls::Room;
 use super::slash::COMMANDS;
+use crate::fill;
 use crate::format;
 use crate::ids;
 use crate::tokens::{Type, space};
+use crate::words::Words as _;
 
 const COMPACT_AT: u8 = 70;
 const COMPACT: &str = "Compact";
-const COMPACT_HINT: &str = "The context is filling up: /compact";
+const COMPACT_HINT: &str = "Context is filling up: /compact";
 
 pub(super) fn context(
     session: &TaskSession,
@@ -40,7 +41,7 @@ pub(super) fn context(
             .gap(space::S1)
             .children(compact)
             .when(room > Room::Tight || !fills_up(context), |line| {
-                line.child(context_figure(context, room, cx).test_support())
+                line.child(context_figure(context, cx).test_support())
             })
             .test_support()
             .into_any_element(),
@@ -56,42 +57,37 @@ pub(super) fn is_full(session: &TaskSession) -> bool {
 }
 
 pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
-    let button = Button::new(ids::USAGE_COMPACT)
-        .ghost()
-        .icon(IconName::Layers);
-    match room {
-        Room::Roomy => button.label(COMPACT),
-        Room::Snug => button,
-        Room::Tight => button
-            .label(format!("{}%", context.percent()))
-            .text_color(cx.theme().warning),
-    }
+    let label = match room {
+        Room::Tight => named(context),
+        _ => COMPACT.to_owned(),
+    };
+    Button::new(ids::USAGE_COMPACT)
+        .label(label)
+        .word(cx.theme().foreground, cx)
 }
 
-pub fn context_figure(context: ContextUsage, room: Room, cx: &App) -> Stateful<Div> {
+fn named(context: ContextUsage) -> String {
+    format!("Context {}%", context.percent())
+}
+
+pub fn context_figure(context: ContextUsage, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    let percent = context.percent();
-    let figure = if room == Room::Roomy {
-        format!(
-            "{} / {}",
-            format::tokens(context.used_tokens),
-            format::tokens(context.window_tokens)
-        )
-    } else {
-        format!("{percent}%")
-    };
+    let whole = SharedString::from(format!(
+        "{} of {} tokens",
+        format::tokens(context.used_tokens),
+        format::tokens(context.window_tokens)
+    ));
     div()
         .id(ids::USAGE_CONTEXT)
         .flex_none()
         .px(space::S2)
         .type_meta()
+        .tabular()
         .text_color(if fills_up(context) {
-            theme.warning
+            theme.foreground
         } else {
-            theme.muted_foreground
+            fill::idle(cx)
         })
-        .child(SharedString::from(figure))
-        .tooltip(move |window, cx| {
-            Tooltip::new(format!("Context {percent}% full")).build(window, cx)
-        })
+        .child(SharedString::from(named(context)))
+        .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
 }

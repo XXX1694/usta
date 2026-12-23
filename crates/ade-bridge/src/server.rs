@@ -16,16 +16,26 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::engine::Step;
-use crate::event::HookEvent;
+use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
-use crate::overwrite::replaces_a_file;
+use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
 use crate::patience::Patience;
+use crate::private::{OUR_TOOLS, plays_what_a_file_says, types_into_a_field};
 use crate::status::StatusLine;
-use crate::tools::Tools;
+use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 
+const LONGEST_PLAN: Duration = Duration::from_secs(3);
+const NO_PLAN: &str = "Usta could not read the steps of this scenario";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Looked {
+    pub(crate) replaces: bool,
+    pub(crate) is_password: bool,
+    pub(crate) plan: Option<String>,
+}
 
 #[derive(Debug)]
 pub(crate) enum Incoming {
@@ -37,7 +47,7 @@ pub(crate) enum Incoming {
         session: SessionId,
         ask: u64,
         event: HookEvent,
-        replaces: bool,
+        looked: Looked,
         answer: oneshot::Sender<Option<Value>>,
     },
     Abandoned {
@@ -142,12 +152,87 @@ async fn notify(
         Err(status) => return status,
     };
     match event(&name, &body) {
-        Ok(event) => {
+        Ok(mut event) => {
+            tell_who_calls(&shared, session, &event);
+            name_what_it_is_about(&shared, session, &mut event).await;
             let _ = shared.incoming.send(Incoming::Event { session, event });
             StatusCode::NO_CONTENT
         }
         Err(status) => status,
     }
+}
+
+fn tell_who_calls(shared: &Shared, session: SessionId, event: &HookEvent) {
+    let Some(tools) = &shared.tools else {
+        return;
+    };
+    let HookKind::PreToolUse(call) = &event.kind else {
+        return;
+    };
+    let id = call.tool_use_id.as_deref().and_then(as_tool_use);
+    let Some(id) = id.filter(|_| call.tool_name.starts_with(OUR_TOOLS)) else {
+        return;
+    };
+    let said = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
+    let agent = said(&event.common.agent_id);
+    let kind = said(&event.common.agent_type).filter(|_| agent.is_some());
+    tools.heard(session, id, Caller { agent, kind });
+}
+
+async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut HookEvent) {
+    let HookKind::PreToolUse(call) = &mut event.kind else {
+        return;
+    };
+    let ours = call.tool_name.strip_prefix(OUR_TOOLS).map(str::to_owned);
+    let Some((tool, tools)) = ours.zip(shared.tools.clone()) else {
+        return;
+    };
+    let asked = Asked {
+        session,
+        tool,
+        arguments: call.tool_input.clone(),
+        tool_use: call.tool_use_id.clone(),
+    };
+    let look = move || tools.names(&asked);
+    call.named = within(LONGEST_LOOK, look).await.flatten();
+}
+
+async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookEvent) -> bool {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return false;
+    };
+    let Some(tools) = shared
+        .tools
+        .clone()
+        .filter(|_| types_into_a_field(tool_name))
+    else {
+        return false;
+    };
+    let arguments = tool_input.clone();
+    let look = move || tools.types_a_password(session, &arguments);
+    within(LONGEST_LOOK, look).await == Some(true)
+}
+
+async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Option<String> {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return None;
+    };
+    let tool = plays_what_a_file_says(tool_name)?.to_owned();
+    let tools = shared.tools.clone()?;
+    let arguments = tool_input.clone();
+    let look = move || tools.plan_of(session, &tool, &arguments);
+    let plan = within(LONGEST_PLAN, look).await;
+    Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
 }
 
 struct Waiting {
@@ -204,14 +289,18 @@ async fn ask(
         Ok(event) => event,
         Err(status) => return status.into_response(),
     };
-    let replaces = replaces_a_file(&event).await;
+    let looked = Looked {
+        replaces: replaces_a_file(&event).await,
+        is_password: goes_into_a_password(&shared, session, &event).await,
+        plan: plan_of(&shared, session, &event).await,
+    };
     let ask = shared.asks.fetch_add(1, Ordering::Relaxed);
     let (answer, decided) = oneshot::channel();
     let sent = shared.incoming.send(Incoming::Ask {
         session,
         ask,
         event,
-        replaces,
+        looked,
         answer,
     });
     if sent.is_err() {
@@ -276,7 +365,18 @@ async fn call(
             Err(_) => return StatusCode::BAD_REQUEST.into_response(),
         }
     };
-    let answer = tools.call(session, tool, arguments).await;
+    let tool_use = headers
+        .get(TOOL_USE_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(as_tool_use)
+        .map(str::to_owned);
+    let asked = Asked {
+        session,
+        tool,
+        arguments,
+        tool_use,
+    };
+    let answer = tools.call(asked).await;
     (
         [(header::CONTENT_TYPE, "application/json")],
         answer.to_string(),

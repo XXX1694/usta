@@ -1,5 +1,5 @@
 use ade_core::{EventId, QuestionAnswer, SessionId, TimelineItem, TracePayload, UserReply};
-use gpui_kit::{Context, FocusHandle, KeyDownEvent, Window};
+use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window};
 
 use super::super::SessionView;
 
@@ -93,6 +93,7 @@ impl SessionView {
         for card in answered {
             self.give_back(card, window, cx);
             self.cards.forget(card);
+            self.close_slip(card, cx);
         }
     }
 
@@ -117,7 +118,9 @@ impl SessionView {
         }
         if key == "enter" && on.is_some() && on == self.choice(card) {
             cx.stop_propagation();
-            self.answer(card, window, cx);
+            if !event.is_held {
+                self.answer(card, None, window, cx);
+            }
             return;
         }
         let walks = on.is_some() || options.card.is_focused(window);
@@ -151,7 +154,13 @@ impl SessionView {
         }
     }
 
-    pub(super) fn answer(&mut self, card: EventId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn answer(
+        &mut self,
+        card: EventId,
+        click: Option<&ClickEvent>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(index) = self.choice(card) else {
             return;
         };
@@ -172,7 +181,7 @@ impl SessionView {
             request_id,
             answer: QuestionAnswer::Chosen { index },
         };
-        self.reply(card, reply, window, cx);
+        self.reply_if_meant(card, click, reply, window, cx);
     }
 }
 

@@ -14,7 +14,10 @@ use gpui_kit::{Entity, ScrollDelta, TestAppContext, VisualTestContext, point, px
 use support::agent::written;
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
+use support::wakeups::{let_cards_rest, pass};
 use support::{feed, frame, next_reply, open, project, session, trace};
+
+const ARRIVED: usize = 40;
 
 struct Desk {
     shell: Entity<Shell>,
@@ -143,6 +146,7 @@ fn the_counter_goes_to_the_card_as_its_key_does(cx: &mut TestAppContext) {
 fn a_question_is_answered_by_the_number_of_an_option(cx: &mut TestAppContext) {
     let (mut desk, id, cx) = asked(cx);
     press(cx, "cmd-shift-a");
+    let_cards_rest(cx);
     press(cx, "2");
     assert_eq!(choice(&desk, id, cx), Some(1));
     assert!(has_focus(cx, ids::question_option(id, 1)));
@@ -184,9 +188,6 @@ fn arrows_walk_the_options_and_tab_leaves_them_as_one_stop(cx: &mut TestAppConte
 
     press(cx, "tab");
     assert!(has_focus(cx, ids::question_action(id, "skip")));
-    press(cx, "tab");
-    assert!(has_focus(cx, ids::question_action(id, "continue")));
-    press(cx, "shift-tab");
     press(cx, "shift-tab");
     assert!(has_focus(cx, ids::question_option(id, 2)));
 }
@@ -195,6 +196,7 @@ fn arrows_walk_the_options_and_tab_leaves_them_as_one_stop(cx: &mut TestAppConte
 fn enter_chooses_first_and_sends_only_what_is_chosen(cx: &mut TestAppContext) {
     let (mut desk, id, cx) = asked(cx);
     press(cx, "cmd-shift-a");
+    let_cards_rest(cx);
     press(cx, "enter");
     assert_eq!(choice(&desk, id, cx), Some(0));
     assert!(desk.replies.try_recv().is_none());
@@ -209,19 +211,30 @@ fn enter_chooses_first_and_sends_only_what_is_chosen(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_click_on_an_option_takes_the_keyboard_only_within_the_card(cx: &mut TestAppContext) {
-    let (desk, id, cx) = asked(cx);
+fn a_note_can_be_written_while_a_question_waits_and_one_click_answers_it(cx: &mut TestAppContext) {
+    let (mut desk, id, cx) = asked(cx);
     press(cx, "cmd-shift-a");
-    cx.update(|window, cx| window.click(ids::question_option(id, 2), cx));
-    frame(cx);
-    assert_eq!(choice(&desk, id, cx), Some(2));
-    assert!(has_focus(cx, ids::question_option(id, 2)));
-
     press(cx, "cmd-l");
+    cx.update(|window, cx| window.input("a note ", cx));
+    pass(ARRIVED, cx);
+    assert!(desk.replies.try_recv().is_none());
+
+    cx.update(|window, cx| window.click(ids::question_option(id, 1), cx));
+    assert!(matches!(
+        next_reply(&mut desk.replies),
+        UserReply::Question {
+            answer: QuestionAnswer::Chosen { index: 1 },
+            ..
+        }
+    ));
     cx.update(|window, cx| {
-        window.click(ids::question_option(id, 1), cx);
-        window.input("a note for later", cx);
+        window.click(ids::question_option(id, 2), cx);
+        window.input("for later", cx);
     });
+    assert!(
+        desk.replies.try_recv().is_none(),
+        "a question is answered once"
+    );
     assert_eq!(choice(&desk, id, cx), Some(1));
     assert_eq!(written(&desk.shell, cx), "a note for later");
 }
@@ -240,6 +253,7 @@ fn typing_after_an_answer_from_the_keyboard_lands_in_the_message_box(cx: &mut Te
     );
     let mut card = card.unwrap();
     press(cx, "cmd-shift-a");
+    let_cards_rest(cx);
     for _ in 0..8 {
         if has_focus(cx, ids::permission_action(card.id, "allow")) {
             break;

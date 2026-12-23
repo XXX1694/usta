@@ -5,7 +5,6 @@ mod preview;
 mod run_control;
 mod runtime;
 mod terminal;
-mod touch;
 mod verification;
 
 use std::collections::HashMap;
@@ -15,10 +14,10 @@ use std::rc::Rc;
 use ade_core::{SessionId, Surface};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::Outputs;
-use crate::cockpit::{Change, Cockpit, PanelTab};
+use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::segmented::{Segment, segmented};
@@ -32,7 +31,7 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl Panel {
@@ -57,6 +56,10 @@ impl Panel {
                     _ => {}
                 },
             );
+        let wanted = cx.subscribe(&cockpit, |this, _, file: &ShowFile, cx| {
+            this.review.wanted = Some(file.clone());
+            cx.notify();
+        });
         Self {
             cockpit,
             viewed: HashMap::new(),
@@ -64,7 +67,7 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
-            _subscriptions: [observer, changes, docks],
+            _subscriptions: [observer, changes, docks, wanted],
         }
     }
 
@@ -107,6 +110,26 @@ impl Panel {
 }
 
 impl Panel {
+    pub fn is_blank(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.selected_session() else {
+            return true;
+        };
+        match view.panel_tab() {
+            PanelTab::Changes => {
+                session.diff.files == 0
+                    && view.git_of(session).is_none_or(|git| git.files.is_empty())
+            }
+            PanelTab::Preview => {
+                self.outputs.steps.is_empty()
+                    && self.outputs.checks.is_empty()
+                    && self.screens(session.id).is_empty()
+                    && runtime::run_view(self, session, cx).is_none()
+            }
+            PanelTab::Terminal => false,
+        }
+    }
+
     fn edited_files(&self) -> Rc<Vec<outputs::FileView>> {
         Rc::clone(&self.outputs.files)
     }
@@ -121,11 +144,12 @@ fn content_mark(content: impl Hash) -> u64 {
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
+        self.measure_columns(cx);
         self.step_into_diff(window);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session is open.", cx).into_any_element();
+            return quiet("No session open", cx).into_any_element();
         };
         let tab = view.panel_tab();
         let selected = PanelTab::ALL
@@ -165,17 +189,15 @@ impl Render for Panel {
             cx,
         );
         let row = if self.cockpit.read(cx).terminal_maximized() {
-            column_head::row(&self.cockpit, space::S3, true, window, cx).gap(space::S3)
+            column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
         } else {
-            h_flex().px(space::S3)
+            h_flex().px(space::S5)
         };
         v_flex()
             .size_full()
-            .bg(theme.background)
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
-                theme.background,
-                Rule::Ruled,
+                Rule::Open,
                 row.child(head),
                 cx,
             ))

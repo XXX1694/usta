@@ -1,0 +1,27 @@
+@@ -0,0 +1,26 @@
++import 'package:harbor/money/money.dart';
++import 'package:harbor/people/person.dart';
++
++enum SplitKind { equal, shares, amounts, percent }
++
++class Split {
++  const Split(this.kind, this.weights);
++
++  factory Split.equal(Iterable<PersonId> people) =>
++      Split(SplitKind.equal, {for (final person in people) person: 1});
++
++  final SplitKind kind;
++  final Map<PersonId, int> weights;
++
++  int get whole => weights.values.fold(0, (sum, weight) => sum + weight);
++
++  Map<PersonId, Money> weigh(Money amount) => {
++        for (final MapEntry(key: person, value: weight) in weights.entries)
++          person: amount.part(weight, whole),
++      };
++
++  Money left(Money amount) => weigh(amount).values.fold(
++        amount,
++        (rest, share) => rest - share,
++      );
++}

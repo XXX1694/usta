@@ -28,6 +28,7 @@ actions!(
         ToggleSidebar,
         ShowChanges,
         ShowPreview,
+        ShowBoard,
         NextSession,
         PreviousSession,
         NextNeedsYou,
@@ -68,9 +69,9 @@ pub fn commands() -> Vec<Command> {
             || Box::new(NewSession),
         ),
         command(
-            "Go to the next session that needs you",
+            "Next that needs you",
             IconName::Bell,
-            &["waiting", "attention", "inbox", "review"],
+            &["session", "waiting", "attention", "inbox", "review"],
             || Box::new(NextNeedsYou),
         ),
         command("Next session", IconName::ArrowDown, &["switch"], || {
@@ -80,63 +81,69 @@ pub fn commands() -> Vec<Command> {
             Box::new(PreviousSession)
         }),
         command(
-            "Write to the agent",
+            "Write a message",
             IconName::MessageSquare,
-            &["composer", "reply", "prompt", "focus"],
+            &["agent", "composer", "reply", "prompt", "focus"],
             || Box::new(FocusComposer),
         ),
         command(
-            "Switch the permission mode",
+            "Permissions",
             IconName::ShieldCheck,
-            &["mode", "auto", "plan", "accept edits"],
+            &["switch", "mode", "auto", "plan", "accept edits"],
             || Box::new(CycleMode),
         ),
         command(
-            "Switch the model",
+            "Model",
             IconName::Cpu,
-            &["model", "opus", "sonnet", "fable", "haiku"],
+            &["switch", "opus", "sonnet", "fable", "haiku"],
             || Box::new(CycleModel),
         ),
         command(
-            "Change the effort",
+            "Effort",
             IconName::Gauge,
-            &["effort", "thinking", "level"],
+            &["change", "thinking", "level"],
             || Box::new(OpenEffort),
         ),
         command(
-            "Stop the agent",
+            "Stop agent",
             IconName::Square,
             &["interrupt", "cancel", "escape"],
             || Box::new(StopAgent),
         ),
         command(
-            "Show changes",
+            "Changes",
             IconName::GitBranch,
-            &["diff", "review", "git", "commit"],
+            &["show", "diff", "review", "git", "commit"],
             || Box::new(ShowChanges),
         ),
         command(
-            "Show preview",
+            "Preview",
             IconName::Smartphone,
-            &["device", "web", "simulator", "emulator"],
+            &["show", "device", "web", "simulator", "emulator"],
             || Box::new(ShowPreview),
         ),
         command(
-            "Show or hide the terminal",
+            "Device board",
+            IconName::Columns3,
+            &["run", "several", "scenario", "devices", "report", "test"],
+            || Box::new(ShowBoard),
+        ),
+        command(
+            "Terminal",
             IconName::Terminal,
-            &["shell", "toggle"],
+            &["show", "hide", "shell", "toggle"],
             || Box::new(ToggleTerminal),
         ),
         command(
-            "Show or hide the side panel",
+            "Side panel",
             IconName::PanelRightOpen,
-            &["toggle", "collapse"],
+            &["show", "hide", "toggle", "collapse"],
             || Box::new(TogglePanel),
         ),
         command(
-            "Show or hide the sidebar",
+            "Sidebar",
             IconName::PanelLeftOpen,
-            &["toggle", "collapse", "navigation"],
+            &["show", "hide", "toggle", "collapse", "navigation"],
             || Box::new(ToggleSidebar),
         ),
         command("Home", IconName::House, &["overview", "inbox"], || {
@@ -176,6 +183,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
+        KeyBinding::new("cmd-shift-d", ShowBoard, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
         KeyBinding::new("cmd-shift-a", NextNeedsYou, None),
@@ -316,6 +324,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     in_cockpit::<ShowPreview>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
+    in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
     in_cockpit::<NextSession>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.step_session(1, cx);
     });

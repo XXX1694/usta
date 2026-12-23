@@ -11,6 +11,7 @@ use super::script::{CONTEXT_WINDOW, Job, Step, Track};
 use crate::activity::ActivityState;
 use crate::asked::Asked;
 use crate::bus::{BusSubscription, EventBus};
+use crate::ids::EventId;
 use crate::project::Project;
 use crate::session::{AgentStatus, GateStatus, Stage, TaskSession};
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskState};
@@ -216,6 +217,21 @@ impl Runner {
                     });
                 self.bus.publish_trace(event.finished());
                 self.spend(token_estimate(detail) + 60);
+            }
+            Step::Draw {
+                key,
+                title,
+                drawing,
+            } => {
+                let id = EventId::derived(self.session.id, key);
+                let event = self
+                    .raw(TraceKind::Drawing, title.to_owned())
+                    .with_id(id)
+                    .with_payload(TracePayload::Drawing {
+                        key: key.to_owned(),
+                        drawing: serde_json::from_str(drawing).unwrap_or_default(),
+                    });
+                self.bus.publish_trace(event.finished());
             }
             Step::Together(parts) => self.together(parts).await,
             Step::TaskStart(index) => self.set_task(index, TaskState::InProgress),

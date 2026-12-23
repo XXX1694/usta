@@ -1,19 +1,18 @@
-use ade_core::{AgentKind, AgentStatus};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
+use ade_core::{AgentKind, AgentStatus, Toil};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, div};
 
 use super::components::{gallery_id, labelled};
 use crate::column_head::{Rule, column_head};
 use crate::fill;
-use crate::key_caps::caps;
 use crate::page;
 use crate::segmented::{Segment, segmented, segmented_lane};
 use crate::surface::grouped;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, leaf, size, space, width};
 use crate::widgets::{diff_stat, dot, list_mark, mono};
+use crate::words::Words as _;
 
 const FILTER: &str = "gallery-filter";
 const HEAD: &str = "gallery-head";
@@ -46,32 +45,6 @@ pub fn segments(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn settings(cx: &App) -> AnyElement {
-    let switch =
-        |name: &'static str, on: bool| Switch::new(gallery_id("switch", name)).checked(on).small();
-    page::block(
-        "New sessions",
-        [
-            page::setting(
-                "Orchestrator",
-                "Plans and delegates; subagents write the code",
-                switch("on", true),
-                cx,
-            ),
-            page::setting(
-                "Reduce motion",
-                "Stops the animations",
-                switch("off", false),
-                cx,
-            ),
-            page::setting("Search the sessions", "", caps("⇧⌘F", cx), cx),
-        ],
-        cx,
-    )
-    .max_w(width::CARD_SAMPLE)
-    .into_any_element()
-}
-
 pub fn heads(cx: &App) -> AnyElement {
     let theme = cx.theme();
     let row = h_flex()
@@ -81,14 +54,14 @@ pub fn heads(cx: &App) -> AnyElement {
         .child(div().flex_1())
         .child(
             Button::new(gallery_id("head", "waiting"))
-                .warning()
-                .label("1 needs you"),
+                .label("1 needs you")
+                .word(fill::waiting(cx), cx),
         );
     div()
         .w(width::SAMPLE)
         .border_1()
         .border_color(theme.border)
-        .child(column_head(HEAD, theme.background, Rule::Ruled, row, cx))
+        .child(column_head(HEAD, Rule::Ruled, row, cx))
         .child(div().h(size::ROW_XL))
         .into_any_element()
 }
@@ -137,8 +110,8 @@ pub fn inbox(cx: &App) -> AnyElement {
             .into_any_element()
     };
     let answer = Button::new(gallery_id("inbox", "answer"))
-        .warning()
-        .label("Answer");
+        .label("Answer")
+        .offered(fill::waiting(cx), cx);
     let age = div()
         .type_meta()
         .text_color(theme.muted_foreground)
@@ -146,8 +119,9 @@ pub fn inbox(cx: &App) -> AnyElement {
     let working = list_mark(
         AgentKind::Claude,
         AgentStatus::Working,
+        Toil::Writes,
         false,
-        gallery_id("inbox", "embers"),
+        gallery_id("inbox", "mark"),
         cx,
     );
     v_flex()
@@ -156,7 +130,7 @@ pub fn inbox(cx: &App) -> AnyElement {
         .child(
             v_flex()
                 .gap(space::S2)
-                .child(page::section("Needs you", Some(1), cx))
+                .child(page::tally("Needs you", 1, cx))
                 .child(grouped(
                     [inbox_row(
                         "Biometric unlock on the sign-in screen",
@@ -172,7 +146,7 @@ pub fn inbox(cx: &App) -> AnyElement {
         .child(
             v_flex()
                 .gap(space::S2)
-                .child(page::section("Working", Some(1), cx))
+                .child(page::tally("Working", 1, cx))
                 .child(grouped(
                     [inbox_row(
                         "Invoice table: sticky header and column resize",
@@ -198,7 +172,7 @@ pub fn heights(cx: &App) -> AnyElement {
         ("SUBBAR", size::SUBBAR),
         ("ROW_TWO", size::ROW_TWO),
         ("HEAD", size::HEAD),
-        ("ROW_INBOX", size::ROW_INBOX),
+        ("leaf::HEIGHT", leaf::HEIGHT),
     ];
     let theme = cx.theme();
     h_flex()

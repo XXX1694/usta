@@ -282,6 +282,9 @@ impl Terminals {
         event: TerminalViewEvent,
         cx: &mut Context<Self>,
     ) {
+        if event == TerminalViewEvent::TitleChanged {
+            return;
+        }
         if self.tab(session, tab).is_some_and(|tab| tab.agent) {
             match event {
                 TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),

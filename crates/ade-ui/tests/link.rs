@@ -15,11 +15,13 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use support::wakeups::pass;
 use support::{
     agent_says, agent_screen, cockpit, feed, frame, later, open, trace, use_fake_agent, wait_until,
 };
 
 const PRESS: &str = "^[[Z";
+const ARRIVED: usize = 40;
 
 fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -> SessionId {
     let session = cx.update(|window, cx| {
@@ -74,8 +76,8 @@ fn nothing_is_typed_into_the_agent_while_a_card_waits(cx: &mut TestAppContext) {
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card.clone()))]);
 
     cx.update(|window, cx| {
-        assert_eq!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
-        assert_eq!(window.find(ids::COMPOSER_MODE).disabled(), Some(true));
+        assert!(window.try_find(ids::COMPOSER_SEND).is_none());
+        assert!(window.try_find(ids::COMPOSER_MODE).is_none());
         window.click(ids::COMPOSER, cx);
         window.input("yes please", cx);
         window.press("enter", cx);
@@ -216,6 +218,7 @@ fn a_question_without_choices_only_points_to_the_terminal(cx: &mut TestAppContex
     );
     let card_id = card.id;
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
+    pass(ARRIVED, cx);
     cx.update(|window, _| {
         assert!(window.find(ids::question_action(card_id, "skip")).visible());
         assert!(

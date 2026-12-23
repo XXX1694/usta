@@ -28,6 +28,15 @@ pub(super) fn package_in(target: &str) -> Option<&str> {
     is_package(target).then_some(target)
 }
 
+pub(super) fn package_of(target: &str) -> Option<&str> {
+    let target = target.trim();
+    if is_component(target) {
+        target.split_once('/').map(|(package, _)| package)
+    } else {
+        package_in(target)
+    }
+}
+
 pub(super) fn complaint(said: &str) -> Option<String> {
     let complaints: Vec<&str> = said
         .lines()

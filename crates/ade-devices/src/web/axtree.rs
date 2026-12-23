@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::tree::Node;
 
+const HIDDEN: char = '•';
 const SKIPPED: [&str; 3] = ["InlineTextBox", "LineBreak", "ListMarker"];
 const TRUE_STATES: [&str; 6] = [
     "focused", "selected", "disabled", "required", "readonly", "modal",
@@ -45,16 +46,19 @@ fn converted(raw: &Value, known: &HashMap<&str, &Value>) -> Option<Node> {
             ..Node::default()
         });
     }
+    let value = said(&raw["value"]);
     Some(Node {
+        secret: !value.is_empty() && value.chars().all(|letter| letter == HIDDEN),
         reference: raw["backendDOMNodeId"]
             .as_i64()
             .map(|id| format!("e{id}"))
             .unwrap_or_default(),
         role: plain_role(&role),
         name: said(&raw["name"]).trim().to_owned(),
-        value: said(&raw["value"]),
+        value,
         states: states(raw),
         bounds: None,
+        id: String::new(),
         children,
     })
 }

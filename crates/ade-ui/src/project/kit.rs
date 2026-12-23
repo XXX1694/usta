@@ -6,22 +6,25 @@ use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Div, Entity, SharedString, Stateful, Task, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, Stateful, Task, Window, div};
 
+use super::model::model_word;
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
 use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
-use crate::page;
-use crate::tokens::{Type, size, space};
+use crate::page::{self, Leaf};
+use crate::role::Role;
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::row_icon;
+use crate::words::Words as _;
 
-const REMOVES_AGENT: &str = "Its file is deleted from the project's .claude folder.";
+const REMOVES_AGENT: &str = "Its file in the project's .claude folder is deleted.";
 const REMOVES_SKILL: &str =
-    "Its whole folder, with every file in it, is deleted from the project's .claude folder.";
-const ABOUT: &str = "Claude Code finds them in the .claude folder";
+    "Its folder in the project's .claude folder is deleted, with every file in it.";
+const AGENTS: &str = "Agents";
+const SKILLS: &str = "Skills";
+const SUGGESTED: &str = "Suggested";
 const EMPTY: &str = "No agents or skills yet";
 
 pub(super) struct DraftRow {
@@ -54,11 +57,7 @@ pub(super) struct KitFields {
 
 impl KitFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
-        let body = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(8, 24)
-                .placeholder("What this one does and how it should work")
-        });
+        let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(8, 24));
         Self {
             mode: Mode::List,
             name: field("code-reviewer", window, cx),
@@ -164,12 +163,12 @@ fn library_menu(
         .cloned()
         .collect();
     Button::new(ids::KIT_ADD)
-        .outline()
         .label("Add from library")
-        .dropdown_caret(true)
+        .word(cx.theme().foreground, cx)
+        .opens(cx)
         .dropdown_menu(move |menu, _, _| {
             if offered.is_empty() {
-                return menu.item(PopupMenuItem::new("Everything is already here").disabled(true));
+                return menu.item(PopupMenuItem::new("All of it is here").disabled(true));
             }
             offered.iter().fold(menu, |menu, item| {
                 let (view, kind, name) = (view.clone(), item.kind, item.name.clone());
@@ -191,9 +190,9 @@ fn library_menu(
 fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
     let view = cx.weak_entity();
     Button::new(ids::KIT_NEW)
-        .outline()
         .label("New")
-        .dropdown_caret(true)
+        .word(cx.theme().foreground, cx)
+        .opens(cx)
         .dropdown_menu(move |menu, _, _| {
             KitKind::ALL.iter().fold(menu, |menu, kind| {
                 let (view, kind) = (view.clone(), *kind);
@@ -207,10 +206,10 @@ fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
         })
 }
 
-fn kind_icon(kind: KitKind) -> IconName {
-    match kind {
-        KitKind::Agent => IconName::Bot,
-        KitKind::Skill => IconName::BookOpen,
+fn item_icon(item: &KitItem) -> IconName {
+    match item.kind {
+        KitKind::Agent => Role::of(&item.name).icon(),
+        KitKind::Skill => IconName::Sparkles,
     }
 }
 
@@ -218,43 +217,40 @@ fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> St
     let quiet = cx.theme().muted_foreground;
     let kind = item.kind;
     let (edited, removed) = (item.name.clone(), item.name.clone());
-    h_flex()
-        .id(ids::kit_row(kind.label(), &item.name))
-        .w_full()
-        .min_h(size::ROW_TWO)
-        .pl(space::CARD)
-        .pr(space::S3)
-        .py(space::S1)
-        .gap(space::S3)
-        .child(row_icon(kind_icon(kind)).flex_none().text_color(quiet))
+    let sign = h_flex()
+        .flex_none()
+        .h(size::TITLE_LINE)
+        .text_color(quiet)
+        .child(row_icon(item_icon(item)));
+    let words = v_flex()
+        .flex_1()
+        .min_w_0()
         .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
+            h_flex()
+                .gap(space::S3)
+                .type_body()
                 .child(
                     div()
-                        .type_body()
                         .truncate()
                         .child(SharedString::from(item.name.clone())),
                 )
-                .child(
+                .children(item.model.as_deref().map(|model| {
                     div()
-                        .type_caption()
-                        .truncate()
+                        .flex_none()
                         .text_color(quiet)
-                        .child(SharedString::from(item.description.clone())),
-                ),
+                        .child(SharedString::from(model_word(model)))
+                })),
         )
-        .child(
-            div()
-                .flex_none()
-                .type_meta()
-                .text_color(quiet)
-                .child(kind_title(kind)),
-        )
+        .child(page::hint(item.description.clone(), cx).truncate());
+    page::entry(ids::kit_row(kind.label(), &item.name))
+        .items_start()
+        .gap(space::S3)
+        .child(sign)
+        .child(words)
         .child(
             h_flex()
                 .flex_none()
+                .mr(-space::ICON_EDGE)
                 .child(
                     Button::new(ids::kit_edit(kind.label(), &item.name))
                         .ghost()
@@ -287,80 +283,90 @@ fn suggestion(
         return None;
     }
     let add = Button::new(ids::suggestion_use("agents"))
-        .outline()
         .label("Add")
+        .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.add_suggested_agents(project, cx);
         }));
-    Some(page::setting(
-        "Suggested for this project",
-        missing.join(", "),
-        add,
-        cx,
-    ))
+    let names = h_flex()
+        .flex_1()
+        .min_w_0()
+        .flex_wrap()
+        .gap_x(space::S5)
+        .children(missing.iter().map(|name| {
+            h_flex()
+                .gap(space::S3)
+                .type_body()
+                .child(row_icon(Role::of(name).icon()).text_color(cx.theme().muted_foreground))
+                .child(SharedString::from(name.clone()))
+        }));
+    Some(page::entry(ids::setting(SUGGESTED)).child(names).child(add))
 }
 
-fn list(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> AnyElement {
+fn list(
+    project: ProjectId,
+    setup: &ProjectSetup,
+    leaf: Leaf,
+    cx: &Context<ProjectView>,
+) -> AnyElement {
     let missing = missing_agents(setup);
     let actions = h_flex()
-        .gap(space::S2)
+        .child(new_menu(cx))
+        .child(library_menu(project, setup, cx))
         .child(
             Button::new(ids::KIT_IMPORT)
-                .ghost()
                 .label("Import prompts…")
+                .word(cx.theme().foreground, cx)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pick_prompts(window, cx);
                 })),
-        )
-        .child(library_menu(project, setup, cx))
-        .child(new_menu(cx));
+        );
+    let of = |kind: KitKind| {
+        setup
+            .kit
+            .iter()
+            .filter(move |item| item.kind == kind)
+            .map(|item| item_row(project, item, cx))
+            .collect::<Vec<_>>()
+    };
     let none = setup
         .kit
         .is_empty()
         .then(|| page::quiet_row(ids::KIT_EMPTY, EMPTY, cx));
-    let rows = setup
-        .kit
-        .iter()
-        .map(|item| item_row(project, item, cx))
-        .chain(none)
-        .chain(suggestion(project, &missing, cx));
-    page::noted_block(
-        "In this project",
-        Some(ABOUT.into()),
-        Some(actions.into_any_element()),
-        rows,
-        cx,
-    )
-    .into_any_element()
+    let agents: Vec<Stateful<Div>> = of(KitKind::Agent).into_iter().chain(none).collect();
+    let offer = suggestion(project, &missing, cx).into_iter().collect();
+    let skills = of(KitKind::Skill);
+    let sections = [(AGENTS, agents), (SKILLS, skills), (SUGGESTED, offer)]
+        .into_iter()
+        .filter(|(_, rows)| !rows.is_empty())
+        .map(|(title, rows)| page::section(leaf, title, rows, cx));
+    v_flex()
+        .w_full()
+        .child(page::tools(leaf, actions))
+        .children(sections)
+        .into_any_element()
 }
 
 pub(super) fn kit_tab(
     view: &ProjectView,
     project: ProjectId,
     setup: &ProjectSetup,
+    leaf: Leaf,
     cx: &Context<ProjectView>,
 ) -> AnyElement {
-    let theme = cx.theme();
+    let ink = cx.theme().danger;
+    let note = view.forms.kit.note.clone();
     let body = match &view.forms.kit.mode {
-        Mode::List => list(project, setup, cx),
+        Mode::List => list(project, setup, leaf, cx),
         Mode::Edit { kind, original, .. } => {
-            editor::editor(view, project, *kind, original.is_some(), cx)
+            editor::editor(view, project, *kind, original.is_some(), leaf, cx)
         }
-        Mode::Import(rows) => import::import(project, rows, cx),
+        Mode::Import(rows) => import::import(project, rows, leaf, cx),
     };
     v_flex()
         .w_full()
-        .gap(space::S4)
-        .when_some(view.forms.kit.note.clone(), |column, note| {
-            column.child(
-                div()
-                    .id(ids::KIT_NOTE)
-                    .type_meta()
-                    .text_color(theme.warning)
-                    .child(SharedString::from(note))
-                    .test_support(),
-            )
-        })
+        .children(note.map(|note| page::remark(leaf, ids::KIT_NOTE, note, ink)))
         .child(body)
         .into_any_element()
 }

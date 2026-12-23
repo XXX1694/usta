@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbor, currency</title>
+<link rel="stylesheet" href="harbor.css">
+</head>
+<body>
+<div class="status "><span>9:41</span><div class="right"><svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="8" width="3.2" height="4" rx="1"/><rect x="5" y="5.6" width="3.2" height="6.4" rx="1"/><rect x="10" y="3" width="3.2" height="9" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.3 4.2a10.4 10.4 0 0 1 14.4 0"/><path d="M4 7.2a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10.2" r="1" fill="currentColor" stroke="none"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2.3" fill="currentColor"/><path d="M25 4.4v4.2c.9-.3 1.5-1.1 1.5-2.1S25.900 4.700 25 4.400Z" fill="currentColor" opacity=".5"/></svg></div></div>
+<style>
+  .behind { position: absolute; inset: 62px 20px 0; }
+  .behind h1 { font-size: 34px; line-height: 41px; font-weight: 700; }
+  .sheet { top: 108px; padding: 24px 0 0; }
+  .head { height: 32px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; }
+  .head h2 { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.26px; }
+  .close { width: 30px; height: 30px; border-radius: 50%; background: #e9e9ec; color: var(--soft); display: flex; align-items: center; justify-content: center; }
+  .search { margin: 16px 20px 0; height: 40px; border-radius: 12px; background: #e9e9ec; color: var(--soft); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  h3 { margin: 20px 36px 7px; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: -0.08px; color: var(--soft); }
+  .group { margin: 0 20px; background: var(--card); border-radius: 18px; overflow: hidden; }
+  .cur { height: 64px; padding: 0 16px 0 14px; display: flex; align-items: center; gap: 13px; }
+  .cur i { flex: none; width: 40px; height: 40px; border-radius: 13px; font: 600 19px/40px -apple-system, system-ui; letter-spacing: 0; text-align: center; }
+  .cur div { flex: 1; height: 64px; display: flex; flex-direction: column; justify-content: center; border-top: .5px solid var(--line); }
+  .cur:first-child div { border-top: 0; }
+  .cur b { font-weight: 500; }
+  .on b { font-weight: 600; }
+  .check { color: var(--buoy); margin-left: -30px; }
+</style>
+<div class="behind"><h1>New expense</h1></div>
+<div class="dim"></div>
+<div class="sheet"><div class="grab"></div>
+  <div class="head"><h2>Currency</h2><span class="close"><svg class="stroke" width="16" height="16" viewBox="0 0 24 24" style="stroke-width:3"><path d="M5 5l14 14M19 5 5 19"/></svg></span></div>
+  <div class="search"><svg class="stroke" width="18" height="18" viewBox="0 0 24 24" style="stroke-width:2.200"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>Name or code</div>
+  <h3>Last used on this trip</h3>
+  <div class="group">
+<div class="cur on"><i style="background:#f0f0f2;color:#0b0b0c">₸</i><div><b>Kazakhstani tenge</b><span class="caption">KZT · 1 € is 541.20 ₸</span></div><svg class="stroke check" width="22" height="22" viewBox="0 0 24 24" style="stroke-width:2.400"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></div>
+  </div>
+  <h3>All currencies</h3>
+  <div class="group">
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">€</i><div><b>Euro</b><span class="caption">EUR · currency of the trip</span></div></div>
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">£</i><div><b>British pound</b><span class="caption">GBP · 1 € is 0.86 £</span></div></div>
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">Kč</i><div><b>Czech koruna</b><span class="caption">CZK · 1 € is 25.10 Kč</span></div></div>
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">₾</i><div><b>Georgian lari</b><span class="caption">GEL · 1 € is 3.12 ₾</span></div></div>
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">¥</i><div><b>Japanese yen</b><span class="caption">JPY · 1 € is 162 ¥</span></div></div>
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">zł</i><div><b>Polish zloty</b><span class="caption">PLN · 1 € is 4.31 zł</span></div></div>
+<div class="cur"><i style="background:#f0f0f2;color:#0b0b0c">₺</i><div><b>Turkish lira</b><span class="caption">TRY · 1 € is 38.40 ₺</span></div></div>
+  </div>
+</div>
+<div class="home"></div>
+</body>
+</html>

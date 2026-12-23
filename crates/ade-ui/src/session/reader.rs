@@ -29,7 +29,7 @@ impl Reading {
 }
 
 pub(crate) fn to_the_end(lines: usize) -> String {
-    format!("{lines} lines · scroll to read to the end")
+    format!("{lines} lines, scroll for the rest")
 }
 
 fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {
@@ -75,7 +75,7 @@ pub(crate) fn reader(
         .rounded(radius::LG)
         .overflow_hidden()
         .border_1()
-        .border_color(theme.border)
+        .border_color(surface)
         .bg(surface)
         .track_focus(&reading.focus)
         .focus(move |style| style.border_color(ring))

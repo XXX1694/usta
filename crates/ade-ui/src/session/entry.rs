@@ -1,0 +1,183 @@
+use ade_core::{EventId, RowLabel};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, Context, Div, ElementId, Hsla, Role, SharedString, TestSupportExt, div, relative,
+};
+
+use super::SessionView;
+use super::sheet::Sheet;
+use crate::emblem::emblem;
+use crate::fill;
+use crate::ids;
+use crate::theme::layout;
+use crate::tokens::{Type, inner_ring, radius, sheet, space, width};
+use crate::widgets::{ROW_GROUP, inline_icon, mono};
+
+pub(super) struct Toggle {
+    pub key: EventId,
+    pub ix: usize,
+    pub open: bool,
+    pub ringed: bool,
+}
+
+pub(super) struct Line {
+    pub id: ElementId,
+    pub key: EventId,
+    pub icon: IconName,
+    pub named: String,
+    pub at_work: bool,
+    pub tint: Option<Hsla>,
+    pub label: RowLabel,
+    pub extra: Option<AnyElement>,
+    pub said: Option<String>,
+    pub toggle: Option<Toggle>,
+}
+
+fn spoken(line: &Line) -> SharedString {
+    let label = &line.label;
+    let parts = [
+        Some(&line.named),
+        Some(&label.text),
+        label.code.as_ref(),
+        line.said.as_ref(),
+        label.note.as_ref(),
+    ];
+    let parts: Vec<&str> = parts
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts.join(" ").into()
+}
+
+fn quiet_part(text: String) -> Div {
+    div().min_w_0().truncate().child(SharedString::from(text))
+}
+
+pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyElement {
+    let theme = cx.theme();
+    let (quiet, bright, ring) = (theme.muted_foreground, theme.foreground, theme.ring);
+    let hover = fill::hover(cx);
+    let name = spoken(&line);
+    let Line {
+        id,
+        key,
+        icon,
+        named,
+        at_work,
+        tint,
+        label,
+        extra,
+        said,
+        toggle,
+    } = line;
+    let coded = label.code.is_some();
+    let ink = tint.unwrap_or(if at_work { theme.primary } else { quiet });
+    let lit = tint.is_some() || at_work;
+    let sign = emblem(ids::emblem(key), icon, named, sheet::ENTRY, ink)
+        .group_hover(ROW_GROUP, move |sign| {
+            sign.text_color(if lit { ink } else { bright })
+        })
+        .into_any_element();
+    let (beside, inline) = sheet.placed(sign);
+    let rest = (!label.text.is_empty()).then(|| {
+        quiet_part(label.text.clone()).when(coded || said.is_some(), |rest| {
+            rest.flex_none().max_w(width::NAME)
+        })
+    });
+    let body = h_flex()
+        .id(id)
+        .h(sheet::ENTRY)
+        .mx(-space::S2)
+        .px(space::S2)
+        .gap(space::S2)
+        .rounded(radius::MD)
+        .type_meta()
+        .text_color(quiet)
+        .children(inline)
+        .children(rest)
+        .children(said.map(|said| quiet_part(said).text_color(bright)))
+        .children(label.code.map(|code| {
+            mono(code, cx)
+                .min_w_0()
+                .truncate()
+                .group_hover(ROW_GROUP, move |code| code.text_color(bright))
+        }))
+        .children(extra)
+        .children(label.note.map(|note| {
+            quiet_part(note)
+                .text_color(fill::idle(cx))
+                .when(coded, |note| {
+                    note.flex_none().max_w(relative(layout::NOTE_SHARE))
+                })
+                .group_hover(ROW_GROUP, move |note| note.text_color(quiet))
+        }));
+    let row = match toggle {
+        None => sheet.row(beside, body.test_support()),
+        Some(toggle) => {
+            let Toggle {
+                key,
+                ix,
+                open,
+                ringed,
+            } = toggle;
+            let arrow = inline_icon(if open {
+                IconName::ChevronDown
+            } else {
+                IconName::ChevronRight
+            });
+            sheet.row(
+                beside,
+                body.cursor_pointer()
+                    .role(Role::Button)
+                    .aria_label(name)
+                    .aria_expanded(open)
+                    .hover(move |style| style.bg(hover))
+                    .when(ringed, |row| row.shadow(inner_ring(ring)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .when(!open && !ringed, |arrow| {
+                                arrow
+                                    .invisible()
+                                    .group_hover(ROW_GROUP, |arrow| arrow.visible())
+                            })
+                            .child(arrow),
+                    )
+                    .test_support(),
+            )
+        }
+    };
+    row.group(ROW_GROUP).into_any_element()
+}
+
+pub(super) fn answered(
+    id: ElementId,
+    key: EventId,
+    icon: IconName,
+    word: &'static str,
+    body: Div,
+    sheet: Sheet,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let quiet = cx.theme().muted_foreground;
+    let line = sheet::ENTRY;
+    let sign = emblem(ids::emblem(key), icon, word, line, quiet).into_any_element();
+    let (beside, inline) = sheet.placed(sign);
+    let body = h_flex()
+        .id(id)
+        .w_full()
+        .min_h(line)
+        .items_start()
+        .gap(space::S2)
+        .type_meta()
+        .line_height(line)
+        .text_color(quiet)
+        .children(inline)
+        .child(body.flex_1().min_w_0());
+    sheet.row(beside, body.test_support()).into_any_element()
+}

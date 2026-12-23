@@ -2,28 +2,25 @@ use std::path::PathBuf;
 
 use ade_core::ProjectId;
 use ade_project::{Document, Draft, KitKind, plain_name};
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::Input;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Div, PathPromptOptions, SharedString, Stateful, TestSupportExt, Window,
-    div,
-};
+use gpui_kit::{AnyElement, Context, PathPromptOptions, SharedString, TestSupportExt, Window, div};
 
 use super::kit::{DraftRow, Mode};
-use super::{ProjectView, field, form_end, input, written};
+use super::{ProjectView, field, written};
 use crate::cockpit::CenterView;
+use crate::folio::{blank, measure, parted};
 use crate::format::counted;
 use crate::ids;
-use crate::page;
-use crate::tokens::{size, space, width};
-use crate::widgets::{Idle as _, mono};
+use crate::page::Leaf;
+use crate::tokens::{Type, leaf as paper, press, space};
+use crate::words::Words as _;
 
-const ABOUT: &str = "Each file becomes a skill. Claude Code picks a skill by its one-line description, so check them";
+const TITLE: &str = "Import prompts as skills";
 const NAME_RULE: &str = "use lowercase letters, digits and dashes.";
-const NOTHING_FOUND: &str = "That folder has no prompt files: .md, .markdown, .txt or .prompt.";
+const NOTHING_FOUND: &str = "No prompts in that folder: .md, .markdown, .txt or .prompt.";
 
 fn file_name(draft: &Draft) -> String {
     draft
@@ -160,85 +157,77 @@ impl ProjectView {
     }
 }
 
-fn draft_row(row: &DraftRow, cx: &Context<ProjectView>) -> Stateful<Div> {
+fn draft_row(row: &DraftRow, leaf: Leaf, cx: &Context<ProjectView>) -> impl IntoElement + use<> {
     let source = file_name(&row.draft);
     let toggled = source.clone();
-    h_flex()
-        .id(ids::import_row(&source))
+    let quiet = cx.theme().muted_foreground;
+    let tick = h_flex().h(measure::FIELD).max_w_full().child(
+        Checkbox::new(ids::import_include(&source))
+            .small()
+            .accessibility_label(source.clone())
+            .checked(row.include)
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .type_note()
+                    .text_color(quiet)
+                    .child(SharedString::from(source.clone())),
+            )
+            .on_click(cx.listener(move |this, include: &bool, _, cx| {
+                this.include_draft(&toggled, *include, cx);
+            })),
+    );
+    let (beside, over) = if leaf.annotated() {
+        (Some(tick), None)
+    } else {
+        (None, Some(tick))
+    };
+    let body = v_flex()
         .w_full()
-        .items_start()
-        .px(space::CARD)
-        .py(space::S3)
-        .gap(space::S3)
+        .gap(space::S1)
+        .children(over)
         .child(
-            h_flex().h(size::ROW_SM).child(
-                Checkbox::new(ids::import_include(&source))
-                    .checked(row.include)
-                    .on_click(cx.listener(move |this, include: &bool, _, cx| {
-                        this.include_draft(&toggled, *include, cx);
-                    })),
-            ),
+            div()
+                .w(measure::NAME)
+                .child(blank(ids::import_name(&source), &row.name).named("Name")),
         )
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(space::S2)
-                .child(
-                    h_flex()
-                        .gap(space::S3)
-                        .child(
-                            div()
-                                .id(ids::import_name(&source))
-                                .flex_none()
-                                .w(width::NAME)
-                                .child(Input::new(&row.name))
-                                .test_support(),
-                        )
-                        .child(
-                            mono(source.clone(), cx)
-                                .min_w_0()
-                                .truncate()
-                                .text_color(cx.theme().muted_foreground),
-                        ),
-                )
-                .child(input(ids::import_description(&source), &row.description)),
-        )
+        .child(blank(ids::import_description(&source), &row.description).named("Description"));
+    leaf.row(beside, body)
+        .id(ids::import_row(&source))
+        .pt(space::S6)
+        .test_support()
 }
 
 pub(super) fn import(
     project: ProjectId,
     rows: &[DraftRow],
+    leaf: Leaf,
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     let chosen = rows.iter().filter(|row| row.include).count();
-    let buttons = h_flex()
-        .gap(space::S2)
+    let save = Button::new(ids::IMPORT_SAVE)
+        .label(SharedString::from(format!(
+            "Import {}",
+            counted(chosen, "skill")
+        )))
+        .commit(chosen == 0, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.save_import(project, cx);
+        }));
+    let cancel = Button::new(ids::IMPORT_CANCEL)
+        .label("Cancel")
+        .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
+        .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
+    let head = div().type_title().child(TITLE);
+    v_flex()
+        .w_full()
+        .child(leaf.row(None, head).pt(paper::SECTION))
+        .children(rows.iter().map(|row| draft_row(row, leaf, cx)))
         .child(
-            Button::new(ids::IMPORT_CANCEL)
-                .ghost()
-                .label("Cancel")
-                .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx))),
+            leaf.row(None, parted(save, Some(cancel.into_any_element())))
+                .pt(space::S6),
         )
-        .child(
-            Button::new(ids::IMPORT_SAVE)
-                .primary()
-                .label(SharedString::from(format!(
-                    "Import {}",
-                    counted(chosen, "skill")
-                )))
-                .idle_solid(cx, chosen == 0)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.save_import(project, cx);
-                })),
-        );
-    page::noted_block(
-        "Import prompts as skills",
-        Some(ABOUT.into()),
-        None,
-        rows.iter().map(|row| draft_row(row, cx)),
-        cx,
-    )
-    .child(form_end(div().into_any_element(), buttons).pt(space::S2))
-    .into_any_element()
+        .into_any_element()
 }

@@ -65,13 +65,20 @@ pub fn row(line: usize, side: Side, cells: usize) -> Vec<Glyph> {
     let indent = index(hash((seed, 1)), INDENT_STEPS) * INDENT_WIDTH;
     let share = MIN_LENGTH + (1.0 - MIN_LENGTH) * unit(hash((seed, 2)));
     let end = cells.min(indent + (share * cells as f32) as usize);
+    written(seed, indent, end, cells)
+}
+
+fn written(seed: u64, indent: usize, end: usize, cells: usize) -> Vec<Glyph> {
     let mut glyphs = Vec::new();
     let mut at = indent;
     let mut word = 0_usize;
     while at < end {
         let token = TOKENS[index(hash((seed, 3, word)), TOKENS.len())];
+        if at + token.chars().count() > cells {
+            break;
+        }
         let phase = unit(hash((seed, 4, word))) * TAU;
-        for ch in token.chars().take(end - at) {
+        for ch in token.chars() {
             glyphs.push(Glyph {
                 column: at,
                 ch,

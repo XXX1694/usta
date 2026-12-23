@@ -5,31 +5,33 @@ use ade_core::{EventId, TraceEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, ListAlignment, ListState, Pixels, Role, SharedString, TestSupportExt,
-    Window, div, list, relative,
+    AnyElement, Context, Div, FontWeight, ListAlignment, ListState, Pixels, Role, SharedString,
+    TestSupportExt, TextRun, Window, div, list,
 };
 
 use super::SessionView;
-use super::items::body_of;
+use super::items::{body_of, hour};
 use super::reader::to_the_end;
+use super::sheet::rule;
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, inner_ring, radius, size, space};
-use crate::widgets::{inline_icon, row_icon};
+use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};
+use crate::widgets::inline_icon;
 
-const YOU: &str = "You";
 const LESS: &str = "Show less";
 const ROW_CHARS: usize = 72;
 const FOLDS_OVER: usize = 14;
 const FOLDED_ROWS: usize = 11;
 const PAGED_OVER: usize = 60;
 const PAGE_SHARE: f32 = 0.5;
+const CHAPTER_CHARS: usize = 180;
+const MOST_LINES: f32 = 4.;
+const LEAST_OF_THE_LAST: f32 = 0.4;
 
 pub(super) struct Paste {
     lines: Rc<[SharedString]>,
@@ -228,44 +230,95 @@ pub(super) fn prompt(
         None => paragraphs(written(text).map(|line| SharedString::from(line.to_owned())))
             .into_any_element(),
     };
-    let you = h_flex()
-        .id(ids::speaker(key))
-        .flex_none()
-        .h(size::PROSE_LINE + space::S2 * 2.)
-        .child(row_icon(IconName::CircleUserRound).text_color(cx.theme().muted_foreground))
-        .tooltip(|window, cx| Tooltip::new(YOU).build(window, cx));
-    h_flex()
-        .w_full()
-        .items_start()
-        .justify_end()
-        .gap(space::S2)
-        .child(you)
-        .child(
+    let chapter = opens_a_chapter(text);
+    let (line, letter) = if chapter {
+        (size::CHAPTER_LINE, face::CHAPTER)
+    } else {
+        (size::PROSE_LINE, face::PROSE)
+    };
+    let at = hour(event, line, letter, cx);
+    let column = view.sheet().measure(view.room.get());
+    let narrower = chapter
+        .then(|| written(text).next())
+        .flatten()
+        .and_then(|line| measure_of(line, column, window));
+    let turquoise = cx.theme().primary;
+    view.sheet()
+        .row(
+            Some(at),
             v_flex()
                 .id(ids::prompt(key))
+                .relative()
+                .w_full()
                 .min_w_0()
-                .map(|bubble| match paste {
-                    Some(_) => bubble.w(relative(layout::BUBBLE_SHARE)),
-                    None => bubble.max_w(relative(layout::BUBBLE_SHARE)),
+                .map(|said| {
+                    if chapter {
+                        said.type_chapter()
+                    } else {
+                        said.type_prose()
+                    }
                 })
-                .px(space::S4)
-                .py(space::S2)
-                .rounded(radius::XL)
-                .bg(fill::bubble(cx))
-                .type_prose()
-                .child(said)
-                .when(long, |bubble| {
+                .child(rule(turquoise))
+                .child(div().w_full().when_some(narrower, Div::max_w).child(said))
+                .when(long, |said| {
                     let keys = (view.rings(key, window), view.sighted(key));
-                    bubble.child(more(key, ix, open, text, paste, keys, cx))
+                    said.child(more(key, ix, open, text, paste, keys, cx))
                 })
                 .test_support(),
         )
         .into_any_element()
 }
 
+fn balanced(whole: Pixels, column: Pixels) -> Option<Pixels> {
+    let lines = (whole / column).ceil();
+    let last = whole / column - (lines - 1.);
+    if !(2. ..=MOST_LINES).contains(&lines) || last > LEAST_OF_THE_LAST {
+        return None;
+    }
+    Some(((whole + sheet::LONG_WORD * (lines - 1.)) / lines).min(column))
+}
+
+fn measure_of(text: &str, column: Pixels, window: &Window) -> Option<Pixels> {
+    let mut face = window.text_style().font();
+    face.weight = FontWeight::MEDIUM;
+    let run = TextRun {
+        len: text.len(),
+        font: face,
+        color: window.text_style().color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let text = SharedString::from(text.to_owned());
+    let line = window
+        .text_system()
+        .shape_line(text, face::CHAPTER, &[run], None);
+    balanced(line.width, column)
+}
+
+pub(super) fn opens_a_chapter(text: &str) -> bool {
+    written(text).count() == 1 && text.chars().take(CHAPTER_CHARS + 1).count() <= CHAPTER_CHARS
+}
+
 #[cfg(test)]
 mod tests {
+    use gpui_kit::px;
+
     use super::*;
+
+    #[test]
+    fn a_last_line_of_one_word_is_shared_out() {
+        let column = px(580.);
+        assert_eq!(balanced(px(400.), column), None, "one line stays as it is");
+        assert_eq!(balanced(px(1_000.), column), None, "the last line is long");
+        let two = balanced(px(660.), column).unwrap();
+        assert!(two < px(400.) && two * 2. > px(660.), "{two:?}");
+        assert_eq!(
+            balanced(px(8_000.), column),
+            None,
+            "a long text is no chapter"
+        );
+    }
 
     #[test]
     fn a_prompt_folds_by_what_it_takes_on_the_screen() {
@@ -273,6 +326,13 @@ mod tests {
         assert!(folds(&"a line\n".repeat(FOLDS_OVER + 1)));
         assert!(!folds(&"\n\n".repeat(100)), "empty lines are not drawn");
         assert!(folds(&"word ".repeat(400)), "one line can be long");
+    }
+
+    #[test]
+    fn a_short_prompt_is_set_as_a_heading_and_a_long_one_as_text() {
+        assert!(opens_a_chapter("Add Face ID to the sign-in screen"));
+        assert!(!opens_a_chapter("one\ntwo"));
+        assert!(!opens_a_chapter(&"слово ".repeat(60)));
     }
 
     #[test]

@@ -15,18 +15,21 @@ fn attached(adb: &Fake) -> AndroidDevice {
         .unwrap()
 }
 
-fn typing(text: &str) -> Vec<String> {
+const TYPING: &str = "-s emulator-5554 shell sh";
+
+fn typing(text: &str) -> String {
     let stage = Stage::open();
-    let adb = stage.fake("adb").build();
+    let adb = stage.fake("adb").hearing(TYPING, says("")).build();
     attached(&adb).type_text(text, None).unwrap();
-    adb.calls()
+    assert_eq!(adb.calls(), lines(&[TYPING]));
+    adb.heard()
 }
 
 #[test]
 fn typed_spaces_become_percent_s_inside_single_quotes() {
     assert_eq!(
         typing("hello big world"),
-        lines(&["-s emulator-5554 shell input text 'hello%sbig%sworld'"])
+        "input text 'hello%sbig%sworld'\n"
     );
 }
 
@@ -34,9 +37,7 @@ fn typed_spaces_become_percent_s_inside_single_quotes() {
 fn typed_shell_characters_stay_inside_the_quotes() {
     assert_eq!(
         typing(r#"it's "a" $HOME; `id` & (x) > y \ *"#),
-        lines(&[
-            r#"-s emulator-5554 shell input text 'it'\''s%s"a"%s$HOME;%s`id`%s&%s(x)%s>%sy%s\%s*'"#
-        ])
+        "input text 'it'\\''s%s\"a\"%s$HOME;%s`id`%s&%s(x)%s>%sy%s\\%s*'\n"
     );
 }
 
@@ -44,22 +45,42 @@ fn typed_shell_characters_stay_inside_the_quotes() {
 fn a_literal_percent_s_is_typed_in_two_goes() {
     assert_eq!(
         typing("100%sure thing"),
-        lines(&[
-            "-s emulator-5554 shell input text '100%'",
-            "-s emulator-5554 shell input text 'sure%sthing'",
-        ])
+        "input text '100%' && input text 'sure%sthing'\n"
+    );
+}
+
+#[test]
+fn a_failed_typing_does_not_say_what_was_typed() {
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on(TYPING, fails("sh: 'hunter2': inaccessible or not found"))
+        .build();
+
+    let error = attached(&adb).type_text("hunter2", None).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "adb -s emulator-5554 shell sh failed: the text could not be typed"
     );
 }
 
 #[test]
 fn typing_nothing_calls_nothing() {
-    assert!(typing("").is_empty());
+    let stage = Stage::open();
+    let adb = stage.fake("adb").build();
+    attached(&adb).type_text("", None).unwrap();
+    assert!(adb.calls().is_empty());
 }
 
 #[test]
 fn type_text_taps_the_field_first() {
     let stage = Stage::open();
-    let adb = stage.fake("adb").on(DUMP, says(LOGIN)).build();
+    let adb = stage
+        .fake("adb")
+        .on(DUMP, says(LOGIN))
+        .hearing(TYPING, says(""))
+        .build();
     let mut device = attached(&adb);
     device.tree().unwrap();
 
@@ -67,12 +88,9 @@ fn type_text_taps_the_field_first() {
 
     assert_eq!(
         adb.calls(),
-        lines(&[
-            DUMP,
-            "-s emulator-5554 shell input tap 540 706",
-            "-s emulator-5554 shell input text 'pat@example.com'",
-        ])
+        lines(&[DUMP, "-s emulator-5554 shell input tap 540 706", TYPING,])
     );
+    assert_eq!(adb.heard(), "input text 'pat@example.com'\n");
 }
 
 #[test]

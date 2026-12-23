@@ -6,17 +6,19 @@ mod menu;
 mod nav;
 mod row;
 
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, TaskSession, time};
+use ade_core::{Project, ProjectId, SessionId, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, Focusable as _, Pixels, ScrollHandle, Subscription,
-    TestSupportExt, Window, div,
+    TestSupportExt, Window, canvas, div,
 };
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
@@ -30,7 +32,7 @@ use crate::{ids, new_session};
 use keys::Spot;
 use nav::{hint, nav_row};
 
-const NOTHING_FOUND: &str = "No session matches";
+const NOTHING_FOUND: &str = "No matches";
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
@@ -39,7 +41,9 @@ pub struct Sidebar {
     folds: Toggles<GroupKey>,
     walk: Walk<Spot>,
     scroll: ScrollHandle,
-    _subscriptions: [Subscription; 2],
+    overflows: Rc<Cell<bool>>,
+    pointed: Option<SessionId>,
+    _subscriptions: [Subscription; 3],
 }
 
 struct Group {
@@ -54,6 +58,7 @@ impl Sidebar {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&search, |_, _, cx| cx.notify()),
             cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
                 if matches!(
                     event,
@@ -70,8 +75,26 @@ impl Sidebar {
             folds: Toggles::default(),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
+            overflows: Rc::default(),
+            pointed: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    fn overflow_watch(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (scroll, overflows) = (self.scroll.clone(), Rc::clone(&self.overflows));
+        let view = cx.entity();
+        canvas(
+            move |_, window, cx| {
+                let found = scroll.max_offset().y > Pixels::ZERO;
+                if overflows.replace(found) != found {
+                    window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_0()
     }
 
     pub fn searching(&self, cx: &App) -> gpui_kit::FocusHandle {
@@ -213,7 +236,7 @@ impl Sidebar {
     fn rows(
         &self,
         group: &Group,
-        shown: Option<ade_core::SessionId>,
+        shown: Option<SessionId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -236,7 +259,7 @@ impl Sidebar {
         let body: Vec<AnyElement> = group
             .sessions
             .iter()
-            .map(|session| self.session_row(session, shown == Some(session.id), now, window, cx))
+            .map(|session| self.late_row(session, shown == Some(session.id), now, cx))
             .collect();
         Some(reveal.clip(v_flex().w_full().children(body), natural))
     }
@@ -304,19 +327,18 @@ impl Render for Sidebar {
         let theme = cx.theme();
         let head = column_head::column_head(
             ids::SIDEBAR_HEAD,
-            theme.sidebar,
             Rule::Open,
             column_head::sidebar_row(&self.cockpit, window, cx),
             cx,
         );
         v_flex()
             .size_full()
-            .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
             .child(head)
             .child(navigation)
             .child(
                 div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
                     .on_key_down(cx.listener(|this, event, window, cx| {
@@ -326,7 +348,17 @@ impl Render for Sidebar {
                         ids::SIDEBAR_GROUPS,
                         &self.scroll,
                         v_flex().px(space::S2).pb(space::S3).children(blocks),
-                    )),
+                        cx,
+                    ))
+                    .child(self.overflow_watch(cx))
+                    .when(self.overflows.get(), |list| {
+                        list.child(
+                            column_head::edge(cx)
+                                .id(ids::SIDEBAR_EDGE)
+                                .bottom_0()
+                                .test_support(),
+                        )
+                    }),
             )
             .child(foot)
     }

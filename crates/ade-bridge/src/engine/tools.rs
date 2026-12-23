@@ -1,3 +1,4 @@
+use ade_core::deeds;
 use ade_core::{
     EventBus, PermissionDecision, TaskState, ToolStatus, TraceEvent, TraceKind, TracePayload,
     refused_by_claude,
@@ -14,6 +15,7 @@ use crate::describe::{
 };
 use crate::event::ToolCall;
 use crate::patch::file_change;
+use crate::private::kept;
 
 const OUTPUT_LIMIT: usize = 24 * 1024;
 const LAUNCHED: &str = "async_launched";
@@ -25,7 +27,8 @@ impl Live {
         }
         self.moves_on(by, call, bus);
         let tool = call.tool_name.as_str();
-        self.uses_a_tool(by, activity(tool, &call.tool_input));
+        let named = call.named.as_deref();
+        self.uses_a_tool(by, activity(tool, &call.tool_input, named));
         match tool {
             "TodoWrite" if by.is_main() => self.todos(&call.tool_input),
             "TaskUpdate" if by.is_main() => self.task_update(&call.tool_input),
@@ -35,7 +38,7 @@ impl Live {
             return;
         }
         self.close_message(by, bus);
-        let row = self.started(by, tool, &call.tool_input);
+        let row = self.started(by, tool, &call.tool_input, named);
         bus.publish_trace(row.clone());
         self.tools.start(by, call, row);
     }
@@ -47,21 +50,21 @@ impl Live {
         let row = match self.tools.end_known(call.tool_use_id.as_deref()) {
             Some(row) => row,
             None => {
-                let row = self.started(by, &call.tool_name, &call.tool_input);
+                let row = self.started(by, &call.tool_name, &call.tool_input, None);
                 self.tools.end(call.tool_use_id.as_deref(), || row.clone())
             }
         };
         bus.publish_trace(settled(row, Outcome::Failed(NOT_ALLOWED.to_owned())));
     }
 
-    fn started(&self, by: &Agent, tool: &str, input: &Value) -> TraceEvent {
+    fn started(&self, by: &Agent, tool: &str, input: &Value, named: Option<&str>) -> TraceEvent {
         if tool == "Bash" {
             let command = input
                 .get("command")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
             return self
-                .trace_by(by, TraceKind::Command, summary(tool, input))
+                .trace_by(by, TraceKind::Command, summary(tool, input, named))
                 .with_payload(TracePayload::Command {
                     command: command.to_owned(),
                     exit_code: None,
@@ -73,10 +76,10 @@ impl Live {
         } else {
             TraceKind::ToolCall
         };
-        self.trace_by(by, kind, summary(tool, input))
+        self.trace_by(by, kind, summary(tool, input, named))
             .with_payload(TracePayload::Tool {
                 tool: tool_label(tool),
-                input: input.clone(),
+                input: kept(tool, input).into_owned(),
                 output: None,
                 status: ToolStatus::Running,
             })
@@ -94,7 +97,7 @@ impl Live {
     }
 
     fn ended(&mut self, by: &Agent, tool: &str, input: &Value, id: Option<&str>) -> TraceEvent {
-        let unheard = self.started(by, tool, input);
+        let unheard = self.started(by, tool, input, None);
         self.tools.end(id, || unheard)
     }
 
@@ -186,7 +189,7 @@ impl Live {
     }
 
     pub(super) fn denied_by_claude(&mut self, by: &Agent, call: &ToolCall, bus: &EventBus) {
-        let tool = tool_label(&call.tool_name);
+        let tool = deeds::label(&call.tool_name);
         let what = detail(&call.tool_name, &call.tool_input);
         let event = self
             .trace_by(

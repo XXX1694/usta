@@ -15,9 +15,16 @@ pub struct Loans {
     book: Arc<Mutex<Book>>,
 }
 
+#[derive(Debug)]
 pub struct Loan {
     loans: Loans,
-    entry: u64,
+    entry: Option<u64>,
+}
+
+impl Loan {
+    pub fn stays_owed(mut self) {
+        self.entry = None;
+    }
 }
 
 impl Loans {
@@ -28,7 +35,7 @@ impl Loans {
         book.owed.insert(entry, Box::new(give_back));
         Loan {
             loans: self.clone(),
-            entry,
+            entry: Some(entry),
         }
     }
 
@@ -60,7 +67,9 @@ impl fmt::Debug for Loans {
 
 impl Drop for Loan {
     fn drop(&mut self) {
-        self.loans.book().owed.remove(&self.entry);
+        if let Some(entry) = self.entry {
+            self.loans.book().owed.remove(&entry);
+        }
     }
 }
 

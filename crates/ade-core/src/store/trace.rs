@@ -74,7 +74,8 @@ pub(super) fn upsert(connection: &Connection, event: &TraceEvent) -> Result<(), 
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) \
          ON CONFLICT (id) DO UPDATE SET parent_id = excluded.parent_id, stage = excluded.stage, \
          agent = excluded.agent, kind = excluded.kind, summary = excluded.summary, \
-         payload = excluded.payload, started_at = excluded.started_at, \
+         payload = excluded.payload, started_at = CASE excluded.kind WHEN 'drawing' THEN \
+         min(trace_events.started_at, excluded.started_at) ELSE excluded.started_at END, \
          finished_at = excluded.finished_at, activity_id = excluded.activity_id, \
          level = excluded.level",
         params![

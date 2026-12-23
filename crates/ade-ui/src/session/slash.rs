@@ -63,14 +63,14 @@ pub struct Command {
 
 pub const COMMANDS: [Command; 4] = [
     Command {
-        label: "Compact the context",
+        label: "Compact context",
         text: "/compact",
         icon: IconName::Layers,
     },
     Command {
-        label: "Review the changes",
+        label: "Review changes",
         text: "/review",
-        icon: IconName::Eye,
+        icon: IconName::Glasses,
     },
     Command {
         label: "Security review",
@@ -85,7 +85,7 @@ pub const COMMANDS: [Command; 4] = [
 ];
 
 pub const CLEAR: Command = Command {
-    label: "Clear the conversation",
+    label: "Clear conversation",
     text: "/clear",
     icon: IconName::Trash,
 };
@@ -102,12 +102,12 @@ impl Pick {
     pub fn command(self) -> Command {
         match self {
             Pick::Goal => Command {
-                label: "Work until it is done",
+                label: "Goal",
                 text: "/goal",
                 icon: IconName::Target,
             },
             Pick::Effort => Command {
-                label: "Change the effort",
+                label: "Effort",
                 text: "/effort",
                 icon: IconName::Gauge,
             },
@@ -159,16 +159,6 @@ pub fn model_command(model: ModelChoice) -> String {
 
 pub fn effort_command(effort: Effort) -> String {
     format!("/effort {}", effort.level())
-}
-
-pub fn effort_hint(effort: Effort) -> &'static str {
-    match effort {
-        Effort::Low => "Quick and light",
-        Effort::Medium => "Everyday work",
-        Effort::High => "Careful and thorough",
-        Effort::Xhigh => "Deep, for hard problems",
-        Effort::Max => "Everything it has",
-    }
 }
 
 #[cfg(test)]

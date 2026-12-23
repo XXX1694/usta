@@ -27,7 +27,7 @@ fn a_subagent_nobody_hears_again_does_not_keep_the_session_working() {
     let almost = LONGEST_COMMAND - Duration::from_secs(1);
     assert_eq!(
         after(&mut live, almost, &bus),
-        (AgentStatus::Working, "1 subagent is working".to_owned())
+        (AgentStatus::Working, "1 subagent working".to_owned())
     );
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
@@ -77,6 +77,7 @@ fn late_tool(live: &mut Live, bus: &EventBus) {
         tool_name: "Bash".to_owned(),
         tool_input: serde_json::json!({ "command": "ls" }),
         tool_use_id: Some("toolu_late".to_owned()),
+        ..ToolCall::default()
     };
     live.tool_started(&Agent::Main, &call, bus);
 }

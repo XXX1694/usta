@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::label::{event_failed, event_label, merged_label};
+use crate::deeds;
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
@@ -13,6 +14,8 @@ pub enum RowKind {
     Git,
     Subagent,
     Device,
+    Board,
+    Redrawn,
     Tool,
     Work,
 }
@@ -22,15 +25,20 @@ impl RowKind {
         match event.kind {
             TraceKind::FileEdit => Some(RowKind::Edit),
             TraceKind::Subagent => Some(RowKind::Subagent),
-            TraceKind::DeviceAction => Some(RowKind::Device),
+            TraceKind::Drawing => Some(RowKind::Redrawn),
+            TraceKind::DeviceAction => Some(match event.board_run() {
+                Some(_) => RowKind::Board,
+                None => RowKind::Device,
+            }),
             TraceKind::Command => Some(match &event.payload {
                 TracePayload::Command { command, .. } if is_git(command) => RowKind::Git,
                 _ => RowKind::Command,
             }),
-            TraceKind::ToolCall => Some(match &event.payload {
-                TracePayload::Tool { tool, .. } => Self::of_tool(tool),
-                _ => RowKind::Tool,
-            }),
+            TraceKind::ToolCall => match &event.payload {
+                TracePayload::Tool { tool, .. } if deeds::is_silent(tool) => None,
+                TracePayload::Tool { tool, .. } => Some(Self::of_tool(tool)),
+                _ => Some(RowKind::Tool),
+            },
             _ => None,
         }
     }
@@ -39,15 +47,18 @@ impl RowKind {
         match tool {
             "Read" | "NotebookRead" => RowKind::Read,
             "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => RowKind::Edit,
-            "Grep" | "Glob" | "WebSearch" | "ToolSearch" => RowKind::Search,
+            "Grep" | "Glob" | "WebSearch" => RowKind::Search,
             "Bash" => RowKind::Command,
             "Task" | "Agent" => RowKind::Subagent,
+            ours if deeds::of(ours).is_some() => RowKind::Device,
             _ => RowKind::Tool,
         }
     }
 
     pub fn joins(self, next: RowKind) -> bool {
-        self != RowKind::Subagent && next != RowKind::Subagent
+        let stands_alone =
+            |kind| matches!(kind, RowKind::Subagent | RowKind::Board | RowKind::Redrawn);
+        !stands_alone(self) && !stands_alone(next)
     }
 }
 

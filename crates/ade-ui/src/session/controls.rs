@@ -1,27 +1,27 @@
 use crate::widgets::Idle as _;
 use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Window, div};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Hsla, Window, div};
 
 use super::SessionView;
 use super::slash::{self, CLEAR, COMMANDS, Command};
 use crate::cockpit::Cockpit;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, press, space};
 use crate::widgets::row_icon;
+use crate::words::Words as _;
 
 const MODEL_LABEL: &str = "Model";
-const MODEL_HINT: &str = "Switch the model: /model";
-const PLUS_HINT: &str = "Mention files and run Claude Code commands";
+const MODEL_HINT: &str = "Model: /model";
+const PLUS_HINT: &str = "Files and commands";
 const MENTION_LABEL: &str = "Mention files…";
-const COMMANDS_LABEL: &str = "Commands";
 const GOAL_LABEL: &str = "Goal";
 const GOAL_HINT: &str = "Work until it is done: /goal";
-const MODE_HINT: &str = "Permission mode";
+const MODE_HINT: &str = "Permissions";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Room {
@@ -43,11 +43,17 @@ impl Controls<'_> {
         if self.enabled { ready } else { self.blocked }
     }
 
+    pub fn set(&self, button: Button, cx: &App) -> Button {
+        button
+            .control(cx)
+            .when(self.room == Room::Tight, |button| button.px(press::TIGHT))
+    }
+
     pub fn plus(&self, commands: bool, cx: &App) -> AnyElement {
         let view = self.view.clone();
         if !commands {
             return Button::new(ids::COMPOSER_PLUS)
-                .ghost()
+                .map(|button| self.set(button, cx))
                 .icon(IconName::Paperclip)
                 .idle(cx, !self.enabled)
                 .tooltip(self.hint(MENTION_LABEL))
@@ -57,23 +63,26 @@ impl Controls<'_> {
                 .into_any_element();
         }
         Button::new(ids::COMPOSER_PLUS)
-            .ghost()
+            .map(|button| self.set(button, cx))
             .icon(IconName::Plus)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(PLUS_HINT))
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 let attach = view.clone();
                 let clear = view.clone();
+                let mention = PopupMenuItem::element(|_, cx| {
+                    let ink = cx.theme().muted_foreground;
+                    menu_line(IconName::Paperclip, MENTION_LABEL, "@", ink, cx)
+                });
+                let clearing = PopupMenuItem::element(|_, cx| {
+                    let ink = cx.theme().danger;
+                    menu_line(CLEAR.icon, CLEAR.label, CLEAR.text, ink, cx).text_color(ink)
+                });
                 let menu = menu
-                    .item(
-                        PopupMenuItem::new(MENTION_LABEL)
-                            .icon(IconName::Paperclip)
-                            .on_click(move |_, window, cx| {
-                                attach.update(cx, |view, cx| view.attach(window, cx));
-                            }),
-                    )
-                    .separator()
-                    .label(COMMANDS_LABEL);
+                    .item(mention.on_click(move |_, window, cx| {
+                        attach.update(cx, |view, cx| view.attach(window, cx));
+                    }))
+                    .separator();
                 COMMANDS
                     .into_iter()
                     .fold(menu, |menu, command| {
@@ -85,14 +94,9 @@ impl Controls<'_> {
                         }))
                     })
                     .separator()
-                    .item(
-                        PopupMenuItem::new(format!("{}…", CLEAR.label))
-                            .icon(CLEAR.icon)
-                            .danger()
-                            .on_click(move |_, window, cx| {
-                                clear.update(cx, |view, cx| view.confirm_clear(window, cx));
-                            }),
-                    )
+                    .item(clearing.danger().on_click(move |_, window, cx| {
+                        clear.update(cx, |view, cx| view.confirm_clear(window, cx));
+                    }))
             })
             .into_any_element()
     }
@@ -107,16 +111,15 @@ impl Controls<'_> {
         let current = self.session.permission_mode;
         let session = self.session.id;
         let button = Button::new(ids::COMPOSER_MODE)
-            .ghost()
-            .icon(IconName::ShieldCheck)
+            .map(|button| self.set(button, cx))
             .label(current.label())
-            .dropdown_caret(self.room > Room::Tight)
+            .opens(cx)
             .idle(cx, locked)
             .tooltip(format!("{MODE_HINT}: {}", current.label()))
             .flex_shrink_1()
             .min_w_0();
         button
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 modes.iter().fold(menu, |menu, mode| {
                     let cockpit = cockpit.clone();
                     let mode = *mode;
@@ -139,18 +142,13 @@ impl Controls<'_> {
         let current = self.session.model.as_deref().and_then(ModelChoice::named);
         let label = current.map_or(MODEL_LABEL, ModelChoice::label);
         let button = Button::new(ids::COMPOSER_MODEL)
-            .ghost()
-            .icon(IconName::Cpu)
-            .dropdown_caret(self.room > Room::Tight)
+            .map(|button| self.set(button, cx))
+            .label(label)
+            .opens(cx)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
-        let button = if self.room > Room::Tight {
-            button.label(label)
-        } else {
-            button
-        };
         button
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 ModelChoice::ALL.into_iter().fold(menu, |menu, model| {
                     let view = view.clone();
                     menu.item(
@@ -169,17 +167,13 @@ impl Controls<'_> {
 
     pub fn goal(&self, on: bool, cx: &Context<SessionView>) -> AnyElement {
         let button = Button::new(ids::COMPOSER_GOAL)
-            .ghost()
-            .icon(IconName::Target)
+            .map(|button| self.set(button, cx))
+            .label(GOAL_LABEL)
             .selected(on)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(GOAL_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_goal_mode(window, cx)));
-        if self.room == Room::Roomy {
-            button.label(GOAL_LABEL).into_any_element()
-        } else {
-            button.into_any_element()
-        }
+        button.into_any_element()
     }
 }
 
@@ -187,25 +181,25 @@ fn command_item(command: Command) -> PopupMenuItem {
     PopupMenuItem::element(move |_, cx| command_row(command, cx))
 }
 
-pub fn command_row(command: Command, cx: &App) -> gpui_kit::Div {
+pub fn command_row(command: Command, cx: &App) -> Div {
+    let ink = cx.theme().muted_foreground;
+    menu_line(command.icon, command.label, command.text, ink, cx)
+}
+
+fn menu_line(icon: IconName, label: &'static str, typed: &'static str, ink: Hsla, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()
         .w_full()
         .gap(space::S2)
-        .child(row_icon(command.icon).text_color(theme.muted_foreground))
+        .child(row_icon(icon).text_color(ink))
+        .child(div().flex_1().min_w_0().truncate().child(label))
         .child(
             div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .child(SharedString::from(command.label)),
-        )
-        .child(
-            div()
+                .pl(space::S4)
                 .type_meta()
                 .font_family(theme.mono_font_family.clone())
                 .text_color(theme.muted_foreground)
-                .child(SharedString::from(command.text)),
+                .child(typed),
         )
 }
 

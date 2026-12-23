@@ -1,27 +1,30 @@
 use std::sync::Arc;
 
-use ade_core::{SessionId, Surface, TaskSession, TraceEvent};
+use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, div};
+use gpui_kit::{AnyElement, App, Context, div};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
+use crate::agent_look::{Sign, sign_of};
+use crate::cockpit::surface_of;
 use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
+use crate::shortcuts::ShowBoard;
+use crate::theme::layout;
 use crate::tokens::{size, space};
-use crate::widgets::empty_state;
+use crate::widgets::{empty_state, inline_icon};
+use crate::words::Words as _;
 
+const BOARD: &str = "Device board";
 const NO_ADDRESS: &str = "No preview address";
-const NO_ADDRESS_NOTE: &str = "Say in the project settings where the running app answers.";
-const BAD_ADDRESS: &str = "This preview address cannot be opened";
-const BAD_ADDRESS_NOTE: &str = "It has to start with http:// or https://.";
-const NOT_OPENED: &str = "The page shows here when the agent opens it with Usta's device tools.";
-const NO_PROJECT: &str = "This session has no project to preview";
-const NO_SURFACE: &str = "Nothing to preview";
-const NO_SURFACE_NOTE: &str = "Usta found no app, page or server in this project.";
+const BAD_ADDRESS: &str = "The preview address has to start with http:// or https://";
+const NO_PROJECT: &str = "This session has no project";
+const NO_SURFACE: &str = "No app, page or server in this project";
 
 pub(super) struct Stage {
     pub(super) body: AnyElement,
@@ -37,11 +40,11 @@ impl Stage {
     }
 }
 
-fn open_settings(panel: &Panel, session: SessionId) -> AnyElement {
+fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
     let cockpit = panel.cockpit.clone();
     Button::new(ids::PREVIEW_SETTINGS)
-        .outline()
-        .label("Open project settings")
+        .label("Project settings")
+        .offered(cx.theme().foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
         })
@@ -54,27 +57,21 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
         .read(cx)
         .preview_address(session)
         .map(str::to_owned);
-    let (title, note, action) = match address {
-        None => (
-            NO_ADDRESS.to_owned(),
-            NO_ADDRESS_NOTE,
-            open_settings(panel, session),
-        ),
-        Some(address) if !is_web_address(&address) => (
-            BAD_ADDRESS.to_owned(),
-            BAD_ADDRESS_NOTE,
-            open_settings(panel, session),
-        ),
+    let (title, action) = match address {
+        None => (NO_ADDRESS.to_owned(), open_settings(panel, session, cx)),
+        Some(address) if !is_web_address(&address) => {
+            (BAD_ADDRESS.to_owned(), open_settings(panel, session, cx))
+        }
         Some(address) => {
             let opened = address.clone();
             let open = Button::new(ids::PREVIEW_OPEN)
-                .outline()
-                .label("Open in the browser")
+                .label("Open in browser")
+                .offered(cx.theme().foreground, cx)
                 .on_click(move |_, _, cx| cx.open_url(&opened));
-            (address, NOT_OPENED, open.into_any_element())
+            (address, open.into_any_element())
         }
     };
-    Stage::filled(empty_state(title, Some(note.into()), Some(action), cx).into_any_element())
+    Stage::filled(empty_state(title, Some(action), cx).into_any_element())
 }
 
 pub(super) fn preview(
@@ -86,12 +83,11 @@ pub(super) fn preview(
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
     if view.state().project_of(session).is_none() {
-        return empty_state(NO_PROJECT, None, None, cx).into_any_element();
+        return empty_state(NO_PROJECT, None, cx).into_any_element();
     }
     let Some(active) = view.active_surface() else {
-        let action = open_settings(panel, session.id);
-        let note = Some(NO_SURFACE_NOTE.into());
-        return empty_state(NO_SURFACE, note, Some(action), cx).into_any_element();
+        let action = open_settings(panel, session.id, cx);
+        return empty_state(NO_SURFACE, Some(action), cx).into_any_element();
     };
     let run = RunControl::of(panel, session.id, cx);
     let stage = match active {
@@ -102,25 +98,81 @@ pub(super) fn preview(
             None => live::waiting(device, &run, cx, panel),
         },
     };
+    let steps = steps_on(active, &view.surfaces_of(session), steps);
     let surfaces = surfaces(panel, session, active, cx);
     let control = strip_control(&run, stage.runs_here, cx);
-    let strip = (surfaces.is_some() || control.is_some()).then(|| {
+    let board = (active != Surface::Runtime).then(|| several_devices(panel, cx));
+    let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
         h_flex()
             .flex_none()
             .h(size::SUBBAR)
-            .px(space::S3)
+            .px(space::S5)
             .gap(space::S3)
+            .bg(cx.theme().background)
             .children(surfaces)
-            .child(h_flex().flex_1().min_w_0().justify_end().children(control))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .justify_end()
+                    .gap(space::S1)
+                    .children(board)
+                    .children(control),
+            )
     });
     v_flex()
         .size_full()
         .children(strip)
         .child(div().flex_1().min_h_0().child(stage.body))
         .when(!steps.is_empty(), |body| {
-            body.child(verification::verification(steps, cx))
+            body.child(verification::verification(&steps, cx))
         })
         .into_any_element()
+}
+
+fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec<Arc<TraceEvent>> {
+    let place = |step: &TraceEvent| match &step.payload {
+        TracePayload::Device { platform, .. } => surface_of(platform),
+        _ => None,
+    };
+    let is_here = |step: &&Arc<TraceEvent>| {
+        active == Surface::Runtime
+            || place(step).is_none_or(|surface| surface == active || !tabs.contains(&surface))
+    };
+    steps.iter().filter(is_here).cloned().collect()
+}
+
+fn several_devices(panel: &Panel, cx: &App) -> Button {
+    let cockpit = panel.cockpit.clone();
+    let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
+    Button::new(ids::PREVIEW_BOARD)
+        .icon(inline_icon(IconName::Columns3))
+        .when(roomy, |button| button.label(BOARD))
+        .accessibility_label(BOARD)
+        .tooltip_with_action(BOARD, &ShowBoard, None)
+        .word(cx.theme().muted_foreground, cx)
+        .on_click(move |_, _, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));
+        })
+}
+
+fn signs(
+    panel: &Panel,
+    session: &TaskSession,
+    tabs: &[Surface],
+    active: Surface,
+    cx: &App,
+) -> Vec<Vec<Sign>> {
+    let cockpit = panel.cockpit.read(cx);
+    let agents = tabs.iter().map(|tab| cockpit.agents_on(session, *tab));
+    let agents: Vec<Vec<Option<String>>> = agents.collect();
+    let is_elsewhere = |(tab, there): (&Surface, &Vec<_>)| *tab != active && !there.is_empty();
+    if !tabs.iter().zip(&agents).any(is_elsewhere) {
+        return vec![Vec::new(); tabs.len()];
+    }
+    let sign = |agent: &Option<String>| sign_of(agent.as_deref());
+    let signs = agents.iter().map(|there| there.iter().map(sign).collect());
+    signs.collect()
 }
 
 fn surfaces(
@@ -137,11 +189,15 @@ fn surfaces(
         .iter()
         .position(|surface| *surface == active)
         .unwrap_or_default();
+    let signs = signs(panel, session, &surfaces, active, cx);
     let pick = panel.cockpit.clone();
     let choices = surfaces.clone();
     Some(segmented(
         ids::PREVIEW_SURFACES,
-        surfaces.iter().map(|surface| Segment::new(surface.label())),
+        surfaces
+            .iter()
+            .zip(signs)
+            .map(|(surface, signs)| Segment::new(surface.label()).worked_on_by(signs)),
         selected,
         move |index: &usize, _, cx| {
             if let Some(surface) = choices.get(*index).copied() {

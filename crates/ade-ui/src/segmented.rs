@@ -3,14 +3,18 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Hsla, SharedString, Window, div};
 
+use crate::agent_look::Sign;
 use crate::fill;
 use crate::theme::layout;
-use crate::tokens::{Type, inner_ring, radius, size, space};
+use crate::tokens::{Type, inner_ring, radius, size, space, toc::HOVERED};
+
+const AT_WORK: &str = "an agent works here";
 
 pub struct Segment {
     label: SharedString,
     count: Option<(usize, Hsla)>,
     missing: Option<&'static str>,
+    signs: Vec<Sign>,
 }
 
 impl Segment {
@@ -19,11 +23,17 @@ impl Segment {
             label: label.into(),
             count: None,
             missing: None,
+            signs: Vec::new(),
         }
     }
 
     pub fn counted(mut self, count: usize, color: Hsla) -> Self {
         self.count = (count > 0).then_some((count, color));
+        self
+    }
+
+    pub fn worked_on_by(mut self, signs: Vec<Sign>) -> Self {
+        self.signs = signs;
         self
     }
 
@@ -35,7 +45,8 @@ impl Segment {
     fn spoken(&self) -> SharedString {
         match self.missing {
             Some(why) => format!("{}, {why}", self.label).into(),
-            None => self.label.clone(),
+            None if self.signs.is_empty() => self.label.clone(),
+            None => format!("{}, {AT_WORK}", self.label).into(),
         }
     }
 }
@@ -80,46 +91,50 @@ fn track(
     let bright = theme.foreground;
     let quiet = theme.muted_foreground;
     let idle = fill::idle(cx);
-    let lifted = fill::selected(cx);
+    let hover = fill::hover(cx);
+    let pressed = fill::pressed(cx);
     let focus = inner_ring(theme.ring);
-    let corner = radius::MD - space::S0_5 - layout::HAIRLINE;
+    let pad = space::S2 + space::S0_5;
     Tabs::new(id)
         .flex()
         .items_center()
         .h(size::ROW_SM)
-        .p(space::S0_5)
-        .gap(space::S0_5)
-        .rounded(radius::MD)
-        .border_1()
-        .border_color(theme.border)
-        .bg(fill::inset(cx))
+        .mx(-pad)
+        .gap(space::S1)
         .children(segments.into_iter().enumerate().map(|(at, segment)| {
             let pick = pick.clone();
             let focus = focus.clone();
             let missing = segment.missing.is_some();
+            let chosen = at == selected;
             Tab::new(at)
-                .selected(at == selected)
+                .selected(chosen)
                 .disabled(missing)
                 .set_position(at + 1, count)
                 .accessibility_label(segment.spoken())
                 .on_click(move |_, window, cx| pick(&at, window, cx))
                 .when(spread == Spread::Lane, |tab| tab.flex_auto())
                 .h_full()
-                .px(space::S2 + space::S0_5)
-                .rounded(corner)
+                .relative()
+                .px(pad)
+                .rounded(radius::MD)
                 .text_color(if missing { idle } else { quiet })
-                .when(!missing, |tab| tab.hover(move |tab| tab.text_color(bright)))
+                .when(!missing, |tab| {
+                    tab.hover(move |tab| tab.text_color(bright).bg(hover.opacity(HOVERED)))
+                        .active(move |tab| tab.bg(pressed))
+                })
                 .focus_visible(move |tab| tab.shadow(focus.clone()))
-                .styles(move |styles| styles.selected(move |tab| tab.bg(lifted).text_color(bright)))
+                .styles(move |styles| styles.selected(move |tab| tab.text_color(bright)))
                 .child(
                     h_flex()
                         .gap(space::S1)
                         .type_meta()
                         .whitespace_nowrap()
-                        .font_medium()
+                        .when(chosen, |word| word.font_semibold())
                         .child(segment.label)
+                        .children(segment.signs.into_iter().map(|sign| sign.mark(size::DOT)))
                         .children(segment.count.map(|(count, color)| {
                             div()
+                                .font_normal()
                                 .text_color(color)
                                 .child(SharedString::from(count.to_string()))
                         }))
@@ -129,5 +144,16 @@ fn track(
                                 .map(|why| div().type_caption().font_normal().child(why)),
                         ),
                 )
+                .when(chosen, |tab| {
+                    tab.child(
+                        div()
+                            .absolute()
+                            .left(pad)
+                            .right(pad)
+                            .bottom(space::S0_5)
+                            .h(layout::HAIRLINE)
+                            .bg(bright),
+                    )
+                })
         }))
 }

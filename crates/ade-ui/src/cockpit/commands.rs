@@ -10,7 +10,7 @@ use super::{CenterView, Choices, Cockpit, PanelTab};
 use crate::terminals::{CliVersion, Preset, Terminals, TerminalsEvent};
 
 pub(super) const NEW_SESSION_TITLE: &str = "New session";
-const IN_TERMINAL: &str = "Running in the Terminal tab";
+const IN_TERMINAL: &str = "Running in the terminal";
 const EXITED: &str = "The agent exited";
 const STOPPED: &str = "The agent was stopped by a signal";
 const NOT_STARTED: &str = "The agent did not start";

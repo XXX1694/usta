@@ -200,13 +200,13 @@ fn a_feed_without_rows_scrolls_with_the_arrows(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_tasks_fold_from_the_keyboard(cx: &mut TestAppContext) {
     let (_, cx) = show(|of| vec![note(of, 0)], cx);
-    assert!(bounds(cx, ids::TASKS_LIST).is_some());
+    assert!(bounds(cx, ids::TASKS_LIST).is_none());
     into_the_feed(cx);
     press(cx, "shift-tab");
     press(cx, "enter");
-    assert!(bounds(cx, ids::TASKS_LIST).is_none());
-    press(cx, "enter");
     assert!(bounds(cx, ids::TASKS_LIST).is_some());
+    press(cx, "enter");
+    assert!(bounds(cx, ids::TASKS_LIST).is_none());
 }
 
 #[gpui_kit::test]

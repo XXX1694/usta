@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod asked;
 pub mod bus;
+pub mod deeds;
 pub mod demo;
 pub mod error;
 pub mod handoff;
@@ -16,12 +17,13 @@ pub mod store;
 pub mod telemetry;
 pub mod time;
 pub mod timeline;
+pub mod toil;
 pub mod trace;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
-pub use demo::{DemoConfig, DemoFeed};
+pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
@@ -40,7 +42,8 @@ pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
     ToolRow,
 };
+pub use toil::Toil;
 pub use trace::{
-    PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
-    TracePayload, refused_by_claude,
+    BOARD, PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
+    TracePayload, board_platform, refused_by_claude,
 };

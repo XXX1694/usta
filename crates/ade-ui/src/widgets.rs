@@ -1,22 +1,18 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus};
+use ade_core::{AgentKind, AgentStatus, GateStatus, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, Sizable, Size, StyledExt, h_flex, v_flex,
 };
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnimationExt, AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg,
-};
+use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg};
 
-use crate::embers::{self, embers};
+use crate::berkut::{self, Ink, Mood, berkut};
 use crate::fill;
 use crate::marks::SHELL_ICON;
-use crate::motion::ticker;
+use crate::pulse::in_time;
 use crate::status::{Tone, gate_word, status_label};
-use crate::tokens::{Type, halo, motion, size, space, width};
-
-const EMBER_HALO: f32 = 1.6;
+use crate::tokens::{Type, mix, motion, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
     Icon::new(icon).with_size(Size::Size(size::ICON))
@@ -30,6 +26,21 @@ pub fn dot(color: Hsla) -> Div {
     div().size(size::DOT).flex_none().rounded_full().bg(color)
 }
 
+const SPARK_TINT: f32 = 0.12;
+
+fn ink(body: Hsla, cx: &App) -> Ink {
+    let theme = cx.theme();
+    Ink {
+        body,
+        spark: mix(theme.foreground, theme.ring, SPARK_TINT),
+        glow: theme.success,
+    }
+}
+
+pub fn brand_mark(side: Pixels, cx: &App) -> AnyElement {
+    berkut(side, ink(cx.theme().ring, cx), Mood::Still).into_any_element()
+}
+
 pub fn agent_mark(
     agent: AgentKind,
     status: AgentStatus,
@@ -37,55 +48,67 @@ pub fn agent_mark(
     id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
-    drawn_mark(agent, status, lit, EMBER_HALO, id.into(), cx)
+    list_mark(agent, status, Toil::Thinks, lit, id, cx)
 }
 
 pub fn list_mark(
     agent: AgentKind,
     status: AgentStatus,
+    toil: Toil,
     lit: bool,
     id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
-    drawn_mark(agent, status, lit, 0.0, id.into(), cx)
+    let working = status == AgentStatus::Working;
+    if working {
+        return toiling_mark(agent, toil, size::ICON, id, cx);
+    }
+    if agent == AgentKind::Shell {
+        return glyph(SHELL_ICON, size::ICON, lit, cx).into_any_element();
+    }
+    let color = if lit {
+        cx.theme().foreground
+    } else {
+        cx.theme().muted_foreground
+    };
+    berkut(size::ICON, ink(color, cx), Mood::Still).into_any_element()
 }
 
-fn drawn_mark(
+pub fn toiling_mark(
     agent: AgentKind,
-    status: AgentStatus,
-    lit: bool,
-    glowing: f32,
-    id: ElementId,
+    toil: Toil,
+    side: Pixels,
+    id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
-    let working = status == AgentStatus::Working;
     if agent == AgentKind::Shell {
-        return glyph(SHELL_ICON, size::ICON, lit || working, cx).into_any_element();
+        return glyph(SHELL_ICON, size::ICON, true, cx).into_any_element();
     }
-    let seed = embers::seed(&id);
-    let theme = cx.theme();
-    if !working {
-        let color = if lit {
-            theme.foreground
-        } else {
-            theme.muted_foreground
-        };
-        return embers(size::ICON, color, None, seed).into_any_element();
-    }
-    let accent = theme.ring;
-    let mark = div()
-        .flex_none()
-        .rounded_full()
-        .when(glowing > 0.0, |mark| mark.shadow(halo(accent, glowing)));
+    let id = id.into();
+    let phase = berkut::phase(&id);
+    let ink = ink(cx.theme().ring, cx);
     if cx.reduce_motion() {
-        return mark
-            .child(embers(size::ICON, accent, None, seed))
-            .into_any_element();
+        return berkut(side, ink, Mood::Still).into_any_element();
     }
-    mark.with_animation(id, ticker(motion::EMBERS), move |mark, at| {
-        mark.child(embers(size::ICON, accent, Some(at), seed))
+    in_time(motion::MARK, move |at| {
+        let mood = Mood::At(toil, (at + phase).fract());
+        berkut(side, ink, mood).into_any_element()
     })
     .into_any_element()
+}
+
+pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -> AnyElement {
+    if agent == AgentKind::Shell {
+        return glyph(SHELL_ICON, size::ICON, true, cx).into_any_element();
+    }
+    let theme = cx.theme();
+    let (color, mood) = match status {
+        AgentStatus::Working => (theme.ring, Mood::Still),
+        AgentStatus::NeedsYou => (fill::waiting(cx), Mood::Still),
+        AgentStatus::ReadyForReview => (theme.ring, Mood::Proud(proud)),
+        _ => (theme.muted_foreground, Mood::Still),
+    };
+    berkut(size::ICON, ink(color, cx), mood).into_any_element()
 }
 
 pub fn status_chip(status: AgentStatus, cx: &App) -> Div {
@@ -139,12 +162,7 @@ pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
         )
 }
 
-pub fn empty_state(
-    title: impl Into<SharedString>,
-    note: Option<SharedString>,
-    action: Option<AnyElement>,
-    cx: &App,
-) -> Div {
+pub fn empty_state(title: impl Into<SharedString>, action: Option<AnyElement>, cx: &App) -> Div {
     v_flex()
         .size_full()
         .items_center()
@@ -156,18 +174,10 @@ pub fn empty_state(
             div()
                 .w_full()
                 .max_w(width::NOTE)
-                .font_medium()
+                .text_color(cx.theme().muted_foreground)
                 .child(title.into()),
         )
-        .children(note.map(|note| {
-            div()
-                .w_full()
-                .max_w(width::NOTE)
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
-                .child(note)
-        }))
-        .children(action.map(|action| div().pt(space::S3).child(action)))
+        .children(action.map(|action| div().pt(space::S2).child(action)))
 }
 
 pub fn section_label(text: impl Into<SharedString>, cx: &App) -> Div {
@@ -246,20 +256,13 @@ pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
 
 pub trait Idle: Sized {
     fn idle(self, cx: &App, disabled: bool) -> Self;
-    fn idle_solid(self, cx: &App, disabled: bool) -> Self;
 }
 
 impl Idle for Button {
     fn idle(self, cx: &App, disabled: bool) -> Self {
         let border = cx.theme().border;
         self.disabled(disabled).when(disabled, |button| {
-            button.text_color(fill::idle(cx)).border_color(border)
+            button.text_color(fill::off()).border_color(border)
         })
-    }
-
-    fn idle_solid(self, cx: &App, disabled: bool) -> Self {
-        let surface = fill::hover(cx);
-        self.idle(cx, disabled)
-            .when(disabled, |button| button.bg(surface))
     }
 }

@@ -59,9 +59,9 @@ fn a_working_agent_breathes_until_motion_is_reduced(cx: &mut TestAppContext) {
     open_session(&shell, cx, busy.id);
     cx.update(|window, _| assert!(shows(window, ids::SESSION_THINKING)));
     assert_eq!(
-        wakeups_over(WATCHED, &shell, cx),
+        wakeups_over(WATCHED * 3, &shell, cx),
         0,
-        "the session header and the thinking dots stand still"
+        "for three seconds the session stands still, its clock too"
     );
 
     reduce_motion(false, cx);

@@ -1,7 +1,10 @@
+mod area;
 mod axtree;
 mod chrome;
 mod inbox;
 mod keys;
+mod live;
+mod settings;
 mod wire;
 
 use std::io::{Read, Write};
@@ -19,8 +22,11 @@ pub use chrome::{INSTALL_HINT, VIEWPORT, locate};
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::{Area, Live, Place};
 use crate::loans::Loans;
+use crate::setting::{Before, Setting};
 use crate::tree::Node;
+use area::{area_of, is_in_sight, whole_view};
 use chrome::Chrome;
 use wire::Wire;
 
@@ -35,8 +41,9 @@ pub struct WebDevice {
     wire: Wire,
     page: String,
     chrome: Option<Chrome>,
-    casting: bool,
+    live: Live,
     address: String,
+    boxed: Option<(String, Area)>,
 }
 
 impl WebDevice {
@@ -80,11 +87,12 @@ impl WebDevice {
             .ok_or_else(|| DeviceError::Protocol("no page session".to_owned()))?
             .to_owned();
         let mut device = Self {
+            live: live::over(&wire, &page),
             wire,
             page,
             chrome: None,
-            casting: false,
             address: String::new(),
+            boxed: None,
         };
         for domain in DOMAINS {
             device.ask(&format!("{domain}.enable"), json!({}))?;
@@ -137,20 +145,21 @@ impl WebDevice {
             .ok_or_else(|| DeviceError::NoSuchElement(reference.to_owned()))
     }
 
+    fn corners_of(&mut self, node: Value) -> Option<Vec<f64>> {
+        let model = self.ask("DOM.getBoxModel", node).ok()?;
+        let quad = model["model"]["content"].as_array()?;
+        let corners: Vec<f64> = quad.iter().filter_map(Value::as_f64).collect();
+        (corners.len() == 8).then_some(corners)
+    }
+
     fn centre_of(&mut self, reference: &str) -> Result<(f64, f64), DeviceError> {
         let node = json!({ "backendNodeId": Self::node_of(reference)? });
         self.ask("DOM.scrollIntoViewIfNeeded", node.clone())
             .map_err(|error| stale(error, reference))?;
-        let model = self
-            .ask("DOM.getBoxModel", node)
-            .map_err(|_| DeviceError::NotOnScreen(reference.to_owned()))?;
-        let corners: Vec<f64> = model["model"]["content"]
-            .as_array()
-            .map(|quad| quad.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default();
-        if corners.len() != 8 {
-            return Err(DeviceError::NotOnScreen(reference.to_owned()));
-        }
+        let corners = self
+            .corners_of(node)
+            .ok_or_else(|| DeviceError::NotOnScreen(reference.to_owned()))?;
+        self.boxed = Some((reference.to_owned(), area_of(&corners)));
         let across = (corners[0] + corners[2] + corners[4] + corners[6]) / 4.0;
         let down = (corners[1] + corners[3] + corners[5] + corners[7]) / 4.0;
         Ok((across, down))
@@ -168,6 +177,23 @@ impl WebDevice {
             self.ask("Input.dispatchMouseEvent", event)?;
         }
         Ok(())
+    }
+
+    fn asks(
+        &mut self,
+        asked: Option<Vec<(&str, Value)>>,
+        name: &'static str,
+    ) -> Result<(), DeviceError> {
+        let asked = asked.ok_or(DeviceError::Unsupported(name))?;
+        for (method, params) in asked {
+            self.ask(method, params)?;
+        }
+        Ok(())
+    }
+
+    fn agent(&mut self) -> Result<String, DeviceError> {
+        let version = self.wire.call(None, "Browser.getVersion", json!({}))?;
+        Ok(version["userAgent"].as_str().unwrap_or_default().to_owned())
     }
 
     fn go_back(&mut self) -> Result<(), DeviceError> {
@@ -241,7 +267,9 @@ impl Device for WebDevice {
         self.dismiss_dialog();
         let answer = self.ask("Accessibility.getFullAXTree", json!({}))?;
         let nodes = answer["nodes"].as_array().cloned().unwrap_or_default();
-        Ok(axtree::convert(&nodes))
+        let mut page = axtree::convert(&nodes);
+        page.bounds = page.bounds.or_else(whole_view);
+        Ok(page)
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
@@ -251,7 +279,6 @@ impl Device for WebDevice {
             Target::Point { x, y } => (f64::from(*x), f64::from(*y)),
         };
         self.click(across, down)?;
-        thread::sleep(SETTLE);
         Ok(())
     }
 
@@ -276,7 +303,6 @@ impl Device for WebDevice {
         };
         self.ask("Input.dispatchKeyEvent", stroke.down())?;
         self.ask("Input.dispatchKeyEvent", stroke.up())?;
-        thread::sleep(SETTLE);
         Ok(())
     }
 
@@ -290,8 +316,11 @@ impl Device for WebDevice {
             "deltaY": from.1 - to.1,
         });
         self.ask("Input.dispatchMouseEvent", wheel)?;
-        thread::sleep(SETTLE);
         Ok(())
+    }
+
+    fn is_loading(&mut self) -> bool {
+        self.wire.inbox().leaving
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
@@ -300,35 +329,42 @@ impl Device for WebDevice {
         decoded(&shot["data"]).map(Frame::png)
     }
 
-    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
-        if !self.casting {
-            let wanted = json!({
-                "format": "jpeg",
-                "quality": 70,
-                "maxWidth": VIEWPORT.0,
-                "maxHeight": VIEWPORT.1,
-                "everyNthFrame": 1,
-            });
-            self.ask("Page.startScreencast", wanted)?;
-            self.casting = true;
+    fn live(&self) -> Option<Live> {
+        Some(self.live.clone())
+    }
+
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        match target {
+            Target::Point { x, y } => Some(Area::spot(Place::new(
+                *x as f32 / VIEWPORT.0 as f32,
+                *y as f32 / VIEWPORT.1 as f32,
+            ))),
+            Target::Element(reference) => self
+                .boxed
+                .as_ref()
+                .filter(|(boxed, _)| boxed == reference)
+                .map(|(_, area)| *area),
         }
-        let Some(cast) = self.wire.inbox().cast.take() else {
-            return Ok(None);
+    }
+
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        let Target::Element(reference) = target else {
+            return self.place_of(target);
         };
-        self.ask("Page.screencastFrameAck", json!({ "sessionId": cast.ack }))?;
-        decoded(&Value::String(cast.data)).map(|bytes| Some(Frame::jpeg(bytes)))
+        let node = Self::node_of(reference).ok()?;
+        let corners = self.corners_of(json!({ "backendNodeId": node }))?;
+        Some(area_of(&corners)).filter(is_in_sight)
     }
 
-    fn rest(&mut self) {
-        if std::mem::take(&mut self.casting) {
-            let _ = self.ask("Page.stopScreencast", json!({}));
-            self.wire.inbox().cast = None;
-        }
+    fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {
+        let agent = self.agent()?;
+        self.asks(settings::asked(setting, &agent), setting.name())?;
+        Ok(Before::new(setting.name(), agent, ""))
     }
 
-    fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-        let (width, height) = VIEWPORT;
-        Ok((width as i32, height as i32))
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        let asked = settings::asked_back(before.setting, &before.app);
+        self.asks(asked, before.setting)
     }
 
     fn problems(&mut self) -> Vec<String> {
@@ -353,6 +389,10 @@ fn decoded(data: &Value) -> Result<Vec<u8>, DeviceError> {
     let text = data
         .as_str()
         .ok_or_else(|| DeviceError::Parse("no image in the answer".to_owned()))?;
+    bytes_in(text)
+}
+
+fn bytes_in(text: &str) -> Result<Vec<u8>, DeviceError> {
     STANDARD
         .decode(text)
         .map_err(|error| DeviceError::Parse(error.to_string()))

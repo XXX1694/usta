@@ -1,0 +1,40 @@
+use gpui_kit::ElementId;
+
+use super::scoped;
+
+pub const PREVIEW_RUN: &str = "preview-run";
+pub const PREVIEW_SETTINGS: &str = "preview-settings";
+pub const PREVIEW_OPEN: &str = "preview-open";
+pub const PREVIEW_SETUP: &str = "preview-setup";
+pub const PREVIEW_FRAME: &str = "preview-frame";
+pub const PREVIEW_PICTURE: &str = "preview-picture";
+pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
+pub fn preview_screen(index: usize) -> ElementId {
+    if index == 0 {
+        ElementId::from(PREVIEW_PICTURE)
+    } else {
+        scoped("preview-picture", index.to_string())
+    }
+}
+pub fn live_screen(key: &str) -> ElementId {
+    scoped("live-screen", key.to_owned())
+}
+pub fn live_state(key: &str) -> ElementId {
+    scoped("live-state", key.to_owned())
+}
+pub fn live_unpainted(key: &str) -> ElementId {
+    scoped("live-unpainted", key.to_owned())
+}
+pub fn live_holder(key: &str) -> ElementId {
+    scoped("live-holder", key.to_owned())
+}
+pub fn live_source(key: &str) -> ElementId {
+    scoped("live-source", key.to_owned())
+}
+pub fn live_restart(key: &str) -> ElementId {
+    scoped("live-restart", key.to_owned())
+}
+pub fn live_button(key: &str, button: &str) -> ElementId {
+    scoped("live-button", format!("{key}-{button}"))
+}
+pub const PREVIEW_MISSING: &str = "preview-missing";

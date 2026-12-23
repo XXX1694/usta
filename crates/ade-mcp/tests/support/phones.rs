@@ -1,11 +1,11 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use ade_devices::{Device, DeviceError, Frame, Key, Node, Target};
 use ade_mcp::{Listed, Machine};
 
-use super::PNG;
+use super::{PNG, picture};
 
 pub const BOOTED_BY_USTA: &str = "android:Pixel_Test_API35";
 pub const SAME_BY_SERIAL: &str = "android:emulator-5554";
@@ -17,6 +17,7 @@ pub struct Log {
     lines: Arc<Mutex<Vec<String>>>,
     pub abandoned: Arc<AtomicBool>,
     pub camera_broken: Arc<AtomicBool>,
+    pub frames: Arc<AtomicU8>,
 }
 
 impl Log {
@@ -86,6 +87,11 @@ impl Device for Phone {
             return Err(DeviceError::TimedOut("the screenshot".to_owned()));
         }
         Ok(Frame::png(PNG.to_vec()))
+    }
+
+    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
+        let shade = self.log.frames.fetch_add(1, Ordering::SeqCst);
+        Ok(Some(picture(shade)))
     }
 
     fn lent(&self) -> bool {

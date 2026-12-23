@@ -4,12 +4,24 @@ mod support;
 
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, px, size};
+use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 
 use support::repo::lines;
 use support::review::{FILE, desk};
 use support::settings::{choose, click};
 use support::{frame, open, wait_until};
+
+const SPLIT: f32 = 720.;
+
+fn resize(width: f32, cx: &mut VisualTestContext) {
+    cx.simulate_resize(size(px(width), px(900.)));
+    frame(cx);
+    frame(cx);
+}
+
+fn width(cx: &mut VisualTestContext) -> Pixels {
+    cx.update(|window, _| window.find(ids::PANEL_HEAD).bounds().size.width)
+}
 
 #[gpui_kit::test]
 fn the_diff_can_be_read_side_by_side_and_a_file_can_be_put_aside(cx: &mut TestAppContext) {
@@ -18,9 +30,16 @@ fn the_diff_can_be_read_side_by_side_and_a_file_can_be_put_aside(cx: &mut TestAp
     let view = desk.edit(cx);
     let hunk = view.files[0].hunks[0].old_start;
     let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    resize(1440., cx);
+    let narrow = width(cx);
 
     click(ids::CHANGES_VIEW, cx);
+    frame(cx);
     assert!(panel.read_with(cx, |panel, _| panel.shows_split()));
+    assert!(
+        width(cx) >= px(SPLIT),
+        "the panel makes room for two columns"
+    );
     cx.update(|window, _| {
         assert!(window.find(ids::diff_line(FILE, hunk, 0)).visible());
         assert!(window.find(ids::hunk_revert(FILE, hunk)).visible());
@@ -32,7 +51,38 @@ fn the_diff_can_be_read_side_by_side_and_a_file_can_be_put_aside(cx: &mut TestAp
         assert!(window.try_find(ids::hunk_revert(FILE, hunk)).is_none());
     });
     click(ids::CHANGES_VIEW, cx);
+    frame(cx);
     assert!(!panel.read_with(cx, |panel, _| panel.shows_split()));
+    assert_eq!(width(cx), narrow, "one column gives the room back");
+}
+
+#[gpui_kit::test]
+fn a_window_without_room_for_two_columns_reads_the_diff_in_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let view = desk.edit(cx);
+    let hunk = view.files[0].hunks[0].old_start;
+    let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
+    let split = |cx: &mut VisualTestContext| panel.read_with(cx, |panel, _| panel.shows_split());
+    let offered = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(ids::CHANGES_VIEW).is_some())
+    };
+
+    resize(1000., cx);
+    assert!(!offered(cx));
+
+    resize(1440., cx);
+    assert!(offered(cx) && !split(cx));
+    click(ids::CHANGES_VIEW, cx);
+    frame(cx);
+    assert!(split(cx));
+
+    resize(1000., cx);
+    assert!(!split(cx) && !offered(cx));
+    cx.update(|window, _| assert!(window.find(ids::diff_line(FILE, hunk, 0)).visible()));
+
+    resize(1440., cx);
+    assert!(split(cx), "the choice is kept for when there is room again");
 }
 
 #[gpui_kit::test]
@@ -60,7 +110,7 @@ fn a_file_is_discarded_from_its_menu_after_a_question(cx: &mut TestAppContext) {
     desk.wait_for(cx, "the file to be discarded", |view| view.files.is_empty());
 
     assert_eq!(desk.repo.read(FILE), lines(30));
-    assert!(desk.said(cx).starts_with("Undone"), "{}", desk.said(cx));
+    assert_eq!(desk.said(cx), "Changes discarded");
 }
 
 #[gpui_kit::test]
@@ -128,5 +178,5 @@ fn undoing_the_only_hunk_of_a_new_file_asks_before_the_file_goes(cx: &mut TestAp
         frame(cx);
         !desk.repo.root.join(FRESH).exists()
     });
-    assert!(desk.said(cx).starts_with("Undone"), "{}", desk.said(cx));
+    assert_eq!(desk.said(cx), "Changes discarded");
 }

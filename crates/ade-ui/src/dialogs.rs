@@ -1,15 +1,21 @@
 use std::rc::Rc;
 
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::Dialog;
-use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{App, Entity, FocusHandle, SharedString, Window, div};
 
+use crate::folio::{blank, measure, parted};
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, space};
+use crate::tokens::{Type, press, radius, space};
+use crate::words::Words as _;
+
+pub const MERGE_NOTE: &str = "In the project folder. On a conflict nothing changes.";
+const GRAVE: f32 = 0.16;
+const GRAVE_NEAR: f32 = 0.24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -75,14 +81,7 @@ pub fn ask_for_name(
         },
         cx,
     );
-    let body = move || {
-        div()
-            .id(ids::QUESTION_NAME)
-            .w_full()
-            .pt(space::S2)
-            .child(Input::new(&shown).aria_label(title))
-            .test_support()
-    };
+    let body = move || blank(ids::QUESTION_NAME, &shown).named(title);
     open(title.into(), body, choice, window, cx);
     window.defer(cx, move |window, cx| {
         field.update(cx, |field, cx| {
@@ -119,13 +118,14 @@ fn open<B: IntoElement + 'static>(
     window.open_alert_dialog(cx, move |alert, _, cx| {
         let (confirmed, refused) = (Rc::clone(&choice.answered), choice.no.clone());
         alert
-            .rounded(radius::XL)
+            .rounded(radius::LG)
             .bg(cx.theme().popover)
-            .p(space::S5)
+            .px(space::S6)
+            .py(space::S5)
             .width(layout::ALERT_WIDTH)
             .title(title.clone())
             .description(body())
-            .footer(buttons(&choice))
+            .footer(buttons(&choice, cx))
             .on_ok(move |_, window, cx| {
                 if !refused.is_focused(window) {
                     confirmed(window, cx);
@@ -135,7 +135,17 @@ fn open<B: IntoElement + 'static>(
     });
 }
 
-fn buttons(choice: &Choice) -> impl IntoElement + use<> {
+fn grave(cx: &App) -> ButtonCustomVariant {
+    let ink = cx.theme().danger;
+    ButtonCustomVariant::new(cx)
+        .color(ink)
+        .foreground(ink)
+        .hover_foreground(ink)
+        .hover(ink.opacity(GRAVE_NEAR))
+        .active(ink.opacity(GRAVE))
+}
+
+fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
     let answered = Rc::clone(&choice.answered);
     let answer = Button::new(ids::QUESTION_ANSWER)
         .label(choice.answer)
@@ -144,29 +154,30 @@ fn buttons(choice: &Choice) -> impl IntoElement + use<> {
             window.close_dialog(cx);
             answered(window, cx);
         });
-    h_flex()
-        .w_full()
-        .justify_end()
-        .gap(space::S2)
-        .child(
-            Button::new(ids::QUESTION_CANCEL)
-                .ghost()
-                .label("Cancel")
-                .track_focus(&choice.no)
-                .on_click(|_, window, cx| window.close_dialog(cx)),
-        )
-        .child(match choice.weight {
-            Weight::Usual => answer.primary(),
-            Weight::Destructive => answer.danger(),
-        })
+    let answer = match choice.weight {
+        Weight::Usual => answer.commit(false, cx),
+        Weight::Destructive => answer.custom(grave(cx)).font_semibold(),
+    };
+    let cancel = Button::new(ids::QUESTION_CANCEL)
+        .label("Cancel")
+        .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
+        .track_focus(&choice.no)
+        .on_click(|_, window, cx| window.close_dialog(cx));
+    parted(answer, Some(cancel.into_any_element()))
 }
 
 pub fn form(dialog: Dialog, title: &'static str, cx: &App) -> Dialog {
+    let head = div()
+        .pl(measure::LABEL + measure::LABEL_GAP)
+        .type_title()
+        .child(title);
     dialog
-        .rounded(radius::XL)
+        .rounded(radius::LG)
         .bg(cx.theme().popover)
-        .p(space::S5)
+        .px(space::S6)
+        .py(space::S5)
         .w(layout::DIALOG_WIDTH)
         .close_button(false)
-        .title(div().type_title().font_semibold().child(title))
+        .title(head)
 }

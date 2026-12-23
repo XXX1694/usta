@@ -2,11 +2,9 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Image, ImageFormat, Pixels, div, img};
+use gpui_kit::{AnyElement, App, Image, ImageFormat, Pixels, img};
 
-use crate::fill;
 use crate::marks::stack_icon;
-use crate::tokens::{radius, size};
 use crate::widgets::glyph;
 
 struct Art {
@@ -126,7 +124,6 @@ const WEB: [&str; 9] = [
     "React",
 ];
 const SERVER: [&str; 6] = ["NestJS", "Express", "Fastify", "Hono", "Koa", "Django"];
-const APP_ICON: [&str; 4] = ["Swift", "SwiftUI", "Xcode", "Go"];
 
 static IMAGES: LazyLock<Vec<Arc<Image>>> = LazyLock::new(|| {
     ART.iter()
@@ -169,31 +166,6 @@ pub fn stack_mark(stack: Option<&str>, size: Pixels, cx: &App) -> AnyElement {
     }
 }
 
-pub fn stack_tile(stack: Option<&str>, tile: Pixels, mark: Pixels, cx: &App) -> Div {
-    let slot = div()
-        .flex_none()
-        .size(tile)
-        .flex()
-        .items_center()
-        .justify_center();
-    if draws_its_own_tile(stack) {
-        return slot.child(stack_mark(stack, tile, cx));
-    }
-    slot.rounded(if tile > size::TILE_SM {
-        radius::LG
-    } else {
-        radius::MD
-    })
-    .bg(fill::hover(cx))
-    .child(stack_mark(stack, mark, cx))
-}
-
-fn draws_its_own_tile(stack: Option<&str>) -> bool {
-    lead(stack)
-        .and_then(|index| ART.get(index))
-        .is_some_and(|art| APP_ICON.contains(&art.label))
-}
-
 pub fn command_icon(stack: Option<&str>) -> Icon {
     match lead(stack).and_then(|index| ART.get(index)) {
         Some(art) => Icon::default().data(art.mono),
@@ -234,14 +206,6 @@ mod tests {
     fn two_parts_of_one_kind_keep_the_order_of_the_stack() {
         assert_eq!(shown("Vue + React"), Some("Vue"));
         assert_eq!(shown("React + Vue"), Some("React"));
-    }
-
-    #[test]
-    fn app_icon_marks_skip_the_tile() {
-        assert!(draws_its_own_tile(Some("SwiftUI")));
-        assert!(draws_its_own_tile(Some("Go + Python")));
-        assert!(!draws_its_own_tile(Some("Flutter + Go")));
-        assert!(!draws_its_own_tile(None));
     }
 
     #[test]

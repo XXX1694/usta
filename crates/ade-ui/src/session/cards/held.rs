@@ -1,16 +1,21 @@
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use ade_core::{
-    EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload, UserReply,
+    Asked, AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent,
+    TracePayload, UserReply,
 };
+use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window};
+use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
+use super::body::markdown;
+use super::rest::Rest;
 use crate::session::reader::Reading;
-use crate::status::agent_name;
-use crate::tokens::size;
+use crate::tokens::{size, space};
 
 const ROOM_SHARE: f32 = 0.36;
 
@@ -18,22 +23,68 @@ pub(crate) struct Held {
     pub reason: Entity<InputState>,
     pub reading: Reading,
     pub card: FocusHandle,
+    pub field: FocusHandle,
     pub room: Pixels,
+    pub plan: Option<Entity<TextViewState>>,
+    pub whole: bool,
+    pub measured: Rc<Cell<Measured>>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct Measured {
+    pub card: Pixels,
+    pub block: Pixels,
+    pub content: Pixels,
 }
 
 impl Held {
-    pub(crate) fn new(agent: &str, window: &mut Window, cx: &mut App) -> Self {
-        let placeholder = format!("Tell {agent} what to do instead (optional)");
+    pub(crate) fn new(plan: bool, window: &mut Window, cx: &mut App) -> Self {
+        let refusal = if plan { "Keep planning" } else { "Deny" };
+        let placeholder = format!("{refusal}, and say what to do instead");
         Self {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
+            field: cx.focus_handle(),
             room: size::ASKED,
+            plan: None,
+            whole: false,
+            measured: Rc::default(),
         }
+    }
+
+    pub(crate) fn is_cut(&self) -> bool {
+        self.measured.get().content > self.room
+    }
+
+    pub(super) fn is_drawn(&self, cx: &App) -> bool {
+        let plan = self.plan.as_ref();
+        plan.is_none_or(|plan| !plan.read(cx).is_parsing())
+    }
+
+    pub(crate) fn read_as_a_plan(&mut self, asked: &Asked, cx: &mut App) {
+        let text = markdown(asked);
+        let plan = self
+            .plan
+            .get_or_insert_with(|| {
+                cx.new(|cx| TextViewState::markdown(&text, cx).hit_testable(true))
+            })
+            .clone();
+        plan.update(cx, |plan, cx| plan.set_text(&text, cx));
     }
 
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
         self.room = room(plan, window);
+    }
+
+    fn fit_beside(&mut self, feed: Pixels) {
+        let Measured { card, block, .. } = self.measured.get();
+        let around = if card > block && block > px(0.) {
+            card - block
+        } else {
+            size::AROUND_ASKED
+        };
+        self.room = (feed - around - space::S6 - space::S3).max(size::ASKED_LEAST);
     }
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
@@ -64,7 +115,7 @@ impl Options {
 enum Hands {
     Permission {
         held: Held,
-        _subscription: Subscription,
+        _subscriptions: Vec<Subscription>,
     },
     Question(Options),
 }
@@ -72,6 +123,7 @@ enum Hands {
 struct Waiting {
     session: SessionId,
     hands: Hands,
+    rest: Rc<Rest>,
 }
 
 #[derive(Default)]
@@ -83,6 +135,24 @@ impl HeldCards {
             Hands::Permission { held, .. } => Some(held),
             Hands::Question(_) => None,
         }
+    }
+
+    pub(super) fn rest(&self, id: EventId) -> Option<&Rc<Rest>> {
+        Some(&self.0.get(&id)?.rest)
+    }
+
+    pub(super) fn rests(&self) -> impl Iterator<Item = &Rc<Rest>> {
+        self.0.values().map(|waiting| &waiting.rest)
+    }
+
+    pub(super) fn show_whole(&mut self, id: EventId) -> bool {
+        let Some(Hands::Permission { held, .. }) =
+            self.0.get_mut(&id).map(|waiting| &mut waiting.hands)
+        else {
+            return false;
+        };
+        held.whole = !held.whole;
+        held.whole
     }
 
     pub(super) fn options(&self, id: EventId) -> Option<&Options> {
@@ -120,6 +190,18 @@ impl HeldCards {
 }
 
 impl SessionView {
+    pub fn choice(&self, question: EventId) -> Option<usize> {
+        self.choices.get(&question).copied()
+    }
+
+    pub fn has_replied(&self, card: EventId) -> bool {
+        self.replied.contains(&card)
+    }
+
+    pub fn waiting_cards(&self) -> usize {
+        self.cards.len()
+    }
+
     pub(in super::super) fn hold(
         &mut self,
         item: &TimelineItem,
@@ -142,33 +224,32 @@ impl SessionView {
         self.cards.0.entry(event.id).or_insert_with(|| Waiting {
             session: event.session_id,
             hands: Hands::Question(Options::new(options.len(), cx)),
+            rest: Rc::default(),
         });
     }
 
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
-            request_id, tool, ..
+            request_id, asked, ..
         } = &event.payload
         else {
             return;
         };
-        let plan = super::face::is_plan(tool);
+        let plan = asked.as_ref().filter(|asked| asked.kind == AskedKind::Plan);
+        let feed = self.feed.get();
         if let Some(waiting) = self.cards.0.get_mut(&id) {
             if let Hands::Permission { held, .. } = &mut waiting.hands {
-                held.fit(plan, window);
+                held.fit_beside(feed);
             }
             return;
         }
         let session_id = event.session_id;
-        let agent = self
-            .cockpit
-            .read(cx)
-            .state()
-            .session(session_id)
-            .map_or("the agent", |session| agent_name(session.agent));
-        let mut held = Held::new(agent, window, cx);
-        held.fit(plan, window);
+        let mut held = Held::new(plan.is_some(), window, cx);
+        held.fit_beside(feed);
+        if let Some(plan) = plan {
+            held.read_as_a_plan(plan, cx);
+        }
         let request_id = request_id.clone();
         let subscription = cx.subscribe_in(
             &held.reason,
@@ -187,18 +268,50 @@ impl SessionView {
                     decision: PermissionDecision::Deny,
                     reason: Some(words),
                 };
-                this.reply(id, denied, window, cx);
+                this.reply_if_meant(id, None, denied, window, cx);
             },
         );
+        let watched = cx.observe(&held.reason, |_, _, cx| cx.notify());
+        let plan = held.plan.as_ref();
+        let drawn = plan.map(|plan| cx.observe(plan, |_, _, cx| cx.notify()));
+        let subscriptions = [subscription, watched].into_iter().chain(drawn);
         self.cards.0.insert(
             id,
             Waiting {
                 session: session_id,
                 hands: Hands::Permission {
                     held,
-                    _subscription: subscription,
+                    _subscriptions: subscriptions.collect(),
                 },
+                rest: Rc::default(),
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+
+    #[gpui_kit::test]
+    fn a_long_plan_is_not_ready_before_it_is_read(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let cx = cx.add_empty_window();
+        let step = "Move one more screen to the new tokens.\n\n";
+        let plan = Asked::new(AskedKind::Plan, &step.repeat(200));
+        let mut held = cx.update(|window, cx| {
+            let mut held = Held::new(true, window, cx);
+            held.read_as_a_plan(&plan, cx);
+            held
+        });
+        cx.update(|_, cx| assert!(!held.is_drawn(cx), "nothing of it can be read yet"));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            assert!(held.is_drawn(cx));
+            held.read_as_a_plan(&plan, cx);
+            assert!(held.is_drawn(cx), "the same plan is not read again");
+        });
     }
 }

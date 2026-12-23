@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbor, trips</title>
+<link rel="stylesheet" href="harbor.css">
+</head>
+<body>
+<div class="status "><span>9:41</span><div class="right"><svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="8" width="3.2" height="4" rx="1"/><rect x="5" y="5.6" width="3.2" height="6.4" rx="1"/><rect x="10" y="3" width="3.2" height="9" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg><svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.3 4.2a10.4 10.4 0 0 1 14.4 0"/><path d="M4 7.2a6.4 6.4 0 0 1 9 0"/><circle cx="8.5" cy="10.2" r="1" fill="currentColor" stroke="none"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2.3" fill="currentColor"/><path d="M25 4.4v4.2c.9-.3 1.5-1.1 1.5-2.1S25.900 4.700 25 4.400Z" fill="currentColor" opacity=".5"/></svg></div></div>
+<style>
+  .top { position: absolute; top: 62px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 34px; line-height: 41px; letter-spacing: -0.6px; font-weight: 650; }
+  .round { width: 40px; height: 40px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; color: var(--navy); }
+  .balance { position: absolute; top: 116px; left: 20px; right: 20px; height: 98px; border-radius: 22px; background: var(--navy); color: #fff; padding: 17px 18px; display: flex; justify-content: space-between; }
+  .balance .caption { color: #a0a0a6; }
+  .balance strong { display: block; font-size: 30px; line-height: 38px; letter-spacing: 0.2px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .settle { align-self: center; height: 38px; padding: 0 17px; border-radius: 19px; background: #fff; color: var(--navy); font-size: 15px; font-weight: 600; display: flex; align-items: center; }
+  .tabs { position: absolute; top: 232px; left: 20px; right: 20px; height: 34px; border-radius: 10px; background: #e9e9ec; display: flex; padding: 2px; font-size: 14px; font-weight: 600; letter-spacing: -0.15px; color: var(--soft); }
+  .tabs span { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+  .tabs .on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
+  .list { position: absolute; top: 284px; left: 20px; right: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .trip { background: var(--card); border-radius: 22px; overflow: hidden; }
+  .cover { display: block; width: 100%; }
+  .trip .body { padding: 13px 16px 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .trip h2 { font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.4px; }
+  .trip .row + .row { margin-top: 9px; }
+  .sum { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chip { height: 27px; padding: 0 11px; border-radius: 14px; font-size: 13px; font-weight: 600; letter-spacing: -0.1px; display: flex; align-items: center; }
+  .plus { background: var(--owed-soft); color: var(--owed); }
+  .minus { background: #f1f1f3; color: #3a3a3f; }
+  .bar { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 88px; background: #fff; border-top: .5px solid #dedee2; display: flex; padding: 9px 12px 0; color: var(--faint); font-size: 10.500px; line-height: 13px; letter-spacing: 0; font-weight: 500; }
+  .bar div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .bar .on { color: var(--navy); }
+  .bar .add { width: 50px; height: 50px; margin-top: -4px; border-radius: 18px; background: var(--buoy); color: #fff; justify-content: center; flex: none; }
+</style>
+<div class="top"><h1>Trips</h1><div class="round"><svg class="stroke" width="21" height="21" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg></div></div>
+<div class="balance"><div><span class="caption">You get back in total</span><strong>€ 148.20</strong></div><span class="settle">Settle up</span></div>
+<div class="tabs"><span class="on">Active 3</span><span>Settled</span></div>
+<div class="list">
+  <div class="trip">
+    <svg class="cover" height="104" viewBox="0 0 362 104"><rect width="362" height="104" fill="#ffffff"/><rect x="16.0" y="63.3" width="13.3" height="20.7" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="34.3" y="52.7" width="13.3" height="31.3" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="52.7" y="59.1" width="13.3" height="24.9" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="71.0" y="68.8" width="13.3" height="15.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="89.3" y="47.6" width="13.3" height="36.4" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="107.7" y="60.5" width="13.3" height="23.5" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="126.0" y="32.0" width="13.3" height="52.0" rx="2.5" fill="#0b0b0c" fill-opacity="1"/><rect x="144.3" y="56.4" width="13.3" height="27.6" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="162.7" y="65.1" width="13.3" height="18.9" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="181.0" y="50.4" width="13.3" height="33.6" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="199.3" y="61.9" width="13.3" height="22.1" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="217.7" y="44.9" width="13.3" height="39.1" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="236.0" y="55.0" width="13.3" height="29.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="254.3" y="67.0" width="13.3" height="17.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="272.7" y="57.8" width="13.3" height="26.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="291.0" y="63.7" width="13.3" height="20.3" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="309.3" y="51.3" width="13.3" height="32.7" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="327.7" y="59.6" width="13.3" height="24.4" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><text x="16" y="100" font-family="-apple-system, system-ui" font-size="12" fill="#8a8a90" letter-spacing="0">3 Oct</text><text x="341" y="100" text-anchor="end" font-family="-apple-system, system-ui" font-size="12" fill="#8a8a90" letter-spacing="0">20 Oct</text></svg>
+    <div class="body"><div class="row"><h2>Lisbon in October</h2><span class="sum">€ 1,284.60</span></div>
+    <div class="row"><span class="faces"><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">A</i><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">B</i><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">C</i><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">D</i></span><span class="chip plus">You get € 162.70</span></div></div>
+  </div>
+  <div class="trip">
+    <svg class="cover" height="104" viewBox="0 0 362 104"><rect width="362" height="104" fill="#ffffff"/><rect x="16.0" y="55.0" width="13.3" height="29.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="34.3" y="67.9" width="13.3" height="16.1" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="52.7" y="61.4" width="13.3" height="22.6" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="71.0" y="49.9" width="13.3" height="34.1" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="89.3" y="64.2" width="13.3" height="19.8" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="107.7" y="57.3" width="13.3" height="26.7" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="126.0" y="65.6" width="13.3" height="18.4" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="144.3" y="45.8" width="13.3" height="38.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="162.7" y="59.6" width="13.3" height="24.4" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="181.0" y="62.8" width="13.3" height="21.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="199.3" y="54.1" width="13.3" height="29.9" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="217.7" y="32.0" width="13.3" height="52.0" rx="2.5" fill="#0b0b0c" fill-opacity="1"/><rect x="236.0" y="48.6" width="13.3" height="35.4" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="254.3" y="61.0" width="13.3" height="23.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="272.7" y="66.5" width="13.3" height="17.5" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="291.0" y="55.9" width="13.3" height="28.1" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="309.3" y="64.2" width="13.3" height="19.8" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="327.7" y="68.8" width="13.3" height="15.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><text x="16" y="100" font-family="-apple-system, system-ui" font-size="12" fill="#8a8a90" letter-spacing="0">8 Aug</text><text x="341" y="100" text-anchor="end" font-family="-apple-system, system-ui" font-size="12" fill="#8a8a90" letter-spacing="0">25 Aug</text></svg>
+    <div class="body"><div class="row"><h2>Almaty mountains</h2><span class="sum">₸ 214,900</span></div>
+    <div class="row"><span class="faces"><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">A</i><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">T</i><i class="face" style="background:#ececef;color:#3a3a3f;font-style:normal">M</i></span><span class="chip minus">You owe € 14.50</span></div></div>
+  </div>
+  <div class="trip">
+    <svg class="cover" height="104" viewBox="0 0 362 104"><rect width="362" height="104" fill="#ffffff"/><rect x="16.0" y="64.2" width="13.3" height="19.8" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="34.3" y="50.4" width="13.3" height="33.6" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="52.7" y="58.7" width="13.3" height="25.3" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="71.0" y="41.2" width="13.3" height="42.8" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="89.3" y="55.0" width="13.3" height="29.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="107.7" y="62.8" width="13.3" height="21.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="126.0" y="45.8" width="13.3" height="38.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="144.3" y="66.0" width="13.3" height="18.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="162.7" y="59.6" width="13.3" height="24.4" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="181.0" y="52.7" width="13.3" height="31.3" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="199.3" y="64.2" width="13.3" height="19.8" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="217.7" y="56.8" width="13.3" height="27.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="236.0" y="60.5" width="13.3" height="23.5" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="254.3" y="32.0" width="13.3" height="52.0" rx="2.5" fill="#0b0b0c" fill-opacity="1"/><rect x="272.7" y="55.0" width="13.3" height="29.0" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="291.0" y="64.2" width="13.3" height="19.8" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="309.3" y="57.8" width="13.3" height="26.2" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><rect x="327.7" y="61.4" width="13.3" height="22.6" rx="2.5" fill="#0b0b0c" fill-opacity="0.16"/><text x="16" y="100" font-family="-apple-system, system-ui" font-size="12" fill="#8a8a90" letter-spacing="0">1 Jul</text><text x="341" y="100" text-anchor="end" font-family="-apple-system, system-ui" font-size="12" fill="#8a8a90" letter-spacing="0">18 Jul</text></svg>
+    <div class="body"><h2>Sailing weekend</h2></div>
+  </div>
+</div>
+<div class="bar">
+  <div class="on"><svg class="stroke" width="25" height="25" viewBox="0 0 24 24"><rect x="3.500" y="7.500" width="17" height="12.500" rx="3"/><path d="M8.500 7.500V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.500M3.500 13h17"/></svg>Trips</div>
+  <div><svg class="stroke" width="25" height="25" viewBox="0 0 24 24"><path d="M3 12.500h4l3-7.500 4 14 3-6.500h4"/></svg>Activity</div>
+  <div class="add"><svg class="stroke" width="25" height="25" viewBox="0 0 24 24" style="stroke-width:2.300"><path d="M12 5v14M5 12h14"/></svg></div>
+  <div><svg class="stroke" width="25" height="25" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.800 19.500c.6-3.600 3-5.500 6.200-5.500s5.600 1.900 6.200 5.500M16 5.300a3.400 3.400 0 0 1 0 6.400M17.800 14.500c1.900.8 3 2.500 3.400 5"/></svg>People</div>
+  <div><svg class="stroke" width="25" height="25" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.800"/><circle cx="12" cy="10" r="2.900"/><path d="M6.500 18.700c1-2.300 3-3.500 5.500-3.500s4.500 1.200 5.500 3.500"/></svg>Profile</div>
+</div>
+<div class="home"></div>
+</body>
+</html>

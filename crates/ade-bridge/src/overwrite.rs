@@ -6,11 +6,11 @@ use tokio::sync::oneshot;
 
 use crate::event::{HookEvent, HookKind};
 
-const LONGEST_LOOK: Duration = Duration::from_millis(200);
+pub(crate) const LONGEST_LOOK: Duration = Duration::from_millis(200);
 
 pub(crate) async fn replaces_a_file(event: &HookEvent) -> bool {
     match written(event) {
-        Some(path) => within(LONGEST_LOOK, move || is_a_file(&path)).await,
+        Some(path) => within(LONGEST_LOOK, move || is_a_file(&path)).await == Some(true),
         None => false,
     }
 }
@@ -33,12 +33,15 @@ fn is_a_file(path: &Path) -> bool {
     path.metadata().is_ok_and(|found| found.is_file())
 }
 
-async fn within(limit: Duration, look: impl FnOnce() -> bool + Send + 'static) -> bool {
+pub(crate) async fn within<T: Send + 'static>(
+    limit: Duration,
+    look: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
     let (tell, told) = oneshot::channel();
     std::thread::spawn(move || {
         let _ = tell.send(look());
     });
-    matches!(tokio::time::timeout(limit, told).await, Ok(Ok(true)))
+    tokio::time::timeout(limit, told).await.ok()?.ok()
 }
 
 #[cfg(test)]
@@ -54,8 +57,8 @@ mod tests {
             std::thread::sleep(Duration::from_secs(3));
             true
         };
-        assert!(!within(Duration::from_millis(50), slow).await);
+        assert_eq!(within(Duration::from_millis(50), slow).await, None);
         assert!(began.elapsed() < Duration::from_secs(2));
-        assert!(within(LONGEST_LOOK, || true).await);
+        assert_eq!(within(LONGEST_LOOK, || true).await, Some(true));
     }
 }

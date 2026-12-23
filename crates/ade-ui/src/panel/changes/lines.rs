@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use super::comment::{comment_box, targeted};
 use super::walk::Stop;
-use crate::code::{Side, diff_cell, source_text};
+use crate::code::{Numbering, Side, diff_cell, source_text};
 use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
@@ -74,6 +74,7 @@ pub(super) struct Shown<'a> {
     pub(super) place: usize,
     pub(super) lang: Option<Lang>,
     pub(super) gutter: Pixels,
+    pub(super) numbering: Numbering,
 }
 
 impl Shown<'_> {
@@ -126,7 +127,8 @@ impl Shown<'_> {
         line: &DiffLine,
         cx: &Context<Panel>,
     ) -> AnyElement {
-        let row = self.cell(line, line.new_line.or(line.old_line), cx);
+        let number = self.numbering.number(line.old_line, line.new_line);
+        let row = self.cell(line, number, cx);
         self.commented(at, row, &[Some(line)], cx)
     }
 

@@ -1,0 +1,272 @@
+use ade_devices::live::{Act, Button as Hardware, Side, State};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Hsla, SharedString, TestSupportExt, div};
+
+use super::screen::Screen;
+use crate::fill;
+use crate::ids;
+use crate::surface::Card;
+use crate::tokens::{Type, size, space, width};
+use crate::widgets::{dot, row_icon};
+use crate::words::Words as _;
+
+const LIVE: &str = "Live";
+const STILL: &str = "Still";
+const STILL_NOTE: &str = "Nothing changes on the screen";
+const SLOW: &str = "Just started";
+const SLOW_NOTE: &str = "Its first seconds are slow";
+const AGAIN: &str = "Try the live stream again";
+const KEYS: &str = "Keys";
+const TYPING: &str = "Keys go here, Esc leaves";
+const UNPAINTED: &str = "Not drawn";
+const LOST: &str = "The picture is lost";
+const RETRYING: &str = "The picture is lost, trying again";
+const TURN: &str = "Turn";
+const MORE: &str = "Device buttons";
+const CLOSED: &str = "The screen is closed";
+
+struct Said {
+    word: SharedString,
+    note: Option<SharedString>,
+    color: Hsla,
+}
+
+fn hardware(button: Hardware) -> (&'static str, &'static str, IconName) {
+    match button {
+        Hardware::Home => ("home", "Home", IconName::House),
+        Hardware::Lock => ("lock", "Lock", IconName::Lock),
+        Hardware::Back => ("back", "Back", IconName::ArrowLeft),
+        Hardware::Recents => ("recents", "Recent apps", IconName::GalleryHorizontalEnd),
+        Hardware::Louder => ("louder", "Volume up", IconName::Volume2),
+        Hardware::Quieter => ("quieter", "Volume down", IconName::Volume1),
+    }
+}
+
+impl Screen {
+    fn said(&self, focused: bool, cx: &Context<Self>) -> Said {
+        let theme = cx.theme();
+        let quiet = |word: SharedString| Said {
+            word,
+            note: None,
+            color: fill::idle(cx),
+        };
+        match &self.status().state {
+            State::Starting(_) => quiet("Starting".into()),
+            State::Closed(_) => quiet("Closed".into()),
+            State::Lost { .. } => Said {
+                color: theme.danger,
+                ..quiet("Lost".into())
+            },
+            State::Live if self.unpainted.is_some() => Said {
+                note: self.unpainted.clone(),
+                color: theme.danger,
+                ..quiet(UNPAINTED.into())
+            },
+            State::Live if focused => Said {
+                word: if self.is_narrow() || self.live().hold().is_held() {
+                    KEYS
+                } else {
+                    TYPING
+                }
+                .into(),
+                note: Some(TYPING.into()),
+                color: theme.primary,
+            },
+            State::Live if self.status().time_slow().is_some() => Said {
+                note: Some(SLOW_NOTE.into()),
+                ..quiet(SLOW.into())
+            },
+            State::Live if self.is_still() => Said {
+                note: Some(STILL_NOTE.into()),
+                ..quiet(STILL.into())
+            },
+            State::Live => Said {
+                color: theme.success,
+                ..quiet(LIVE.into())
+            },
+        }
+    }
+
+    pub(super) fn bar(&self, focused: bool, cx: &Context<Self>) -> AnyElement {
+        let said = self.said(focused, cx);
+        let muted = cx.theme().muted_foreground;
+        let source = &self.status().source;
+        let named = source.not_the_best.clone().filter(|_| !self.is_narrow());
+        let second = named.map(|why| {
+            div()
+                .id(ids::live_source(&self.key))
+                .min_w_0()
+                .truncate()
+                .text_color(fill::idle(cx))
+                .child(SharedString::from(source.name.clone()))
+                .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
+                .test_support()
+        });
+        let state = h_flex()
+            .id(if self.unpainted.is_some() {
+                ids::live_unpainted(&self.key)
+            } else {
+                ids::live_state(&self.key)
+            })
+            .map(|state| {
+                if focused {
+                    state.min_w_0()
+                } else {
+                    state.flex_none()
+                }
+            })
+            .gap(space::S2)
+            .child(dot(said.color))
+            .child(div().min_w_0().truncate().child(said.word))
+            .when_some(said.note, |state, note| {
+                state.tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
+            })
+            .test_support();
+        h_flex()
+            .flex_none()
+            .w_full()
+            .h(size::ROW)
+            .gap(space::S3)
+            .bg(cx.theme().background)
+            .type_meta()
+            .text_color(muted)
+            .child(state)
+            .children(second)
+            .child(self.holder(cx))
+            .child(div().flex_1())
+            .children(self.take_over(cx))
+            .children(self.buttons(cx))
+            .into_any_element()
+    }
+
+    fn buttons(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if !self.can_be_touched() {
+            return None;
+        }
+        let grip = &self.status().source.grip;
+        if self.is_narrow() {
+            return self.menu();
+        }
+        let pushed = grip.buttons.iter().map(|button| {
+            let button = *button;
+            let (name, label, icon) = hardware(button);
+            self.tool(name, label, icon)
+                .on_click(cx.listener(move |this, _, _, _| this.push(button)))
+        });
+        let turned = grip.turns.then(|| {
+            self.tool("turn", TURN, IconName::RotateCwSquare)
+                .on_click(cx.listener(|this, _, _, _| this.turn()))
+        });
+        let again = self.status().source.better_after_a_restart.then(|| {
+            self.tool("again", AGAIN, IconName::RefreshCw)
+                .on_click(cx.listener(|this, _, _, _| this.live().restart()))
+        });
+        let row = h_flex().flex_none().gap(space::S1);
+        let row = row.children(again).children(pushed).children(turned);
+        Some(row.into_any_element())
+    }
+
+    fn menu(&self) -> Option<AnyElement> {
+        let source = &self.status().source;
+        let (grip, again) = (source.grip.clone(), source.better_after_a_restart);
+        if grip.buttons.is_empty() && !grip.turns && !again {
+            return None;
+        }
+        let (live, hand) = (self.live().clone(), self.live().hand().clone());
+        let open = self.tool("more", MORE, IconName::Ellipsis);
+        let menu = open.dropdown_menu(move |menu, _, _| {
+            let acts = grip.buttons.iter().map(|button| {
+                let (_, label, _) = hardware(*button);
+                (label, Act::Button(*button))
+            });
+            let turn = grip.turns.then_some((TURN, Act::Turn(Side::Right)));
+            let menu = if again {
+                let live = live.clone();
+                menu.item(PopupMenuItem::new(AGAIN).on_click(move |_, _, _| live.restart()))
+            } else {
+                menu
+            };
+            acts.chain(turn).fold(menu, |menu, (label, act)| {
+                let hand = hand.clone();
+                let item = PopupMenuItem::new(label);
+                menu.item(item.on_click(move |_, _, _| hand.send(act.clone())))
+            })
+        });
+        Some(div().flex_none().child(menu).into_any_element())
+    }
+
+    fn tool(&self, name: &str, label: &'static str, icon: IconName) -> Button {
+        Button::new(ids::live_button(&self.key, name))
+            .ghost()
+            .icon(row_icon(icon))
+            .tooltip(label)
+    }
+
+    pub(super) fn notice(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let (title, note, again) = match &self.status().state {
+            State::Live => return None,
+            State::Starting(step) => return Some(self.starting(step, cx)),
+            State::Lost {
+                why,
+                retrying: true,
+            } => (RETRYING, why, false),
+            State::Lost {
+                why,
+                retrying: false,
+            } => (LOST, why, true),
+            State::Closed(why) => (CLOSED, why, false),
+        };
+        let restart = again.then(|| {
+            Button::new(ids::live_restart(&self.key))
+                .label("Restart")
+                .offered(cx.theme().foreground, cx)
+                .on_click(cx.listener(|this, _, _, _| this.live().restart()))
+        });
+        let card = v_flex()
+            .card(cx)
+            .max_w(width::NOTE)
+            .items_center()
+            .text_center()
+            .gap(space::CARD_GAP)
+            .child(div().font_medium().child(title))
+            .child(
+                div()
+                    .type_meta()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(SharedString::from(note.clone())),
+            )
+            .children(restart);
+        Some(centred(card))
+    }
+
+    fn starting(&self, step: &str, cx: &Context<Self>) -> AnyElement {
+        centred(
+            div()
+                .min_w_0()
+                .max_w(width::NAME)
+                .text_center()
+                .type_meta()
+                .text_color(cx.theme().muted_foreground)
+                .child(SharedString::from(step.to_owned())),
+        )
+    }
+}
+
+fn centred(content: impl IntoElement) -> AnyElement {
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(space::S4)
+        .child(content)
+        .into_any_element()
+}

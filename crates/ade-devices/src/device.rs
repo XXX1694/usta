@@ -1,5 +1,7 @@
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::{Area, Live};
+use crate::setting::{Before, Setting};
 use crate::tree::Node;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +53,10 @@ pub trait Device: Send {
 
     fn label(&self) -> String;
 
+    fn lasting_name(&self) -> Option<String> {
+        Some(self.label())
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError>;
 
     fn tree(&mut self) -> Result<Node, DeviceError>;
@@ -71,10 +77,38 @@ pub trait Device: Send {
 
     fn rest(&mut self) {}
 
+    fn live(&self) -> Option<Live> {
+        None
+    }
+
+    fn place_of(&self, _: &Target) -> Option<Area> {
+        None
+    }
+
+    fn locate(&mut self, target: &Target) -> Option<Area> {
+        self.place_of(target)
+    }
+
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
         Err(DeviceError::Refused(
             "this device does not take touches from the preview".to_owned(),
         ))
+    }
+
+    fn set(&mut self, setting: &Setting, _app: &str) -> Result<Before, DeviceError> {
+        Err(DeviceError::Unsupported(setting.name()))
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        Err(DeviceError::Unsupported(before.setting))
+    }
+
+    fn quit_app(&mut self, _app: &str) -> Result<(), DeviceError> {
+        Ok(())
+    }
+
+    fn is_loading(&mut self) -> bool {
+        false
     }
 
     fn problems(&mut self) -> Vec<String> {

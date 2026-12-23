@@ -10,15 +10,14 @@ use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportE
 
 use super::Panel;
 use crate::cockpit::Cockpit;
-use crate::fill;
 use crate::ids;
 use crate::terminals::{Preset, TabId, TerminalTab, Terminals};
 use crate::theme::layout;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::empty_state;
+use crate::words::Words as _;
 
-const NO_TERMINAL: &str = "No terminal is open";
-const NO_TERMINAL_NOTE: &str = "A shell opens in the folder of this session.";
+const NO_TERMINAL: &str = "No terminal open";
 
 pub(super) fn terminal(
     panel: &Panel,
@@ -59,13 +58,17 @@ fn strip(
     let theme = cx.theme();
     let maximized = cockpit.read(cx).terminal_maximized();
     let toggle = cockpit.clone();
-    let line = theme.border;
     h_flex()
         .id(ids::TERMINAL_TABS)
         .flex_none()
         .w_full()
         .min_w_0()
         .h(size::ROW_LG)
+        .pl(space::S5)
+        .pr(space::S3)
+        .gap(space::S5)
+        .border_b_1()
+        .border_color(theme.border)
         .children(tabs.iter().map(|tab| {
             let shown = active.is_some_and(|active| active.id == tab.id);
             terminal_tab(terminals, session.id, tab, shown, cx)
@@ -74,11 +77,8 @@ fn strip(
             h_flex()
                 .flex_1()
                 .h_full()
-                .pl(space::S1)
-                .pr(space::ICON_EDGE)
+                .ml(-space::S2)
                 .justify_between()
-                .border_b_1()
-                .border_color(line)
                 .child(new_tab(terminals, session, cx))
                 .child(
                     Button::new(ids::TERMINAL_MAXIMIZE)
@@ -89,11 +89,7 @@ fn strip(
                         } else {
                             IconName::Maximize2
                         })
-                        .tooltip(if maximized {
-                            "Restore the chat"
-                        } else {
-                            "Maximize the terminal"
-                        })
+                        .tooltip(if maximized { "Restore" } else { "Maximize" })
                         .on_click(move |_, _, cx| {
                             toggle.update(cx, |cockpit, cx| {
                                 cockpit.toggle_terminal_maximized(cx);
@@ -118,24 +114,26 @@ fn terminal_tab(
     let closes = !tab.agent || ended;
     let select = terminals.clone();
     let bright = theme.foreground;
-    let sunk = fill::inset(cx);
     h_flex()
         .id(ids::terminal_tab(id.value()))
+        .relative()
         .min_w_0()
         .h_full()
-        .pl(space::S3)
-        .pr(if closes { space::S1 } else { space::S3 })
         .gap(space::S1)
-        .when(!active, |tab| tab.border_b_1())
-        .border_r_1()
-        .border_color(theme.border)
         .type_meta()
-        .font_medium()
         .cursor_pointer()
         .text_color(theme.muted_foreground)
         .hover(move |tab| tab.text_color(bright))
         .when(active, |tab| {
-            tab.pb(layout::HAIRLINE).bg(sunk).text_color(bright)
+            tab.text_color(bright).font_semibold().child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(space::ICON_EDGE)
+                    .h(layout::HAIRLINE)
+                    .bg(bright),
+            )
         })
         .on_click(move |_, window, cx| {
             select.update(cx, |terminals, cx| {
@@ -178,7 +176,7 @@ fn close_button(terminals: &Entity<Terminals>, session: SessionId, tab: TabId, c
         .flex_none()
         .icon(IconName::X)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("Close the tab")
+        .tooltip("Close")
         .on_click(move |_, _, cx| {
             close.update(cx, |terminals, cx| terminals.close(session, tab, cx));
         })
@@ -195,7 +193,7 @@ fn new_tab(
         .ghost()
         .icon(IconName::Plus)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("New terminal tab")
+        .tooltip("New terminal")
         .dropdown_menu(move |menu, _, _| {
             Preset::ALL.into_iter().fold(menu, |menu, preset| {
                 let terminals = terminals.clone();
@@ -215,8 +213,8 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     let open = Button::new(ids::TERMINAL_OPEN_SHELL)
-        .outline()
-        .label("Open a shell")
+        .label("Open shell")
+        .word(cx.theme().foreground, cx)
         .on_click(move |_, window, cx| {
             terminals.update(cx, |terminals, cx| {
                 terminals.open_preset(&session, Preset::Shell, window, cx);
@@ -225,12 +223,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     div()
         .flex_1()
         .min_h_0()
-        .child(empty_state(
-            NO_TERMINAL,
-            Some(NO_TERMINAL_NOTE.into()),
-            Some(open.into_any_element()),
-            cx,
-        ))
+        .child(empty_state(NO_TERMINAL, Some(open.into_any_element()), cx))
         .into_any_element()
 }
 
@@ -258,8 +251,8 @@ fn ended(
             .id(ids::TERMINAL_ENDED)
             .flex_none()
             .h(size::ROW_XL)
-            .pl(space::S3)
-            .pr(space::ICON_EDGE)
+            .pl(space::S5)
+            .pr(space::S5 - press::PAD)
             .gap(space::S3)
             .border_t_1()
             .border_color(theme.border)
@@ -274,8 +267,8 @@ fn ended(
             )
             .child(
                 Button::new(ids::TERMINAL_RESTART)
-                    .ghost()
-                    .label("Start again")
+                    .label("Restart")
+                    .word(theme.foreground, cx)
                     .on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {
                             terminals.start_again(&session, id, window, cx);

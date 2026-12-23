@@ -3,27 +3,36 @@ use gpui_kit::{ElementId, SharedString};
 
 use crate::cockpit::{GroupKey, HomeKey};
 
+mod board;
 mod changes;
 mod composer;
+mod drawing;
 mod forms;
 mod look;
 mod manage;
 mod permission;
+mod preview;
 mod subagent;
+mod worktrees;
 
+pub use board::*;
 pub use changes::*;
 pub use composer::*;
+pub use drawing::*;
 pub use forms::*;
 pub use look::*;
 pub use manage::*;
 pub use permission::*;
+pub use preview::*;
 pub use subagent::*;
+pub use worktrees::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";
 pub const REFUSAL_MARK: &str = "refusal-mark";
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
+pub const SIDEBAR_EDGE: &str = "sidebar-edge";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
 pub const SHELL_COLUMNS: &str = "shell-columns";
 pub const HOME_SHOW_ALL: &str = "home-show-all";
@@ -45,6 +54,7 @@ pub const EFFORT_SLIDER: &str = "effort-slider";
 pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
+pub const GOAL_SIGN: &str = "goal-sign";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const USAGE_COMPACT: &str = "usage-compact";
@@ -74,7 +84,6 @@ pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
 pub const SESSION_BLANK: &str = "session-blank";
 pub const SESSION_THINKING: &str = "session-thinking";
 pub const FIELD: &str = "field";
-pub const FIELD_TICK: &str = "field-tick";
 pub const FIELD_TRAIL: &str = "field-trail";
 pub const SESSION_RESUME: &str = "session-resume";
 pub const SESSION_SILENT: &str = "session-silent";
@@ -167,6 +176,10 @@ pub fn question_mark(id: EventId) -> ElementId {
     scoped("question-mark", id.to_string())
 }
 
+pub fn emblem(id: EventId) -> ElementId {
+    scoped("emblem", id.to_string())
+}
+
 pub fn speaker(id: EventId) -> ElementId {
     scoped("speaker", id.to_string())
 }
@@ -201,34 +214,13 @@ pub fn effort_level(id: SessionId) -> ElementId {
     scoped("effort-level", id.to_string())
 }
 
-pub fn verb(id: SessionId) -> ElementId {
-    scoped("verb", id.to_string())
-}
-
 pub fn qa_capture(id: EventId) -> ElementId {
     scoped("qa-capture", id.to_string())
 }
 pub const SESSION_RUN: &str = "session-run";
 pub const SESSION_CHECKS: &str = "session-checks";
-pub const PREVIEW_RUN: &str = "preview-run";
-pub const PREVIEW_SETTINGS: &str = "preview-settings";
-pub const PREVIEW_OPEN: &str = "preview-open";
-pub const PREVIEW_SETUP: &str = "preview-setup";
-pub const PREVIEW_FRAME: &str = "preview-frame";
-pub const PREVIEW_PICTURE: &str = "preview-picture";
-pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
-pub fn preview_screen(index: usize) -> ElementId {
-    if index == 0 {
-        ElementId::from(PREVIEW_PICTURE)
-    } else {
-        scoped("preview-picture", index.to_string())
-    }
-}
-pub fn preview_touch(index: usize) -> ElementId {
-    scoped("preview-touch", index.to_string())
-}
-pub const PREVIEW_MISSING: &str = "preview-missing";
 pub const QA_RESULT: &str = "qa-result";
+pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";
 pub const PROJECT_TABS: &str = "project-tabs";
@@ -236,19 +228,6 @@ pub const PROJECT_RUN: &str = "project-run";
 pub const PROJECT_NEW_SESSION: &str = "project-new-session";
 pub const PROJECT_SCROLL: &str = "project-scroll";
 pub const PROJECT_PROBLEM: &str = "project-problem";
-pub const WORKTREES: &str = "worktrees";
-pub const WORKTREES_LIMIT: &str = "worktrees-limit";
-pub const WORKTREES_TIDY: &str = "worktrees-tidy";
-pub const WORKTREES_NONE: &str = "worktrees-none";
-pub const WORKTREES_REFRESH: &str = "worktrees-refresh";
-pub const WORKTREES_PROBLEM: &str = "worktrees-problem";
-
-pub fn worktree(index: u8) -> ElementId {
-    ElementId::from(("worktree", usize::from(index)))
-}
-pub fn worktree_merge(index: u8) -> ElementId {
-    ElementId::from(("worktree-merge", usize::from(index)))
-}
 pub const RUN_SETUP: &str = "run-setup";
 pub const RUN_DEV: &str = "run-dev";
 pub const RUN_PREVIEW: &str = "run-preview";
@@ -273,6 +252,7 @@ pub const KIT_EMPTY: &str = "kit-empty";
 pub const KIT_NAME: &str = "kit-name";
 pub const KIT_DESCRIPTION: &str = "kit-description";
 pub const KIT_BODY: &str = "kit-body";
+pub const KIT_MODEL: &str = "kit-model";
 pub const KIT_KEEP: &str = "kit-keep";
 pub const KIT_SAVE: &str = "kit-save";
 pub const KIT_CANCEL: &str = "kit-cancel";
@@ -390,4 +370,16 @@ pub fn import_description(source: &str) -> ElementId {
 
 fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
+}
+
+pub fn check_command(name: &str) -> ElementId {
+    scoped("check-command", name.to_owned())
+}
+
+pub fn run_command(label: &str) -> ElementId {
+    scoped("run-command", label.to_owned())
+}
+
+pub fn decided(card: EventId) -> ElementId {
+    scoped("decided", card.to_string())
 }

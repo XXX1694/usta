@@ -1,18 +1,38 @@
 use std::borrow::Cow;
 
 use anyhow::Result;
-use gpui_kit::App;
+use gpui_kit::assets::AllAssets;
+use gpui_kit::{App, AssetSource, SharedString};
 
-const FONTS: [&[u8]; 8] = [
-    include_bytes!("../assets/fonts/Manrope-Regular.ttf"),
-    include_bytes!("../assets/fonts/Manrope-Medium.ttf"),
-    include_bytes!("../assets/fonts/Manrope-SemiBold.ttf"),
-    include_bytes!("../assets/fonts/Manrope-Bold.ttf"),
+const FONTS: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Bold.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono-Italic.ttf"),
 ];
+
+const KIT_STROKE: &str = "stroke-width=\"2\"";
+const FINE_STROKE: &str = "stroke-width=\"1.6\"";
+
+pub struct FineIcons;
+
+impl AssetSource for FineIcons {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        let Some(bytes) = AllAssets.load(path)? else {
+            return Ok(None);
+        };
+        Ok(Some(match std::str::from_utf8(&bytes) {
+            Ok(drawn) if drawn.contains(KIT_STROKE) => {
+                Cow::Owned(drawn.replace(KIT_STROKE, FINE_STROKE).into_bytes())
+            }
+            _ => bytes,
+        }))
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        AllAssets.list(path)
+    }
+}
 
 pub fn register_fonts(cx: &App) -> Result<()> {
     cx.text_system()

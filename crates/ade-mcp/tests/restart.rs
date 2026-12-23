@@ -29,12 +29,14 @@ async fn asking_for_the_started_page_again_keeps_it_unless_it_crashed() {
 
     assert!(!again.failed);
     assert!(again.text.contains("already started"), "{}", again.text);
-    assert!(desk.notes.taken().is_empty());
+    assert!(desk.notes.taken().iter().all(|call| call == "rest"));
 
     desk.notes.crashed.store(true, Ordering::SeqCst);
     let fresh = desk.call("device_start", json!({})).await;
     assert!(fresh.text.starts_with("Started web."), "{}", fresh.text);
-    assert_eq!(desk.notes.taken(), ["stop", "start web"]);
+    let mut done = desk.notes.taken();
+    done.retain(|call| call != "rest");
+    assert_eq!(done, ["stop", "start web"]);
 }
 
 #[tokio::test]
@@ -164,14 +166,52 @@ async fn quitting_gives_devices_back_without_waiting_for_a_boot() {
         );
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(!closing.is_finished());
+    while !closing.is_finished() && Instant::now() < by {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let waited = !closing.is_finished();
 
     finish.send(()).unwrap();
-    booting.await.unwrap();
+    assert!(!waited, "closing waited for the boot");
     closing.join().unwrap();
-    let lines = log.taken();
+    let started = booting.await.unwrap();
+    assert!(started.failed, "{}", started.text);
     assert_eq!(
-        lines[..2],
-        [format!("start {SLOW_TO_BOOT}"), "abandon".to_owned()]
+        log.taken(),
+        [
+            format!("start {SLOW_TO_BOOT}"),
+            "abandon".to_owned(),
+            "shut down emulator-5558".to_owned()
+        ]
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
+async fn another_device_works_on_while_one_boots() {
+    let home = TempDir::new().unwrap();
+    let (phones, finish, begun) = Phones::new();
+    let log = phones.log.clone();
+    let toolbox = Toolbox::on(EventBus::new(64), home.path(), phones);
+    let session = SessionId::new();
+    toolbox.call(session, "device_start", start(ANOTHER)).await;
+    let booting = {
+        let toolbox = toolbox.clone();
+        tokio::spawn(async move {
+            toolbox
+                .call(session, "device_start", start(SLOW_TO_BOOT))
+                .await
+        })
+    };
+    begun.recv_timeout(Duration::from_secs(5)).unwrap();
+    log.taken();
+
+    let tap = toolbox.call(session, "device_tap", json!({ "x": 1, "y": 2 }));
+    let tapped = tokio::time::timeout(Duration::from_secs(2), tap).await;
+
+    assert!(!tapped.expect("the tap waited for the boot").failed);
+    assert_eq!(log.taken(), ["tap emulator-5556 1,2"]);
+    finish.send(()).unwrap();
+    assert!(!booting.await.unwrap().failed);
+    let screens = toolbox.viewport(session).screens();
+    assert_eq!(screens.len(), 2);
 }

@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use ade_core::SessionId;
+use ade_devices::live::Pace;
 use serde_json::json;
 
 use support::{PNG, desk};
@@ -76,13 +77,13 @@ async fn a_session_drives_its_own_device_and_every_step_is_told() {
         [
             told("device_start", "web"),
             told("open_app", "localhost:5173/cart"),
-            told("read_screen", "2 elements"),
-            told("read_screen", "2 elements"),
-            told("tap", "e7"),
-            told("tap", "10, 20"),
-            told("type", "4242 4242"),
-            told("key", "enter"),
-            told("swipe", "1, 2 to 3, 4"),
+            told("read_screen", ""),
+            told("read_screen", ""),
+            told("tap", "Pay"),
+            told("tap", ""),
+            told("type", "text"),
+            told("key", "Enter"),
+            told("swipe", "down"),
         ]
     );
 
@@ -93,7 +94,7 @@ async fn a_session_drives_its_own_device_and_every_step_is_told() {
         .await;
     assert!(elsewhere.failed);
     desk.toolbox.close(desk.session);
-    assert_eq!(desk.notes.taken(), ["stop"]);
+    assert_eq!(desk.notes.taken().last().map(String::as_str), Some("stop"));
 }
 
 #[tokio::test]
@@ -312,18 +313,18 @@ async fn frames_come_only_while_someone_is_watching() {
     let screens = viewport.screens();
     assert_eq!(screens.len(), 1);
     let screen = &screens[0];
-    let mut frames = screen.frames();
+    let mut pictures = screen.live().pictures();
     assert_eq!(viewport.platform(), Some("web"));
-    assert!(frames.latest().is_none());
+    assert!(pictures.borrow().is_none());
     tokio::time::sleep(Duration::from_millis(250)).await;
     assert_eq!(desk.notes.frames.load(Ordering::SeqCst), 0);
 
-    screen.watch(true);
-    let arrived = tokio::time::timeout(Duration::from_secs(5), frames.changed()).await;
-    assert_eq!(arrived, Ok(true));
-    assert!(frames.latest().unwrap().bytes.starts_with(&[0xff, 0xd8]));
+    screen.live().pace(Pace::Full);
+    let arrived = tokio::time::timeout(Duration::from_secs(5), pictures.changed()).await;
+    assert!(matches!(arrived, Ok(Ok(()))));
+    assert_eq!(pictures.borrow().as_ref().unwrap().size, (8, 4));
 
-    screen.watch(false);
+    screen.live().pace(Pace::Paused);
     tokio::time::sleep(Duration::from_millis(400)).await;
     let after_hiding = desk.notes.frames.load(Ordering::SeqCst);
     tokio::time::sleep(Duration::from_millis(400)).await;

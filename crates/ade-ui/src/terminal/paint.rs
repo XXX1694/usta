@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use super::palette::hsla;
 use crate::prefs;
-use crate::theme::layout;
+use crate::theme::{MONO_FONT, TERMINAL_FONT, layout};
 
 #[derive(Clone)]
 pub(super) struct Metrics {
@@ -20,7 +20,12 @@ pub(super) struct Metrics {
 impl Metrics {
     pub(super) fn measure(window: &Window, cx: &App) -> Self {
         let theme = cx.theme();
-        let mut face = font(theme.mono_font_family.clone());
+        let family = if theme.mono_font_family == MONO_FONT {
+            TERMINAL_FONT.into()
+        } else {
+            theme.mono_font_family.clone()
+        };
+        let mut face = font(family);
         face.features = FontFeatures::disable_ligatures();
         let font_size = px(prefs::current(cx).terminal_font_size);
         let text = window.text_system();

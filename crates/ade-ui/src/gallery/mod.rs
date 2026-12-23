@@ -1,8 +1,13 @@
 mod asking;
+mod board;
 mod components;
 mod composer;
+mod controls;
+mod devices;
+mod drawings;
 mod foundations;
 mod look;
+mod pages;
 mod sessions;
 mod steps;
 mod subagents;
@@ -17,158 +22,49 @@ use gpui_kit::{
 };
 
 use crate::ids;
+use crate::offscreen;
 use crate::smoke;
 use crate::theme::layout;
 use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, &str, Sample); 29] = [
-    (
-        "Colour",
-        "Surfaces as a ladder: code and chrome sit lowest, then the canvas, cards, menus, hover and selected. Turquoise is the agent at work, focus and the one primary action; amber is what waits for you.",
-        foundations::colors,
-    ),
-    (
-        "Type",
-        "Manrope for the interface, JetBrains Mono for code, paths and figures.",
-        foundations::typography,
-    ),
-    (
-        "Spacing",
-        "One scale for every gap. Parts of a control sit closer than groups, groups closer than sections.",
-        foundations::spacing,
-    ),
-    (
-        "Heights",
-        "Every row, bar and head takes one of these. ROW_TWO is an active session in the sidebar, ROW_INBOX a row on Home, HEAD the line that the three columns share.",
-        look::heights,
-    ),
-    (
-        "Radius",
-        "Controls take MD, cards LG, dialogs XL. Inner corners follow the outer corner minus the gap.",
-        foundations::radii,
-    ),
-    (
-        "Elevation",
-        "The window is flat. One amber glow marks what needs the person; the halo belongs only to the mark of a working agent (Agent marks).",
-        foundations::elevation,
-    ),
-    (
-        "Buttons",
-        "Primary only for the commit that Enter runs. Ghost for toolbars, outline for a quiet boundary.",
-        components::buttons,
-    ),
-    (
-        "Segmented",
-        "A sunk track with a raised choice, as tall as the buttons beside it. A count sits after its label; amber counts what waits for you. In a form it fills its lane, and a choice that cannot be made says why.",
-        look::segments,
-    ),
-    (
-        "Column heads",
-        "The first 52 px of every column. The empty part moves the window and a double click zooms it, so there is no title strip.",
-        look::heads,
-    ),
-    (
-        "Effort",
-        "The chip shows five notches (four for a model without xhigh) and the level. The popover slides between levels; a click or a release applies at once, arrows preview and Enter applies.",
-        composer::effort,
-    ),
-    (
-        "Context",
-        "How full the conversation is, in quiet tokens in the composer's row of controls; a narrow composer shows the share alone. It turns amber from 70 %, when Compact appears; in the narrowest one Compact carries the share.",
-        composer::context,
-    ),
-    (
-        "Commands",
-        "Typing / opens the list right above the field. The + menu holds the same commands. Clear sits apart in red and asks first.",
-        composer::commands,
-    ),
-    (
-        "Queue",
-        "While the agent works, Enter queues the message here, right above the composer; ⌘Enter sends it at once. Each queued message goes in order when the agent finishes, X takes it out, and after a Stop the queue waits for Send now.",
-        composer::queue,
-    ),
-    (
-        "Goal",
-        "Goal mode rings the whole composer and swaps Send for Start goal. The card shows only what Usta knows: the condition, how long it has run, Status and Stop.",
-        composer::goal,
-    ),
-    (
-        "Task steps",
-        "A session's tasks as steps on a rail: done steps lit, the current one ringed and saying what the agent does now, the rest quiet. The meter counts done tasks. On Home it folds into the card; in a session it is the Tasks block.",
-        steps::steps,
-    ),
-    (
-        "Subagents",
-        "One row per subagent: its task, its type, how many steps and how long, and a mark for its state. The line under the task says what it does now, then what it reported, after what was denied. Neighbours join into one stack; a click unfolds the steps and the whole report.",
-        subagents::subagents,
-    ),
-    (
-        "Toasts",
-        "At the top centre of the middle column, under the head, newest first, three at most. A passing note leaves after 6 s, a note about a session after 10 s, a problem stays until it is closed.",
-        composer::toasts,
-    ),
-    (
-        "Cards",
-        "Every card is one call: hairline, card surface, LG and CARD padding. What waits for the person takes the amber ring and the glow instead.",
-        components::cards,
-    ),
-    (
-        "Asking",
-        "One frame for everything that waits: XL corners, the amber ring and the only glow in the window. A command, a change or a plan is shown whole and scrolls inside its card, and the buttons stay under it. Words written in the field go back with a denial.",
-        asking::asking,
-    ),
-    (
-        "Grouped rows",
-        "A section title in body 600 with its count, then one card with rows split by hairlines. Marks, figures and actions keep fixed lanes, so titles take all the room that is left.",
-        look::inbox,
-    ),
-    (
-        "Setting rows",
-        "Settings and the project page: 48 px rows in a section card, the name over a short hint, the control at the right edge. Every held key has a cap of its own.",
-        look::settings,
-    ),
-    (
-        "Rows",
-        "Selected is stronger than hovered, and the row the keyboard is on has a ring. A row never draws a leading bar. An empty state says what is missing, one line on why, and offers one action.",
-        components::rows,
-    ),
-    (
-        "Past sessions",
-        "Ended sessions fold into one quiet line under their project, a page at a time, with the archived ones behind a line of their own. A row under the pointer trades its age for ⋯, the same menu as a right-click.",
-        sessions::past,
-    ),
-    (
-        "Status",
-        "A dot and a word, never colour alone.",
-        components::statuses,
-    ),
-    (
-        "Agent marks",
-        "Embers breathe while the agent works and rest when it waits.",
-        components::agents,
-    ),
-    (
-        "Stacks",
-        "The logo a project shows for its stack, and its silhouette for places with one colour.",
-        components::stacks,
-    ),
-    (
-        "Tools",
-        "One glyph for each kind of action in the activity feed.",
-        components::tools,
-    ),
-    (
-        "Diffs",
-        "One look in the feed, in requests and in Changes: one line number, the sign in a lane of its own, a 2 px stripe and a 10 % tint. A hunk is one quiet line. Long lines wrap between words and hang by two columns.",
-        components::diffs,
-    ),
-    (
-        "Text helpers",
-        "Section labels and inline code.",
-        components::text,
-    ),
+const SECTIONS: [(&str, Sample); 35] = [
+    ("Controls", controls::controls),
+    ("Colour", foundations::colors),
+    ("Type", foundations::typography),
+    ("Spacing", foundations::spacing),
+    ("Heights", look::heights),
+    ("Radius", foundations::radii),
+    ("Elevation", foundations::elevation),
+    ("Buttons", components::buttons),
+    ("Segmented", look::segments),
+    ("Column heads", look::heads),
+    ("Effort", composer::effort),
+    ("Context", composer::context),
+    ("Commands", composer::commands),
+    ("Queue", composer::queue),
+    ("Goal", composer::goal),
+    ("Task steps", steps::steps),
+    ("Subagents", subagents::subagents),
+    ("Toasts", composer::toasts),
+    ("Cards", components::cards),
+    ("Asking", asking::asking),
+    ("Grouped rows", look::inbox),
+    ("Pages", pages::rows),
+    ("Answers", pages::answers),
+    ("Rows", components::rows),
+    ("Past sessions", sessions::past),
+    ("Status", components::statuses),
+    ("Agent marks", components::agents),
+    ("Stacks", components::stacks),
+    ("Tools", components::tools),
+    ("Diffs", components::diffs),
+    ("Live screens", devices::devices),
+    ("Agents on a screen", devices::agents),
+    ("Device board", board::board),
+    ("Drawings", drawings::drawings),
+    ("Text helpers", components::text),
 ];
 
 const CONTENTS: &str = "Contents";
@@ -182,7 +78,7 @@ fn column() -> Div {
 }
 
 fn contents(cx: &mut Context<Gallery>) -> Div {
-    let links = SECTIONS.iter().enumerate().map(|(index, (title, _, _))| {
+    let links = SECTIONS.iter().enumerate().map(|(index, (title, _))| {
         Button::new(ids::gallery_contents(title))
             .ghost()
             .label(*title)
@@ -204,25 +100,14 @@ fn contents(cx: &mut Context<Gallery>) -> Div {
     )
 }
 
-fn section(title: &'static str, note: &'static str, sample: AnyElement, cx: &App) -> Stateful<Div> {
-    let theme = cx.theme();
+fn section(title: &'static str, sample: AnyElement, cx: &App) -> Stateful<Div> {
     column()
         .id(ids::gallery_section(title))
         .gap(space::S5)
         .pb(space::S10)
         .border_b_1()
-        .border_color(theme.border)
-        .child(
-            v_flex()
-                .gap(space::S1)
-                .child(div().type_title().font_semibold().child(title))
-                .child(
-                    div()
-                        .type_body()
-                        .text_color(theme.muted_foreground)
-                        .child(note),
-                ),
-        )
+        .border_color(cx.theme().border)
+        .child(div().type_title().font_semibold().child(title))
         .child(sample)
 }
 
@@ -232,7 +117,7 @@ impl Render for Gallery {
         let theme = cx.theme();
         let sections: Vec<Stateful<Div>> = SECTIONS
             .iter()
-            .map(|(title, note, sample)| section(title, note, sample(cx), cx))
+            .map(|(title, sample)| section(title, sample(cx), cx))
             .collect();
         v_flex()
             .size_full()
@@ -277,6 +162,10 @@ pub fn open(smoking: bool, cx: &mut App) {
         if smoking {
             smoke::arm(window, cx);
         }
+        offscreen::put_the_pointer_aside(window, cx);
+        devices::set_up(window, cx);
+        board::set_up(window, cx);
+        drawings::set_up(cx);
         cx.new(|_| Gallery {
             scroll: ScrollHandle::new(),
         })

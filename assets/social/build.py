@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-FONTS = ROOT / "crates" / "ade-ui" / "assets" / "fonts"
+FONTS = (HERE / "fonts", ROOT / "crates" / "ade-ui" / "assets" / "fonts")
 ICON = ROOT / "assets" / "icon" / "usta-dark.svg"
 TARGET = HERE / "preview.png"
 
@@ -102,8 +102,8 @@ def font_config(scratch: Path) -> Path:
     config = scratch / "fonts.conf"
     config.write_text(
         '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'
-        f"<dir>{FONTS}</dir>"
-        '<include ignore_missing="yes">/opt/homebrew/etc/fonts/fonts.conf</include>'
+        + "".join(f"<dir>{folder}</dir>" for folder in FONTS)
+        + '<include ignore_missing="yes">/opt/homebrew/etc/fonts/fonts.conf</include>'
         f"<cachedir>{scratch / 'cache'}</cachedir>"
         "</fontconfig>"
     )

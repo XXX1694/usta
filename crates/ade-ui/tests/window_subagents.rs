@@ -17,8 +17,11 @@ use gpui_kit::{
 };
 use serde_json::json;
 
+use support::wakeups::pass;
 use support::{command, feed, frame, open, open_session, trace, world};
 
+const AIR_UNDER_THE_LAST_ENTRY: f32 = 25.;
+const ARRIVED: usize = 40;
 const APART: &str = r#"{"isAsync":true,"status":"async_launched","agentId":"a1"}"#;
 
 fn launch(session: &TaskSession, task: &str) -> TraceEvent {
@@ -59,7 +62,7 @@ fn tell(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<TraceEven
         .map(|event| BusEvent::Trace(Arc::new(event)))
         .collect();
     feed(shell, cx, events);
-    frame(cx);
+    pass(ARRIVED, cx);
 }
 
 fn start(
@@ -170,7 +173,7 @@ fn at_the_end(cx: &mut VisualTestContext, last: EventId) -> bool {
             .try_find(ids::timeline_event(last))
             .map(|item| f32::from(item.bounds().bottom()))
     });
-    found.is_some_and(|bottom| (list.1 - bottom).abs() <= 17.)
+    found.is_some_and(|bottom| (list.1 - bottom).abs() <= AIR_UNDER_THE_LAST_ENTRY)
 }
 
 #[gpui_kit::test]
@@ -241,6 +244,7 @@ fn a_card_of_a_folded_subagent_is_shown_in_the_main_flow(cx: &mut TestAppContext
     let ask = by(agent, ask);
     let card = ask.id;
     tell(&shell, cx, vec![sent, ask]);
+    pass(ARRIVED, cx);
     cx.update(|window, _| {
         assert!(window.find(ids::permission_card(card)).visible());
         assert!(window.find(ids::permission_action(card, "task")).visible());

@@ -4,9 +4,10 @@ use gpui_kit::{
 };
 
 use super::{
-    GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowChanges, ShowPreview,
-    StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
+    GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowBoard, ShowChanges,
+    ShowPreview, StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
+use crate::offscreen;
 use crate::quit;
 use crate::shell::Shell;
 
@@ -39,7 +40,11 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         let cockpit = shell.read(cx).cockpit().clone();
         quit::request(&cockpit, window, cx);
     });
-    anywhere::<Minimize>(shell, handle, cx, |_, window, _| window.minimize_window());
+    anywhere::<Minimize>(shell, handle, cx, |_, window, _| {
+        if !offscreen::is_driven() {
+            window.minimize_window();
+        }
+    });
     anywhere::<Zoom>(shell, handle, cx, |_, window, _| window.zoom_window());
 }
 
@@ -92,21 +97,22 @@ pub fn menus() -> Vec<Menu> {
             vec![
                 MenuItem::action("Home", GoHome),
                 MenuItem::separator(),
-                MenuItem::action("Show or Hide Sidebar", ToggleSidebar),
-                MenuItem::action("Show or Hide Side Panel", TogglePanel),
-                MenuItem::action("Show or Hide Terminal", ToggleTerminal),
+                MenuItem::action("Sidebar", ToggleSidebar),
+                MenuItem::action("Side Panel", TogglePanel),
+                MenuItem::action("Terminal", ToggleTerminal),
                 MenuItem::separator(),
                 MenuItem::action("Changes", ShowChanges),
                 MenuItem::action("Preview", ShowPreview),
+                MenuItem::action("Device Board", ShowBoard),
             ],
         ),
         menu(
             "Session",
             vec![
                 MenuItem::action("New Session…", NewSession),
-                MenuItem::action("Next Session That Needs You", NextNeedsYou),
+                MenuItem::action("Next That Needs You", NextNeedsYou),
                 MenuItem::separator(),
-                MenuItem::action("Stop the Agent", StopAgent),
+                MenuItem::action("Stop Agent", StopAgent),
             ],
         ),
         menu(

@@ -1,0 +1,44 @@
+version = 1
+name = "Add an expense"
+about = "An expense in another currency can be added"
+
+[apps]
+ios = "app.harbor.expenses"
+android = "app.harbor.expenses"
+web = "http://localhost:4000/"
+
+[secrets]
+password = "of the test account"
+
+[[steps]]
+type = "anya@harbor.example"
+into = { role = "textbox", name = "Email" }
+
+[[steps]]
+type = "{password}"
+into = { role = "textbox", name = "Password" }
+
+[[steps]]
+tap = { role = "button", name = "Sign in" }
+
+[[steps]]
+check = "The trips are open"
+there = { role = "heading", name = "Trips" }
+
+[[steps]]
+check = "One can settle up"
+there = { role = "button", name = "Settle up" }
+
+[[steps]]
+swipe = "up"
+
+[[steps]]
+tap = { role = "button", name = "New expense" }
+
+[[steps]]
+type = "euro"
+into = { role = "textbox", name = "Name or code" }
+
+[[steps]]
+check = "The euro is found"
+there = { role = "cell", name = "Euro" }

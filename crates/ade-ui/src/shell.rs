@@ -3,13 +3,16 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Pixels, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div};
 
+use crate::ages;
+use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
 use crate::field;
 use crate::home;
 use crate::ids;
+use crate::kept::{kept, side_panel};
 use crate::layout_memory;
 use crate::notify::{Note, Notifier};
 use crate::panel::Panel;
@@ -28,10 +31,12 @@ pub struct Shell {
     session: Entity<SessionView>,
     panel: Entity<Panel>,
     project: Entity<ProjectView>,
+    board: Entity<BoardPage>,
     columns: Entity<ResizableState>,
     panel_sized_for: Option<Pixels>,
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
+    _ages: Task<()>,
     _subscriptions: [Subscription; 6],
 }
 
@@ -59,6 +64,7 @@ impl Shell {
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
+        let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
@@ -104,16 +110,19 @@ impl Shell {
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
         ];
+        let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
             cockpit,
             sidebar,
             session,
             panel,
             project,
+            board,
             columns,
             panel_sized_for: None,
             kept_widths,
             notifier: Notifier::default(),
+            _ages: ages,
             _subscriptions: subscriptions,
         }
     }
@@ -153,11 +162,11 @@ impl Shell {
 
     fn widest_panel(&self, cx: &App) -> Pixels {
         let view = self.cockpit.read(cx);
-        let most = layout::PANEL_RANGE.end;
         if view.sidebar_shown() {
-            return most;
+            layout::PANEL_RANGE.end
+        } else {
+            view.widest_panel()
         }
-        (view.fit_widths().window - layout::CENTER_MIN).clamp(layout::PANEL_RANGE.start, most)
     }
 
     fn size_revealed_panel(&mut self, widest: Pixels, window: &mut Window, cx: &mut Context<Self>) {
@@ -263,6 +272,10 @@ impl Shell {
     pub fn project(&self) -> &Entity<ProjectView> {
         &self.project
     }
+
+    pub fn board(&self) -> &Entity<BoardPage> {
+        &self.board
+    }
 }
 
 impl Render for Shell {
@@ -278,36 +291,56 @@ impl Render for Shell {
         }
         let view = self.cockpit.read(cx);
         let live = view.state().anyone_working();
-        let column = if maximized || matches!(shown, CenterView::Project(_) | CenterView::Settings)
-        {
-            None
-        } else if in_session {
-            Some(layout::CONTENT_WIDTH)
+        let widths = view.fit_widths();
+        let left = if fit.sidebar {
+            widths.sidebar
         } else {
-            Some(layout::INBOX_WIDTH)
+            Pixels::ZERO
+        };
+        let panel = fit.panel.then_some(widths.panel.min(widest));
+        let columns = field::Columns {
+            left,
+            center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
+            panel,
+        };
+        let blank = self.panel.read(cx).is_blank(cx);
+        let zones = if maximized
+            || matches!(
+                shown,
+                CenterView::Project(_) | CenterView::Board | CenterView::Settings
+            ) {
+            Vec::new()
+        } else if in_session {
+            match self.session.read(cx).row_count() {
+                0 => field::beside_nothing(columns, blank),
+                _ => field::beside_text(columns, blank),
+            }
+        } else {
+            field::beside_page(columns, home::PAGE)
         };
         let center = if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
-            self.session.clone().into_any_element()
+            kept(&self.session)
         } else if matches!(shown, CenterView::Project(_)) {
             self.project.clone().into_any_element()
+        } else if shown == CenterView::Board {
+            kept(&self.board)
         } else if shown == CenterView::Settings {
-            settings::settings(window, cx)
+            settings::settings(&self.cockpit, window, cx)
         } else {
             home::home(&self.cockpit, window, cx)
         };
-        let backdrop = column.map(|column| {
-            let column = column.to_pixels(window.rem_size());
-            field::field(column, live, window, cx)
-        });
+        let backdrop = (!zones.is_empty()).then(|| field::field(zones, live, window, cx));
         let theme = cx.theme();
         let head = (!in_session).then(|| {
             column_head::column_head(
                 ids::PAGE_HEAD,
-                theme.background,
                 Rule::Open,
-                column_head::row(&self.cockpit, space::S3, true, window, cx),
+                column_head::row(&self.cockpit, space::S3, true, window, cx)
+                    .when(shown == CenterView::Board, |row| {
+                        row.child(board::way_back(&self.cockpit, cx))
+                    }),
                 cx,
             )
         });
@@ -320,9 +353,7 @@ impl Render for Shell {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .children(backdrop)
-                    .child(div().size_full().child(center))
-                    .when(!in_session, |page| page.child(column_head::fade(cx))),
+                    .child(div().size_full().child(center)),
             )
             .children(toasts::layer(cx));
         div()
@@ -330,6 +361,7 @@ impl Render for Shell {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .children(backdrop)
             .child(
                 h_resizable(ids::SHELL_COLUMNS)
                     .with_state(&self.columns)
@@ -339,7 +371,7 @@ impl Render for Shell {
                             .size_range(layout::SIDEBAR_RANGE)
                             .fixed()
                             .visible(fit.sidebar)
-                            .child(self.sidebar.clone()),
+                            .child(kept(&self.sidebar)),
                     )
                     .child(resizable_panel().child(center))
                     .child(
@@ -348,7 +380,7 @@ impl Render for Shell {
                             .size_range(layout::PANEL_RANGE.start..widest)
                             .fixed()
                             .visible(fit.panel)
-                            .child(self.panel.clone()),
+                            .child(side_panel(&self.panel, &self.cockpit, cx)),
                     ),
             )
     }

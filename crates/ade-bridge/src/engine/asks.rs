@@ -1,3 +1,4 @@
+use ade_core::deeds::{self, Tense};
 use ade_core::{
     EventBus, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload, UserReply,
 };
@@ -8,15 +9,16 @@ use super::Live;
 use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::asked::{PLAN_TOOL, asked};
-use crate::describe::{PLAN_READY, detail, shorten, tool_label};
+use crate::describe::{PLAN_READY, deed, detail, shorten, uncapitalized};
 use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::server::Looked;
 use crate::{always, orchestrator_guard, window_guard};
 
 const DENIED: &str = "Denied in Usta";
 const REPLACES: &str = "Replaces the existing file";
 
 pub(super) const NOT_ALLOWED: &str = "Not allowed";
-pub(super) const NEEDS_THE_TERMINAL: &str = "The request is waiting in the terminal";
+pub(super) const NEEDS_THE_TERMINAL: &str = "Waiting in the terminal";
 
 pub(super) type Answer = oneshot::Sender<Option<Value>>;
 
@@ -118,6 +120,10 @@ pub(super) fn answered(event: &TraceEvent, answer: QuestionAnswer) -> TraceEvent
     event.clone().with_payload(payload).finished()
 }
 
+fn accepting_edits() -> Value {
+    json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" })
+}
+
 fn permission_answer(
     decision: PermissionDecision,
     reason: Option<&str>,
@@ -132,9 +138,7 @@ fn permission_answer(
         }
         PermissionDecision::AllowAcceptingEdits => json!({
             "behavior": "allow",
-            "updatedPermissions": [
-                { "type": "setMode", "mode": "acceptEdits", "destination": "session" }
-            ],
+            "updatedPermissions": [accepting_edits()],
         }),
         PermissionDecision::Deny => {
             let message = reason
@@ -158,7 +162,7 @@ impl Live {
         &mut self,
         ask: u64,
         event: HookEvent,
-        replaces: bool,
+        looked: Looked,
         answer: Answer,
         bus: &EventBus,
     ) {
@@ -170,18 +174,31 @@ impl Live {
                 tool_input,
                 permission_suggestions,
             } => {
-                let tool = tool_label(&tool_name);
+                let tool = deeds::label(&tool_name);
                 let what = detail(&tool_name, &tool_input);
-                let mut asked = asked(&tool_name, &tool_input);
-                if replaces {
+                let mut asked = asked(
+                    &tool_name,
+                    &tool_input,
+                    looked.is_password,
+                    looked.plan.as_deref(),
+                );
+                if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }
-                if tool_name != PLAN_TOOL {
-                    asked.always = always::meaning(&permission_suggestions);
-                }
+                asked.always = if tool_name == PLAN_TOOL {
+                    always::meaning(&[accepting_edits()])
+                } else {
+                    always::meaning(&permission_suggestions)
+                };
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
                     (PLAN_READY.to_owned(), PLAN_READY.to_owned())
+                } else if let Some(act) = deed(&tool_name, Tense::Asked, &tool_input, None) {
+                    let act = uncapitalized(&act);
+                    (
+                        format!("Usta asks to {act}"),
+                        format!("Allow Usta to {act}"),
+                    )
                 } else {
                     (
                         format!("{tool} asks to use {what}"),

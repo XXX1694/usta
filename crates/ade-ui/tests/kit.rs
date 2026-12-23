@@ -2,7 +2,7 @@
 
 mod support;
 
-use ade_project::{Document, Kit, KitKind};
+use ade_project::{Document, Kit, KitKind, model_in};
 use ade_ui::ids;
 use ade_ui::project::ProjectTab;
 use gpui_kit::TestAppContext;
@@ -177,4 +177,34 @@ fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
                 .is_some()
         );
     });
+}
+
+#[gpui_kit::test]
+fn the_model_of_an_agent_is_seen_in_its_row_and_changed_in_its_editor(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, |_| {}, cx);
+    desk.show(ProjectTab::Kit, cx);
+    desk.view.update(cx, |view, cx| {
+        let project = desk.project;
+        view.add_from_library(project, KitKind::Agent, "qa".to_owned(), cx);
+    });
+    frame(cx);
+    let kit = Kit::of_project(desk.folder.path());
+    let model = || model_in(&kit.read(KitKind::Agent, "qa").unwrap().extra);
+    assert_eq!(model().as_deref(), Some("haiku"));
+    let setup = desk.setup(cx);
+    assert_eq!(setup.kit[0].model.as_deref(), Some("haiku"));
+
+    click(ids::kit_edit("agent", "qa"), cx);
+    cx.update(|window, _| assert!(window.try_find(ids::KIT_MODEL).is_some()));
+    desk.view
+        .update(cx, |view, cx| view.choose_kit_model(Some("sonnet"), cx));
+    click(ids::KIT_SAVE, cx);
+    assert_eq!(model().as_deref(), Some("sonnet"));
+
+    click(ids::kit_edit("agent", "qa"), cx);
+    desk.view
+        .update(cx, |view, cx| view.choose_kit_model(None, cx));
+    click(ids::KIT_SAVE, cx);
+    assert_eq!(model(), None);
 }

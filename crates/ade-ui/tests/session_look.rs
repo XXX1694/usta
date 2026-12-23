@@ -12,8 +12,10 @@ use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Bounds, ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
+use support::wakeups::pass;
 use support::{cockpit, command, feed, frame, open, open_session, project, session, trace};
 
+const ARRIVED: usize = 40;
 const LONG: &str = "Rewrite the onboarding flow so that a person who never saw the product understands the pricing page";
 
 fn resize(cx: &mut VisualTestContext, width: f32, height: f32) {
@@ -102,10 +104,10 @@ fn the_title_the_words_the_cards_and_the_composer_share_one_left_line(cx: &mut T
     let line = bounds(desk.cx, ids::COMPOSER).left();
     assert_eq!(bounds(desk.cx, ids::SESSION_NAME).left(), line);
     assert_eq!(bounds(desk.cx, ids::timeline_event(words)).left(), line);
-    let hairline = px(1.);
+    let reach_of_the_hover_fill = px(8.);
     assert_eq!(
         bounds(desk.cx, ids::subagent(block)).left(),
-        line + hairline
+        line - reach_of_the_hover_fill
     );
 }
 
@@ -116,11 +118,15 @@ fn a_long_title_takes_the_room_the_facts_leave(cx: &mut TestAppContext) {
         resize(desk.cx, width, 700.);
         let name = bounds(desk.cx, ids::SESSION_NAME);
         assert!(name.size.width >= px(least), "{name:?} at {width}");
-        assert!(name.right() <= bounds(desk.cx, ids::SESSION_PIN).left());
+        assert!(name.right() <= bounds(desk.cx, ids::SESSION_PANEL_TOGGLE).left());
     }
     assert!(
         shows(desk.cx, ids::SESSION_STATUS),
         "a dot when it is tight"
+    );
+    assert!(
+        !shows(desk.cx, ids::SESSION_PIN),
+        "the pin gives its room to the title"
     );
 }
 
@@ -160,7 +166,7 @@ fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
             shell.session().read(cx).placeholder().to_owned()
         })
     };
-    assert_eq!(said(&mut desk), "Reply to Claude Code…");
+    assert_eq!(said(&mut desk), "Message Claude Code");
     let asked = |answer| TracePayload::Question {
         request_id: "q1".to_owned(),
         question: "Which store?".to_owned(),
@@ -169,10 +175,10 @@ fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
     };
     let card = trace(&desk.session, TraceKind::Question, "Which store?");
     desk.tell([card.clone().with_payload(asked(None))]);
-    assert_eq!(said(&mut desk), "Answer the card above first");
+    assert_eq!(said(&mut desk), "Answer above first");
     let skipped = Some(ade_core::QuestionAnswer::Skipped);
     desk.tell([card.with_payload(asked(skipped)).finished()]);
-    assert_eq!(said(&mut desk), "Reply to Claude Code…");
+    assert_eq!(said(&mut desk), "Message Claude Code");
 }
 
 #[gpui_kit::test]
@@ -181,6 +187,7 @@ fn opening_a_step_near_the_end_does_not_lose_the_end_for_good(cx: &mut TestAppCo
     let ran = command(&desk.session, "make");
     let row = ran.id;
     desk.tell([ran]);
+    pass(ARRIVED, desk.cx);
     desk.cx
         .update(|window, cx| window.click(ids::timeline_row(row), cx));
     for _ in 0..8 {

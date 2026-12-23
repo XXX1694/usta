@@ -12,10 +12,32 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
+bytes.workspace = true
+h2.workspace = true
+http.workspace = true
+image.workspace = true
 libc.workspace = true
 roxmltree.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["unbounded_depth"] }
 tempfile.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["net"] }
 tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+dispatch2.workspace = true
+mach2.workspace = true
+objc2.workspace = true
+objc2-core-foundation.workspace = true
+objc2-foundation.workspace = true
+objc2-io-surface.workspace = true
+
+[[test]]
+name = "ios_stream_live"
+harness = false
+
+[[test]]
+name = "reading_live"
+harness = false

@@ -212,9 +212,9 @@ impl Crew {
                 .filter(|member| member.duty != Duty::Off)
         };
         match working().filter(|member| member.kind != WORKFLOW).count() {
-            0 => working().next().map(|_| "A workflow is working".to_owned()),
-            1 => Some("1 subagent is working".to_owned()),
-            many => Some(format!("{many} subagents are working")),
+            0 => working().next().map(|_| "Workflow working".to_owned()),
+            1 => Some("1 subagent working".to_owned()),
+            many => Some(format!("{many} subagents working")),
         }
     }
 }
@@ -231,6 +231,7 @@ impl Live {
             let (name, launch) = self.crew.signature(id);
             name.clone_into(&mut event.agent);
             event.parent_id = launch;
+            event.agent_id = Some(id.clone());
         }
         event
     }
@@ -259,10 +260,10 @@ mod tests {
         let asking = [Agent::Sub("c".to_owned())];
         let vanished = crew.listed(&[task("a", SUBAGENT), task("sh", "shell")], &asking);
         assert_eq!(vanished, [Agent::Sub("b".to_owned())]);
-        assert_eq!(crew.line().as_deref(), Some("2 subagents are working"));
+        assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
         assert!(!crew.knows("sh"));
         crew.listed(&[task("w", WORKFLOW)], &[]);
-        assert_eq!(crew.line().as_deref(), Some("A workflow is working"));
+        assert_eq!(crew.line().as_deref(), Some("Workflow working"));
         crew.listed(&[], &[]);
         assert_eq!(crew.line(), None);
     }
@@ -272,15 +273,15 @@ mod tests {
         let mut crew = Crew::default();
         let team = [task("t", TEAMMATE), task("s", SUBAGENT)];
         crew.listed(&team, &[]);
-        assert_eq!(crew.line().as_deref(), Some("2 subagents are working"));
+        assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
 
         let later = Instant::now() + TEAMMATE_AWAY;
         crew.listed_at(later, &team, &[]);
-        assert_eq!(crew.line().as_deref(), Some("1 subagent is working"));
+        assert_eq!(crew.line().as_deref(), Some("1 subagent working"));
 
         crew.member("t").heard = later;
         crew.listed_at(later, &team, &[]);
-        assert_eq!(crew.line().as_deref(), Some("2 subagents are working"));
+        assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
     }
 
     #[test]
@@ -291,7 +292,7 @@ mod tests {
         crew.meet("apart", Some("Explore"));
         crew.launched("apart", EventId::new(), true);
         assert_eq!(crew.turn_interrupted(), [Agent::Sub("waited".to_owned())]);
-        assert_eq!(crew.line().as_deref(), Some("1 subagent is working"));
+        assert_eq!(crew.line().as_deref(), Some("1 subagent working"));
     }
 
     #[test]

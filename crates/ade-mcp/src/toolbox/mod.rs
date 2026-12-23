@@ -1,10 +1,25 @@
+mod acting;
+mod acts;
 mod bench;
+mod board;
+mod changes;
+mod common;
+mod demo;
+mod draw;
+mod eyes;
 mod handle;
+mod lent;
+mod listed;
+mod looking;
 mod machine;
+mod naming;
 mod picture;
+mod registry;
 mod screen;
 mod starting;
 mod sweep;
+mod verify;
+mod words;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -12,16 +27,24 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use ade_bridge::{Answering, Tools};
+use ade_board::Stop;
+use ade_bridge::{Answering, Asked, Caller, Tools};
 use ade_core::{EventBus, SessionId};
-use ade_devices::Frame;
+use ade_devices::live::Live;
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 
-pub use machine::{Listed, Machine, ThisMac};
+pub use acts::{Act, Deed, News};
+pub use board::{BoardView, SCENARIO};
+pub use demo::DemoMachine;
+pub use machine::{Listed, Machine, Rules, ThisMac};
 
+use crate::catalog::SCENARIO_RUN;
 use crate::reply::Reply;
 use bench::Bench;
+use board::Boards;
+use naming::Names;
+use registry::Registry;
 
 const CAPTURES: &str = "captures";
 const STOPPED: &str = "The tool stopped before it could answer.";
@@ -33,6 +56,10 @@ struct Shared {
     started: Arc<AtomicUsize>,
     benches: Mutex<HashMap<SessionId, Arc<Bench>>>,
     swept: AtomicBool,
+    folders: Mutex<HashMap<SessionId, PathBuf>>,
+    boards: Boards,
+    drawn: draw::Drawn,
+    names: Arc<Names>,
 }
 
 impl Shared {
@@ -43,10 +70,20 @@ impl Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
+        self.boards.stop_all();
         self.machine.abandon();
+        self.boards.end_all();
         for bench in self.benches().values() {
             bench.close();
         }
+    }
+}
+
+struct WhenDropped(Stop);
+
+impl Drop for WhenDropped {
+    fn drop(&mut self) {
+        self.0.now();
     }
 }
 
@@ -57,18 +94,24 @@ pub struct Toolbox {
 
 impl Toolbox {
     pub fn new(bus: EventBus, home: &Path) -> Self {
-        Self::on(bus, home, Arc::new(ThisMac::default()))
+        Self::on(bus, home, Arc::new(ThisMac::noting_in(home)))
     }
 
     pub fn on(bus: EventBus, home: &Path, machine: Arc<dyn Machine>) -> Self {
+        let boards = Boards::at(home);
+        let machine = boards.honest(machine);
         Self {
             shared: Arc::new(Shared {
                 bus,
                 captures: home.join(CAPTURES),
-                machine,
+                machine: Registry::over(machine),
                 started: Arc::new(AtomicUsize::new(0)),
                 benches: Mutex::new(HashMap::new()),
                 swept: AtomicBool::new(false),
+                folders: Mutex::default(),
+                boards,
+                drawn: draw::Drawn::default(),
+                names: Arc::default(),
             }),
         }
     }
@@ -82,23 +125,47 @@ impl Toolbox {
                 shared.bus.clone(),
                 shared.captures.clone(),
                 Arc::clone(&shared.started),
+                Arc::clone(&shared.names),
             )
         }))
     }
 
     pub async fn call(&self, session: SessionId, tool: &str, arguments: Value) -> Reply {
-        let bench = self.bench(session);
-        let tool = tool.to_owned();
-        let first_call = !self.shared.swept.swap(true, Ordering::SeqCst);
-        let captures = self.shared.captures.clone();
-        tokio::task::spawn_blocking(move || {
-            if first_call {
-                sweep::sweep(&captures, session, SystemTime::now());
-            }
-            handle::handle(&bench, &tool, &arguments)
+        self.answer(Asked {
+            session,
+            tool: tool.to_owned(),
+            arguments,
+            tool_use: None,
         })
         .await
-        .unwrap_or_else(|_| Reply::refused(STOPPED))
+    }
+
+    pub async fn answer(&self, asked: Asked) -> Reply {
+        let toolbox = self.clone();
+        let stop = Stop::default();
+        let _unless_nobody_waits = WhenDropped(stop.clone());
+        tokio::task::spawn_blocking(move || toolbox.answer_until(&asked, &stop))
+            .await
+            .unwrap_or_else(|_| Reply::refused(STOPPED))
+    }
+
+    pub fn answer_now(&self, asked: &Asked) -> Reply {
+        self.answer_until(asked, &Stop::default())
+    }
+
+    fn answer_until(&self, asked: &Asked, stop: &Stop) -> Reply {
+        if let Some(reply) = draw::answer(self, asked) {
+            return reply;
+        }
+        let bench = self.bench(asked.session);
+        naming::begins(&bench, asked);
+        if !self.shared.swept.swap(true, Ordering::SeqCst) {
+            sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
+        }
+        if let Some(reply) = board::answer(self, asked, stop) {
+            return reply;
+        }
+        handle::handle(&bench, asked)
     }
 
     pub fn viewport(&self, session: SessionId) -> Viewport {
@@ -107,15 +174,38 @@ impl Toolbox {
         }
     }
 
+    pub fn hand_over(&self, session: SessionId, device: &str) -> Result<(), String> {
+        let bench = self.bench(session);
+        if bench.work().find(device).is_some() {
+            return Ok(());
+        }
+        let started = bench.bring(device)?;
+        let mut work = bench.work();
+        if work.find(device).is_none() && bench.is_open() {
+            bench.attach(&mut work, started);
+        } else {
+            drop(work);
+            bench.send_away(&started);
+        }
+        Ok(())
+    }
+
     pub fn close(&self, session: SessionId) {
+        self.shared.boards.end_for(session);
         let bench = self.shared.benches().remove(&session);
         if let Some(bench) = bench {
             bench.close();
         }
     }
 
+    pub fn end_runs(&self) -> bool {
+        self.shared.boards.end_runs()
+    }
+
     pub fn close_all(&self) {
+        self.shared.boards.stop_all();
         self.shared.machine.abandon();
+        self.shared.boards.end_all();
         let benches: Vec<Arc<Bench>> = self
             .shared
             .benches()
@@ -129,13 +219,29 @@ impl Toolbox {
 }
 
 impl Tools for Toolbox {
-    fn call(&self, session: SessionId, tool: String, arguments: Value) -> Answering {
+    fn call(&self, asked: Asked) -> Answering {
         let toolbox = self.clone();
         Box::pin(async move {
-            let reply = Toolbox::call(&toolbox, session, &tool, arguments).await;
-            serde_json::to_value(reply)
+            serde_json::to_value(toolbox.answer(asked).await)
                 .unwrap_or_else(|_| json!({ "text": STOPPED, "failed": true }))
         })
+    }
+
+    fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
+        self.bench(session).acts.heard(tool_use, by);
+    }
+
+    fn plan_of(&self, session: SessionId, tool: &str, arguments: &Value) -> Option<String> {
+        (tool == SCENARIO_RUN).then(|| board::plan_of(self, session, arguments))
+    }
+
+    fn names(&self, asked: &Asked) -> Option<String> {
+        naming::told(&self.bench(asked.session), asked)
+    }
+
+    fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {
+        let known = self.shared.benches().get(&session).cloned();
+        known.is_some_and(|bench| handle::types_a_password(&bench, arguments))
     }
 }
 
@@ -156,12 +262,19 @@ impl Viewport {
         self.bench
             .screens()
             .into_iter()
-            .map(|screen| ScreenView { screen })
+            .map(|screen| ScreenView {
+                screen,
+                bench: Arc::clone(&self.bench),
+            })
             .collect()
     }
 
     pub fn platform(&self) -> Option<&'static str> {
         self.bench.screens().first().map(|screen| screen.platform)
+    }
+
+    pub fn news(&self) -> broadcast::Receiver<News> {
+        self.bench.acts.news()
     }
 
     pub fn lineup(&self) -> Lineup {
@@ -192,6 +305,7 @@ impl Lineup {
 #[derive(Clone)]
 pub struct ScreenView {
     screen: Arc<screen::Screen>,
+    bench: Arc<Bench>,
 }
 
 impl ScreenView {
@@ -207,41 +321,19 @@ impl ScreenView {
         &self.screen.label
     }
 
+    pub fn name(&self) -> String {
+        self.screen.name()
+    }
+
     pub fn open(&self) -> bool {
         self.screen.is_open()
     }
 
-    pub fn watch(&self, watched: bool) {
-        self.screen.watch(watched);
+    pub fn news(&self) -> broadcast::Receiver<News> {
+        self.bench.acts.news()
     }
 
-    pub fn touch(&self, at: (f32, f32)) -> Result<(), String> {
-        self.screen.touch(at).map_err(|error| error.to_string())
-    }
-
-    pub fn drag(&self, from: (f32, f32), to: (f32, f32)) -> Result<(), String> {
-        self.screen
-            .drag(from, to)
-            .map_err(|error| error.to_string())
-    }
-
-    pub fn frames(&self) -> Frames {
-        Frames {
-            latest: self.screen.frames(),
-        }
-    }
-}
-
-pub struct Frames {
-    latest: watch::Receiver<Option<Arc<Frame>>>,
-}
-
-impl Frames {
-    pub fn latest(&self) -> Option<Arc<Frame>> {
-        self.latest.borrow().clone()
-    }
-
-    pub async fn changed(&mut self) -> bool {
-        self.latest.changed().await.is_ok()
+    pub fn live(&self) -> &Live {
+        &self.screen.live
     }
 }

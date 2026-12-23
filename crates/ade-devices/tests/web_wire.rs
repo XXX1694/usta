@@ -3,9 +3,7 @@
 mod support;
 
 use ade_devices::web::web_address;
-use ade_devices::{Device, DeviceError, FrameFormat, Key, Target};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use ade_devices::{Device, DeviceError, Key, Target};
 use serde_json::{Value, json};
 
 use support::peer::{Reply, browser};
@@ -103,7 +101,12 @@ fn a_tap_on_an_element_clicks_the_middle_of_its_box() {
         _ => Reply::ok(json!({})),
     });
 
-    peer.device.tap(&Target::Element("e25".to_owned())).unwrap();
+    let button = Target::Element("e25".to_owned());
+    assert_eq!(peer.device.place_of(&button), None, "a page is not asked");
+    peer.device.tap(&button).unwrap();
+    let area = peer.device.place_of(&button).unwrap();
+    assert!((area.center().x - 86.0 / 1280.0).abs() < 1e-4);
+    assert!((area.height - 30.0 / 800.0).abs() < 1e-4);
 
     let asked = peer.asked_since_setup();
     assert_eq!(asked[0].0, "DOM.scrollIntoViewIfNeeded");
@@ -287,58 +290,6 @@ fn wait_for_problems(device: &mut dyn Device, wanted: usize) -> Vec<String> {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     seen
-}
-
-#[test]
-fn frames_come_while_someone_watches_and_stop_when_nobody_does() {
-    let picture = STANDARD.encode([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-    let sent = picture.clone();
-    let mut peer = browser(move |method, _| match method {
-        "Page.startScreencast" => Reply::ok(json!({})).with(
-            "Page.screencastFrame",
-            json!({ "data": sent, "sessionId": 5, "metadata": {} }),
-        ),
-        "Inspector.crash" => Reply::ok(json!({})).with("Inspector.targetCrashed", json!({})),
-        _ => Reply::ok(json!({})),
-    });
-
-    let mut frame = None;
-    for _ in 0..200 {
-        frame = peer.device.frame().unwrap();
-        if frame.is_some() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    let frame = frame.unwrap();
-    assert_eq!(frame.format, FrameFormat::Jpeg);
-    assert_eq!(frame.bytes, [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-    assert!(peer.device.frame().unwrap().is_none());
-    peer.device.rest();
-    peer.device.rest();
-
-    let methods = peer.methods();
-    assert_eq!(
-        methods
-            .iter()
-            .filter(|method| *method == "Page.startScreencast")
-            .count(),
-        1
-    );
-    assert_eq!(
-        methods
-            .iter()
-            .filter(|method| *method == "Page.screencastFrameAck")
-            .count(),
-        1
-    );
-    assert_eq!(methods.last().unwrap(), "Page.stopScreencast");
-    let ack = peer
-        .asked_since_setup()
-        .into_iter()
-        .find(|(method, _)| method == "Page.screencastFrameAck")
-        .unwrap();
-    assert_eq!(ack.1, json!({ "sessionId": 5 }));
 }
 
 #[test]

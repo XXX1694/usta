@@ -1,0 +1,13 @@
+@@ -34,10 +34,11 @@ void main() {
+   test('three people share 100.00', () {
+     final balances = settleUp.balances([taxi(100.00, payer: anya)]);
+ 
+-    expect(balances[anya], euros(66.67));
++    expect(balances[anya], euros(66.66));
+     expect(balances[boris], euros(-33.33));
+     expect(balances[clara], euros(-33.33));
++    expect(balances.values.sum, Money.zero);
+   });
+ 
+   test('nobody owes for an expense of their own', () {
+     final balances = settleUp.balances([coffee(4.50, payer: anya, only: anya)]);

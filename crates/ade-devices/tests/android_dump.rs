@@ -97,6 +97,7 @@ fn names_values_and_states_come_from_the_attributes() {
     assert_eq!(password.name, "Password");
     assert_eq!(password.value, "••••••");
     assert_eq!(password.states, ["password"]);
+    assert!(password.secret && !element(&tree, "e9").secret);
 
     assert_eq!(element(&tree, "e5").name, "Shop logo");
     assert_eq!(element(&tree, "e9").name, "Show password");

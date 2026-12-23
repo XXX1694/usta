@@ -9,73 +9,66 @@ At a glance the user always sees:
 1. Which projects have agents working, finished, or waiting for a decision.
 2. What each agent is working on, in plain words: "Working on AuthBloc", "Finished LoginScreen", "Reviewing", "Walking through the Login screen on iOS". Raw commands are hidden unless asked for.
 3. The live git diff and the gate status.
-4. The live simulator, web preview or backend runtime for that project.
+4. The app itself: a live simulator, emulator or web page, or the requests of a backend, with the agent's cursor on it.
 
 ## Principles
 
 - **Claude Code is the brain.** It runs as the user's own interactive session in an embedded terminal, signed in with the user's subscription. Its subagents, skills, `/goal`, auto mode and rewind are used as they are.
-- **Usta observes and equips, it never puppeteers.** Usta never types prompts into an agent session on its own. Text reaches the agent only through an explicit user action (typing in the terminal, or clicking a button such as "Send comment to agent", which pastes the text into that session's input for the user to submit).
+- **Usta observes and equips, it never puppeteers.** Usta never types prompts into an agent session on its own. Text reaches the agent only through an explicit user action (typing in the terminal, sending the message box, answering a card).
 - **Structured data, not screen scraping.** Usta learns what the agent does from Claude Code hooks (HTTP hooks to a local Usta endpoint), the status line JSON, the session transcript file and git, never by parsing terminal output.
+- **Nobody's hands are taken.** Agents work on devices and pages of their own, never with the person's mouse, keyboard or screen. The person can take a device over at any moment, and then the agent waits.
+- **Free and open.** Usta is open source and needs no paid service of its own. No key, no account and no text of a screen goes to anybody but the agent the person already uses. What a model is not needed for, such as repeating a test, runs without one.
 - **Meaning over mechanics.** Three detail levels: task, human-language activity, raw tool calls. The middle one is the default.
 
 ## Visual design
 
-The look is dark, clean and alive: Paradev is the primary reference, with specific details taken from Antigravity, Warp, Grok Build and Conductor, and spacing, type and highlight techniques borrowed from Linear, Raycast and Vercel. Reference screenshots live in `.ade/design-refs/` (local only, not committed); read them before UI work. Since the design pass of 2026-12-20 the old "restraint first, no glow" rule is replaced: still no clutter, but code is coloured, the working agent breathes and the things that wait for you glow softly.
+The look is called «Лист», the sheet: a black page, one column of text, and a margin beside it where everything that is not text hangs. The owner chose it on 2026-12-22 out of three directions drawn as working windows, and asked for black, flat and few words. This part says why the window looks as it does. The roles, sizes and components are in `docs/DESIGN.md`, and `cargo run -p ade-ui -- --gallery` shows them all in one window.
 
-- **Calm, then expressive where it matters.** A dark ladder of surfaces: code and chrome lowest, then the canvas, cards, menus; hairline borders, no gradients, no heavy shadows. One accent color, turquoise `#2fd3c1` (chosen by the owner on 2026-12-20 over copper, lime and the old blue `#5b9cf5`: no other developer tool leads with it, it is the colour of Central Asian masters' tilework, and it stays clear of the amber of Needs you; success moved to a greener `#6fcf73` to keep its distance), for focus, progress, the primary action and the agent at work. Amber is the one colour of what waits for you. Status colors (working, needs you, done, failed) appear as small dots, short labels and the agent mark.
-- **Tokens, not values.** Every spacing, radius, size and type value in a view comes from `crates/ade-ui/src/tokens.rs`; colours come from `theme.rs`. Which token and which component a screen uses is written down in `docs/DESIGN.md`, and `cargo run -p ade-ui -- --gallery` shows them all in one window. A view never writes a raw pixel or hex value.
-- **Spacing.** One scale on a 4 px grid: 2, 4, 8, 12, 16, 20, 24, 32, 40, 48 (`space::S0_5` … `space::S12`). Tight inside a group (4–8), air between groups (12–24), page margins 24–32. Rows: 24 (checklist, compact), 28 (sidebar, timeline, menus), 32 (options, palette), 36 (quiet project rows), bars 44.
-- **Radii.** 6 for rows, buttons and inputs; 8 for cards, code blocks and panels; 12 for the composer and dialogs. An inner radius is the outer one minus the gap.
-- **Typography.** Manrope for UI, JetBrains Mono for code, paths, commands and diffs (both bundled, OFL). Scale with line heights: caption 12/16, meta 13/18, body 14/22, prose 15/24 (what the person and the agent say), title 16/24, heading 22/28, code 13/20. Hierarchy through size and weight (≤ 600), never through colour noise. Sentence case everywhere.
-- **Icons.** GPUI Kit's bundled Lucide set only, outline, 16 px in rows and 14 px inline, muted by default, full contrast on hover or selection. Each timeline action has its own glyph (read `Eye`, edit `FilePen`, command `SquareTerminal`, search `TextSearch`, git `GitBranch`, subagent `Bot`, check `ShieldCheck`, device `Smartphone`, other tool `Wrench`). The agent is Usta's own mark, not a vendor logo: embers, seven dots in a honeycomb (chosen by the owner on 2026-12-20 from a prototype with a spark and a shanyrak). A Shell session keeps the terminal glyph. No emoji, no filled or multicolour action icons. The one exception is the mark of a project's stack: the brand's own colour logo, so Flutter, Swift or Go read at a glance (`docs/DESIGN.md` → Icons).
-- **Code.** Code in agent text, tool details and diffs is highlighted with Usta's own calm palette on the code surface `#18181b`: keyword `#b4a1f0`, string `#9fd19a`, number and constant `#e5b87c`, function `#7fb2f2`, type `#e8d58e`, property and attribute `#e6a3be`, tag `#ec9a8a`, comment `#9a9aa4`, operator `#a1a1aa`, text `#d4d4d8`. Every colour keeps at least 4.5:1 against the code surface. Added and removed lines get a 10 % tint of success or danger and a 2 px stripe on the left.
-- **Glow.** One glow in a window: the amber ring and halo of the card that waits for your answer. The focused composer has a turquoise ring without a blur; a working agent's mark above the composer has a small halo. Nothing else glows.
-- **Motion.** Fast 120 ms for hover colour, base 180 ms for new rows and cards (fade plus a 6 px slide, ease-out cubic) and for expanding or collapsing rows and groups by height; the tab indicator keeps the kit's own 280 ms move and text fade. While the agent works its embers flicker, each dot at its own phase and pace, under a soft accent halo; above the composer the thinking line shows the embers, a craft verb that turns every 3.2 s (Forging, Tempering, Chiseling, Measuring twice…) with a light sweeping across it, the seconds of the turn and the agent's current activity. Every repeating animation steps on one shared 40 ms clock (25 frames a second), so the embers, the shimmer and the background wake the window together, never one after another. New rows slide in only when they arrive one by one; a burst (history, a replay, a fast stream) appears at once. Nothing bounces.
-- **Living background.** Behind Home and the session, in the margins outside the reading column (faded out over 60 px towards it), barely visible lines of code-like tokens sit at 6 % opacity. While any agent works each glyph pulses on its own period around 4 s; near the mouse (150 px) the glyphs brighten towards the accent and scramble, and the light fades 0.6 s after the mouse stops. A resting window with no working agent paints it once and asks for no frames. With Reduce motion (Settings, default from macOS) only state changes remain. When nothing moves, the window asks for no frames.
-- **Progressive disclosure.** Every list row is one line by default; details expand inline on click. Empty states are a single quiet sentence with one action.
-- **Grouping.** Sidebar: Pinned, Active (working, waiting for you, failed checks, in a stable order), then projects, each with a collapsible header and its earlier sessions. Home: Needs you, Working, Ready for review, Idle, then quiet projects; All / Waiting keeps the two sections that wait for you. The work of a subagent is one block in the feed. Timeline: a turn is your message plus everything the agent did in reply, as one block; consecutive actions of the same kind merge into one row.
+- **Black, not grey.** One neutral black under the sidebar, the page, the chat and the panel. No warm, olive or blue tint: over black a tint looks dirty.
+- **Flat.** Solid fills, thin lines, space, type and colour do all the work. No shadows, gradients, glows, bevels or buttons that move under the finger. A device is a flat drawing too.
+- **Text first.** The chat reads like a page. What the person said opens a chapter in larger type, the agent answers in prose, and what it did stands between them in quiet single lines. Nothing in the text has a box, except code and the card of an agent that waits for an answer.
+- **The margin.** Times, counts, signs and who did it hang left of the text, so everything that is read starts on one line.
+- **Two colours with a meaning.** Turquoise is the agent at work and the one primary action of a screen. Amber is what waits for the person, and nothing else is amber. Red and green only say failed and passed, removed and added. A state is never told by colour alone.
+- **Icons where a word would repeat.** The role of a subagent (planner, implementer, reviewer, tester), an action and a state are outline icons from one set, with the word in a tooltip and for the screen reader. A project shows the colour logo of its stack. The agent is Usta's own mark, the head of an eagle, never the logo of a vendor.
+- **Few words.** The window does not explain itself. A command is a noun or a verb, a setting is a name, an empty place is one short line with one action. What stays exact, whatever it costs, is anything about losing work, permissions, secrets and what leaves this Mac.
+- **One line by default.** Details unfold where they stand, on a click. Work of one kind joins into one line.
+- **Movement means work.** The mark shows what an agent does: it reads, writes or thinks. When the work is ready its eye lights up. New words pour in once, a row unfolds. Faint code beside the page is lit near the pointer and moves only while an agent works. A window where nothing happens draws no frames, and Reduce motion stills the rest.
+- **The text stands still under the reader.** A card that comes or goes never moves the line that is being read.
 
 ## Layout
 
-1. **Sidebar (left).** `Home`, search and `New session` at the top; then `Pinned`, `Active` (sessions that work, wait for you or failed their checks), and one group per project listing its sessions and, folded, the earlier ones. Each row: icon, title, muted right-aligned meta (`+128 −41`, time); a small dot marks `Needs you`. Groups collapse.
-2. **Home (center, when selected).** Antigravity-style inbox across all projects: one card per session with the task title, project, one-line current activity, task progress (`2 / 4`), status (`Running`, `Needs you`, `Idle`, `Ready for review`) and a `Review` button when ready. A toggle filters to pending items only. Quiet projects are listed below in a compact form with branch, uncommitted changes and how the last session ended.
-3. **Session view (center, when a session is selected).** A chat-style timeline rendered from structured data, Paradev style:
-   - The user's prompts as right-aligned bubbles.
-   - The agent's text as plain left-aligned paragraphs.
-   - Tool activity as compact one-line rows with a leading outline icon: eye for reads (`Read 3 files`), pencil for edits (`Edited SettingsDialog.tsx +86`), terminal for commands (`Ran flutter test · 14 passed · 1 failed`), search for searches, branch for git, bot for subagents (`Reviewer started`). Consecutive similar actions merge into one row. Clicking a row expands its inputs and outputs inline.
-   - A Warp-style task checklist (`Tasks 4 / 9`) pinned at the top of the timeline, collapsible.
-   - Grok Build-style question cards when the agent asks the user to choose (numbered options, `Skip`, `Continue`).
-   - Permission requests as inline cards with `Allow`, `Allow always`, `Deny`.
-   - Gate results as rows (`Gate · analyze passed · 14 tests passed`).
-   - The composer at the bottom: input, agent and model label, permission mode picker (`Default`, `Accept edits`, `Plan`, `Auto`), attach, and a send button. A thin line above it shows context and plan usage.
-4. **Right panel (session view), tabs:** `Changes` (Paradev / Conductor style: header with `+128 −41`, file count and a status pill such as `Ready to merge`; per-file diffs with a `Viewed` checkbox; inline comments; `Commit`, `Open PR`, `Merge slot`), `Preview` (adaptive to the project: iOS Sim, Android, Web, or Runtime for backends, plus the QA Verification Card), and `Terminal` (the raw Claude Code TUI of this session and extra shells). The panel can be collapsed.
-5. **Terminal is always one shortcut away** but never the default view.
+1. **Sidebar (left).** Home, Search and New session; then Pinned, Active (sessions that work, wait for you or failed their checks), and every project with its sessions and, folded, the earlier ones. A row that waits shows its question.
+2. **Home (center).** A sentence instead of a dashboard: "Two need you. Three working, one ready." Under it every session of every project in the order of attention: Needs you, Working, Ready for review, Idle, then the quiet projects. A row is the task, what happens now, the steps done and the size of the change; the line under it fills as the tasks get done. One button where one is needed: Answer or Review.
+3. **Session (center, when one is selected).** The chat as described above, with the current task pinned at the top and the message box at the bottom: mode, model and effort beside it, how full the context is, a goal. A permission, a question or a plan comes as a card and is answered there; a card shows the whole request.
+4. **Side panel (right).** `Changes`: files, diffs, a comment on a line, Stage, Commit, Open PR, Merge. `Preview`: the live screen of the project, a phone, a web page, or the requests of a backend, with the verification under it. `Terminal`: the real Claude Code of this session and shells beside it. The panel folds away.
+5. **The device board (center).** One scenario on several devices at once, see D below.
+6. Every part is reached by the keyboard, and the terminal is always one shortcut away but never the default view.
 
 ## How the chat view works
 
 The chat is a view, not a different agent. Two backends feed the same timeline:
 
 - **Claude Code (default): interactive CLI in a PTY.** Each session runs the real `claude` CLI in a PTY that lives in the session's `Terminal` tab. The timeline is rendered from hook events (tool calls, tasks, subagents, permission requests, stops), the `MessageDisplay` hook and the transcript file (agent text). Text typed in the composer is written into that PTY as the user's own input, exactly as if typed in the terminal. Permission cards answer through the `PermissionRequest` hook decision. Question cards answer by sending the chosen option to the PTY; if a state cannot be mirrored reliably, the card offers `Open terminal`. This keeps the session an ordinary interactive Claude Code session on the user's plan.
-- **ACP (optional per session):** Codex through `@agentclientprotocol/codex-acp` with the ChatGPT login renders natively from ACP updates. Claude through `claude-agent-acp` is available only as an explicit opt-in, with a note that it draws from the plan's separate Agent SDK credit.
+- **ACP (planned, not built).** Codex through `@agentclientprotocol/codex-acp` with the ChatGPT login is meant to feed the same timeline. Until then a Codex session runs in its terminal tab. Claude through `claude-agent-acp` would be an explicit opt-in only, with a note that it draws from the plan's separate Agent SDK credit.
 
-## Borrowed ideas checklist
+## Where ideas came from
 
-- Paradev: overall visual language, chat timeline with icon rows, sidebar groups (`Pinned`, `Working`, per project), `Viewed` checkboxes and `Commit` / `Open PR` in Changes, workspace setup scripts, terminal presets, sessions that survive restarts.
-- Antigravity: Home as an inbox with `Running` / `Idle` and `Review`; commenting on the agent's plan before it builds.
-- Warp: the task checklist popover with progress.
-- Grok Build: `In progress` / `Ready for review` grouping; question cards with numbered options.
-- Conductor: `Ready to merge` header with checks; per-session `Run` button that starts the project's dev command and opens Preview.
+- Paradev: the `Viewed` marks and Commit / Open PR in Changes, setup scripts per worktree, sessions that survive a restart.
+- Antigravity: Home as one list across all projects, with `Review` where something is ready.
+- Warp and Grok Build: the pinned task list with progress, questions with numbered options.
+- Conductor: a `Run` button per session that starts the project's dev command and opens Preview.
 
 ## Daily flow
 
-1. **First run per project:** Add project → pick a folder → Usta detects the stack, installs its hooks and status line into `.claude/settings.local.json`, registers its MCP server. The project stays in the left rail.
-2. **Morning:** Usta opens on Home with three blocks: *Needs you* (permission requests, work ready for review, failed gates), *Working* (live session cards), *Projects* (quiet projects with branch, uncommitted changes and how the last session ended). Yesterday's sessions can be resumed with one click.
-3. **Start:** New session on a project card or in the sidebar → pick `claude` or `codex`, main repo or a free slot → the session view opens with the agent running in that folder. Typing `claude` in a plain terminal tab works too; Usta matches the session to the project by directory.
-4. **Work:** the user types the task in the composer. The timeline shows reads, edits, commands and tasks as clean rows; Home shows progress in plain words; Preview shows the app. Several sessions in several projects run in parallel.
-5. **Decisions:** a permission request or question moves the card to *Needs you* and raises a notification; clicking it opens the session with the permission or question card ready to answer.
-6. **Done:** when the agent stops, gates run automatically; failures go back to the agent, success moves the card to *Ready for review*.
-7. **Review:** Diff view, inline comments sent to the agent's input with one click, Commit, Merge Slot.
-8. **Evening:** quitting Usta keeps the session list so everything can be resumed the next day.
+1. **First run per project:** Add project → pick a folder → Usta detects the stack, installs its hooks and status line into `.claude/settings.local.json` and gives the agents it starts its own tools. The project stays in the sidebar.
+2. **Morning:** Usta opens on Home. Its first line says how many sessions need you; under it is every session in the order of attention, then the quiet projects. Yesterday's sessions go on with one click.
+3. **Start:** New session → Claude Code, Codex or a shell, in the repository itself or in a free worktree. A new session runs the latest Opus with high effort as an orchestrator: it plans, delegates to subagents and checks their work.
+4. **Work:** the person writes in the message box. The chat shows what is said and, in quiet lines, what is done; every subagent has one entry with its role, its task and what it does now. Several sessions in several projects run in parallel.
+5. **Decisions:** a permission or a question turns the session amber on Home and in the sidebar and raises a notification. The card is answered where it stands.
+6. **See it run:** the agent opens the app on a simulator, an emulator or a page, and the person follows its cursor in Preview or takes over. A way through the app that passed is kept as a scenario and goes to the device board.
+7. **Done:** when the agent stops, the project's checks run by themselves. A failure goes back to the agent, success makes the session Ready for review.
+8. **Review:** the diff, comments on lines that go into the message box, Commit, Open PR, Merge.
+9. **Evening:** quitting Usta keeps the sessions, and everything can be resumed the next day.
 
 ## Built-in capabilities
 
@@ -83,40 +76,43 @@ The chat is a view, not a different agent. Two backends feed the same timeline:
 
 - A local HTTP endpoint in Usta receives Claude Code hook events. Usta writes the hook configuration into each project's `.claude/settings.local.json` (never committed) with a per-install token, and removes it cleanly on request.
 - Events used: SessionStart / SessionEnd, UserPromptSubmit, PreToolUse / PostToolUse / PostToolUseFailure, PermissionRequest, Notification, SubagentStart / SubagentStop, TaskCreated / TaskCompleted, Stop / StopFailure, PreCompact / PostCompact, CwdChanged.
-- A Usta status line command receives Claude Code's status JSON (model, context, rate limits) and forwards it to the status strip while still printing a normal status line in the terminal.
+- A Usta status line command receives Claude Code's status JSON (model, context, rate limits) for the context beside the message box and the plan's limits at the foot of the sidebar, while still printing a normal status line in the terminal.
 - The transcript file (`transcript_path`) is tailed read-only for assistant text used in activity summaries.
 - Human-language activity is derived without extra LLM calls: the agent's own task list (TaskCreated / TaskCompleted), subagent start/stop with the subagent type as the role, edits grouped by file and component, gate results, and an optional `report_progress` MCP tool the agent calls with one line.
-- Codex sessions are supported best-effort from their session logs; fewer details are acceptable.
+- Codex sessions run in their terminal tab. A feed for them is planned; fewer details are acceptable there.
 
 ### B. Project profiles and agent kit
 
-- Stack detection per project (pubspec.yaml, Xcode project, Gradle, package.json, Cargo.toml, go.mod, …) decides the right-viewport tabs, default gates and suggested agents.
+- Stack detection per project (pubspec.yaml, Xcode project, Gradle, package.json, Cargo.toml, go.mod, …) decides the surfaces of Preview, the suggested checks and the suggested agents.
 - Agent kit management: Usta manages each project's `.claude/agents/` (Planner, Implementer, Reviewer, QA, specialists) and `.claude/skills/`. A library holds the user's ~20 specialist prompts; an importer turns plain prompt files into skills with a one-line description, so Claude Code loads full skill content only when a task matches.
-- Deterministic gates from `.ade/config.toml` (cargo check, flutter analyze, linters, builds, unit tests) run as a Stop hook: when the agent declares it is done, Usta runs the checks with zero LLM tokens; on failure the hook returns the raw errors so the agent keeps working. Results show in the Activity feed and the left rail.
+- Deterministic gates from `.ade/config.toml` (cargo check, flutter analyze, linters, builds, unit tests) run as a Stop hook: when the agent declares it is done, Usta runs the checks with zero LLM tokens; on failure the hook returns the raw errors so the agent keeps working. Results show in the chat, on Home and in the sidebar.
 
 ### C. Reusable worktree pool
 
 - Fixed pool of warm slots per project (default `max_slots = 2`, configurable 1–4) under `~/.ade/worktrees/<project_hash>/slot-N`; each slot can host its own agent session in the dock.
 - Single-task mode works directly on the main repo.
 - Finished, merged slots are recycled (fetch, reset, switch branch) and keep their warm build caches. Shared cache env vars (`PUB_CACHE`, `GRADLE_USER_HOME`, shared DerivedData, `CARGO_TARGET_DIR` where safe); new slots are seeded with APFS copy-on-write (`cp -c -R`).
-- Background GC of stale worktrees; disk usage per slot in the left rail.
+- Background GC of stale worktrees; disk usage per slot in the project's settings.
 
-### D. Devices, previews and the screenshot gatekeeper
+### D. Live devices, the agent's cursor and the board
 
-Agents never take over the user's mouse or keyboard and never screenshot every step. Usta's built-in MCP server is registered with Claude Code (project `.mcp.json` or `claude mcp add`) and exposes:
+Usta's own MCP server gives the agent one set of tools for iOS, Android and the web: open an app, read the screen as a tree of elements, tap, type, swipe, press a key, check. The person sees the same screen, live, in the same window.
 
-- iOS Simulator: `xcrun simctl` plus accessibility tree inspection and interaction through the AXe CLI.
-- Android: headless `emulator -avd <name> -no-window`, `adb shell uiautomator dump` parsed into compact JSON, `adb input` interaction.
-- Web: embedded `gpui-webview` preview plus CDP accessibility snapshot, console errors and network failures.
-- `device_screenshot` is a Rust state machine with a hard budget per verification run: rejected during navigation (with a message pointing to `get_accessibility_tree`), allowed only right after a failure or crash (`failure_capture`) and once after all checks pass (`final_design_review`), shown in the QA Verification Card.
-- Live viewport streams (ScreenCaptureKit for the iOS Simulator, scrcpy for Android) throttled to 15–30 FPS while visible and paused when hidden.
+- **The device's own picture, not a recording of a window.** The iOS Simulator gives its framebuffer to a helper process, the Android emulator its stream over gRPC, a page its screencast from a headless Chrome. No window of a simulator has to be open, no permission to record the screen is asked for, and no app is installed on the device. When the best way is not there, Usta takes a slower one and says so. A picture nobody looks at rests.
+- **A screen to use.** Touches, two fingers, the wheel, typing in any script and the device's buttons go straight to the device.
+- **The agent's cursor.** It goes to the element, frames it, presses, types and says in a few words what it does. Every subagent has a sign and a colour of its own. A password is never shown and never kept.
+- **Taking over.** A touch or Take over gives the screen to the person, the agent waits, and it reads the screen again before it goes on. The line under the screen always says who has it.
+- **Scenarios.** What the agent did once and what passed becomes a readable file in the project, `.ade/scenarios`, and is repeated without a model. Secrets are named in it, never written.
+- **The device board.** One scenario runs side by side on simulators, emulators and pages, in light and dark, with large text, in another language or turned. Where devices part is what stands out. How many run at once comes from what this Mac was measured to carry; the rest waits in a queue that is shown. The report has the failed step, its picture and the seconds before it.
+- **Fast.** The aim is that a test looks like a quick hand: many steps in one turn of the agent, and a window that never stutters while it happens.
+- **The screenshot gatekeeper.** The agent reads trees, not pictures. A picture is refused on the way, allowed once after a failure and once after everything passed.
 
 ## Subscriptions
 
 - Claude: the embedded `claude` CLI is the user's own interactive Claude Code session on their plan. Usta never extracts or reuses its credentials.
 - ChatGPT: the embedded `codex` CLI signed in with ChatGPT.
-- Usta is a personal tool. If it is ever distributed, agent access must move to the user's own CLI sessions or API keys; Usta must never offer a Claude.ai login or proxy plan credentials.
+- Usta is open source, and everybody who runs it uses their own CLI sessions or API keys. It never offers a Claude.ai login and never proxies plan credentials.
 
 ## Target user and machine
 
-One power user on an Apple Silicon Mac running several projects (backend-only, frontend-only, mobile, full-stack) with Claude Code and optionally Codex installed. Optional tools (AXe, scrcpy, emulators) may be missing: the app degrades gracefully and shows one-click install hints.
+One power user on an Apple Silicon Mac running several projects (backend-only, frontend-only, mobile, full-stack) with Claude Code and optionally Codex installed. Optional tools (Xcode, AXe for the agent's hands on iOS, the Android SDK, Chrome) may be missing: Usta then says what is missing and works without it.

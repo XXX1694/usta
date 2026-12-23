@@ -1,10 +1,10 @@
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Hsla, Pixels, Rgba, SharedString, div};
 
 use crate::fill;
 use crate::theme::layout;
-use crate::tokens::{Type, glow, radius, space};
+use crate::tokens::{Type, radius, space};
 use crate::widgets::mono;
 
 const SWATCH: Pixels = space::S10;
@@ -116,40 +116,27 @@ fn type_row(name: &'static str, styled: Div, cx: &App) -> Div {
 
 pub fn typography(cx: &App) -> AnyElement {
     let theme = cx.theme();
+    let quiet = |line: Div| line.text_color(theme.muted_foreground);
+    let code = div()
+        .font_family(theme.mono_font_family.clone())
+        .type_code();
+    let rows = [
+        ("display · 34/42", div().type_display()),
+        ("heading · 28/36", div().type_heading()),
+        ("chapter · 20/30", div().type_chapter()),
+        ("title · 17/24", div().type_title()),
+        ("prose · 16/27", div().type_prose()),
+        ("living · 15/24", div().type_living()),
+        ("running head · 14/20", div().type_running_head()),
+        ("body · 14/22", div().type_body()),
+        ("meta · 13/18", quiet(div().type_meta())),
+        ("note · 12/18", quiet(div().type_note())),
+        ("caption · 12/16", quiet(div().type_caption())),
+        ("code · 13/20", code),
+    ];
     v_flex()
         .gap(space::S3)
-        .child(type_row(
-            "heading · 22/28",
-            div().type_heading().font_semibold(),
-            cx,
-        ))
-        .child(type_row(
-            "title · 16/24",
-            div().type_title().font_medium(),
-            cx,
-        ))
-        .child(type_row("prose · 15/24", div().type_prose(), cx))
-        .child(type_row("body · 14/22", div().type_body(), cx))
-        .child(type_row(
-            "meta · 13/18",
-            div().type_meta().text_color(theme.muted_foreground),
-            cx,
-        ))
-        .child(type_row(
-            "caption · 12/16",
-            div()
-                .type_caption()
-                .font_medium()
-                .text_color(theme.muted_foreground),
-            cx,
-        ))
-        .child(type_row(
-            "code · 13/20",
-            div()
-                .font_family(theme.mono_font_family.clone())
-                .type_code(),
-            cx,
-        ))
+        .children(rows.map(|(name, styled)| type_row(name, styled, cx)))
         .into_any_element()
 }
 
@@ -222,14 +209,14 @@ fn tile(name: &'static str, corner: Pixels, cx: &App) -> Div {
 pub fn radii(cx: &App) -> AnyElement {
     h_flex()
         .gap(space::S6)
-        .child(tile("MD · 6", radius::MD, cx))
-        .child(tile("LG · 8", radius::LG, cx))
+        .child(tile("MD · 5", radius::MD, cx))
+        .child(tile("LG · 7", radius::LG, cx))
         .child(tile("XL · 12", radius::XL, cx))
         .child(tile("full", space::S12, cx))
         .into_any_element()
 }
 
-fn lifted(name: &'static str, lift: Vec<gpui_kit::BoxShadow>, cx: &App) -> Div {
+fn flat(name: &'static str, cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
         .gap(space::S3)
@@ -239,10 +226,7 @@ fn lifted(name: &'static str, lift: Vec<gpui_kit::BoxShadow>, cx: &App) -> Div {
                 .w(crate::tokens::width::FIELD)
                 .h(space::S12)
                 .rounded(radius::LG)
-                .border_1()
-                .border_color(theme.border)
-                .bg(fill::card(cx))
-                .shadow(lift),
+                .bg(fill::card(cx)),
         )
         .child(
             div()
@@ -257,8 +241,7 @@ pub fn elevation(cx: &App) -> AnyElement {
     h_flex()
         .gap(space::S8)
         .p(space::S4)
-        .child(lifted("flat", Vec::new(), cx))
-        .child(lifted("glow · needs you", glow(fill::waiting(cx)), cx))
+        .child(flat("a fill", cx))
         .child(
             v_flex()
                 .gap(space::S3)

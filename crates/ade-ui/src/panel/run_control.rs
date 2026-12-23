@@ -10,6 +10,7 @@ use crate::cockpit::{Cockpit, RunState};
 use crate::ids;
 use crate::tokens::space;
 use crate::widgets::{dot, mono};
+use crate::words::Words as _;
 
 pub(super) struct RunControl {
     cockpit: Entity<Cockpit>,
@@ -40,37 +41,34 @@ impl RunControl {
         }
     }
 
-    pub(super) fn button(&self) -> AnyElement {
+    pub(super) fn button(&self, cx: &App) -> AnyElement {
         let (cockpit, session) = (self.cockpit.clone(), self.session);
-        let button = Button::new(ids::PREVIEW_RUN).outline().flex_none();
+        let button = Button::new(ids::PREVIEW_RUN)
+            .word(cx.theme().foreground, cx)
+            .flex_none();
         match &self.state {
             RunState::NoCommand | RunState::Unreviewed => button
                 .label(if self.state == RunState::NoCommand {
-                    "Set a dev command"
+                    "Set dev command"
                 } else {
-                    "Review the command"
+                    "Review command"
                 })
                 .on_click(move |_, _, cx| {
                     cockpit.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
                 }),
-            RunState::Idle(_) => {
+            RunState::Idle(command) => {
                 button
-                    .icon(IconName::Play)
                     .label("Run")
+                    .tooltip(command.clone())
                     .on_click(move |_, window, cx| {
                         cockpit.update(cx, |cockpit, cx| {
                             cockpit.run_dev(session, window, cx);
                         });
                     })
             }
-            RunState::Running(_) => {
-                button
-                    .icon(IconName::Square)
-                    .label("Stop")
-                    .on_click(move |_, _, cx| {
-                        cockpit.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
-                    })
-            }
+            RunState::Running(_) => button.label("Stop").on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.stop_dev(session, cx));
+            }),
         }
         .into_any_element()
     }
@@ -82,9 +80,9 @@ impl RunControl {
             Button::new(ids::PREVIEW_SETUP)
                 .ghost()
                 .flex_none()
-                .icon(IconName::Hammer)
+                .icon(IconName::Blocks)
                 .text_color(cx.theme().muted_foreground)
-                .tooltip(format!("Run the setup command: {setup}"))
+                .tooltip(format!("Run setup: {setup}"))
                 .on_click(move |_, window, cx| {
                     cockpit.update(cx, |cockpit, cx| {
                         cockpit.run_setup(session, window, cx);
@@ -114,7 +112,7 @@ pub(super) fn strip_control(run: &RunControl, runs_below: bool, cx: &App) -> Opt
                 )
             }))
             .children(setup)
-            .when(command.is_some(), |row| row.child(run.button()))
+            .when(command.is_some(), |row| row.child(run.button(cx)))
             .into_any_element(),
     )
 }

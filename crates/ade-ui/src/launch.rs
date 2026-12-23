@@ -1,22 +1,31 @@
 use std::path::PathBuf;
 
+use ade_core::Scene;
 use anyhow::{Context as _, Result, bail};
 
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
-pub const USAGE: &str =
-    "usage: ade-ui [--smoke] [--demo] [--gallery] [--data <file>] [project folder]...";
+pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
+const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
     pub smoke: bool,
     pub demo: bool,
+    pub scene: Option<Scene>,
     pub gallery: bool,
     pub data: Option<PathBuf>,
     pub projects: Vec<PathBuf>,
     pub proxy: Option<Proxying>,
+    pub screen: Option<Screening>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Screening {
+    pub simulator: String,
+    pub port: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,12 +43,22 @@ impl Launch {
             match arg.as_str() {
                 "--smoke" => launch.smoke = true,
                 "--demo" => launch.demo = true,
+                "--scene" => {
+                    launch.scene = Some(scene_of(args.next())?);
+                    launch.demo = true;
+                }
                 "--gallery" => launch.gallery = true,
                 "--data" => {
                     let file = args
                         .next()
                         .with_context(|| format!("`--data` needs a file\n{USAGE}"))?;
                     launch.data = Some(PathBuf::from(file));
+                }
+                ade_devices::ios::SCREEN_FLAG => {
+                    let (Some(simulator), Some(port)) = (args.next(), args.next()) else {
+                        bail!("{SCREEN_NEEDS}\n{USAGE}");
+                    };
+                    launch.screen = Some(Screening { simulator, port });
                 }
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
@@ -98,6 +117,13 @@ impl Launch {
             None => storage::default_path(),
         }
     }
+}
+
+fn scene_of(name: Option<String>) -> Result<Scene> {
+    let known: Vec<&str> = Scene::ALL.iter().map(|scene| scene.name()).collect();
+    name.as_deref()
+        .and_then(Scene::named)
+        .with_context(|| format!("`--scene` needs one of: {}\n{USAGE}", known.join(", ")))
 }
 
 #[cfg(test)]
@@ -163,6 +189,20 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_is_a_demo_and_touches_nothing_of_the_person() {
+        let staged = parse(&["--demo", "--scene", "permission-edit"]).unwrap_or_default();
+        assert_eq!(staged.scene, Some(Scene::PermissionEdit));
+        let alone = parse(&["--scene", "home", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
+        assert!(alone.demo);
+        assert_eq!(alone.store_path(), None);
+        assert_eq!(alone.bridge_home(), None);
+        assert_eq!(alone.prefs_file(), None);
+        assert_eq!(alone.worktrees_home(), None);
+        assert!(parse(&["--scene"]).is_err());
+        assert!(parse(&["--scene", "nowhere"]).is_err());
+    }
+
+    #[test]
     fn the_gallery_reads_and_writes_nothing() {
         let gallery = parse(&["--gallery", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
         assert!(gallery.gallery);
@@ -170,6 +210,20 @@ mod tests {
         assert_eq!(gallery.bridge_home(), None);
         assert_eq!(gallery.worktrees_home(), None);
         assert_eq!(gallery.prefs_file(), None);
+    }
+
+    #[test]
+    fn the_screen_helper_mode_needs_a_simulator_and_a_port() {
+        let helping = parse(&["--simulator-screen", "udid", "port"]).unwrap_or_default();
+        assert_eq!(
+            helping.screen,
+            Some(Screening {
+                simulator: "udid".to_owned(),
+                port: "port".to_owned(),
+            })
+        );
+        assert_eq!(parse(&[]).unwrap_or_default().screen, None);
+        assert!(parse(&["--simulator-screen", "udid"]).is_err());
     }
 
     #[test]

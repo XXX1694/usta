@@ -1,4 +1,3 @@
-use crate::widgets::Idle as _;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -9,7 +8,7 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ExternalPaths, Focusable, FontWeight, MouseButton, Pixels,
+    AnyElement, App, Context, Div, Entity, ExternalPaths, Focusable, MouseButton, Pixels,
     SharedString, TestSupportExt, Window, canvas, div,
 };
 
@@ -18,18 +17,20 @@ use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
 use super::{composer_keys, effort, goal, slash_list, usage};
 use crate::cockpit::SendBlock;
+use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
 use crate::status::agent_with_model;
-use crate::tokens::{Type, radius, size, space, width};
+use crate::tokens::{Type, press, size, space, width};
+use crate::words::Words as _;
 
-const SEND_HINT: &str = "Send to the agent";
+const SEND: &str = "Send";
+const SEND_HINT: &str = "⌘Enter sends at once";
 const START_GOAL: &str = "Start goal";
-const START_HINT: &str = "Claude Code keeps working until this is done: /goal";
-const TOO_LONG: &str = "A goal can be up to 4,000 characters";
+const START_HINT: &str = "Work until this is done: /goal";
+const TOO_LONG: &str = "Over 4,000 characters";
 const GOAL_MODE: &str = "Goal";
-const GOAL_MODE_HINT: &str = "Claude Code works until what you describe is done";
-const STOP_HINT: &str = "Stop the agent (Esc)";
+const STOP_HINT: &str = "Stop agent (Esc)";
 const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
 const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
@@ -44,29 +45,25 @@ pub fn room(width: Pixels) -> Room {
     }
 }
 
-fn taken(session: &TaskSession, can_stop: bool) -> Pixels {
+fn taken(session: &TaskSession) -> Pixels {
     let shortest = PermissionMode::Auto.label().len();
     let longer = session
         .permission_mode
         .label()
         .len()
         .saturating_sub(shortest);
-    let mut taken = width::LETTER * longer as f32;
-    if can_stop {
-        taken += size::ROW;
-    }
+    let mut taken = width::LETTER * longer as f32 + press::SIGNS;
     if usage::is_full(session) {
         taken += width::COMPACT;
     }
     taken
 }
 
-fn measured(cell: Rc<Cell<Pixels>>) -> impl IntoElement {
+fn measured(cell: Rc<Cell<Pixels>>, view: Entity<SessionView>) -> impl IntoElement {
     canvas(
-        move |bounds, window, _| {
-            let before = cell.replace(bounds.size.width);
-            if room(before) != room(bounds.size.width) {
-                window.refresh();
+        move |bounds, window, cx| {
+            if cell.replace(bounds.size.width) != bounds.size.width {
+                window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
             }
         },
         |_, _, _, _| {},
@@ -88,6 +85,7 @@ pub(super) fn composer(
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
+    let folded = block == Some(SendBlock::CardOpen);
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
@@ -104,34 +102,46 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room(view.composer_width.get() - taken(session, can_stop)),
+        room: room(view.composer_width.get() - taken(session)),
     };
-    let shows_goal = controls.room > Room::Tight || !(can_stop || goal_mode);
+    let shows_goal = controls.room > Room::Tight || goal_mode;
     let tools = h_flex()
         .flex_shrink_1()
         .min_w_0()
-        .gap(space::S1)
+        .gap(space::S0_5)
         .child(whole(controls.plus(picks_mode, cx)))
         .when(picks_mode, |row| {
             let mode = controls.mode(modes, mode_locked, view.cockpit.clone(), cx);
             row.child(div().flex_shrink_1().min_w_0().child(mode))
                 .child(whole(controls.model(cx)))
-                .child(whole(effort::chip(view, &controls, window, cx)))
+                .child(whole(effort::chip(view, &controls, cx)))
         });
+    let empty = written.trim().is_empty();
     let send = if goal_mode {
         start_goal()
-            .idle_solid(cx, !can_send || written.trim().is_empty() || too_long)
+            .commit(!can_send || empty || too_long, cx)
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
         Button::new(ids::COMPOSER_SEND)
-            .primary()
-            .icon(IconName::ArrowUp)
-            .idle_solid(cx, !can_send)
+            .label(SEND)
+            .map(|send| match can_send && empty {
+                true => send.at_rest(cx),
+                false => send.commit(!can_send, cx),
+            })
             .tooltip(hint(SEND_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
+    let stops = can_stop && empty && !goal_mode;
+    let send = if stops {
+        stop_button(cx).on_click(cx.listener(|view, _, _, cx| {
+            view.stop_agent(cx);
+        }))
+    } else {
+        send
+    };
     let frame = composer_keys::bound(shell(focused, goal_mode, cx).id(ids::COMPOSER), cx)
+        .capture_key_up(cx.listener(SessionView::enter_let_go))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|view, _, window, cx| {
@@ -140,7 +150,7 @@ pub(super) fn composer(
             }),
         )
         .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(border))
-        .child(measured(view.composer_width.clone()))
+        .child(measured(view.composer_width.clone(), cx.entity()))
         .when(goal_mode, |frame| {
             frame.child(goal_strip(
                 goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),
@@ -149,13 +159,13 @@ pub(super) fn composer(
         })
         .child(
             div()
-                .mx(-space::S0_5)
-                .child(Textarea::new(&view.composer).appearance(false).type_body()),
+                .ml(-size::FIELD_INSET)
+                .child(Textarea::new(&view.composer).appearance(false).type_prose()),
         )
-        .child(
+        .children((!folded).then(|| {
             h_flex()
-                .pl(space::S0_5)
-                .gap(space::S1)
+                .ml(-press::PAD)
+                .gap(space::S0_5)
                 .child(tools)
                 .child(div().flex_1())
                 .when(!picks_mode, |row| {
@@ -176,13 +186,8 @@ pub(super) fn composer(
                 .when(picks_mode && shows_goal, |row| {
                     row.child(controls.goal(goal_mode, cx))
                 })
-                .when(can_stop, |row| {
-                    row.child(stop_button().on_click(cx.listener(|view, _, _, cx| {
-                        view.stop_agent(cx);
-                    })))
-                })
-                .child(send),
-        )
+                .child(div().flex_none().pl(space::S1).child(send))
+        }))
         .test_support();
     div()
         .relative()
@@ -196,70 +201,51 @@ fn whole(control: AnyElement) -> Div {
     div().flex_none().child(control)
 }
 
-pub fn stop_button() -> Button {
+pub fn stop_button(cx: &App) -> Button {
     Button::new(ids::COMPOSER_STOP)
-        .outline()
         .icon(IconName::Square)
+        .offered(cx.theme().foreground, cx)
+        .min_w(press::STOP)
         .tooltip(STOP_HINT)
 }
 
 pub fn shell(focused: bool, goal: bool, cx: &App) -> Div {
     let theme = cx.theme();
-    let edge = if goal {
+    let edge = if goal || focused {
         theme.primary
-    } else if focused {
-        fill::ring(cx)
     } else {
-        theme.border
+        theme.input
     };
     v_flex()
         .relative()
         .w_full()
-        .p(space::S2)
+        .pt(space::S2)
         .gap(space::S1)
-        .rounded(radius::XL)
-        .border_1()
+        .border_t_1()
         .border_color(edge)
-        .bg(fill::card(cx))
 }
 
 pub fn goal_strip(cancel: Button, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()
         .w_full()
-        .pl(space::S2)
         .gap(space::S2)
         .h(size::ROW_SM)
-        .text_color(theme.primary)
-        .child(crate::widgets::row_icon(IconName::Target).text_color(theme.primary))
-        .child(
-            div()
-                .type_meta()
-                .font_weight(FontWeight::MEDIUM)
-                .child(GOAL_MODE),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(GOAL_MODE_HINT),
-        )
+        .child(emblem(
+            ids::COMPOSER_GOAL_SIGN.into(),
+            IconName::Target,
+            GOAL_MODE,
+            size::ROW_SM,
+            theme.primary,
+        ))
+        .child(div().flex_1())
         .child(cancel)
 }
 
 pub fn start_goal() -> Button {
-    Button::new(ids::COMPOSER_SEND)
-        .primary()
-        .icon(IconName::Target)
-        .label(START_GOAL)
+    Button::new(ids::COMPOSER_SEND).label(START_GOAL)
 }
 
 pub fn goal_cancel() -> Button {
-    Button::new(ids::COMPOSER_GOAL_CANCEL)
-        .ghost()
-        .icon(IconName::X)
-        .label(CANCEL)
+    Button::new(ids::COMPOSER_GOAL_CANCEL).ghost().label(CANCEL)
 }

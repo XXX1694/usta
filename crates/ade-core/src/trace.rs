@@ -32,6 +32,7 @@ pub enum TraceKind {
     Error,
     Question,
     Subagent,
+    Drawing,
 }
 
 impl TraceKind {
@@ -45,7 +46,8 @@ impl TraceKind {
             | TraceKind::Handoff
             | TraceKind::Error
             | TraceKind::Question
-            | TraceKind::Subagent => DetailLevel::Activity,
+            | TraceKind::Subagent
+            | TraceKind::Drawing => DetailLevel::Activity,
             TraceKind::Thought
             | TraceKind::ToolCall
             | TraceKind::FileEdit
@@ -72,6 +74,7 @@ impl TraceKind {
             TraceKind::Error => "Error",
             TraceKind::Question => "Question",
             TraceKind::Subagent => "Subagent",
+            TraceKind::Drawing => "Drawing",
         }
     }
 }
@@ -169,6 +172,13 @@ pub enum TracePayload {
         options: Vec<String>,
         answer: Option<QuestionAnswer>,
     },
+    Drawing {
+        key: String,
+        drawing: serde_json::Value,
+    },
+    Redrawn {
+        drawing: EventId,
+    },
 }
 
 #[non_exhaustive]
@@ -183,6 +193,8 @@ pub struct TraceEvent {
     pub level: DetailLevel,
     pub stage: Stage,
     pub agent: String,
+    #[serde(default)]
+    pub agent_id: Option<String>,
     pub kind: TraceKind,
     pub summary: String,
     pub payload: TracePayload,
@@ -190,7 +202,21 @@ pub struct TraceEvent {
     pub finished_at: Option<DateTime<Utc>>,
 }
 
+pub const BOARD: &str = "board";
+
+pub fn board_platform(run: &str) -> String {
+    format!("{BOARD}:{run}")
+}
+
 impl TraceEvent {
+    pub fn board_run(&self) -> Option<&str> {
+        let TracePayload::Device { platform, .. } = &self.payload else {
+            return None;
+        };
+        let (place, run) = platform.split_once(':')?;
+        (place == BOARD && !run.is_empty()).then_some(run)
+    }
+
     pub fn new(
         session_id: SessionId,
         stage: Stage,
@@ -206,6 +232,7 @@ impl TraceEvent {
             level: kind.default_level(),
             stage,
             agent: agent.into(),
+            agent_id: None,
             kind,
             summary: summary.into(),
             payload: TracePayload::None,

@@ -53,3 +53,42 @@ define_id!(EventId);
 define_id!(HandoffId);
 define_id!(ProjectId);
 define_id!(ActivityId);
+
+const SEEDS: [u64; 2] = [0xcbf2_9ce4_8422_2325, 0x6c62_272e_07bb_0142];
+const PRIME: u64 = 0x0000_0100_0000_01b3;
+
+impl EventId {
+    pub fn derived(session: SessionId, name: &str) -> Self {
+        let known = session.as_uuid();
+        let half = |seed: u64| {
+            let text = known.as_bytes().iter().chain(name.as_bytes());
+            text.fold(seed, |mixed, byte| {
+                (mixed ^ u64::from(*byte))
+                    .wrapping_mul(PRIME)
+                    .rotate_left(5)
+            })
+        };
+        let [first, second] = SEEDS.map(half);
+        let bytes = (u128::from(first) << 64 | u128::from(second)).to_be_bytes();
+        Self(uuid::Builder::from_custom_bytes(bytes).into_uuid())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_gives_one_id_in_a_session_and_another_in_the_next() {
+        let (one, other) = (SessionId::new(), SessionId::new());
+        assert_eq!(EventId::derived(one, "plan"), EventId::derived(one, "plan"));
+        assert_ne!(
+            EventId::derived(one, "plan"),
+            EventId::derived(one, "plans")
+        );
+        assert_ne!(
+            EventId::derived(one, "plan"),
+            EventId::derived(other, "plan")
+        );
+    }
+}

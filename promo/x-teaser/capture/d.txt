@@ -1,0 +1,5 @@
+wait 100
+record start d-board.mp4 fps=60
+wait 13500
+record stop
+screenshot d-end.png

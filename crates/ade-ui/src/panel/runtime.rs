@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{TaskSession, TraceEvent, TracePayload};
 use ade_project::{Request, requests};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, TestSupportExt, div};
 
@@ -10,16 +10,16 @@ use super::Panel;
 use super::preview::Stage;
 use super::run_control::RunControl;
 use crate::detail::last_line;
+use crate::folio::above;
 use crate::ids;
 use crate::status::{Tone, gate_word};
 use crate::terminal::TerminalView;
 use crate::terminals::RUN_TAB;
 use crate::tokens::{Type, size, space, width};
-use crate::widgets::{dot, empty_state, mono, section_label};
+use crate::widgets::{dot, empty_state, mono};
 
 const RECENT_REQUESTS: usize = 6;
 const NOT_RUNNING: &str = "Nothing is running";
-const NOT_RUNNING_NOTE: &str = "The dev command starts the app and shows its output here.";
 
 pub(super) fn run_view(
     panel: &Panel,
@@ -35,27 +35,20 @@ pub(super) fn run_view(
 fn block(title: &'static str, cx: &App) -> Div {
     v_flex()
         .flex_none()
-        .px(space::S3)
-        .py(space::S2)
+        .px(space::S5)
+        .py(space::S3)
         .gap(space::S1)
         .border_t_1()
         .border_color(cx.theme().border)
-        .child(section_label(title, cx))
-}
-
-fn status_tone(status: u16) -> Tone {
-    match status {
-        500.. => Tone::Critical,
-        400..500 => Tone::Caution,
-        _ => Tone::Neutral,
-    }
+        .child(above(title, cx.theme().muted_foreground))
 }
 
 fn request_row(request: &Request, cx: &App) -> Div {
     let theme = cx.theme();
-    let tone = match status_tone(request.status) {
-        Tone::Neutral => theme.muted_foreground,
-        other => other.color(cx),
+    let tone = match request.status {
+        500.. => theme.danger,
+        400..500 => theme.foreground,
+        _ => theme.muted_foreground,
     };
     h_flex()
         .h(size::ROW_SM)
@@ -100,10 +93,10 @@ fn check_row(event: &TraceEvent, cx: &App) -> Option<Div> {
             .child(
                 div()
                     .flex_none()
-                    .font_medium()
+                    .type_body()
                     .child(SharedString::from(check.clone())),
             )
-            .child(div().flex_none().child(gate_word(*status)))
+            .child(div().flex_none().type_meta().child(gate_word(*status)))
             .child(
                 div()
                     .min_w_0()
@@ -139,7 +132,7 @@ pub(super) fn runtime(
         .child(div().flex_1().min_h_0().child(stage))
         .when(!recent.is_empty(), |body| {
             body.child(
-                block("Recent requests", cx)
+                block("Requests", cx)
                     .id(ids::RUNTIME_REQUESTS)
                     .children(recent.iter().map(|request| request_row(request, cx)))
                     .test_support(),
@@ -158,10 +151,6 @@ pub(super) fn runtime(
 }
 
 fn idle(control: &RunControl, runs_here: bool, cx: &App) -> Div {
-    let note = match control.command() {
-        Some(command) => format!("Run starts {command} and shows its output here."),
-        None => NOT_RUNNING_NOTE.to_owned(),
-    };
-    let action = runs_here.then(|| control.button());
-    empty_state(NOT_RUNNING, Some(note.into()), action, cx)
+    let action = runs_here.then(|| control.button(cx));
+    empty_state(NOT_RUNNING, action, cx)
 }

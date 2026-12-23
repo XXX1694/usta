@@ -10,8 +10,9 @@ use ade_core::{
 };
 use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
 
+use support::wakeups::let_cards_rest;
 use support::{feed, frame, next_reply, open, open_session, trace, world};
 
 struct Card {
@@ -45,6 +46,7 @@ fn shown<'a>(
     events.push(BusEvent::Trace(Arc::new(request)));
     feed(&shell, cx, events);
     open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
     let card = Card {
         id,
         session: running.id,
@@ -84,13 +86,28 @@ fn reply(card: &Card, decision: PermissionDecision, reason: Option<&str>) -> Use
 #[gpui_kit::test]
 fn a_long_command_scrolls_inside_the_card_above_its_buttons(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
-    cx.update(|window, _| {
-        let body = window.find(ids::permission_body(card.id)).bounds();
-        assert!(body.size.height <= px(320.), "{body:?}");
-        let allow = window.find(ids::permission_action(card.id, "allow"));
-        assert!(allow.visible());
-        assert!(allow.bounds().top() >= body.bottom());
-    });
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        for _ in 0..4 {
+            frame(cx);
+        }
+        cx.update(|window, _| {
+            let feed = window.find(ids::SESSION_TIMELINE).bounds();
+            let body = window.find(ids::permission_body(card.id)).bounds();
+            assert!(body.size.height >= px(96.), "{body:?} at {height}");
+            let whole = window.find(ids::permission_action(card.id, "whole"));
+            assert!(whole.bounds().top() >= body.bottom());
+            for answer in ["allow", "always", "deny"] {
+                let button = window.find(ids::permission_action(card.id, answer));
+                assert!(button.visible(), "{answer} at {height}");
+                assert!(button.bounds().top() >= whole.bounds().bottom());
+                assert!(
+                    button.bounds().bottom() <= feed.bottom(),
+                    "{answer} at {height}"
+                );
+            }
+        });
+    }
 }
 
 fn wheel(cx: &mut VisualTestContext, id: gpui_kit::ElementId, by: f32) {
@@ -115,7 +132,7 @@ fn a_wheel_over_the_command_scrolls_it_and_not_the_feed(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn the_primary_action_is_last_at_the_right_edge(cx: &mut TestAppContext) {
+fn the_answers_stand_in_one_row_and_the_words_belong_to_the_refusal(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
     cx.update(|window, _| {
         let of = |action| {
@@ -123,10 +140,12 @@ fn the_primary_action_is_last_at_the_right_edge(cx: &mut TestAppContext) {
                 .find(ids::permission_action(card.id, action))
                 .bounds()
         };
-        assert!(of("deny").right() < of("always").left());
-        assert!(of("always").right() < of("allow").left());
-        let whole = window.find(ids::permission_card(card.id)).bounds();
-        assert!(whole.right() - of("allow").right() < px(24.));
+        assert!(of("allow").right() < of("always").left());
+        assert!(of("always").right() < of("deny").left());
+        assert_eq!(of("allow").center().y, of("always").center().y);
+        assert_eq!(of("always").center().y, of("deny").center().y);
+        let words = window.find(ids::permission_reason(card.id)).bounds();
+        assert!(words.top() >= of("deny").bottom());
     });
 }
 
@@ -180,13 +199,11 @@ fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContex
     assert!(card.replies.try_recv().is_none());
 
     click(cx, ids::permission_reason(card.id));
-    for _ in 0..3 {
-        press(cx, "tab");
-    }
+    press(cx, "shift-tab");
     press(cx, "enter");
     assert_eq!(
         next_reply(&mut card.replies),
-        reply(&card, PermissionDecision::AllowOnce, None)
+        reply(&card, PermissionDecision::Deny, Some("use"))
     );
 }
 
@@ -215,10 +232,10 @@ fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut Test
     frame(cx);
 
     press(cx, "cmd-shift-a");
-    frame(cx);
+    let_cards_rest(cx);
     press(cx, "enter");
     assert!(replies.try_recv().is_none());
-    for _ in 0..4 {
+    for _ in 0..2 {
         press(cx, "tab");
     }
     press(cx, "enter");

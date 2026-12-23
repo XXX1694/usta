@@ -1,0 +1,211 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use std::time::Duration;
+
+use ade_core::{AgentStatus, EventBus, Scene, SessionId, TimelineItem, time};
+use ade_ui::cockpit::{CenterView, Cockpit, PanelTab, Review};
+use ade_ui::{Shell, ids, stage};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use support::wakeups::let_cards_rest;
+use support::{cockpit, frame, open_on, wait_until};
+
+struct Set<'a> {
+    shell: Entity<Shell>,
+    cockpit: Entity<Cockpit>,
+    cx: &'a mut VisualTestContext,
+}
+
+fn set(scene: Scene, cx: &mut TestAppContext) -> Set<'_> {
+    time::hold(Scene::held_at());
+    let bus = EventBus::new(1_024);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    cx.update(|_, cx| {
+        let toolbox = stage::scene_toolbox();
+        stage::set(scene, &shell, toolbox, &bus, cx);
+    });
+    frame(cx);
+    let cockpit = cockpit(&shell, cx);
+    Set { shell, cockpit, cx }
+}
+
+impl Set<'_> {
+    fn shown(&mut self) -> SessionId {
+        self.cockpit
+            .read_with(self.cx, |cockpit, _| cockpit.shown_session())
+            .expect("the scene opens a session")
+    }
+
+    fn status(&mut self) -> AgentStatus {
+        let id = self.shown();
+        self.cockpit.read_with(self.cx, |cockpit, _| {
+            cockpit.state().session(id).unwrap().agent_status
+        })
+    }
+
+    fn rows(&mut self) -> usize {
+        self.shell
+            .read_with(self.cx, |shell, cx| shell.session().read(cx).row_count())
+    }
+
+    fn open_card(&mut self) -> Option<TimelineItem> {
+        let id = self.shown();
+        self.cockpit.read_with(self.cx, |cockpit, _| {
+            cockpit.state().timeline(id)?.awaiting_user().cloned()
+        })
+    }
+
+    fn sees(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
+        let id = id.into();
+        self.cx.update(|window, _| window.try_find(id).is_some())
+    }
+
+    fn cue(&mut self) -> bool {
+        let played = self.cx.update(|_, cx| {
+            let stage = stage::current(cx).expect("a scene is set");
+            stage.update(cx, |stage, cx| stage.cue(cx))
+        });
+        frame(self.cx);
+        played
+    }
+
+    fn later(&mut self, millis: u64) {
+        self.cx
+            .executor()
+            .advance_clock(Duration::from_millis(millis));
+        frame(self.cx);
+    }
+}
+
+#[gpui_kit::test]
+fn the_chat_stands_still_until_it_is_told_to_move(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Chat, cx);
+    let id = set.shown();
+    assert!(set.sees(ids::SESSION_THINKING));
+    assert!(set.sees(ids::COMPOSER_STOP), "the agent can be stopped");
+    let can_send = set
+        .cockpit
+        .read_with(set.cx, |cockpit, cx| cockpit.can_send(cx));
+    assert!(can_send, "a person can write to the agent of a scene");
+    let worked = set.shell.read_with(set.cx, |shell, cx| {
+        shell.session().read(cx).worked_for(id, cx)
+    });
+    assert!(worked.unwrap() >= Duration::from_secs(134));
+    let git = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let session = cockpit.state().session(id).unwrap();
+        let git = cockpit.git_of(session).expect("the scene has a repository");
+        (git.stat(), session.diff)
+    });
+    assert_eq!(git.0, git.1);
+
+    let rows = set.rows();
+    set.later(30_000);
+    assert_eq!(set.rows(), rows);
+    assert!(set.cue());
+    assert!(set.cue());
+    assert_eq!(set.rows(), rows + 1);
+}
+
+#[gpui_kit::test]
+fn a_message_goes_into_the_chat_and_the_agent_carries_on(cx: &mut TestAppContext) {
+    let mut set = set(Scene::ChatStart, cx);
+    assert!(set.sees(ids::SESSION_BLANK));
+    let id = set.shown();
+    let review = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let session = cockpit.state().session(id).unwrap();
+        cockpit.git_of(session).unwrap().review()
+    });
+    assert_eq!(review, Review::Clean, "nothing was done yet");
+    set.cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("Add a dark theme to the trips list", cx);
+        window.press("enter", cx);
+    });
+    frame(set.cx);
+    assert_eq!(set.rows(), 1);
+    assert_eq!(set.status(), AgentStatus::Working);
+}
+
+#[gpui_kit::test]
+fn every_card_waits_and_an_answer_folds_it(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Permission, cx);
+    let card = set.open_card().expect("a permission waits").key();
+    assert!(set.sees(ids::permission_card(card)));
+    let_cards_rest(set.cx);
+    set.cx.update(|window, cx| {
+        window.click(ids::permission_action(card, "allow"), cx);
+    });
+    frame(set.cx);
+    assert!(set.open_card().is_none());
+    assert_eq!(set.status(), AgentStatus::Working);
+    for _ in 0..8 {
+        set.later(2_500);
+    }
+    let id = set.shown();
+    let done = set.cockpit.read_with(set.cx, |cockpit, _| {
+        cockpit.state().session(id).unwrap().task_progress()
+    });
+    assert_eq!((done.done, done.total), (3, 3), "the subagent finished");
+}
+
+#[gpui_kit::test]
+fn a_plan_an_edit_and_a_question_open_on_their_card(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Question, cx);
+    let card = set.open_card().expect("a question waits").key();
+    assert!(set.sees(ids::question_card(card)));
+    for scene in [Scene::Plan, Scene::PermissionEdit] {
+        let (told, bus) = (scene.set(), EventBus::new(256));
+        let shell = set.shell.clone();
+        set.cx.update(|_, cx| {
+            stage::set(scene, &shell, stage::scene_toolbox(), &bus, cx);
+        });
+        frame(set.cx);
+        assert_eq!(Some(set.shown()), told.shown);
+        let card = set.open_card().expect("a card waits").key();
+        assert!(set.sees(ids::permission_card(card)), "{}", scene.name());
+    }
+}
+
+#[gpui_kit::test]
+fn home_opens_on_home(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Home, cx);
+    let (view, needing) = set.cockpit.read_with(set.cx, |cockpit, _| {
+        (cockpit.view(), cockpit.state().needs_you_count())
+    });
+    assert_eq!((view, needing), (CenterView::Home, 2));
+    assert!(set.sees(ids::HOME_PROJECTS));
+}
+
+#[gpui_kit::test]
+fn the_phone_of_the_preview_is_live_and_takes_a_tap(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Preview, cx);
+    let id = set.shown();
+    let tab = set
+        .cockpit
+        .read_with(set.cx, |cockpit, _| cockpit.panel_tab());
+    assert_eq!(tab, PanelTab::Preview);
+    assert!(set.sees(ids::QA_CARD));
+    let panel = set
+        .shell
+        .read_with(set.cx, |shell, _| shell.panel().clone());
+    wait_until(set.cx, "the phone to show its screen", |cx| {
+        panel.read_with(cx, |panel, cx| panel.has_frame(id, cx))
+    });
+    let cockpit = set.cockpit.clone();
+    let picture = |cx: &mut VisualTestContext| {
+        let viewport = cockpit.read_with(cx, |cockpit, _| cockpit.viewport(id));
+        let pictures = viewport.unwrap().screens()[0].live().pictures();
+        pictures.borrow().as_ref().map(|picture| picture.number)
+    };
+    let first = picture(set.cx);
+    set.cx.update(|window, cx| {
+        window.click(ids::preview_screen(0), cx);
+    });
+    wait_until(set.cx, "the tap to change the screen", |cx| {
+        picture(cx) != first
+    });
+}

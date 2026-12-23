@@ -1,36 +1,86 @@
+use std::fmt;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
+use crate::live::{Area, Live, Place, Turn};
+use crate::setting::{Before, Setting, turn_back, turn_to};
+use crate::steady::Steady;
 use crate::tree::{Bounds, Node};
 
-use super::dump::{hierarchy_in, parse_dump};
+use super::browser::{PageWatch, wake};
+use super::dump::{hierarchy_in, laid_in, parse_dump};
 use super::link::Link;
-use super::{QUICK, SLOW, input};
+use super::reader::Reader;
+use super::{QUICK, SLOW, input, live, settings};
 
+const PRESSED: Duration = Duration::from_millis(12);
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_WIDTH_AT: usize = 16;
 const PNG_HEIGHT_AT: usize = 20;
-const SWIPE_MILLISECONDS: &str = "300";
+const SWIPE_MILLISECONDS: u32 = 300;
 
-#[derive(Debug)]
 pub struct AndroidDevice {
     link: Link,
     snapshot: Option<Node>,
+    laid: Turn,
     size: Option<(i32, i32)>,
+    live: OnceLock<Live>,
+    avd: OnceLock<String>,
+    pages: PageWatch,
+    steady: Steady,
+    reader: Reader,
+}
+
+impl fmt::Debug for AndroidDevice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("AndroidDevice")
+            .field("link", &self.link)
+            .finish_non_exhaustive()
+    }
 }
 
 impl AndroidDevice {
     pub(super) fn over(link: Link) -> Self {
         Self {
+            reader: Reader::wanted(link.reads_fast),
+            pages: PageWatch::beside(link.reads_fast),
             link,
             snapshot: None,
+            laid: Turn::Upright,
             size: None,
+            live: OnceLock::new(),
+            avd: OnceLock::new(),
+            steady: Steady::default(),
         }
     }
 
-    fn input(&self, words: &[&str]) -> Result<(), DeviceError> {
-        let args: Vec<&str> = ["input"].into_iter().chain(words.iter().copied()).collect();
-        self.link.shell(&args, QUICK).map(drop)
+    fn dumped(&mut self) -> Result<String, DeviceError> {
+        if let Some(page) = self.reader.page(&self.link)? {
+            return Ok(page);
+        }
+        let words = ["exec-out", "uiautomator", "dump", "/dev/tty"];
+        let printed = self.link.text(&words, SLOW)?;
+        hierarchy_in(&printed).map(str::to_owned)
+    }
+
+    fn taps_with_a_finger(&self, (x, y): (i32, i32)) -> Result<(), DeviceError> {
+        self.link.input(&["tap", &x.to_string(), &y.to_string()])
+    }
+
+    fn is_in_a_hand(&self) -> bool {
+        self.live.get().is_some_and(|live| live.hold().is_held())
+    }
+
+    fn held(&self) -> Turn {
+        let pictures = self.live.get().map(Live::pictures);
+        pictures
+            .and_then(|pictures| pictures.borrow().as_ref().map(|picture| picture.held))
+            .unwrap_or(self.laid)
     }
 
     fn needs_installed(&self, package: &str) -> Result<(), DeviceError> {
@@ -45,6 +95,13 @@ impl AndroidDevice {
         Err(DeviceError::Refused(format!(
             "no app with the package {package} is installed on this emulator"
         )))
+    }
+
+    fn hand(&self) -> ByHand<'_> {
+        ByHand {
+            live: self.live.get(),
+            pressed: PRESSED,
+        }
     }
 
     fn point_of(&self, target: &Target) -> Result<(i32, i32), DeviceError> {
@@ -75,6 +132,13 @@ impl Device for AndroidDevice {
         self.link.serial().to_owned()
     }
 
+    fn lasting_name(&self) -> Option<String> {
+        if self.avd.get().is_none() {
+            let _ = self.avd.set(self.link.avd_name()?);
+        }
+        self.avd.get().cloned()
+    }
+
     fn open(&mut self, target: &str) -> Result<(), DeviceError> {
         let words = input::opening(target)?;
         if let Some(package) = input::package_in(target) {
@@ -92,37 +156,59 @@ impl Device for AndroidDevice {
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
-        let printed = self
-            .link
-            .text(&["exec-out", "uiautomator", "dump", "/dev/tty"], SLOW)?;
-        let tree = parse_dump(hierarchy_in(&printed)?)?;
+        let mut hierarchy = self.dumped()?;
+        if !self.is_in_a_hand()
+            && let Some(browser) = self.pages.lost_in(&hierarchy)
+        {
+            tracing::debug!(
+                browser,
+                "the page is gone from the tree, leaving it for a moment"
+            );
+            wake(&self.link, browser)?;
+            hierarchy = self.dumped()?;
+        }
+        let tree = self.steady.named(parse_dump(&hierarchy)?);
+        self.laid = laid_in(&hierarchy);
         self.snapshot = Some(tree.clone());
         Ok(tree.compact())
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
-        let (x, y) = self.point_of(target)?;
-        self.input(&["tap", &x.to_string(), &y.to_string()])
+        let point = self.point_of(target)?;
+        self.taps_with_a_finger(point)
     }
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        let pieces = input::typed(text)?;
         if let Some(reference) = into {
-            self.tap(&Target::Element(reference.to_owned()))?;
+            let field = Target::Element(reference.to_owned());
+            let point = self.point_of(&field)?;
+            if !self.hand().can_type() {
+                input::typed(text)?;
+            }
+            let tap = || self.taps_with_a_finger(point);
+            match self.live.get() {
+                Some(live) => live.until_a_field_takes(tap)?,
+                None => tap()?,
+            }
         }
-        pieces
-            .iter()
-            .try_for_each(|piece| self.input(&["text", piece]))
+        if !text.is_ascii() && self.hand().types(text)? {
+            return Ok(());
+        }
+        self.link.type_in(text)
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
-        self.input(&["keyevent", input::keycode(key)])
+        self.link.input(&["keyevent", input::keycode(key)])
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
-        let ends = [from.0, from.1, to.0, to.1].map(|number| number.to_string());
-        let [x1, y1, x2, y2] = &ends;
-        self.input(&["swipe", x1, y1, x2, y2, SWIPE_MILLISECONDS])
+        let ends = [from.0, from.1, to.0, to.1];
+        if self.reader.swipes(&self.link, ends, SWIPE_MILLISECONDS)? {
+            return Ok(());
+        }
+        let [x1, y1, x2, y2] = ends.map(|number| number.to_string());
+        let takes = SWIPE_MILLISECONDS.to_string();
+        self.link.input(&["swipe", &x1, &y1, &x2, &y2, &takes])
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
@@ -144,8 +230,65 @@ impl Device for AndroidDevice {
         Ok(Frame::png(bytes))
     }
 
+    fn place_of(&self, target: &Target) -> Option<Area> {
+        let on_the_page = self.snapshot.as_ref()?.place_of(target)?;
+        Some(shown(on_the_page, self.laid, self.held()))
+    }
+
+    fn live(&self) -> Option<Live> {
+        Some(self.live.get_or_init(|| live::over(&self.link)).clone())
+    }
+
+    fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        match setting {
+            Setting::Orientation(wanted) => match self.live() {
+                Some(live) => turn_to(&live, *wanted),
+                None => Err(DeviceError::Unsupported(setting.name())),
+            },
+            other => settings::set(&self.link, other, app),
+        }
+    }
+
+    fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        if before.setting != "orientation" {
+            return settings::put_back(&self.link, before);
+        }
+        let live = self
+            .live()
+            .ok_or(DeviceError::Unsupported(before.setting))?;
+        turn_back(&live, before)
+    }
+
+    fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
+        match input::package_of(app) {
+            Some(package) => {
+                let words = ["am", "force-stop", package];
+                self.link.shell(&words, QUICK).map(drop)
+            }
+            None => Ok(()),
+        }
+    }
+
     fn stop(&mut self) -> Result<(), DeviceError> {
         Ok(())
+    }
+}
+
+fn shown(on_the_page: Area, laid: Turn, held: Turn) -> Area {
+    if laid == held {
+        return on_the_page;
+    }
+    let corner = |at: Place| held.shown(laid.native(at));
+    let from = corner(Place::new(on_the_page.left, on_the_page.top));
+    let to = corner(Place::new(
+        on_the_page.left + on_the_page.width,
+        on_the_page.top + on_the_page.height,
+    ));
+    Area {
+        left: from.x.min(to.x),
+        top: from.y.min(to.y),
+        width: (from.x - to.x).abs(),
+        height: (from.y - to.y).abs(),
     }
 }
 
@@ -157,4 +300,32 @@ fn png_size(bytes: &[u8]) -> Option<(i32, i32)> {
             .filter(|side| *side > 0)
     };
     Some((side(PNG_WIDTH_AT)?, side(PNG_HEIGHT_AT)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_that_did_not_turn_with_the_phone_lies_on_its_side() {
+        let button = Area {
+            left: 0.0,
+            top: 0.25,
+            width: 0.5,
+            height: 0.125,
+        };
+        let turned = Turn::ThreeQuarters;
+        assert_eq!(shown(button, turned, turned), button);
+        let lying = shown(button, Turn::Upright, turned);
+        assert_eq!(
+            lying,
+            Area {
+                left: 0.25,
+                top: 0.5,
+                width: 0.125,
+                height: 0.5
+            }
+        );
+        assert_eq!(shown(lying, turned, Turn::Upright), button);
+    }
 }

@@ -36,7 +36,8 @@ fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext)
     });
     cx.update(|window, _| {
         assert!(window.find(ids::COMPOSER).visible());
-        assert!(window.find(ids::TASKS_LIST).visible());
+        assert!(window.find(ids::TASKS_TOGGLE).visible());
+        assert!(window.try_find(ids::TASKS_LIST).is_none());
         assert!(window.try_find(ids::home_card(ready.id)).is_none());
     });
 

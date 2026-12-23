@@ -12,17 +12,35 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | 3 Claude Code bridge and live chat view | Partial | `428dd9e`, `d77cf17`, `a679323` + review fixes | `ade-bridge` (hook endpoint, installer, status line, transcript tail, engine; 35 tests) and in `ade-ui` the live chat, composer into the PTY, mode picker, permission and question cards answered through hooks, Resume, notifications, quit warning with a store flush, history from the store, resync after a lag. Checked live against the real `claude` 2.1.353 (see Phase 3 state). Partial for one reason: Codex chat mode through ACP is not built, see Needs the user 5. |
 | 4 Git and worktree pool | Done | `fbdd9f4`, `8a43927` + review fixes | `ade-git` (status and Git Pulse numbers, diffs by file and hunk, stage, commit, hunk revert with a backup patch, file discard, watcher, push and compare link, the worktree pool with seeding, recycle, merge, GC and disk usage; 83 tests on temporary repositories) and in `ade-ui` the Changes panel on git (unified and side by side, `Viewed`, Stage, Commit, Revert, Open PR, comments on a line into the composer), worktrees in New session, Merge, Resume in a worktree and the Worktrees tab of Project settings. Reviewed by `phase-reviewer`: seven required findings, all fixed with three of the optional ones. Looked at under the offscreen driver on a throwaway repository (see Phase 4 state). |
 | 5 Project profiles, agent kit and gates | Done | `8363b4b`, `c8618b3` + review fixes | `ade-project` (config, approved checks and run commands, check runner, agent kit, prompt importer, suggestions per stack), the Stop hook in `ade-bridge`, and in `ade-ui` Project settings (Run, Checks, Agents and skills), Run / Setup, the Runtime tab and the web preview. Reviewed by `phase-reviewer`: six required findings, all fixed with nine of the optional ones. Seen live with the real `claude` 2.1.353 (see Phase 5 state). |
-| 6 MCP server and devices | Partial | `6894ebf`, `01b502b` + review fixes | `ade-mcp` (the MCP server Claude Code talks to, 15 tools, the screenshot gatekeeper) and `ade-devices` (web through a headless Chrome, Android through `adb`, iOS through `simctl` and AXe), the tool route in `ade-bridge`, and in `ade-ui` the live frame and the QA card in Preview. Seen live for web and for Android on this Mac (see Phase 6 state). Partial for three reasons: the iOS tools need AXe, which is not installed (Needs the user 3); the smooth streams through scrcpy and ScreenCaptureKit are not built, Preview shows polled frames (Needs the user 4 and 8); the run with the interactive `claude` in the dock was not seen, because each of Usta's tools first asks for the user's permission there (Needs the user 10). Reviewed by `phase-reviewer`: five required findings, all fixed with six of the optional ones (Decisions). |
+| 6 MCP server and devices | Partial | `6894ebf`, `01b502b` + review fixes | `ade-mcp` (the MCP server Claude Code talks to, 15 tools, the screenshot gatekeeper) and `ade-devices` (web through a headless Chrome, Android through `adb`, iOS through `simctl` and AXe), the tool route in `ade-bridge`, and in `ade-ui` the live frame and the QA card in Preview. Seen live for web and for Android on this Mac (see Phase 6 state). iOS was proven later on a real simulator, and the live screens replaced the polled frames (Live devices below). Partial for one reason: a run on a device by the interactive `claude` inside Usta has not been seen yet (Needs the user 10). Reviewed by `phase-reviewer`: five required findings, all fixed with six of the optional ones (Decisions). |
 | 7 Polish and dogfooding | Done | `2d361f7`, `025f61f`, `6d77e63`, `a3ced18`, `b441aad` + review fixes | The command palette, Settings, keyboard navigation, measured frame times and memory with one hot spot fixed, end-to-end tests through the real hook script, git and the store, and one improvement written by Claude Code inside Usta (`a3ced18`), whose run showed two defects that are fixed. Reviewed by `phase-reviewer`: the four items are real; two required findings, both fixed, and five of its optional ones (see Decisions, Phase 7 review). Frame times are CPU time of a frame, not frames on the display (see Known issues). |
 | Design pass | Done | `3456952`, `77679e5`, `29d1cb6`, `f3446af`, `3e688c3` + review fixes `fa2b76a` | Spacing, radius and type tokens on a 4 px grid; one outline icon set with a glyph per tool, stack and agent; Usta's own highlighter for Markdown code, tool details and diffs (unified and side by side, 2 px stripes and a 10 % tint); a breathing agent mark, thinking dots, rows that slide in, folding rows and groups, a soft accent glow, Reduce motion in Settings; Home in attention order, turns as blocks, a grouped composer. Frame times before and after under Phase 7 state → Design pass. Reviewed by `phase-reviewer`: four required findings, all fixed (Decisions, design pass review). |
 | Living look, 0.1.0-beta | Done, on branch `beta` | see `git log main..beta` | The owner chose a turquoise accent, the embers mark and a living code background from screenshots and a browser prototype; every repeating animation steps on one shared 40 ms clock. README, CHANGELOG and the tag `v0.1.0-beta`. Frame times under Phase 7 state → Living look. |
 | Design pass 5, orchestrator, stability | Done, on branch `design-pass-5` | `git log beta..design-pass-5` | Asked for by the owner on 2026-12-22. New sessions run the latest Opus with High effort and orchestrate. Four audits by reading (window, engine, missing functions, design), most findings reproduced by a red test before the fix, a few covered by a test written with it. The look rebuilt on a ladder of surfaces; what changed is in `CHANGELOG.md`, the rules in `docs/DESIGN.md`. Seen live with the real `claude` 2.1.353: see Decisions, 2026-12-22, and the last section of `.ade/docs/claude-code-notes.md`. Two independent reviews of the merged work found 13 must-fix defects; all are fixed with tests. |
+| Live devices, step 1 | Done, on branch `claude/admiring-mirzakhani-4885d3` | `git log --oneline e8b330c..` | The contract of a live screen (`ade-devices/src/live`), the Metal worker, the view with its hand, the flat body, the moving demo phone (`ade-ui/src/glass`), the sidebar and the chat cached. See Live devices below. |
+| Live devices, step 2 | Merged into the same branch | `git log --oneline 39877fa..` | The simulator's own screen through a helper process (`ade-devices/src/ios/live`), the emulator's through gRPC (`ade-devices/src/android/live`), both with their real shape (`live/shape.rs`), fallbacks that say why. See Live devices below. |
+| Live devices, step 3 | Done, on the same branch | `git log --oneline ee5e99c..` | The agent's cursor: acts told by the toolbox (`ade-mcp/src/toolbox/acts.rs`), the proven match of a call and its agent, `agent_look::sign_of`, the overlay (`ade-ui/src/glass/cursor`), Take over (`ade-devices/src/live/hold.rs`), two scenes with real calls (`preview`, `preview-pair`). See The agent's cursor below. |
+| The device board | Done, on the same branch | merges `50705f1`, `58b718b`, `aac0e00` | `ade-board` (scenarios, the runner, the limit, differences, reports, films), five tools for the agent, the view in `ade-ui/src/board`. A real run of six lanes on a page, a simulator and an emulator caught the planted fault. See The device board below. |
+| The look «Лист» | Done, on the same branch | merges `f398819`, `5a35d1d`, `4ba32af` | Every screen on the black sheet, icons for roles, a second round after an independent look at the stills. `docs/DESIGN.md` and the gallery follow it. |
+| Independent review of the devices' code | Done | merge `9927f54` | 6 major and 7 minor findings, 13 of 13 fixed with tests. Two suspicions stay open, see Known issues. |
+| Fewer words | Done, on the same branch | merge `d63830e`, then `bb075ad..c46a41f` | Of 761 texts 192 are shorter, 43 are gone and 13 went into tooltips; Settings went from 179 words to 84. The rules are in `docs/DESIGN.md` → Words. |
+| Drawings in the chat | Done, on the same branch | merge `4154360` | `ade-draw` (the model, Mermaid, SVG cleaning, the layout, charts), three tools for the agent, the view in `ade-ui/src/drawing`. Seen with the real `claude`: a diagram of the crates and a chart in one answer after 32 s. See Decisions. |
+| Quick hands | Done, on the same branch | merge `d4a9646` | Acting tools answer with the new screen, many steps in one turn (`device_steps`), kept readers of both phones. |
+| Second independent review | Done | `fixes-2`: merges `55aee58`, `96d8a8d`; the interface: `368be0a..ca6b9c4` | The board, the quick tools and the reader: 4 major and 7 minor findings. The new interface: 6 major and 7 minor. No critical one, all fixed. |
+| The eagle | Done, on the same branch | merge `3663a6b`, then `7189606`, `e072881` | The head of an eagle is the mark instead of the embers: reads, writes, thinks, waits for you, done. |
+| After the live run | Done, on the same branch | merges `22cf5ab`, `313ab71`, then `4ed071c`, `6a4efc9` | The live picture comes back by itself, a swipe on a slow Android stays a swipe, simulators go off with Usta, tools speak like a person, Preview goes with the agent, the chat is as fast as before. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-The mission of `docs/KICKOFF.md` is finished: every phase of the roadmap is `Done` or `Partial` with its blocker under Needs the user (Phase 3 is `Partial` only for Codex chat mode, Phase 6 for iOS without AXe, the smooth streams, and the run in the dock that needs the user's clicks). The report for the owner is `## Итог` at the end of this file. After the roadmap a design pass (2026-12-20) changed the look: see the Design pass row above, `docs/VISION.md` → Visual design and Decisions. The design system that followed is `docs/DESIGN.md` (open items at its end). Whoever resumes starts from Needs the user and Known issues.
+Branch `claude/admiring-mirzakhani-4885d3` holds the work of 2026-12-22 and 23 on top of `design-pass-5`: live devices, the agent's cursor, the device board, quick hands, the look «Лист», the eagle, drawings in the chat, fewer words and the fixes of two independent reviews. On 2026-12-23 the owner had it pushed and merged into `beta`.
+
+On `6a4efc9` (2026-12-23): 1,754 tests of the workspace, one of which failed at a load of about 20 because it looked for a stopped process too early; the test is fixed and passed 15 times in a row. 23 tests are ignored, the live ones and the measurements. Clippy with `-D warnings` clean with and without `driver`, fmt clean, `--smoke` prints `SMOKE_OK`, `bundle-macos.sh` builds a signed app.
+
+Live with the real `claude`: a chat with Opus as an orchestrator and two subagents at once (`c46a41f`, 47 s, 8 tests written and passed), and one agent on an iPhone simulator (iOS 26.4) and an emulator (Android 15) in turn (`313ab71`, 50 s, live picture and cursor). Neither was repeated after `4ed071c`, which only changes how messages arrive in the chat.
+
+Whoever resumes starts from Needs the user and Known issues. Frame times are in The look «Лист», the reader and the drawings, the speed of the tools in Speed, in short. The report on the first build, phases 0 to 7, is `## Итог` at the end.
 
 How to run: `cargo run -p ade-ui` opens the real store in `~/Library/Application Support/Usta/usta.db`; `--demo` plays the scripted feed with no store; `--data <file>` uses another store; folders given as arguments are added as projects; `--smoke` never opens the user's store.
 
@@ -32,6 +50,10 @@ Working notes for whoever resumes:
 - First full build of GPUI Kit took 1m 15s and `target/` is about 2 GiB.
 - Verified GPUI Kit facts are collected in `.ade/docs/api-notes.md`; read it before any UI code.
 - Look at the app without taking focus: build with `--features driver`, then `GPUI_KIT_DRIVER=stdin GPUI_KIT_DRIVER_SIZE=1440x900 target/debug/ade-ui < script.txt` with `wait <ms>`, `click <x> <y>` or `click id:<element id>`, `type <text>`, `screenshot <file.png>`, `quit`. Element ids are in `crates/ade-ui/src/ids/`. Every `cargo test` or `cargo build` without the feature replaces that binary; a build without the driver refuses to start when `GPUI_KIT_DRIVER` is set (`offscreen.rs`), so a script never opens a real window.
+- A driven run never puts a window on the screen: with `GPUI_KIT_DRIVER` set the app runs on `offscreen::platform::Unseen`, which asks for every native window not to be shown, keeps its own clipboard, opens no pages and answers file dialogs with nothing. Everything that opens a window takes its application from `offscreen::application()`; a test in `offscreen/mod.rs` keeps it so.
+- Frozen states of the demo: `--demo --scene <chat|chat-start|home|permission|permission-edit|plan|question|preview|phones|drawings>`. The data is in `crates/ade-core/src/demo/scene/` (roles, beats and cues; ids and times never change), `crates/ade-ui/src/stage/` sets it up: stand-in agents so the composer is live, a stand-in git view made of the edits in the feed, and the answers to cards and messages. `time::hold` stops the wall clock.
+- Harbor's phone in the demo is a real `Device` behind a `Machine` (`ade_devices::DemoPhone`, `ade_mcp::DemoMachine`). Its screens are HTML in `crates/ade-devices/assets/harbor/`; `render.sh` there draws the PNG files again.
+- A script can move the clock of the app: `USTA_SCRIPT=<file or ->` beside `GPUI_KIT_DRIVER=socket:<path>`. `wait` moves the time of every timer and animation by exactly that much, `record start <file.mp4> [fps=60] [crop=x,y,w,h]` and `record stop` film every frame of it, `next` plays the next step of a scene. Two runs give the same picture. Only the kit's scroll bars read the real clock (`gpui-base` `scrollbar.rs`), so the script lets them fade before a still and before a recording.
 - `ade-ui` is a library plus a thin binary so that window tests can build the real `Shell`. Shared window-test helpers are in `crates/ade-ui/tests/support/mod.rs`.
 - Verified `alacritty_terminal` 0.26.0 and GPUI painting / key / IME / mouse facts are in the two Terminal sections of `.ade/docs/api-notes.md`.
 - The driver also takes `key <keystroke>`; `type` goes through the input handler, so it reaches a focused terminal exactly like typing.
@@ -190,6 +212,47 @@ Same measurement, on the `beta` branch with the embers drawn on one canvas each.
 
 The overview grows by 0.9 ms, inside the 1 ms allowance: it draws 96 marks of seven dots each, and the background behind it. The first version of the embers, eight divs a mark, cost 6.15 ms there and was replaced by one canvas a mark. The background costs about 0.1 ms a frame when it stands still. The shared clock halves the wakeups of a session with a working agent (96 → 50 in 2 s): the embers, the shimmer and the background step together instead of at their own phases. Without a working agent the window still asks for no frames, and a mouse over the background wakes it only until 0.6 s after the mouse stops.
 
+### The look «Лист», the reader and the drawings: frame times
+
+Same measurement, Apple M4 Pro, release, on 2026-12-23: `9d76200` (the last commit before this work) and the state after it, in turn, with `.ade/runtime/top-tier/measure.sh` (local). Three rounds on a quiet machine (load 4 to 2.9), after is `313ab71`.
+
+| Scenario | Before: median / p95 | After: median / p95 |
+| - | - | - |
+| Home, 48 sessions, one update a frame | 18.07 / 18.80 ms | 5.40 / 5.48 ms |
+| Same, every row built because a screen reader or another helper listens | 18.20 / 19.22 ms | 10.80 / 11.08 ms |
+| Session with 10 rows, redraw | 1.31 / 1.71 ms | 1.28 / 1.31 ms |
+| Backlog of 6,000 events, 100 a frame | 3.68 / 3.94 ms (219 ms in all) | 3.80 / 7.68 ms (282 ms in all) |
+| Timeline at the limit, one new event a frame | 1.94 / 2.28 ms | 2.28 / 3.12 ms |
+| Same, wheel scrolling | 2.16 / 2.34 ms | 1.78 / 1.94 ms |
+| Same, redraw with nothing new | 1.91 / 1.94 ms | 1.88 / 1.92 ms |
+| Changes without git, 300 files, redraw | 1.63 / 1.65 ms | 1.62 / 1.68 ms |
+| Changes without git, 300 files, scrolling | 1.82 / 1.95 ms | 1.53 / 1.64 ms |
+| Git review, 40 files, redraw | 2.91 / 2.99 ms | 2.94 / 3.07 ms |
+| Git review, 40 files, scrolling | 3.08 / 5.37 ms | 2.91 / 5.16 ms |
+| A tick of a working agent beside an open diff of 40 files | 1.48 / 1.50 ms | 0.27 / 0.28 ms |
+| Same, without the panel | 0.41 / 0.42 ms | 0.30 / 0.31 ms |
+| Idle Home, no agent working | 0.40 / 0.41 ms; 0 wakeups, 0 frames | 0.35 / 0.36 ms; 0 wakeups, 0 frames |
+| Idle session, no agent working | 0.48 / 0.49 ms; 0 wakeups, 0 frames | 0.46 / 0.47 ms; 0 wakeups, 0 frames |
+| Idle Home, one agent working | 0.41 / 0.82 ms; 50 wakeups, 0 frames | 0.37 / 0.74 ms; 50 wakeups, 0 frames |
+| Idle session, one agent working | 0.51 / 1.04 ms; 50 wakeups, 0 frames | 0.50 / 0.91 ms; 50 wakeups, 0 frames |
+
+The first run had two places that got slower: one new event a frame at 2.28 / 3.12 ms instead of 1.94 / 2.28 ms, and a backlog of 282 ms instead of 219. A profile put it on one thing, the arrival of a message: it was laid out with its first word, the rest was appended, the kit read the appended text in the background and the window was drawn once more for each message. Now the whole message is laid out in its first frame, only the last one still fades in, and at most three plain rows open at once (`4ed071c`, `tests/arriving.rs`).
+
+The timeline again on `e2c95a1`, seven rounds in turn. The machine was not quiet (load 10 to 25), so only the two columns compare with each other, not with the table above:
+
+| Scenario | Before: median / p95 | After: median / p95 |
+| - | - | - |
+| Session with 10 rows, redraw | 1.58 / 2.01 ms | 1.58 / 2.05 ms |
+| Backlog of 6,000 events, 100 a frame | 5.58 / 6.45 ms (352 ms in all) | 5.06 / 5.64 ms (302 ms in all) |
+| Timeline at the limit, one new event a frame | 2.81 / 3.58 ms | 2.68 / 3.36 ms |
+| Same, ten events a second on a clock that goes | 2.85 / 3.71 ms | 3.02 / 3.72 ms |
+| Same, wheel scrolling | 3.11 / 3.67 ms | 2.55 / 2.88 ms |
+| Same, redraw with nothing new | 2.69 / 2.99 ms | 2.51 / 2.89 ms |
+
+With one event a frame the clock of the test stands still, so every row counts as arriving at the same moment and none opens; the row with ten events a second was added because of that.
+
+What stays: at ten events a second a frame with a new row costs about 0.17 ms more at the median and the same at p95. That is the row that opens and the words that fade in. With Reduce motion the chat is 4 to 9 % faster than before.
+
 ### The improvement built inside Usta
 
 The task came from the end-to-end tests: the bridge records the absolute path Claude Code reports for an edit, so the Changes tab of a folder without git listed files as `/Users/…/project/src/a.rs`.
@@ -228,6 +291,34 @@ Not measured: frames as the display shows them (that needs the real window in fr
 
 ## Decisions
 
+- 2026-12-23. **Tools speak like a person.** From the first full live run on two phones (`fixes-4.md`, points 1, 3 and 4). `ade_core::deeds` is the one table of words: 24 tools of Usta in three tenses, a few of Claude's own, and rules for the names of servers, devices and apps; `ade-mcp/tests/words.rs` walks the catalog, so a new tool without words fails. The bridge asks the toolbox for the names before a call (`Tools::names`), so the words are known while the tool still runs; typed text is never part of them.
+  - A device call used to count twice, as a tool call and as a device step. Once a session tells its calls, its steps go only to Verification (`Timeline::device_steps`), also in sessions stored before. `ToolSearch` is not told at all.
+  - The Preview follows the acts the toolbox announces, 2 s after the last act of the same agent on the device that is shown, 30 s after the last act of another one. Both are in `cockpit/whereabouts.rs`, without GPUI.
+  - `--demo --scene phones` plays it: one agent, two phones.
+- 2026-12-22. **One tick for the window.** Marks, the thinking line and the background each had a timer of their own; now all of them move on one step of 40 ms (`pulse.rs`). In two seconds the window draws 50 frames with one working agent and with ten, on Home, in a session and with the sidebar hidden, and none when nobody works or under Reduce motion (`tests/one_tick.rs`).
+- 2026-12-22. **The mark is an eagle.** The owner chose the head of a berkut over an anvil made of lines of code and the Kazakh letter Ұ, and turned down a flying one: the falconer sends the bird out and it comes back with the catch, as a person sends an agent. Three animations stand for three kinds of work, `Toil::{Reads, Writes, Thinks}`; `Toil::of` reads the first word of the activity that `ade-bridge/src/describe.rs` writes, so nothing new is stored. The mark is one canvas of paths under content masks (`ade-ui/src/berkut`), without a clip or a picture. It takes the place of the embers of 2026-12-20.
+- 2026-12-23. **The eagle has feathers and a longer beak.** The owner found the first head too round and picked this one of twelve: a flat brow with a step over the beak, a hooked beak, five feathers swept back, a narrow eye. The outline is data now (`berkut/shape.rs`: `Step::{Line, Tip, Curve}`), so the feathers, the dots of a thought and the width of a written line all come from the same points. Reads, writes and thinks are drawn anew; `berkut(extent, ink, mood)` and the common tick stay as they were.
+- 2026-12-22. **Drawings in the chat.** `ade-draw` is a crate of its own without GPUI: the model, the arguments of the three tools, the Mermaid readers, the SVG cleaning, the layout, the charts, and a `Figure` of plain marks that `ade-ui` paints and `ade-draw` writes as SVG. Text is measured through a `Ruler`, so the same layout runs in tests and in the app.
+  - Layout: written here. Looked at: `merman-layout-shoal` 0.13.1 (MIT or Apache, no dependencies, 80,000 lines, the best of them: good on flat graphs, but groups come out tall and with needless bends), `graphlay` 0.5.0 (42,000 lines), the dagre ports, `elkrs` (Apache, 0.1.1) and `elk-layout` (EPL, not usable), `flowmaid` (GPL, not usable), `mermaid-rs-renderer` (a renderer with its own look). Ours is about 2,000 lines: rows by group, an order found by search over the real drawing, exact coordinates (network simplex), tracks between the rows. `tests/layout.rs` checks 200 random diagrams: no node on another, no line through a node, no label on a node, a line or a label, no line through the name of a group, every arrowhead on its node.
+  - A drawing is a trace event of the kind `drawing` with an id derived from the session and the drawing's own id, so the store, the feed and a restart all see one drawing that changes. The store keeps the earliest time of such an event, so it also keeps its place.
+  - Permission: `--allowedTools` always names `draw_diagram`, `draw_chart` and `draw_picture`, because drawing changes nothing outside the window. The setting for the device tools still allows all of Usta's tools and is still off by default. The three tools are marked read-only for Claude Code.
+  - `draw_chart` reads a CSV file only inside the project folder, after links are resolved, up to 2 MB and 2,000 rows. An SVG is cleaned by an allowlist before it is kept; the renderer never sees the agent's text.
+  - Real runs with `claude` 2.1.355 in Usta, a temporary store, Auto, Opus, 3 of the 4 allowed: (1) "Покажи схемой, как устроена Usta" gave 12 nodes and 17 labelled lines after 40 s, right but dense, so the tool now asks for 5 to 9 nodes, labels only where needed and at most three sentences after it. (2) "Нарисуй график" went to `easel`, a chart tool that Claude Code brings itself and draws in the terminal, so the chat showed only text. That call does not reach the hooks, so the server's instructions and the text of `draw_chart` say that the chat does not show charts of other tools. (3) Both questions at once: 10 nodes and a bar chart in 32 s, then four sentences. No card and no trust question came up. After a restart the drawings stood where they were.
+  - A node's file is looked for in the project and then up to the root of its repository, never above it.
+- 2026-12-22. **The direction is «Лист».** The owner chose it out of three that were drawn as working windows (a flat canvas, the sheet, a console), because the chat reads as a page and nothing competes with the text.
+- 2026-12-22. **Black, without a tint.** The owner's words: black, "not dirty". Every grey has equal red, green and blue, because a warm or cold tint over black looks like dirt.
+- 2026-12-22. **Flat.** The first direction had raised plates and keys, and the owner turned it down as a look of the nineties. So there are no shadows, bevels, gradients or glows, and the phone is a flat drawing.
+- 2026-12-22. **Roles are icons.** The words implementer, reviewer and planner took room and time in every row; the word stays in the tooltip and for the screen reader.
+- 2026-12-22. **The window does not explain itself.** The owner asked for fewer texts that say how the app works. What is exact stays exact: loss of work, permissions, secrets, what leaves the Mac.
+- 2026-12-22. **The simulator's picture comes through a helper process.** It calls Apple's private frameworks, and a wrong call there throws an exception that ends a Rust process. In the helper that costs a picture, in Usta it would close the window. The helper is Usta's own binary with a flag and takes about 1 % of a core and 10 MB.
+- 2026-12-22. **No ScreenCaptureKit.** It needs the Screen Recording permission and a visible window of Simulator; a simulator without a window has nothing to record. The framebuffer needs neither.
+- 2026-12-22. **No scrcpy.** It puts a server program on the device, its protocol changes with versions, and for an emulator it gives nothing that the emulator's own gRPC does not. It stays the likely way to a physical phone.
+- 2026-12-22. **No Jev and no other paid service.** Jev is a paid API that would get the text of every screen. Usta is open source and the owner wants no paid tools in it. A list of steps from Claude in one turn and saved scenarios without a model do the same work.
+- 2026-12-22. **A seam for steps.** A step is plain data, and the board's runner plays steps through `Seat` without knowing who wrote them: a recorded scenario, a list from the agent, or one day a small model on this Mac. Another author needs no change in the runner.
+- 2026-12-22. **One registry of devices.** Two sessions on one phone had two locks and two holds, so taking over in one did not stop the agent of the other, and the first to leave shut the phone down for both. `toolbox/registry.rs` now gives out one device and one live screen per device, counts its users, and only the last one gives it back.
+- 2026-12-22. **A cached column observes everything it draws.** `Sidebar` and `SessionView` are drawn through `Entity::cached`, so a model they read without observing would freeze on the screen. They observe the cockpit, the terminals and their input fields (a caret blinks through the field's own notify); the ages in the sidebar have a 20 s clock, a working session under Reduce motion a 1 s one. New state in either column needs the same. `tests/cached_columns.rs` draws through the platform and compares with a full redraw, because the kit's `render_frame` ignores caches.
+- 2026-12-22. **A finger that leaves the picture is lifted at the edge, not cancelled**, as in Simulator, so a fast swipe over the edge keeps its inertia. It is cancelled when the window loses focus, when the screen is hidden and when it closes.
+- 2026-12-22. **The window draws at full pace behind another app** (`inactive_frame_interval: None`), so a live screen does not drop to 30 frames. Nothing else in the window repeats faster than every 40 ms.
 - 2026-12-22. **New sessions orchestrate on the latest Opus with High effort.** The owner's wish. `Choices` (agent, mode, model, effort, orchestrates) comes from the settings and is what every way of starting a session passes on; `terminals/claude.rs` turns the session into the launch line. `--model`, `--effort` and the orchestrator prompt (`terminals/orchestrator.txt`) are passed again on Resume, Start again and in a Claude Code tab, because Claude Code restores none of them reliably. "Orchestrates" holds in two places: the prompt, and `ade-bridge/src/orchestrator_guard.rs`, a `PreToolUse` verdict that refuses the main agent's Edit / Write / MultiEdit / NotebookEdit outside Markdown and shell commands that plainly write code. A payload with an `agent_id` comes from a subagent and passes. The guard prefers a miss to a false refusal: a command it cannot read passes. The hook set changed, so installed ones are `Outdated` and rewritten; its guards wait at most 10 s for Usta, and an unreachable Usta blocks nothing.
 - 2026-12-22. **The latest Opus on a CLI whose alias is behind.** Before 2.1.354 `opus` and `sonnet` mean 5.5, so Usta asks the login shell for `claude --version` at start and, below that version or while the answer is not in yet, gives Claude tabs `ANTHROPIC_DEFAULT_OPUS_MODEL` and `ANTHROPIC_DEFAULT_SONNET_MODEL` (`terminals/version.rs`). A variable the person already has is left alone, and a newer version follows its own aliases. The table goes when nobody runs an older CLI.
 - 2026-12-22. **Schema 6.** Sessions store `effort` and `orchestrates`; older sessions load with no effort and do not orchestrate.
@@ -309,6 +400,7 @@ Not measured: frames as the display shows them (that needs the real window in fr
 - 2026-12-20. **`libc` for `setsid`.** `std` has no stable way to start a child in its own session (`CommandExt::setsid` is unstable in 1.100), so `ade-project` calls `libc::setsid` in `pre_exec`. It was the only `unsafe` block until Phase 6; `ade-devices` adds the rest: the two pipes Chrome talks over (`pipe`, `fcntl`, `dup2` in `pre_exec`) and `kill` / `killpg` for the browser and a booting emulator when Usta quits. With a plain process group an interactive shell stopped itself whenever Usta had a controlling terminal, and every check ran out of time.
 - 2026-12-20. **Run and Setup.** They run only on a click, in terminal tabs of the session (`Run`, `Setup`), from the approved text. `Run` opens Preview; the web surface opens only `http` / `https` addresses, in the system browser until Phase 6 embeds it. Runtime shows the Run terminal, the last six requests read from its visible screen and the latest result of each check.
 - 2026-12-20. **Agent kit.** Agents are `.claude/agents/<name>.md`, skills `.claude/skills/<name>/SKILL.md`; the personal library is `<data folder>/library` and starts with `planner`, `implementer`, `reviewer`. New names take lowercase letters, digits and dashes; existing files with other names stay readable. Renaming a skill renames its folder, so its other files stay. The importer makes unique names against the project's skills, lets the user edit name and description, turns Cyrillic file names into Latin and drops front matter keys other than `name` and `description`, so an imported prompt cannot bring `allowed-tools` with it.
+- 2026-12-22. **The model of an agent** is the line `model:` in its file; without it the agent runs on the session's model. `qa` comes with `haiku`, because it presses buttons and does not write code. A personal library that already exists gets the new `qa` only when its copy was never edited (`ade-project/library/before`).
 - 2026-12-20. **Phase 5 review (fresh-context reviewer on `8363b4b` and `c8618b3`): six required findings, all fixed.** (1) Checks never ran when Usta had a controlling terminal (`setsid`, test under `script`). (2) Renaming a skill deleted its other files. (3) The importer overwrote project skills of the same name. (4) The setup command had no button. (5) A check could be approved without its full text being visible, and could hide a second line. (6) This file. From its optional list: the same approval for run commands, unknown front matter dropped on import, leftover processes of a check killed, `Checks failed` no longer stays after the approval is dropped, approved-but-removed checks listed, the editor keeps the listed file name, the name rule matches its hint, YAML keywords quoted, Cyrillic slugs, an honest label when the library copy is replaced.
 
 - 2026-12-20. **Phase 4: where the worktree numbers live.** Disk usage, the holder and the state of each worktree are in the Worktrees tab of Project settings, not in the left rail as `docs/VISION.md` C words it: the rail stays one line per session, and a number per slot there would be the only figure in it that is not about a session. A session in a worktree shows `worktree N` after its branch in the header.
@@ -351,6 +443,8 @@ Not measured: frames as the display shows them (that needs the real window in fr
 
 - 2026-12-21. **Task steps on a rail.** After a component the owner showed (an agent task card that folds into a step rail), a session's tasks are drawn as steps on a rail with a progress meter, on the Home card (folded by default, a click on the meter opens it) and as the Tasks block of a session. The reference also showed a priority, an agent per step and retry counts; Usta knows none of them (a task has a title and a state, the session has one agent and one activity line), so they are left out rather than invented. The current step carries the session's activity line.
 
+- 2026-12-23. **A disk image for everyone.** The owner asked that anybody can take the app without Rust. `.github/workflows/dmg.yml` runs `scripts/bundle-macos.sh` on GitHub's macOS 26 machine for every pull request into `beta` and every push to it, opens the app from the finished image with `--smoke`, and on `beta` publishes `Usta.dmg` as the release `v<version>-beta.<run>`, marked as the latest, so `releases/latest/download/Usta.dmg` is always the newest. The run number is also the app's `CFBundleVersion`. Changes of documents alone build nothing. Only the publishing job may write to the repository, and it runs no code of the project. An image built on a person's own Mac is not for publishing: the binary keeps the paths of the machine that built it, the user name with them. Not notarized: that needs the paid Apple Developer Program.
+
 ## Needs the user
 
 Each entry: what is blocked, why, the exact command or action that unblocks it.
@@ -359,9 +453,9 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 
 2. **`timeout` — optional.** `CLAUDE.md` runs the smoke check as `timeout 60 cargo run -p ade-ui -- --smoke`. Unblock: `brew install coreutils`. Without it the `perl` form from Decisions is used.
 
-3. **AXe — installed, not yet tried.** `axe` 2.3.0 is in `/opt/homebrew/bin` (seen 2026-12-22). Usta's iOS tools were written from AXe's documentation and have only met stand-ins, so the first run against a real Simulator is still to do (see Known issues); Phase 6 stays `Partial` until then.
+3. **AXe — settled.** `axe` 2.3.0 is installed, and Usta's iOS tools have run on a real simulator with it (iPhone 17 Pro, iOS 26.4). It reads the screen and is the agent's hand; the live picture and the person's touches do not need it.
 
-4. **scrcpy — optional, for a smooth Android picture.** Preview shows the emulator as a screenshot every 700 ms. Unblock: `brew install scrcpy`, then `scrcpy --version`; the stream itself still has to be built on top of it.
+4. **scrcpy — settled, not needed.** The live picture of an emulator comes through its own gRPC (Decisions).
 
 5. **Codex CLI and ChatGPT login — needed for Codex sessions and for Codex chat mode (Phase 3 is `Partial` because of it).** `codex` is not on the login shell's `PATH`, so New session lists it as `not installed`, and the ACP adapter `@agentclientprotocol/codex-acp` cannot be run or verified without it and a signed-in ChatGPT account. Unblock: `npm install -g @openai/codex` (or `brew install codex`), then `codex login` in a terminal and `codex --version`. After that Codex sessions run in the session's terminal tab at once; the chat timeline for Codex still has to be built and checked against the real adapter.
 
@@ -369,16 +463,132 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 
 7. **System notifications — optional.** macOS delivers them only for an app that runs from a bundle; under `cargo run` they are dropped (the log says `system notifications disabled: not running from an app bundle`) and only the in-app notification shows. Unblock: nothing to install; they start working once Usta runs from an app bundle. `scripts/bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg` (2026-12-20), so they work from that app. `Settings`, `System notifications` turns them off altogether.
 
-8. **Screen Recording permission — optional, for a smooth Simulator picture.** ScreenCaptureKit can only capture a Simulator window that is on screen, and macOS asks the user to allow it: System Settings, Privacy & Security, Screen & System Audio Recording, enable Usta. Not built; Preview uses `simctl io screenshot` instead, which needs neither.
+8. **Screen Recording permission — settled, not needed.** The live picture of a simulator is its own framebuffer (Decisions).
 
 9. **Google Chrome — needed for the web tools.** It is installed on this Mac. Where it is missing, `list_devices` and Preview say so. Unblock: `brew install --cask google-chrome`.
 
-10. **A device run inside the dock — the last unseen part of Phase 6.** The agent's use of Usta's tools was seen with a headless `claude -p` attached to a Usta session; inside the dock Claude Code first shows a permission card for each tool, and only the user may answer it. Unblock: `cargo run -p ade-ui -- <folder of a web project>`, start its dev server, `New session` with Claude Code, type `Open http://localhost:<port> with Usta's tools, check that the page shows its title, and report it with verify_begin, verify_check and verify_finish`, then click `Allow` on each `mcp__usta__…` card (`Allow always` keeps one tool allowed). Or, to see it without cards: `Settings`, turn on `Use Usta's device tools without asking` before starting the session; that is the user's switch and no check here turned it on. Preview, tab `Web`, shows the page and the QA card while it runs.
+10. **A device run inside the dock — the last unseen part of Phase 6.** The agent's use of Usta's tools was seen with a headless `claude -p` attached to a Usta session; inside the dock Claude Code first shows a permission card for each tool, and only the user may answer it. Unblock: `cargo run -p ade-ui -- <folder of a web project>`, start its dev server, `New session` with Claude Code, type `Open http://localhost:<port> with Usta's tools, check that the page shows its title, and report it with verify_begin, verify_check and verify_finish`, then click `Allow` on each `mcp__usta__…` card (`Allow always` keeps one tool allowed). Or, to see it without cards: `Settings`, turn on `Allow device tools` before starting the session; that is the user's switch and no check here turned it on. Preview, tab `Web`, shows the page and the QA card while it runs.
+
+## Live devices (2026-12-22)
+
+How it fits together: a source (`Live::open`) shows pictures into a `Feed` and gets the person's acts on a thread of its own; the glass worker (`ade-ui/src/glass/worker.rs`, one thread for all screens) scales the newest picture with Lanczos-2 to the exact device pixels on its own Metal queue and hands GPUI a `420f` buffer; `glass::Screen` paints it and sends the hand. Nothing of it waits for the lock of `Device`, so a tree read of a second holds neither the picture nor the finger. `Shell::render` keeps the sidebar and the session view cached, so a picture draws only the panel.
+
+Measured in release on an M4 Pro with other agents building (load 5 to 20), 300 chat events, 15 sessions, 1440 x 900, two runs of `--test perf live`. CPU time of one drawn frame, without the encoding of the scene:
+
+| | median | p95 |
+| - | - | - |
+| One phone, everything drawn anew (as it was) | 2.25 and 3.86 ms | 2.46 and 6.33 ms |
+| One phone, columns cached | 0.55 and 0.71 ms | 0.63 and 0.98 ms |
+| Four phones, everything drawn anew | 2.33 and 2.92 ms | 3.76 and 3.94 ms |
+| Four phones, columns cached | 0.64 and 0.75 ms | 0.94 and 0.99 ms |
+| Picture taken to buffer ready, one phone | 2.1 and 2.5 ms | 2.6 and 3.3 ms |
+| The same, until the last of four is ready | 8.2 and 8.2 ms | 18.9 and 18.8 ms |
+| `Hand` to painted picture, demo phone at 60 Hz | 15.0 and 16.3 ms | 26.4 and 29.1 ms |
+
+On the real simulator (iPhone 17 Pro, iOS 26.4, Settings, debug build, load 20) in the panel, `--test perf simulator -- --ignored`: from the hand to the painted picture median 24.7 ms, p95 31.2 ms, 60 touches.
+
+The body is drawn from the device's own files when the source knows them (`Live::shape()`: Apple's device type and chrome, the AVD's layout), otherwise from the table in `glass/table.rs`. The simulator's own stream has the island in the picture, so it is not drawn over it; a fallback without it gets the drawn one. An iOS fallback has a button that asks for the stream again (`Source::until_a_restart`); the Android fallback has none, because its screenshots do not hear a restart. An emulator younger than 20 s says "Just started, slow at first" and takes touches (`Feed::is_slow_for`).
+
+On the real emulator (Pixel 9 Pro, API 35, Settings, debug build, load 2) the same measurement gives median 44.8 ms, p95 51.7 ms, 60 touches, and 56.5 painted pictures a second while the list moves.
+
+A lone notch of a wheel moved nothing before, on Android and on iOS alike. Now the finger first passes the touch slop (1.4 % of the screen, then 40 ms), glides the whole way in shrinking steps of 16 ms, stands still and lifts (`live/wheel.rs`). Without the glide a simulator took the notch for a fling. On both real devices a notch of 6 or 12 % moves the list by 6 or 12 %, within half a percent.
+
+Not seen: a real window, so neither the cadence on the display nor the delay to the glass; a 120 Hz display. The steps before a device is attached (booting) are not shown yet, because the toolbox attaches it only when it is ready.
+
+### Speed, in short
+
+Measured on an M4 Pro (14 cores, 48 GB). The sources and the ways of measuring are in the probes of the day, which are not in the repository; the figures that decide something are here.
+
+| | iOS simulator | Android emulator |
+| - | - | - |
+| New pictures a second while a list moves | 70 to 77 | 59.6 |
+| Touch to changed pixels at the source, median | 8 to 10 ms | 36 to 38 ms |
+| Hand to painted picture in Preview, release, median and p95 | 13.5 and 19.6 ms | 40.5 and 49.1 ms |
+
+After a SIGKILL of Usta an emulator it started ends by itself after 108 s, and a simulator it booted goes off at Usta's next start.
+
+**The agent's hands.** From a call to its answer, median and p95 of 20, on 2026-12-22 (`cargo test --release -p ade-mcp --test quick_live -- --ignored`, with `USTA_SIMULATOR` and `USTA_AVD`; no model in it):
+
+| | Web page | iOS simulator | Android emulator |
+| - | - | - | - |
+| Before: a tap, then a reading in a second call | 132 and 143 ms | 620 and 1000 ms | 2164 and 2376 ms |
+| Now: a tap answered with the new screen | 184 and 186 ms | Settings 965 and 1180 ms, Safari 789 and 946 ms | Settings 710 and 751 ms, Chrome 414 and 421 ms |
+| Now: text into a field, answered with the new screen | 179 and 184 ms | Safari 811 and 848 ms | Chrome 517 and 521 ms |
+| Now: a form of five steps in one `device_steps` call | 865 ms, 5.8 steps a second | Safari 2796 ms, 1.8 a second | Chrome 1717 ms, 2.9 a second |
+
+The rows do not compare one to one. "Before" was a debug build on a busy Mac, did not wait for the end of a transition, so the reading could show half of two screens, and left out the model's turn between the two calls. "Now" waits until the picture is quiet: a page of Settings slides in for about 0.55 s on iOS, and that is most of the time that is left.
+
+With the real `claude` 2.1.355 on the small model, attached to a session of Usta (debug build), eight runs, 0.031 USD in all:
+
+| Task | Way | Model turns | First press to last answer |
+| - | - | - | - |
+| Fill in a form, web | a list | 3 | 1.3 s |
+| the same | single presses, `auto` mode | 4 | 6.2 s |
+| the same | single presses, `default` mode | 6 | 2.8 s |
+| the same, iPhone | a list | 3 | 6.3 s |
+| the same, iPhone | single presses, `auto` mode | 15 | 41.4 s |
+| the same, Android | a list | 3 | 4.6 s |
+| Two pages of Settings and one value, iPhone | lists, the model's choice | 7 | 28.3 s, about 17 s of it waiting for two things that were not there |
+| the same, Android | lists, the model's choice | 6 | 16.1 s |
+
+All eight ended with the right answer. The run on the iPhone's single presses pressed a wrong field on the way, and the one in Settings found that `back` did nothing on iOS; both faults and the long waits were fixed afterwards and not run again with a model.
+
+How it works, and why:
+- **An answer carries the new screen** (what changed when little did, else the outline), so no second call and no model turn is needed. `look: false` leaves it out; then the next reading or the next reference waits for the quiet that is still owed (`Screen::owed_calm`).
+- **Quiet comes from the picture** (`live/quiet.rs`): 150 ms after the last strong change. A scroll bar that fades at the edge is no change. When the tree is ahead of its picture, the answer waits for the picture, because Android swallows a press while a window opens.
+- **`device_steps`** plays up to 25 steps in the words of a scenario with the board's runner, stops at the first that fails and says what is there instead. A search gives up when the screen stood still for 2 s and nothing loads.
+- **On Android the agent presses through `adb shell input tap`,** not through the emulator's own channel (23 ms instead of 14): the panel of an emulator says it is a finger or a pen, and a pen near a text field writes. "Send" under a field did nothing, five times out of five. The person's touches in Preview still go through the panel.
+- **`back` on an iPhone** is a swipe from the left edge.
+
+## The agent's cursor (2026-12-22)
+
+The toolbox tells an act on a broadcast channel right before it calls the device (`News::Began` with the screen, the kind, the place as shares of the picture and at most five words) and closes it after (`Landed`, `Failed` with the reason). A dropped act counts as failed. The sender never waits: a listener that falls behind loses old news, and the view then forgets its cursors instead of guessing.
+
+Who acts: Claude Code sends the id of the tool use with every MCP call (`_meta["claudecode/toolUseId"]`), `ade-ui mcp` passes it on in the header `x-usta-tool-use`, and the bridge tells the toolbox which agent the `PreToolUse` with the same id belongs to. The hook is asynchronous: when it comes after the call, the act is already told and gets its agent later (`News::By`); the view waits 80 ms for that, then shows the session's agent and hands the cursor over if a proof still comes. Proven with the real CLI and two subagents in the same millisecond (`.ade/docs/claude-code-notes.md`).
+
+An element is framed only while its act runs and its screen is there: the frame goes when the act lands, and before that as soon as half of the picture around it has other tones (`glass/glance.rs`, 24 x 48 samples of the painted buffer, read only while something is framed). The words turn to "Tapped …" then.
+
+What a person sees of a password: `password ••••`, in the label and in the feed. A field is secret when the tree marks it, or when its name says so in one of several languages. When Usta cannot be sure which field has the focus (after a tap on a point or a button, a Tab, a failed act), the label and the feed say "text" instead of the text; before this step the feed showed whatever was typed. An error that repeats the text is not shown either. For a reference in a web page the rectangle is known only after the tap, because asking for it before would cost a round trip.
+
+The person has the screen (`Live::hold`) after any touch, key, wheel or button for 6 s, after Take over for 60 s. An act waits up to 4 s for it and is then refused; after a touch of the person the agent has to read the screen again, because its references are old. An act that already runs is finished; one that stands in line for the device waits too.
+
+Seen on film with the cursor over it: the demo phone (`cursor-*.mp4`) and the real simulator in Settings, driven through Usta's own tools (`ios-cursor*.mp4`, all in `.ade/runtime/top-tier/live`). Later that day with a real `claude`, attached with `--mcp-config` to a session: over the emulator, the simulator and a web page (`hands-*.mp4` in the same folder; the one of the web page was filmed again without a model, after the cursor had stood still there during a list). Not seen: an agent that runs in the dock itself. On a phone drawn narrower than about 100 points the label is cut to a word.
+
+## The device board, the view (2026-12-22)
+
+`crates/ade-ui/src/board` shows what `ade-board` does. `Desk` (an entity of the cockpit) hears the engine's watch channel and holds the devices, the saved scenarios and the earlier reports; everything that reads a disk or asks for devices runs in the background. `BoardPage` draws one run, going or over; `StartForm` a new one.
+
+What the engine got for it: `Board::stop_lane` (a run with a stopped lane is judged by the others), `archive` (reports are read again after a restart; one of another format is listed with a sentence), `playback` (a film's pictures through `AVAssetReader`, because GPUI plays no films), `BoardView::{start, devices, limit, stop_lane, earlier}`, `Machine::rules` (the demo has a limit and a patience of its own), `Listed::is_on`. A difference is told once, at the first step where it shows, and a target that a scenario sets for one platform is no text difference.
+
+Decisions:
+- **The picture of a finished lane** is the last one that was painted; the screen itself goes with the device. While a lane waits it shows the empty body.
+- **A film is decoded when Play is pressed**, not before: 15 s are up to 120 pictures and about 90 MB. One film at a time is kept; leaving the page puts it away.
+- **All rows scroll sideways through one handle**, so a mark always stands under its lane and the steps stay in sight.
+- **A run in the chat** is a trace of the kind `RowKind::Board`: a device act whose platform is `board:<run>`. It never merges with its neighbours, and its state is read from the desk, so it keeps up after the call has returned.
+- **Secrets** are typed into hidden fields of the form, go into the order, and are cleared when the run begins or the page is left. A test looks for the text in everything Usta wrote.
+
+- **The film ends at the failure.** It used to go on while the settings were put back, so a dark lane ended in the light. For the same reason a lane keeps the picture from before that moment.
+
+Seen for real through the view (2026-12-22, 18:10): "Buy a ticket" from the project page on a web page, the Pixel 9 Pro emulator (started `-read-only`) and the iPhone 17 Pro simulator, each as it is and dark. Six lanes in 1 min 8 s, live pictures and cursors in all of them, the planted fault caught in both lanes of the emulator, the simulator started by the run and shut down after it, the emulator's theme back. The report of an earlier run was listed again after a restart. A physical phone on the cable is never offered. Stills in `.ade/runtime/top-tier/look/board/real`.
+
+Not seen: a run that a real Claude Code session starts, Take over on a real device from the board, a real window (an unseen one draws only the frames the driver asks for).
+
+Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pixel with large text loses a button) and `--scene board-report`. Both run the real engine on demo devices.
 
 ## Known issues
 
-- **Home with many sessions is drawn slower since design pass 5.** `--test perf`, `overview_48_sessions_1_update_a_frame`: median 23–29 ms against 4.05 ms after the first design pass. Measured on 2026-12-22 at a load average above 100, where the unchanged scenarios came out 1.5–2 times slower, so the real figure is lower but still a clear step back. The profile has no single hot spot: Home and the sidebar build every row whole on every update, each with its own ⋯ menu (`session_menu::more`), hidden or not. Ways to try: build the menu only for the row under the pointer or with the focus, and draw both lists as virtual ones. The other scenarios stayed inside the frame budget under the same load.
+- **Home with many sessions costs more than after the first design pass.** `overview_48_sessions_1_update_a_frame` takes 5.40 / 5.48 ms on 2026-12-23. It was 4.05 / 4.19 ms after the first design pass, 23 to 29 ms on design pass 5 and 18.07 / 18.80 ms on `9d76200`; rows are built only near the view now. While accessibility is active every row is built, for the screen reader, and a frame takes 10.80 / 11.08 ms; another helper app can switch that on too.
+- **A finger may stay down on an emulator that Usta did not start, after a SIGKILL of Usta.** Suspected in the review, neither proven nor fixed. An emulator that Usta started ends by itself.
+- **A simulator that the person restarted while Usta ran may be shut down at quit.** Usta booted it first and may still take it for its own. The look back at the next start compares the boot time; quitting does not.
+- **An old database may hold, in clear, text that an agent typed on a device,** passwords too. Since `c4505d9` such text is never written down. Rows from before are left as they are, because Usta does not rewrite the owner's data by itself; deleting a session deletes its rows, though SQLite may keep the bytes in free pages for a while.
+- **Never proven with live devices:** an iPad; any Xcode but 26.4.1; any iOS but 26.4; any Android but API 35; several real devices of one kind at once (the limit of the board for two and more simulators or emulators and for 9 to 12 pages is computed, not measured); a display of 120 Hz; a run of hours; a physical phone, which Usta does not offer.
+- **The simulator's picture and touch use private frameworks of Xcode.** A new Xcode can change them. Usta checks what it finds, says what is missing and falls back to AXe, then to screenshots.
+- **On the board** a step in Safari takes 5 to 9 s and in Chrome on Android 4 to 10 s (before the quick hands; the same runner now takes 0.3 to 0.6 s a step in a list, the board itself was not measured again). Text size does not enlarge a page in the phones' browsers, a language for such a page is refused in words, and a setting changed by a run that a crash cut short stays until the device is started through Usta again.
 - **`composer_queue` hung once** under a heavy parallel run (`a_queue_goes_on_after_a_command_that_starts_no_turn`); 60 repeats under load passed. The queue has no loop of its own, so the test's real terminal is the first suspect.
+
+- **Claude Code holds back single presses in `auto` mode.** `device_tap`, `device_type` and `device_key` reached Usta 1.7 to 4 s after the model had asked for them, median 3 s; in `default` mode it is 0.18 s with the answer. `open_app`, readings and `device_steps` are not held back. Most likely the safety check of that mode; Usta neither causes it nor changes it. It is very likely where the 2.3 s for a tap on a web page came from, and one more reason for lists.
+- **A touch of the person on a text field of an emulator** (API 35) counts as a pen: Android may show its bar for handwriting over the app. The same happens in Android Studio.
+- **A list in Safari stays below two steps a second** (1.8).
 
 ### Open questions from design pass 2
 
@@ -386,7 +596,6 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 
 - The thinking line counts the seconds of a turn from the moment its session was opened in the window, not from the prompt, because sessions keep no start time of a turn; switching sessions starts it again.
 - Design pass leftovers: a hover fade is on sidebar sessions and Home cards only, other rows change their hover colour at once; diff lines are highlighted one by one, so a block comment or a long string that spans lines is coloured only on its first line; an expanded timeline detail is laid out twice while it is open (`MotionReveal`).
-- The iOS driver has never met the real AXe or a booted simulator: the `axe` subcommands, their flags and the JSON of `describe-ui` come from AXe's documentation, and the text simctl prints for an already booted simulator is from memory.
 - In the dock each of Usta's tools asks for permission the first time (Decisions); `Allow always` in the card allows one tool at a time, and the setting in Settings allows all of them for new agents.
 - A release build ignores the offscreen driver (`GPUI_KIT_DRIVER`) and opens a real window. Look at the app offscreen with a debug build only. This is how a real window with demo data was open for about two and a half minutes on 2026-12-20 during the memory measurement.
 - Frame times are CPU time per frame on the test platform; frames on screen and memory over hours with live terminals and device frames were not measured.
@@ -395,13 +604,12 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - A paste mark is removed only as a whole line pair; a prompt that Claude Code reports in another wrapped form would show the wrapper.
 - Agent text over 4 KiB is parsed off the main thread and appears a frame later (`ade-ui/tests/said.rs` checks that it then takes its full height); while it streams, a list or a code fence that is not closed yet is drawn as far as it goes.
 - Shortcuts cannot be changed in Settings; the list there is read-only.
-- An emulator or simulator that Usta started is shut down when Usta quits or the session lets it go, but not when Usta is killed; `adb -s emulator-<port> emu kill` stops a leftover emulator. At quit the shutdown is started and not waited for, so a simulator may take a few more seconds to go.
+- An emulator or simulator that Usta started is shut down when Usta quits or the last session lets it go. When Usta is killed, the emulator ends by itself after about two minutes and the simulator goes off at Usta's next start. At quit the shutdown is started and not waited for, so a simulator may take a few more seconds to go.
 - Only the agent Usta starts for a session gets Usta's tools: `claude` typed into a plain terminal tab, or started from the `Claude Code` tab preset, has no session to belong to and no tools.
-- The web surface in Preview is a picture of the agent's page: the user cannot click or scroll it. Phones are shown at about 1.4 frames a second, below the 15 to 30 that `VISION.md` asks for (Needs the user 4 and 8).
 - The screenshot budget is counted per verification run, and the agent opens runs and reports failed checks itself, so it stops careless screenshots, not a determined agent. Captures under `<data folder>/captures/<session>/` are removed by age only (30 days without a new capture, swept on the first tool call after a start), not at once with their session.
 - The two pipes to Chrome become close-on-exec one call after they are made; a process started by another thread in between inherits them, and the browser's end would then not be seen closing.
 - Preview does not switch to a device's tab by itself; the tab appears, and the frames start when it is opened.
-- Typing on Android goes through `adb shell input text`, which takes ASCII only; other text is refused with that reason.
+- The agent's typing on Android goes through `adb shell input text` for ASCII and through the clipboard for everything else, which needs the live screen; without it other text is refused with that reason. Letters typed one by one in mixed scripts kept their order in 20 texts of 20 on the real emulator (Russian, Kazakh, English, digits).
 - An unnamed Android button is listed as `button [eN]` with its texts as children; tapping the text works.
 - Failed requests for a page's favicon are left out of `web_console`.
 - Option acts as Meta in a terminal by default, so characters that need Option on some keyboard layouts cannot be typed there until `Settings`, `Option is Meta` is turned off.
@@ -425,7 +633,6 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - Compacting a session at rest ends with the same toast as a finished turn, with what the agent said last.
 - A question with several selectable answers is not answered from the card; `Answer in terminal` hands it to Claude Code's own dialog.
 - Right after `Resume` the terminal shows the restored conversation laid out for 80 columns for a moment, until Claude Code redraws it for the real width.
-- An ended session leaves the sidebar and is reached from Home: a click on the project row opens it to read, `Resume` picks the conversation up; only the most recent ended session of a project is kept in the window.
 - `htop` and `codex` are not installed on this Mac, so they were not exercised; `vim`, `top`-style full-screen programs and the real `claude` CLI were (trust prompt, `/help`, `/exit`).
 - `Commit` and `Stage` take the file as it is on disk at the click, not as the diff on screen showed it a moment earlier.
 - A commit is stopped after ten minutes and a push after two, with everything their hooks started: first an interrupt, so a hook can put back what it moved away, and five seconds later a kill. A commit cannot be cancelled by hand before that.
@@ -438,6 +645,8 @@ Each entry: what is blocked, why, the exact command or action that unblocks it.
 - The frame time of a Markdown message was measured on plain sentences; long answers with lists and code were only checked for layout.
 
 ## Итог
+
+*Отчёт от 2026-12-20 о первой сборке, дальше не обновляется. Что сделано после него и что открыто сейчас: таблица Phases, Needs the user и Known issues.*
 
 Написано 2026-12-20 после Фазы 7. Всё закоммичено в `main` и запушено в `origin/main`. Фазы 0, 1, 2, 4, 5 и 7 — `Done`; Фазы 3 и 6 — `Partial`, чего в них нет и что для этого нужно от владельца, сказано ниже. Зелёная проверка на последнем коммите с кодом (`d665a18`): `cargo fmt --all --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (533 теста прошли, 0 упало, 5 пропущены намеренно: четыре замера кадров и живой прогон Android-эмулятора) и `ade-ui --smoke` (`SMOKE_OK`, код 0).
 

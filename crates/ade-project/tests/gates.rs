@@ -196,13 +196,27 @@ async fn a_check_that_hangs_is_stopped_with_its_children_and_the_rest_is_skipped
 
     for file in ["shell.pid", "child.pid"] {
         let pid = std::fs::read_to_string(folder.path().join(file)).unwrap();
-        let alive = std::process::Command::new("/bin/kill")
-            .args(["-0", pid.trim()])
+        assert!(is_gone_soon(pid.trim()), "{file} {pid} is still running");
+    }
+}
+
+fn is_gone_soon(pid: &str) -> bool {
+    let is_there = || {
+        std::process::Command::new("/bin/kill")
+            .args(["-0", pid])
             .stderr(std::process::Stdio::null())
             .status()
-            .unwrap();
-        assert!(!alive.success(), "{file} {pid} is still running");
+            .unwrap()
+            .success()
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while is_there() {
+        if Instant::now() > deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
+    true
 }
 
 #[tokio::test(flavor = "multi_thread")]

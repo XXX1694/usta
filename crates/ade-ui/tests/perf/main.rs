@@ -3,23 +3,26 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod beside;
+#[cfg(target_os = "macos")]
+mod emulator;
 mod idle;
+mod live;
+mod overview;
+mod review;
+#[cfg(target_os = "macos")]
+mod simulator;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Project, TaskSession, ToolStatus, TraceEvent, TraceKind,
-    TracePayload,
+    AgentStatus, BusEvent, TaskSession, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
-use ade_ui::cockpit::{Choices, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
-use support::repo::{Repo, lines};
-use support::{
-    cockpit, feed, open, open_session, project, session, trace, use_plain_shell, wait_until,
-};
+use support::{cockpit, feed, open, open_session, project, session, trace};
 
 const FRAME_BUDGET: Duration = Duration::from_micros(16_600);
 const BACKLOG: usize = 6_000;
@@ -27,8 +30,6 @@ const BATCH: usize = 100;
 const FRAMES: usize = 300;
 const EDITED_FILES: usize = 24;
 const WIDE_CHANGE: usize = 300;
-const REVIEWED_FILES: usize = 40;
-const FILE_LINES: usize = 400;
 const DIFF: &str = "@@ -12,7 +12,9 @@\n fn total(items: &[Item]) -> Money {\n-    items.iter().map(|item| item.price).sum()\n+    items\n+        .iter()\n+        .map(|item| item.price * item.count)\n+        .sum()\n }\n";
 
 struct Frames {
@@ -213,6 +214,15 @@ fn a_long_timeline_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     }
     within_budget(stream.report(), "a streaming timeline");
 
+    let mut paced = Frames::new("timeline_stream_10_events_a_second");
+    for at in 0..FRAMES {
+        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.run_until_parked();
+        let next = BACKLOG + FRAMES + at;
+        paced.frame(cx, |cx| send(cx, steps(&busy, next, 1)));
+    }
+    within_budget(paced.report(), "a timeline of a busy agent");
+
     let mut scroll = Frames::new("timeline_scroll_240_px_a_frame");
     for at in 0..FRAMES {
         let by = if at < FRAMES / 2 { 240. } else { -240. };
@@ -226,49 +236,6 @@ fn a_long_timeline_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     }
     within_budget(idle.report(), "a redrawn timeline");
     memory("a_session_after_6300_events");
-}
-
-#[gpui_kit::test]
-#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
-fn a_full_overview_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let mut events = Vec::new();
-    let mut sessions = Vec::new();
-    for at in 0..12 {
-        let owner = project(&format!("project_{at}"));
-        for task in 0..4 {
-            let status = [
-                AgentStatus::Working,
-                AgentStatus::NeedsYou,
-                AgentStatus::ReadyForReview,
-                AgentStatus::Idle,
-            ][task];
-            sessions.push(session(
-                &owner,
-                &format!("Task {task} of project {at}"),
-                status,
-            ));
-        }
-        events.push(BusEvent::Project(Arc::new(owner)));
-    }
-    events.extend(
-        sessions
-            .iter()
-            .map(|session| BusEvent::Session(Arc::new(session.clone()))),
-    );
-    feed(&shell, cx, events);
-
-    let mut home = Frames::new("overview_48_sessions_1_update_a_frame");
-    for at in 0..FRAMES {
-        let mut said = sessions[at % sessions.len()].clone();
-        said.activity = Some(format!("Editing file {at}"));
-        said.touch();
-        said.updated_at += chrono::Duration::milliseconds(i64::try_from(at).unwrap() + 1);
-        home.frame(cx, |cx| {
-            feed(&shell, cx, vec![BusEvent::Session(Arc::new(said))])
-        });
-    }
-    within_budget(home.report(), "the overview");
 }
 
 #[gpui_kit::test]
@@ -298,73 +265,4 @@ fn a_change_across_many_files_is_drawn_within_the_frame_budget(cx: &mut TestAppC
         scroll.frame(cx, |cx| wheel(cx, ids::CHANGES_SCROLL, by));
     }
     within_budget(scroll.report(), "a scrolled change across many files");
-}
-
-#[gpui_kit::test]
-#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
-fn a_large_review_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    use_plain_shell(&shell, cx);
-    let repo = Repo::new();
-    let file = |at: usize| format!("src/module_{at}.txt");
-    for at in 0..REVIEWED_FILES {
-        repo.write(&file(at), &lines(FILE_LINES));
-    }
-    repo.commit_all("modules");
-    let cockpit = cockpit(&shell, cx);
-    let session = cx.update(|window, cx| {
-        cockpit.update(cx, |cockpit, cx| {
-            let project = cockpit.register_project(Project::new("harbor", &repo.root), cx);
-            let session = cockpit
-                .start_session(project, Choices::default().of(AgentKind::Shell), window, cx)
-                .expect("the project exists, so the session starts");
-            cockpit.show_panel(PanelTab::Changes, cx);
-            session
-        })
-    });
-    let rewritten: String = (1..=FILE_LINES)
-        .map(|line| {
-            if (100..220).contains(&line) {
-                format!("changed line {line}\n")
-            } else {
-                format!("line {line}\n")
-            }
-        })
-        .collect();
-    for at in 0..REVIEWED_FILES {
-        repo.write(&file(at), &rewritten);
-    }
-    let changed = |cx: &mut VisualTestContext| {
-        cockpit.read_with(cx, |cockpit, _| {
-            let session = cockpit.state().session(session)?;
-            Some(cockpit.git_of(session)?.files.len())
-        })
-    };
-    wait_until(cx, "the review of every file", |cx| {
-        changed(cx) == Some(REVIEWED_FILES)
-    });
-    let shown: usize = cockpit.read_with(cx, |cockpit, _| {
-        let session = cockpit.state().session(session).unwrap();
-        let view = cockpit.git_of(session).unwrap();
-        view.files
-            .iter()
-            .flat_map(|file| &file.hunks)
-            .map(|hunk| hunk.lines.len())
-            .sum()
-    });
-    println!("PERF review files={REVIEWED_FILES} diff_lines={shown}");
-
-    let mut redraw = Frames::new("review_40_files_redraw");
-    for _ in 0..FRAMES {
-        redraw.frame(cx, |cx| cockpit.update(cx, |_, cx| cx.notify()));
-    }
-    within_budget(redraw.report(), "a large review");
-
-    let mut scroll = Frames::new("review_40_files_scroll_240_px_a_frame");
-    for at in 0..FRAMES {
-        let by = if at < FRAMES / 2 { -240. } else { 240. };
-        scroll.frame(cx, |cx| wheel(cx, ids::CHANGES_SCROLL, by));
-    }
-    within_budget(scroll.report(), "a scrolled large review");
-    memory("a_review_of_40_files");
 }

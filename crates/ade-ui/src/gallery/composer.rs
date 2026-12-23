@@ -8,20 +8,20 @@ use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal, stop_button};
 use crate::session::controls::Room;
 use crate::session::controls::command_row;
-use crate::session::effort_face::{face, notches};
+use crate::session::effort_face::face;
 use crate::session::goal_card;
+use crate::session::jump_button;
 use crate::session::queue::{queue_list, queue_row};
-use crate::session::slash::{COMMANDS, Pick, Scale, effort_command, picks};
+use crate::session::slash::{COMMANDS, Scale, effort_command, picks};
 use crate::session::slash_list;
 use crate::session::usage::{compact_button, context_figure};
-use crate::session::{jump_button, lifted};
 use crate::surface::Card as _;
 use crate::toasts::{Toast, card as toast_card};
-use crate::tokens::{Type, size, space, width};
-use crate::widgets::{Idle as _, glyph};
+use crate::tokens::{Type, space, width};
+use crate::words::Words as _;
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
-const PLACEHOLDER: &str = "Describe what done means…";
+const PLACEHOLDER: &str = "What done means";
 
 fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("gallery-{part}-{name}")))
@@ -42,36 +42,17 @@ fn popover(content: impl IntoElement, cx: &App) -> Div {
 }
 
 fn chips(cx: &App) -> Div {
-    let lit = cx.theme().foreground;
-    h_flex().flex_wrap().gap(space::S6).children(
-        Effort::ALL
-            .iter()
-            .map(|effort| {
-                let chip = h_flex()
-                    .gap(space::S2)
-                    .type_meta()
-                    .child(notches(
-                        Some(Scale::FULL.position(*effort)),
-                        Scale::FULL,
-                        lit,
-                        cx,
-                    ))
-                    .child(effort.label());
-                labelled(effort_command(*effort), chip, cx)
-            })
-            .chain([
-                labelled("not chosen yet", notches(None, Scale::FULL, lit, cx), cx),
-                labelled(
-                    "without xhigh",
-                    notches(Some(2.0), Scale::WITHOUT_XHIGH, lit, cx),
-                    cx,
-                ),
-            ]),
-    )
+    h_flex()
+        .flex_wrap()
+        .gap(space::S6)
+        .children(Effort::ALL.iter().map(|effort| {
+            let chip = Button::new(gallery_id("effort", effort.label()))
+                .label(effort.label())
+                .control(cx)
+                .opens(cx);
+            labelled(effort_command(*effort), chip, cx)
+        }))
 }
-
-const MENTION: &str = "Mention files…";
-const COMMANDS_TITLE: &str = "Commands";
 
 pub fn effort(cx: &App) -> AnyElement {
     v_flex()
@@ -84,38 +65,22 @@ pub fn effort(cx: &App) -> AnyElement {
                 .gap(space::S6)
                 .child(labelled(
                     "applied",
-                    popover(
-                        face(Some(2.0), false, Some("Opus"), None, Scale::FULL, cx),
-                        cx,
-                    ),
+                    popover(face(Some(2.0), false, None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "arrows · not applied yet",
-                    popover(
-                        face(Some(3.0), true, Some("Opus"), None, Scale::FULL, cx),
-                        cx,
-                    ),
+                    popover(face(Some(3.0), true, None, Scale::FULL, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "Opus 4.6 · no xhigh",
-                    popover(
-                        face(
-                            Some(3.0),
-                            false,
-                            Some("Opus"),
-                            None,
-                            Scale::WITHOUT_XHIGH,
-                            cx,
-                        ),
-                        cx,
-                    ),
+                    popover(face(Some(3.0), false, None, Scale::WITHOUT_XHIGH, cx), cx),
                     cx,
                 ))
                 .child(labelled(
                     "level not known",
-                    popover(face(None, false, Some("Opus"), None, Scale::FULL, cx), cx),
+                    popover(face(None, false, None, Scale::FULL, cx), cx),
                     cx,
                 )),
         )
@@ -133,38 +98,14 @@ pub fn commands(cx: &App) -> AnyElement {
         .iter()
         .enumerate()
         .map(|(index, pick)| slash_list::row(*pick, index == 0, false, cx));
-    let theme = cx.theme();
-    let menu = v_flex()
-        .w(width::POPOVER)
-        .gap(space::S1)
-        .child(
-            h_flex()
-                .px(space::S2)
-                .py(space::S1)
-                .gap(space::S2)
-                .type_body()
-                .child(glyph(IconName::Paperclip, size::ICON, true, cx))
-                .child(MENTION),
-        )
-        .child(
-            div()
-                .mt(space::S1)
-                .pt(space::S2)
-                .px(space::S2)
-                .border_t_1()
-                .border_color(theme.border)
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .child(COMMANDS_TITLE),
-        )
-        .children(COMMANDS.into_iter().map(|command| {
-            div()
-                .px(space::S2)
-                .py(space::S1)
-                .type_body()
-                .child(command_row(command, cx))
-        }))
-        .child(slash_list::row(Pick::Clear, false, true, cx));
+    let lines = COMMANDS.into_iter().map(|command| {
+        div()
+            .px(space::S2)
+            .py(space::S1)
+            .type_body()
+            .child(command_row(command, cx))
+    });
+    let menu = v_flex().w(width::POPOVER).gap(space::S1).children(lines);
     h_flex()
         .flex_wrap()
         .items_start()
@@ -209,18 +150,16 @@ pub fn goal(cx: &App) -> AnyElement {
                         .icon(IconName::Plus),
                 )
                 .child(div().flex_1())
-                .child(start_goal().idle_solid(cx, true)),
+                .child(start_goal().commit(true, cx)),
         );
     let actions = |name: &str| {
         [
             Button::new(gallery_id("goal-status", name))
-                .ghost()
-                .icon(IconName::Info)
-                .label("Status"),
+                .label("Status")
+                .word(theme.muted_foreground, cx),
             Button::new(gallery_id("goal-stop", name))
-                .outline()
-                .icon(IconName::CircleX)
-                .label("Stop"),
+                .label("Stop goal")
+                .word(theme.foreground, cx),
         ]
     };
     let written = shell(true, true, cx)
@@ -236,17 +175,18 @@ pub fn goal(cx: &App) -> AnyElement {
                         .icon(IconName::Plus),
                 )
                 .child(div().flex_1())
-                .child(start_goal()),
+                .child(start_goal().commit(false, cx)),
         );
     v_flex()
         .gap(space::S6)
         .child(labelled("goal mode · empty", composer, cx))
         .child(labelled("goal mode · written", written, cx))
         .child(labelled(
-            "goal card · active",
+            "an active goal",
             div().w(width::COMPOSER_ROOMY).child(goal_card::face(
                 GOAL_SAMPLE,
                 "12 min",
+                Some(goal_card::sign(cx)),
                 actions("active"),
                 cx,
             )),
@@ -277,25 +217,24 @@ pub fn context(cx: &App) -> AnyElement {
         used_tokens,
         window_tokens: 200_000,
     };
-    let figure = |used_tokens: u64, room: Room| context_figure(used(used_tokens), room, cx);
-    let full = |room: Room| {
-        h_flex()
-            .gap(space::S1)
-            .child(compact_button(used(151_000), room, cx))
-            .when(room > Room::Tight, |line| line.child(figure(151_000, room)))
-    };
     h_flex()
         .flex_wrap()
         .items_end()
         .gap(space::S6)
-        .child(labelled("calm", figure(28_400, Room::Roomy), cx))
-        .child(labelled("from 70 %", full(Room::Roomy), cx))
+        .child(labelled("calm", context_figure(used(28_400), cx), cx))
         .child(labelled(
-            "in a narrow composer",
-            figure(28_400, Room::Tight),
+            "from 70 %",
+            h_flex()
+                .gap(space::S1)
+                .child(compact_button(used(151_000), Room::Roomy, cx))
+                .child(context_figure(used(151_000), cx)),
             cx,
         ))
-        .child(labelled("narrow, from 70 %", full(Room::Tight), cx))
+        .child(labelled(
+            "from 70 %, narrow: a click compacts",
+            compact_button(used(151_000), Room::Tight, cx),
+            cx,
+        ))
         .into_any_element()
 }
 
@@ -322,13 +261,13 @@ pub fn queue(cx: &App) -> AnyElement {
     let send_now = Button::new(gallery_id("queued-send", "waiting"));
     let buttons = h_flex()
         .gap(space::S1)
-        .child(stop_button())
+        .child(stop_button(cx))
         .child(
             Button::new(gallery_id("send", "working"))
-                .primary()
-                .icon(IconName::ArrowUp),
+                .label("Send")
+                .commit(false, cx),
         )
-        .child(lifted(jump_button(), cx));
+        .child(jump_button(cx));
     v_flex()
         .w(width::COMPOSER_ROOMY)
         .gap(space::S6)

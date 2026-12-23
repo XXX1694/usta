@@ -109,3 +109,45 @@ fn leaving_does_not_wait_for_ever(cx: &mut TestAppContext) {
     assert_eq!(told.get(), Some(false));
     stage.runtime.shutdown_background();
 }
+
+#[gpui_kit::test]
+fn leaving_waits_until_the_runs_have_given_the_devices_back(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    assert!(cx.update(|cx| quit::ready_to_leave(cx)).is_none());
+    let (give_back, given_back) = std::sync::mpsc::channel();
+    let given_back = std::sync::Mutex::new(given_back);
+    cx.update(|cx| {
+        quit::end_runs_first(move || given_back.lock().unwrap().recv().is_ok(), cx);
+    });
+    let ready = cx.update(|cx| quit::ready_to_leave(cx)).unwrap();
+    let left = Rc::new(Cell::new(None));
+    let tell = Rc::clone(&left);
+    cx.spawn(async move |_| {
+        ready.await;
+        tell.set(Some(true));
+    })
+    .detach();
+
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        give_back.send(()).unwrap();
+    });
+    let begun = std::time::Instant::now();
+    wait(cx, 60, &left);
+
+    assert_eq!(left.get(), Some(true));
+    assert!(
+        begun.elapsed() >= Duration::from_millis(300),
+        "it did not wait"
+    );
+}
+
+#[gpui_kit::test]
+fn what_is_given_back_at_the_end_waits_for_no_free_place_in_the_queue(_: &mut TestAppContext) {
+    let (tell, told) = std::sync::mpsc::channel();
+    let retired = quit::at_once(move || tell.send(()).unwrap());
+    let given_back = told.recv_timeout(Duration::from_secs(10));
+    assert!(given_back.is_ok(), "it only waits in the queue");
+    let runtime = Builder::new_current_thread().build().unwrap();
+    runtime.block_on(retired);
+}

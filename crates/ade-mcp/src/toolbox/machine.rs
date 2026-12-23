@@ -1,49 +1,28 @@
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
 use std::time::Duration;
 
+use ade_board::{Limit, Patience};
 use ade_devices::android::{Sdk, is_emulator};
-use ade_devices::ios::Simctl;
+use ade_devices::ios::{Boots, Simctl};
+use ade_devices::live::Clock;
 use ade_devices::web::{self, WebDevice};
-use ade_devices::{Device, DeviceError, Frame, Key, Loan, Loans, Node, Target};
+use ade_devices::{Device, DeviceError, Loans};
+
+use super::lent::Lent;
+pub use super::listed::Listed;
+use super::listed::spoken;
 
 pub const WEB: &str = "web";
 const ANDROID: &str = "android";
 const IOS: &str = "ios";
 const BOOT_PATIENCE: Duration = Duration::from_secs(240);
+const BOOTED_BY_USTA: &str = "simulators.json";
 const SHOWN_SIMULATORS: usize = 6;
 const NO_AVD: &str = "No Android virtual device exists. Create one in Android Studio's Device \
                       Manager.";
 const NO_SIMULATOR: &str = "No iOS simulator exists. Add one in Xcode, Settings, Components.";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Listed {
-    pub id: String,
-    pub about: String,
-    pub ready: bool,
-}
-
-impl Listed {
-    pub fn ready(id: impl Into<String>, about: impl Into<String>) -> Self {
-        Self {
-            id: id.into(),
-            about: about.into(),
-            ready: true,
-        }
-    }
-
-    pub fn missing(id: impl Into<String>, about: impl Into<String>) -> Self {
-        Self {
-            id: id.into(),
-            about: about.into(),
-            ready: false,
-        }
-    }
-
-    pub fn line(&self) -> String {
-        let mark = if self.ready { "ready" } else { "not available" };
-        format!("{} ({mark}): {}", self.id, self.about)
-    }
-}
 
 pub trait Machine: Send + Sync + 'static {
     fn list(&self) -> Vec<Listed>;
@@ -51,12 +30,24 @@ pub trait Machine: Send + Sync + 'static {
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError>;
 
     fn abandon(&self) {}
+
+    fn rules(&self) -> Option<Rules> {
+        None
+    }
+}
+
+#[derive(Clone)]
+pub struct Rules {
+    pub limit: Limit,
+    pub patience: Patience,
+    pub clock: Clock,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct ThisMac {
     loans: Loans,
     one_boot: Arc<Mutex<()>>,
+    boots: Boots,
 }
 
 impl Machine for ThisMac {
@@ -91,6 +82,20 @@ impl Machine for ThisMac {
 }
 
 impl ThisMac {
+    pub fn noting_in(home: &Path) -> Self {
+        let mac = Self {
+            boots: Boots::noted_in(home.join(BOOTED_BY_USTA)),
+            ..Self::default()
+        };
+        let boots = mac.boots.clone();
+        thread::spawn(move || {
+            if let Ok(simctl) = Simctl::locate() {
+                simctl.noting(boots).end_what_was_left_on();
+            }
+        });
+        mac
+    }
+
     pub fn lacking() -> Vec<Listed> {
         let mut lacking = Vec::new();
         if let Err(error) = web::locate() {
@@ -123,7 +128,12 @@ fn emulators() -> Result<Vec<Listed>, DeviceError> {
         .into_iter()
         .map(|running| {
             let about = format!("a running emulator, {}", running.state);
-            Listed::ready(format!("{ANDROID}:{}", running.serial), about)
+            let id = format!("{ANDROID}:{}", running.serial);
+            let listed = Listed::ready(id, about).already_on();
+            match sdk.avd_behind(&running.serial) {
+                Some(avd) => listed.named(spoken(&avd)),
+                None => listed,
+            }
         })
         .collect();
     match sdk.avds() {
@@ -153,7 +163,13 @@ fn simulators() -> Result<Vec<Listed>, DeviceError> {
         .map(|simulator| {
             let state = if simulator.booted { ", booted" } else { "" };
             let about = format!("{}, {}{state}", simulator.name, simulator.runtime);
-            Listed::ready(format!("{IOS}:{}", simulator.udid), about)
+            let listed = Listed::ready(format!("{IOS}:{}", simulator.udid), about);
+            let listed = listed.named(simulator.name);
+            if simulator.booted {
+                listed.already_on()
+            } else {
+                listed
+            }
         })
         .collect();
     if listed.is_empty() {
@@ -169,9 +185,8 @@ impl ThisMac {
             return Ok(Box::new(sdk.attach(name)?));
         }
         let one_boot = self.one_boot.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = sdk.running()?;
         let serial = sdk.boot(name, BOOT_PATIENCE)?;
-        if before.iter().any(|running| running.serial == serial) {
+        if !sdk.has_started(&serial) {
             return Ok(Box::new(sdk.attach(&serial)?));
         }
         let (soon, leaving) = (sdk.clone(), serial.clone());
@@ -186,18 +201,18 @@ impl ThisMac {
                 return Err(error);
             }
         };
-        Ok(Box::new(Lent {
-            device,
-            give_back: Box::new(move || sdk.shut_down(&serial)),
-            _loan: loan,
-        }))
+        let give_back = move || sdk.shut_down(&serial);
+        Ok(Box::new(Lent::of(device, loan, give_back)))
     }
 
     fn simulator(&self, udid: &str) -> Result<Box<dyn Device>, DeviceError> {
-        let simctl = Simctl::locate()?;
+        let simctl = Simctl::locate()?
+            .noting(self.boots.clone())
+            .lending(self.loans.clone());
         if !simctl.has_axe() {
             return Err(no_axe());
         }
+        simctl.end_what_was_left_on();
         let known = simctl.simulators()?;
         let wanted = known
             .iter()
@@ -207,93 +222,17 @@ impl ThisMac {
             return Ok(Box::new(simctl.attach(udid)?));
         }
         let udid = wanted.udid.clone();
-        let (soon, leaving) = (simctl.clone(), udid.clone());
-        let loan = self.loans.lend(move || {
-            let _ = soon.shut_down_unwaited(&leaving);
-        });
-        let ready = simctl
-            .boot(&udid, BOOT_PATIENCE)
-            .and_then(|()| simctl.attach(&udid));
-        let device = match ready {
+        let Some(loan) = simctl.boot(&udid, BOOT_PATIENCE)? else {
+            return Ok(Box::new(simctl.attach(&udid)?));
+        };
+        let device = match simctl.attach(&udid) {
             Ok(device) => Box::new(device),
             Err(error) => {
                 let _ = simctl.shut_down(&udid);
                 return Err(error);
             }
         };
-        Ok(Box::new(Lent {
-            device,
-            give_back: Box::new(move || simctl.shut_down(&udid)),
-            _loan: loan,
-        }))
-    }
-}
-
-struct Lent {
-    device: Box<dyn Device>,
-    give_back: Box<dyn Fn() -> Result<(), DeviceError> + Send>,
-    _loan: Loan,
-}
-
-impl Device for Lent {
-    fn platform(&self) -> &'static str {
-        self.device.platform()
-    }
-
-    fn label(&self) -> String {
-        self.device.label()
-    }
-
-    fn open(&mut self, target: &str) -> Result<(), DeviceError> {
-        self.device.open(target)
-    }
-
-    fn tree(&mut self) -> Result<Node, DeviceError> {
-        self.device.tree()
-    }
-
-    fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
-        self.device.tap(target)
-    }
-
-    fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
-        self.device.type_text(text, into)
-    }
-
-    fn key(&mut self, key: Key) -> Result<(), DeviceError> {
-        self.device.key(key)
-    }
-
-    fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
-        self.device.swipe(from, to)
-    }
-
-    fn screenshot(&mut self) -> Result<Frame, DeviceError> {
-        self.device.screenshot()
-    }
-
-    fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
-        self.device.frame()
-    }
-
-    fn rest(&mut self) {
-        self.device.rest();
-    }
-
-    fn problems(&mut self) -> Vec<String> {
-        self.device.problems()
-    }
-
-    fn crashed(&mut self) -> bool {
-        self.device.crashed()
-    }
-
-    fn lent(&self) -> bool {
-        true
-    }
-
-    fn stop(&mut self) -> Result<(), DeviceError> {
-        self.device.stop()?;
-        (self.give_back)()
+        let give_back = move || simctl.shut_down(&udid);
+        Ok(Box::new(Lent::of(device, loan, give_back)))
     }
 }

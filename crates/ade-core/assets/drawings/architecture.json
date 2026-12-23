@@ -1,0 +1,32 @@
+{
+  "title": "Как устроен harbor_app",
+  "says": "Телефон пишет сначала к себе, поэтому траты не теряются без сети; сервер узнаёт о них при первой синхронизации.",
+  "body": {
+    "is": "diagram",
+    "style": "architecture",
+    "groups": [{ "name": "Телефон" }, { "name": "Сервер" }],
+    "nodes": [
+      { "name": "Участник поездки", "kind": "person" },
+      { "name": "Экраны", "note": "Flutter, BLoC", "kind": "device", "group": 0, "path": "lib/screens" },
+      { "name": "Репозитории", "note": "одна точка входа", "kind": "code", "group": 0, "path": "lib/repositories/expenses.dart" },
+      { "name": "Локальная база", "note": "SQLite", "kind": "database", "group": 0, "matters": true },
+      { "name": "API", "note": "axum", "kind": "service", "group": 1 },
+      { "name": "Postgres", "kind": "database", "group": 1 },
+      { "name": "Очередь", "note": "события поездки", "kind": "queue", "group": 1 },
+      { "name": "Рассылка", "kind": "service", "group": 1 },
+      { "name": "Курсы валют", "note": "внешний сервис", "kind": "outside" },
+      { "name": "APNs и FCM", "kind": "outside" }
+    ],
+    "edges": [
+      { "from": 0, "to": 1 },
+      { "from": 1, "to": 2 },
+      { "from": 2, "to": 3, "label": "сначала сюда", "matters": true },
+      { "from": 2, "to": 4, "label": "синхронизация" },
+      { "from": 4, "to": 5 },
+      { "from": 4, "to": 6, "label": "события" },
+      { "from": 6, "to": 7 },
+      { "from": 7, "to": 9, "label": "push" },
+      { "from": 4, "to": 8, "label": "раз в час", "dashed": true }
+    ]
+  }
+}

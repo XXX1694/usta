@@ -27,7 +27,7 @@ impl Preset {
         match self {
             Preset::Shell => "Shell",
             Preset::Claude => "Claude Code",
-            Preset::ClaudeContinue => "Claude Code, continue the last conversation",
+            Preset::ClaudeContinue => "Claude Code, last conversation",
             Preset::Codex => "Codex",
         }
     }
@@ -77,11 +77,14 @@ impl ToolServer {
     fn flags(&self, session: SessionId, unasked: bool) -> String {
         let config = ade_mcp::registration(&self.program, &self.home, &session.to_string());
         let mut flags = format!(" --mcp-config {}", ade_bridge::quote(&config));
-        if unasked {
-            let every_tool = format!("mcp__{}__*", ade_mcp::catalog::SERVER);
-            flags.push_str(" --allowedTools ");
-            flags.push_str(&ade_bridge::quote(&every_tool));
-        }
+        let server = ade_mcp::catalog::SERVER;
+        let allowed = if unasked {
+            format!("mcp__{server}__*")
+        } else {
+            ade_mcp::drawing::allowed(server)
+        };
+        flags.push_str(" --allowedTools ");
+        flags.push_str(&ade_bridge::quote(&allowed));
         flags
     }
 }
@@ -208,8 +211,9 @@ mod tests {
         assert_eq!(
             *line,
             format!(
-                "exec claude --permission-mode default --mcp-config '{}'",
-                config.replace('\'', "'\\''")
+                "exec claude --permission-mode default --mcp-config '{}' --allowedTools '{}'",
+                config.replace('\'', "'\\''"),
+                ade_mcp::drawing::allowed(ade_mcp::catalog::SERVER)
             )
         );
         assert!(line.contains("/data/o'\\''neil"));
@@ -218,7 +222,7 @@ mod tests {
             .output()
             .unwrap();
         let words = String::from_utf8(through_a_shell.stdout).unwrap();
-        assert_eq!(words.lines().last(), Some(config.as_str()));
+        assert_eq!(words.lines().nth(3), Some(config.as_str()));
         assert!(resumed.args[3].starts_with(&format!(
             "exec claude --permission-mode default --resume {id} --mcp-config '"
         )));
@@ -230,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tools_are_allowed_ahead_only_when_the_user_chose_so() {
+    fn only_drawing_is_allowed_ahead_until_the_user_allows_the_device_tools() {
         let tools = ToolServer {
             program: PathBuf::from("/opt/usta/ade-ui"),
             home: PathBuf::from("/data/usta"),
@@ -246,7 +250,8 @@ mod tests {
         let resumed =
             resume_command("/bin/zsh", &asking, "6020c294-1a2b", Some(offer(true))).unwrap();
 
-        assert!(!asked.args[3].contains("--allowedTools"));
+        let drawing = "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture";
+        assert!(asked.args[3].ends_with(&format!(" --allowedTools '{drawing}'")));
         assert!(unasked.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
         assert!(resumed.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
         let through_a_shell = std::process::Command::new("/bin/sh")

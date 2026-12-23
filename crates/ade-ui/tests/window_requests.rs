@@ -12,10 +12,13 @@ use ade_ui::Shell;
 use ade_ui::cockpit::{Cockpit, PanelTab, SendBlock};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px};
 
 use support::agent::{ready, settle};
+use support::wakeups::pass;
 use support::{agent_screen, feed, frame, open, trace, use_fake_agent};
+
+const ARRIVED: usize = 40;
 
 struct Stage {
     shell: Entity<Shell>,
@@ -69,6 +72,7 @@ fn stage(
     let card: TraceEvent = trace(&known, kind, "asks").with_payload(payload);
     let id = card.id;
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(card))]);
+    pass(ARRIVED, cx);
     let stage = Stage {
         shell,
         cockpit,
@@ -159,7 +163,7 @@ fn nothing_is_typed_over_a_dialog_that_waits_in_the_terminal(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn a_card_says_what_allow_always_will_do_above_its_buttons(cx: &mut TestAppContext) {
+fn a_card_says_what_allow_always_will_do_under_that_button(cx: &mut TestAppContext) {
     let mut asked = Asked::new(AskedKind::Command, "rm -r build");
     asked.always = vec![
         "accepts every edit without asking for the rest of the session".to_owned(),
@@ -170,7 +174,11 @@ fn a_card_says_what_allow_always_will_do_above_its_buttons(cx: &mut TestAppConte
         let action = |action| window.find(ids::permission_action(stage.card, action));
         let lasting = action("lasting");
         assert!(lasting.visible());
-        assert!(lasting.bounds().bottom() <= action("always").bounds().top());
+        let always = action("always").bounds();
+        assert!(lasting.bounds().top() >= always.bottom());
+        assert!(lasting.bounds().top() - always.bottom() <= px(8.));
+        let own_edge = lasting.bounds().left() - always.left();
+        assert!(own_edge.abs() <= px(1.), "{own_edge:?}");
     });
 }
 

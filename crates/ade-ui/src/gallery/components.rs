@@ -1,7 +1,7 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind};
+use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme, Selectable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, SharedString, div};
 
@@ -10,13 +10,15 @@ use crate::code::code_block;
 use crate::detail::{DetailLine, diff_lines};
 use crate::fill;
 use crate::marks::tool_icon;
-use crate::surface::{Card as _, row_frame};
+use crate::session::cards::{slip, waits};
+use crate::surface::row_frame;
 use crate::syntax::Lang;
 use crate::tokens::{Type, inner_ring, radius, size, space, width};
 use crate::widgets::{
-    Idle as _, agent_mark, diff_stat, empty_state, gate_chip, mono, row_icon, section_label,
-    status_chip,
+    Idle as _, agent_mark, brand_mark, diff_stat, empty_state, gate_chip, mono, row_icon,
+    section_label, status_chip, still_mark, toiling_mark,
 };
+use crate::words::Words as _;
 
 const STACKS: [&str; 30] = [
     "Flutter",
@@ -61,7 +63,7 @@ const STATUSES: [AgentStatus; 7] = [
     AgentStatus::Failed,
 ];
 
-const TOOLS: [RowKind; 9] = [
+const TOOLS: [RowKind; 11] = [
     RowKind::Read,
     RowKind::Edit,
     RowKind::Command,
@@ -69,6 +71,8 @@ const TOOLS: [RowKind; 9] = [
     RowKind::Git,
     RowKind::Subagent,
     RowKind::Device,
+    RowKind::Board,
+    RowKind::Redrawn,
     RowKind::Tool,
     RowKind::Work,
 ];
@@ -95,98 +99,58 @@ fn row(items: impl IntoIterator<Item = Div>) -> Div {
 }
 
 pub fn buttons(cx: &App) -> AnyElement {
-    let id = |name: &str| gallery_id("button", name);
-    v_flex()
-        .gap(space::S6)
-        .child(row([
-            labelled(
-                "primary",
-                Button::new(id("primary")).label("Create").primary(),
-                cx,
-            ),
-            labelled(
-                "outline",
-                Button::new(id("outline")).label("Open…").outline(),
-                cx,
-            ),
-            labelled(
-                "ghost",
-                Button::new(id("ghost")).label("Cancel").ghost(),
-                cx,
-            ),
-            labelled(
-                "warning · waits for you",
-                Button::new(id("warning")).label("Answer").warning(),
-                cx,
-            ),
-            labelled(
-                "danger",
-                Button::new(id("danger")).label("Delete").danger(),
-                cx,
-            ),
-        ]))
-        .child(row([
-            labelled(
-                "icon",
-                Button::new(id("icon"))
-                    .icon(IconName::Settings)
-                    .ghost()
-                    .tooltip("Project settings"),
-                cx,
-            ),
-            labelled(
-                "selected",
-                Button::new(id("selected"))
-                    .label("Changes")
-                    .ghost()
-                    .selected(true),
-                cx,
-            ),
-            labelled(
-                "loading",
-                Button::new(id("loading"))
-                    .label("Saving")
-                    .outline()
-                    .loading(true),
-                cx,
-            ),
-        ]))
-        .child(row([
-            labelled(
-                "primary · disabled",
-                Button::new(id("off-primary"))
-                    .label("Create")
-                    .primary()
-                    .idle_solid(cx, true),
-                cx,
-            ),
-            labelled(
-                "outline · disabled",
-                Button::new(id("off-outline"))
-                    .label("Open…")
-                    .outline()
-                    .idle(cx, true),
-                cx,
-            ),
-            labelled(
-                "ghost · disabled",
-                Button::new(id("off-ghost"))
-                    .icon(IconName::Plus)
-                    .label("Add")
-                    .ghost()
-                    .idle(cx, true),
-                cx,
-            ),
-            labelled(
-                "danger · disabled",
-                Button::new(id("off-danger"))
-                    .label("Delete")
-                    .danger()
-                    .idle_solid(cx, true),
-                cx,
-            ),
-        ]))
-        .into_any_element()
+    let theme = cx.theme();
+    let button =
+        |name: &str, label: &'static str| Button::new(gallery_id("button", name)).label(label);
+    row([
+        labelled("commit", button("commit", "Create").commit(false, cx), cx),
+        labelled(
+            "commit · nothing yet",
+            button("resting", "Create").commit(true, cx),
+            cx,
+        ),
+        labelled(
+            "offered · waits for you",
+            button("answer", "Answer").offered(fill::waiting(cx), cx),
+            cx,
+        ),
+        labelled(
+            "offered",
+            button("review", "Review").offered(theme.foreground, cx),
+            cx,
+        ),
+        labelled(
+            "word",
+            button("word", "Cancel").word(theme.foreground, cx),
+            cx,
+        ),
+        labelled(
+            "word · opens a list",
+            button("opens", "Auto").control(cx).opens(cx),
+            cx,
+        ),
+        labelled(
+            "word · destroys",
+            button("destroys", "Delete").word(theme.danger, cx),
+            cx,
+        ),
+        labelled(
+            "word · off",
+            button("off", "Merge")
+                .word(theme.foreground, cx)
+                .idle(cx, true),
+            cx,
+        ),
+        labelled(
+            "a tool",
+            Button::new(gallery_id("button", "tool"))
+                .icon(IconName::Settings)
+                .ghost()
+                .tooltip("Project settings"),
+            cx,
+        ),
+    ])
+    .into_any_element()
 }
 
 pub fn statuses(cx: &App) -> AnyElement {
@@ -216,24 +180,49 @@ pub fn statuses(cx: &App) -> AnyElement {
 }
 
 pub fn agents(cx: &App) -> AnyElement {
-    let mark = |name: &str, agent, status, lit| {
+    let at_rest = |name: &str, agent, lit| {
         labelled(
             name.to_owned(),
-            agent_mark(agent, status, lit, gallery_id("agent", name), cx),
+            agent_mark(agent, AgentStatus::Idle, lit, gallery_id("agent", name), cx),
+            cx,
+        )
+    };
+    let at_work = |name: &str, toil| {
+        let id = gallery_id("agent", name);
+        labelled(
+            name.to_owned(),
+            toiling_mark(AgentKind::Claude, toil, size::MARK, id, cx),
+            cx,
+        )
+    };
+    let settled = |name: &str, status| {
+        labelled(
+            name.to_owned(),
+            still_mark(AgentKind::Claude, status, 1.0, cx),
             cx,
         )
     };
     row([
-        mark("idle", AgentKind::Claude, AgentStatus::Idle, false),
-        mark("idle · lit", AgentKind::Claude, AgentStatus::Done, true),
-        mark("working", AgentKind::Claude, AgentStatus::Working, true),
-        mark("needs you", AgentKind::Codex, AgentStatus::NeedsYou, true),
-        mark("shell", AgentKind::Shell, AgentStatus::Idle, false),
-        mark(
+        labelled("the mark", brand_mark(size::TILE, cx), cx),
+        at_rest("idle", AgentKind::Claude, false),
+        at_rest("idle · lit", AgentKind::Claude, true),
+        at_work("thinks", Toil::Thinks),
+        at_work("reads", Toil::Reads),
+        at_work("writes", Toil::Writes),
+        settled("still", AgentStatus::Working),
+        settled("needs you", AgentStatus::NeedsYou),
+        settled("ready", AgentStatus::ReadyForReview),
+        at_rest("shell", AgentKind::Shell, false),
+        labelled(
             "shell · working",
-            AgentKind::Shell,
-            AgentStatus::Working,
-            true,
+            agent_mark(
+                AgentKind::Shell,
+                AgentStatus::Working,
+                true,
+                gallery_id("agent", "shell-working"),
+                cx,
+            ),
+            cx,
         ),
     ])
     .into_any_element()
@@ -345,12 +334,11 @@ pub fn rows(cx: &App) -> AnyElement {
                 .border_1()
                 .border_color(theme.border)
                 .child(empty_state(
-                    "No terminal is open",
-                    Some("A shell opens in the folder of this session.".into()),
+                    "No terminal open",
                     Some(
                         Button::new(gallery_id("empty", "start"))
-                            .outline()
-                            .label("Open a shell")
+                            .label("Open shell")
+                            .offered(theme.foreground, cx)
                             .into_any_element(),
                     ),
                     cx,
@@ -361,31 +349,21 @@ pub fn rows(cx: &App) -> AnyElement {
 
 pub fn cards(cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let card = |title: &'static str, note: &'static str| {
-        v_flex()
-            .w(width::NOTE)
-            .gap(space::CARD_GAP)
-            .child(div().type_body().font_medium().child(title))
-            .child(
-                div()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(note),
-            )
-    };
-    row([
-        labelled(
-            "card",
-            card("At rest", "Hairline, card surface, LG, CARD padding.").card(cx),
-            cx,
-        ),
-        labelled(
-            "waiting_card",
-            card("Waits for you", "The amber ring and the one glow.").waiting_card(true, cx),
-            cx,
-        ),
-    ])
-    .into_any_element()
+    slip(cx)
+        .w(width::SAMPLE)
+        .child(waits(true, cx))
+        .child(
+            div()
+                .type_title()
+                .child("What should happen without a sensor?"),
+        )
+        .child(
+            div()
+                .type_meta()
+                .text_color(theme.muted_foreground)
+                .child("The agent stands still until this is answered."),
+        )
+        .into_any_element()
 }
 
 const DIFF_SAMPLE: &str = "@@ -12,4 +12,5 @@\n fn total(items: &[Item]) -> u64 {\n-    items.iter().map(|item| item.price).sum()\n+    items\n+        .iter()\n+        .map(|item| item.price * u64::from(item.amount)).sum()\n }";

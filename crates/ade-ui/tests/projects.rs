@@ -52,9 +52,15 @@ fn projects_are_registered_once_reordered_and_removed_with_their_sessions(cx: &m
         names(&cockpit, cx),
         ["harbor_app", "ledger_api", "atlas_web"]
     );
+    cx.update(|window, cx| {
+        assert!(window.find(ids::SIDEBAR_ADD_PROJECT).visible());
+        assert!(!window.find(ids::project_menu(harbor)).visible());
+        window.hover(ids::sidebar_project(harbor), cx);
+    });
+    frame(cx);
     cx.update(|window, _| {
         assert!(window.find(ids::project_menu(harbor)).visible());
-        assert!(window.find(ids::SIDEBAR_ADD_PROJECT).visible());
+        assert!(!window.find(ids::project_menu(ledger)).visible());
     });
 
     cockpit.update(cx, |cockpit, cx| cockpit.move_project(atlas, 0, cx));
@@ -312,7 +318,7 @@ fn enter_on_a_focused_cancel_starts_nothing(cx: &mut TestAppContext) {
     harbor(folder.path(), &cockpit, cx);
 
     open_dialog(&cockpit, cx);
-    press("shift-tab", cx);
+    press("tab", cx);
     cx.update(|window, _| {
         assert_eq!(window.find(ids::NEW_SESSION_CANCEL).focused(), Some(true));
     });

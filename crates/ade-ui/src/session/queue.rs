@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use ade_core::{AgentStatus, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -11,17 +12,19 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use crate::fill;
 use crate::ids;
 use crate::motion;
-use crate::surface::Card as _;
-use crate::tokens::{Type, size, space};
-use crate::widgets::{Idle as _, row_icon};
+use crate::tokens::{Type, sheet, size, space};
+use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
+use crate::words::Words as _;
 
 const SETTLE: Duration = Duration::from_secs(3);
-const QUEUED: &str = "Queued, sent when Claude Code finishes";
-const WAITING: &str = "Queued, waiting for you";
+const QUEUED: &str = "Queued";
+const GOES: &str = "Sent when the agent finishes";
+const WAITS: &str = "Waits for Send now";
 const SEND_NOW: &str = "Send now";
-const REMOVE: &str = "Remove from the queue";
+const REMOVE: &str = "Remove";
 
 fn takes_messages(session: &TaskSession) -> bool {
     match session.agent_status {
@@ -218,13 +221,15 @@ impl SessionView {
 }
 
 pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Stateful<Div> {
+    let theme = cx.theme();
     h_flex()
         .id(id)
+        .group(ROW_GROUP)
         .w_full()
-        .h(size::ROW)
+        .h(sheet::ENTRY)
         .gap(space::S2)
-        .type_meta()
-        .child(row_icon(IconName::Clock).text_color(cx.theme().muted_foreground))
+        .type_body()
+        .text_color(theme.muted_foreground)
         .child(
             div()
                 .flex_1()
@@ -233,10 +238,13 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
                 .child(SharedString::from(text.replace('\n', " "))),
         )
         .child(
-            div()
-                .flex_none()
-                .mr(-space::ICON_EDGE)
-                .child(remove.ghost().icon(IconName::X).tooltip(REMOVE)),
+            div().flex_none().mr(-space::ICON_EDGE).child(
+                remove
+                    .ghost()
+                    .icon(inline_icon(IconName::X))
+                    .text_color(fill::idle(cx))
+                    .tooltip(REMOVE),
+            ),
         )
 }
 
@@ -245,27 +253,27 @@ pub fn queue_list(
     send_now: Option<Button>,
     cx: &App,
 ) -> Div {
+    let when = if send_now.is_some() { WAITS } else { GOES };
+    let send_now = send_now.map(|button| button.label(SEND_NOW).word(cx.theme().foreground, cx));
     v_flex()
         .w_full()
-        .card(cx)
-        .py(space::S1)
+        .pb(space::S2)
         .child(
             h_flex()
                 .w_full()
-                .min_h(size::ROW)
+                .min_h(size::ROW_SM)
                 .gap(space::S2)
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
+                .type_note()
+                .text_color(fill::idle(cx))
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(if send_now.is_some() { WAITING } else { QUEUED }),
+                        .id(ids::QUEUE_CAPTION)
+                        .flex_none()
+                        .child(QUEUED)
+                        .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
                 )
-                .children(
-                    send_now.map(|button| button.ghost().icon(IconName::ArrowUp).label(SEND_NOW)),
-                ),
+                .child(div().flex_1())
+                .children(send_now),
         )
         .children(rows)
 }
