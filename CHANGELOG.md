@@ -4,6 +4,7 @@
 
 ### Added
 
+- The tree of commits in the sidebar: the branches of the open project as lines, where you are, what is not pushed yet and what the server has. Commits that an agent made in Usta wear its sign and lead to its session, and its worktrees grow as living branches. A click opens a commit with its files; from there you copy its hash, open it on GitHub, or start a branch or a session.
 - The first start leads to the first answer: Usta finds Claude Code and your account by itself, installs or signs in with one click in a terminal you can watch, and after you choose a folder the chat is open with three first tasks to try. What you install or change later is noticed without a restart.
 - New session says what is missing, with the same button. The rarely used choices are one line that unfolds.
 - See a demo, a button on the first screen: a second window with sample projects, without an account.

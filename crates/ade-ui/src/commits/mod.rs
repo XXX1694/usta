@@ -10,11 +10,13 @@ mod reader;
 mod row;
 pub(crate) mod sample;
 mod shape;
+mod show;
 mod state;
 mod tree;
 mod words;
 
 pub use chronicle::Chronicle;
 pub use reader::Reader;
+pub(crate) use show::{project_at_work, still};
 pub(crate) use state::distance;
 pub use tree::Tree;

@@ -4,17 +4,20 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{ProjectId, SessionId};
+use ade_core::ProjectId;
 use ade_git::{CommitId, History};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle,
     Subscription, TestSupportExt, Window, div, point,
 };
 
+use super::acts;
 use super::chronicle::{Chronicle, Page};
 use super::grove::grove;
 use super::look::{Lanes, Live, Look, live_lines};
+use super::row::{Row, row};
 use super::shape::Shape;
 use super::state;
 use crate::cockpit::Cockpit;
@@ -40,7 +43,7 @@ pub struct Tree {
     chronicle: Entity<Chronicle>,
     focus: FocusHandle,
     at: Option<CommitId>,
-    pub(super) scroll: ScrollHandle,
+    scroll: ScrollHandle,
     laid: Option<Laid>,
     _chronicle: Subscription,
 }
@@ -58,28 +61,45 @@ impl Tree {
         }
     }
 
-    pub(super) fn chronicle(&self) -> &Entity<Chronicle> {
-        &self.chronicle
-    }
-
-    pub(super) fn cockpit(&self, cx: &App) -> Entity<Cockpit> {
+    fn cockpit(&self, cx: &App) -> Entity<Cockpit> {
         self.chronicle.read(cx).cockpit().clone()
     }
 
-    pub(super) fn maker_of(&self, id: CommitId, cx: &App) -> Option<SessionId> {
-        self.chronicle.read(cx).maker_of(id)
-    }
-
-    pub(super) fn is_open(&self, id: CommitId, cx: &App) -> bool {
+    fn is_open(&self, id: CommitId, cx: &App) -> bool {
         let opened = self.chronicle.read(cx).opened();
         opened.is_some_and(|opened| opened.read.id == id)
     }
 
-    pub(super) fn is_lit(&self, id: CommitId, window: &Window) -> bool {
-        self.at == Some(id) && self.focus.is_focused(window)
+    fn row(
+        &self,
+        look: &Look,
+        at: usize,
+        ink: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(commit) = look.history.commit(at) else {
+            return div().into_any_element();
+        };
+        let id = commit.id;
+        let maker = self.chronicle.read(cx).maker_of(id);
+        let told = Row {
+            commit,
+            at,
+            by_agent: maker.is_some(),
+            chosen: self.is_open(id, cx),
+            lit: self.at == Some(id) && self.focus.is_focused(window),
+            ink,
+        };
+        let menu = acts::menu(&self.chronicle, id, maker);
+        row(look, &told, window, cx)
+            .on_click(cx.listener(move |this, _, _, cx| this.press(id, cx)))
+            .test_support()
+            .context_menu(menu)
+            .into_any_element()
     }
 
-    pub(super) fn press(&mut self, id: CommitId, cx: &mut Context<Self>) {
+    fn press(&mut self, id: CommitId, cx: &mut Context<Self>) {
         self.at = Some(id);
         let Some(project) = self.chronicle.read(cx).project() else {
             return;
@@ -196,7 +216,7 @@ impl Tree {
             .into_any_element())
     }
 
-    pub(super) fn keys(&self, cx: &Context<Self>) -> AnyElement {
+    fn keys(&self, cx: &Context<Self>) -> AnyElement {
         div()
             .id(ids::COMMITS_KEYS)
             .absolute()

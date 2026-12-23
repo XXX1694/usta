@@ -1,18 +1,15 @@
-use ade_core::{SessionId, time};
+use ade_core::time;
 use ade_git::{Commit, Name, NameKind, Standing};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, HighlightStyle, Hsla, Role, SharedString, StyledText,
-    TestSupportExt, Window, div,
+    App, Div, HighlightStyle, Hsla, Role, SharedString, Stateful, StyledText, TestSupportExt,
+    Window, div, svg,
 };
 
-use super::acts;
 use super::look::Look;
-use super::tree::Tree;
 use super::words;
 use crate::motion::hover_fill;
 use crate::tokens::{Type, commits as token, inner_ring, radius, size, space, toc};
@@ -21,68 +18,42 @@ use crate::{fill, ids};
 
 const MOST_NAMES: usize = 3;
 
-struct Told<'a> {
-    commit: &'a Commit,
-    at: usize,
-    maker: Option<SessionId>,
-    chosen: bool,
-    lit: bool,
-    ink: f32,
+pub(super) struct Row<'a> {
+    pub(super) commit: &'a Commit,
+    pub(super) at: usize,
+    pub(super) by_agent: bool,
+    pub(super) chosen: bool,
+    pub(super) lit: bool,
+    pub(super) ink: f32,
 }
 
-impl Tree {
-    pub(super) fn row(
-        &self,
-        look: &Look,
-        at: usize,
-        ink: f32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(commit) = look.history.commit(at) else {
-            return div().into_any_element();
-        };
-        let id = commit.id;
-        let told = Told {
-            commit,
-            at,
-            maker: self.maker_of(id, cx),
-            chosen: self.is_open(id, cx),
-            lit: self.is_lit(id, window),
-            ink,
-        };
-        let row_id = ids::commit(id);
-        let (shown, track) = hover_fill(&row_id, fill::hover(cx).opacity(toc::HOVERED), window, cx);
-        let ground = if told.chosen { fill::hover(cx) } else { shown };
-        let said = SharedString::from(words::told(&look.history, at, commit));
-        let spoken = said.replace('\n', ", ");
-        let ring = inner_ring(cx.theme().ring);
-        let menu = acts::menu(self.chronicle(), id, told.maker);
-        v_flex()
-            .id(row_id)
-            .group(ROW_GROUP)
-            .relative()
-            .size_full()
-            .rounded(radius::MD)
-            .cursor_pointer()
-            .bg(ground)
-            .when(told.lit, |row| row.shadow(ring))
-            .on_hover(track)
-            .role(Role::ListItem)
-            .aria_label(spoken)
-            .pl(look.lanes.text())
-            .pr(space::S2)
-            .child(subject(look, &told, cx))
-            .children(names(look, at, cx))
-            .on_click(cx.listener(move |this, _, _, cx| this.press(id, cx)))
-            .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
-            .test_support()
-            .context_menu(menu)
-            .into_any_element()
-    }
+pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    let id = ids::commit(told.commit.id);
+    let hover = fill::hover(cx).opacity(toc::HOVERED);
+    let (shown, track) = hover_fill(&id, hover, window, cx);
+    let said = SharedString::from(words::told(&look.history, told.at, told.commit));
+    let spoken = said.replace('\n', ", ");
+    let ring = inner_ring(cx.theme().ring);
+    v_flex()
+        .id(id)
+        .group(ROW_GROUP)
+        .relative()
+        .size_full()
+        .rounded(radius::MD)
+        .cursor_pointer()
+        .bg(if told.chosen { fill::hover(cx) } else { shown })
+        .when(told.lit, |row| row.shadow(ring))
+        .on_hover(track)
+        .role(Role::ListItem)
+        .aria_label(spoken)
+        .pl(look.lanes.text())
+        .pr(space::S2)
+        .child(subject(look, told, cx))
+        .children(names(look, told.at, cx))
+        .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
 }
 
-fn words_ink(look: &Look, told: &Told<'_>, cx: &App) -> Hsla {
+fn words_ink(look: &Look, told: &Row<'_>, cx: &App) -> Hsla {
     let theme = cx.theme();
     let is_here = look.here == Some(told.at);
     let own = look.history.lane(told.at) == 0;
@@ -96,7 +67,7 @@ fn words_ink(look: &Look, told: &Told<'_>, cx: &App) -> Hsla {
     ink.opacity(told.ink)
 }
 
-fn subject(look: &Look, told: &Told<'_>, cx: &App) -> Div {
+fn subject(look: &Look, told: &Row<'_>, cx: &App) -> Div {
     let text = SharedString::from(told.commit.subject.to_string());
     let kind = words::prefix(&text);
     let aside = HighlightStyle {
@@ -123,7 +94,7 @@ fn subject(look: &Look, told: &Told<'_>, cx: &App) -> Div {
         .child(aside_of(look, told, cx))
 }
 
-fn aside_of(look: &Look, told: &Told<'_>, cx: &App) -> Div {
+fn aside_of(look: &Look, told: &Row<'_>, cx: &App) -> Div {
     let quiet = fill::idle(cx).opacity(told.ink);
     let standing = match look.history.standing(told.at) {
         Standing::Shared => None,
@@ -134,7 +105,7 @@ fn aside_of(look: &Look, told: &Told<'_>, cx: &App) -> Div {
     h_flex()
         .flex_none()
         .gap(space::S1)
-        .children(told.maker.map(|_| maker_mark(token::MARK, told.ink, cx)))
+        .children(told.by_agent.then(|| maker_mark(token::MARK, told.ink, cx)))
         .children(standing.map(|icon| glyph(icon, size::DIGIT + space::S0_5, false, cx)))
         .child(
             div()
@@ -169,36 +140,34 @@ fn names(look: &Look, at: usize, cx: &App) -> Option<Div> {
         .take(MOST_NAMES)
         .map(|name| name.text.as_str())
         .collect();
-    Some(
-        h_flex()
-            .id(ids::commit_names(look.history.commit(at)?.id))
-            .h(size::CAPTION_LINE)
-            .mt(-space::S1)
-            .min_w_0()
-            .gap(space::S1)
-            .type_caption()
-            .text_color(ink)
-            .child(
-                gpui_kit::svg()
-                    .path(sign(first).path())
-                    .size(size::DIGIT + space::S1)
-                    .flex_none()
-                    .text_color(ink),
-            )
-            .child(
+    let id = ids::commit_names(look.history.commit(at)?.id);
+    let line = h_flex()
+        .id(id)
+        .h(size::CAPTION_LINE)
+        .min_w_0()
+        .gap(space::S1)
+        .type_caption()
+        .text_color(ink)
+        .child(
+            svg()
+                .path(sign(first).path())
+                .size(size::DIGIT + space::S1)
+                .flex_none()
+                .text_color(ink),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(SharedString::from(shown.join(" · "))),
+        )
+        .when(more > 0, |line| {
+            line.child(
                 div()
-                    .min_w_0()
-                    .truncate()
-                    .child(SharedString::from(shown.join(" · "))),
+                    .flex_none()
+                    .text_color(fill::idle(cx))
+                    .child(SharedString::from(format!("+{more}"))),
             )
-            .when(more > 0, |line| {
-                line.child(
-                    div()
-                        .flex_none()
-                        .text_color(fill::idle(cx))
-                        .child(SharedString::from(format!("+{more}"))),
-                )
-            }),
-    )
-    .map(|line| div().child(line.test_support()))
+        });
+    Some(div().mt(-space::S1).child(line.test_support()))
 }

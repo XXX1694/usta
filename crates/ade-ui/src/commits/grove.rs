@@ -90,8 +90,7 @@ impl Element for Grove {
         cx: &mut App,
     ) -> Planted {
         let view = window.content_mask().bounds;
-        let (from, by) = self.shifted;
-        let late = if from < usize::MAX { by } else { Pixels::ZERO };
+        let (_, late) = self.shifted;
         let seen = self.look.shape.seen(
             view.top() - bounds.top(),
             view.bottom() - bounds.top() + late,
