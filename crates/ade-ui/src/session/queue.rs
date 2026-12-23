@@ -124,6 +124,20 @@ impl SessionView {
         cx.notify();
     }
 
+    pub(super) fn queue_again(
+        &mut self,
+        session: SessionId,
+        texts: &[String],
+        cx: &mut Context<Self>,
+    ) {
+        if texts.is_empty() || self.queue.pending.contains_key(&session) {
+            return;
+        }
+        let queued: VecDeque<Queued> = texts.iter().map(|text| self.queue.wrapped(text)).collect();
+        self.queue.pending.insert(session, queued);
+        self.count_queued(session, cx);
+    }
+
     fn queue_goes_first(&self, session: SessionId, cx: &Context<Self>) -> bool {
         self.queue.pending.contains_key(&session)
             && !self.queue.held.contains(&session)
@@ -170,7 +184,8 @@ impl SessionView {
         self.queue.held.remove(&session);
     }
 
-    fn count_queued(&self, session: SessionId, cx: &mut Context<Self>) {
+    fn count_queued(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.keep_unsent(session, cx);
         let count = self.queue.pending.get(&session).map_or(0, VecDeque::len);
         self.cockpit
             .update(cx, |cockpit, _| cockpit.note_queued(session, count));

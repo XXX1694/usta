@@ -7,6 +7,7 @@ mod project;
 mod requests;
 mod session;
 mod trace;
+mod unsent;
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};

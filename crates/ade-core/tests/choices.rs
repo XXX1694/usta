@@ -129,6 +129,8 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  ALTER TABLE sessions DROP COLUMN trouble;
                  ALTER TABLE sessions DROP COLUMN plan_five_hour_resets;
                  ALTER TABLE sessions DROP COLUMN plan_weekly_resets;
+                 DROP TRIGGER deleted_session_unsent;
+                 DROP TABLE unsent;
                  DROP TRIGGER deleted_session;
                  DROP TRIGGER deleted_session_event;
                  DROP TRIGGER deleted_session_activity;

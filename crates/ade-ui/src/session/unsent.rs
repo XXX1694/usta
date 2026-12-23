@@ -1,0 +1,106 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{SessionId, Store, Unsent};
+use gpui_kit::{AppContext as _, Context, Task, Window};
+
+use super::SessionView;
+
+const REST_OF_THE_HANDS: Duration = Duration::from_millis(400);
+
+#[derive(Default)]
+pub(super) struct Keeping {
+    changed: HashSet<SessionId>,
+    writes: bool,
+    _writer: Option<Task<()>>,
+}
+
+fn write(store: &Store, unsent: &HashMap<SessionId, Unsent>) {
+    for (session, words) in unsent {
+        if let Err(error) = store.keep_unsent(*session, words) {
+            tracing::warn!(%error, "words nobody sent yet were not stored");
+        }
+    }
+}
+
+impl SessionView {
+    fn unsent_in(&self, session: SessionId, cx: &Context<Self>) -> Unsent {
+        let (text, is_goal) = match self.shown == Some(session) {
+            true => (self.composer.read(cx).value().to_string(), self.goal.mode),
+            false => self.drafts.of(session),
+        };
+        Unsent {
+            text,
+            is_goal,
+            queued: self.queued(session),
+        }
+    }
+
+    fn taken_down(
+        &mut self,
+        cx: &Context<Self>,
+    ) -> Option<(Arc<Store>, HashMap<SessionId, Unsent>)> {
+        let store = self.cockpit.read(cx).store()?;
+        let changed = std::mem::take(&mut self.keeping.changed);
+        let words: HashMap<SessionId, Unsent> = changed
+            .into_iter()
+            .map(|session| (session, self.unsent_in(session, cx)))
+            .collect();
+        (!words.is_empty()).then_some((store, words))
+    }
+
+    pub(super) fn keep_unsent(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if self.cockpit.read(cx).store().is_none() {
+            return;
+        }
+        self.keeping.changed.insert(session);
+        if self.keeping.writes {
+            return;
+        }
+        self.keeping.writes = true;
+        self.keeping._writer = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(REST_OF_THE_HANDS).await;
+                let taken = this.update(cx, |view, cx| {
+                    let taken = view.taken_down(cx);
+                    view.keeping.writes = taken.is_some();
+                    taken
+                });
+                let Ok(Some((store, words))) = taken else {
+                    return;
+                };
+                cx.background_spawn(async move { write(&store, &words) })
+                    .await;
+            }
+        }));
+    }
+
+    pub(super) fn save_unsent(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> impl Future<Output = ()> + 'static + use<> {
+        let taken = self.taken_down(cx);
+        let written =
+            taken.map(|(store, words)| cx.background_spawn(async move { write(&store, &words) }));
+        async move {
+            if let Some(written) = written {
+                written.await;
+            }
+        }
+    }
+
+    pub(super) fn take_back_unsent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let kept = self.cockpit.update(cx, |cockpit, _| cockpit.take_unsent());
+        for (session, unsent) in kept {
+            self.queue_again(session, &unsent.queued, cx);
+            let is_shown = self.shown == Some(session);
+            if !is_shown {
+                self.drafts.take_back(session, unsent.text, unsent.is_goal);
+            } else if self.composer.read(cx).value().is_empty() {
+                self.goal.mode = unsent.is_goal;
+                self.write(unsent.text, window, cx);
+            }
+        }
+    }
+}

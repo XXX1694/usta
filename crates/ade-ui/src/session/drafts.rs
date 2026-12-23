@@ -20,6 +20,19 @@ impl Drafts {
     pub(super) fn forget(&mut self, session: SessionId) {
         self.0.remove(&session);
     }
+
+    pub(super) fn of(&self, session: SessionId) -> (String, bool) {
+        self.0
+            .get(&session)
+            .map(|draft| (draft.text.clone(), draft.goal))
+            .unwrap_or_default()
+    }
+
+    pub(super) fn take_back(&mut self, session: SessionId, text: String, goal: bool) {
+        if !text.trim().is_empty() {
+            self.0.entry(session).or_insert(Draft { text, goal });
+        }
+    }
 }
 
 impl SessionView {

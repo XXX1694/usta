@@ -27,6 +27,7 @@ mod start;
 mod state;
 mod trouble;
 mod undo;
+mod unsent;
 mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
@@ -103,6 +104,7 @@ pub struct Cockpit {
     resyncing: bool,
     links: link::AgentLinks,
     repairs: repair::Repairs,
+    kept: unsent::Kept,
     setups: setup::Setups,
     gits: git::Gits,
     reviews: review::Reviews,
@@ -150,6 +152,7 @@ impl Cockpit {
             resyncing: false,
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
+            kept: unsent::Kept::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
             reviews: review::Reviews::default(),

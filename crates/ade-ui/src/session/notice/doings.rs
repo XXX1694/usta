@@ -87,6 +87,7 @@ impl SessionView {
         if gives_back {
             self.focus_composer(window, cx);
         }
+        self.take_back_unsent(window, cx);
     }
 
     fn go_on(&mut self, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {

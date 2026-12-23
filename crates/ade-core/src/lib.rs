@@ -20,6 +20,7 @@ pub mod timeline;
 pub mod toil;
 pub mod trace;
 pub mod trouble;
+pub mod unsent;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
@@ -49,3 +50,4 @@ pub use trace::{
     TracePayload, board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
+pub use unsent::Unsent;

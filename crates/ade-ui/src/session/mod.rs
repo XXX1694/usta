@@ -41,6 +41,7 @@ mod stop;
 pub(crate) mod subagent;
 mod tasks;
 mod thinking;
+mod unsent;
 pub(crate) mod usage;
 mod walk;
 
@@ -114,7 +115,8 @@ pub struct SessionView {
     texts: edge::Texts,
     figures: figure::Figures,
     notice: notice::NoticeState,
-    _subscriptions: [Subscription; 8],
+    keeping: unsent::Keeping,
+    _subscriptions: [Subscription; 9],
 }
 
 impl SessionView {
@@ -156,6 +158,9 @@ impl SessionView {
                             this.recall = None;
                             this.spent = None;
                             this.slash.restart();
+                            if let Some(shown) = this.shown {
+                                this.keep_unsent(shown, cx);
+                            }
                             cx.notify();
                         }
                         _ => {}
@@ -168,6 +173,7 @@ impl SessionView {
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
+                cx.on_app_quit(Self::save_unsent),
             ];
         Self {
             cockpit,
@@ -207,6 +213,7 @@ impl SessionView {
             texts: edge::Texts::default(),
             figures: figure::Figures::default(),
             notice: notice::NoticeState::default(),
+            keeping: unsent::Keeping::default(),
             _subscriptions: subscriptions,
         }
     }
