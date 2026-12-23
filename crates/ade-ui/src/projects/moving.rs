@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use ade_core::{Project, ProjectId};
 use ade_project::{Concern, concern};
@@ -10,6 +11,7 @@ use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{about_concern, about_place};
 use crate::toasts::{self, Toast};
 
+const PATIENCE: Duration = Duration::from_secs(2);
 const HERE: &str = "It is here";
 const SAME: &str = "It is the same";
 const UNPROVEN: &str =
@@ -41,9 +43,17 @@ pub fn move_to(
         let seen = Seen::at(&folder);
         (seen, ade_project::identity(&folder))
     });
+    let old = cockpit.read(cx).root_in_reach(project);
+    let mut left = cx.background_spawn(async move { ade_project::identity(&old?) });
     let cockpit = cockpit.clone();
     window.spawn(cx, async move |cx| {
         let (seen, identity) = seen.await;
+        let limit = cx.background_executor().timer(PATIENCE);
+        let left = tokio::select! {
+            left = &mut left => left,
+            () = limit => None,
+        };
+        let old_stands = left.is_some() && left != identity;
         cx.update(|window, cx| {
             let is_known = cockpit.read(cx).was_seen_as(project, identity);
             let found = match (seen.ground, seen.project) {
@@ -57,13 +67,26 @@ pub fn move_to(
                 (_, Err(error)) => return not_added(&error, window, cx),
                 (_, Ok(found)) => found,
             };
-            match doubt_about(&cockpit, project, &found, is_known, cx) {
-                Some(doubt) => ask_before_moving(&cockpit, project, found, doubt, window, cx),
-                None => move_there(&cockpit, project, found, is_known, window, cx),
+            let doubt = doubt_about(&cockpit, project, &found, is_known, cx);
+            let step = Step {
+                project,
+                found,
+                old_stands,
+            };
+            match doubt {
+                Some(doubt) => ask_before_moving(&cockpit, step, doubt, window, cx),
+                None => move_there(&cockpit, step, window, cx),
             }
         })
         .ok();
     })
+}
+
+#[derive(Clone)]
+struct Step {
+    project: ProjectId,
+    found: Project,
+    old_stands: bool,
 }
 
 struct Doubt {
@@ -105,8 +128,7 @@ fn doubt_about(
 
 fn ask_before_moving(
     cockpit: &Entity<Cockpit>,
-    project: ProjectId,
-    found: Project,
+    step: Step,
     doubt: Doubt,
     window: &mut Window,
     cx: &mut App,
@@ -121,7 +143,7 @@ fn ask_before_moving(
         },
         weight: Weight::Usual,
     };
-    let (owner, chooser) = (cockpit.clone(), cockpit.clone());
+    let (owner, chooser, project) = (cockpit.clone(), cockpit.clone(), step.project);
     let choose = move |window: &mut Window, cx: &mut App| {
         find_again(&chooser, project, window, cx);
     };
@@ -129,21 +151,14 @@ fn ask_before_moving(
         return ask(question, window, cx, choose);
     }
     let settled = move |window: &mut Window, cx: &mut App| {
-        move_there(&owner, project, found.clone(), false, window, cx);
+        move_there(&owner, step.clone(), window, cx);
     };
     ask_with_another_way(question, CHOOSE_ANOTHER, window, cx, settled, choose);
 }
 
-fn move_there(
-    cockpit: &Entity<Cockpit>,
-    project: ProjectId,
-    found: Project,
-    was_moved: bool,
-    window: &mut Window,
-    cx: &mut App,
-) {
+fn move_there(cockpit: &Entity<Cockpit>, step: Step, window: &mut Window, cx: &mut App) {
     if !cockpit.update(cx, |cockpit, cx| {
-        cockpit.rehouse(project, found, was_moved, cx)
+        cockpit.rehouse(step.project, step.found, step.old_stands, cx)
     }) {
         toasts::push(
             Toast::error(TAKEN).title(NOT_MOVED).key(NOT_ADDED),
