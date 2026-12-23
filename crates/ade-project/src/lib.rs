@@ -13,6 +13,7 @@ mod kit;
 mod node;
 mod requests;
 pub mod safe;
+mod served;
 mod suggest;
 mod weight;
 
@@ -31,5 +32,6 @@ pub use ground::{Ground, carries_our_hooks, has_our_status_line, look, settings_
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};
+pub use served::{moved_to, served_at};
 pub use suggest::{Suggestion, suggest};
 pub use weight::{ContextPart, LoadedBy, context_parts};

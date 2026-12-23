@@ -10,6 +10,7 @@
 - After a restart the sessions that were open stand where they stood, in the sidebar and on Home, with the last words of the agent, for three days or until you archive them.
 - "Committed as", "Pushed" and "Merged" go by themselves after ten seconds. A note with Undo stays.
 - An allowed command stands once in the chat, and Open PR rests until the branch has a commit of its own.
+- Preview goes to the address the server printed. A second session whose server got another port no longer opens the page of the first one.
 
 ### Fixed
 
