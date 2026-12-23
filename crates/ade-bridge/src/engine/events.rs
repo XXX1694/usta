@@ -162,6 +162,9 @@ impl Live {
             } else {
                 Agent::Main
             };
+            if let (Some(used), Agent::Sub(id)) = (report.used, &by) {
+                self.agent_spent(id, None, used, bus);
+            }
             if report.is_final() {
                 self.subagent_stopped(&by, bus);
             }
@@ -300,6 +303,7 @@ impl Live {
         if let Some(plan) = status.plan() {
             self.session.plan = Some(plan);
         }
+        self.session.spent = status.spent().or(self.session.spent.take());
         if let Some(model) = status.model_name() {
             self.session.model = Some(model.to_owned());
         }

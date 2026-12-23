@@ -15,6 +15,7 @@ pub mod proof;
 pub mod recorder;
 pub mod reply;
 pub mod session;
+pub mod spent;
 pub mod store;
 pub mod telemetry;
 pub mod time;
@@ -40,6 +41,7 @@ pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
+pub use spent::{AgentSpent, Spent};
 pub use store::{EarlierCount, EarlierTitle, Store};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{

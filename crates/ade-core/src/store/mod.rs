@@ -63,7 +63,8 @@ impl Store {
                 BusEvent::Reply(_)
                 | BusEvent::Checkpoint(..)
                 | BusEvent::GoBack(_)
-                | BusEvent::Proof(_) => {}
+                | BusEvent::Proof(_)
+                | BusEvent::AgentSpent(..) => {}
             }
         }
         transaction.commit()?;

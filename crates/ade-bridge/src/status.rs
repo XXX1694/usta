@@ -1,4 +1,4 @@
-use ade_core::{ContextUsage, Effort, PlanUsage};
+use ade_core::{ContextUsage, Effort, PlanUsage, Spent};
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -15,6 +15,32 @@ pub struct StatusLine {
     pub rate_limits: Option<RateLimits>,
     #[serde(default, deserialize_with = "crate::effort::reported")]
     pub effort: Option<Effort>,
+    #[serde(default)]
+    pub cost: Option<Cost>,
+    #[serde(default)]
+    pub prompt_cache: Option<PromptCache>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+pub struct Cost {
+    #[serde(default)]
+    pub total_cost_usd: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct PromptCache {
+    #[serde(default)]
+    pub hit_ratio: Option<f64>,
+    #[serde(default)]
+    pub misses: Option<u32>,
+    #[serde(default)]
+    pub last_miss_cause: Option<MissCause>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct MissCause {
+    #[serde(default)]
+    pub causes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -94,6 +120,18 @@ impl StatusLine {
             weekly_percent: limits
                 .seven_day
                 .map_or(0, |limit| percent(limit.used_percentage)),
+        })
+    }
+
+    pub fn spent(&self) -> Option<Spent> {
+        let dollars = self.cost?.total_cost_usd.filter(|cost| cost.is_finite())?;
+        let cache = self.prompt_cache.clone().unwrap_or_default();
+        let causes = cache.last_miss_cause.unwrap_or_default().causes.join(", ");
+        Some(Spent {
+            dollars,
+            cache_hit_percent: cache.hit_ratio.map(|ratio| percent(ratio * 100.0)),
+            cache_misses: cache.misses.unwrap_or_default(),
+            last_miss: Some(causes).filter(|causes| !causes.is_empty()),
         })
     }
 

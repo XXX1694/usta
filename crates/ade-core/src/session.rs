@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
+use crate::spent::Spent;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
 
@@ -193,6 +194,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub plan: Option<PlanUsage>,
     #[serde(default)]
+    pub spent: Option<Spent>,
+    #[serde(default)]
     pub agent_session: Option<String>,
     #[serde(default)]
     pub transcript: Option<PathBuf>,
@@ -244,6 +247,7 @@ impl TaskSession {
             tasks: Vec::new(),
             context: None,
             plan: None,
+            spent: None,
             agent_session: None,
             transcript: None,
             agent_mode: None,

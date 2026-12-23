@@ -1,7 +1,9 @@
+use std::sync::Arc;
+
 use ade_core::deeds;
 use ade_core::{
-    EventBus, PermissionDecision, TaskState, ToolStatus, TraceEvent, TraceKind, TracePayload,
-    refused_by_claude,
+    AgentSpent, BusEvent, EventBus, PermissionDecision, TaskState, ToolStatus, TraceEvent,
+    TraceKind, TracePayload, refused_by_claude,
 };
 use serde_json::Value;
 
@@ -16,6 +18,7 @@ use crate::describe::{
 use crate::event::ToolCall;
 use crate::patch::file_change;
 use crate::private::kept;
+use crate::report::Used;
 
 const OUTPUT_LIMIT: usize = 24 * 1024;
 const LAUNCHED: &str = "async_launched";
@@ -128,9 +131,33 @@ impl Live {
         {
             let apart = response.get("status").and_then(Value::as_str) == Some(LAUNCHED);
             self.crew.launched(launched, row.id, apart);
+            let number = |field: &str| response.get(field).and_then(Value::as_u64);
+            if let Some(tokens) = number("totalTokens") {
+                let used = Used {
+                    tokens,
+                    tools: number("totalToolUseCount")
+                        .and_then(|count| u32::try_from(count).ok())
+                        .unwrap_or_default(),
+                    milliseconds: number("totalDurationMs").unwrap_or_default(),
+                };
+                let model = response.get("resolvedModel").and_then(Value::as_str);
+                self.agent_spent(launched, model, used, bus);
+            }
         }
         let said = output(response, OUTPUT_LIMIT);
         bus.publish_trace(settled(row, Outcome::Done(said)));
+    }
+
+    pub(super) fn agent_spent(&self, id: &str, model: Option<&str>, used: Used, bus: &EventBus) {
+        let spent = AgentSpent {
+            agent_id: id.to_owned(),
+            kind: self.crew.signature(id).0.to_owned(),
+            model: model.map(str::to_owned),
+            last_context_tokens: used.tokens,
+            tool_calls: used.tools,
+            milliseconds: used.milliseconds,
+        };
+        bus.publish(BusEvent::AgentSpent(self.session.id, Arc::new(spent)));
     }
 
     pub(super) fn tool_failed(

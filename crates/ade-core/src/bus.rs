@@ -11,6 +11,7 @@ use crate::project::Project;
 use crate::proof::Proof;
 use crate::reply::UserReply;
 use crate::session::TaskSession;
+use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
 
 #[non_exhaustive]
@@ -27,6 +28,7 @@ pub enum BusEvent {
     Checkpoint(SessionId, Arc<CheckpointNews>),
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
+    AgentSpent(SessionId, Arc<AgentSpent>),
 }
 
 #[derive(Clone, Debug)]
