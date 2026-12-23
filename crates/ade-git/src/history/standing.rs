@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
+use super::commit::CommitId;
 use super::graph::{BEYOND, Graph, place, row};
 use super::refs::{NameKind, Refs, is_of_origin};
 
@@ -29,6 +30,7 @@ pub struct Distance {
 pub(super) struct Reached {
     signs: Vec<u8>,
     has_server: bool,
+    beyond_a_gap: HashSet<u32>,
 }
 
 impl Reached {
@@ -36,6 +38,7 @@ impl Reached {
         let sign = self.signs.get(at).copied().unwrap_or_default();
         match sign & (LOCAL | SERVER) {
             _ if !self.has_server => Standing::Shared,
+            LOCAL if self.beyond_a_gap.contains(&row(at)) => Standing::Untold,
             LOCAL => Standing::OnlyHere,
             SERVER => Standing::OnlyThere,
             0 => Standing::Untold,
@@ -48,7 +51,7 @@ impl Reached {
     }
 }
 
-pub(super) fn reached(graph: &Graph, refs: &Refs) -> Reached {
+pub(super) fn reached(graph: &Graph, refs: &Refs, beyond_a_gap: &HashSet<CommitId>) -> Reached {
     let mut signs = vec![0u8; graph.len()];
     let mut mark = |id, sign: u8| {
         if let Some(at) = graph.row_of(id) {
@@ -77,10 +80,14 @@ pub(super) fn reached(graph: &Graph, refs: &Refs) -> Reached {
     Reached {
         signs,
         has_server: refs.has_server(),
+        beyond_a_gap: beyond_a_gap
+            .iter()
+            .filter_map(|id| graph.row_of(*id))
+            .collect(),
     }
 }
 
-pub(super) fn distance(graph: &Graph, here: u32, there: u32) -> Distance {
+pub(super) fn distance(graph: &Graph, here: u32, there: u32) -> Option<Distance> {
     let mut distance = Distance::default();
     let mut signs: HashMap<u32, u8> = HashMap::new();
     let mut waiting = BinaryHeap::new();
@@ -101,11 +108,17 @@ pub(super) fn distance(graph: &Graph, here: u32, there: u32) -> Distance {
         if sign != BOTH {
             apart -= 1;
         }
-        for parent in graph.parents(at).iter().filter(|at| **at != BEYOND) {
+        for parent in graph.parents(at) {
+            if *parent == BEYOND {
+                if sign != BOTH {
+                    return None;
+                }
+                continue;
+            }
             meet(*parent, sign, &mut signs, &mut waiting, &mut apart);
         }
     }
-    distance
+    Some(distance)
 }
 
 fn meet(

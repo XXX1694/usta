@@ -67,7 +67,6 @@ impl Log {
         let graph = Graph::by_date(&self.walked(&tips));
         let row_of = |id: Option<CommitId>| id.and_then(|id| graph.row_of(id));
         let copy = here.as_ref().and_then(|name| self.refs.copy_of(name));
-        let strands = Strands::of(&graph, row_of(head), row_of(copy.map(|name| name.at)));
         let standings: Vec<Standing> = graph
             .commits
             .iter()
@@ -82,6 +81,12 @@ impl Log {
             before.texts != texts || stands(&before.here) != stands(&here)
         };
         let anew = before.is_some_and(is_other);
+        let ran_down = |at: u32| {
+            let id = graph.commits[graph::place(at)].id;
+            before.filter(|_| !anew)?.runs_down(id)
+        };
+        let upstream = row_of(copy.map(|name| name.at));
+        let strands = Strands::of(&graph, row_of(head), upstream, &ran_down);
         let first: Vec<u32> = first
             .into_iter()
             .filter_map(|id| graph.row_of(id))
@@ -174,6 +179,13 @@ impl History {
 
     pub fn lines(&self, at: usize) -> &[Line] {
         self.lanes.lines(at)
+    }
+
+    fn runs_down(&self, id: CommitId) -> Option<bool> {
+        let at = self.place_of(id)?;
+        let lane = self.lane(at);
+        let mut lines = self.lines(at).iter();
+        Some(lines.any(|line| line.lane == lane && line.part == Part::Below))
     }
 
     pub fn width(&self) -> u16 {

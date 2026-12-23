@@ -40,9 +40,9 @@ pub struct Telling {
 }
 
 impl Log {
-    fn of(found: &[Arc<Commit>], refs: Refs, end: End) -> Self {
+    fn of(found: &[Arc<Commit>], aside: &HashSet<CommitId>, refs: Refs, end: End) -> Self {
         let graph = Graph::by_date(found);
-        let reached = standing::reached(&graph, &refs);
+        let reached = standing::reached(&graph, &refs, aside);
         Self {
             graph,
             reached,
@@ -61,8 +61,8 @@ impl Log {
         let mut walk = Walk::from(repo, &refs.shallow, refs.tips(), known);
         let mut more = walk.go_on(FIRST_PART.min(most));
         if more {
-            let found = with_where_i_am(repo, &refs, known, &walk.found);
-            first(Self::of(&found, refs.clone(), End::Reading));
+            let (found, aside) = with_where_i_am(repo, &refs, known, &walk.found);
+            first(Self::of(&found, &aside, refs.clone(), End::Reading));
             more = walk.go_on(most);
         }
         let end = match (more, walk.broken) {
@@ -72,16 +72,16 @@ impl Log {
             _ => End::First,
         };
         if more {
-            let found = with_where_i_am(repo, &refs, known, &walk.found);
-            return Self::of(&found, refs, end);
+            let (found, aside) = with_where_i_am(repo, &refs, known, &walk.found);
+            return Self::of(&found, &aside, refs, end);
         }
-        Self::of(&walk.found, refs, end)
+        Self::of(&walk.found, &HashSet::new(), refs, end)
     }
 
     pub fn told(telling: Telling) -> Self {
         let found: Vec<Arc<Commit>> = telling.commits.into_iter().map(Arc::new).collect();
         let refs = Refs::told(telling.names, telling.trunk);
-        Self::of(&found, refs, End::First)
+        Self::of(&found, &HashSet::new(), refs, End::First)
     }
 
     pub fn len(&self) -> usize {
@@ -123,10 +123,13 @@ impl Log {
     }
 
     pub(super) fn distances(&self, names: &[Name]) -> HashMap<String, Distance> {
+        if self.end == End::Reading {
+            return HashMap::new();
+        }
         let distance = |name: &Name| {
             let copy = self.refs.copy_of(name)?;
             let (here, there) = (self.graph.row_of(name.at)?, self.graph.row_of(copy.at)?);
-            let distance = standing::distance(&self.graph, here, there);
+            let distance = standing::distance(&self.graph, here, there)?;
             Some((name.text.clone(), distance))
         };
         names.iter().filter_map(distance).collect()
@@ -138,22 +141,22 @@ fn with_where_i_am(
     refs: &Refs,
     known: Known<'_>,
     found: &[Arc<Commit>],
-) -> Vec<Arc<Commit>> {
+) -> (Vec<Arc<Commit>>, HashSet<CommitId>) {
     let mut have: HashSet<CommitId> = found.iter().map(|commit| commit.id).collect();
     let mut found = found.to_vec();
+    let mut aside = HashSet::new();
     for tip in refs.checked_out() {
         if have.contains(&tip) {
             continue;
         }
         let mut near = Walk::from(repo, &refs.shallow, std::iter::once(tip), known);
         near.go_on(NEAR);
-        found.extend(
-            near.found
-                .into_iter()
-                .filter(|commit| have.insert(commit.id)),
-        );
+        let mut new = near.found;
+        new.retain(|commit| have.insert(commit.id));
+        aside.extend(new.iter().map(|commit| commit.id));
+        found.extend(new);
     }
-    found
+    (found, aside)
 }
 
 pub fn read_log(root: &Path, first: impl FnOnce(Arc<Log>)) -> Result<Arc<Log>, GitError> {
@@ -235,6 +238,7 @@ mod tests {
         assert_eq!(log.end, End::TooLong);
         let seen = log.seen(&View::default(), None);
         assert_eq!(seen.end(), End::TooLong);
+        assert_eq!(seen.distance(), None);
         assert!(
             seen.head()
                 .is_some_and(|head| seen.place_of(head).is_some())
