@@ -13,6 +13,7 @@ use super::who::Cast;
 use super::words::{NOT_DELIVERED, answered, is_said, parties, since, told};
 use super::{Only, TeamView};
 use crate::fill;
+use crate::focus::Keyboard as _;
 use crate::format::counted;
 use crate::ids;
 use crate::tokens::{Type, radius, space, team};
@@ -132,8 +133,9 @@ impl TeamView {
             .hover(move |row| row.bg(ground))
             .on_hover(cx.listener(move |this, over: &bool, _, cx| this.light_up(id, *over, cx)))
             .when_some(whom(word), |row, key| {
-                row.cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| this.open_member(Some(key), cx)))
+                row.cursor_pointer().keyboard_stop(cx).on_click(
+                    cx.listener(move |this, _, window, cx| this.enter(Some(key), window, cx)),
+                )
             })
     }
 

@@ -252,7 +252,7 @@ impl TeamView {
         };
         let label = match is_beside {
             true => format!("{name}, {}", words::NEEDS_YOU),
-            false => format!("{name}, {}", words::now(member, around.cast).whole()),
+            false => format!("{name}, {}", words::spoken(member, around.cast)),
         };
         self.framed(ids::team_member(key), place, label, window, cx)
             .pl(space::S2 + px(depth as f32 * team::LANE))

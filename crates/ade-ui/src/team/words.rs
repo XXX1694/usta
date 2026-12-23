@@ -99,6 +99,14 @@ pub(super) fn last_act(member: &Member, cast: &Cast) -> Option<Said> {
     Some(Said::step(label).near(cast))
 }
 
+pub(super) fn spoken(member: &Member, cast: &Cast) -> String {
+    let (word, act) = (standing(member), now(member, cast).whole());
+    match member.standing() {
+        Standing::Done | Standing::Failed if act != word => format!("{word}: {act}"),
+        _ => act,
+    }
+}
+
 fn does(member: &Member, cast: &Cast) -> Said {
     let report = || {
         let report = member.report().map(|(_, text)| text);
@@ -148,7 +156,7 @@ pub(super) fn since(picture: &Picture, at: DateTime<Utc>) -> String {
 }
 
 pub(super) fn cost(count: u64) -> String {
-    format!("{} tokens", tokens(count))
+    format!("{} context", tokens(count))
 }
 
 pub(super) fn price(dollars: f64) -> String {

@@ -135,3 +135,17 @@ fn a_command_whose_end_is_not_shown_cannot_be_allowed_beside(cx: &mut TestAppCon
         assert!(set.sees(ids::team_ask(card, "chat")));
     }
 }
+
+#[gpui_kit::test]
+fn a_request_brings_the_chat_back_from_behind_a_replay(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let is_dim = |set: &mut crate::stage::Set<'_>| {
+        set.cockpit
+            .read_with(set.cx, |cockpit, _| cockpit.has_stepped_back())
+    };
+    set.click(ids::TEAM_REPLAY);
+    assert!(is_dim(&mut set));
+    set.cue(2);
+    set.rest();
+    assert!(!is_dim(&mut set), "somebody waits for an answer");
+}

@@ -24,6 +24,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use ade_core::{EventId, SessionId};
+use chrono::{DateTime, Utc};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -58,6 +59,7 @@ pub struct TeamView {
     cockpit: Entity<Cockpit>,
     session: Entity<SessionView>,
     shown: Option<SessionId>,
+    of_team: Option<DateTime<Utc>>,
     seen: Arrivals,
     film: Option<Film>,
     member: Option<Option<EventId>>,
@@ -91,6 +93,7 @@ impl TeamView {
             cockpit,
             session,
             shown: None,
+            of_team: None,
             seen: Arrivals::default(),
             film: None,
             member: None,
@@ -118,13 +121,18 @@ impl TeamView {
         cx.notify();
     }
 
+    fn enter(&mut self, key: Option<EventId>, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_member(key, cx);
+        window.focus(self.walk.focus(), cx);
+    }
+
     fn press_member(&mut self, key: Option<EventId>, window: &mut Window, cx: &mut Context<Self>) {
         let picture = self.live(cx).filter(|_| self.film.is_none());
         let ask = picture.and_then(|picture| Some(picture.who(key)?.asks().first()?.id));
         let ask = ask.filter(|ask| self.session.read(cx).shows_card(*ask));
         match ask {
             Some(ask) => self.show_card(ask, window, cx),
-            None => self.open_member(key, cx),
+            None => self.enter(key, window, cx),
         }
     }
 
@@ -162,6 +170,14 @@ impl TeamView {
 
     pub fn opened(&self) -> Option<Option<EventId>> {
         self.member
+    }
+
+    pub fn show_only_of(&mut self, key: Option<EventId>, cx: &mut Context<Self>) {
+        self.show_only(Only::One(key), cx);
+    }
+
+    pub fn is_filtered(&self) -> bool {
+        self.only != Only::Everyone
     }
 
     fn show_only(&mut self, only: Only, cx: &mut Context<Self>) {

@@ -1,20 +1,23 @@
 use crate::support::wakeups::pass;
-use crate::support::{feed, frame, keys, open_on};
+use crate::support::{feed, frame, keys, open_on, trace};
 use ade_core::{
-    BusEvent, EventBus, EventId, Scene, SessionId, Standing, TraceEvent, TracePayload, time,
+    AgentStatus, BusEvent, EventBus, EventId, Scene, SessionId, Standing, TaskSession, ToolStatus,
+    TraceEvent, TraceKind, TracePayload, time,
 };
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::team::TeamView;
 use ade_ui::{Shell, stage};
+use chrono::TimeDelta;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{
-    ElementId, Entity, Subscription, TestAppContext, VisualTestContext, Window, px, size,
+    App, ElementId, Entity, Subscription, TestAppContext, VisualTestContext, Window, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
 const SETTLED: usize = 90;
+const MOST_TABS: usize = 120;
 pub const BEATS: usize = 25;
 pub const WIDE: (f32, f32) = (1440., 900.);
 pub const NARROW: (f32, f32) = (880., 640.);
@@ -124,6 +127,63 @@ impl Set<'_> {
             let told = cockpit.state().timeline(id).unwrap();
             told.awaiting_user().unwrap().key()
         })
+    }
+
+    pub fn tab_to(&mut self, id: impl Into<ElementId>) {
+        let id = id.into();
+        let is_there = |window: &mut Window| {
+            let found = window.try_find(id.clone());
+            found.is_some_and(|found| found.focused() == Some(true))
+        };
+        for _ in 0..MOST_TABS {
+            if self.cx.update(|window, _| is_there(window)) {
+                return;
+            }
+            keys::press(self.cx, "tab");
+            frame(self.cx);
+        }
+        panic!("Tab never reaches {id:?}");
+    }
+
+    pub fn cues_left(&mut self) -> usize {
+        let left = |cx: &App| stage::current(cx).unwrap().read(cx).cues_left();
+        self.cx.update(|_, cx| left(cx))
+    }
+
+    pub fn stands(&mut self, status: AgentStatus, why: &str) {
+        let id = self.shown();
+        let mut now = self.cockpit.read_with(self.cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
+        });
+        now.agent_status = status;
+        now.attention = Some(why.to_owned());
+        now.updated_at += TimeDelta::milliseconds(5);
+        feed(&self.shell, self.cx, vec![BusEvent::Session(Arc::new(now))]);
+        self.rest();
+    }
+
+    pub fn begins_another_team(&mut self) {
+        let id = self.shown();
+        let session = self.cockpit.read_with(self.cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
+        });
+        let launch = TracePayload::Tool {
+            tool: "Agent".to_owned(),
+            input: serde_json::json!({ "description": "Write the docs" }),
+            output: Some(r#"{"status":"async_launched","agentId":"other"}"#.to_owned()),
+            status: ToolStatus::Completed,
+        };
+        let told = [
+            trace(&session, TraceKind::Prompt, "Now the docs"),
+            trace(&session, TraceKind::Subagent, "Write the docs").with_payload(launch),
+        ];
+        let after = time::now() + TimeDelta::seconds(30);
+        let told = told.into_iter().enumerate().map(|(at, event)| {
+            let at = after + TimeDelta::seconds(at as i64);
+            BusEvent::Trace(Arc::new(event.with_timestamps(at, Some(at))))
+        });
+        feed(&self.shell, self.cx, told.collect());
+        self.rest();
     }
 
     pub fn turn_to(&mut self, tab: PanelTab) {

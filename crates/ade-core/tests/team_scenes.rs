@@ -56,7 +56,9 @@ fn the_team_is_nameless_and_goes_through_everything_that_can_happen() {
     assert!(over.is_over());
     assert_eq!(standings(&over), [Done; 4]);
     assert_eq!(over.members[3].rounds(), 2);
-    assert_eq!(over.tokens(), Some(48_200 + 61_900 + 57_400 + 39_800));
+    let tolls = over.members.iter().filter_map(|it| it.toll());
+    let tolls: Vec<u64> = tolls.map(|toll| toll.tokens).collect();
+    assert_eq!(tolls, [48_200, 61_900, 57_400, 39_800]);
     let to_a_stranger = |party: &Party| matches!(party, Party::Stranger(_));
     assert!(!over.words.iter().any(|word| to_a_stranger(&word.to)));
 }

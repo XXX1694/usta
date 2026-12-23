@@ -1,9 +1,11 @@
 use crate::stage::{NARROW, WIDE, set};
-use ade_core::{Scene, SessionId};
+use crate::support::wakeups::live_for;
+use ade_core::{AgentStatus, Scene, SessionId};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::{ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, px};
+use std::time::Duration;
 
 #[gpui_kit::test]
 fn a_session_without_a_team_has_no_tab_for_it(cx: &mut TestAppContext) {
@@ -145,4 +147,30 @@ fn a_long_report_of_the_check_does_not_bury_the_list(cx: &mut TestAppContext) {
     });
     assert!(found.size.height < px(110.), "{:?}", found.size.height);
     assert!(row.bottom() < window.height, "the last agent is in sight");
+}
+
+#[gpui_kit::test]
+fn a_session_that_stands_still_has_nobody_at_work(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let why = "2 checks still fail";
+    set.stands(AgentStatus::GateFailed, why);
+    assert_eq!(set.glance(), (0, false));
+    assert!(set.label(ids::team_member(None)).contains(why));
+    let (count, _watching) = set.wakeups();
+    live_for(Duration::from_secs(5), set.cx);
+    assert_eq!(count.get(), 0, "nothing works, so nothing wakes");
+}
+
+#[gpui_kit::test]
+fn the_filter_of_the_messages_goes_with_its_team(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let left = set.cues_left();
+    set.cue(left);
+    set.rest();
+    let first = set.key(0);
+    set.team
+        .update(set.cx, |team, cx| team.show_only_of(Some(first), cx));
+    assert!(set.team.read_with(set.cx, |team, _| team.is_filtered()));
+    set.begins_another_team();
+    assert!(!set.team.read_with(set.cx, |team, _| team.is_filtered()));
 }

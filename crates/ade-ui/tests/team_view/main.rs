@@ -5,6 +5,7 @@ mod support;
 
 mod asks;
 mod hands;
+mod keys;
 mod list;
 mod motion;
 mod stage;

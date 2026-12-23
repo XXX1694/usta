@@ -5,12 +5,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, div};
 
 use super::eye::Eye;
 use super::plan::{Place, Plan};
 use super::who::{Cast, mark, role_of, sign};
-use super::words::{EVERYONE, FOUND, PLAY_AGAIN, REPLAY, cost, headline, price, span};
+use super::words::{EVERYONE, FOUND, PLAY_AGAIN, REPLAY, headline, price, span};
 use super::{Only, TeamView};
 use crate::choice::{Hang, Options, choice};
 use crate::fill;
@@ -41,29 +41,24 @@ pub(super) fn who_checked(picture: &Picture) -> Option<EventId> {
 }
 
 impl TeamView {
-    fn figures(&self, picture: &Picture, cx: &Context<Self>) -> AnyElement {
-        let is_over = picture.is_over();
-        let took = (!is_over && !cx.reduce_motion()).then(|| span(picture.took()));
-        let tokens = picture.tokens().map(cost);
+    fn figures(&self, picture: &Picture, cx: &Context<Self>) -> Option<AnyElement> {
+        let is_told = !picture.is_over() && !cx.reduce_motion();
+        let took = is_told.then(|| span(picture.took()))?;
         let session = self.cockpit.read(cx).selected_session();
         let spent = session.and_then(|session| session.spent.as_ref());
         let paid = spent.filter(|spent| spent.dollars > 0.0);
         let paid = paid.map(|spent| price(spent.dollars));
-        let beside = [tokens.clone().filter(|_| !is_over), paid];
-        let beside: Vec<String> = beside.into_iter().flatten().collect();
-        let shown = [took, tokens.filter(|_| is_over)];
-        let shown: Vec<String> = shown.into_iter().flatten().collect();
-        div()
+        let figures = div()
             .id(ids::TEAM_FIGURES)
             .flex_none()
             .type_note()
             .text_color(cx.theme().muted_foreground)
-            .child(SharedString::from(shown.join(" · ")))
-            .when(!beside.is_empty(), |figures| {
-                let beside = SharedString::from(beside.join(". "));
-                figures.tooltip(move |window, cx| Tooltip::new(beside.clone()).build(window, cx))
-            })
-            .into_any_element()
+            .child(SharedString::from(took))
+            .when_some(paid, |figures, paid| {
+                let paid = SharedString::from(paid);
+                figures.tooltip(move |window, cx| Tooltip::new(paid.clone()).build(window, cx))
+            });
+        Some(figures.into_any_element())
     }
 
     pub(super) fn head(&self, picture: &Picture, eye: &Eye<'_>, cx: &Context<Self>) -> Div {
@@ -79,7 +74,7 @@ impl TeamView {
                 .label(REPLAY)
                 .word(theme.muted_foreground, cx)
                 .tooltip(PLAY_AGAIN)
-                .on_click(cx.listener(|this, _, _, cx| this.open_film(cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.open_film(window, cx)))
         });
         let comma = if told.quiet.is_empty() { "" } else { "," };
         h_flex()
@@ -120,7 +115,11 @@ impl TeamView {
                             })),
                     ),
             )
-            .children((!eye.is_a_film()).then(|| self.figures(picture, cx)))
+            .children(
+                (!eye.is_a_film())
+                    .then(|| self.figures(picture, cx))
+                    .flatten(),
+            )
             .children(replay)
             .children(self.film_keys(picture, cx))
     }
@@ -140,8 +139,12 @@ impl TeamView {
             .px(space::S2)
             .pb(space::S4)
             .gap(space::S1)
+            .rounded(radius::MD)
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| this.open_member(key, cx)))
+            .role(Aria::Button)
+            .aria_label(FOUND)
+            .keyboard_stop(cx)
+            .on_click(cx.listener(move |this, _, window, cx| this.enter(key, window, cx)))
             .child(
                 h_flex()
                     .gap(space::S2)
@@ -232,6 +235,9 @@ impl TeamView {
                     .type_meta()
                     .cursor_pointer()
                     .hover(move |row| row.bg(hover))
+                    .role(Aria::Button)
+                    .aria_label(file_name(&file.path).to_owned())
+                    .keyboard_stop(cx)
                     .child(inline_icon(IconName::Files).text_color(cx.theme().foreground))
                     .child(
                         mono(file_name(&file.path).to_owned(), cx)

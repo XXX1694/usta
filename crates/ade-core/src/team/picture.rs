@@ -83,12 +83,6 @@ impl Picture {
         self.ended().unwrap_or(self.at) - self.began - self.slept
     }
 
-    pub fn tokens(&self) -> Option<u64> {
-        let told = self.members.iter().filter_map(Member::toll);
-        let sum: u64 = told.map(|toll| toll.tokens).sum();
-        (sum > 0).then_some(sum)
-    }
-
     pub fn at_work(&self) -> usize {
         let all = self.members.iter().map(Member::standing);
         let busy = all.filter(|it| matches!(it, Standing::Starts | Standing::Works));

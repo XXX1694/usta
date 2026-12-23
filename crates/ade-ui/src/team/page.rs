@@ -5,7 +5,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Hsla, Role as Aria, SharedString, TestSupportExt, div,
+};
 
 use super::TeamView;
 use super::act::doing;
@@ -13,6 +15,7 @@ use super::eye::Eye;
 use super::who::{Cast, ink, mark};
 use super::words::{self, cost, is_said, since};
 use crate::fill;
+use crate::focus::Keyboard as _;
 use crate::format::counted;
 use crate::ids;
 use crate::marks::tool_icon;
@@ -166,6 +169,9 @@ impl TeamView {
                     .rounded(radius::MD)
                     .cursor_pointer()
                     .hover(move |row| row.bg(hover))
+                    .role(Aria::Button)
+                    .aria_label(file_name(&file.path).to_owned())
+                    .keyboard_stop(cx)
                     .child(
                         mono(file_name(&file.path).to_owned(), cx)
                             .min_w_0()
@@ -269,7 +275,10 @@ impl TeamView {
             .icon(IconName::ChevronLeft)
             .label(BACK)
             .ml(-space::S2)
-            .on_click(cx.listener(|this, _, _, cx| this.close_member(cx)));
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.close_member(cx);
+                window.focus(this.walk.focus(), cx);
+            }));
         let page = v_flex()
             .id(ids::TEAM_PAGE)
             .size_full()

@@ -195,8 +195,17 @@ impl Cockpit {
         }
     }
 
-    pub(crate) fn has_stepped_back(&self) -> bool {
+    pub fn has_stepped_back(&self) -> bool {
         let is_seen = self.panel_shown() && self.panel_tab() == PanelTab::Team;
-        self.state.teams.replays && is_seen
+        self.state.teams.replays && is_seen && !self.asks_something()
+    }
+
+    fn asks_something(&self) -> bool {
+        let session = self.selected_session();
+        session.is_some_and(|session| {
+            let told = self.state().timeline(session.id);
+            let is_open = told.is_some_and(|told| told.awaiting_user().is_some());
+            is_open || session.agent_status == AgentStatus::NeedsYou
+        })
     }
 }
