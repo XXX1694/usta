@@ -91,7 +91,7 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let merged = job.await;
             this.update(cx, |this, cx| {
-                let note = merged.unwrap_or_else(GitNote::of);
+                let note = merged.unwrap_or_else(|fault| GitNote::of(*fault));
                 match note.fault.clone().filter(|_| from_the_list) {
                     Some(fault) => {
                         this.slots.problems.insert(project, fault.into());

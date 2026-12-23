@@ -153,7 +153,7 @@ impl ErrandView {
         cx: &mut Context<Self>,
     ) -> Self {
         let shell = cockpit.read(cx).terminals().read(cx).shell().to_owned();
-        let command = Command::in_login_shell(shell, &errand.line());
+        let command = Command::in_login_shell(shell, errand.line());
         let mut options = SpawnOptions::new(command).with_palette(palette(cx));
         if let Some(home) = std::env::home_dir() {
             options = options.in_directory(home);
