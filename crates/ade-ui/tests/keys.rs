@@ -217,6 +217,7 @@ fn keys_reach_the_panel_the_composer_and_the_settings(cx: &mut TestAppContext) {
     let focused = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| composer.focus_handle(cx).is_focused(window))
     };
+    press(cx, "cmd-shift-f");
     assert!(!focused(cx));
     press(cx, "cmd-l");
     assert!(focused(cx));

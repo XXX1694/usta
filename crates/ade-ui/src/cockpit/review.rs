@@ -65,6 +65,10 @@ impl GitNote {
         }
     }
 
+    pub(super) fn only_tells(&self) -> bool {
+        self.fault.is_none() && self.undo.is_none()
+    }
+
     pub fn failed(&self) -> bool {
         self.fault.is_some()
     }
@@ -94,6 +98,7 @@ pub(super) struct Reviews {
     pub(super) notes: Vec<(PathBuf, GitNote)>,
     drafts: Vec<(SessionId, String)>,
     pub(super) waits: HashMap<PathBuf, Task<()>>,
+    pub(super) passing: HashMap<PathBuf, Task<()>>,
 }
 
 impl Reviews {
@@ -219,10 +224,6 @@ impl Cockpit {
         self.reviews.begin(root)
     }
 
-    pub(super) fn finish_review(&mut self, root: &Path, note: Option<GitNote>) {
-        self.reviews.finish(root, note);
-    }
-
     pub fn git_busy(&self, session: SessionId) -> bool {
         self.state
             .session(session)
@@ -336,7 +337,7 @@ impl Cockpit {
                 Some(GitNote::of(*fault))
             }
         };
-        self.reviews.finish(root, note);
+        self.finish_review(root, note, cx);
         self.refresh_git(root, cx);
         cx.notify();
     }

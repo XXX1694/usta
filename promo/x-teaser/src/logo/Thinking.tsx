@@ -1,122 +1,197 @@
 import { color } from "../look";
-import { EYE, HEAD, mix } from "./shape";
+import { EYE, HEAD, inside, mix, PUPIL, spanAt, swaying } from "./shape";
 import { chance, clamp, smooth } from "./state";
 
 const SPARK = "#eafff3";
-const EYE_AT = { x: 299, y: 184 };
+const MIST = "#9ffbe9";
+const DEEP = "#1ea796";
 
 export type ThinkProps = { seconds: number; small?: boolean; id: string; merge?: number };
 
-export const Typed = ({ seconds, small = false, id, merge = 0 }: ThinkProps) => {
-  const rows = small ? 6 : 10;
-  const top = 46;
-  const step = 432 / rows;
-  const gap = (small ? 22 : 11) * (1 - merge);
-  const cycle = 2.4;
+const cycled = (seconds: number, length: number) => (((seconds / length) % 1) + 1) % 1;
+
+const ROWS = 11;
+const TOP = 60;
+const STEP = 400 / ROWS;
+const WRITE = 3;
+const WRITTEN = 0.68;
+
+type Token = { at: number; width: number; tint: string };
+
+const LINES = Array.from({ length: ROWS }, (_, row) => {
+  const { from, to } = spanAt(TOP + (row + 0.5) * STEP, STEP / 2);
+  const tokens: Token[] = [];
+  let at = from - 6;
+  for (let word = 0; at < to + 6; word += 1) {
+    const seed = row * 17 + word * 3 + 1;
+    const width = Math.min(34 + chance(seed) * 104, to + 8 - at);
+    const kind = chance(seed + 90);
+    tokens.push({ at, width, tint: kind > 0.82 ? MIST : kind < 0.24 ? DEEP : color.agent });
+    at += width;
+  }
+  return { from: from - 6, to: to + 8, tokens };
+});
+
+export const Typed = ({ seconds, id, merge = 0 }: ThinkProps) => {
+  const share = cycled(seconds, WRITE);
+  const joined = Math.max(merge, smooth((share - WRITTEN) / 0.09) * (1 - smooth((share - 0.93) / 0.06)));
+  const gone = merge > 0 ? 0 : smooth((share - 0.93) / 0.07);
+  const pen = (share / WRITTEN) * (ROWS + 0.4);
+  const glint = smooth((share - WRITTEN) / 0.06) * (1 - smooth((share - 0.86) / 0.08)) * (1 - merge);
   return (
     <>
-      <path d={HEAD} fill={color.agent} fillOpacity={0.16 * (1 - merge)} />
-      {Array.from({ length: rows }, (_, row) => {
-        const phase = (((seconds / cycle - row / rows) % 1) + 1) % 1;
-        const written = clamp(phase / (0.34 + chance(row + 2) * 0.12));
-        const wiped = smooth((phase - 0.9) / 0.1);
-        const share = Math.max(merge, Math.max(0, mix(0, 1, 1 - (1 - written) ** 1.6) - wiped));
-        const width = 412 * share;
-        const y = top + row * step;
-        const typing = written < 1 && merge < 0.05;
-        return (
-          <g key={row}>
-            <clipPath id={`${id}-row-${row}`}>
-              <rect x={64} y={y + gap / 2} width={width} height={step - gap + 0.6 * merge} rx={(small ? 12 : 9) * (1 - merge)} />
-            </clipPath>
-            <path d={HEAD} fill={color.agent} clipPath={`url(#${id}-row-${row})`} />
-            {typing && (
-              <g clipPath={`url(#${id}-head)`}>
-                <rect x={64 + width - (small ? 44 : 26)} y={y + gap / 2} width={small ? 44 : 26} height={step - gap} rx={small ? 12 : 8} fill={SPARK} />
-              </g>
-            )}
-          </g>
-        );
-      })}
       <clipPath id={`${id}-head`}>
         <path d={HEAD} />
       </clipPath>
+      <path d={HEAD} fill={color.agent} fillOpacity={0.13 * (1 - merge)} />
+      <g clipPath={`url(#${id}-head)`} opacity={1 - gone}>
+        {LINES.map(({ from, to, tokens }, row) => {
+          const done = clamp((pen - row) / 1.12);
+          const edge = mix(from, to, Math.max(merge, 1 - (1 - done) ** 1.25));
+          const gap = 10 * (1 - joined);
+          const y = TOP + row * STEP + gap / 2;
+          const height = STEP - gap + 0.8 * joined;
+          const typing = done > 0 && done < 1 && merge < 0.05;
+          return (
+            <g key={row}>
+              {tokens.map(({ at, width, tint }, word) => {
+                const long = Math.min(width, edge - at) - 9 * (1 - joined) + 0.8 * joined;
+                return long <= 0 ? null : (
+                  <g key={word}>
+                    <rect x={at} y={y} width={long} height={height} rx={7 * (1 - joined)} fill={tint} />
+                    <rect x={at} y={y} width={long} height={height} fill={color.agent} opacity={joined} />
+                  </g>
+                );
+              })}
+              {typing && <rect x={edge - 4} y={y - 3} width={15} height={height + 6} rx={4} fill={SPARK} />}
+            </g>
+          );
+        })}
+      </g>
+      <path d={HEAD} fill={color.agent} opacity={smooth((joined - 0.86) / 0.14) * (1 - gone)} />
       <path d={EYE} fill={color.ground} />
+      <path d={EYE} fill={SPARK} opacity={glint} />
     </>
   );
 };
+
+const GRID = 19;
+const MIND = { x: 262, y: 176 };
+const FAR = 330;
+const PULSE = 1.5;
+
+const DOTS = Array.from({ length: 27 }, (_, row) => {
+  const y = 56 + row * GRID * 0.866;
+  return Array.from({ length: 27 }, (_, column) => ({ x: 24 + (column + (row % 2) / 2) * GRID, y }));
+})
+  .flat()
+  .filter(({ x, y }) => [-5, 5].every((step) => inside(x + step, y) && inside(x, y + step)));
+
+const wind = (seconds: number, x: number, y: number) => Math.sin(seconds * 2.6 - y * 0.013) * 9 * clamp((230 - x) / 190);
 
 const swayed = (seconds: number) => {
-  const wave = (index: number) => Math.sin(seconds * 3.4 - index * 0.9) * 13;
-  return `M92 232C92 130 174 54 278 54C388 54 466 132 466 238C466 270 460 296 447 322C440 288 416 266 380 266H318C303 266 295 274 297 288C301 334 320 370 350 400L${262 + wave(0) * 0.7} ${470 + wave(0) * 0.2}V404L${170 + wave(1)} ${470 + wave(1) * 0.2}V398L${74 + wave(2) * 1.25} ${458 - wave(2) * 0.3}C88 400 92 330 92 232Z`;
+  const tip = (x: number, y: number) => ({ x: wind(seconds, x, y) * 1.15, y: wind(seconds, x, y) * -0.3 });
+  return swaying([tip(282, 456), tip(191, 456), tip(101, 439), tip(48, 387), tip(60, 287)]);
 };
 
-export const Shining = ({ seconds, small = false, id, merge = 0 }: ThinkProps) => {
-  const run = (seconds / 1.7) % 1;
-  const at = mix(-0.22, 1.24, run);
-  const met = smooth(1 - Math.abs(run - 0.6) / 0.2);
-  const shape = swayed(seconds);
-  const wide = small ? 0.34 : 0.26;
-  const stop = (offset: number, strength: number, tint: string) => <stop offset={clamp(offset)} stopColor={tint} stopOpacity={strength} />;
+export const Shining = ({ seconds, merge = 0 }: ThinkProps) => {
+  const beat = cycled(seconds, PULSE);
+  const spark = smooth(beat / 0.1) * (1 - smooth((beat - 0.14) / 0.42));
+  const shown = 1 - merge;
   return (
     <>
-      <linearGradient id={`${id}-light`} gradientUnits="userSpaceOnUse" x1={90} y1={450} x2={430} y2={80}>
-        {stop(at - wide, 0, color.agent)}
-        {stop(at - wide * 0.4, 0.95, color.agent)}
-        {stop(at, 1, SPARK)}
-        {stop(at + wide * 0.16, 0.9, color.agent)}
-        {stop(at + wide * 0.4, 0, color.agent)}
-      </linearGradient>
-      <path d={shape} fill={color.agent} fillOpacity={mix(small ? 0.42 : 0.34, 1, merge)} />
-      <path d={shape} fill={`url(#${id}-light)`} opacity={1 - merge} />
+      <path d={swayed(seconds)} fill={color.agent} fillOpacity={mix(0.13, 1, merge)} />
+      {DOTS.map(({ x, y }) => {
+        const away = Math.hypot(x - MIND.x, y - MIND.y) / FAR;
+        const wave = [0, 1].reduce((sum, back) => {
+          const front = (beat + back) * 0.82;
+          return sum + Math.exp(-(((away - front) / (away > front ? 0.05 : 0.17)) ** 2)) * (1 - 0.45 * back);
+        }, 0);
+        const lift = clamp(wave);
+        return (
+          <circle
+            key={`${x}-${y}`}
+            cx={x + wind(seconds, x, y)}
+            cy={y - wind(seconds, x, y) * 0.26}
+            r={3 + 5.4 * lift}
+            fill={lift > 0.8 ? SPARK : lift > 0.5 ? MIST : color.agent}
+            opacity={(0.42 + 0.58 * lift) * shown}
+          />
+        );
+      })}
       <path d={EYE} fill={color.ground} />
-      <path d={EYE} fill={SPARK} opacity={met * (1 - merge)} />
+      <path d={EYE} fill={SPARK} opacity={(0.22 + 0.78 * spark) * shown} />
     </>
   );
 };
 
-const CODE = Array.from({ length: 8 }, (_, row) => {
-  let left = 530 + (row % 3) * 22;
-  return Array.from({ length: 2 + (row % 2) }, (_, word) => {
-    const width = 30 + chance(row * 5 + word + 1) * 46;
-    const at = left;
-    left += width + 14;
-    return { at, width };
-  });
+const SCREEN = { x: 548, y: 66, row: 45, rows: 8 };
+const READ = 0.44;
+
+const CODE = Array.from({ length: SCREEN.rows }, (_, row) => {
+  const indent = [0, 1, 2, 2, 1, 1, 2, 0][row] * 22;
+  const words: { at: number; width: number }[] = [];
+  let at = indent;
+  for (let word = 0; word < (row % 3 === 0 ? 2 : 3); word += 1) {
+    const width = 30 + chance(row * 5 + word + 1) * 48;
+    words.push({ at, width });
+    at += width + 13;
+  }
+  return { words, from: indent, to: at - 13 };
 });
 
-export const Scanning = ({ seconds, small = false, id, merge = 0 }: ThinkProps) => {
-  const turn = (seconds / 2.6) % 1;
-  const swing = -Math.cos(turn * Math.PI * 2);
-  const angle = swing * 19 + 5;
-  const reach = small ? 330 : 600;
-  const spread = small ? 11 : 7;
-  const edge = (degrees: number) => {
-    const radians = (degrees * Math.PI) / 180;
-    return `${EYE_AT.x + Math.cos(radians) * reach} ${EYE_AT.y + Math.sin(radians) * reach}`;
+export const Scanning = ({ seconds, id, merge = 0 }: ThinkProps) => {
+  const total = SCREEN.rows * READ;
+  const now = ((seconds % total) + total) % total;
+  const row = Math.min(SCREEN.rows - 1, Math.floor(now / READ));
+  const along = smooth((now / READ - row) / 0.84);
+  const jump = smooth((now / READ - row - 0.84) / 0.16);
+  const line = CODE[row];
+  const next = CODE[(row + 1) % SCREEN.rows];
+  const height = (index: number) => SCREEN.y + index * SCREEN.row + 9;
+  const look = {
+    x: SCREEN.x + mix(mix(line.from, line.to, along), next.from, jump),
+    y: mix(height(row), height((row + 1) % SCREEN.rows), jump),
   };
   const shown = 1 - merge;
-  const flicker = 0.95 + 0.05 * Math.sin(seconds * 21);
+  const turn = Math.atan2(look.y - PUPIL.y, look.x - PUPIL.x) * (180 / Math.PI);
+  const nod = clamp((turn - 14) * 0.2, -5, 5) * shown;
+  const eye = { x: PUPIL.x + 6, y: PUPIL.y + nod * 1.6 };
+  const reach = Math.hypot(look.x - eye.x, look.y - eye.y);
+  const ahead = { x: (look.x - eye.x) / reach, y: (look.y - eye.y) / reach };
+  const cone = (wide: number) => {
+    const end = { x: look.x + ahead.x * 26, y: look.y + ahead.y * 26 };
+    return `M${eye.x} ${eye.y}L${end.x - ahead.y * wide} ${end.y + ahead.x * wide}L${end.x + ahead.y * wide} ${end.y - ahead.x * wide}Z`;
+  };
   return (
     <>
-      {!small &&
-        CODE.map((words, row) => {
-          const y = 52 + row * 44;
-          const seen = Math.atan2(y + 8 - EYE_AT.y, 640 - EYE_AT.x) * (180 / Math.PI);
-          const lit = smooth(1 - Math.abs(seen - angle) / 11);
-          return words.map(({ at, width }) => <rect key={`${row}-${at}`} x={at} y={y} width={width} height={16} rx={8} fill={lit > 0.5 ? SPARK : color.agent} fillOpacity={(0.16 + lit * 0.8) * shown} />);
-        })}
-      <g transform={`rotate(${swing * 3.4 * shown} 200 430)`}>
-        <path d={HEAD} fill={color.agent} />
-        <path d={EYE} fill={color.ground} />
-        <path d={EYE} fill={SPARK} opacity={shown * flicker} />
-      </g>
-      <radialGradient id={`${id}-beam`} gradientUnits="userSpaceOnUse" cx={EYE_AT.x} cy={EYE_AT.y} r={reach}>
-        <stop offset="0" stopColor={SPARK} stopOpacity={0.95} />
-        <stop offset="0.3" stopColor="#9ffbe9" stopOpacity={0.5} />
+      <radialGradient id={`${id}-beam`} gradientUnits="userSpaceOnUse" cx={eye.x} cy={eye.y} r={reach + 30}>
+        <stop offset="0" stopColor={SPARK} stopOpacity={0.9} />
+        <stop offset="0.45" stopColor={MIST} stopOpacity={0.45} />
         <stop offset="1" stopColor={color.agent} stopOpacity={0} />
       </radialGradient>
-      <path d={`M${EYE_AT.x} ${EYE_AT.y}L${edge(angle - spread)}L${edge(angle + spread)}Z`} fill={`url(#${id}-beam)`} opacity={shown * flicker} />
+      <g opacity={shown * (1 - 0.55 * jump)}>
+        <path d={cone(38)} fill={`url(#${id}-beam)`} opacity={0.45} />
+        <path d={cone(17)} fill={`url(#${id}-beam)`} />
+      </g>
+      {CODE.map(({ words, from, to }, index) => {
+        const since = (now - index * READ + total) % total;
+        return words.map(({ at, width }) => {
+          const met = clamp((since / READ / 0.84 - (at - from) / Math.max(1, to - from)) / 0.3);
+          const lit = since < READ * 5 ? smooth(met) * (1 - smooth((since - READ * 0.9) / (READ * 3.4))) : 0;
+          return (
+            <g key={`${index}-${at}`} opacity={shown}>
+              <rect x={SCREEN.x + at} y={height(index) - 9} width={width} height={18} rx={9} fill={color.agent} fillOpacity={0.2 + 0.5 * lit} />
+              <rect x={SCREEN.x + at} y={height(index) - 9} width={width} height={18} rx={9} fill={SPARK} fillOpacity={lit * lit} />
+            </g>
+          );
+        });
+      })}
+      <g transform={`rotate(${nod} 200 430)`}>
+        <path d={HEAD} fill={color.agent} />
+        <path d={EYE} fill={color.ground} />
+        <path d={EYE} fill={SPARK} opacity={shown} />
+      </g>
     </>
   );
 };

@@ -32,6 +32,7 @@ pub struct Worktrees {
     pub repository: bool,
     pub has_commits: bool,
     pub base: Option<String>,
+    pub free_branch: Option<String>,
     pub slots: Vec<SlotRow>,
 }
 
@@ -74,6 +75,10 @@ impl Cockpit {
 
     pub fn worktrees(&self, project: ProjectId) -> Option<&Arc<Worktrees>> {
         self.slots.known.get(&project)
+    }
+
+    pub fn is_surveying(&self, project: ProjectId) -> bool {
+        self.slots.surveys.is_under_way(project)
     }
 
     pub fn preparing_slot(&self) -> bool {

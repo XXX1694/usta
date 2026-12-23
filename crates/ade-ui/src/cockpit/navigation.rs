@@ -31,6 +31,18 @@ impl PanelTab {
 }
 
 impl Cockpit {
+    pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.show_panel(PanelTab::Changes, cx);
+        self.open_session(id, cx);
+    }
+
+    pub fn set_pending_only(&mut self, pending_only: bool, cx: &mut Context<Self>) {
+        if self.pending_only != pending_only {
+            self.pending_only = pending_only;
+            cx.notify();
+        }
+    }
+
     pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
         let has_a_team = self.team().is_some();
         let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;

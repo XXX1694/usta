@@ -208,3 +208,15 @@ fn names_of_files_are_never_copied() {
         assert!(fault.is_private, "{error}");
     }
 }
+
+#[test]
+fn the_agent_is_told_which_folder_holds_a_merge_somebody_disturbed() {
+    for snag in [Snag::WentOn, Snag::MergePartlyThere, Snag::MergeStands] {
+        let fault = about_snag(snag, &doing(), Around::default());
+        let Some(Mend::Ask(_, words)) = &fault.main else {
+            panic!("{snag:?} asks nobody");
+        };
+        assert!(words.ends_with("The folder is /work/shop"), "{words}");
+        assert!(!words.contains("this folder") && !words.contains("the server"));
+    }
+}

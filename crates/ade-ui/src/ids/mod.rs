@@ -37,8 +37,6 @@ pub use subagent::*;
 pub use team::*;
 pub use worktrees::*;
 
-pub const REFUSAL_QUIT: &str = "refusal-quit";
-pub const REFUSAL_MARK: &str = "refusal-mark";
 pub const SIDEBAR_EDGE: &str = "sidebar-edge";
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";

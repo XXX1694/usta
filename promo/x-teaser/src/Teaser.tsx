@@ -8,8 +8,9 @@ import { Facts } from "./scenes/Facts";
 import { Home } from "./scenes/Home";
 import { Phone } from "./scenes/Phone";
 import { Report } from "./scenes/Report";
+import { States } from "./scenes/States";
 import { Touch } from "./scenes/Touch";
-import { SOUNDS } from "./sounds";
+import { NEAR, SOUNDS } from "./sounds";
 import { beat, CUTS } from "./time";
 
 const SCENES: [string, ComponentType, number, number][] = [
@@ -18,13 +19,13 @@ const SCENES: [string, ComponentType, number, number][] = [
   ["Touch", Touch, CUTS.touch, CUTS.board],
   ["Board", Board, CUTS.board, CUTS.report],
   ["Report", Report, CUTS.report, CUTS.home],
-  ["Home", Home, CUTS.home, CUTS.facts],
+  ["Home", Home, CUTS.home, CUTS.states],
+  ["States", States, CUTS.states, CUTS.facts],
   ["Facts", Facts, CUTS.facts, CUTS.close],
   ["Close", Close, CUTS.close, CUTS.end],
 ];
 
-const CRY = beat(CUTS.close) + 20;
-const under = (frame: number) => interpolate(frame, [CRY - 8, CRY + 6, CRY + 100, CRY + 170], [0.9, 0.55, 0.55, 0.9], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+const under = (frame: number) => interpolate(frame, [NEAR - 8, NEAR + 6, NEAR + 120, NEAR + 190], [0.94, 0.78, 0.78, 0.94], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
 export const Teaser = ({ music }: { music: boolean }) => (
   <AbsoluteFill style={{ background: color.ground, overflow: "hidden" }}>
@@ -36,7 +37,7 @@ export const Teaser = ({ music }: { music: boolean }) => (
     {music && <Html5Audio src={staticFile("audio/score.wav")} volume={under} />}
     {SOUNDS.map(({ at, file, level, length }) => (
       <Sequence key={`${file}-${at}`} name={file} from={at} durationInFrames={length}>
-        <Html5Audio src={staticFile(`audio/${file}.mp3`)} volume={level} />
+        <Html5Audio src={staticFile(`audio/${file}`)} volume={level} />
       </Sequence>
     ))}
   </AbsoluteFill>

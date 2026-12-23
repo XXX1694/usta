@@ -8,9 +8,24 @@
 - The team: when Claude gives work to several agents, a tab of the side panel (`⌘⇧T`) shows them as one list: who called whom, what each does, how long and beside whom it worked, who waits for you and which file two of them changed. A click on an agent opens its task, steps, report and files, with one step to its place in the chat or to its changes. When the question of an agent is out of sight in the chat, it can be answered there. Replay shows in a few seconds how the work went.
 - The chat and the team tell the same time, name and number of agents. An agent called by another agent has its own sign, not the one of its caller.
 - The chat names whom an agent wrote to, and says when a message did not arrive.
+- `New version` at the foot of the sidebar, when a newer Usta is out: a click opens its download page. Usta asks GitHub once a day and sends nothing about you; Settings → Usta switches it off and shows the version you have.
+- `Report a Problem…` in the Help menu and `About Usta`: the versions of Usta, macOS and Claude Code, the chip and the state of your sessions, to copy for GitHub. Paths, names, code and keys are never in it, and you see the whole text before.
+
+### Changed
+
+- A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there.
+- A session in a new worktree gets a free branch name by itself, and a project whose last session ran in a worktree offers one again: `⌘N` and Enter.
+- Write to a session that has ended and it goes on: Enter resumes it and sends the message.
+- After a restart the sessions that were open stand where they stood, in the sidebar and on Home, with the last words of the agent, for three days or until you archive them.
+- "Committed as", "Pushed" and "Merged" go by themselves after ten seconds. A note with Undo stays.
+- An allowed command stands once in the chat, and Open PR rests until the branch has a commit of its own.
+- Preview goes to the address the server printed. A second session whose server got another port no longer opens the page of the first one.
 
 ### Fixed
 
+- After a start in a new worktree, and in the first session you open after a start of Usta, the message box has the keyboard. What you typed was lost there.
+- When a notice such as "Your 5-hour limit is used up" came or went, the chat could flash empty for a moment.
+- A phone that goes away in the middle says "It does not answer. It may have been closed." instead of the words of adb.
 - The limits of the plan, the price and the exact context come in a worktree too, when another settings file of the repository has a status line of another Usta. A status line of your own there stays, and the project's page says so.
 - A folder that carries the hooks of Usta is no longer taken for a moved project by that alone. Usta knows the folder itself, or asks. Who still works in the old folder stays there, and Usta takes its lines out of a folder it leaves.
 - A part of the history that cannot be read no longer says that nothing is saved. A new history also takes the open conversations along.

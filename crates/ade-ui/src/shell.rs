@@ -86,6 +86,7 @@ impl Shell {
             );
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
+            cockpit.restore_left_open(kept.left_open.clone(), cx);
         });
         sidebar.update(cx, |sidebar, cx| {
             sidebar.restore_folded(&kept.folded, cx);
@@ -160,6 +161,7 @@ impl Shell {
         let sidebar_hidden = view.sidebar_hidden();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
+        let left_open = view.open_now();
         let sidebar = self.sidebar.read(cx);
         let folded = sidebar.folded();
         let (commits_hidden, commits_height) = (sidebar.commits_hidden(), sidebar.commits_height());
@@ -170,6 +172,7 @@ impl Shell {
             kept.panel_hidden = panel_hidden;
             kept.panel_waits = panel_waits;
             kept.pinned = pinned;
+            kept.left_open = left_open;
             kept.folded = folded;
             kept.commits_hidden = commits_hidden;
             kept.commits_height = commits_height.map(f32::from);

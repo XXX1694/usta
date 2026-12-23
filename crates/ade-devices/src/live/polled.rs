@@ -150,8 +150,9 @@ fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
                 failures += 1;
                 let is_relieved = relief.is_here();
                 if failures == PATIENCE && !*is_relieved {
+                    tracing::warn!(%error, "the pictures of a device stopped");
                     feed.say(State::Lost {
-                        why: error.to_string(),
+                        why: error.plainly().to_owned(),
                         retrying: true,
                     });
                 }

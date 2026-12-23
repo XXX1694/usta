@@ -4,7 +4,9 @@ mod support;
 
 use std::fs;
 
-use ade_git::{ChangeKind, FileStatus, ahead_of, default_branch, is_repository, snapshot};
+use ade_git::{
+    ChangeKind, FileStatus, ahead_of, default_branch, free_branch, is_repository, snapshot,
+};
 use support::Repo;
 
 fn status(path: &str, staged: Option<ChangeKind>, unstaged: Option<ChangeKind>) -> FileStatus {
@@ -244,4 +246,23 @@ fn only_folders_inside_a_worktree_are_repositories() {
     assert!(!is_repository(plain.path()));
     assert!(snapshot(plain.path()).is_err());
     assert_eq!(snapshot(&repo.path("nested/deep")).unwrap().root, repo.root);
+}
+
+#[test]
+fn a_free_branch_is_one_nobody_has_here_or_on_the_server() {
+    let repo = Repo::new();
+    let free = || free_branch(&repo.root, "task/dec-24").unwrap();
+    assert_eq!(free(), "task/dec-24");
+    repo.git(&["branch", "task/dec-24"]);
+    assert_eq!(free(), "task/dec-24-2");
+    repo.git(&["update-ref", "refs/remotes/origin/task/dec-24-2", "HEAD"]);
+    assert_eq!(free(), "task/dec-24-3");
+    repo.git(&["branch", "-D", "task/dec-24"]);
+    repo.git(&["update-ref", "-d", "refs/remotes/origin/task/dec-24-2"]);
+    repo.git(&["branch", "task"]);
+    assert_eq!(
+        free(),
+        "task-dec-24",
+        "a branch called task leaves no room below it"
+    );
 }

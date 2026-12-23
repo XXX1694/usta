@@ -4,6 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::axe::AxeHand;
+use super::source::NO_PICTURE;
 use super::way::{End, Power, Running, Stage};
 use crate::device::Device;
 use crate::error::DeviceError;
@@ -53,7 +54,8 @@ impl Shots {
                     if pace != Pace::Paused
                         && let Err(error) = camera.shoot()
                     {
-                        camera.stage.ended(End::Broke(error.to_string()));
+                        tracing::warn!(%error, "the simulator gave no screenshot");
+                        camera.stage.ended(End::Broke(NO_PICTURE.to_owned()));
                         return;
                     }
                 }

@@ -15,7 +15,7 @@ const BOOTING: &str = "Booting";
 const SHUT_DOWN: &str = "The simulator was shut down.";
 const DELETED: &str = "The simulator was deleted.";
 const NO_ANSWER: &str = "it did not answer";
-const NO_PICTURE: &str = "it gave no picture";
+pub(super) const NO_PICTURE: &str = "it gave no picture";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Patience {

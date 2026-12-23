@@ -1,0 +1,175 @@
+use ade_bridge::readiness::{Account, ClaudeCode, Method, Readiness};
+use ade_core::{Prefs, TaskSession};
+use gpui_kit::{App, Pixels, Size};
+
+use crate::cockpit::Cockpit;
+use crate::prefs;
+use crate::status::status_label;
+use crate::trouble::report::{Versions, scrubbed};
+
+pub(super) struct Facts {
+    account: &'static str,
+    prefs: Prefs,
+    projects: usize,
+    connected: usize,
+    sessions: Vec<&'static str>,
+    in_worktrees: usize,
+    troubles: Vec<String>,
+    missed: u64,
+    window: (u32, u32),
+    is_still: bool,
+}
+
+fn account_of(readiness: &Readiness) -> &'static str {
+    match (&readiness.claude, &readiness.account) {
+        (ClaudeCode::Missing, _) => "Claude Code is missing",
+        (ClaudeCode::Broken, _) => "Claude Code does not start",
+        (ClaudeCode::Outdated(_), _) => "Claude Code is too old",
+        (_, Account::SignedIn(Method::Subscription(_))) => "signed in with a plan",
+        (_, Account::SignedIn(Method::ApiKey)) => "signed in with a key",
+        (_, Account::SignedIn(Method::Cloud(_))) => "signed in through a cloud",
+        (_, Account::SignedIn(Method::Gateway)) => "signed in through a gateway",
+        (_, Account::SignedIn(Method::Other)) => "signed in",
+        (_, Account::SignedOut) => "signed out",
+        (_, Account::Expired) => "sign-in expired",
+        (_, Account::Checking | Account::Unknown(_)) => "account not known",
+    }
+}
+
+fn trouble_of(session: &TaskSession) -> Option<String> {
+    let trouble = session.trouble.as_ref()?;
+    let code = trouble.code.as_deref().map(scrubbed);
+    let code = code.map(|code| format!(" ({code})")).unwrap_or_default();
+    Some(format!("{}{code}", trouble.cause.brief()))
+}
+
+impl Facts {
+    pub(super) fn of(cockpit: &Cockpit, window: Size<Pixels>, cx: &App) -> Self {
+        let state = cockpit.state();
+        let open: Vec<_> = state.active_sessions().collect();
+        let of_projects = state
+            .projects()
+            .iter()
+            .filter_map(|project| cockpit.fault_of_project(project.id));
+        let mut troubles: Vec<String> = cockpit
+            .fault_of_the_app(cx)
+            .into_iter()
+            .chain(of_projects)
+            .map(|fault| fault.name.to_owned())
+            .chain(
+                state
+                    .sessions()
+                    .iter()
+                    .filter_map(|known| trouble_of(known)),
+            )
+            .collect();
+        troubles.sort();
+        troubles.dedup();
+        let mut sessions: Vec<&'static str> = open
+            .iter()
+            .map(|session| status_label(session.agent_status))
+            .collect();
+        sessions.sort_unstable();
+        Self {
+            account: account_of(cockpit.readiness()),
+            prefs: prefs::current(cx),
+            projects: state.projects().len(),
+            connected: cockpit.projects_with_hooks(),
+            sessions,
+            in_worktrees: open.iter().filter(|session| session.slot.is_some()).count(),
+            troubles,
+            missed: cockpit.skipped_events(),
+            window: (
+                f32::from(window.width) as u32,
+                f32::from(window.height) as u32,
+            ),
+            is_still: cx.reduce_motion(),
+        }
+    }
+
+    pub(super) fn told(&self, versions: &Versions) -> String {
+        let Prefs {
+            default_model,
+            default_effort,
+            default_mode,
+            orchestrator,
+            ..
+        } = self.prefs;
+        let on = |on: bool| if on { "on" } else { "off" };
+        let mut lines = vec![
+            versions.line().replace(", ", "\n"),
+            format!("Account: {}", self.account),
+            format!(
+                "New sessions: {}, {}, {}",
+                default_model.label(),
+                default_effort.label(),
+                default_mode.label()
+            ),
+            format!("Orchestrator: {}", on(orchestrator)),
+            format!("Projects: {}, {} connected", self.projects, self.connected),
+            format!("Open sessions: {}", self.counted()),
+            format!("Window: {} × {}", self.window.0, self.window.1),
+            format!("Reduce motion: {}", on(self.is_still)),
+        ];
+        if self.missed > 0 {
+            lines.push(format!("Missed updates: {}", self.missed));
+        }
+        if !self.troubles.is_empty() {
+            lines.push(format!("Trouble: {}", self.troubles.join("; ")));
+        }
+        lines.join("\n")
+    }
+
+    fn counted(&self) -> String {
+        let kinds = self.sessions.chunk_by(|one, next| one == next);
+        let kinds = kinds.map(|same| format!("{} {}", same.len(), same[0].to_lowercase()));
+        let apart = (self.in_worktrees > 0).then(|| format!("{} in worktrees", self.in_worktrees));
+        let kinds: Vec<String> = kinds.chain(apart).collect();
+        match kinds.is_empty() {
+            true => "none".to_owned(),
+            false => kinds.join(", "),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_states_are_counted_in_plain_words() {
+        let facts = Facts {
+            account: "signed in with a plan",
+            prefs: Prefs::default(),
+            projects: 3,
+            connected: 2,
+            sessions: vec!["Idle", "Idle", "Working"],
+            in_worktrees: 1,
+            troubles: vec!["Plan limit used up (rate_limit)".to_owned()],
+            missed: 0,
+            window: (1440, 900),
+            is_still: false,
+        };
+        let versions = Versions {
+            usta: "0.2.0".to_owned(),
+            build: Some("31".to_owned()),
+            macos: Some("26.3".to_owned()),
+            chip: Some("Apple M3 Pro".to_owned()),
+            claude: Some("2.1.357".to_owned()),
+        };
+        assert_eq!(
+            facts.told(&versions),
+            "Usta 0.2.0 (31)\n\
+             macOS 26.3 on Apple M3 Pro\n\
+             Claude Code 2.1.357\n\
+             Account: signed in with a plan\n\
+             New sessions: Opus, High, Auto\n\
+             Orchestrator: on\n\
+             Projects: 3, 2 connected\n\
+             Open sessions: 2 idle, 1 working, 1 in worktrees\n\
+             Window: 1440 × 900\n\
+             Reduce motion: off\n\
+             Trouble: Plan limit used up (rate_limit)"
+        );
+    }
+}

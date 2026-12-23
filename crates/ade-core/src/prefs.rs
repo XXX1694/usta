@@ -52,6 +52,8 @@ pub struct Prefs {
     #[serde(deserialize_with = "known_or_usual")]
     pub compact_at: Option<u32>,
     pub reduce_motion: Option<bool>,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub look_for_releases: bool,
 }
 
 impl Default for Prefs {
@@ -68,6 +70,7 @@ impl Default for Prefs {
             team_by_size: false,
             compact_at: None,
             reduce_motion: None,
+            look_for_releases: true,
         }
     }
 }
@@ -140,6 +143,10 @@ where
 
 fn on_unless_told<'de, D: Deserializer<'de>>(source: D) -> Result<bool, D::Error> {
     Ok(Value::deserialize(source)?.as_bool().unwrap_or(true))
+}
+
+fn off_if_unclear<'de, D: Deserializer<'de>>(source: D) -> Result<bool, D::Error> {
+    Ok(Value::deserialize(source)?.as_bool().unwrap_or(false))
 }
 
 fn staging(path: &Path) -> PathBuf {

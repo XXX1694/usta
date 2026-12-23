@@ -1,5 +1,5 @@
-use ade_core::{Cause, Limit, ModelChoice, SessionId};
-use gpui_kit::{AppContext as _, ClipboardItem, Context, Focusable as _, Window};
+use ade_core::{AgentKind, Cause, Limit, ModelChoice, SessionId};
+use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Focusable as _, Window};
 
 use crate::cockpit::Going;
 use crate::session::SessionView;
@@ -98,12 +98,22 @@ impl SessionView {
             cockpit.restart_the_signed_in(window, cx);
             cockpit.hands_back_the_keyboard(window, cx)
         });
-        if gives_back {
+        if gives_back || self.nobody_has_the_keyboard(window, cx) {
             self.composer.focus_handle(cx).focus(window, cx);
         }
         self.note_the_keyboard(window, cx);
         self.take_back_unsent(window, cx);
         self.forget_what_went_on(cx);
+    }
+
+    fn nobody_has_the_keyboard(&mut self, window: &Window, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let shown = view.shown_session();
+        let has_come = std::mem::replace(&mut self.notice.in_view, shown) != shown;
+        let is_a_chat = shown
+            .and_then(|id| view.state().session(id))
+            .is_some_and(|session| session.agent == AgentKind::Claude);
+        has_come && is_a_chat && window.focused(cx).is_none()
     }
 
     fn forget_what_went_on(&mut self, cx: &mut Context<Self>) {
