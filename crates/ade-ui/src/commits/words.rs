@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use ade_git::{Commit, Distance, History, Name, NameKind, Standing};
+use ade_git::{Commit, Distance, End, History, Name, NameKind, Standing};
 use chrono::{DateTime, Datelike, Local, TimeDelta, Utc};
 
 use super::look::Look;
@@ -15,9 +15,14 @@ const ONLY_HERE: &str = "Only on this Mac, not pushed yet";
 const ON_THE_SERVER: &str = "Also on the server";
 const ONLY_THERE: &str = "Only on the server, not pulled yet";
 const HERE: &str = "You are here";
+pub(super) const ALONE: &str = "only here";
+pub(super) const ALONE_TOLD: &str = "This branch is not on the server yet";
 const AT_WORK: &str = "An agent is at work here";
 const PACKED: &str = "Several lines run together here";
-pub(super) const OLDER: &str = "Older commits are not on this Mac";
+const OLDER: &str = "Older commits are not on this Mac";
+const TOO_LONG: &str = "Older commits are not shown";
+const BROKEN: &str = "An older commit cannot be read";
+const UNBORN: &str = "No commit on this branch yet";
 const FEW_DAYS: i64 = 14;
 const JUST_NOW: TimeDelta = TimeDelta::minutes(5);
 const THIS_HOUR: TimeDelta = TimeDelta::hours(1);
@@ -80,7 +85,9 @@ fn merged(subject: &str) -> Option<String> {
     let kind = prefix(subject);
     if subject.starts_with(MERGE) && kind > 0 {
         let what = subject[kind..].trim_start();
-        let what = what.split_once(INTO).map_or(what, |(what, _)| what);
+        let into = what.rsplit_once(INTO);
+        let into = into.filter(|(_, branch)| !branch.contains(' '));
+        let what = into.map_or(what, |(what, _)| what);
         return Some(format!("Merge {what}"));
     }
     let (kind, rest) = subject.strip_prefix("Merge ")?.split_once(' ')?;
@@ -135,6 +142,7 @@ fn standing(history: &History, at: usize) -> Option<&'static str> {
         Standing::Shared => history.has_server().then_some(ON_THE_SERVER),
         Standing::OnlyHere => Some(ONLY_HERE),
         Standing::OnlyThere => Some(ONLY_THERE),
+        Standing::Untold => None,
     }
 }
 
@@ -149,6 +157,15 @@ pub(super) fn sign(look: &Look, at: usize) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
+pub(super) fn end(end: End) -> Option<&'static str> {
+    match end {
+        End::First | End::Reading => None,
+        End::Shallow => Some(OLDER),
+        End::TooLong => Some(TOO_LONG),
+        End::Broken => Some(BROKEN),
+    }
+}
+
 pub(super) fn more_branches(count: usize) -> String {
     match count {
         1 => "1 more branch".to_owned(),
@@ -158,6 +175,7 @@ pub(super) fn more_branches(count: usize) -> String {
 
 pub(super) fn here(history: &History) -> String {
     let mut lines = vec![HERE.to_owned()];
+    lines.extend(history.unborn().map(|_| UNBORN.to_owned()));
     let folder = history.here().and_then(|name| name.folder.as_deref());
     lines.extend(folder.map(home_path));
     lines.join("\n")
@@ -195,9 +213,6 @@ pub(super) fn told(history: &History, at: usize, commit: &Commit) -> String {
     let names: Vec<String> = history.names(at).iter().map(called).collect();
     if !names.is_empty() {
         lines.push(names.join(", "));
-    }
-    if history.is_shallow() && commit.parents.is_empty() {
-        lines.push(OLDER.to_owned());
     }
     lines.join("\n")
 }
@@ -247,6 +262,11 @@ mod tests {
             ("Merge tag 'v1.2'", "Merge v1.2"),
             ("merge: first-day into fd/commits", "Merge first-day"),
             ("merge: the totals", "Merge the totals"),
+            (
+                "merge: turn the list into a tree",
+                "Merge turn the list into a tree",
+            ),
+            ("merge: a into b into c", "Merge a into b"),
             ("Merge the two lists", "Merge the two lists"),
             ("Merge branch", "Merge branch"),
         ] {

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -24,7 +24,9 @@ const TREE_COMES_FIRST: f32 = 10_000.;
 pub(super) struct Commits {
     chronicle: Entity<Chronicle>,
     tree: Entity<Tree>,
-    shown: bool,
+    hidden: bool,
+    asked: Option<ProjectId>,
+    was_open: bool,
     height: Option<Pixels>,
     lit: Option<SessionId>,
 }
@@ -38,7 +40,9 @@ impl Commits {
         Self {
             chronicle,
             tree,
-            shown: false,
+            hidden: false,
+            asked: None,
+            was_open: false,
             height: None,
             lit: None,
         }
@@ -54,34 +58,55 @@ fn most_of(window: Pixels) -> Pixels {
 
 impl Sidebar {
     pub fn show_commits(&mut self, shown: bool, cx: &mut Context<Self>) {
-        if self.commits.shown == shown {
-            return;
-        }
-        self.commits.shown = shown;
+        let chronicle = self.commits.chronicle.read(cx);
+        let (project, has_a_tree) = (chronicle.project(), chronicle.has_a_tree());
+        self.commits.asked = project.filter(|_| shown);
+        self.commits.was_open = shown;
+        self.hide_commits(!shown && has_a_tree != Some(false), cx);
+    }
+
+    fn hide_commits(&mut self, hidden: bool, cx: &mut Context<Self>) {
+        self.commits.hidden = hidden;
         self.commits
             .chronicle
-            .update(cx, |chronicle, cx| chronicle.set_looked_at(shown, cx));
+            .update(cx, |chronicle, cx| chronicle.set_looked_at(!hidden, cx));
         cx.notify();
     }
 
-    pub fn commits_shown(&self) -> bool {
-        self.commits.shown
+    pub fn commits_shown(&self, cx: &App) -> bool {
+        let chronicle = self.commits.chronicle.read(cx);
+        let Some(project) = chronicle.project().filter(|_| !self.commits.hidden) else {
+            return false;
+        };
+        let has_a_tree = chronicle.has_a_tree().unwrap_or(self.commits.was_open);
+        self.commits.asked == Some(project) || has_a_tree
+    }
+
+    pub fn commits_hidden(&self) -> bool {
+        self.commits.hidden
     }
 
     pub fn commits_height(&self) -> Option<Pixels> {
         self.commits.height
     }
 
-    pub fn restore_commits(&mut self, shown: bool, height: Option<Pixels>, cx: &mut Context<Self>) {
+    pub fn restore_commits(
+        &mut self,
+        hidden: bool,
+        height: Option<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         self.commits.height = height.filter(|height| *height >= token::LEAST);
-        self.show_commits(shown, cx);
+        self.hide_commits(hidden, cx);
     }
 
     pub fn focus_commits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_commits(true, cx);
-        self.commits
-            .tree
-            .update(cx, |tree, cx| tree.take_keyboard(window, cx));
+        if self.commits_shown(cx) {
+            self.commits
+                .tree
+                .update(cx, |tree, cx| tree.take_keyboard(window, cx));
+        }
     }
 
     pub(super) fn light_its_line(&mut self, id: SessionId, on: bool, cx: &mut Context<Self>) {
@@ -113,11 +138,14 @@ impl Sidebar {
     ) -> Div {
         let middle = v_flex().relative().flex_1().min_h_0().w_full();
         let list = div().min_h_0().w_full().child(list);
-        if !self.commits.shown {
-            let head = div().relative().flex_none().py(space::S1);
-            return middle
-                .child(list.flex_1())
-                .child(head.child(edge(cx).top_0()).child(self.floor_head(cx)));
+        self.commits.was_open = self.commits_shown(cx);
+        if !self.commits.was_open {
+            let is_about = self.commits.chronicle.read(cx).project().is_some();
+            let head = is_about.then(|| {
+                let head = div().relative().flex_none().py(space::S1);
+                head.child(edge(cx).top_0()).child(self.floor_head(cx))
+            });
+            return middle.child(list.flex_1()).children(head);
         }
         let width = self.cockpit.read(cx).fit_widths().sidebar - space::S2 * 2.;
         let tree = self
@@ -186,7 +214,7 @@ impl Sidebar {
     }
 
     fn floor_head(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let shown = self.commits.shown;
+        let shown = self.commits.was_open;
         let chevron = if shown {
             IconName::ChevronDown
         } else {
@@ -221,7 +249,7 @@ impl Sidebar {
             )
             .children(arrows.flatten())
             .on_click(cx.listener(|this, _, _, cx| {
-                let shown = this.commits.shown;
+                let shown = this.commits_shown(cx);
                 this.show_commits(!shown, cx);
             }))
             .test_support()

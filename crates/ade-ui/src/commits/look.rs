@@ -59,7 +59,8 @@ impl Lanes {
     }
 
     fn text_after(&self, lane: u16) -> Pixels {
-        self.x(lane) + token::APART + token::DOT / 2.
+        let after = self.x(lane) + token::APART + token::DOT / 2.;
+        after.max(token::LABEL)
     }
 }
 
@@ -88,7 +89,7 @@ pub(super) struct Inks {
 }
 
 impl Inks {
-    pub(super) fn of(cx: &App) -> Self {
+    pub(super) fn of(look: &Look, cx: &App) -> Self {
         let theme = cx.theme();
         let quiet = |hue: usize| {
             let hue: Hsla = rgb(drawn::SERIES[hue]).into();
@@ -98,7 +99,10 @@ impl Inks {
             lines: HUES.map(quiet),
             live: theme.primary,
             live_aside: mix(theme.background, theme.primary, token::HALF),
-            spine: fill::control(),
+            spine: match look.rests() {
+                true => mix(theme.background, fill::control(), token::HALF),
+                false => fill::control(),
+            },
             crowd: rgb(drawn::EDGE).into(),
             band: mix(theme.background, rgb(drawn::EDGE).into(), token::BAND_INK),
             ground: theme.background,
@@ -122,13 +126,17 @@ impl Inks {
 }
 
 impl Look {
+    pub(super) fn rests(&self) -> bool {
+        self.open.is_none()
+    }
+
     fn is_strong(&self, live: &Live) -> bool {
         let folder = Some(&live.folder);
         self.open.as_ref() == folder || self.pointed.as_ref() == folder
     }
 
     fn live_ink(&self, live: &Live, inks: &Inks) -> Option<Hsla> {
-        match (live.at_work, self.is_strong(live)) {
+        match (live.by_agent, self.is_strong(live)) {
             (true, true) => Some(inks.live),
             (true, false) => Some(inks.live_aside),
             (false, _) if self.pointed.as_ref() == Some(&live.folder) => Some(inks.here),
@@ -138,7 +146,7 @@ impl Look {
 
     fn lit(&self, inks: &Inks, meets: impl Fn(&Live) -> bool) -> Option<Hsla> {
         let met = self.places.lines.iter().filter(|live| meets(live));
-        let strongest = met.max_by_key(|live| self.is_strong(live))?;
+        let strongest = met.max_by_key(|live| (live.by_agent, self.is_strong(live)))?;
         self.live_ink(strongest, inks)
     }
 
@@ -165,7 +173,7 @@ impl Look {
         let lane = self.history.lane(at);
         let mut lines = self.places.lines.iter();
         self.is_perch(at)
-            || lines.any(|live| live.at_work && live.lane == lane && live.dots.contains(&at))
+            || lines.any(|live| live.by_agent && live.lane == lane && live.dots.contains(&at))
     }
 
     pub(super) fn is_perch(&self, at: usize) -> bool {
@@ -225,6 +233,10 @@ impl Look {
         self.lanes.text_after(edge)
     }
 
+    pub(super) fn edge(&self) -> Pixels {
+        self.lanes.text_after(self.lanes.edge.unwrap_or_default())
+    }
+
     pub(super) fn is_packed(&self, at: usize) -> bool {
         let shared = |lane: &u16| *lane >= self.lanes.most;
         let mut lanes = self
@@ -274,6 +286,12 @@ mod tests {
         let few = Lanes::fit(2, px(264.));
         assert_eq!(few.pitch, token::APART_LANES);
         assert_eq!((few.most, few.edge), (1, Some(1)), "one left edge");
+        let one = Lanes::fit(1, px(264.));
+        assert_eq!(
+            one.text_after(0),
+            token::LABEL,
+            "in line with the names above"
+        );
         let four = Lanes::few(9);
         assert_eq!(
             (four.most, four.edge),

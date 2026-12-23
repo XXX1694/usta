@@ -1,7 +1,11 @@
 use super::graph::{BEYOND, Graph, place, row};
+use super::seen::MOST_OPEN;
 
 const NONE: u32 = u32::MAX;
 const SIDE_BY_SIDE: usize = 3;
+const IN_SIGHT: u32 = 60;
+
+pub(super) type RanDown<'a> = &'a dyn Fn(u32) -> Option<bool>;
 
 #[derive(Clone, Copy)]
 pub(super) struct Edge {
@@ -41,7 +45,12 @@ fn lower(row: u32) -> u32 {
 }
 
 impl Strands {
-    pub(super) fn of(graph: &Graph, head: Option<u32>, upstream: Option<u32>) -> Self {
+    pub(super) fn of(
+        graph: &Graph,
+        head: Option<u32>,
+        upstream: Option<u32>,
+        ran_down: RanDown<'_>,
+    ) -> Self {
         let mut strands = Self {
             all: Vec::new(),
             edges: Vec::with_capacity(graph.len()),
@@ -77,7 +86,7 @@ impl Strands {
                 }
             }
         }
-        strands.tie_loose_ends(row(graph.len()));
+        strands.tie_loose_ends(row(graph.len()), ran_down);
         strands
     }
 
@@ -126,19 +135,23 @@ impl Strands {
         });
     }
 
-    fn tie_loose_ends(&mut self, rows: u32) {
+    fn tie_loose_ends(&mut self, rows: u32, ran_down: RanDown<'_>) {
         let mut loose = std::mem::take(&mut self.loose);
         loose.sort_by_key(|end| (end.to, end.from));
         self.reach_up_from_the_spine(&mut loose);
         let mut beside: Vec<usize> = Vec::new();
         let mut parent = NONE;
+        let mut leaving = Vec::new();
         for end in loose {
             if end.to != parent || end.to == BEYOND {
                 parent = end.to;
                 beside.clear();
             }
             if let Some(carrier) = self.carrier(end, &beside) {
-                self.joins.push((end.from, carrier));
+                match end.strand {
+                    Some(strand) => leaving.push((end, strand, carrier)),
+                    None => self.joins.push((end.from, carrier)),
+                }
                 continue;
             }
             let ends = upper(end.to.min(rows));
@@ -163,6 +176,51 @@ impl Strands {
                 strand,
             });
         }
+        self.let_them_run_down(leaving, rows, ran_down);
+    }
+
+    fn let_them_run_down(
+        &mut self,
+        mut leaving: Vec<(Loose, usize, usize)>,
+        rows: u32,
+        ran_down: RanDown<'_>,
+    ) {
+        leaving.sort_by_key(|(end, ..)| end.from);
+        let mut crowd = self.crowd(rows);
+        for (end, strand, carrier) in leaving {
+            let way = place(lower(end.from)) + 1..place(upper(end.to)) + 1;
+            let is_near = end.to - end.from <= IN_SIGHT;
+            let has_room = || crowd[way.clone()].iter().all(|lines| *lines < MOST_OPEN);
+            if !(is_near && ran_down(end.from).unwrap_or_else(has_room)) {
+                self.joins.push((end.from, carrier));
+                continue;
+            }
+            crowd[way].iter_mut().for_each(|lines| *lines += 1);
+            self.all[strand].ends = upper(end.to);
+            self.edges.push(Edge {
+                from: end.from,
+                to: end.to,
+                strand,
+            });
+        }
+    }
+
+    fn crowd(&self, rows: u32) -> Vec<usize> {
+        let ends = place(upper(rows)) + 1;
+        let mut begins = vec![0usize; ends + 1];
+        let mut stops = vec![0usize; ends + 1];
+        for strand in self.all.iter().skip(1) {
+            begins[place(strand.begins).min(ends)] += 1;
+            stops[place(strand.ends.max(strand.begins)).min(ends)] += 1;
+        }
+        let mut lines = 1;
+        let mut crowd = Vec::with_capacity(ends);
+        for at in 0..ends {
+            lines += begins[at];
+            crowd.push(lines);
+            lines -= stops[at];
+        }
+        crowd
     }
 
     fn reach_up_from_the_spine(&mut self, loose: &mut Vec<Loose>) {

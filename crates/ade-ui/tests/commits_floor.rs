@@ -219,7 +219,7 @@ fn the_border_is_dragged_kept_and_put_back(cx: &mut TestAppContext) {
     let floor = |cx: &mut VisualTestContext| place(cx, ids::COMMITS_FLOOR).size.height;
     let usual = floor(cx);
     let kept = |cx: &mut VisualTestContext| cx.update(|_, cx| layout_memory::current(cx));
-    assert!(kept(cx).commits_shown);
+    assert!(!kept(cx).commits_hidden);
     assert_eq!(kept(cx).commits_height, None);
     let border = place(cx, ids::COMMITS_BORDER).center();
     let to = border + point(px(0.), px(200.));
@@ -242,8 +242,8 @@ fn the_border_is_dragged_kept_and_put_back(cx: &mut TestAppContext) {
 
     let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
     sidebar.update(cx, |sidebar, cx| {
-        sidebar.restore_commits(false, None, cx);
-        sidebar.restore_commits(true, Some(px(300.)), cx);
+        sidebar.restore_commits(true, None, cx);
+        sidebar.restore_commits(false, Some(px(300.)), cx);
     });
     frame(cx);
     assert_eq!(floor(cx), px(300.), "a restart puts it back");

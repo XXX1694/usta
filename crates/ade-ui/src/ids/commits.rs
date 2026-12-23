@@ -10,6 +10,7 @@ pub const COMMITS_FOLD: &str = "commits-fold";
 pub const COMMITS_BORDER: &str = "commits-border";
 pub const COMMITS_HERE: &str = "commits-here";
 pub const COMMITS_BRANCH: &str = "commits-branch";
+pub const COMMITS_ONLY_HERE: &str = "commits-only-here";
 pub const COMMITS_FLOOR: &str = "commits-floor";
 pub const COMMITS_MORE: &str = "commits-more";
 pub const COMMITS_DISTANCE: &str = "commits-distance";

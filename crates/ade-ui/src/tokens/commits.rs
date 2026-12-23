@@ -12,6 +12,7 @@ pub const REACH: f32 = 0.38;
 pub const ROOMY: Pixels = px(230.);
 pub const LEAD: Pixels = px(20.);
 pub const APART: Pixels = px(8.);
+pub const LABEL: Pixels = px(36.);
 pub const LINE: Pixels = px(1.5);
 pub const SPINE: Pixels = px(2.);
 pub const BAND: Pixels = px(5.);

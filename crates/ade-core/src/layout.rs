@@ -37,7 +37,7 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub every_choice: bool,
     #[serde(deserialize_with = "readable")]
-    pub commits_shown: bool,
+    pub commits_hidden: bool,
     #[serde(deserialize_with = "readable")]
     pub commits_height: Option<f32>,
     #[serde(deserialize_with = "readable")]
@@ -154,7 +154,7 @@ mod tests {
                 height: 800.,
             }),
             sidebar_width: Some(300.),
-            commits_shown: true,
+            commits_hidden: true,
             commits_height: Some(320.),
             pinned: vec![SessionId::new()],
             folded: vec!["pinned".to_owned()],

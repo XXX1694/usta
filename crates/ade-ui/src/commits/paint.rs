@@ -55,7 +55,7 @@ impl Rows<'_> {
     }
 
     pub(super) fn paint(&self, window: &mut Window, cx: &App) {
-        let inks = Inks::of(cx);
+        let inks = Inks::of(self.look, cx);
         let mut runs: Vec<(u16, Run)> = Vec::new();
         let mut open: HashMap<u16, Run> = HashMap::new();
         let mut bends: HashMap<Shade, (Hsla, Vec<Bend>)> = HashMap::new();
@@ -206,7 +206,9 @@ impl Rows<'_> {
                 let side = side + token::LINE;
                 disc(middle, side, ground, Some(ink), window);
             }
-            Standing::Shared | Standing::OnlyThere => disc(middle, side, ink, None, window),
+            Standing::Shared | Standing::OnlyThere | Standing::Untold => {
+                disc(middle, side, ink, None, window)
+            }
         }
     }
 }

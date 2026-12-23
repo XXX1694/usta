@@ -18,12 +18,12 @@ use std::sync::Arc;
 pub use commit::{Commit, CommitId};
 pub use detail::{CommitDetail, commit_detail};
 pub use lanes::{Line, MOST_LANES, Part, TINTS};
-pub use log::{Log, Telling, log_after, read_log};
+pub use log::{End, Log, Telling, log_after, read_log};
 pub use place::{commit_page, create_branch, find_commit};
 pub use refs::{Name, NameKind};
 pub use seen::{MOST_OPEN, View};
 pub use standing::{Distance, Standing};
-pub use watch::watch_history;
+pub use watch::{watch_for_git, watch_history};
 
 use graph::Graph;
 use lanes::{Before, Lanes, Place, Seat};
@@ -43,8 +43,8 @@ pub struct History {
     own: HashMap<u32, u32>,
     folded: usize,
     every: bool,
-    whole: bool,
-    shallow: bool,
+    end: End,
+    unborn: Option<String>,
     served: bool,
 }
 
@@ -67,7 +67,6 @@ impl Log {
         let graph = Graph::by_date(&self.walked(&tips));
         let row_of = |id: Option<CommitId>| id.and_then(|id| graph.row_of(id));
         let copy = here.as_ref().and_then(|name| self.refs.copy_of(name));
-        let strands = Strands::of(&graph, row_of(head), row_of(copy.map(|name| name.at)));
         let standings: Vec<Standing> = graph
             .commits
             .iter()
@@ -82,6 +81,12 @@ impl Log {
             before.texts != texts || stands(&before.here) != stands(&here)
         };
         let anew = before.is_some_and(is_other);
+        let ran_down = |at: u32| {
+            let id = graph.commits[graph::place(at)].id;
+            before.filter(|_| !anew)?.runs_down(id)
+        };
+        let upstream = row_of(copy.map(|name| name.at));
+        let strands = Strands::of(&graph, row_of(head), upstream, &ran_down);
         let first: Vec<u32> = first
             .into_iter()
             .filter_map(|id| graph.row_of(id))
@@ -100,6 +105,8 @@ impl Log {
             }
         }
         History {
+            unborn: self.refs.unborn.clone().filter(|_| here.is_none()),
+            end: self.end_of(&graph),
             own: self.own_parts(&graph, &names),
             distances: self.distances(&names),
             graph,
@@ -112,8 +119,6 @@ impl Log {
             head,
             folded,
             every: view.every,
-            whole: self.whole,
-            shallow: !self.refs.shallow.is_empty(),
             served: self.refs.has_server(),
         }
     }
@@ -129,11 +134,15 @@ impl History {
     }
 
     pub fn is_whole(&self) -> bool {
-        self.whole
+        self.end != End::Reading
     }
 
-    pub fn is_shallow(&self) -> bool {
-        self.shallow
+    pub fn end(&self) -> End {
+        self.end
+    }
+
+    pub fn unborn(&self) -> Option<&str> {
+        self.unborn.as_deref()
     }
 
     pub fn has_server(&self) -> bool {
@@ -170,6 +179,13 @@ impl History {
 
     pub fn lines(&self, at: usize) -> &[Line] {
         self.lanes.lines(at)
+    }
+
+    fn runs_down(&self, id: CommitId) -> Option<bool> {
+        let at = self.place_of(id)?;
+        let lane = self.lane(at);
+        let mut lines = self.lines(at).iter();
+        Some(lines.any(|line| line.lane == lane && line.part == Part::Below))
     }
 
     pub fn width(&self) -> u16 {
