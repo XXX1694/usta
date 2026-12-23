@@ -1,10 +1,12 @@
 mod approved;
+mod concern;
 mod config;
 mod detect;
 mod error;
 mod first_tasks;
 mod frontmatter;
 pub mod gates;
+mod ground;
 mod import;
 mod kit;
 mod node;
@@ -13,6 +15,7 @@ pub mod safe;
 mod suggest;
 
 pub use approved::{Approvals, Standing, standing};
+pub use concern::{Concern, concern};
 pub use config::{
     CONFIG_FILE, Check, Config, DEFAULT_RETRIES, DEFAULT_SLOTS, DEFAULT_TIMEOUT_SECONDS, Gates,
     RETRY_RANGE, Run, SLOT_RANGE, TIMEOUT_RANGE, Worktrees,
@@ -21,6 +24,7 @@ pub use detect::{Detection, detect, profile, stack_labels};
 pub use error::ProjectError;
 pub use first_tasks::{first_tasks, is_empty, is_first_task};
 pub use frontmatter::{Document, choose_model, model_in};
+pub use ground::{Ground, look, settings_file};
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};
