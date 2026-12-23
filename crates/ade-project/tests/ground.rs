@@ -4,7 +4,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use ade_project::{Ground, look, settings_file};
+use ade_project::{Ground, has_our_status_line, look, settings_file};
 
 fn allow(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
@@ -68,6 +68,28 @@ fn broken_settings_name_their_line() {
     assert!(said.contains("line 2"), "{said}");
     fs::write(&file, "{ \"model\": \"opus\" }").unwrap();
     assert_eq!(look(folder.path()), None);
+}
+
+#[test]
+fn a_status_line_of_the_person_is_told_apart_from_ours() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = settings_file(folder.path());
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    for (text, ours) in [
+        ("{}", false),
+        (r#"{"statusLine":{"command":"my-line"}}"#, false),
+        (
+            r#"{"statusLine":{"command":"/data/bin/usta-hook status"}}"#,
+            true,
+        ),
+    ] {
+        fs::write(&file, text).unwrap();
+        assert_eq!(
+            has_our_status_line(folder.path(), "usta-hook"),
+            ours,
+            "{text}"
+        );
+    }
 }
 
 #[test]

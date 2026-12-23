@@ -2,6 +2,7 @@ mod approved;
 mod concern;
 mod config;
 mod detect;
+mod ended;
 mod error;
 mod first_tasks;
 mod frontmatter;
@@ -21,10 +22,11 @@ pub use config::{
     RETRY_RANGE, Run, SLOT_RANGE, TIMEOUT_RANGE, Worktrees,
 };
 pub use detect::{Detection, detect, profile, stack_labels};
+pub use ended::{Ended, why_it_ended};
 pub use error::ProjectError;
 pub use first_tasks::{first_tasks, is_empty, is_first_task};
 pub use frontmatter::{Document, choose_model, model_in};
-pub use ground::{Ground, look, settings_file};
+pub use ground::{Ground, has_our_status_line, look, settings_file};
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};

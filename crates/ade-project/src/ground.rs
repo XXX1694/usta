@@ -49,6 +49,15 @@ pub fn settings_file(root: &Path) -> PathBuf {
     root.join(SETTINGS)
 }
 
+pub fn has_our_status_line(root: &Path, ours: &str) -> bool {
+    let text = fs::read_to_string(settings_file(root)).unwrap_or_default();
+    let settings: Value = serde_json::from_str(&text).unwrap_or_default();
+    settings
+        .pointer("/statusLine/command")
+        .and_then(Value::as_str)
+        .is_some_and(|command| command.contains(ours))
+}
+
 fn look_through(
     root: &Path,
     disks: &Path,
