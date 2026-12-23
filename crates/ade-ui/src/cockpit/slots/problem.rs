@@ -36,7 +36,7 @@ impl Problem {
     }
 
     pub(super) fn is_over(&self, found: &Worktrees, limit: u8, has_passed: bool) -> bool {
-        let is_free = |row: &SlotRow| row.slot.holder.is_none();
+        let is_free = |row: &SlotRow| row.slot.holder.is_none() && row.slot.keeps_only_saved_work();
         let has_room = found.slots.len() < usize::from(limit) || found.slots.iter().any(is_free);
         self.is_of_the_survey || has_passed || (self.fault.name == FULL && has_room)
     }

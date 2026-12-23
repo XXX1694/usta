@@ -166,3 +166,34 @@ fn a_worktree_left_with_commits_is_merged_from_the_list_or_the_refusal_is_explai
         assert!(window.try_find(ids::WORKTREES_PROBLEM).is_none());
     });
 }
+
+#[gpui_kit::test]
+fn a_full_house_is_not_told_any_more_once_there_is_room(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let view = shell.read_with(cx, |shell, _| shell.project().clone());
+    view.update(cx, |view, cx| view.set_slot_limit(desk.project, 1, cx));
+    wait_until(cx, "the limit to be saved", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .setup(desk.project)
+                .is_some_and(|setup| setup.config.worktrees.slots == 1)
+        })
+    });
+    assert!(desk.start("usta/one", cx));
+    let (one, _) = desk.started(None, cx);
+    assert!(desk.start("usta/two", cx));
+    wait_until(cx, "the full pool to be explained", |cx| {
+        desk.problem(cx).is_some()
+    });
+
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.open_session(one, cx));
+    frame(cx);
+    desk.finish(one, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.review_worktrees(desk.project, false, cx);
+    });
+
+    wait_until(cx, "the problem to go", |cx| desk.problem(cx).is_none());
+}
