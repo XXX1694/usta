@@ -4,6 +4,7 @@ use crate::cockpit::Cockpit;
 
 const LONGEST: usize = 60;
 const FEWEST_WORDS: usize = 2;
+const SMALL_WORD: usize = 3;
 const CUT: char = '…';
 const NOT_A_TASK: [char; 2] = ['/', '<'];
 const MENTION: char = '@';
@@ -14,23 +15,24 @@ fn subject(asked: &str) -> Option<String> {
     if line.starts_with(NOT_A_TASK) {
         return None;
     }
-    let words = line
+    let words: Vec<&str> = line
         .split_whitespace()
-        .skip_while(|word| word.starts_with(MENTION));
-    let mut kept = String::new();
-    let mut count = 0;
-    for word in words {
-        let room = LONGEST.saturating_sub(kept.chars().count());
-        if word.chars().count() + usize::from(count > 0) > room {
-            break;
-        }
-        if count > 0 {
-            kept.push(' ');
-        }
-        kept.push_str(word);
-        count += 1;
+        .skip_while(|word| word.starts_with(MENTION))
+        .collect();
+    let mut length = 0;
+    let mut kept = words
+        .iter()
+        .take_while(|word| {
+            length += word.chars().count() + 1;
+            length <= LONGEST + 1
+        })
+        .count();
+    if kept < words.len() {
+        let hangs = |word: &&&str| word.chars().count() <= SMALL_WORD;
+        kept -= words[..kept].iter().rev().take_while(hangs).count();
     }
-    (count >= FEWEST_WORDS).then(|| kept.trim_end_matches(ENDS).to_owned())
+    let named = words[..kept].join(" ");
+    (kept >= FEWEST_WORDS).then(|| named.trim_end_matches(ENDS).to_owned())
 }
 
 fn text_of(prompt: &TraceEvent) -> &str {
@@ -170,6 +172,10 @@ mod tests {
             (
                 "Find every place where the total of the cart is counted twice and repair it",
                 Some("Find every place where the total of the cart is counted"),
+            ),
+            (
+                "Посчитай сумму всех товаров в корзине и покажи её на странице page",
+                Some("Посчитай сумму всех товаров в корзине и покажи"),
             ),
             ("yes", None),
             ("/compact now", None),

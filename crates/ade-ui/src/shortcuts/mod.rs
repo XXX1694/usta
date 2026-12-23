@@ -126,7 +126,7 @@ pub fn commands() -> Vec<Command> {
         command(
             "Device board",
             IconName::Columns3,
-            &["run", "several", "scenario", "devices", "report", "test"],
+            &["run", "several", "scenario", "devices", "test"],
             || Box::new(ShowBoard),
         ),
         command(
