@@ -54,6 +54,7 @@ impl Live {
                     &tool_response,
                     bus,
                 );
+                self.call_is_over(tool_use_id.as_deref());
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
             }
             HookKind::PostToolUseFailure {
@@ -71,6 +72,7 @@ impl Live {
                     &error,
                     bus,
                 );
+                self.call_is_over(tool_use_id.as_deref());
                 self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
             }
             HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
@@ -85,7 +87,7 @@ impl Live {
                     _ => false,
                 };
                 if asks {
-                    self.needs_you(shorten(&message, SUMMARY));
+                    self.asks_in_the_terminal(&message);
                 }
             }
             HookKind::MessageDisplay {

@@ -315,6 +315,7 @@ impl Cockpit {
         }
         self.hear_answers(&changes);
         self.confirm_modes(&changes, cx);
+        self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
         if lagged {
