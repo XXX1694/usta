@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{BusEvent, DiffStat, SessionId, TaskSession};
+use ade_core::{BusEvent, DiffStat, ProjectId, SessionId, TaskSession};
 use ade_git::{FileDiff, GitError, Snapshot, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
@@ -212,6 +212,20 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn track_anew(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let roots: HashSet<PathBuf> = self
+            .state
+            .sessions()
+            .iter()
+            .filter(|session| session.project_id == Some(project))
+            .map(|session| session.project_root.clone())
+            .filter(|root| self.gits.roots.contains_key(root))
+            .collect();
+        for root in roots {
+            self.track(root, cx);
+        }
+    }
+
     fn is_missing(&self, root: &Path) -> bool {
         self.gits
             .roots
@@ -312,6 +326,14 @@ impl Cockpit {
         };
         tracked.loading = false;
         let again = std::mem::take(&mut tracked.stale);
+        if let Ok(view) = &read
+            && !again
+        {
+            self.weigh_the_note(root, view);
+        }
+        let Some(tracked) = self.gits.roots.get_mut(root) else {
+            return;
+        };
         match read {
             Ok(view) => {
                 tracked.fault = None;

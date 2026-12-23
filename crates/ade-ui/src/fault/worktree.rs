@@ -47,6 +47,7 @@ pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> F
     )
     .maybe(doing.asks(words))
     .said(files.join("\n"))
+    .shows_the_work()
 }
 
 fn short(path: &str) -> String {

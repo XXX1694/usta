@@ -12,7 +12,7 @@ pub(crate) fn about_an_app_that_never_ran(session: SessionId, command: &str) -> 
         "app-never-ran",
         IconName::Play,
         "Usta can start this project",
-        "Run starts this command in a terminal here, now and whenever you press Run.",
+        "Usta keeps this command and runs it again whenever you press Run.",
     )
     .mended_by(Mend::KeepAndRun(session, command.to_owned()))
     .by_command(command)
@@ -24,7 +24,7 @@ pub(crate) fn about_an_app_at_rest(session: SessionId, command: &str) -> Fault {
         "app-at-rest",
         IconName::Play,
         "The app is not running",
-        "Run starts it in a terminal here.",
+        "Start it, and its page shows here.",
     )
     .mended_by(Mend::RunApp(session))
     .by_command(command)
@@ -110,7 +110,7 @@ pub(crate) fn about_an_ended_app(
         .mended_by(again)
         .or_by(Mend::Ask(session, REPAIR.to_owned())),
     };
-    fault.said(printed)
+    fault.said(printed).shows_the_work()
 }
 
 const INSTALL: &str =

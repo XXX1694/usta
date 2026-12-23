@@ -14,7 +14,7 @@ mod worktree;
 pub(crate) use devices::{Around, about_lack};
 pub(crate) use errand::Errand;
 pub(crate) use face::{Notice, sign_in_a_list};
-pub(crate) use git::{Doing, about_git};
+pub(crate) use git::{Doing, about_an_address, about_git, leads_nowhere};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
 pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
@@ -25,9 +25,11 @@ pub(crate) use storage::{
 pub(crate) use strip::strip;
 pub(crate) use worktree::{about_conflict, about_neighbour, about_worktree};
 
+use ade_git::Passing;
 use gpui_kit::assets::IconName;
 
 use crate::trouble::Told;
+use crate::trouble::report::without_credentials;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fault {
@@ -39,6 +41,8 @@ pub struct Fault {
     pub(crate) also: Option<Mend>,
     pub(crate) raw: Option<String>,
     pub(crate) command: Option<String>,
+    pub(crate) passing: Option<Passing>,
+    pub(crate) is_private: bool,
 }
 
 impl Fault {
@@ -57,12 +61,13 @@ impl Fault {
             also: None,
             raw: None,
             command: None,
+            passing: None,
+            is_private: false,
         }
     }
 
-    pub(crate) fn mended_by(mut self, main: Mend) -> Self {
-        self.main = Some(main);
-        self
+    pub(crate) fn mended_by(self, main: Mend) -> Self {
+        self.maybe(Some(main))
     }
 
     pub(crate) fn or_by(mut self, also: Mend) -> Self {
@@ -71,6 +76,7 @@ impl Fault {
     }
 
     pub(crate) fn maybe(mut self, main: Option<Mend>) -> Self {
+        self.command = main.as_ref().and_then(Mend::line).or(self.command);
         self.main = main;
         self
     }
@@ -81,12 +87,23 @@ impl Fault {
     }
 
     pub(crate) fn said(mut self, raw: impl Into<String>) -> Self {
-        self.raw = Some(raw.into()).filter(|raw: &String| !raw.trim().is_empty());
+        let raw = without_credentials(&raw.into());
+        self.raw = Some(raw).filter(|raw| !raw.trim().is_empty());
+        self
+    }
+
+    pub(crate) fn shows_the_work(mut self) -> Self {
+        self.is_private = true;
         self
     }
 
     pub(crate) fn by_command(mut self, command: &str) -> Self {
         self.command = Some(command.to_owned());
+        self
+    }
+
+    pub(crate) fn passing(mut self, passing: Option<Passing>) -> Self {
+        self.passing = passing;
         self
     }
 
@@ -151,6 +168,15 @@ pub(crate) mod rules {
                 "{advice}"
             );
             assert!(!headline.ends_with('.'), "{headline}");
+            for mend in fault.main.iter().chain(&fault.also) {
+                if let Some(line) = mend.line() {
+                    assert_eq!(
+                        fault.command(),
+                        Some(line.as_str()),
+                        "what runs stands before the press: {headline}"
+                    );
+                }
+            }
             let words = format!("{headline} {advice}").to_lowercase();
             for word in MACHINERY {
                 assert!(!words.contains(word), "\"{word}\" in: {words}");

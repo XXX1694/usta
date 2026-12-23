@@ -1,11 +1,13 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
 use ade_git::{Brought, FileDiff, GitError, Reverted};
-use gpui_kit::{AppContext as _, Context, Window};
+use gpui_kit::{AppContext as _, Context, Task, Window};
 
+use super::outlived::Mark;
 use super::{Change, Cockpit, PanelTab};
-use crate::fault::{Doing, Fault, Mend, about_conflict, about_git};
+use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
 use crate::terminals::PUSH_TAB;
 
 const FALLBACK_BASE: &str = "main";
@@ -13,8 +15,8 @@ const HUNK_DISCARDED: &str = "Change discarded";
 const FILE_DISCARDED: &str = "Changes discarded";
 const PUSHED: &str = "Pushed";
 const PUSHED_ELSEWHERE: &str = "Pushed. Open the pull request on your git host.";
-const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
-const NO_REPOSITORY: &str = "server-no-repository";
+pub(crate) const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
+pub(crate) const FETCH_LINE: &str = "git fetch origin";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum GitAction {
@@ -29,6 +31,7 @@ pub enum GitAction {
     Push,
     OpenPr,
     BringIn(Box<GitAction>),
+    JoinIn(Box<GitAction>),
     SetServer(String),
     Introduce {
         name: String,
@@ -42,6 +45,7 @@ pub struct GitNote {
     pub text: String,
     pub undo: Option<Reverted>,
     pub fault: Option<Fault>,
+    pub(super) mark: Option<Mark>,
 }
 
 impl GitNote {
@@ -55,8 +59,8 @@ impl GitNote {
     pub(super) fn of(fault: Fault) -> Self {
         Self {
             text: fault.headline().to_owned(),
-            undo: None,
             fault: Some(fault),
+            ..Self::default()
         }
     }
 
@@ -85,8 +89,9 @@ impl Done {
 #[derive(Default)]
 pub(super) struct Reviews {
     busy: Vec<PathBuf>,
-    notes: Vec<(PathBuf, GitNote)>,
+    pub(super) notes: Vec<(PathBuf, GitNote)>,
     drafts: Vec<(SessionId, String)>,
+    pub(super) waits: HashMap<PathBuf, Task<()>>,
 }
 
 impl Reviews {
@@ -155,20 +160,25 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
                 ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
             })
         }
-        GitAction::BringIn(then) => match ade_git::bring_in(root).map_err(stopped)? {
-            Brought::Conflicts(files) => {
-                let branch = ade_git::snapshot(root).ok().and_then(|seen| seen.branch);
-                let theirs = format!("origin/{}", branch.unwrap_or_default());
-                Err(Box::new(about_conflict(&files, &theirs, doing)))
-            }
-            Brought::Nothing | Brought::Commits(_) => perform(doing, *then, base),
-        },
+        GitAction::BringIn(then) => go_on(
+            ade_git::bring_in(root).map_err(stopped)?,
+            "",
+            *then,
+            doing,
+            base,
+        ),
+        GitAction::JoinIn(then) => {
+            let brought = ade_git::bring_in_a_stranger(root).map_err(stopped)?;
+            go_on(brought, OF_ITS_OWN, *then, doing, base)
+        }
         GitAction::SetServer(address) => {
-            ade_git::set_origin(root, &address).map_err(stopped)?;
+            let before = ade_git::set_origin(root, &address).map_err(stopped)?;
             perform(doing, GitAction::Push, base).map_err(|fault| match doing.session {
-                Some(session) if fault.name == NO_REPOSITORY => {
-                    let _ = ade_git::forget_origin(root);
-                    Box::new((*fault).mended_by(Mend::AddServer(session)))
+                Some(session) if leads_nowhere(&fault) => {
+                    if let Err(error) = ade_git::restore_origin(root, before.as_deref()) {
+                        tracing::warn!(%error, "a wrong address of the server stays");
+                    }
+                    Box::new(about_an_address(address, session, *fault))
                 }
                 _ => fault,
             })
@@ -181,6 +191,24 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             }
         }
     }
+}
+
+const OF_ITS_OWN: &str = " (it has a history of its own, so allow unrelated histories)";
+
+fn go_on(
+    brought: Brought,
+    remark: &str,
+    then: GitAction,
+    doing: &Doing,
+    base: Option<&str>,
+) -> Result<Done, Box<Fault>> {
+    let Brought::Conflicts(files) = brought else {
+        return perform(doing, then, base);
+    };
+    let here = ade_git::snapshot(&doing.root).ok();
+    let branch = here.and_then(|seen| seen.branch).unwrap_or_default();
+    let theirs = format!("origin/{branch}{remark}");
+    Err(Box::new(about_conflict(&files, &theirs, doing)))
 }
 
 impl Cockpit {
@@ -247,9 +275,10 @@ impl Cockpit {
         true
     }
 
-    pub fn push_in_terminal(
+    pub fn git_in_terminal(
         &mut self,
         session: SessionId,
+        line: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -258,7 +287,7 @@ impl Cockpit {
         };
         self.dismiss_git_note(session, cx);
         self.terminals.update(cx, |terminals, cx| {
-            let tab = terminals.run_line(session, &root, PUSH_TAB, PUSH_LINE, window, cx);
+            let tab = terminals.run_line(session, &root, PUSH_TAB, line, window, cx);
             terminals.select(session, tab, cx);
             terminals.focus_active(session, window, cx);
         });
@@ -296,7 +325,10 @@ impl Cockpit {
                     ..GitNote::said(text)
                 })
             }
-            Err(fault) => Some(GitNote::of(*fault)),
+            Err(fault) => {
+                self.wait_until_it_passes(root, fault.passing.clone(), cx);
+                Some(GitNote::of(*fault))
+            }
         };
         self.reviews.finish(root, note);
         self.refresh_git(root, cx);

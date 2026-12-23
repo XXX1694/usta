@@ -12,6 +12,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
 use crate::fault::{Fault, about_ground};
+use crate::sight;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(3);
 const LATER_EVERY: Duration = Duration::from_secs(15);
@@ -204,12 +205,8 @@ impl Cockpit {
         };
         self.grounds._next = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(pause).await;
-            this.update(cx, |this, cx| {
-                if !this.is_hidden() {
-                    this.look_at_the_ground(cx);
-                }
-            })
-            .ok();
+            cx.update(sight::returns).await;
+            this.update(cx, |this, cx| this.look_at_the_ground(cx)).ok();
         });
     }
 
@@ -218,12 +215,16 @@ impl Cockpit {
             if self.state.project(project).is_none() || self.ground_of(project) == ground.as_ref() {
                 continue;
             }
+            let was_away = self.is_out_of_reach(project);
             let was_deaf = self.ground_of(project).is_some_and(Ground::keeps_usta_deaf);
             let is_deaf = ground.as_ref().is_some_and(Ground::keeps_usta_deaf);
             match ground {
                 Some(ground) => self.grounds.known.insert(project, ground),
                 None => self.grounds.known.remove(&project),
             };
+            if was_away && !self.is_out_of_reach(project) {
+                self.track_anew(project, cx);
+            }
             if was_deaf && !is_deaf {
                 self.ground_is_firm(project, cx);
             }

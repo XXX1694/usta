@@ -183,7 +183,7 @@ fn publish_button(session: SessionId, view: &GitView, busy: bool, cx: &Context<P
             let action = match step {
                 None => return,
                 Some(Step::AddServer) => {
-                    return publish::add_server(cockpit, session, window, cx);
+                    return publish::add_server(cockpit, session, None, window, cx);
                 }
                 Some(Step::Push) => GitAction::Push,
                 Some(Step::OpenPr) => GitAction::OpenPr,

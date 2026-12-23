@@ -105,6 +105,7 @@ pub(crate) fn about_usta_file(file: &Path, said: &str) -> Fault {
     )
     .mended_by(Mend::OpenFile(file.to_owned()))
     .said(said)
+    .shows_the_work()
 }
 
 fn named(before: &str, name: &str, after: &str) -> String {
