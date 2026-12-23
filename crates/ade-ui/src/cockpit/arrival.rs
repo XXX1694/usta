@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_bridge::readiness::ClaudeCode;
 use ade_core::{AgentKind, Project, ProjectId};
 use gpui_kit::{App, Context, Window};
 
@@ -11,6 +12,7 @@ use crate::shortcuts::FocusComposer;
 pub(super) struct Arrival {
     project: Option<ProjectId>,
     reading: bool,
+    without_an_account: bool,
 }
 
 impl Cockpit {
@@ -58,12 +60,27 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub fn goes_on_without_an_account(&self) -> bool {
+        self.arrival.without_an_account
+    }
+
+    pub fn go_on_without_an_account(&mut self, cx: &mut Context<Self>) {
+        self.arrival.without_an_account = true;
+        cx.notify();
+    }
+
+    fn may_begin(&self) -> bool {
+        let readiness = self.readiness();
+        let has_claude = matches!(readiness.claude, ClaudeCode::Found(_));
+        readiness.is_ready() || has_claude && self.arrival.without_an_account
+    }
+
     pub fn begin_when_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(project) = self.first_project().map(|project| project.id) else {
             return false;
         };
         self.arrival.project = Some(project);
-        if !self.readiness().is_ready() || self.open_step(cx).is_some() {
+        if !self.may_begin() || self.open_step(cx).is_some() {
             return false;
         }
         self.arrival.project = None;

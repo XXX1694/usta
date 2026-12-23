@@ -117,6 +117,20 @@ fn wide_and_combining_characters_keep_the_grid_aligned() {
 }
 
 #[test]
+fn the_foot_of_the_screen_is_read_wherever_the_view_is_scrolled_to() {
+    let mut emulator = screen(20, 5);
+    for line in 0..20 {
+        emulator.feed(format!("line {line}\r\n"));
+    }
+    emulator.feed("1. Yes\r\n\r\nEsc to cancel");
+    assert_eq!(emulator.foot(2), ["1. Yes", "Esc to cancel"]);
+    emulator.scroll(Scroll::Top);
+    assert_eq!(emulator.snapshot().row_text(0), "line 0");
+    assert_eq!(emulator.foot(2), ["1. Yes", "Esc to cancel"]);
+    assert!(screen(20, 5).foot(2).is_empty());
+}
+
+#[test]
 fn old_lines_scroll_into_history_and_back() {
     let mut emulator = screen(20, 5);
     for line in 0..20 {

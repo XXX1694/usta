@@ -1,5 +1,8 @@
+use std::path::Path;
+
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::claude::{Installed, SHELL_IS_UP};
 use super::version::CliVersion;
@@ -7,6 +10,11 @@ use super::version::CliVersion;
 const GATEWAY: &str = "usta-gateway";
 const TOLD: &str = "usta-account:";
 const TOKEN: &str = "ANTHROPIC_AUTH_TOKEN";
+const MANAGED: [&str; 2] = [
+    "/Library/Application Support/ClaudeCode/managed-settings.json",
+    "/Library/Application Support/ClaudeCode/managed-settings.d",
+];
+const OF_A_PROJECT: [&str; 2] = [".claude/settings.json", ".claude/settings.local.json"];
 const CLAUDE_LOGIN: &str = "claude.ai";
 const LONG_LIVED: &str = "oauth_token";
 const API_KEY: &str = "api_key";
@@ -88,14 +96,27 @@ pub fn account_question(claude: &Installed) -> Option<String> {
         Some(_) => claude.program(),
         None => "command claude".to_owned(),
     };
-    let files = "\"$CLAUDE_CONFIG_DIR/settings.json\" \"$HOME/.claude/settings.json\"";
+    let [managed, more] = MANAGED;
+    let files = format!(
+        "\"$CLAUDE_CONFIG_DIR/settings.json\" \"$HOME/.claude/settings.json\" \"{managed}\" \"{more}\""
+    );
     let steps = [
         format!("echo {SHELL_IS_UP}"),
         format!("[ -n \"${TOKEN}\" ] && echo {GATEWAY}"),
-        format!("grep -qs '\"{TOKEN}\" *:' {files} && echo {GATEWAY}"),
+        format!("grep -rqs '\"{TOKEN}\" *:' {files} && echo {GATEWAY}"),
         format!("{program} auth status --json 2>/dev/null | sed 's/^/{TOLD}/'"),
     ];
     Some(steps.join("; "))
+}
+
+pub fn names_a_gateway(root: &Path) -> bool {
+    OF_A_PROJECT.iter().any(|file| {
+        std::fs::read(root.join(file))
+            .ok()
+            .and_then(|text| serde_json::from_slice::<Value>(&text).ok())
+            .and_then(|settings| Some(!settings.get("env")?.get(TOKEN)?.as_str()?.is_empty()))
+            .unwrap_or(false)
+    })
 }
 
 pub fn read_account(said: &[String], finished: bool, now: DateTime<Utc>) -> Account {
@@ -190,6 +211,30 @@ mod tests {
         let out = format!("{TOLD}{{\"loggedIn\":false}}");
         let known = read(&[SHELL_IS_UP, GATEWAY, &out], true);
         assert_eq!(known, Account::SignedIn(Method::Gateway));
+    }
+
+    #[test]
+    fn a_gateway_is_looked_for_where_a_company_puts_it() {
+        let installed = Installed {
+            version: Some(CliVersion::new(2, 1, 357)),
+            aside: None,
+        };
+        let question = account_question(&installed).unwrap();
+        for file in MANAGED {
+            assert!(question.contains(&format!("\"{file}\"")), "{question}");
+        }
+        let project = tempfile::tempdir().unwrap();
+        let says = |file: &str, text: &str| {
+            std::fs::create_dir_all(project.path().join(".claude")).unwrap();
+            std::fs::write(project.path().join(file), text).unwrap();
+            names_a_gateway(project.path())
+        };
+        assert!(!names_a_gateway(project.path()));
+        for nothing in ["{", "{}", r#"{"env":{"ANTHROPIC_AUTH_TOKEN":""}}"#] {
+            assert!(!says(OF_A_PROJECT[0], nothing), "{nothing}");
+        }
+        let token = r#"{"env":{"ANTHROPIC_AUTH_TOKEN":"made-up"}}"#;
+        assert!(says(OF_A_PROJECT[1], token));
     }
 
     #[test]

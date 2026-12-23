@@ -174,6 +174,7 @@ fn picking_a_mode_presses_shift_tab_as_many_times_as_the_cycle_needs(cx: &mut Te
     wait_until(cx, "the agent to start", |cx| {
         agent_screen(&shell, session, cx).contains("ready")
     });
+    agent_says(&shell, cx, session, PermissionMode::Default);
     while heard.try_recv().is_some() {}
 
     cockpit.update(cx, |cockpit, cx| {
