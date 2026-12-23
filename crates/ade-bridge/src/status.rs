@@ -1,4 +1,5 @@
 use ade_core::{ContextUsage, Effort, PlanUsage, Spent};
+use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -85,6 +86,21 @@ pub struct RateLimits {
 pub struct Limit {
     #[serde(default)]
     pub used_percentage: f64,
+    #[serde(default, deserialize_with = "unix_seconds")]
+    pub resets_at: Option<DateTime<Utc>>,
+}
+
+fn unix_seconds<'de, D: Deserializer<'de>>(source: D) -> Result<Option<DateTime<Utc>>, D::Error> {
+    let told = Value::deserialize(source)?;
+    let seconds = told.as_i64().or_else(|| told.as_f64().map(whole));
+    Ok(seconds
+        .filter(|seconds| *seconds > 0)
+        .and_then(|seconds| DateTime::from_timestamp(seconds, 0)))
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn whole(seconds: f64) -> i64 {
+    seconds as i64
 }
 
 fn unless_odd<'de, D: Deserializer<'de>, T: DeserializeOwned>(
@@ -125,13 +141,13 @@ impl StatusLine {
         if limits.five_hour.is_none() && limits.seven_day.is_none() {
             return None;
         }
+        let used = |limit: Option<Limit>| limit.map_or(0, |limit| percent(limit.used_percentage));
+        let resets = |limit: Option<Limit>| limit.and_then(|limit| limit.resets_at);
         Some(PlanUsage {
-            five_hour_percent: limits
-                .five_hour
-                .map_or(0, |limit| percent(limit.used_percentage)),
-            weekly_percent: limits
-                .seven_day
-                .map_or(0, |limit| percent(limit.used_percentage)),
+            five_hour_percent: used(limits.five_hour),
+            weekly_percent: used(limits.seven_day),
+            five_hour_resets_at: resets(limits.five_hour),
+            weekly_resets_at: resets(limits.seven_day),
         })
     }
 

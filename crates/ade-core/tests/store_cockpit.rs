@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use ade_core::{
-    ActivityItem, ActivityState, AgentKind, AgentStatus, BusEvent, ContextUsage, DetailLevel,
-    PlanUsage, Project, SessionId, SessionTask, Stage, Store, Surface, TaskSession, TaskState,
-    TraceEvent, TraceKind,
+    ActivityItem, ActivityState, AgentKind, AgentStatus, BusEvent, Cause, ContextUsage,
+    DetailLevel, Limit, PlanUsage, Project, SessionId, SessionTask, Stage, Store, Surface,
+    TaskSession, TaskState, TraceEvent, TraceKind, Trouble,
 };
 use chrono::{DateTime, Utc};
 
@@ -89,7 +89,7 @@ fn a_version_1_database_is_upgraded_in_place_and_keeps_its_rows() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 7);
+    assert_eq!(store.schema_version().unwrap(), 8);
     let session = store.session(session_id).unwrap().unwrap();
     assert_eq!(session.title, "Legacy");
     assert_eq!(session.agent_status, AgentStatus::NeedsYou);
@@ -166,7 +166,15 @@ fn sessions_keep_their_cockpit_fields_and_are_listed_per_project() {
     rich.plan = Some(PlanUsage {
         five_hour_percent: 41,
         weekly_percent: 18,
+        five_hour_resets_at: Some(at(7_200)),
+        weekly_resets_at: Some(at(360_000)),
     });
+    rich.trouble = Some(
+        Trouble::new(Cause::Limit(Limit::FiveHour))
+            .with_code("rate_limit")
+            .with_words("You've hit your session limit · resets 3:45pm")
+            .resetting(Some(at(7_200))),
+    );
     rich.agent_session = Some("0b7c1f0e-5d0c-4c57-9a43-0f1f6f3c2a11".into());
     rich.transcript = Some("/home/dev/.claude/projects/-work-harbor/0b7c1f0e.jsonl".into());
     let plain = TaskSession::new("Empty state", "prompt", "/work/atlas-web")

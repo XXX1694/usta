@@ -1,47 +1,65 @@
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStderr, Command, ExitStatus, Output, Stdio};
+use std::process::{Child, ChildStderr, Command, Output, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(40);
+const WATCHFUL: Duration = Duration::from_millis(10);
 const GRACE: Duration = Duration::from_secs(5);
 const DRAIN: Duration = Duration::from_secs(1);
 const PROBE: i32 = 0;
 
+pub(crate) enum Ended {
+    Itself(Output),
+    TooLate,
+    Disturbed,
+}
+
 pub(crate) fn output_within(command: &mut Command, limit: Duration) -> io::Result<Option<Output>> {
+    Ok(match output_while(command, limit, || true)? {
+        Ended::Itself(output) => Some(output),
+        Ended::TooLate | Ended::Disturbed => None,
+    })
+}
+
+pub(crate) fn output_while(
+    command: &mut Command,
+    limit: Duration,
+    mut is_alone: impl FnMut() -> bool,
+) -> io::Result<Ended> {
     lead_a_session(command);
     let mut child = command
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()?;
     let complaints = child.stderr.take().map(Complaints::gather);
-    let Some(status) = ended_before(&mut child, Instant::now() + limit)? else {
-        stop(&mut child)?;
-        return Ok(None);
+    let deadline = Instant::now() + limit;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if !is_alone() {
+            child.kill()?;
+            stop(&mut child)?;
+            return Ok(Ended::Disturbed);
+        }
+        if Instant::now() >= deadline {
+            stop(&mut child)?;
+            return Ok(Ended::TooLate);
+        }
+        thread::sleep(WATCHFUL);
     };
     let stderr = complaints
         .filter(|_| !status.success())
         .map(Complaints::so_far)
         .unwrap_or_default();
-    Ok(Some(Output {
+    Ok(Ended::Itself(Output {
         status,
         stdout: Vec::new(),
         stderr,
     }))
-}
-
-fn ended_before(child: &mut Child, deadline: Instant) -> io::Result<Option<ExitStatus>> {
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(Some(status));
-        }
-        if Instant::now() >= deadline {
-            return Ok(None);
-        }
-        thread::sleep(POLL);
-    }
 }
 
 fn lead_a_session(command: &mut Command) {

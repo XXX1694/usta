@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 
 use tempfile::TempDir;
 
@@ -56,6 +56,10 @@ impl Repo {
         git(&self.root, args)
     }
 
+    pub fn try_git(&self, args: &[&str]) -> bool {
+        try_git(&self.root, args).status.success()
+    }
+
     pub fn write(&self, relative: &str, content: &str) {
         write(&self.root, relative, content);
     }
@@ -81,23 +85,27 @@ pub fn commit_all(root: &Path, message: &str) {
 }
 
 pub fn git(dir: &Path, args: &[&str]) -> String {
-    let mut command = Command::new(GIT);
-    command.arg("-C").arg(dir).args(IDENTITY).args(args);
-    for name in INHERITED {
-        command.env_remove(name);
-    }
-    let output = command
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .unwrap();
+    let output = try_git(dir, args);
     assert!(
         output.status.success(),
         "git {args:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+pub fn try_git(dir: &Path, args: &[&str]) -> Output {
+    let mut command = Command::new(GIT);
+    command.arg("-C").arg(dir).args(IDENTITY).args(args);
+    for name in INHERITED {
+        command.env_remove(name);
+    }
+    command
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .output()
+        .unwrap()
 }
 
 pub fn lines(count: usize) -> String {

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use crate::halfway::Halfway;
+
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
     #[error("{0} is not inside a git repository with a worktree")]
@@ -14,6 +16,18 @@ pub enum GitError {
         minutes(*.0)
     )]
     CommitStopped(Duration),
+    #[error("the merge did not finish in {}, so it was stopped and taken back", minutes(*.0))]
+    MergeStopped(Duration),
+    #[error("the merge stands, somebody else worked here while it ran: {0}")]
+    LeftStanding(#[source] Box<GitError>),
+    #[error("somebody else worked in this folder while the merge ran, so it stepped back")]
+    Disturbed,
+    #[error("these files have changes nobody committed: {}", .0.join(", "))]
+    EditsInTheWay(Vec<String>),
+    #[error("these files are only on this Mac, and the server brings its own: {}", .0.join(", "))]
+    InTheWay(Vec<String>),
+    #[error("a {0} is not finished here")]
+    Unfinished(Halfway),
     #[error("the commit message is empty")]
     EmptyMessage,
     #[error("there is nothing to commit")]
@@ -26,6 +40,8 @@ pub enum GitError {
     Conflicted(String),
     #[error("the repository has no remote named origin")]
     NoRemote,
+    #[error("origin has a history of its own, with {}", .0.join(", "))]
+    Strangers(Vec<String>),
     #[error(
         "{files} new files with {megabytes} MB are too much to keep, add what is built or \
          downloaded to .gitignore"
@@ -38,7 +54,7 @@ pub enum GitError {
     #[error("the worktree has uncommitted changes")]
     SlotDirty,
     #[error("the main worktree is not ready: {0}")]
-    MainNotReady(String),
+    MainNotReady(NotReady),
     #[error("slot {0} now serves another session")]
     SlotTaken(u8),
     #[error("there is no slot {0}")]
@@ -57,6 +73,18 @@ pub enum GitError {
     Watch(#[from] notify::Error),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotReady {
+    #[error("its HEAD is detached")]
+    Detached,
+    #[error("it is on {current}, not on {into}")]
+    OnAnotherBranch { current: String, into: String },
+    #[error("a {0} is not finished in it")]
+    Unfinished(Halfway),
+    #[error("it has uncommitted changes")]
+    Uncommitted,
 }
 
 impl From<gix::Error> for GitError {

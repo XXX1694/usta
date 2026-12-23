@@ -22,13 +22,15 @@ pub mod time;
 pub mod timeline;
 pub mod toil;
 pub mod trace;
+pub mod trouble;
+pub mod unsent;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
-pub use error::StoreError;
+pub use error::{StoreError, StoreTrouble};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
@@ -42,7 +44,9 @@ pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
 pub use spent::{AgentSpent, Spent};
-pub use store::{EarlierCount, EarlierTitle, Store};
+pub use store::{
+    EarlierCount, EarlierTitle, Held, Store, left_aside, projects_left_in, renew, set_aside,
+};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
@@ -53,3 +57,5 @@ pub use trace::{
     BOARD, PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
     TracePayload, board_platform, refused_by_claude,
 };
+pub use trouble::{Cause, Limit, Trouble};
+pub use unsent::Unsent;

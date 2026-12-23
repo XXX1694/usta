@@ -9,6 +9,7 @@ use super::{Launch, TabId, TerminalTab, Terminals};
 
 pub const RUN_TAB: &str = "Run";
 pub const SETUP_TAB: &str = "Setup";
+pub const PUSH_TAB: &str = "Push";
 
 impl Terminals {
     pub fn named(&self, session: SessionId, name: &str) -> Option<&TerminalTab> {

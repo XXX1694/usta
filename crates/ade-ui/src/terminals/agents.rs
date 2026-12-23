@@ -2,8 +2,10 @@ use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_terminal::Command;
 use gpui_kit::{App, Context, Entity, Window};
 
-use super::preset::{Offer, Preset, ToolServer, agent_command, resume_command};
-use super::version::{CliVersion, pinned_models};
+use ade_bridge::readiness::{CliVersion, Installed};
+
+use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
+use super::version::pinned_models;
 use super::{Launch, TabId, Terminals};
 use crate::prefs;
 use crate::terminal::TerminalView;
@@ -32,6 +34,16 @@ impl Origin {
         }
     }
 
+    pub(super) fn is_told_in_the_chat(&self) -> bool {
+        matches!(
+            self,
+            Origin::Agent {
+                kind: AgentKind::Claude,
+                ..
+            }
+        )
+    }
+
     pub(super) fn is_agent(&self) -> bool {
         matches!(self, Origin::Agent { .. })
     }
@@ -56,6 +68,18 @@ impl Terminals {
 
     pub fn claude_version(&self) -> Option<CliVersion> {
         self.claude
+    }
+
+    pub fn use_claude(&mut self, installed: &Installed) {
+        self.claude = installed.version;
+        self.claude_program = installed.program();
+    }
+
+    fn host(&self) -> Host<'_> {
+        Host {
+            shell: &self.shell,
+            claude: &self.claude_program,
+        }
     }
 
     fn offer(&self, cx: &App) -> Option<Offer<'_>> {
@@ -89,26 +113,27 @@ impl Terminals {
                 kind: session.agent,
                 resumed: None,
             },
-            command: agent_command(&self.shell, session, self.offer(cx)),
+            command: agent_command(self.host(), session, self.offer(cx)),
             directory: session.project_root.clone(),
         };
         self.open(session.id, launch, front, window, cx)
     }
 
-    pub fn resume_agent(
+    pub fn run_agent(
         &mut self,
         session: &TaskSession,
-        conversation: &str,
+        conversation: Option<&str>,
         front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
+        let origin = Origin::Agent {
+            kind: session.agent,
+            resumed: conversation.map(str::to_owned),
+        };
         let launch = Launch {
-            origin: Origin::Agent {
-                kind: AgentKind::Claude,
-                resumed: Some(conversation.to_owned()),
-            },
-            command: resume_command(&self.shell, session, conversation, self.offer(cx))?,
+            command: self.command_now(&origin, session, cx)?,
+            origin,
             directory: session.project_root.clone(),
         };
         let Some(tab) = self.agent(session.id).map(|tab| tab.id) else {
@@ -134,7 +159,7 @@ impl Terminals {
     ) -> TabId {
         let launch = Launch {
             origin: Origin::Preset(preset),
-            command: preset.command(&self.shell, session),
+            command: preset.command(self.host(), session),
             directory: session.project_root.clone(),
         };
         self.open(session.id, launch, true, window, cx)
@@ -159,13 +184,13 @@ impl Terminals {
     fn command_now(&self, origin: &Origin, session: &TaskSession, cx: &App) -> Option<Command> {
         match origin {
             Origin::Agent { resumed: None, .. } => {
-                Some(agent_command(&self.shell, session, self.offer(cx)))
+                Some(agent_command(self.host(), session, self.offer(cx)))
             }
             Origin::Agent {
                 resumed: Some(conversation),
                 ..
-            } => resume_command(&self.shell, session, conversation, self.offer(cx)),
-            Origin::Preset(preset) => Some(preset.command(&self.shell, session)),
+            } => resume_command(self.host(), session, conversation, self.offer(cx)),
+            Origin::Preset(preset) => Some(preset.command(self.host(), session)),
             Origin::Line(_) => None,
         }
     }

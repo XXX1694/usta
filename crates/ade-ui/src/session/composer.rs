@@ -15,8 +15,8 @@ use gpui_kit::{
 use super::SessionView;
 use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
-use super::{composer_keys, effort, goal, slash_list, usage};
-use crate::cockpit::SendBlock;
+use super::{composer_keys, effort, goal, notice, slash_list, usage};
+use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
@@ -25,7 +25,7 @@ use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
 const SEND: &str = "Send";
-const SEND_HINT: &str = "⌘Enter sends at once";
+const AT_ONCE: &str = "⌘Enter sends it at once";
 const START_GOAL: &str = "Start goal";
 const START_HINT: &str = "Work until this is done: /goal";
 const TOO_LONG: &str = "Over 4,000 characters";
@@ -33,7 +33,9 @@ const GOAL_MODE: &str = "Goal";
 const STOP_HINT: &str = "Stop agent (Esc)";
 const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
-const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
+const GOES_LATER: &str = "Goes when Claude Code is ready";
+const GOES_AFTER: &str = "Goes when the session runs again";
+const GOES_AFTER_ANSWER: &str = "Goes after you answer in the terminal";
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -84,17 +86,25 @@ pub(super) fn composer(
     let border = fill::ring(cx);
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
+    let takes = can_send
+        || view
+            .cockpit
+            .read(cx)
+            .waits_for(session.id, cx)
+            .is_some_and(Wait::is_firm);
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let folded = block == Some(SendBlock::CardOpen);
     let hint = |ready: &'static str| match block {
         None => ready,
+        Some(SendBlock::NotRunning) if takes => GOES_AFTER,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
-        Some(SendBlock::NotHeard) => NOT_HEARD,
+        Some(SendBlock::NotHeard) => GOES_LATER,
         Some(SendBlock::CardOpen) => CARD_OPEN,
+        Some(SendBlock::Asks) => GOES_AFTER_ANSWER,
     };
     let picks_mode = session.agent == AgentKind::Claude;
     let modes = view.cockpit.read(cx).offered_modes(session.permission_mode);
-    let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id);
+    let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id, cx);
     let written = view.composer.read(cx).value();
     let too_long = goal_mode && written.chars().count() > goal::LIMIT;
     let controls = Controls {
@@ -123,13 +133,20 @@ pub(super) fn composer(
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
+        let yields = notice::waits_for_the_terminal(view.cockpit.read(cx), session, cx);
+        let when = match (takes, empty) {
+            (false, _) => Some(hint("").into()),
+            (true, true) => None,
+            (true, false) => later(view, session, can_send, cx),
+        };
         Button::new(ids::COMPOSER_SEND)
             .label(SEND)
-            .map(|send| match can_send && empty {
-                true => send.at_rest(cx),
-                false => send.commit(!can_send, cx),
+            .map(|send| match (takes && empty, yields) {
+                (true, _) => send.at_rest(cx),
+                (false, true) if takes => send.word(theme.foreground, cx),
+                (false, _) => send.commit(!takes, cx),
             })
-            .tooltip(hint(SEND_HINT))
+            .when_some(when, |send, when: SharedString| send.tooltip(when))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
     let stops = can_stop && empty && !goal_mode;
@@ -195,6 +212,19 @@ pub(super) fn composer(
         .children(slash_list::list(view, cx))
         .child(frame)
         .into_any_element()
+}
+
+fn later(
+    view: &SessionView,
+    session: &TaskSession,
+    can_send: bool,
+    cx: &Context<SessionView>,
+) -> Option<SharedString> {
+    let when = view.goes_later(session.id, cx)?;
+    Some(match can_send {
+        true => format!("It {when}. {AT_ONCE}").into(),
+        false => format!("It {when}").into(),
+    })
 }
 
 fn whole(control: AnyElement) -> Div {

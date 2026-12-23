@@ -1,0 +1,112 @@
+use std::time::Instant;
+
+use ade_core::TaskSession;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, Window, div};
+
+use super::notice::{Line, line};
+use super::{SessionView, jump, thinking};
+use crate::craft::clock;
+use crate::ids;
+use crate::tokens::{Type, size, space};
+use crate::trouble::Act;
+use crate::words::Words as _;
+
+const STARTING: &str = "Claude Code is starting";
+const STILL_STARTING: &str = "Claude Code is still starting";
+const ENDED: &str = "Session ended";
+const NEVER_BEGUN: &str = "Nothing was said in this session";
+const WORKTREE_TAKEN: &str = "Another session holds the worktree. Resume when it is done.";
+const WORKTREE_GONE: &str = "The worktree was removed, its branch is still there";
+
+fn words(line: &Line) -> &'static str {
+    match line {
+        Line::Starting => STARTING,
+        Line::StillStarting(_) => STILL_STARTING,
+        Line::Ended => ENDED,
+        Line::NeverBegun => NEVER_BEGUN,
+        Line::Taken => WORKTREE_TAKEN,
+        Line::Gone => WORKTREE_GONE,
+    }
+}
+
+impl SessionView {
+    pub(super) fn status(
+        &mut self,
+        session: &TaskSession,
+        since: Option<Instant>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let sheet = self.sheet();
+        let at_work = thinking::thinking_bar(session, since, sheet, cx);
+        let notice = self.notice(session, sheet, cx);
+        let quiet = match (&at_work, &notice) {
+            (None, None) => line(self.cockpit.read(cx), session, cx),
+            _ => None,
+        };
+        if matches!(quiet, Some(Line::StillStarting(_))) {
+            self.keep_the_clock(cx);
+        }
+        if at_work.is_some() && notice.is_none() {
+            self.wait_for_news(session, cx);
+        }
+        let quiet = quiet.map(|line| {
+            let starts = matches!(line, Line::Starting | Line::StillStarting(_));
+            let alive = starts.then(|| thinking::sign_of_life(session, cx));
+            sheet.row(alive, self.quiet_line(session, &line, cx))
+        });
+        h_flex()
+            .relative()
+            .w_full()
+            .min_h(size::ROW)
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap(space::S2)
+                    .children(at_work)
+                    .children(notice)
+                    .children(quiet),
+            )
+            .children(jump::jump(self, cx))
+    }
+
+    fn quiet_line(&self, session: &TaskSession, line: &Line, cx: &Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let id = session.id;
+        let act = match line {
+            Line::Ended => Some(Act::Resume),
+            Line::NeverBegun => Some(Act::StartAgain),
+            _ => None,
+        };
+        let spent = match line {
+            Line::StillStarting(spent) => Some(clock(*spent)),
+            _ => None,
+        };
+        let element = match act {
+            Some(_) => ids::SESSION_ENDED,
+            None => ids::SESSION_STARTING,
+        };
+        h_flex()
+            .id(element)
+            .w_full()
+            .min_h(size::ROW)
+            .gap(space::S2)
+            .type_meta()
+            .text_color(theme.muted_foreground)
+            .child(div().min_w_0().child(words(line)))
+            .children(spent.map(|spent| div().type_note().child(SharedString::from(spent))))
+            .child(div().flex_1())
+            .children(act.map(|act| {
+                Button::new(ids::SESSION_RESUME)
+                    .label(act.label())
+                    .word(theme.foreground, cx)
+                    .on_click(cx.listener(move |view, _, window: &mut Window, cx| {
+                        view.resume(id, window, cx);
+                    }))
+            }))
+            .test_support()
+            .into_any_element()
+    }
+}

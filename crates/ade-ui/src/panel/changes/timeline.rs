@@ -4,6 +4,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Pixels, div};
 
 use super::footer::without_git;
+use super::git::noted;
 use super::head::{Listed, pinned_head, section, sunk};
 use crate::code::code_rows;
 use crate::panel::Panel;
@@ -12,6 +13,7 @@ use crate::syntax::Lang;
 use crate::widgets::empty_state;
 
 const EMPTY: &str = "No changes yet";
+const READING: &str = "Reading the folder…";
 
 pub(super) fn changes(
     panel: &Panel,
@@ -19,10 +21,19 @@ pub(super) fn changes(
     files: &[FileView],
     cx: &Context<Panel>,
 ) -> AnyElement {
-    let loose = panel.cockpit.read(cx).has_no_repository(session);
-    if files.is_empty() {
-        return empty_state(EMPTY, None, cx).into_any_element();
+    let cockpit = panel.cockpit.read(cx);
+    let loose = cockpit.has_no_repository(session);
+    let nothing = match cockpit.is_reading_git_of(session) {
+        true => READING,
+        false => EMPTY,
+    };
+    if files.is_empty() && !loose {
+        return empty_state(nothing, None, cx).into_any_element();
     }
+    let body = match files.is_empty() {
+        true => empty_state(EMPTY, None, cx).into_any_element(),
+        false => super::file_rows(panel, cx),
+    };
     let stat = DiffStat {
         added: files.iter().map(|file| file.added).sum(),
         removed: files.iter().map(|file| file.removed).sum(),
@@ -30,8 +41,15 @@ pub(super) fn changes(
     };
     v_flex()
         .size_full()
-        .child(div().flex_1().min_h_0().child(super::file_rows(panel, cx)))
-        .child(without_git(stat, panel.viewed_files(), loose, cx))
+        .child(div().flex_1().min_h_0().child(body))
+        .children(noted(panel, session.id, false, cx))
+        .child(without_git(
+            session.id,
+            stat,
+            panel.viewed_files(),
+            loose,
+            cx,
+        ))
         .into_any_element()
 }
 

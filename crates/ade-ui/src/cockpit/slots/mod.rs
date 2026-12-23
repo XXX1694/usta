@@ -1,5 +1,6 @@
 mod arrival;
 mod merging;
+mod problem;
 mod surveys;
 mod work;
 
@@ -8,15 +9,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{BusEvent, ProjectId, SessionId, TaskSession};
-use ade_git::{GitError, Holders, Slot};
+use ade_git::{Holders, Slot};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use self::arrival::Vantage;
+use self::problem::{Problem, told};
 use self::surveys::Surveys;
-use self::work::Yard;
+use self::work::{Yard, explain};
 use super::{Choices, Cockpit};
-use crate::toasts::{self, Toast};
+use crate::fault::Fault;
+use crate::toasts;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotRow {
@@ -27,6 +30,7 @@ pub struct SlotRow {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worktrees {
     pub repository: bool,
+    pub has_commits: bool,
     pub base: Option<String>,
     pub slots: Vec<SlotRow>,
 }
@@ -38,7 +42,7 @@ pub(super) struct Slots {
     surveys: Surveys,
     preparing: Option<ProjectId>,
     arriving: HashSet<SessionId>,
-    problems: HashMap<ProjectId, String>,
+    problems: HashMap<ProjectId, Problem>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,16 +67,16 @@ impl Cockpit {
         self.slots.home = home;
     }
 
+    pub(super) fn worktrees_home(&self) -> Option<PathBuf> {
+        self.slots.home.clone()
+    }
+
     pub fn worktrees(&self, project: ProjectId) -> Option<&Arc<Worktrees>> {
         self.slots.known.get(&project)
     }
 
     pub fn preparing_slot(&self) -> bool {
         self.slots.preparing.is_some()
-    }
-
-    pub fn slot_problem(&self, project: ProjectId) -> Option<&str> {
-        self.slots.problems.get(&project).map(String::as_str)
     }
 
     fn yard(&self, project: ProjectId) -> Option<Yard> {
@@ -136,17 +140,29 @@ impl Cockpit {
             return;
         }
         let in_use = self.holders(cx);
-        let job = cx.background_spawn(async move { work::survey(&yard, &in_use, measure) });
+        let limit = yard.limit;
+        let problem = self.slots.problems.get(&project);
+        let passing = problem.and_then(Problem::passing);
+        let job = cx.background_spawn(async move {
+            let has_passed = passing.is_some_and(|passing| passing.is_over());
+            let found = work::survey(&yard, &in_use, measure);
+            let found = found.map_err(|error| explain(&error, &yard, None));
+            (found, has_passed)
+        });
         cx.spawn(async move |this, cx| {
-            let found = job.await;
+            let (found, has_passed) = job.await;
             this.update(cx, |this, cx| {
                 let again = this.slots.surveys.end(project);
                 match found {
                     Ok(found) => {
+                        this.slots.problems.retain(|known, problem| {
+                            *known != project || !problem.is_over(&found, limit, has_passed)
+                        });
                         this.slots.known.insert(project, Arc::new(found));
                     }
-                    Err(error) => {
-                        this.slots.problems.insert(project, work::explain(&error));
+                    Err(fault) => {
+                        let problem = Problem::of_the_survey(*fault);
+                        this.slots.problems.insert(project, problem);
                     }
                 }
                 this.follow_git(&[], cx);
@@ -183,6 +199,7 @@ impl Cockpit {
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
             work::prepare(&yard, &holder, &branch, &in_use, hooks.as_ref())
+                .map_err(|error| explain(&error, &yard, None))
         });
         cx.spawn_in(window, async move |this, cx| {
             let equipped = job.await;
@@ -201,7 +218,7 @@ impl Cockpit {
         &mut self,
         id: SessionId,
         wanted: SlotStart,
-        slot: Result<Slot, GitError>,
+        slot: Result<Slot, Box<Fault>>,
         vantage: &Vantage,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -209,14 +226,12 @@ impl Cockpit {
         self.slots.preparing = None;
         let slot = match slot {
             Ok(slot) => slot,
-            Err(error) => {
-                let problem = work::explain(&error);
+            Err(fault) => {
                 if !window.has_active_dialog(cx) {
-                    let toast = Toast::error(problem.clone()).title(wanted.branch);
-                    toasts::push(toast, window, cx);
+                    toasts::push(told(&fault), window, cx);
                 }
                 self.slots.arriving.remove(&id);
-                self.slots.problems.insert(wanted.project, problem);
+                self.slots.problems.insert(wanted.project, (*fault).into());
                 cx.notify();
                 return;
             }
@@ -273,6 +288,7 @@ impl Cockpit {
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
             work::reclaim(&yard, index, &holder, &branch, hooks.as_ref())
+                .map_err(|error| explain(&error, &yard, Some(id)))
         });
         cx.spawn_in(window, async move |this, cx| {
             let equipped = job.await;
@@ -286,10 +302,9 @@ impl Cockpit {
                             this.say_it_started(id, title, window, cx);
                         }
                     }
-                    Err(error) => {
-                        let toast = Toast::error(work::explain(&error)).title(title);
-                        toasts::push(toast, window, cx);
-                        this.say_slot_is_gone(id, &error, cx);
+                    Err(fault) => {
+                        toasts::push(told(&fault), window, cx);
+                        this.say_slot_is_gone(id, &fault, cx);
                     }
                 }
                 this.slots.arriving.remove(&id);
@@ -302,7 +317,7 @@ impl Cockpit {
         true
     }
 
-    fn say_slot_is_gone(&mut self, id: SessionId, error: &GitError, cx: &mut Context<Self>) {
+    fn say_slot_is_gone(&mut self, id: SessionId, fault: &Fault, cx: &mut Context<Self>) {
         let Some(mut session) = self
             .state
             .session(id)
@@ -310,7 +325,7 @@ impl Cockpit {
         else {
             return;
         };
-        session.activity = Some(format!("Not resumed: {}", work::explain(error)));
+        session.activity = Some(format!("Not resumed. {}", fault.headline()));
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }
@@ -320,7 +335,9 @@ impl Cockpit {
             return;
         };
         let in_use = self.holders(cx);
-        let job = cx.background_spawn(async move { work::tidy(&yard, &in_use) });
+        let job = cx.background_spawn(async move {
+            work::tidy(&yard, &in_use).map_err(|error| explain(&error, &yard, None))
+        });
         cx.spawn(async move |this, cx| {
             let tidied = job.await;
             this.update(cx, |this, cx| {
@@ -328,8 +345,8 @@ impl Cockpit {
                     Ok(()) => {
                         this.slots.problems.remove(&project);
                     }
-                    Err(error) => {
-                        this.slots.problems.insert(project, work::explain(&error));
+                    Err(fault) => {
+                        this.slots.problems.insert(project, (*fault).into());
                     }
                 }
                 this.review_worktrees(project, true, cx);

@@ -222,13 +222,6 @@ async fn a_variable_given_to_a_terminal_reaches_its_program() {
     .await;
 }
 
-#[test]
-fn a_login_shell_tells_which_programs_it_can_find() {
-    let found = ade_terminal::installed("/bin/sh", &["sh", "usta-no-such-program"]).unwrap();
-    assert_eq!(found, [true, false]);
-    assert!(ade_terminal::installed("/usta/no/such/shell", &["sh"]).is_err());
-}
-
 fn stand_in_shell(folder: &std::path::Path, script: &str) -> String {
     use std::os::unix::fs::PermissionsExt;
 
@@ -239,49 +232,65 @@ fn stand_in_shell(folder: &std::path::Path, script: &str) -> String {
 }
 
 #[test]
+fn a_login_shell_answers_a_question_line_by_line() {
+    let question = "command -v sh >/dev/null && echo has:sh; \
+                    command -v usta-no-such-program >/dev/null && echo has:nothing; \
+                    printf '  2.1.353 (Claude Code) '";
+    let answer = ade_terminal::ask("/bin/sh", question, PATIENCE).unwrap();
+    assert!(answer.finished);
+    assert_eq!(answer.lines, ["has:sh", "2.1.353 (Claude Code)"]);
+    assert!(ade_terminal::ask("/usta/no/such/shell", "echo", PATIENCE).is_err());
+}
+
+#[test]
 fn a_shell_that_never_answers_is_given_up_on() {
     let folder = tempfile::tempdir().unwrap();
     let shell = stand_in_shell(folder.path(), "sleep 30");
     let started = Instant::now();
-    let answer = ade_terminal::installed_within(&shell, &["sh"], Duration::from_millis(300));
-    assert_eq!(answer.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+    let answer = ade_terminal::ask(&shell, "echo here", Duration::from_millis(300)).unwrap();
+    assert_eq!(answer, ade_terminal::Answer::default());
     assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+fn started_once(shell: &str) {
+    use std::io::BufRead;
+
+    let mut child = std::process::Command::new(shell)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = String::new();
+    std::io::BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut said)
+        .unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[test]
+fn what_a_slow_shell_said_in_time_is_kept() {
+    let folder = tempfile::tempdir().unwrap();
+    let shell = stand_in_shell(folder.path(), "echo here\nsleep 30");
+    started_once(&shell);
+    let answer = ade_terminal::ask(&shell, "echo late", Duration::from_secs(2)).unwrap();
+    assert!(!answer.finished);
+    assert_eq!(answer.lines, ["here"]);
 }
 
 #[test]
 fn a_shell_whose_startup_leaves_a_helper_running_still_answers() {
     let folder = tempfile::tempdir().unwrap();
-    let shell = stand_in_shell(
-        folder.path(),
-        "sleep 30 &\necho usta-has:sh\necho usta-probe-finished",
-    );
+    let shell = stand_in_shell(folder.path(), "sleep 30 &\nexec /bin/sh -c \"$4\"");
     let started = Instant::now();
-    let found = ade_terminal::installed_within(&shell, &["sh", "vim"], PATIENCE).unwrap();
-    assert_eq!(found, [true, false]);
+    let answer = ade_terminal::ask(&shell, "echo here", PATIENCE).unwrap();
+    assert!(answer.finished);
+    assert_eq!(answer.lines, ["here"]);
     assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 #[test]
-fn a_program_is_asked_for_its_version_through_the_login_shell() {
-    let folder = tempfile::tempdir().unwrap();
-    let program = stand_in_shell(
-        folder.path(),
-        "[ \"$1\" = --version ] && echo '2.1.353 (Claude Code)'",
-    );
-
-    let told = ade_terminal::version("/bin/sh", &program).unwrap();
-    assert_eq!(told.as_deref(), Some("2.1.353 (Claude Code)"));
-
-    let missing = folder.path().join("nowhere").to_string_lossy().into_owned();
-    assert_eq!(ade_terminal::version("/bin/sh", &missing).unwrap(), None);
-}
-
-#[test]
-fn a_program_that_never_tells_its_version_is_given_up_on() {
-    let folder = tempfile::tempdir().unwrap();
-    let shell = stand_in_shell(folder.path(), "sleep 30");
-    let started = Instant::now();
-    let answer = ade_terminal::version_within(&shell, "claude", Duration::from_millis(300));
-    assert_eq!(answer.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
-    assert!(started.elapsed() < Duration::from_secs(5));
+fn letters_no_one_can_read_do_not_end_the_answer() {
+    let answer = ade_terminal::ask("/bin/sh", "printf '\\377\\n'; echo here", PATIENCE).unwrap();
+    assert!(answer.finished);
+    assert_eq!(answer.lines.last().map(String::as_str), Some("here"));
 }

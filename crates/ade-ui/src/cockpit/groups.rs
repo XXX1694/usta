@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession};
+use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession, time};
 
 use super::state::CockpitState;
 
@@ -45,7 +45,8 @@ pub struct SidebarGroup<'a> {
 
 pub fn is_moving(session: &TaskSession) -> bool {
     let key = HomeKey::of(session);
-    session.is_active() && matches!(key, HomeKey::Working | HomeKey::NeedsYou)
+    let moves = matches!(key, HomeKey::Working | HomeKey::NeedsYou);
+    session.is_active() && (moves || session.waits_for_time(time::now()))
 }
 
 pub fn sidebar_groups<'a>(
@@ -141,6 +142,9 @@ impl HomeKey {
     }
 
     pub fn of(session: &TaskSession) -> Self {
+        if session.waits_for_time(time::now()) {
+            return HomeKey::Idle;
+        }
         let checks_failed = session.is_active() && session.gate_status == GateStatus::Failed;
         match session.agent_status {
             AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed => {
@@ -165,7 +169,7 @@ pub struct HomeSection<'a> {
 }
 
 pub fn home_sections(state: &CockpitState, pending_only: bool) -> Vec<HomeSection<'_>> {
-    let sessions = state.by_project();
+    let sessions = state.on_home();
     HomeKey::ORDER
         .into_iter()
         .filter(|key| !pending_only || key.waits_for_you())

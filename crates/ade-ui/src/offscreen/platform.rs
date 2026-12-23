@@ -15,6 +15,8 @@ use gpui_kit::{
 
 use super::clock::Clock;
 
+const FOLDER: &str = "USTA_DRIVER_FOLDER";
+
 const NO_KEYCHAIN: &str = "a driven run keeps no credentials";
 
 pub struct Unseen {
@@ -149,7 +151,12 @@ impl Platform for Unseen {
         &self,
         _: PathPromptOptions,
     ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
-        nobody_answers()
+        let Some(folder) = std::env::var_os(FOLDER) else {
+            return nobody_answers();
+        };
+        let (answer, answered) = oneshot::channel();
+        let _ = answer.send(Ok(Some(vec![PathBuf::from(folder)])));
+        answered
     }
 
     fn prompt_for_new_path(

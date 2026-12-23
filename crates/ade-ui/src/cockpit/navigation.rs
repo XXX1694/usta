@@ -3,7 +3,52 @@ use gpui_kit::Context;
 
 use super::{CenterView, Cockpit, HomeKey, sidebar_groups};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PanelTab {
+    #[default]
+    Changes,
+    Preview,
+    Terminal,
+}
+
+impl PanelTab {
+    pub const ALL: [PanelTab; 3] = [PanelTab::Changes, PanelTab::Preview, PanelTab::Terminal];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PanelTab::Changes => "Changes",
+            PanelTab::Preview => "Preview",
+            PanelTab::Terminal => "Terminal",
+        }
+    }
+}
+
 impl Cockpit {
+    pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        if self.view != CenterView::Home {
+            self.view = CenterView::Home;
+            self.keep_looking(cx);
+            self.look_at_the_ground(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if self.state.session(id).is_none() {
+            return;
+        }
+        if self.selected.replace(id) != Some(id) {
+            self.terminal_maximized = false;
+        }
+        self.view = CenterView::Session;
+        self.load_history(id, cx);
+        self.look_at_the_ground(cx);
+        self.follow_git(&[], cx);
+        self.review_its_worktree(id, cx);
+        self.show_the_first_work(cx);
+        cx.notify();
+    }
+
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
         if self.view != CenterView::Settings {
             self.view = CenterView::Settings;
@@ -37,7 +82,12 @@ impl Cockpit {
     }
 
     pub fn open_next_pending(&mut self, cx: &mut Context<Self>) {
-        let listed = self.listed_sessions();
+        let mut listed = self.listed_sessions();
+        for cut in self.state.cut_off() {
+            if !listed.contains(&cut.id) {
+                listed.push(cut.id);
+            }
+        }
         let in_group = |key: HomeKey| -> Vec<SessionId> {
             listed
                 .iter()

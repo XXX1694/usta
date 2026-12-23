@@ -283,7 +283,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     });
     on::<AddProject>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
-        projects::pick(&cockpit, window, cx, |_, _, _| {});
+        projects::pick_to_begin(&cockpit, window, cx);
     });
     on::<FocusComposer>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();

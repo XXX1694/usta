@@ -6,6 +6,7 @@ mod folders;
 mod forget;
 mod gates;
 mod handover;
+mod in_terminal;
 mod keeper;
 mod learn;
 mod loops;
@@ -14,6 +15,7 @@ mod questions;
 mod running;
 mod tools;
 mod transcript;
+mod trouble;
 mod turn;
 
 use std::collections::{HashMap, HashSet};
@@ -22,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, PermissionMode, SessionId, Stage,
-    TaskSession, TraceEvent, TraceKind,
+    TaskSession, TraceEvent, TraceKind, UserReply,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -33,6 +35,7 @@ use crate::transcript::Tail;
 use asks::Ask;
 use crew::Crew;
 use gates::{GateMemory, GateRun};
+use in_terminal::InTerminal;
 use keeper::Teller;
 use loops::Loops;
 use messages::Streaming;
@@ -53,6 +56,7 @@ pub(crate) struct Live {
     compaction: Option<Compaction>,
     stirred: Instant,
     tools: Tools,
+    in_terminal: InTerminal,
     message: Option<Streaming>,
     closed: Option<Streaming>,
     asks: Vec<Ask>,
@@ -67,6 +71,7 @@ pub(crate) struct Live {
     asked_at: Option<Instant>,
     gate: Option<GateRun>,
     gate_tries: u32,
+    asked_lately: Option<Instant>,
     gate_memory: GateMemory,
     loops: Loops,
     asked: Option<String>,
@@ -83,6 +88,7 @@ impl Live {
             compaction: None,
             stirred: Instant::now(),
             tools: Tools::default(),
+            in_terminal: InTerminal::default(),
             message: None,
             closed: None,
             asks: Vec::new(),
@@ -97,6 +103,7 @@ impl Live {
             asked_at: None,
             gate: None,
             gate_tries: 0,
+            asked_lately: None,
             gate_memory: GateMemory::default(),
             loops: Loops::default(),
             asked: None,
@@ -230,6 +237,9 @@ impl Engine {
             BusRecv::Event(BusEvent::Reply(reply)) => {
                 if let Some(live) = self.sessions.get_mut(&reply.session_id()) {
                     let before = live.session.clone();
+                    if !matches!(&*reply, UserReply::AnsweredInTerminal { .. }) {
+                        live.asked_lately = Some(Instant::now());
+                    }
                     live.reply(&reply, &self.bus);
                     live.settle(&before, &self.bus);
                 }
@@ -264,14 +274,20 @@ impl Engine {
             return;
         };
         let before = live.session.clone();
-        if !matches!(&message, Incoming::Checked { .. }) {
-            live.heard(matches!(
-                &message,
-                Incoming::Event { event, .. } if matches!(event.kind, HookKind::SessionStart { .. })
-            ));
+        let kind = match &message {
+            Incoming::Event { event, .. } => Some(&event.kind),
+            _ => None,
+        };
+        let says_nothing_of_life = matches!(&message, Incoming::Checked { .. })
+            || matches!(kind, Some(HookKind::SessionEnd { .. }));
+        if !says_nothing_of_life {
+            live.heard(matches!(kind, Some(HookKind::SessionStart { .. })));
         }
         if matches!(&message, Incoming::Event { .. } | Incoming::Ask { .. }) {
             live.stirred = Instant::now();
+        }
+        if matches!(&message, Incoming::Ask { .. }) {
+            live.asked_lately = Some(Instant::now());
         }
         match message {
             Incoming::Checked { ask, step, .. } => live.checked(ask, step, &self.bus),

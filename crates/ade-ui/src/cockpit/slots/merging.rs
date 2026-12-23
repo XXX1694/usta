@@ -7,6 +7,14 @@ use super::work;
 use crate::cockpit::Cockpit;
 use crate::cockpit::review::GitNote;
 
+struct MergePlace {
+    project: ProjectId,
+    index: u8,
+    slot_root: PathBuf,
+    session: Option<SessionId>,
+    from_the_list: bool,
+}
+
 impl Cockpit {
     pub fn can_merge_slot(&self, session: SessionId) -> bool {
         self.state.session(session).is_some_and(|session| {
@@ -25,7 +33,14 @@ impl Cockpit {
             return false;
         };
         let slot_root = known.project_root.clone();
-        self.merge_at(project, index, slot_root, false, cx)
+        let place = MergePlace {
+            project,
+            index,
+            slot_root,
+            session: Some(session),
+            from_the_list: false,
+        };
+        self.merge_at(place, cx)
     }
 
     pub fn merge_worktree(
@@ -34,27 +49,37 @@ impl Cockpit {
         index: u8,
         cx: &mut Context<Self>,
     ) -> bool {
-        let listed = self.worktrees(project).and_then(|known| {
-            known
-                .slots
-                .iter()
-                .find(|row| row.slot.index == index)
-                .map(|row| row.slot.path.clone())
-        });
-        match listed {
-            Some(slot_root) => self.merge_at(project, index, slot_root, true, cx),
-            None => false,
-        }
+        let listed = self
+            .worktrees(project)
+            .and_then(|known| known.slots.iter().find(|row| row.slot.index == index))
+            .map(|row| (row.slot.path.clone(), row.slot.holder.clone()));
+        let Some((slot_root, holder)) = listed else {
+            return false;
+        };
+        let session = self
+            .state
+            .sessions()
+            .iter()
+            .map(|session| session.id)
+            .find(|id| holder.as_deref() == Some(id.to_string().as_str()));
+        let place = MergePlace {
+            project,
+            index,
+            slot_root,
+            session,
+            from_the_list: true,
+        };
+        self.merge_at(place, cx)
     }
 
-    fn merge_at(
-        &mut self,
-        project: ProjectId,
-        index: u8,
-        slot_root: PathBuf,
-        from_the_list: bool,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    fn merge_at(&mut self, place: MergePlace, cx: &mut Context<Self>) -> bool {
+        let MergePlace {
+            project,
+            index,
+            slot_root,
+            session,
+            from_the_list,
+        } = place;
         let Some(yard) = self.yard(project) else {
             return false;
         };
@@ -62,19 +87,19 @@ impl Cockpit {
             return false;
         }
         let main_root = yard.root.clone();
-        let job = cx.background_spawn(async move { work::merge(&yard, index) });
+        let job = cx.background_spawn(async move { work::merge(&yard, index, session) });
         cx.spawn(async move |this, cx| {
             let merged = job.await;
             this.update(cx, |this, cx| {
-                let note = merged.unwrap_or_else(|error| GitNote {
-                    text: work::explain(&error),
-                    failed: true,
-                    undo: None,
-                });
-                if from_the_list && note.failed {
-                    this.slots.problems.insert(project, note.text.clone());
-                } else if from_the_list {
-                    this.slots.problems.remove(&project);
+                let note = merged.unwrap_or_else(|fault| GitNote::of(*fault));
+                match note.fault.clone().filter(|_| from_the_list) {
+                    Some(fault) => {
+                        this.slots.problems.insert(project, fault.into());
+                    }
+                    None if from_the_list => {
+                        this.slots.problems.remove(&project);
+                    }
+                    None => {}
                 }
                 this.finish_review(&slot_root, Some(note));
                 this.refresh_git(&slot_root, cx);

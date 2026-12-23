@@ -2,13 +2,13 @@ use ade_core::{AgentStatus, EventBus, SessionTask, TaskState, TraceKind, TracePa
 use serde_json::Value;
 
 use super::Live;
-use super::turn::Turn;
 use crate::agent::Agent;
 use crate::describe::{first_line, said_line, shorten};
 use crate::event::{HookEvent, HookKind};
 use crate::paste::without_paste_marks;
 use crate::report::{Report, reports_in};
 use crate::status::StatusLine;
+use crate::trouble::Failure;
 
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
@@ -24,6 +24,7 @@ impl Live {
             HookKind::SessionStart { source } => {
                 if source == "clear" {
                     self.session.cleared_at = Some(ade_core::time::now());
+                    self.starts_clean();
                 }
                 if source != "compact"
                     && !self.session.agent_status.is_ended()
@@ -53,6 +54,7 @@ impl Live {
                     &tool_response,
                     bus,
                 );
+                self.call_is_over(tool_use_id.as_deref());
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
             }
             HookKind::PostToolUseFailure {
@@ -70,6 +72,7 @@ impl Live {
                     &error,
                     bus,
                 );
+                self.call_is_over(tool_use_id.as_deref());
                 self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
             }
             HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
@@ -77,11 +80,14 @@ impl Live {
                 message,
                 notification_type,
             } => {
-                if matches!(
-                    notification_type.as_str(),
-                    "agent_needs_input" | "elicitation_dialog" | "elicitation_url_dialog"
-                ) {
-                    self.needs_you(shorten(&message, SUMMARY));
+                self.hears_that_it_passed(&notification_type);
+                let asks = match notification_type.as_str() {
+                    "agent_needs_input" | "elicitation_dialog" | "elicitation_url_dialog" => true,
+                    "permission_prompt" => !self.asks_already(),
+                    _ => false,
+                };
+                if asks {
+                    self.asks_in_the_terminal(&message);
                 }
             }
             HookKind::MessageDisplay {
@@ -106,7 +112,15 @@ impl Live {
             HookKind::StopFailure {
                 error,
                 error_details,
-            } => self.stop_failed(&by, &error, &error_details, bus),
+                last_assistant_message,
+            } => {
+                let failure = Failure {
+                    code: &error,
+                    details: &error_details,
+                    said: last_assistant_message.as_deref(),
+                };
+                self.stop_failed(&by, &failure, bus);
+            }
             HookKind::SubagentStart => self.subagent_started(&by),
             HookKind::SubagentStop { .. } => self.subagent_stopped(&by, bus),
             HookKind::TaskCreated {
@@ -208,6 +222,7 @@ impl Live {
             self.rest_as_before();
             return;
         }
+        self.goes_well();
         self.turn_is_past(&Agent::Main, bus);
         self.conclude(last, bus);
         let said = last.map(|last| said_line(last, SUMMARY));
@@ -215,34 +230,6 @@ impl Live {
             said.filter(|said| !said.is_empty())
                 .unwrap_or_else(|| "Finished".to_owned()),
         );
-    }
-
-    fn stop_failed(&mut self, by: &Agent, error: &Value, details: &Value, bus: &EventBus) {
-        let reason = [error, details]
-            .into_iter()
-            .find_map(|value| match value {
-                Value::String(text) if !text.is_empty() => Some(text.clone()),
-                Value::Null | Value::String(_) => None,
-                other => Some(other.to_string()),
-            })
-            .unwrap_or_else(|| "Claude Code did not say why".to_owned());
-        let asked = self.waits_on(by);
-        self.close_message(by, bus);
-        self.turn_is_past(by, bus);
-        let event = self
-            .trace_by(by, TraceKind::Error, "The turn stopped on an error")
-            .with_payload(TracePayload::Text {
-                text: reason.clone(),
-            });
-        bus.publish_trace(event.finished());
-        if !by.is_main() {
-            if asked {
-                self.resume();
-            }
-            return;
-        }
-        self.turn = Turn::Over;
-        self.needs_you(format!("The turn stopped: {}", shorten(&reason, SUMMARY)));
     }
 
     pub(super) fn task(&mut self, id: &Value, subject: &str, state: TaskState) {

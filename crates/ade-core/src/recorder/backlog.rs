@@ -2,11 +2,12 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::weight::weight;
 use crate::bus::BusEvent;
-use crate::error::StoreError;
+use crate::error::{StoreError, StoreTrouble};
 use crate::store::Store;
 
 const MAX_BATCH: usize = 256;
@@ -29,6 +30,7 @@ pub(super) struct Backlog {
     refusals: u32,
     outage: Option<Outage>,
     overflowed: u64,
+    tells: Option<watch::Sender<Option<StoreTrouble>>>,
 }
 
 #[derive(Clone, Copy)]
@@ -38,6 +40,23 @@ struct Outage {
 }
 
 impl Backlog {
+    pub(super) fn telling(tells: watch::Sender<Option<StoreTrouble>>) -> Self {
+        Self {
+            tells: Some(tells),
+            ..Self::default()
+        }
+    }
+
+    fn tell(&self, trouble: Option<StoreTrouble>) {
+        if let Some(tells) = &self.tells {
+            tells.send_if_modified(|told| {
+                let is_news = *told != trouble;
+                *told = trouble;
+                is_news
+            });
+        }
+    }
+
     pub(super) fn push(&mut self, event: BusEvent) {
         let bytes = weight(&event);
         self.hold(Held { event, bytes });
@@ -121,6 +140,7 @@ impl Backlog {
         self.one_by_one = self.one_by_one.saturating_sub(count);
         self.refusals = 0;
         if self.outage.take().is_some() {
+            self.tell(None);
             tracing::info!("events are being stored again");
         }
     }
@@ -136,6 +156,9 @@ impl Backlog {
         }
         if self.outage.is_none() {
             tracing::error!(%error, "events are not being stored, retrying");
+        }
+        if !error.is_about_the_data() {
+            self.tell(Some(error.trouble()));
         }
         self.pause();
         false
@@ -159,6 +182,7 @@ impl Backlog {
         self.refusals = 0;
         if self.events.is_empty() {
             self.outage = None;
+            self.tell(None);
         }
     }
 }

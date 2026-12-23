@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
 
 use super::Store;
 use super::codec::{millis, parse_id, timestamp};
+use super::manage::HISTORY;
 use crate::error::StoreError;
 use crate::ids::ProjectId;
 use crate::project::{Project, Surface};
@@ -96,7 +97,7 @@ pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), S
 
 pub(super) fn remove(connection: &Connection, id: ProjectId) -> Result<(), StoreError> {
     let id = id.to_string();
-    for table in ["trace_events", "activity_items", "handoff_packets"] {
+    for table in HISTORY {
         connection.execute(
             &format!("DELETE FROM {table} WHERE session_id IN ({OWNED_SESSIONS})"),
             params![id],
@@ -105,6 +106,21 @@ pub(super) fn remove(connection: &Connection, id: ProjectId) -> Result<(), Store
     connection.execute("DELETE FROM sessions WHERE project_id = ?1", params![id])?;
     connection.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
     Ok(())
+}
+
+pub fn projects_left_in(file: &Path) -> Vec<Project> {
+    let left = || -> rusqlite::Result<Vec<Project>> {
+        let connection = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut statement = connection.prepare(&format!(
+            "SELECT {COLUMNS} FROM projects ORDER BY position, created_at, id"
+        ))?;
+        let rows = statement.query_map([], ProjectRow::read)?;
+        Ok(rows
+            .map_while(Result::ok)
+            .filter_map(|row| row.decode().ok())
+            .collect())
+    };
+    left().unwrap_or_default()
 }
 
 impl Store {
@@ -118,6 +134,18 @@ impl Store {
         remove(&transaction, id)?;
         transaction.commit()?;
         Ok(())
+    }
+
+    pub fn rehouse_sessions(
+        &self,
+        id: ProjectId,
+        old: &Path,
+        new: &Path,
+    ) -> Result<usize, StoreError> {
+        Ok(self.lock()?.execute(
+            "UPDATE sessions SET project_root = ?3 WHERE project_id = ?1 AND project_root = ?2",
+            params![id.to_string(), old.to_string_lossy(), new.to_string_lossy()],
+        )?)
     }
 
     pub fn project(&self, id: ProjectId) -> Result<Option<Project>, StoreError> {

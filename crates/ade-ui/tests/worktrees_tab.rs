@@ -73,7 +73,7 @@ fn the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused(cx: &mut 
     });
     cx.update(|window, _| {
         assert!(window.find(ids::worktree(1)).visible());
-        assert!(window.find(ids::WORKTREES_PROBLEM).visible());
+        assert!(window.find(ids::fault(ids::WORKTREE)).visible());
     });
 
     click(ids::WORKTREES_TIDY, cx);
@@ -147,7 +147,7 @@ fn a_worktree_left_with_commits_is_merged_from_the_list_or_the_refusal_is_explai
         desk.problem(cx)
     );
     assert_eq!(ahead(cx), Some(1));
-    cx.update(|window, _| assert!(window.find(ids::WORKTREES_PROBLEM).visible()));
+    cx.update(|window, _| assert!(window.find(ids::fault(ids::WORKTREE)).visible()));
 
     desk.repo.git(&["checkout", "--", "src/app.txt"]);
     click(ids::worktree_merge(1), cx);
@@ -163,6 +163,37 @@ fn a_worktree_left_with_commits_is_merged_from_the_list_or_the_refusal_is_explai
     );
     cx.update(|window, _| {
         assert!(window.try_find(ids::worktree_merge(1)).is_none());
-        assert!(window.try_find(ids::WORKTREES_PROBLEM).is_none());
+        assert!(window.try_find(ids::fault(ids::WORKTREE)).is_none());
     });
+}
+
+#[gpui_kit::test]
+fn a_full_house_is_not_told_any_more_once_there_is_room(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let view = shell.read_with(cx, |shell, _| shell.project().clone());
+    view.update(cx, |view, cx| view.set_slot_limit(desk.project, 1, cx));
+    wait_until(cx, "the limit to be saved", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .setup(desk.project)
+                .is_some_and(|setup| setup.config.worktrees.slots == 1)
+        })
+    });
+    assert!(desk.start("usta/one", cx));
+    let (one, _) = desk.started(None, cx);
+    assert!(desk.start("usta/two", cx));
+    wait_until(cx, "the full pool to be explained", |cx| {
+        desk.problem(cx).is_some()
+    });
+
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.open_session(one, cx));
+    frame(cx);
+    desk.finish(one, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.review_worktrees(desk.project, false, cx);
+    });
+
+    wait_until(cx, "the problem to go", |cx| desk.problem(cx).is_none());
 }

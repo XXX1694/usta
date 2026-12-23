@@ -1,6 +1,4 @@
-use ade_core::{AgentStatus, BusSubscription, EventBus, SessionId};
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::{Notification, NotificationDelivery};
+use ade_core::{BusSubscription, EventBus};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div};
@@ -9,14 +7,16 @@ use crate::ages;
 use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
+use crate::demo;
+use crate::fault;
 use crate::field;
+use crate::hints;
 use crate::home;
 use crate::ids;
 use crate::kept::{kept, side_panel};
 use crate::layout_memory;
-use crate::notify::{Note, Notifier};
+use crate::notify::Notifier;
 use crate::panel::Panel;
-use crate::prefs;
 use crate::project::ProjectView;
 use crate::session::SessionView;
 use crate::settings;
@@ -24,6 +24,8 @@ use crate::sidebar::Sidebar;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::space;
+
+mod notes;
 
 pub struct Shell {
     cockpit: Entity<Cockpit>,
@@ -34,6 +36,7 @@ pub struct Shell {
     board: Entity<BoardPage>,
     columns: Entity<ResizableState>,
     panel_sized_for: Option<Pixels>,
+    sidebar_was_seen: bool,
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
@@ -43,15 +46,6 @@ pub struct Shell {
 const SIDEBAR_COLUMN: usize = 0;
 const PANEL_COLUMN: usize = 2;
 
-struct SessionNote;
-
-fn waits(status: AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed
-    )
-}
-
 impl Shell {
     pub fn new(
         subscription: Option<BusSubscription>,
@@ -59,6 +53,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        hints::wait_for_the_pointer(cx);
         let cockpit = cx.new(|cx| Cockpit::new(subscription, replies, cx));
         let sidebar = cx.new(|cx| Sidebar::new(cockpit.clone(), window, cx));
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
@@ -67,7 +62,10 @@ impl Shell {
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
-        cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.set_window_width(width, cx);
+            cockpit.follow_window(window, cx);
+        });
         let kept = layout_memory::current(cx);
         let kept_widths = (
             layout_memory::sidebar_width(&kept),
@@ -81,6 +79,7 @@ impl Shell {
                 kept.panel_hidden,
                 cx,
             );
+            cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
         });
         sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&kept.folded, cx));
@@ -120,6 +119,7 @@ impl Shell {
             board,
             columns,
             panel_sized_for: None,
+            sidebar_was_seen: false,
             kept_widths,
             notifier: Notifier::default(),
             _ages: ages,
@@ -147,7 +147,8 @@ impl Shell {
     fn remember(&self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
         let widths = view.fit_widths();
-        let (sidebar_hidden, panel_hidden) = (view.sidebar_hidden(), view.panel_collapsed());
+        let sidebar_hidden = view.sidebar_hidden();
+        let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
         let folded = self.sidebar.read(cx).folded();
         layout_memory::change(cx, |kept| {
@@ -155,6 +156,7 @@ impl Shell {
             kept.panel_width = Some(widths.panel.into());
             kept.sidebar_hidden = sidebar_hidden;
             kept.panel_hidden = panel_hidden;
+            kept.panel_waits = panel_waits;
             kept.pinned = pinned;
             kept.folded = folded;
         });
@@ -179,78 +181,28 @@ impl Shell {
             return;
         }
         self.panel_sized_for = Some(width);
+        self.size_column(PANEL_COLUMN, width, window, cx);
+    }
+
+    fn size_revealed_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !std::mem::replace(&mut self.sidebar_was_seen, true) {
+            self.size_column(SIDEBAR_COLUMN, self.kept_widths.0, window, cx);
+        }
+    }
+
+    fn size_column(
+        &self,
+        column: usize,
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let columns = self.columns.clone();
         window.defer(cx, move |window, cx| {
             columns.update(cx, |columns, cx| {
-                columns.resize_panel(PANEL_COLUMN, width, window, cx);
+                columns.resize_panel(column, width, window, cx);
             });
         });
-    }
-
-    fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
-        let id = match change {
-            Change::Session(id) => id,
-            Change::SessionRemoved(id) => {
-                toasts::dismiss_key(&toasts::of_session(id), cx);
-                return self.notifier.forget(id);
-            }
-            _ => return,
-        };
-        let view = self.cockpit.read(cx);
-        let Some(session) = view.state().session(id).cloned() else {
-            return;
-        };
-        let open = view.shown_session() == Some(id);
-        let watching = open && window.is_window_active();
-        let listed = view.view() == CenterView::Home || view.sidebar_shown();
-        if !waits(session.agent_status) {
-            toasts::dismiss_question(id, cx);
-        }
-        let Some(note) = self.notifier.session(&session) else {
-            return;
-        };
-        if watching {
-            return;
-        }
-        let cockpit = self.cockpit.clone();
-        if !listed && !open {
-            self.toast(&note, id, window, cx);
-        }
-        if prefs::current(cx).system_notifications {
-            let system = Notification::info(note.message)
-                .id1::<SessionNote>(ids::session_note(id))
-                .title(note.title)
-                .delivery(NotificationDelivery::System)
-                .on_click(move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-                });
-            window.push_notification(system, cx);
-        }
-    }
-
-    fn drop_toasts_of_the_open_session(&self, cx: &mut Context<Self>) {
-        if let Some(open) = self.cockpit.read(cx).shown_session() {
-            toasts::dismiss_key(&toasts::of_session(open), cx);
-        }
-    }
-
-    fn toast(&self, note: &Note, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
-        let opener = self.cockpit.clone();
-        let toast = if note.urgent {
-            Toast::warning(note.message.clone())
-        } else {
-            Toast::info(note.message.clone())
-        };
-        toasts::push(
-            toast
-                .about_session(id, note.urgent)
-                .title(note.title.clone())
-                .on_click(move |_, cx| {
-                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-                }),
-            window,
-            cx,
-        );
     }
 
     pub fn cockpit(&self) -> &Entity<Cockpit> {
@@ -289,6 +241,9 @@ impl Render for Shell {
         if fit.panel {
             self.size_revealed_panel(widest, window, cx);
         }
+        if fit.sidebar {
+            self.size_revealed_sidebar(window, cx);
+        }
         let view = self.cockpit.read(cx);
         let live = view.state().anyone_working();
         let widths = view.fit_widths();
@@ -303,8 +258,9 @@ impl Render for Shell {
             center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
             panel,
         };
-        let blank = self.panel.read(cx).is_blank(cx);
+        let arriving = view.stands_alone();
         let zones = if maximized
+            || arriving
             || matches!(
                 shown,
                 CenterView::Project(_) | CenterView::Board | CenterView::Settings
@@ -312,13 +268,17 @@ impl Render for Shell {
             Vec::new()
         } else if in_session {
             match self.session.read(cx).row_count() {
-                0 => field::beside_nothing(columns, blank),
-                _ => field::beside_text(columns, blank),
+                0 if self.cockpit.read(cx).shows_first_tasks(cx) => Vec::new(),
+                0 => field::beside_nothing(columns),
+                _ => field::beside_text(columns),
             }
         } else {
             field::beside_page(columns, home::PAGE)
         };
-        let center = if maximized {
+        let shut = self.cockpit.read(cx).fault_of_history();
+        let center = if let Some(shut) = shut {
+            fault::alone(shut, &self.cockpit, cx).into_any_element()
+        } else if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
             kept(&self.session)
@@ -331,7 +291,11 @@ impl Render for Shell {
         } else {
             home::home(&self.cockpit, window, cx)
         };
-        let backdrop = (!zones.is_empty()).then(|| field::field(zones, live, window, cx));
+        let foot = match in_session {
+            true => self.session.read(cx).foot_height(),
+            false => Pixels::ZERO,
+        };
+        let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
         let theme = cx.theme();
         let head = (!in_session).then(|| {
             column_head::column_head(
@@ -356,32 +320,37 @@ impl Render for Shell {
                     .child(div().size_full().child(center)),
             )
             .children(toasts::layer(cx));
-        div()
+        v_flex()
             .relative()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .child(hints::follow_the_pointer())
             .children(backdrop)
             .child(
-                h_resizable(ids::SHELL_COLUMNS)
-                    .with_state(&self.columns)
-                    .child(
-                        resizable_panel()
-                            .size(self.kept_widths.0)
-                            .size_range(layout::SIDEBAR_RANGE)
-                            .fixed()
-                            .visible(fit.sidebar)
-                            .child(kept(&self.sidebar)),
-                    )
-                    .child(resizable_panel().child(center))
-                    .child(
-                        resizable_panel()
-                            .size(self.kept_widths.1)
-                            .size_range(layout::PANEL_RANGE.start..widest)
-                            .fixed()
-                            .visible(fit.panel)
-                            .child(side_panel(&self.panel, &self.cockpit, cx)),
-                    ),
+                div().flex_1().min_h_0().child(
+                    h_resizable(ids::SHELL_COLUMNS)
+                        .with_state(&self.columns)
+                        .child(
+                            resizable_panel()
+                                .size(self.kept_widths.0)
+                                .size_range(layout::SIDEBAR_RANGE)
+                                .fixed()
+                                .visible(fit.sidebar)
+                                .child(kept(&self.sidebar)),
+                        )
+                        .child(resizable_panel().child(center))
+                        .child(
+                            resizable_panel()
+                                .size(self.kept_widths.1)
+                                .size_range(layout::PANEL_RANGE.start..widest)
+                                .fixed()
+                                .visible(fit.panel)
+                                .child(side_panel(&self.panel, &self.cockpit, cx)),
+                        ),
+                ),
             )
+            .children(fault::strip(&self.cockpit, cx))
+            .children(demo::strip(cx))
     }
 }

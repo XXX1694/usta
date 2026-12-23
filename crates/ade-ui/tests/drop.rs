@@ -5,24 +5,14 @@ mod support;
 use std::path::PathBuf;
 
 use ade_ui::ids;
+use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, ExternalPaths, FileDropEvent, TestAppContext, VisualTestContext};
 
 use support::agent::written;
+use support::pointer::drop_on;
 use support::{cockpit, feed, frame, open, open_session, world};
 
 const SHOT: &str = "/Users/me/Desktop/Screenshot 2026-12-20 at 10.15.02.png";
-
-fn drop_on(cx: &mut VisualTestContext, target: impl Into<ElementId>, paths: Vec<PathBuf>) {
-    let target = target.into();
-    let spot = cx.update(|window, _| window.find(target).bounds().center());
-    cx.simulate_event(FileDropEvent::Entered {
-        position: spot,
-        paths: ExternalPaths(paths.into()),
-    });
-    cx.simulate_event(FileDropEvent::Pending { position: spot });
-    cx.simulate_event(FileDropEvent::Submit { position: spot });
-}
 
 #[gpui_kit::test]
 fn a_screenshot_dropped_on_the_message_box_is_mentioned_there(cx: &mut TestAppContext) {

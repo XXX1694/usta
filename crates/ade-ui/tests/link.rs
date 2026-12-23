@@ -184,16 +184,29 @@ fn a_claude_code_that_sends_nothing_is_called_silent(cx: &mut TestAppContext) {
     let session = known(&cockpit, id, cx);
     let said = trace(&session, TraceKind::Message, "An earlier answer").finished();
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(said))]);
+    cx.update(|window, cx| {
+        assert!(window.find(ids::SESSION_NOTICE).visible());
+        window.click(ids::COMPOSER, cx);
+        window.input("add a price field", cx);
+        window.press("enter", cx);
+    });
+    later(cx);
+    frame(cx);
+    let screen = agent_screen(&shell, id, cx);
+    assert!(!screen.contains("add a price field"), "{screen}");
     cx.update(|window, _| {
-        assert!(window.find(ids::SESSION_SILENT).visible());
-        assert_eq!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
+        assert!(window.find(ids::queued(id, 0)).visible());
+        assert!(window.try_find(ids::QUEUE_SEND).is_none());
     });
 
     agent_says(&shell, cx, id, PermissionMode::Default);
     assert_eq!(link(cx), Link::Heard);
+    wait_until(cx, "the message to go by itself", |cx| {
+        agent_screen(&shell, id, cx).contains("add a price field")
+    });
     cx.update(|window, _| {
-        assert!(window.try_find(ids::SESSION_SILENT).is_none());
-        assert_ne!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
+        assert!(window.try_find(ids::SESSION_NOTICE).is_none());
+        assert!(window.try_find(ids::queued(id, 0)).is_none());
     });
 }
 

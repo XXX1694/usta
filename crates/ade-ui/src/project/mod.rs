@@ -19,11 +19,15 @@ use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
 use crate::board;
 use crate::cockpit::{CenterView, Cockpit, ProjectSetup};
+use crate::fault::{Notice, about_usta_file};
 use crate::ids;
 use crate::page;
 use crate::segmented::{Segment, segmented};
 use crate::tokens::space;
 use crate::widgets::quiet;
+
+const OWN_LINE: &str =
+    "Your own status line stays, so the chats here show no limits and no context";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProjectTab {
@@ -238,22 +242,39 @@ impl Render for ProjectView {
             ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, leaf, cx),
         };
         let danger = cx.theme().danger;
+        let quiet_ink = cx.theme().muted_foreground;
+        let own_line = self
+            .cockpit
+            .read(cx)
+            .keeps_its_own_status_line(id)
+            .then(|| page::remark(leaf, ids::PROJECT_OWN_LINE, OWN_LINE, quiet_ink));
+        let broken = setup
+            .broken
+            .as_deref()
+            .zip(setup.problem.as_deref())
+            .map(|(file, said)| about_usta_file(file, said));
         let problem = setup
             .problem
             .clone()
+            .filter(|_| broken.is_none())
             .map(|problem| page::remark(leaf, ids::PROJECT_PROBLEM, problem, danger));
+        let view = self.cockpit.read(cx);
+        let fault = view.fault_of_project(id).or(broken);
+        let reachable = !view.is_out_of_reach(id);
+        let asks = self.asks(&setup, cx) || fault.as_ref().is_some_and(|fault| fault.waits);
         let column = leaf
             .column()
-            .child(header::header(
-                self,
-                &project,
-                leaf,
-                self.asks(&setup, cx),
-                cx,
-            ))
-            .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
-            .children(problem)
-            .child(body);
+            .child(header::header(self, &project, leaf, asks, cx))
+            .children(
+                fault.map(|fault| Notice::on_a_page(ids::GROUND, fault, &self.cockpit, leaf, cx)),
+            )
+            .when(reachable, |column| {
+                column
+                    .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
+                    .children(own_line)
+                    .children(problem)
+                    .child(body)
+            });
         page::scrolled(ids::PROJECT_SCROLL, &self.scroll, column, cx).into_any_element()
     }
 }

@@ -1,12 +1,16 @@
 use std::collections::HashMap;
 
-use ade_core::{AgentStatus, SessionId, TaskSession};
+use ade_core::{AgentStatus, Cause, SessionId, TaskSession, time};
+use chrono::{DateTime, TimeDelta, Utc};
+
+use crate::trouble;
 
 const NEEDS_YOU: &str = "Needs you";
 const GATE_FAILED: &str = "Checks failed";
 const READY: &str = "Ready for review";
 const FINISHED: &str = "Finished";
 const FAILED: &str = "The agent stopped";
+const SHARED_FOR: TimeDelta = TimeDelta::minutes(5);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
@@ -15,9 +19,17 @@ pub struct Note {
     pub urgent: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Shared {
+    cause: Cause,
+    is_over: bool,
+    at: DateTime<Utc>,
+}
+
 #[derive(Debug, Default)]
 pub struct Notifier {
-    seen: HashMap<SessionId, AgentStatus>,
+    seen: HashMap<SessionId, (AgentStatus, bool)>,
+    shared: HashMap<SessionId, Shared>,
 }
 
 fn was_busy(status: AgentStatus) -> bool {
@@ -29,11 +41,18 @@ fn was_busy(status: AgentStatus) -> bool {
 
 impl Notifier {
     pub fn session(&mut self, session: &TaskSession) -> Option<Note> {
+        self.session_at(session, time::now())
+    }
+
+    fn session_at(&mut self, session: &TaskSession, at: DateTime<Utc>) -> Option<Note> {
         let now = session.agent_status;
-        let before = self.seen.insert(session.id, now)?;
-        if before == now {
+        let rests = session.waits_for_time(at);
+        let is_known = self.is_known_from_another(session, at);
+        let known = self.seen.insert(session.id, (now, rests))?;
+        if known == (now, rests) || is_known {
             return None;
         }
+        let (before, _) = known;
         let said = |fallback: &str| {
             session
                 .activity
@@ -43,11 +62,10 @@ impl Notifier {
         };
         let (message, urgent) = match now {
             AgentStatus::NeedsYou => (
-                session
-                    .attention
-                    .clone()
+                trouble::line(session, at)
+                    .or_else(|| session.attention.clone())
                     .unwrap_or_else(|| NEEDS_YOU.to_owned()),
-                true,
+                !rests,
             ),
             AgentStatus::GateFailed => (said(GATE_FAILED), true),
             AgentStatus::ReadyForReview if was_busy(before) => (READY.to_owned(), false),
@@ -64,7 +82,34 @@ impl Notifier {
         })
     }
 
+    fn is_known_from_another(&mut self, session: &TaskSession, at: DateTime<Utc>) -> bool {
+        let before = self.shared.remove(&session.id);
+        let Some(trouble) = session
+            .trouble
+            .as_ref()
+            .filter(|trouble| trouble.cause.stops_every_agent())
+        else {
+            return false;
+        };
+        let is_over = trouble.is_over_at(at);
+        let is_the_same = |known: &Shared| known.cause == trouble.cause && known.is_over == is_over;
+        let is_known = self
+            .shared
+            .values()
+            .any(|known| is_the_same(known) && at - known.at < SHARED_FOR);
+        let shared = before
+            .filter(|before| is_the_same(before))
+            .unwrap_or(Shared {
+                cause: trouble.cause.clone(),
+                is_over,
+                at,
+            });
+        self.shared.insert(session.id, shared);
+        is_known
+    }
+
     pub fn forget(&mut self, session: SessionId) {
+        self.shared.remove(&session);
         self.seen.remove(&session);
     }
 }
@@ -120,6 +165,79 @@ mod tests {
 
         notifier.forget(session.id);
         assert_eq!(notifier.session(&waiting), None);
+    }
+
+    #[test]
+    fn a_trouble_of_the_whole_account_is_announced_once() {
+        use ade_core::{Limit, Trouble};
+
+        let mut notifier = Notifier::default();
+        let stopped = |cause: Cause| {
+            let working = TaskSession::new("Totals", "", "/work/harbor_app");
+            let mut stopped = at(&working, AgentStatus::NeedsYou);
+            stopped.trouble = Some(Trouble::new(cause));
+            (at(&working, AgentStatus::Working), stopped)
+        };
+        let limit = || stopped(Cause::Limit(Limit::FiveHour));
+        let (first, second, other) = (limit(), limit(), stopped(Cause::Refused));
+        for (working, _) in [&first, &second, &other] {
+            notifier.session(working);
+        }
+        let note = notifier.session(&first.1).unwrap();
+        assert_eq!(note.message, "Plan limit used up");
+        assert_eq!(notifier.session(&second.1), None);
+        assert!(notifier.session(&other.1).is_some());
+
+        notifier.session(&first.0);
+        notifier.session(&second.0);
+        assert!(notifier.session(&second.1).is_some(), "it came anew");
+    }
+
+    #[test]
+    fn the_same_trouble_hours_later_is_news() {
+        use ade_core::Trouble;
+
+        let mut notifier = Notifier::default();
+        let start = time::now();
+        let stopped = |title: &str| {
+            let working = TaskSession::new(title, "", "/work/harbor_app");
+            let mut stopped = at(&working, AgentStatus::NeedsYou);
+            stopped.trouble = Some(Trouble::new(Cause::Offline));
+            (at(&working, AgentStatus::Working), stopped)
+        };
+        let [first, second, third] = ["Totals", "Docs", "Tests"].map(stopped);
+        for (working, _) in [&first, &second, &third] {
+            notifier.session_at(working, start);
+        }
+        let later = |minutes| start + TimeDelta::minutes(minutes);
+        assert!(notifier.session_at(&first.1, start).is_some());
+        assert!(notifier.session_at(&second.1, later(1)).is_none());
+        assert!(notifier.session_at(&first.1, later(170)).is_none());
+        assert!(notifier.session_at(&third.1, later(180)).is_some());
+    }
+
+    #[test]
+    fn a_limit_is_told_quietly_and_its_end_aloud() {
+        use ade_core::{Limit, Trouble};
+
+        let mut notifier = Notifier::default();
+        let working = TaskSession::new("Totals", "", "/work/harbor_app");
+        let mut limited = at(&working, AgentStatus::NeedsYou);
+        let resets = time::now() + chrono::TimeDelta::minutes(90);
+        let trouble = Trouble::new(Cause::Limit(Limit::FiveHour));
+        limited.trouble = Some(trouble.clone().resetting(Some(resets)));
+        notifier.session(&at(&working, AgentStatus::Working));
+        let told = notifier.session(&limited).unwrap();
+        assert!(told.message.starts_with("Limit, resets ") && !told.urgent);
+        assert_eq!(notifier.session(&limited), None);
+
+        let passed = time::now() - chrono::TimeDelta::seconds(1);
+        limited.trouble = Some(trouble.resetting(Some(passed)));
+        let over = notifier.session(&limited).unwrap();
+        assert_eq!(
+            (over.message.as_str(), over.urgent),
+            ("Your limit has reset", true)
+        );
     }
 
     #[test]

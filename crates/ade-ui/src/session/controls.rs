@@ -2,7 +2,7 @@ use crate::widgets::Idle as _;
 use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Hsla, Window, div};
@@ -148,20 +148,7 @@ impl Controls<'_> {
             .idle(cx, !self.enabled)
             .tooltip(self.hint(MODEL_HINT));
         button
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
-                ModelChoice::ALL.into_iter().fold(menu, |menu, model| {
-                    let view = view.clone();
-                    menu.item(
-                        PopupMenuItem::new(model.label())
-                            .checked(current == Some(model))
-                            .on_click(move |_, _, cx| {
-                                view.update(cx, |view, cx| {
-                                    view.run_command(&slash::model_command(model), cx);
-                                });
-                            }),
-                    )
-                })
-            })
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, model_menu(view, current))
             .into_any_element()
     }
 
@@ -174,6 +161,24 @@ impl Controls<'_> {
             .tooltip(self.hint(GOAL_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_goal_mode(window, cx)));
         button.into_any_element()
+    }
+}
+
+pub(super) fn model_menu(
+    view: Entity<SessionView>,
+    current: Option<ModelChoice>,
+) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+    move |menu, _, _| {
+        ModelChoice::ALL.into_iter().fold(menu, |menu, model| {
+            let view = view.clone();
+            menu.item(
+                PopupMenuItem::new(model.label())
+                    .checked(current == Some(model))
+                    .on_click(move |_, _, cx| {
+                        view.update(cx, |view, cx| view.pick_model(model, cx));
+                    }),
+            )
+        })
     }
 }
 

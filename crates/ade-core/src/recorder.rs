@@ -5,11 +5,12 @@ use std::future::Future;
 use std::pin::pin;
 use std::sync::Arc;
 
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::bus::{BusRecv, BusSubscription};
+use crate::error::StoreTrouble;
 use crate::store::Store;
 use backlog::Backlog;
 
@@ -20,6 +21,7 @@ type Flushed = oneshot::Sender<bool>;
 pub struct Recorder {
     task: JoinHandle<()>,
     asks: mpsc::UnboundedSender<Flushed>,
+    outage: watch::Receiver<Option<StoreTrouble>>,
 }
 
 impl Recorder {
@@ -29,6 +31,10 @@ impl Recorder {
         async move { asked && flushed.await.unwrap_or(false) }
     }
 
+    pub fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
+        self.outage.clone()
+    }
+
     pub fn finished(self) -> JoinHandle<()> {
         self.task
     }
@@ -36,8 +42,9 @@ impl Recorder {
 
 pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> Recorder {
     let (asks, mut asked) = mpsc::unbounded_channel::<Flushed>();
+    let (tells, outage) = watch::channel(None);
     let task = tokio::spawn(async move {
-        let mut backlog = Backlog::default();
+        let mut backlog = Backlog::telling(tells);
         let mut listening = true;
         let mut closed = false;
         while !closed {
@@ -74,7 +81,7 @@ pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> R
         }
         finish(&store, backlog).await;
     });
-    Recorder { task, asks }
+    Recorder { task, asks, outage }
 }
 
 async fn write(

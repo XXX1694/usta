@@ -15,7 +15,7 @@ pub(crate) fn run_button(cockpit: &Entity<Cockpit>, session: SessionId, cx: &App
             .icon(IconName::Play)
             .tooltip("Set a dev command")
             .on_click(move |_, _, cx| {
-                target.update(cx, |cockpit, cx| cockpit.open_session_project(session, cx));
+                target.update(cx, |cockpit, cx| cockpit.offer_run(session, cx));
             }),
         RunState::Unreviewed => button
             .icon(IconName::Play)

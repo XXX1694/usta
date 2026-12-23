@@ -3,6 +3,7 @@ mod zones;
 
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
+use std::ops::Range;
 use std::time::Instant;
 
 use gpui_kit::component::ActiveTheme;
@@ -16,7 +17,7 @@ use gpui_kit::{
 use crate::ids;
 use crate::motion::now;
 use crate::pulse;
-use crate::tokens::{field, mix};
+use crate::tokens::{field, mix, size};
 pub use rows::{Glyph, Side, row, scrambled};
 pub use zones::{Columns, Zone, beside_nothing, beside_page, beside_text};
 
@@ -68,6 +69,7 @@ impl Trail {
 
 struct Scene {
     zones: Vec<Zone>,
+    foot: Pixels,
     live: bool,
     seconds: f32,
     sources: Vec<(Point<Pixels>, f32)>,
@@ -89,12 +91,20 @@ struct Frame {
     cell: f32,
 }
 
-fn set(zones: Vec<Zone>, live: bool, epoch: Instant, cx: &App) -> Scene {
+pub fn whole_lines(height: Pixels, foot: Pixels) -> Range<usize> {
+    let line = f32::from(field::LINE);
+    let first = (f32::from(size::HEAD) / line).ceil() as usize;
+    let end = (f32::from(height - foot) / line).max(0.0) as usize;
+    first..end.max(first)
+}
+
+fn set(zones: Vec<Zone>, foot: Pixels, live: bool, epoch: Instant, cx: &App) -> Scene {
     let theme = cx.theme();
     let mut face = font(theme.mono_font_family.clone());
     face.features = FontFeatures::disable_ligatures();
     Scene {
         zones,
+        foot,
         live: live && !cx.reduce_motion(),
         seconds: now(cx).saturating_duration_since(epoch).as_secs_f32(),
         sources: Vec::new(),
@@ -106,12 +116,18 @@ fn set(zones: Vec<Zone>, live: bool, epoch: Instant, cx: &App) -> Scene {
     }
 }
 
-pub fn field(zones: Vec<Zone>, live: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+pub fn field(
+    zones: Vec<Zone>,
+    foot: Pixels,
+    live: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let calm = cx.reduce_motion();
     let trail = window.use_keyed_state(ids::FIELD_TRAIL, cx, |_, _| Trail::default());
     let at = now(cx);
     let epoch = trail.update(cx, |trail, _| *trail.epoch.get_or_insert(at));
-    let mut scene = set(zones, live, epoch, cx);
+    let mut scene = set(zones, foot, live, epoch, cx);
     let mut fresh = false;
     if !calm {
         let trail = trail.read(cx);
@@ -182,8 +198,7 @@ impl Scene {
     fn paint(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let frame = self.frame(bounds, window);
         let line = f32::from(field::LINE);
-        let lines = (f32::from(bounds.size.height) / line).max(0.0) as usize;
-        for index in 0..lines {
+        for index in whole_lines(bounds.size.height, self.foot) {
             for zone in &self.zones {
                 let cells = ((zone.to - zone.from) / frame.cell).max(0.0) as usize;
                 let glyphs = row(index, zone.side, cells);
@@ -247,7 +262,7 @@ impl Scene {
 
     fn look(&self, glyph: &Glyph, at: &Row, frame: &Frame) -> (char, Hsla) {
         let left = at.zone.from + glyph.column as f32 * frame.cell;
-        let fade = at.zone.ink(left + frame.cell * HALF);
+        let fade = at.zone.ink_of_a_word(glyph.word, frame.cell);
         let center = point(
             frame.origin.x + px(left + frame.cell * HALF),
             frame.origin.y + px(at.top + f32::from(field::LINE) * HALF),
