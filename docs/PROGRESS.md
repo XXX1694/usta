@@ -29,6 +29,7 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | Second independent review | Done | `fixes-2`: merges `55aee58`, `96d8a8d`; the interface: `368be0a..ca6b9c4` | The board, the quick tools and the reader: 4 major and 7 minor findings. The new interface: 6 major and 7 minor. No critical one, all fixed. |
 | The eagle | Done, on the same branch | merge `3663a6b`, then `7189606`, `e072881` | The head of an eagle is the mark instead of the embers: reads, writes, thinks, waits for you, done. |
 | After the live run | Done, on the same branch | merges `22cf5ab`, `313ab71`, then `4ed071c`, `6a4efc9` | The live picture comes back by itself, a swipe on a slow Android stays a swipe, simulators go off with Usta, tools speak like a person, Preview goes with the agent, the chat is as fast as before. |
+| First day, part 1: first run and failures | Done, on branch `first-day` | `git log --oneline 798ee1d..` | One step in the middle leads from the download to the first answer; every failure of an agent, a project, git, the history file and devices says what happened and offers one button. The map is `docs/SCENARIOS.md`. Six strangers who saw only pictures got their first answer from three starts. Two independent reviews with a second look at the repairs. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
@@ -623,6 +624,8 @@ Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pix
 
 ## Known issues
 
+- **A question that only the terminal shows can be lost from sight in rare cases** (independent review, 2026-12-23). A subagent asks while the main agent works on: the main agent's next tool takes the notice away. A permission to launch a subagent is not among the calls Usta follows. Footers with other words than "esc to cancel" or "enter to confirm" are not recognised as a question. Nothing is typed into a question whose footer is known: the screen is read again right before typing.
+- **Settings of a company** are read from the managed and the project's files; profiles of a device management are not.
 - **Nothing in the window goes back to a point or shows a proof yet.** The data and the command are there (`BusEvent::Checkpoint`, `EventBus::go_back`, `BusEvent::Proof`, `BusEvent::AgentSpent`, `TaskSession::spent`, `context_parts`); the buttons and the view are a next step. That the files of a message are not kept is said in the chat.
 - **The first point of a large repository may be late.** Usta reads all files once when the session starts. A message sent before that is done waits up to five seconds; a point that is still being taken when the agent begins is marked `late`.
 - **Home with many sessions costs more than after the first design pass.** `overview_48_sessions_1_update_a_frame` takes 5.40 / 5.48 ms on 2026-12-23. It was 4.05 / 4.19 ms after the first design pass, 23 to 29 ms on design pass 5 and 18.07 / 18.80 ms on `9d76200`; rows are built only near the view now. While accessibility is active every row is built, for the screen reader, and a frame takes 10.80 / 11.08 ms; another helper app can switch that on too.
