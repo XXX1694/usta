@@ -7,6 +7,7 @@ use gpui_kit::{
     point, px, quad, size,
 };
 
+use super::arriving::Arriving;
 use super::look::{Inks, Look, dot_side, middle};
 use crate::berkut;
 use crate::tokens::commits as token;
@@ -15,26 +16,7 @@ pub(super) struct Rows<'a> {
     pub(super) look: &'a Look,
     pub(super) seen: Range<usize>,
     pub(super) origin: Point<Pixels>,
-    pub(super) arriving: Arriving,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Arriving {
-    pub(super) rows: usize,
-    pub(super) by: Pixels,
-    pub(super) ink: f32,
-}
-
-impl Arriving {
-    pub(super) const NOTHING: Self = Self {
-        rows: 0,
-        by: Pixels::ZERO,
-        ink: 1.0,
-    };
-
-    pub(super) fn ink_of(&self, at: usize) -> f32 {
-        if at < self.rows { self.ink } else { 1.0 }
-    }
+    pub(super) arriving: &'a Arriving,
 }
 
 #[derive(Clone, Copy)]
@@ -65,7 +47,7 @@ fn shade(ink: Hsla) -> Shade {
 
 impl Rows<'_> {
     pub(super) fn top(&self, at: usize) -> Pixels {
-        self.origin.y + self.look.shape.top(at) - self.arriving.by
+        self.origin.y + self.arriving.top(&self.look.shape, at)
     }
 
     fn x(&self, lane: u16) -> Pixels {
@@ -79,7 +61,7 @@ impl Rows<'_> {
         let mut bends: HashMap<Shade, (Hsla, Vec<Bend>)> = HashMap::new();
         for at in self.seen.clone() {
             let (top, shown) = (self.top(at), self.arriving.ink_of(at));
-            let bottom = top + self.look.shape.height(at);
+            let bottom = self.top(at + 1);
             let own = self.look.lanes.drawn(self.look.history.lane(at));
             let dot = point(self.x(own), top + middle());
             let span = |part: Part| match part {

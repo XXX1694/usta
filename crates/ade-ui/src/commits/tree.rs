@@ -15,11 +15,11 @@ use gpui_kit::{
 
 use super::acts;
 use super::around::{fade_above, fade_below, more_branches, where_i_am};
+use super::arriving::Arriving;
 use super::chronicle::{Chronicle, Page};
 use super::grove::grove;
 use super::live::{Agent, Places, places};
 use super::look::{Lanes, Look};
-use super::paint::Arriving;
 use super::row::{Row, row};
 use super::shape::{Shape, uncut};
 use super::state;
@@ -33,6 +33,7 @@ pub(super) struct Laid {
     turn: (Option<ProjectId>, u64),
     pub(super) history: Arc<History>,
     pub(super) shape: Arc<Shape>,
+    stood: Option<Arc<Shape>>,
     places: Arc<Places>,
     agents: Vec<Agent>,
     kept: u16,
@@ -158,10 +159,20 @@ impl Tree {
         }
         let as_before = before
             .filter(|before| before.history.shows_every_branch() == history.shows_every_branch());
-        let kept = as_before.map_or(0, |before| before.kept);
+        let kept = as_before.as_ref().map_or(0, |before| before.kept);
+        let stood = as_before.and_then(|before| {
+            if before.turn == turn {
+                return before.stood;
+            }
+            let arrived = self.chronicle.read(cx).arrived()?;
+            let first = history.commit(arrived.rows)?.id;
+            let goes_on = before.history.commit(0).map(|commit| commit.id) == Some(first);
+            goes_on.then_some(before.shape)
+        });
         self.laid = Some(Laid {
             turn,
             shape,
+            stood,
             places: Arc::new(places(&history, &agents)),
             kept: kept.max(kept_lanes(&history, &agents)),
             history,
@@ -207,25 +218,24 @@ impl Tree {
         }))
     }
 
-    fn arriving(&self, shape: &Shape, window: &Window, cx: &App) -> Arriving {
-        let arrived = self.chronicle.read(cx).arrived();
-        let Some(arrived) = arrived.filter(|_| self.scroll.offset().y >= Pixels::ZERO) else {
+    fn arriving(&self, window: &Window, cx: &App) -> Arriving {
+        let rests = self.scroll.offset().y < Pixels::ZERO;
+        let arrived = self.chronicle.read(cx).arrived().filter(|_| !rests);
+        let stood = self.laid.as_ref().and_then(|laid| laid.stood.clone());
+        let Some((arrived, stood)) = arrived.zip(stood) else {
             return Arriving::NOTHING;
         };
         let share = motion::progress(true, Some(arrived.at), time::ROOM, window, cx);
-        Arriving {
-            rows: arrived.rows,
-            by: shape.top(arrived.rows) * (1.0 - share),
-            ink: share,
-        }
+        Arriving::new(arrived.rows, share, stood)
     }
 
     fn rows(&self, look: Rc<Look>, window: &Window, cx: &Context<Self>) -> impl IntoElement {
-        let arriving = self.arriving(&look.shape, window, cx);
+        let arriving = self.arriving(window, cx);
         let (tree, drawn) = (cx.entity(), Rc::clone(&look));
+        let inks = arriving.clone();
         let build = move |seen: Range<usize>, window: &mut Window, cx: &mut App| {
             tree.update(cx, |tree, cx| {
-                seen.map(|at| tree.row(&drawn, at, arriving.ink_of(at), window, cx))
+                seen.map(|at| tree.row(&drawn, at, inks.ink_of(at), window, cx))
                     .collect()
             })
         };

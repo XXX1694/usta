@@ -22,6 +22,18 @@ impl Shape {
         Self { rows, named }
     }
 
+    #[cfg(test)]
+    pub(crate) fn with_names(rows: usize, named: &[u32]) -> Self {
+        Self {
+            rows,
+            named: named.to_vec(),
+        }
+    }
+
+    pub(crate) fn rows(&self) -> usize {
+        self.rows
+    }
+
     fn named_before(&self, at: usize) -> usize {
         self.named
             .partition_point(|row| usize::try_from(*row).unwrap_or(usize::MAX) < at)
@@ -72,10 +84,7 @@ mod tests {
     use super::*;
 
     fn shape() -> Shape {
-        Shape {
-            rows: 6,
-            named: vec![0, 3],
-        }
+        Shape::with_names(6, &[0, 3])
     }
 
     #[test]

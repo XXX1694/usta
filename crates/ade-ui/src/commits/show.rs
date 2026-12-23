@@ -9,10 +9,10 @@ use ade_git::{
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Pixels, TestSupportExt, Window, div};
 
+use super::arriving::Arriving;
 use super::grove::grove;
 use super::live::{Agent, places};
 use super::look::{Lanes, Look};
-use super::paint::Arriving;
 use super::row::{Row, row};
 use super::sample::Sample;
 use super::shape::Shape;

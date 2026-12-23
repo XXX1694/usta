@@ -316,3 +316,31 @@ fn a_rebase_while_the_tree_is_open_is_drawn_as_it_is(cx: &mut TestAppContext) {
     assert!(bounds(cx, ids::commit(old)).is_none());
     assert!(bounds(cx, ids::commit(after.head().unwrap())).is_some());
 }
+
+#[gpui_kit::test]
+fn a_name_that_goes_up_to_the_new_commit_moves_no_row_at_once(cx: &mut TestAppContext) {
+    let (shell, told, cx) = desk(cx);
+    let folder = slot(&told, "login");
+    work_in(&shell, &told, folder.clone(), cx);
+    write(&folder, "one.txt", "x\n");
+    commit_all(&folder, "first");
+    let before = wait_for_commits(&shell, 2, cx);
+    settle(cx);
+    let (tip, main) = (ids::commit(id(&before, 0)), ids::commit(id(&before, 1)));
+    let rested = bounds(cx, main.clone()).unwrap();
+    assert_eq!(
+        bounds(cx, tip).unwrap().size.height,
+        px(46.),
+        "it has a name"
+    );
+    write(&folder, "two.txt", "x\n");
+    commit_all(&folder, "second");
+    wait_for_commits(&shell, 3, cx);
+    let started = bounds(cx, main.clone()).unwrap();
+    assert!(
+        (started.top() - rested.top()).abs() < px(1.),
+        "{started:?} {rested:?}"
+    );
+    settle(cx);
+    assert_eq!(bounds(cx, main).unwrap().top(), rested.top() + px(28.));
+}

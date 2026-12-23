@@ -7,8 +7,9 @@ use gpui_kit::{
     InspectorElementId, LayoutId, Pixels, Style, Window, point, relative, size,
 };
 
+use super::arriving::Arriving;
 use super::look::Look;
-use super::paint::{Arriving, Rows};
+use super::paint::Rows;
 
 type Build = Box<dyn Fn(Range<usize>, &mut Window, &mut App) -> Vec<AnyElement>>;
 
@@ -41,7 +42,7 @@ impl Grove {
             look: &self.look,
             seen,
             origin: bounds.origin,
-            arriving: self.arriving,
+            arriving: &self.arriving,
         }
     }
 }
@@ -83,10 +84,10 @@ impl Element for Grove {
         cx: &mut App,
     ) -> Planted {
         let view = window.content_mask().bounds;
-        let late = self.arriving.by;
+        let (least, most) = self.arriving.late(&self.look.shape);
         let seen = self.look.shape.seen(
-            view.top() - bounds.top() + late,
-            view.bottom() - bounds.top() + late,
+            view.top() - bounds.top() + least,
+            view.bottom() - bounds.top() + most,
         );
         let mut rows = (self.build)(seen.clone(), window, cx);
         let planted = self.rows(seen.clone(), bounds);
