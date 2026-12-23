@@ -109,3 +109,13 @@ The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.j
 - Seen with two subagents that called `mcp__usta__device_tap` with the same arguments in the same millisecond: each id led to its own agent. The recording is `crates/ade-bridge/tests/fixtures/two_subagents_tap.jsonl`.
 - Usta's `PreToolUse` hook is `async`, so it can arrive after the call. Usta never waits for it: the act is told at once as not proven, and the agent is named when the hook comes. A call without the id, or an id no hook ever names, belongs to the session's agent.
 - `_meta` is not documented by Claude Code. When the key is gone after an update, every act falls back to the session's agent; nothing breaks.
+
+## Read and seen on 2026-12-23 (2.1.357)
+
+What the harness relies on is in `docs/HARNESS.md`, Facts about Claude Code. Beside it:
+
+- **Prices.** The bill of `claude -p` (`total_cost_usd`) is met to the cent in 29 runs of 30 with, for a million tokens of input, output, cache read and cache write: Opus 5.6 4 / 20 / 0.20 / 8 dollars, Sonnet 5.6 2 / 10 / 0.10 / 2.50. The main agent writes the cache for an hour, a subagent for five minutes. `usage` of the result leaves subagents out, `modelUsage` and `total_cost_usd` count them.
+- **The first request** of a session is about 20,500 tokens in `claude -p` and about 33,800 in the terminal, where more tools are loaded. The first request of a subagent is about 15,900 tokens; with `tools: Bash, Read, Edit, Write` in its file it is 8,500.
+- **A worker that was waited for** (`run_in_background: false`) can be sent a message later only when transcripts are kept: with `--no-session-persistence` `SendMessage` answers "No transcript found". A worker started in the background can be resumed either way.
+- **A command in the background** (`run_in_background` of Bash) finishes its tool call at once; `tool_response.backgroundTaskId` tells it from one that has really ended.
+- **A worktree inside a trusted repository** is trusted: a session started in one asked nothing.
