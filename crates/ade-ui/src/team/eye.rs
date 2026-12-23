@@ -2,15 +2,30 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use ade_core::{EventId, Picture, Reel};
+use ade_core::team::Member;
+use ade_core::{EventId, Picture, Reel, Standing};
 use chrono::{DateTime, Utc};
 
 use crate::tokens::ease_out;
-use crate::tokens::team::PRUNED;
+use crate::tokens::team::{ARRIVES, FOLDS, LIGHTS, PRUNED, TRAVEL};
+
+pub(super) type Turn = (EventId, usize);
+
+const CAME: usize = 0;
+
+fn turned(member: &Member) -> Option<Turn> {
+    let last = member.rounds() * 2;
+    let turn = match member.standing() {
+        Standing::Done | Standing::Left => last - 1,
+        _ if member.rounds() > 1 => last - 2,
+        _ => return None,
+    };
+    Some((member.key()?, turn))
+}
 
 #[derive(Default)]
 pub(super) struct Arrivals {
-    known: HashMap<EventId, Option<Instant>>,
+    known: HashMap<Turn, Option<Instant>>,
 }
 
 impl Arrivals {
@@ -20,9 +35,11 @@ impl Arrivals {
 
     pub(super) fn meet(&mut self, picture: &Picture, now: Instant) {
         let is_first_look = self.known.is_empty();
-        let words = picture.words.iter().map(|word| word.id());
-        let steps = picture.members.iter().filter_map(|member| member.latest());
-        for id in words.chain(steps.map(|entry| entry.id)) {
+        let words = picture.words.iter().map(|word| (word.id(), CAME));
+        let keys = picture.members.iter().filter_map(Member::key);
+        let came = keys.map(|key| (key, CAME));
+        let turned = picture.members.iter().filter_map(turned);
+        for id in words.chain(came).chain(turned) {
             let since = (!is_first_look).then_some(now);
             self.known.entry(id).or_insert(since);
         }
@@ -75,7 +92,7 @@ impl<'a> Eye<'a> {
         self.moves.get()
     }
 
-    fn passed(&self, id: EventId, happened: DateTime<Utc>) -> Option<Duration> {
+    fn passed(&self, id: Turn, happened: DateTime<Utc>) -> Option<Duration> {
         match &self.seen {
             Seen::Live(arrivals) => {
                 let since = arrivals.known.get(&id).copied().flatten()?;
@@ -94,6 +111,26 @@ impl<'a> Eye<'a> {
     }
 
     pub(super) fn share(&self, id: EventId, happened: DateTime<Utc>, length: Duration) -> f32 {
+        self.share_of((id, CAME), happened, length)
+    }
+
+    pub(super) fn came(&self, member: &Member) -> f32 {
+        let key = member.key();
+        key.map_or(1.0, |key| self.share(key, member.began(), ARRIVES))
+    }
+
+    pub(super) fn folded(&self, member: &Member) -> f32 {
+        let Some(turn) = turned(member) else {
+            return f32::from(member.is_main() && !member.is_open());
+        };
+        match member.ended() {
+            Some(ended) => self.share_of(turn, ended, FOLDS),
+            None if member.failed_before_this_round() => 0.0,
+            None => 1.0 - self.share_of(turn, member.round_began(), FOLDS),
+        }
+    }
+
+    fn share_of(&self, id: Turn, happened: DateTime<Utc>, length: Duration) -> f32 {
         if self.is_still {
             return 1.0;
         }
@@ -102,6 +139,19 @@ impl<'a> Eye<'a> {
         };
         self.moves.set(true);
         ease_out(passed.as_secs_f32() / length.as_secs_f32())
+    }
+}
+
+impl Eye<'_> {
+    pub(super) fn light(&self, id: EventId, happened: DateTime<Utc>) -> f32 {
+        let passed = self.passed((id, CAME), happened);
+        let passed = passed.filter(|_| !self.is_still);
+        let lit = passed.and_then(|passed| passed.checked_sub(TRAVEL));
+        let Some(lit) = lit.filter(|lit| *lit < LIGHTS) else {
+            return 0.0;
+        };
+        self.moves.set(true);
+        1.0 - lit.as_secs_f32() / LIGHTS.as_secs_f32()
     }
 }
 
@@ -164,6 +214,27 @@ mod tests {
         assert!(half > 0.5 && half < 1.0 && moves);
         assert_eq!(look(300, false), (1.0, false));
         assert_eq!(look(0, true), (1.0, false), "Reduce motion");
+    }
+
+    #[test]
+    fn whoever_gets_a_message_lights_once_when_it_is_there() {
+        let at = Utc::now();
+        let (_, known, _) = launched(at);
+        let (id, fresh, _) = launched(at);
+        let now = Instant::now();
+        let mut arrivals = Arrivals::default();
+        arrivals.meet(&known, now);
+        arrivals.meet(&fresh, now);
+        let light = |after: Duration, is_still| {
+            let eye = Eye::new(at, Seen::Live(&arrivals), now + after, is_still);
+            (eye.light(id, at), eye.moves())
+        };
+        assert_eq!(light(TRAVEL / 2, false), (0.0, false), "on the way");
+        assert_eq!(light(TRAVEL, false), (1.0, true));
+        let (half, _) = light(TRAVEL + LIGHTS / 2, false);
+        assert!(half > 0.4 && half < 0.6);
+        assert_eq!(light(TRAVEL + LIGHTS, false), (0.0, false));
+        assert_eq!(light(TRAVEL, true), (0.0, false), "Reduce motion");
     }
 
     #[test]

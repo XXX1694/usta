@@ -168,6 +168,18 @@ impl Member {
         self.drives
     }
 
+    pub fn round_began(&self) -> DateTime<Utc> {
+        self.round_from
+    }
+
+    pub fn failed_before_this_round(&self) -> bool {
+        let last = self.spans().iter().rev().filter_map(|span| span.until);
+        let last = last.filter(|until| *until <= self.round_from).max();
+        self.failures
+            .last()
+            .is_some_and(|failed| Some(*failed) == last)
+    }
+
     pub fn rounds(&self) -> usize {
         self.rounds
     }

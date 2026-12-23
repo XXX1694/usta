@@ -1,23 +1,26 @@
+mod act;
+mod around;
 mod ask;
+mod bars;
 mod eye;
 mod feed;
 mod film;
 mod follow;
 mod head;
 mod keys;
-mod lanes;
 mod page;
 mod paint;
+mod plan;
+mod rows;
 pub(crate) mod sample;
 mod scale;
-mod score;
-mod thread;
 mod tree;
 mod who;
+mod wires;
 mod words;
 
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use ade_core::{EventId, SessionId};
@@ -31,32 +34,19 @@ use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
 use crate::motion::now;
+use crate::session::SessionView;
+use crate::session::beside::CardsMoved;
 use crate::session::cards::Rest;
-use crate::session::{CardsMoved, SessionView};
 use crate::tokens::space;
+use around::Around;
 use eye::{Arrivals, Eye, Seen};
 use film::Film;
-use follow::{End, Kept};
+use follow::End;
+pub(crate) use plan::Place;
+use plan::{Plan, Room};
+use scale::Scale;
 use who::Cast;
-
-const LOOK: &str = "USTA_TEAM_LOOK";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Look {
-    Tree,
-    Score,
-    Thread,
-}
-
-impl Look {
-    fn wanted() -> Self {
-        match std::env::var(LOOK).as_deref() {
-            Ok("score") => Look::Score,
-            Ok("thread") => Look::Thread,
-            _ => Look::Tree,
-        }
-    }
-}
+use wires::Places;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Only {
@@ -69,18 +59,20 @@ pub struct TeamView {
     cockpit: Entity<Cockpit>,
     session: Entity<SessionView>,
     shown: Option<SessionId>,
-    look: Look,
     seen: Arrivals,
     film: Option<Film>,
     member: Option<Option<EventId>>,
     only: Only,
     rests: HashMap<EventId, Rc<Rest>>,
-    walk: Walk<Option<EventId>>,
+    walk: Walk<Place>,
+    lit: Option<EventId>,
+    kept_open: HashSet<Place>,
+    places: Places,
+    room: Rc<Cell<Option<Room>>>,
     rows: ScrollHandle,
     feed: ScrollHandle,
     page: ScrollHandle,
     end: Rc<Cell<End>>,
-    kept: RefCell<Option<Kept>>,
     ticking: Option<Task<()>>,
     stepping: Option<Task<()>>,
     _following: [Subscription; 2],
@@ -100,33 +92,53 @@ impl TeamView {
             cockpit,
             session,
             shown: None,
-            look: Look::wanted(),
             seen: Arrivals::default(),
             film: None,
             member: None,
             only: Only::default(),
             rests: HashMap::new(),
             walk: Walk::new(cx),
+            lit: None,
+            kept_open: HashSet::new(),
+            places: Places::default(),
+            room: Rc::default(),
             rows: ScrollHandle::new(),
             feed: ScrollHandle::new(),
             page: ScrollHandle::new(),
             end: Rc::default(),
-            kept: RefCell::default(),
             ticking: None,
             stepping: None,
             _following: following,
         }
     }
 
-    pub fn look_like(&mut self, look: Look, cx: &mut Context<Self>) {
-        self.look = look;
+    pub fn open_member(&mut self, key: Option<EventId>, cx: &mut Context<Self>) {
+        self.member = Some(key);
+        self.walk.stand(Place::Member(key));
+        self.page.set_offset(gpui_kit::Point::default());
         cx.notify();
     }
 
-    pub fn open_member(&mut self, key: Option<EventId>, cx: &mut Context<Self>) {
-        self.member = Some(key);
-        self.walk.stand(key);
-        self.page.set_offset(gpui_kit::Point::default());
+    fn press_member(&mut self, key: Option<EventId>, window: &mut Window, cx: &mut Context<Self>) {
+        let picture = self.live(cx).filter(|_| self.film.is_none());
+        let ask = picture.and_then(|picture| Some(picture.who(key)?.asks().first()?.id));
+        let ask = ask.filter(|ask| self.session.read(cx).shows_card(*ask));
+        match ask {
+            Some(ask) => self.show_card(ask, window, cx),
+            None => self.open_member(key, cx),
+        }
+    }
+
+    fn turn_the_talk(&mut self, cx: &mut Context<Self>) {
+        if !self.kept_open.remove(&Place::Talk) {
+            self.kept_open.insert(Place::Talk);
+        }
+        self.end.set(End::default());
+        cx.notify();
+    }
+
+    fn open_fold(&mut self, fold: Place, cx: &mut Context<Self>) {
+        self.kept_open.insert(fold);
         cx.notify();
     }
 
@@ -138,6 +150,10 @@ impl TeamView {
     pub fn take_the_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(self.walk.focus(), cx);
         cx.notify();
+    }
+
+    pub fn lit(&self) -> Option<EventId> {
+        self.lit
     }
 
     pub fn opened(&self) -> Option<Option<EventId>> {
@@ -195,11 +211,14 @@ impl TeamView {
             self.seen.meet(&picture, at);
         }
         let cast = Cast::of(&picture);
-        let cards = match self.film {
-            Some(_) => Vec::new(),
-            None => self.asks((&picture, &cast), window, cx),
+        let beside = match self.film {
+            Some(_) => HashSet::new(),
+            None => self.shown_beside(&picture, cx),
         };
-        self.lay_the_walk(&picture, window, cx);
+        let cards = self.asks((&picture, &cast), &beside, window, cx);
+        let room = self.room_now().unwrap_or(Self::roomy_guess(window));
+        let plan = Plan::of(&picture, room, &self.kept_open);
+        self.lay_the_walk(plan.order(), window, cx);
         let seen = match &self.film {
             Some(film) => Seen::Film {
                 reel: &film.reel,
@@ -220,17 +239,31 @@ impl TeamView {
             let team = view.cockpit.read(cx).team()?;
             view.page((team, key), whole, &eye, cx)
         });
+        let marked = picture.marked();
+        let around = Around {
+            picture: &picture,
+            cast: &cast,
+            marked: &marked,
+            beside: &beside,
+            found: head::who_checked(&picture),
+            plan: &plan,
+            scale: Scale::of(&picture, &eye),
+            eye: &eye,
+        };
         let body = page.unwrap_or_else(|| {
-            let drawn = match view.look {
-                Look::Tree => view.tree(whole.0, whole.1, &eye, window, cx),
-                Look::Score => view.score(whole.0, whole.1, &eye, window, cx),
-                Look::Thread => view.thread(whole.0, whole.1, &eye, window, cx),
-            };
             v_flex()
                 .size_full()
                 .child(view.head(whole.0, &eye, cx))
                 .children(view.found(whole.0, cx))
-                .child(div().flex_1().min_h_0().w_full().child(drawn))
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .child(view.watch_the_room())
+                        .child(view.tree(&around, window, cx)),
+                )
                 .into_any_element()
         });
         let is_moving = eye.moves() || view.film.as_ref().is_some_and(Film::plays);
@@ -238,7 +271,6 @@ impl TeamView {
             window.request_animation_frame();
         }
         let ticks = view.film.is_none() && !picture.is_over() && !is_still;
-        let bar = view.film_bar(cx);
         if ticks {
             self.keep_the_clock(cx);
         }
@@ -247,7 +279,6 @@ impl TeamView {
                 .size_full()
                 .child(div().flex_1().min_h_0().w_full().child(body))
                 .children(cards)
-                .children(bar)
                 .into_any_element(),
         )
     }

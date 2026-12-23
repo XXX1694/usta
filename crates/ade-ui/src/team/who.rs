@@ -4,7 +4,7 @@ use ade_core::team::Member;
 use ade_core::{AgentKind, AgentStatus, EventId, Picture, Standing};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Hsla, Pixels, div};
+use gpui_kit::{AnyElement, App, Hsla, Pixels};
 
 use super::words::MAIN;
 use crate::agent_look::{Sign, sign_of};
@@ -12,17 +12,11 @@ use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
 use crate::role::Role;
-use crate::tokens::{space, team};
+use crate::tokens::team;
 use crate::widgets::still_mark;
 
-struct Called {
-    name: String,
-    role: String,
-    is_given: bool,
-}
-
 pub(super) struct Cast {
-    called: HashMap<EventId, Called>,
+    names: HashMap<EventId, String>,
 }
 
 fn capitalized(kind: &str) -> String {
@@ -47,9 +41,12 @@ fn noun(member: &Member) -> String {
 
 impl Cast {
     pub(super) fn of(picture: &Picture) -> Self {
-        let has_no_word = |it: &&Member| it.name().is_none() && it.task().is_empty();
+        let told = |it: &Member| match (it.task(), it.name()) {
+            ("", name) => name.map(str::to_owned),
+            (task, _) => Some(task.to_owned()),
+        };
         let mut alike: HashMap<String, usize> = HashMap::new();
-        for member in picture.members.iter().filter(has_no_word) {
+        for member in picture.members.iter().filter(|it| told(it).is_none()) {
             *alike.entry(noun(member)).or_default() += 1;
         }
         let mut met: HashMap<String, usize> = HashMap::new();
@@ -62,40 +59,18 @@ impl Cast {
                 false => noun,
             }
         };
-        let called = picture.members.iter().filter_map(|member| {
-            let role = noun(member);
-            let name = match (member.name(), member.task()) {
-                (Some(name), _) => name.to_owned(),
-                (None, "") => numbered(role.clone()),
-                (None, task) => task.to_owned(),
-            };
-            let called = Called {
-                name,
-                role,
-                is_given: member.name().is_some(),
-            };
-            Some((member.key()?, called))
+        let names = picture.members.iter().filter_map(|member| {
+            let name = told(member).unwrap_or_else(|| numbered(noun(member)));
+            Some((member.key()?, name))
         });
         Self {
-            called: called.collect(),
+            names: names.collect(),
         }
     }
 
     pub(super) fn name(&self, key: Option<EventId>) -> String {
-        let known = key.and_then(|key| self.called.get(&key));
-        known.map_or_else(|| MAIN.to_owned(), |called| called.name.clone())
-    }
-
-    pub(super) fn short(&self, key: Option<EventId>) -> String {
-        let known = key.and_then(|key| self.called.get(&key));
-        match known {
-            Some(called) if !called.is_given => called.role.clone(),
-            _ => self.name(key),
-        }
-    }
-
-    pub(super) fn has_a_name(&self, key: EventId) -> bool {
-        self.called.get(&key).is_some_and(|called| called.is_given)
+        let known = key.and_then(|key| self.names.get(&key));
+        known.cloned().unwrap_or_else(|| MAIN.to_owned())
     }
 
     pub(super) fn within(&self, key: Option<EventId>) -> String {
@@ -135,21 +110,14 @@ fn status_of(standing: Standing) -> AgentStatus {
     }
 }
 
-pub(super) fn slot(child: impl IntoElement) -> AnyElement {
-    h_flex()
-        .flex_none()
-        .size(team::SLOT)
-        .justify_center()
-        .child(child)
-        .into_any_element()
-}
-
-pub(super) fn mark(member: &Member, is_alone: bool, line: Pixels, cx: &App) -> AnyElement {
+pub(super) fn mark(member: &Member, line: Pixels, cx: &App) -> AnyElement {
     let standing = member.standing();
     if member.is_main() {
         return h_flex()
             .flex_none()
+            .w(team::SLOT)
             .h(line)
+            .justify_center()
             .child(still_mark(AgentKind::Claude, status_of(standing), 0.0, cx))
             .into_any_element();
     }
@@ -158,17 +126,15 @@ pub(super) fn mark(member: &Member, is_alone: bool, line: Pixels, cx: &App) -> A
         role_of(member).icon(),
         capitalized(member.kind()),
         line,
-        ink(standing, cx),
+        match standing.is_open() {
+            true => fill::soft(cx),
+            false => cx.theme().muted_foreground,
+        },
     );
     h_flex()
         .flex_none()
-        .h(line)
-        .gap(space::S0_5)
-        .when(!is_alone, |mark| {
-            mark.child(slot(
-                div().children(sign(member).map(|sign| sign.mark(team::SIGN))),
-            ))
-        })
+        .w(team::SLOT)
+        .justify_center()
         .child(role)
         .into_any_element()
 }
@@ -205,7 +171,15 @@ mod tests {
                 "Check the parts together",
             ]
         );
-        assert_eq!(cast(Scene::TeamNamed), ["storage", "form", "upload"]);
+        assert_eq!(
+            cast(Scene::TeamNamed),
+            [
+                "Keep receipts on the phone",
+                "Add a receipt in the expense form",
+                "Send receipts when there is a network",
+            ],
+            "the name the chat calls them by"
+        );
         assert_eq!(
             cast(Scene::TeamOne),
             ["Find what makes the list of trips slow"]

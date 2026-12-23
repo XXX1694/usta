@@ -1,19 +1,19 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::team::Member;
-use ade_core::{Picture, SessionId, Standing, time};
+use ade_core::Picture;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 
 use super::film::Film;
-use super::lanes::Lanes;
-use super::thread::open_now;
-use super::tree::in_order;
-use super::{Look, Only, TeamView};
-use crate::cockpit::rests;
+use super::plan::{Place, Room};
+use super::words::{count, is_at_work, who_asks};
+use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
+
+const GUESSED_WIDTH: f32 = 416.;
+const ABOVE_THE_LIST: f32 = 110.;
 
 #[derive(Clone, Copy)]
 pub(super) struct End {
@@ -30,14 +30,6 @@ impl Default for End {
     }
 }
 
-pub(super) struct Kept {
-    session: SessionId,
-    revision: u64,
-    second: i64,
-    at_rest: bool,
-    picture: Rc<Picture>,
-}
-
 impl TeamView {
     pub(super) fn follow(&mut self, cx: &mut Context<Self>) {
         let shown = self.cockpit.read(cx).selected();
@@ -50,63 +42,30 @@ impl TeamView {
             self.end.set(End::default());
             self.seen.forget();
             self.rests.clear();
-            self.kept.replace(None);
+            self.lit = None;
+            self.kept_open.clear();
+            self.places.borrow_mut().clear();
+            self.tell_the_chat(cx);
         }
         cx.notify();
     }
 
     pub(super) fn live(&self, cx: &App) -> Option<Rc<Picture>> {
-        let cockpit = self.cockpit.read(cx);
-        let session = cockpit.selected_session()?;
-        let team = cockpit.team()?;
-        let at = time::now();
-        let (second, at_rest) = (at.timestamp(), rests(session.agent_status));
-        let fits = |kept: &Kept| {
-            kept.session == session.id
-                && kept.revision == team.revision()
-                && kept.second == second
-                && kept.at_rest == at_rest
-        };
-        if let Some(kept) = self.kept.borrow().as_ref().filter(|kept| fits(kept)) {
-            return Some(Rc::clone(&kept.picture));
-        }
-        let picture = team.picture(at);
-        let picture = Rc::new(match at_rest {
-            true => picture.at_rest(),
-            false => picture,
-        });
-        self.kept.replace(Some(Kept {
-            session: session.id,
-            revision: team.revision(),
-            second,
-            at_rest,
-            picture: Rc::clone(&picture),
-        }));
-        Some(picture)
+        self.cockpit.read(cx).picture_of_the_team()
     }
 
     pub fn at_a_glance(&self, cx: &App) -> (usize, bool) {
         let Some(picture) = self.live(cx) else {
             return (0, false);
         };
-        let open = picture.members.iter().filter(|member| member.is_open());
-        let everyone = std::iter::once(&picture.main).chain(&picture.members);
-        let mut standings = everyone.map(Member::standing);
-        let somebody_asks = standings.any(|standing| standing == Standing::AsksYou);
-        (open.count(), somebody_asks)
+        let asks = who_asks(&picture);
+        match asks {
+            0 => (count(&picture, is_at_work), false),
+            _ => (asks, true),
+        }
     }
 
-    pub(super) fn lay_the_walk(&mut self, picture: &Picture, window: &Window, cx: &App) {
-        let order = match self.look {
-            Look::Thread => {
-                let open = open_now(picture, &Lanes::of(picture));
-                open.iter().map(|member| member.key()).collect()
-            }
-            Look::Tree | Look::Score => {
-                let rows = in_order(picture);
-                rows.iter().map(|(member, _)| member.key()).collect()
-            }
-        };
+    pub(super) fn lay_the_walk(&mut self, order: Vec<Place>, window: &Window, cx: &App) {
         let held = self.walk.holds(window, cx);
         self.walk.lay(order, None, held);
     }
@@ -151,6 +110,36 @@ impl TeamView {
         px(f32::from(room + space::S1 - space::S4) % f32::from(row))
     }
 
+    pub(super) fn room_now(&self) -> Option<Room> {
+        self.room.get()
+    }
+
+    pub(super) fn roomy_guess(window: &Window) -> Room {
+        let whole = window.viewport_size();
+        Room {
+            width: GUESSED_WIDTH,
+            height: f32::from(whole.height) - ABOVE_THE_LIST,
+        }
+    }
+
+    pub(super) fn watch_the_room(&self) -> impl IntoElement + use<> {
+        let room = Rc::clone(&self.room);
+        canvas(
+            move |bounds, window, cx| {
+                let now = Some(Room {
+                    width: f32::from(bounds.size.width),
+                    height: f32::from(bounds.size.height),
+                });
+                if room.replace(now) != now {
+                    window.defer(cx, |window, _| window.refresh());
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0()
+    }
+
     pub(super) fn keep_the_clock(&mut self, cx: &Context<Self>) {
         if self.ticking.is_some() {
             return;
@@ -170,7 +159,9 @@ impl TeamView {
         };
         let film = Film::of(team);
         self.film = Some(film);
+        self.member = None;
         self.end.set(End::default());
+        self.tell_the_chat(cx);
         self.start(cx);
     }
 
@@ -179,7 +170,14 @@ impl TeamView {
         self.stepping = None;
         self.seen.forget();
         self.end.set(End::default());
+        self.tell_the_chat(cx);
         cx.notify();
+    }
+
+    fn tell_the_chat(&self, cx: &mut Context<Self>) {
+        let replays = self.film.is_some();
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.steps_back(replays, cx));
     }
 
     pub fn is_a_replay(&self) -> bool {
@@ -245,7 +243,7 @@ impl TeamView {
     }
 
     pub(super) fn scroll_page(&self, down: bool) {
-        let step = team::ROW;
+        let step = team::WORD;
         let (at, most) = (self.page.offset(), self.page.max_offset());
         let to = if down { at.y - step } else { at.y + step };
         let least = -most.y.abs();

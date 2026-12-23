@@ -37,7 +37,7 @@ pub struct CockpitState {
     projects: Vec<Arc<Project>>,
     sessions: Vec<Arc<TaskSession>>,
     timelines: HashMap<SessionId, Timeline>,
-    teams: TeamsOf,
+    pub(super) teams: TeamsOf,
     protected: HashSet<SessionId>,
     deleted: HashSet<SessionId>,
 }

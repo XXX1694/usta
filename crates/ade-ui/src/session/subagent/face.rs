@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use ade_core::{AgentKind, AgentStatus, RowLabel, Subagent, SubagentState, TimelineItem};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -43,6 +43,7 @@ pub(crate) struct Glance<'a> {
     pub keeps_its_height: bool,
     pub room: Room,
     pub now: DateTime<Utc>,
+    pub worked: Option<TimeDelta>,
     pub sign: Option<Sign>,
 }
 
@@ -108,7 +109,8 @@ fn spent(glance: &Glance<'_>, cx: &App) -> Option<String> {
         (_, None) if cx.reduce_motion() => return None,
         (_, None) => glance.now,
     };
-    let spent = (until - subagent.started_at()).to_std().unwrap_or_default();
+    let whole = until - subagent.started_at();
+    let spent = glance.worked.unwrap_or(whole).to_std().unwrap_or_default();
     Some(clock(Duration::from_secs(spent.as_secs())))
 }
 
@@ -244,7 +246,12 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .gap(space::S2)
                 .children(steps(glance))
                 .children(mark(glance.state, ids::subagent_mark(subagent.key()), cx))
-                .children(spent(glance, cx).map(|spent| lane(width::SPENT, spent))),
+                .children(spent(glance, cx).map(|spent| {
+                    lane(width::SPENT, spent.clone())
+                        .id(ids::subagent_spent(subagent.key()))
+                        .aria_label(spent)
+                        .test_support()
+                })),
         );
     let now = (folded < 1.0).then(|| {
         h_flex()

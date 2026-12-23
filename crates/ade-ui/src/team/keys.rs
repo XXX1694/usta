@@ -1,13 +1,14 @@
 use gpui_kit::{Context, KeyDownEvent, Window};
 
 use super::TeamView;
+use super::plan::Place;
 use crate::motion::now;
 
 impl TeamView {
     pub(super) fn key(
         &mut self,
         event: &KeyDownEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         if event.keystroke.modifiers.modified() {
@@ -26,9 +27,16 @@ impl TeamView {
             return true;
         }
         match key {
-            "enter" | "space" | "right" if !event.is_held => match self.walk.here() {
-                Some(member) => self.open_member(member, cx),
+            "right" if !event.is_held => match self.walk.here() {
+                Some(Place::Member(member)) => self.open_member(member, cx),
+                Some(Place::Talk) => self.turn_the_talk(cx),
+                Some(fold) => self.open_fold(fold, cx),
                 None => return false,
+            },
+            "enter" | "space" if !event.is_held => match self.walk.here() {
+                Some(Place::Member(member)) => self.press_member(member, window, cx),
+                Some(Place::Talk) | None => return false,
+                Some(fold) => self.open_fold(fold, cx),
             },
             "up" | "down" | "home" | "end" => {
                 self.walk.step(key);

@@ -1,6 +1,6 @@
 use super::beat::{Beat, Role};
 use super::cast::HARBOR;
-use super::{receipts_crew, receipts_talk};
+use super::{receipts_crew, receipts_long, receipts_talk};
 use crate::demo::script::Step;
 use crate::session::{AgentStatus, GateStatus};
 
@@ -50,5 +50,18 @@ pub(super) const NAMED: Role = Role {
         Beat::Acts(receipts_talk::AT_WORK),
     ],
     cues: receipts_talk::CUES,
+    ..ROLE
+};
+
+pub(super) const LONG: Role = Role {
+    title: "Чеки для расходов",
+    turn: 110,
+    began: 140,
+    beats: &[
+        Beat::Prompt(ASKED),
+        LOOKING,
+        Beat::Acts(receipts_long::AT_WORK),
+    ],
+    cues: receipts_long::CUES,
     ..ROLE
 };

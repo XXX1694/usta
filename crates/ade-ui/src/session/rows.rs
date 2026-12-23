@@ -13,6 +13,7 @@ use super::entry::{Line, Toggle, line};
 use super::figure;
 use super::sheet::Sheet;
 use super::walk::opens;
+use crate::cockpit::Cockpit;
 use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, last_line};
 use crate::emblem::deed_icon;
@@ -91,6 +92,26 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
     (named.to_owned(), label)
 }
 
+fn named_by_its_task(label: RowLabel, events: &[Arc<TraceEvent>], cockpit: &Cockpit) -> RowLabel {
+    let sent = events.last().map(|event| &event.payload);
+    let Some(TracePayload::Letter {
+        to,
+        member: Some(member),
+        ..
+    }) = sent
+    else {
+        return label;
+    };
+    let verb = label.text.strip_suffix(to.as_str());
+    let Some((verb, task)) = verb.zip(cockpit.name_of(*member)) else {
+        return label;
+    };
+    RowLabel {
+        text: format!("{verb}{task}"),
+        ..label
+    }
+}
+
 pub(super) fn tools(
     view: &SessionView,
     ix: usize,
@@ -121,7 +142,8 @@ pub(super) fn tools(
             .into_any_element()
     });
     let (kind, events) = (row.kind(), row.events());
-    let (named, label) = said_by_the_sign(kind, row.label());
+    let own = named_by_its_task(row.label(), events, view.cockpit.read(cx));
+    let (named, label) = said_by_the_sign(kind, own);
     let line = Line {
         id: ids::timeline_row(row.key()),
         key: row.key(),

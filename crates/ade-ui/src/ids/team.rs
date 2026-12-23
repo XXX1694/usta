@@ -2,6 +2,7 @@ use ade_core::EventId;
 use gpui_kit::ElementId;
 
 use super::scoped;
+use crate::team::Place;
 
 pub const SESSION_TEAM: &str = "session-team";
 pub const TEAM: &str = "team";
@@ -9,9 +10,9 @@ pub const TEAM_KEYS: &str = "team-keys";
 pub const TEAM_ROWS: &str = "team-rows";
 pub const TEAM_FIGURES: &str = "team-figures";
 pub const TEAM_FEED: &str = "team-feed";
+pub const TEAM_LAST: &str = "team-last";
 pub const TEAM_FILTER: &str = "team-filter";
 pub const TEAM_REPLAY: &str = "team-replay";
-pub const TEAM_FILM: &str = "team-film";
 pub const TEAM_FILM_PLAY: &str = "team-film-play";
 pub const TEAM_FILM_CLOSE: &str = "team-film-close";
 pub const TEAM_FILM_TRACK: &str = "team-film-track";
@@ -32,6 +33,22 @@ pub fn team_member(key: Option<EventId>) -> ElementId {
 
 pub fn team_role(key: Option<EventId>) -> ElementId {
     scoped("team-role", of(key))
+}
+
+pub(crate) fn team_fold(fold: Place) -> ElementId {
+    scoped("team-fold", format!("{fold:?}"))
+}
+
+pub fn team_spent(key: Option<EventId>) -> ElementId {
+    scoped("team-spent", of(key))
+}
+
+pub fn team_state(key: Option<EventId>) -> ElementId {
+    scoped("team-state", of(key))
+}
+
+pub fn team_said(word: EventId) -> ElementId {
+    scoped("team-said", word.to_string())
 }
 
 pub fn team_word(word: EventId, place: usize) -> ElementId {

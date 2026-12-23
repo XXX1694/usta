@@ -1,15 +1,14 @@
+use std::collections::HashSet;
 use std::rc::Rc;
 
-use ade_core::team::{Entry, What};
+use ade_core::team::Entry;
 use ade_core::{
     AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload, UserReply,
 };
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, ClickEvent, Context, Role as Aria, SharedString, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, App, ClickEvent, Context, SharedString, TestSupportExt, Window, div};
 
 use super::TeamView;
 use super::who::{Cast, mark};
@@ -25,7 +24,6 @@ use crate::words::Words as _;
 const ALLOW: &str = "Allow";
 const DENY: &str = "Deny";
 const IN_THE_CHAT: &str = "Read it in the chat";
-const ANSWER_THERE: &str = "Answer in the chat";
 const ASKS: &str = "asks you something";
 
 struct Asked {
@@ -36,7 +34,7 @@ struct Asked {
     is_whole: bool,
 }
 
-fn read(event: &TraceEvent, name: &str) -> Option<Asked> {
+fn read(event: &TraceEvent) -> Option<Asked> {
     let (request, title, text, is_whole) = match &event.payload {
         TracePayload::Permission {
             request_id,
@@ -52,18 +50,14 @@ fn read(event: &TraceEvent, name: &str) -> Option<Asked> {
                 is_command && asked.hidden == 0 && asked.notes.is_empty() && !asked.in_terminal
             });
             let fits = text.lines().count() <= team::ASKED_LINES;
-            let title = format!("{name} {}", wish(tool));
-            (request_id, title, text, is_plain && fits)
+            (request_id, wish(tool), text, is_plain && fits)
         }
         TracePayload::Question {
             request_id,
             question,
             answer: None,
             ..
-        } => {
-            let title = format!("{name} {ASKS}");
-            (request_id, title, question.as_str(), false)
-        }
+        } => (request_id, ASKS.to_owned(), question.as_str(), false),
         _ => return None,
     };
     Some(Asked {
@@ -105,73 +99,42 @@ impl TeamView {
         cx.notify();
     }
 
+    pub(super) fn shown_beside(&mut self, picture: &Picture, cx: &App) -> HashSet<EventId> {
+        let everyone = std::iter::once(&picture.main).chain(&picture.members);
+        let open = everyone.flat_map(|member| member.asks()).map(|ask| ask.id);
+        let open: Vec<EventId> = open.collect();
+        self.rests.retain(|card, _| open.contains(card));
+        let session = self.session.read(cx);
+        let out_of_sight = open.into_iter().filter(|ask| !session.shows_card(*ask));
+        out_of_sight.collect()
+    }
+
     pub(super) fn asks(
         &mut self,
         (picture, cast): (&Picture, &Cast),
+        beside: &HashSet<EventId>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let everyone = std::iter::once(&picture.main).chain(&picture.members);
         let open: Vec<_> = everyone
             .flat_map(|member| member.asks().iter().map(move |ask| (member, ask)))
+            .filter(|(_, ask)| beside.contains(&ask.id))
             .collect();
-        let ids: Vec<EventId> = open.iter().map(|(_, ask)| ask.id).collect();
-        self.rests.retain(|card, _| ids.contains(card));
-        let is_alone = picture.members.len() < 2;
         let mut cards = Vec::new();
         for (member, ask) in open {
-            let line = mark(member, is_alone, size::TITLE_LINE, cx);
-            if self.session.read(cx).shows_card(ask.id) {
-                cards.push(self.way_to_the_card(ask, line, cx));
-                continue;
-            }
-            let name = cast.short(member.key());
-            let task = member.task();
-            cards.extend(self.ask_card(ask, line, (&name, task), window, cx));
+            let sign = mark(member, size::TITLE_LINE, cx);
+            let name = cast.name(member.key());
+            cards.extend(self.ask_card(ask, sign, &name, window, cx));
         }
         cards
-    }
-
-    fn way_to_the_card(&self, ask: &Entry, sign: AnyElement, cx: &Context<Self>) -> AnyElement {
-        let id = ask.id;
-        let what = match &ask.what {
-            What::Ask(asked) => asked.what.clone(),
-            _ => String::new(),
-        };
-        let hover = fill::hover(cx);
-        h_flex()
-            .id(ids::team_ask(id, "way"))
-            .flex_none()
-            .w_full()
-            .h(size::ROW_XL)
-            .mt(space::S2)
-            .px(space::S2)
-            .gap(space::S2)
-            .rounded(radius::MD)
-            .role(Aria::Button)
-            .aria_label(format!("{ANSWER_THERE}: {what}"))
-            .hover(move |row| row.bg(hover))
-            .cursor_pointer()
-            .on_click(cx.listener(move |this, _, window, cx| this.show_card(id, window, cx)))
-            .child(sign)
-            .child(div().flex_1().min_w_0().child(mono(what, cx).truncate()))
-            .child(
-                div()
-                    .flex_none()
-                    .type_meta()
-                    .font_medium()
-                    .text_color(fill::waiting(cx))
-                    .child(ANSWER_THERE),
-            )
-            .test_support()
-            .into_any_element()
     }
 
     fn ask_card(
         &mut self,
         ask: &Entry,
         sign: AnyElement,
-        (name, task): (&str, &str),
+        name: &str,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -179,7 +142,7 @@ impl TeamView {
         let rest = self.rest_of(id);
         let state = self.cockpit.read(cx).state();
         let event = state.timeline(self.shown?)?.event(id)?.clone();
-        let asked = read(&event, name)?;
+        let asked = read(&event)?;
         let is_sent = self.session.read(cx).has_replied(id);
         let ready = rest.share(now(cx));
         if ready < 1.0 {
@@ -241,14 +204,14 @@ impl TeamView {
                                 div()
                                     .type_body()
                                     .font_semibold()
-                                    .child(SharedString::from(asked.title)),
+                                    .child(SharedString::from(name.to_owned())),
                             )
                             .child(
                                 div()
                                     .truncate()
                                     .type_meta()
                                     .text_color(cx.theme().muted_foreground)
-                                    .child(SharedString::from(task.to_owned())),
+                                    .child(SharedString::from(asked.title)),
                             ),
                     ),
             )

@@ -140,6 +140,7 @@ fn glance(subagent: &Subagent, open: bool, room: Room) -> Glance<'_> {
         named_beside: false,
         keeps_its_height: true,
         room,
+        worked: None,
         now: subagent.started_at() + TimeDelta::seconds(83),
         sign: None,
     }

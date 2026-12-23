@@ -7,18 +7,22 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, EventBus, EventId, PermissionDecision, Scene, SessionId, Standing, UserReply, time,
+    AgentStatus, EventBus, EventId, PermissionDecision, Scene, SessionId, Standing, UserReply,
+    WordKind, time,
 };
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::team::TeamView;
 use ade_ui::{Shell, ids, prefs, stage};
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, Subscription, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
+use gpui_kit::{
+    ElementId, Entity, Subscription, TestAppContext, VisualTestContext, Window, point, px, size,
+};
 
-use support::wakeups::{live_for, pass};
+use support::wakeups::{live_for, pass, watch};
 use support::{frame, keys, next_reply, open_on};
 
 const SETTLED: usize = 90;
+const BEATS: usize = 25;
 const WIDE: (f32, f32) = (1440., 900.);
 const NARROW: (f32, f32) = (880., 640.);
 
@@ -104,6 +108,21 @@ impl Set<'_> {
             });
             frame(self.cx);
         }
+    }
+
+    fn label(&mut self, id: impl Into<ElementId>) -> String {
+        let id = id.into();
+        let label = |window: &mut Window| window.find(id).label().unwrap_or_default().to_owned();
+        self.cx.update(|window, _| label(window))
+    }
+
+    fn sees_words(&mut self, label: &str) -> bool {
+        let seen = |window: &mut Window| window.try_find_by_label(label).is_some();
+        self.cx.update(|window, _| seen(window))
+    }
+
+    fn glance(&mut self) -> (usize, bool) {
+        self.team.read_with(self.cx, TeamView::at_a_glance)
     }
 
     fn question(&mut self) -> EventId {
@@ -240,11 +259,20 @@ fn a_question_the_chat_shows_is_only_pointed_to(cx: &mut TestAppContext) {
     set.rest();
     let card = set.question();
     assert!(set.sees(ids::permission_card(card)));
-    assert!(set.sees(ids::team_ask(card, "way")));
     assert!(!set.sees(ids::team_ask(card, "card")), "one Allow, not two");
+    let form = set.key(1);
+    set.click(ids::team_member(Some(form)));
+    assert_eq!(set.opened(), None, "the row leads to the card, not away");
+    let allow = ids::permission_action(card, "allow");
+    let led = set.cx.update(|window, _| window.find(allow).focused());
+    let card_has_it = set.cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(
+        led == Some(true) || card_has_it,
+        "the keyboard is in the card"
+    );
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(3), set.cx);
-    assert!(count.get() <= 4, "{} wakeups in 3 s", count.get());
+    assert!(count.get() <= 3 * BEATS + 5, "{} in 3 s", count.get());
 }
 
 #[gpui_kit::test]
@@ -255,10 +283,15 @@ fn a_question_out_of_sight_is_asked_beside_until_it_is_back(cx: &mut TestAppCont
     let card = set.question();
     set.leave_the_end();
     assert!(set.sees(ids::team_ask(card, "card")));
-    assert!(!set.sees(ids::team_ask(card, "way")));
+    let form = ids::team_member(Some(set.key(1)));
+    let request = "flutter pub add image_cropper";
+    assert!(!set.label(form.clone()).contains(request), "once is enough");
     set.click(ids::team_ask(card, "chat"));
-    assert!(set.sees(ids::team_ask(card, "way")), "it is in sight again");
-    assert!(!set.sees(ids::team_ask(card, "card")));
+    assert!(
+        !set.sees(ids::team_ask(card, "card")),
+        "it is in sight again"
+    );
+    assert!(set.label(form).contains(request));
 }
 
 #[gpui_kit::test]
@@ -289,7 +322,7 @@ fn the_work_can_be_played_again_and_left_at_any_moment(cx: &mut TestAppContext) 
     set.click(ids::TEAM_REPLAY);
     let replays = |team: &TeamView, _: &_| team.is_a_replay();
     assert!(set.team.read_with(set.cx, replays));
-    assert!(set.sees(ids::TEAM_FILM));
+    assert!(set.sees(ids::TEAM_FILM_TRACK));
     assert!(
         !set.sees(ids::team_member(Some(verifier))),
         "it was called later"
@@ -303,15 +336,17 @@ fn the_work_can_be_played_again_and_left_at_any_moment(cx: &mut TestAppContext) 
 
     set.click(ids::TEAM_FILM_CLOSE);
     assert!(!set.team.read_with(set.cx, replays));
-    assert!(!set.sees(ids::TEAM_FILM));
+    assert!(!set.sees(ids::TEAM_FILM_TRACK));
 }
 
 #[gpui_kit::test]
-fn a_team_at_work_wakes_the_window_once_a_second_and_one_at_rest_never(cx: &mut TestAppContext) {
+fn a_team_at_work_keeps_the_beat_of_the_chat_and_one_at_rest_wakes_nothing(
+    cx: &mut TestAppContext,
+) {
     let mut set = set(Scene::Team, WIDE, cx);
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(4), set.cx);
-    assert!(count.get() <= 5, "{} wakeups in 4 s", count.get());
+    assert!(count.get() <= 4 * BEATS + 5, "{} in 4 s", count.get());
 
     let left = set
         .cx
@@ -357,6 +392,7 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
     let (last, nested) = (set.key(14), set.key(5));
     set.press("cmd-shift-t");
     set.press("end");
+    set.press("up");
     set.press("enter");
     assert_eq!(set.opened(), Some(Some(last)));
     set.press("escape");
@@ -370,4 +406,115 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
         Some(Some(nested)),
         "whoever was called by another stands under it"
     );
+}
+
+#[gpui_kit::test]
+fn the_tab_counts_who_works_and_in_amber_only_who_needs_you(cx: &mut TestAppContext) {
+    let mut crowd = set(Scene::TeamCrowd, WIDE, cx);
+    assert_eq!(crowd.glance(), (6, false), "three of nine only wait");
+    let under_the_chat = crowd.label(ids::SESSION_THINKING);
+    assert_eq!(under_the_chat, "6 subagents working, 3 waiting");
+}
+
+#[gpui_kit::test]
+fn an_open_question_is_all_that_is_counted_in_amber(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    assert_eq!(set.glance(), (3, false));
+    set.cue(2);
+    set.rest();
+    assert_eq!(set.glance(), (1, true));
+}
+
+#[gpui_kit::test]
+fn the_chat_and_the_team_tell_the_same_time_of_an_agent(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let left = set
+        .cx
+        .update(|_, cx| stage::current(cx).unwrap().read(cx).cues_left());
+    set.cue(left);
+    set.rest();
+    for at in 0..4 {
+        let key = set.key(at);
+        let in_the_chat = set.label(ids::subagent_spent(key));
+        assert_eq!(set.label(ids::team_spent(Some(key))), in_the_chat);
+    }
+    let first = ids::team_spent(Some(set.key(0)));
+    assert_eq!(set.label(first), "1m 24s");
+}
+
+#[gpui_kit::test]
+fn a_replay_is_led_by_the_time_line_and_the_chat_steps_back(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let verifier = set.key(3);
+    set.click(ids::TEAM_REPLAY);
+    let at = |share: f32, set: &mut Set<'_>| {
+        set.cx.update(|window, cx| {
+            let track = window.find(ids::TEAM_FILM_TRACK).bounds();
+            let place = point(track.size.width * share, px(20.));
+            window.click_at(ids::TEAM_FILM_TRACK, place, cx);
+        });
+        set.rest();
+    };
+    at(0.99, &mut set);
+    assert!(set.sees(ids::team_member(Some(verifier))), "near the end");
+    at(0.4, &mut set);
+    assert!(
+        !set.sees(ids::team_member(Some(verifier))),
+        "before it came"
+    );
+    let (count, _watching) = set.wakeups();
+    live_for(Duration::from_secs(2), set.cx);
+    assert_eq!(count.get(), 0, "it stands where it was put");
+}
+
+#[gpui_kit::test]
+fn a_message_and_its_dot_on_the_bar_are_one_thing(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    let id = set.shown();
+    let word = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let picture = cockpit.state().team(id).unwrap().picture(time::now());
+        let said = picture.words.iter();
+        let mut said = said.filter(|word| word.kind == WordKind::Report);
+        said.next().unwrap().id()
+    });
+    let lit = |team: &TeamView, _: &_| team.lit();
+    assert_eq!(set.team.read_with(set.cx, lit), None);
+    set.cx
+        .update(|window, cx| window.hover(ids::team_said(word), cx));
+    set.rest();
+    assert_eq!(set.team.read_with(set.cx, lit), Some(word));
+}
+
+#[gpui_kit::test]
+fn what_is_done_folds_in_a_low_window_and_opens_without_a_mouse(cx: &mut TestAppContext) {
+    let mut set = set(Scene::TeamCrowd, NARROW, cx);
+    let done = set.key(0);
+    assert!(!set.sees(ids::team_member(Some(done))));
+    assert!(set.sees_words("2 done"));
+    set.press("cmd-shift-t");
+    set.press("home");
+    set.press("down");
+    set.press("enter");
+    assert!(set.sees(ids::team_member(Some(done))));
+}
+
+#[gpui_kit::test]
+fn an_open_team_asks_for_no_more_frames_than_the_chat_beside_it(cx: &mut TestAppContext) {
+    let set = set(Scene::TeamCrowd, WIDE, cx);
+    let woke = watch(&set.shell, set.cx);
+    live_for(Duration::from_secs(2), set.cx);
+    assert!(woke.frames() <= 2 * BEATS + 2, "{} frames", woke.frames());
+}
+
+#[gpui_kit::test]
+fn the_last_message_opens_into_all_of_them_and_back(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    assert!(!set.sees(ids::TEAM_FEED), "one line is enough");
+    set.click(ids::TEAM_LAST);
+    assert!(set.sees(ids::TEAM_FEED));
+    assert!(set.sees(ids::TEAM_FILTER));
+    set.press("cmd-shift-t");
+    set.press("end");
+    set.press("enter");
+    assert!(!set.sees(ids::TEAM_FEED));
 }

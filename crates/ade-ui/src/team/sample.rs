@@ -4,9 +4,9 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, SharedString, div};
 
-use super::tree::{doing, title_of};
+use super::act::doing;
 use super::who::{Cast, mark};
-use crate::tokens::{Type, size, space, team, width};
+use crate::tokens::{Type, size, space, width};
 
 const TO_THE_QUESTION: usize = 2;
 const TO_THE_FAILURE: usize = 4;
@@ -29,10 +29,10 @@ fn after(scene: Scene, cues: usize) -> Option<Picture> {
 fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
     h_flex()
         .w(width::SAMPLE)
-        .h(team::ROW)
+        .h(size::ROW_TWO)
         .items_start()
         .gap(space::S2)
-        .child(mark(member, false, size::TITLE_LINE, cx))
+        .child(mark(member, size::TITLE_LINE, cx))
         .child(
             v_flex()
                 .flex_1()
@@ -43,7 +43,7 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
                         .type_body()
                         .font_medium()
                         .text_color(cx.theme().foreground)
-                        .child(SharedString::from(title_of(member, cast))),
+                        .child(SharedString::from(cast.name(member.key()))),
                 )
                 .child(doing(member, cast, cx)),
         )

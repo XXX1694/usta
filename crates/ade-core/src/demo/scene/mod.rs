@@ -14,6 +14,7 @@ mod phones;
 mod player;
 mod receipts;
 mod receipts_crew;
+mod receipts_long;
 mod receipts_steps;
 mod receipts_talk;
 mod sign_in;
@@ -56,6 +57,7 @@ pub enum Scene {
     Team,
     TeamOne,
     TeamNamed,
+    TeamLong,
     TeamCrowd,
 }
 
@@ -68,7 +70,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 19] = [
+    pub const ALL: [Scene; 20] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -87,6 +89,7 @@ impl Scene {
         Scene::Team,
         Scene::TeamOne,
         Scene::TeamNamed,
+        Scene::TeamLong,
         Scene::TeamCrowd,
     ];
 
@@ -110,6 +113,7 @@ impl Scene {
             Scene::Team => "team",
             Scene::TeamOne => "team-one",
             Scene::TeamNamed => "team-named",
+            Scene::TeamLong => "team-long",
             Scene::TeamCrowd => "team-crowd",
         }
     }
@@ -125,7 +129,7 @@ impl Scene {
     pub fn has_a_team(self) -> bool {
         matches!(
             self,
-            Scene::Team | Scene::TeamOne | Scene::TeamNamed | Scene::TeamCrowd
+            Scene::Team | Scene::TeamOne | Scene::TeamNamed | Scene::TeamLong | Scene::TeamCrowd
         )
     }
 
@@ -157,6 +161,7 @@ impl Scene {
             Scene::Team => &receipts::ROLE,
             Scene::TeamOne => &crowd::ALONE,
             Scene::TeamNamed => &receipts::NAMED,
+            Scene::TeamLong => &receipts::LONG,
             Scene::TeamCrowd => &crowd::ROLE,
         }
     }

@@ -1,47 +1,24 @@
-use ade_draw::write::{Piece, head_points, pieces};
+use ade_draw::write::{Piece, pieces};
 use ade_draw::{Area, Point as Spot};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    BorderStyle, Bounds, Corners, Edges, Hsla, PathBuilder, Pixels, Point, Size, Window, canvas,
-    point, px, quad, size, transparent_black,
+    BorderStyle, Bounds, Corners, Edges, Hsla, PathBuilder, Pixels, Point, Window, canvas, point,
+    px, quad, size, transparent_black,
 };
 
 use crate::drawing::trimmed;
 use crate::tokens::team;
 
-const DASH: [f32; 2] = [3.0, 4.0];
 const HAIR: f32 = 1.0;
 
 pub(super) enum Mark {
-    Line {
-        points: Vec<Spot>,
-        ink: Hsla,
-        shown: f32,
-        dashed: bool,
-    },
-    Dot {
-        at: Spot,
-        radius: f32,
-        ink: Hsla,
-    },
-    Head {
-        tip: Spot,
-        from: Spot,
-        ink: Hsla,
-    },
-    Bar {
-        area: Area,
-        ink: Hsla,
-    },
+    Line { points: Vec<Spot>, ink: Hsla },
+    Dot { at: Spot, radius: f32, ink: Hsla },
+    Bar { area: Area, ink: Hsla },
 }
 
 pub(super) fn line(points: Vec<Spot>, ink: Hsla) -> Mark {
-    Mark::Line {
-        points,
-        ink,
-        shown: 1.0,
-        dashed: false,
-    }
+    Mark::Line { points, ink }
 }
 
 pub(super) fn on_the_way(points: &[Spot], share: f32, ink: Hsla) -> Option<Mark> {
@@ -60,21 +37,13 @@ fn place(origin: Point<Pixels>, spot: Spot, nudge: Pixels) -> Point<Pixels> {
 
 fn paint(mark: &Mark, origin: Point<Pixels>, window: &mut Window) {
     match mark {
-        Mark::Line {
-            points,
-            ink,
-            shown,
-            dashed,
-        } => {
+        Mark::Line { points, ink } => {
             let nudge = match window.scale_factor() < 1.5 {
                 true => px(0.5),
                 false => px(0.),
             };
             let mut path = PathBuilder::stroke(px(HAIR));
-            if *dashed {
-                path = path.dash_array(&DASH.map(px));
-            }
-            for piece in pieces(&trimmed(points, *shown), team::CORNER) {
+            for piece in pieces(points, team::CORNER) {
                 match piece {
                     Piece::Move(to) => path.move_to(place(origin, to, nudge)),
                     Piece::Line(to) => path.line_to(place(origin, to, nudge)),
@@ -83,14 +52,6 @@ fn paint(mark: &Mark, origin: Point<Pixels>, window: &mut Window) {
                     }
                 }
             }
-            if let Ok(path) = path.build() {
-                window.paint_path(path, *ink);
-            }
-        }
-        Mark::Head { tip, from, ink } => {
-            let corners = head_points(*tip, *from).map(|spot| place(origin, spot, px(0.)));
-            let mut path = PathBuilder::fill();
-            path.add_polygon(&corners, true);
             if let Ok(path) = path.build() {
                 window.paint_path(path, *ink);
             }
@@ -118,11 +79,13 @@ fn solid(area: Area, radius: f32, ink: Hsla, origin: Point<Pixels>, window: &mut
     ));
 }
 
-pub(super) fn sketch(marks: impl FnOnce(Size<Pixels>) -> Vec<Mark> + 'static) -> impl IntoElement {
+pub(super) fn sketch(
+    marks: impl FnOnce(Bounds<Pixels>) -> Vec<Mark> + 'static,
+) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
-            for mark in marks(bounds.size) {
+            for mark in marks(bounds) {
                 paint(&mark, bounds.origin, window);
             }
         },

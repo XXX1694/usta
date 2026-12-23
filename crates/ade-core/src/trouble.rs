@@ -44,7 +44,28 @@ pub enum Cause {
     Cut,
 }
 
+const OF_ONE_AGENT: [Cause; 13] = [
+    Cause::Limit(Limit::Spend),
+    Cause::Limit(Limit::Unnamed),
+    Cause::Overloaded,
+    Cause::ServerFault,
+    Cause::AccountRefused,
+    Cause::AccountOnHold,
+    Cause::KeyRefused,
+    Cause::Billing,
+    Cause::Offline,
+    Cause::ModelMissing,
+    Cause::ContextFull,
+    Cause::AnswerTooLong,
+    Cause::Refused,
+];
+
 impl Cause {
+    pub fn told_by(brief: &str) -> Option<Self> {
+        let mut known = OF_ONE_AGENT.iter();
+        known.find(|cause| cause.brief() == brief.trim()).cloned()
+    }
+
     pub fn brief(&self) -> &'static str {
         match self {
             Cause::Limit(Limit::Spend) => "Spend limit reached",
@@ -236,6 +257,14 @@ mod tests {
         assert!(!limit(Limit::Spend, 130).only_time_helps(at(0)));
         assert!(!Trouble::new(Cause::Limit(Limit::FiveHour)).only_time_helps(at(0)));
         assert!(!Trouble::new(Cause::Offline).only_time_helps(at(0)));
+    }
+
+    #[test]
+    fn a_cause_is_known_by_its_short_words() {
+        for cause in OF_ONE_AGENT {
+            assert_eq!(Cause::told_by(cause.brief()), Some(cause));
+        }
+        assert_eq!(Cause::told_by("The tests are red"), None);
     }
 
     #[test]

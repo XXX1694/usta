@@ -1,6 +1,6 @@
 mod actions;
 mod arrivals;
-mod beside;
+pub(crate) mod beside;
 mod blank;
 mod board_line;
 pub(crate) mod cards;
@@ -46,7 +46,6 @@ mod unsent;
 pub(crate) mod usage;
 mod walk;
 
-pub(crate) use beside::CardsMoved;
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
 pub(crate) use jump::jump_button;

@@ -162,6 +162,7 @@ pub struct Teams {
     teams: Vec<Team>,
     goal: Option<String>,
     asked_at: Option<DateTime<Utc>>,
+    dropped: u64,
     parted: bool,
 }
 
@@ -176,6 +177,11 @@ impl Teams {
 
     pub fn all(&self) -> &[Team] {
         &self.teams
+    }
+
+    pub fn revision(&self) -> u64 {
+        let own = self.teams.iter().map(|team| team.revision);
+        own.sum::<u64>() + self.dropped
     }
 
     pub fn latest(&self) -> Option<&Team> {
@@ -273,7 +279,8 @@ impl Teams {
         });
         self.parted = false;
         if self.teams.len() > MOST_TEAMS {
-            self.teams.remove(0);
+            let oldest = self.teams.remove(0);
+            self.dropped += oldest.revision;
         }
     }
 }

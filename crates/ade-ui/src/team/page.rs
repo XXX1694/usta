@@ -8,10 +8,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
 
 use super::TeamView;
+use super::act::doing;
 use super::eye::Eye;
-use super::tree::{doing, state_ink, title_of};
-use super::who::{Cast, mark};
-use super::words::{self, cost, since};
+use super::who::{Cast, ink, mark};
+use super::words::{self, cost, is_said, since};
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
@@ -95,23 +95,16 @@ fn step_line(entry: &Entry, picture: &Picture, cx: &App) -> Option<AnyElement> {
 }
 
 impl TeamView {
-    fn page_head(
-        &self,
-        member: &Member,
-        (picture, cast): (&Picture, &Cast),
-        eye: &Eye<'_>,
-        cx: &Context<Self>,
-    ) -> Div {
+    fn page_head(&self, member: &Member, cast: &Cast, eye: &Eye<'_>, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
         let key = member.key();
         let steps = (member.steps() > 0).then(|| counted(member.steps(), "step"));
         let denied = (member.denied() > 0).then(|| format!("{} denied", member.denied()));
         let spent = (!member.is_main()).then(|| words::span(member.worked(eye.at)));
         let cost = member.toll().map(|toll| cost(toll.tokens));
-        let name = (!member.is_main()).then(|| cast.short(key));
-        let facts = [name, spent, steps, cost, denied];
+        let given = member.name().map(str::to_owned);
+        let facts = [given, spent, steps, cost, denied];
         let facts: Vec<String> = facts.into_iter().flatten().collect();
-        let is_alone = picture.members.len() < 2;
         v_flex()
             .w_full()
             .gap(space::S1)
@@ -120,13 +113,13 @@ impl TeamView {
                     .w_full()
                     .items_start()
                     .gap(space::S2)
-                    .child(mark(member, is_alone, size::TITLE_LINE, cx))
+                    .child(mark(member, size::TITLE_LINE, cx))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .type_title()
-                            .child(SharedString::from(title_of(member, cast))),
+                            .child(SharedString::from(cast.name(key))),
                     ),
             )
             .child(
@@ -138,7 +131,7 @@ impl TeamView {
                     .child(
                         div()
                             .flex_none()
-                            .text_color(state_ink(member, cx))
+                            .text_color(ink(member.standing(), cx))
                             .child(words::standing(member)),
                     )
                     .child(
@@ -243,12 +236,11 @@ impl TeamView {
         let own: Vec<&Word> = picture
             .words
             .iter()
-            .filter(|word| word.is_by_or_to(key))
+            .filter(|word| word.is_by_or_to(key) && is_said(word, picture))
             .collect();
         let talk = (!own.is_empty()).then(|| {
             let rows = own.iter().enumerate();
-            let rows =
-                rows.map(|(place, word)| self.word_row(word, place, (picture, cast), eye, cx));
+            let rows = rows.map(|(place, word)| self.word_row(word, place, (picture, cast), cx));
             part(MESSAGES, cx).child(v_flex().w_full().mx(-space::S2).children(rows))
         });
         let has_files = picture.files_of(key).next().is_some();
@@ -289,7 +281,7 @@ impl TeamView {
                     .px(space::S2)
                     .pb(space::S6)
                     .child(h_flex().h(size::SUBBAR).child(back))
-                    .child(self.page_head(member, (picture, cast), eye, cx))
+                    .child(self.page_head(member, cast, eye, cx))
                     .child(ways)
                     .children(report)
                     .children(self.files_of(key, picture, cast, cx))
