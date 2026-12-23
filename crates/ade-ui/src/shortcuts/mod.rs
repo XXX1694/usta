@@ -7,7 +7,7 @@ use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-use crate::{command_palette, new_session, projects, quit};
+use crate::{about, command_palette, new_session, projects, quit};
 
 mod ide;
 mod menu;
@@ -31,6 +31,7 @@ actions!(
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        ShowAbout,
         ShowTeam,
         NextSession,
         PreviousSession,
@@ -130,7 +131,7 @@ pub fn commands() -> Vec<Command> {
         command(
             "Device board",
             IconName::Columns3,
-            &["run", "several", "scenario", "devices", "report", "test"],
+            &["run", "several", "scenario", "devices", "test"],
             || Box::new(ShowBoard),
         ),
         command(
@@ -179,6 +180,12 @@ pub fn commands() -> Vec<Command> {
             IconName::Settings,
             &["preferences", "options", "shortcuts"],
             || Box::new(OpenSettings),
+        ),
+        command(
+            "Report a problem",
+            IconName::Bug,
+            &["about", "version", "details", "copy", "issue", "github"],
+            || Box::new(ShowAbout),
         ),
         command("Quit Usta", IconName::X, &["exit", "close"], || {
             Box::new(Quit)
@@ -305,6 +312,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let cockpit = shell.read(cx).cockpit().clone();
         projects::pick_to_begin(&cockpit, window, cx);
     });
+    on::<ShowAbout>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        about::open(&cockpit, window, cx);
+    });
     on::<FocusComposer>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.focus_composer(window, cx));
@@ -343,15 +354,20 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
             let shell = shell.read(cx);
             (shell.cockpit().clone(), shell.sidebar().clone())
         };
-        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown();
+        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown(cx);
         cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
         sidebar.update(cx, |sidebar, cx| match hides {
             true => sidebar.show_commits(false, cx),
             false => sidebar.focus_commits(window, cx),
         });
     });
-    in_cockpit::<ShowChanges>(shell, handle, cx, |cockpit, _, cx| {
-        cockpit.show_panel(PanelTab::Changes, cx);
+    on::<ShowChanges>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+        if cockpit.read(cx).can_commit() {
+            let panel = shell.read(cx).panel().clone();
+            panel.update(cx, |panel, cx| panel.write_the_commit(window, cx));
+        }
     });
     in_cockpit::<ShowPreview>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Preview, cx);

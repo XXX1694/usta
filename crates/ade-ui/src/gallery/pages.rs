@@ -6,12 +6,15 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, div};
 
 use super::components::gallery_id;
+use crate::dialogs::told_text;
 use crate::folio::{parted, slip};
 use crate::key_caps::caps;
 use crate::page::{self, Aside, Leaf};
 use crate::settings::ORCHESTRATES;
 use crate::tokens::{Type, leaf as paper, press, sheet, space, width};
 use crate::words::Words as _;
+
+const REPORT: &str = "Usta 0.2.0 (31)\nmacOS 26.3 on Apple M3 Pro\nClaude Code 2.1.357\nOpen sessions: 2 idle, 1 working";
 
 pub fn rows(cx: &App) -> AnyElement {
     let switch =
@@ -71,5 +74,6 @@ pub fn answers(cx: &App) -> AnyElement {
                 .child(div().flex().child(yes("ready", false))),
         )
         .child(parted(yes("idle", true), Some(no.into_any_element())))
+        .child(told_text(REPORT.into(), cx))
         .into_any_element()
 }

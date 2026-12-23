@@ -3,7 +3,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use ade_core::{SessionId, Surface};
-use ade_project::{Ended, ProjectError, Run, why_it_ended};
+use ade_project::{Ended, ProjectError, Run, moved_to, served_at, why_it_ended};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, PanelTab, RunState, Saved};
@@ -13,6 +13,8 @@ use crate::terminals::RUN_TAB;
 
 const KNOCKS_EVERY: Duration = Duration::from_secs(2);
 const KNOCKS_AT_REST: Duration = Duration::from_secs(10);
+const SOON: Duration = Duration::from_millis(500);
+const LOOKS_SOON: usize = 20;
 const PATIENCE: Duration = Duration::from_millis(400);
 const LAST_LINES: usize = 40;
 const NO_COMMANDS: [Option<&str>; 2] = [None, None];
@@ -25,6 +27,7 @@ const HTTPS: u16 = 443;
 pub(super) struct Servers {
     answers: HashMap<SessionId, bool>,
     freed: HashSet<SessionId>,
+    said: HashMap<SessionId, String>,
     knocking: Option<(SessionId, Task<()>)>,
 }
 
@@ -32,6 +35,11 @@ impl Servers {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.answers.remove(&id);
         self.freed.remove(&id);
+        self.said.remove(&id);
+    }
+
+    pub(super) fn stands_at(&self, id: SessionId) -> Option<&str> {
+        self.said.get(&id).map(String::as_str)
     }
 
     fn hears(&mut self, id: SessionId, heard: Option<bool>, is_running: bool) -> bool {
@@ -105,19 +113,24 @@ impl Cockpit {
     }
 
     pub fn knock_while_shown(&mut self, shown: Option<SessionId>, cx: &mut Context<Self>) {
-        let wanted = shown.filter(|id| self.preview_address(*id).is_some());
+        let wanted = shown.filter(|id| {
+            let is_running = matches!(self.run_state(*id, cx), RunState::Running(_));
+            is_running || self.preview_address(*id).is_some()
+        });
         if self.servers.knocking.as_ref().map(|(id, _)| *id) == wanted {
             return;
         }
         self.servers.knocking = wanted.map(|id| {
             let knocking = cx.spawn(async move |this, cx| {
+                let mut looks = 0;
                 loop {
                     cx.update(sight::returns).await;
-                    let address = this.update(cx, |this, _| {
+                    let address = this.update(cx, |this, cx| {
                         if !this.shows_the_page_of(id) {
                             this.servers.knocking = None;
                             return Err(());
                         }
+                        this.read_where_it_stands(id, cx);
                         Ok(this.preview_address(id).map(str::to_owned))
                     });
                     let Ok(Ok(address)) = address else {
@@ -134,11 +147,40 @@ impl Cockpit {
                             pause = KNOCKS_AT_REST;
                         }
                     }
+                    let is_silent = this.update(cx, |this, cx| this.has_not_said_where(id, cx));
+                    looks = if is_silent.unwrap_or(false) {
+                        looks + 1
+                    } else {
+                        0
+                    };
+                    if (1..=LOOKS_SOON).contains(&looks) {
+                        pause = SOON;
+                    }
                     cx.background_executor().timer(pause).await;
                 }
             });
             (id, knocking)
         });
+    }
+
+    fn has_not_said_where(&self, id: SessionId, cx: &App) -> bool {
+        let is_running = matches!(self.run_state(id, cx), RunState::Running(_));
+        is_running && self.servers.stands_at(id).is_none()
+    }
+
+    fn read_where_it_stands(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        let is_running = matches!(self.run_state(id, cx), RunState::Running(_));
+        if !is_running || self.servers.stands_at(id).is_some() {
+            return;
+        }
+        let tab = self.terminals.read(cx).named(id, RUN_TAB);
+        let printed = tab.and_then(|tab| tab.view.read(cx).screen_text());
+        let Some(served) = printed.as_deref().and_then(served_at) else {
+            return;
+        };
+        let address = moved_to(self.planned_address(id), &served);
+        self.servers.said.insert(id, address);
+        cx.notify();
     }
 
     pub fn door_answers(&self, id: SessionId) -> Option<bool> {

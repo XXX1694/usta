@@ -2,7 +2,7 @@ use super::super::rules;
 use super::*;
 use ade_git::Halfway;
 
-const EVERY: [Snag; 39] = [
+const EVERY: [Snag; 41] = [
     Snag::NoGit,
     Snag::LicenceWaits,
     Snag::Behind,
@@ -22,7 +22,9 @@ const EVERY: [Snag; 39] = [
     Snag::CheckTooLong,
     Snag::MergeTooLong,
     Snag::MergeStands,
+    Snag::MergePartlyThere,
     Snag::Disturbed,
+    Snag::WentOn,
     Snag::PrivateInTheWay,
     Snag::Unfinished(Halfway::CherryPick),
     Snag::NoIdentity,
@@ -196,8 +198,25 @@ fn names_of_files_are_never_copied() {
         GitError::Strangers(vec!["payroll.xls".to_owned()]),
         GitError::Strangers(vec!["README.md".to_owned()]),
         GitError::Conflicted("payroll.xls".to_owned()),
+        refused(
+            "gpg: skipped \"Anna Smith <anna@example.com>\": No secret key\nerror: gpg failed to sign the data",
+        ),
+        refused("error: unable to write file payroll.xls: No space left on device"),
+        refused("error: open(\"payroll.xls\"): Permission denied"),
     ] {
         let fault = about_git(&error, &doing());
         assert!(fault.is_private, "{error}");
+    }
+}
+
+#[test]
+fn the_agent_is_told_which_folder_holds_a_merge_somebody_disturbed() {
+    for snag in [Snag::WentOn, Snag::MergePartlyThere, Snag::MergeStands] {
+        let fault = about_snag(snag, &doing(), Around::default());
+        let Some(Mend::Ask(_, words)) = &fault.main else {
+            panic!("{snag:?} asks nobody");
+        };
+        assert!(words.ends_with("The folder is /work/shop"), "{words}");
+        assert!(!words.contains("this folder") && !words.contains("the server"));
     }
 }

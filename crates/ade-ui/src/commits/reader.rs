@@ -40,6 +40,11 @@ pub struct Reader {
     _chronicle: Subscription,
 }
 
+fn lines_of_all(files: &[FileDiff], left_out: usize) -> Option<(u32, u32)> {
+    let sum = |count: fn(&FileDiff) -> u32| files.iter().map(count).sum();
+    (left_out == 0).then(|| (sum(|file| file.added), sum(|file| file.removed)))
+}
+
 impl Reader {
     pub fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Self>) -> Self {
         let follows = cx.observe(&chronicle, |_, _, cx| cx.notify());
@@ -149,7 +154,6 @@ impl Reader {
     fn told(&self, detail: &CommitDetail, cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let who = format!("{}, {}", detail.author, words::on_the_day(detail.at));
-        let sum = |count: fn(&FileDiff) -> u32| detail.files.iter().map(count).sum::<u32>();
         let files = counted(detail.files.len() + detail.left_out, "file");
         v_flex()
             .id(ids::COMMIT_WORDS)
@@ -179,12 +183,10 @@ impl Reader {
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(who))
                     .child(SharedString::from(files))
-                    .child(diff_stat(
-                        sum(|file| file.added),
-                        sum(|file| file.removed),
-                        true,
-                        cx,
-                    )),
+                    .children(
+                        lines_of_all(&detail.files, detail.left_out)
+                            .map(|(added, removed)| diff_stat(added, removed, true, cx)),
+                    ),
             )
             .children(self.maker(detail.id, cx))
             .test_support()
@@ -363,5 +365,21 @@ impl Render for Reader {
             .child(div().flex_1().min_h_0().child(body))
             .test_support()
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commits::show::project_at_work;
+    use crate::commits::show::told_in_the_demo;
+
+    #[test]
+    fn a_sum_of_a_part_is_not_told_as_the_sum() {
+        let log = project_at_work();
+        let files = log.commit(0).map(|commit| told_in_the_demo(commit).files);
+        let files = files.unwrap_or_default();
+        assert_eq!(lines_of_all(&files, 0), Some((1, 1)));
+        assert_eq!(lines_of_all(&files, 5_700), None);
     }
 }

@@ -36,6 +36,7 @@ pub(super) struct Book {
     pub(super) log: Option<Arc<Log>>,
     pub(super) view: View,
     pub(super) every: bool,
+    pub(super) named: Vec<String>,
     pub(super) asked: u64,
     pub(super) page: Page,
     pub(super) makers: Arc<Makers>,
@@ -105,6 +106,22 @@ impl Chronicle {
         self.shown().map(|book| book.page.clone())
     }
 
+    pub fn is_known(&self) -> bool {
+        self.has_a_tree().is_some()
+    }
+
+    pub(crate) fn has_a_tree(&self) -> Option<bool> {
+        match self.page()? {
+            Page::Written(_) => Some(self.log().is_some_and(|log| !log.is_empty())),
+            Page::NoGit => Some(false),
+            Page::Reading | Page::Failed(_) => None,
+        }
+    }
+
+    pub(super) fn is_looked_at(&self, project: ProjectId) -> bool {
+        self.looked_at && self.project == Some(project)
+    }
+
     pub fn history(&self) -> Option<Arc<History>> {
         match &self.shown()?.page {
             Page::Written(history) => Some(Arc::clone(history)),
@@ -118,6 +135,11 @@ impl Chronicle {
 
     pub fn log(&self) -> Option<Arc<Log>> {
         self.log_of(self.project?)
+    }
+
+    pub(super) fn makers(&self) -> Arc<Makers> {
+        let shown = self.shown().map(|book| Arc::clone(&book.makers));
+        shown.unwrap_or_default()
     }
 
     pub fn maker_of(&self, id: CommitId) -> Option<SessionId> {
@@ -216,6 +238,7 @@ impl Chronicle {
             log: None,
             view: View::default(),
             every: false,
+            named: Vec::new(),
             asked: 0,
             page: Page::Reading,
             makers: Arc::default(),

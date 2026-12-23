@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use super::chronicle::{Chronicle, Page};
 use crate::fault::{Doing, about_git};
 
-const LOOKS_AGAIN: Duration = Duration::from_secs(3);
+const LOOKS_AGAIN: Duration = Duration::from_secs(30);
 
 enum Told {
     First(Arc<Log>),
@@ -26,8 +26,12 @@ pub(super) fn doing(root: &Path) -> Doing {
     }
 }
 
+fn is_without_git(error: &GitError) -> bool {
+    matches!(error, GitError::NotARepository(_))
+}
+
 pub(super) fn trouble(error: &GitError, root: &Path) -> Page {
-    if matches!(error, GitError::NotARepository(_)) {
+    if is_without_git(error) {
         return Page::NoGit;
     }
     tracing::warn!(%error, root = %root.display(), "the history could not be read");
@@ -43,13 +47,13 @@ pub(super) async fn listen(
     let (tell, mut told) = unbounded_channel();
     read_whole(&root, &tell, cx);
     while let Some(news) = told.recv().await {
+        let mut is_whole = false;
         let read = match news {
             Told::First(log) => Ok(log),
-            Told::Whole(Ok(log)) => {
-                keep_watch(&this, project, &root, &tell, cx).await;
-                Ok(log)
+            Told::Whole(read) => {
+                is_whole = read.is_ok();
+                read
             }
-            Told::Whole(Err(error)) => Err(error),
             Told::Moved => {
                 while matches!(told.try_recv(), Ok(Told::Moved)) {}
                 let Ok(before) = this.read_with(cx, |this, _| this.log_of(project)) else {
@@ -67,7 +71,7 @@ pub(super) async fn listen(
                 }
             }
         };
-        let waits = read.is_err();
+        let failed = read.as_ref().err().map(is_without_git);
         let written = this.update(cx, |this, cx| match read {
             Ok(log) => this.read(project, log, cx),
             Err(error) => this.write(project, trouble(&error, &root), cx),
@@ -75,8 +79,15 @@ pub(super) async fn listen(
         if written.is_err() {
             return;
         }
-        if waits {
-            wait_for_git(&root, cx).await;
+        if is_whole {
+            keep_watch(&this, project, &root, &tell, cx).await;
+        }
+        if let Some(without_git) = failed {
+            if without_git {
+                wait_for_git(&root, cx).await;
+            } else if !wait_to_be_looked_at(&this, project, cx).await {
+                return;
+            }
             read_whole(&root, &tell, cx);
         }
     }
@@ -118,13 +129,38 @@ async fn keep_watch(
     }
 }
 
-async fn wait_for_git(root: &Path, cx: &AsyncApp) {
+async fn wait_to_be_looked_at(
+    this: &WeakEntity<Chronicle>,
+    project: ProjectId,
+    cx: &AsyncApp,
+) -> bool {
     loop {
         cx.background_executor().timer(LOOKS_AGAIN).await;
+        match this.read_with(cx, |this, _| this.is_looked_at(project)) {
+            Ok(true) => return true,
+            Ok(false) => {}
+            Err(_) => return false,
+        }
+    }
+}
+
+async fn wait_for_git(root: &Path, cx: &AsyncApp) {
+    let (tell, mut born) = unbounded_channel();
+    let folder = root.to_owned();
+    let watch = cx.background_spawn(async move {
+        ade_git::watch_for_git(&folder, move || {
+            let _ = tell.send(());
+        })
+    });
+    let watch = watch.await.ok();
+    loop {
         let folder = root.to_owned();
         let found = cx.background_spawn(async move { ade_git::is_repository(&folder) });
         if found.await {
             return;
+        }
+        if watch.is_none() || born.recv().await.is_none() {
+            cx.background_executor().timer(LOOKS_AGAIN).await;
         }
     }
 }

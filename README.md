@@ -27,7 +27,7 @@
 - **Home.** One sentence says how many sessions need you. Under it is every session across your projects in the order of attention: *Needs you*, *Working*, *Ready for review*, *Idle*.
 - **Session.** A page to read: what you said, what the agent answered, and between them quiet lines of what it did. A subagent is one entry with its role, task and report. Permission, question and plan cards show the whole request and are answered right there.
 - **Team.** When an agent starts others, one list shows who started whom, who works, who waits and why one stopped, with a bar of time under every name. Replay plays the whole work again.
-- **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, and an eagle sits on the branch an agent works on.
+- **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, and an eagle sits on the newest commit of an agent at work.
 - **Changes.** Git status and per-file diffs, unified or side by side. Stage, commit, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
 - **Preview.** The iOS Simulator, the Android emulator and web pages as live screens inside Usta. Touch, scroll and type in them. The agent's cursor shows what it does there; touch the screen or press Take over, and the agent waits.
 - **Device board.** What the agent checked once becomes a scenario, a readable file in your project. It runs without a model on several devices at once, in light and dark, with large text or in another language, and the report shows where they part.

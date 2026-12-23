@@ -23,6 +23,7 @@ use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
 
 mod projects;
+mod usta;
 
 const FONT_STEP: f32 = 1.;
 const FOLLOW_SYSTEM: &str = "Follow macOS";
@@ -361,6 +362,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
+        .child(usta::usta(leaf, cockpit, &chosen, cx))
         .child(page::chapter(
             leaf,
             "Shortcuts",

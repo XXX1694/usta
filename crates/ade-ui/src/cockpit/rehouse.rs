@@ -11,7 +11,7 @@ impl Cockpit {
         &mut self,
         moved: ProjectId,
         found: Project,
-        was_moved: bool,
+        old_stands: bool,
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(known) = self.state.project(moved).cloned() else {
@@ -22,7 +22,7 @@ impl Cockpit {
             return false;
         }
         let (old, new) = (known.root.clone(), found.root.clone());
-        let old_stands = old != new && !was_moved && !self.is_out_of_reach(moved);
+        let old_stands = old_stands && old != new;
         let mut project = Project::clone(&known);
         if named_after(&project, &old) {
             project.name = found.name;

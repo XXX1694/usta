@@ -7,6 +7,8 @@ use crate::halfway::Halfway;
 pub enum GitError {
     #[error("{0} is not inside a git repository with a worktree")]
     NotARepository(PathBuf),
+    #[error("the repository at {0} cannot be read")]
+    Unreadable(PathBuf),
     #[error("git {} failed{}", args.join(" "), reason(stderr))]
     Command { args: Vec<String>, stderr: String },
     #[error("git did not finish `{0}` in time")]
@@ -20,8 +22,12 @@ pub enum GitError {
     MergeStopped(Duration),
     #[error("the merge stands, somebody else worked here while it ran: {0}")]
     LeftStanding(#[source] Box<GitError>),
+    #[error("a part of the merge is still in this folder, and no merge is under way")]
+    PartlyThere(#[source] Box<GitError>),
     #[error("somebody else worked in this folder while the merge ran, so it stepped back")]
     Disturbed,
+    #[error("the merge is made, and somebody went on working in this folder meanwhile")]
+    WentOn,
     #[error("these files have changes nobody committed: {}", .0.join(", "))]
     EditsInTheWay(Vec<String>),
     #[error("these files are only on this Mac, and the server brings its own: {}", .0.join(", "))]

@@ -33,6 +33,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         team_by_size: true,
         compact_at: Some(200_000),
         reduce_motion: Some(true),
+        look_for_releases: false,
     };
 
     chosen.save(&file).unwrap();

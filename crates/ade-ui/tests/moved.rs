@@ -140,6 +140,40 @@ fn hooks_alone_prove_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_way_back_from_a_wrong_folder_takes_the_lines_of_usta_out_of_it(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (here, wrong) = (stand.folder("shop"), stand.folder("cart"));
+    let shop = stand.add(&here, cx);
+    tries(&stand, shop, &wrong, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    assert!(settings_file(&wrong).exists());
+
+    tries(&stand, shop, &here, cx);
+    frame(cx);
+
+    assert!(!asked(cx), "Usta knows the right one");
+    assert_eq!(place(&stand, shop, cx), here);
+    assert!(!settings_file(&wrong).exists(), "it was never the project");
+    assert_eq!(stand.health(shop, cx), Some(Health::Installed));
+}
+
+#[gpui_kit::test]
+fn a_link_left_at_the_old_place_is_the_same_folder(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (here, there) = (stand.folder("shop"), stand.base.join("moved"));
+    let shop = stand.add(&here, cx);
+    fs::rename(&here, &there).unwrap();
+    std::os::unix::fs::symlink(&there, &here).unwrap();
+
+    tries(&stand, shop, &there, cx);
+    frame(cx);
+
+    assert_eq!(place(&stand, shop, cx), there);
+    assert_eq!(stand.health(shop, cx), Some(Health::Installed));
+    assert!(settings_file(&there).exists());
+}
+
+#[gpui_kit::test]
 fn who_still_works_in_the_old_folder_stays_there(cx: &mut TestAppContext) {
     let (stand, shell, cx) = stand(cx);
     let (here, there) = (stand.folder("shop"), stand.folder("other"));

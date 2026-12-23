@@ -39,8 +39,16 @@ pub fn told(shell: &Entity<Shell>, repo: Repo, cx: &mut VisualTestContext) -> To
 }
 
 pub fn show_commits(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    set_commits(shell, true, cx);
+}
+
+pub fn fold_commits(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    set_commits(shell, false, cx);
+}
+
+fn set_commits(shell: &Entity<Shell>, shown: bool, cx: &mut VisualTestContext) {
     let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
-    sidebar.update(cx, |sidebar, cx| sidebar.show_commits(true, cx));
+    sidebar.update(cx, |sidebar, cx| sidebar.show_commits(shown, cx));
     frame(cx);
 }
 

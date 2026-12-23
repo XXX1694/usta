@@ -19,6 +19,15 @@ pub(super) fn goes_when(wait: Wait) -> &'static str {
 }
 
 impl SessionView {
+    pub(in crate::session) fn comes_back(&self, session: SessionId, cx: &Context<Self>) -> bool {
+        let cockpit = self.cockpit.read(cx);
+        let is_well = cockpit
+            .state()
+            .session(session)
+            .is_some_and(|session| session.trouble.is_none());
+        is_well && cockpit.waits_for(session, cx) == Some(Wait::Return)
+    }
+
     pub(in crate::session) fn goes_later(
         &self,
         session: SessionId,

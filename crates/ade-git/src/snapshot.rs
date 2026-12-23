@@ -46,6 +46,7 @@ pub struct Snapshot {
     pub root: PathBuf,
     pub branch: Option<String>,
     pub head: Option<String>,
+    pub committed_at: Option<i64>,
     pub upstream: Option<String>,
     pub ahead: u32,
     pub behind: u32,
@@ -84,11 +85,17 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
         root: repo::root(&repo)?,
         branch: repo::branch(&repo)?,
         head: head.map(|id| id.to_hex_with_len(7).to_string()),
+        committed_at: head.and_then(|id| committed_at(&repo, id)),
         ahead: tracking.as_ref().map_or(0, |found| found.ahead),
         behind: tracking.as_ref().map_or(0, |found| found.behind),
         upstream: tracking.map(|found| found.upstream),
         files: statuses(&repo)?,
     })
+}
+
+fn committed_at(repo: &gix::Repository, id: gix::ObjectId) -> Option<i64> {
+    let commit = repo.find_commit(id).ok()?;
+    Some(commit.time().ok()?.seconds)
 }
 
 pub fn ahead_of(root: &Path, base: &str) -> Result<u32, GitError> {
@@ -117,6 +124,30 @@ pub(crate) fn default_branch_in(repo: &gix::Repository) -> Result<Option<String>
 pub(crate) fn has_branch(repo: &gix::Repository, name: &str) -> Result<bool, GitError> {
     let full = format!("refs/heads/{name}");
     Ok(repo.try_find_reference(full.as_str())?.is_some())
+}
+
+pub fn free_branch(root: &Path, wanted: &str) -> Result<String, GitError> {
+    let repo = repo::open(root)?;
+    let is_taken = |name: &str| -> Result<bool, GitError> {
+        let on_the_server = format!("refs/remotes/origin/{name}");
+        let is_known = repo.try_find_reference(on_the_server.as_str())?.is_some();
+        Ok(is_known || has_branch(&repo, name)?)
+    };
+    let folder_is_a_branch = match wanted.rsplit_once('/') {
+        Some((folder, _)) => is_taken(folder)?,
+        None => false,
+    };
+    let stem = match folder_is_a_branch {
+        true => wanted.replace('/', "-"),
+        false => wanted.to_owned(),
+    };
+    let mut name = stem.clone();
+    let mut next = 2;
+    while is_taken(&name)? {
+        name = format!("{stem}-{next}");
+        next += 1;
+    }
+    Ok(name)
 }
 
 pub(crate) fn ahead(repo: &gix::Repository, base: &str) -> Result<u32, GitError> {

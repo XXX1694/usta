@@ -6,7 +6,7 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 
 use super::{FRAMES, Frames, memory, wheel, within_budget};
-use crate::support::history::{history, show_commits, told};
+use crate::support::history::{fold_commits, history, show_commits, told};
 use crate::support::repo::Repo;
 use crate::support::{frame, open, wait_until};
 
@@ -55,6 +55,7 @@ fn a_history_of_50000_commits_scrolls_within_the_frame_budget(cx: &mut TestAppCo
     let (shell, cx) = open(cx, None);
     let repo = Repo::new();
     long_history(&repo);
+    fold_commits(&shell, cx);
     let _told = told(&shell, repo, cx);
     memory("before_the_history");
     let began = Instant::now();

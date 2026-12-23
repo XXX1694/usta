@@ -74,9 +74,13 @@ impl SessionView {
             return;
         }
         let text = self.composer.read(cx).value();
+        let ended = self.shown.filter(|id| self.comes_back(*id, cx));
         if self.queue_or_submit(&text, now, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
+            if let Some(ended) = ended {
+                self.resume(ended, window, cx);
+            }
         }
     }
 

@@ -1,4 +1,5 @@
 mod fields;
+mod place;
 mod view;
 
 use ade_core::{AgentKind, ProjectId};
@@ -8,6 +9,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
+use self::place::{remember_the_place, usual_place};
 use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching};
 use crate::fault::Fault;
 use crate::readiness::mend;
@@ -30,9 +32,11 @@ pub struct NewSessionForm {
     choices: Choices,
     place: Place,
     branch: Entity<InputState>,
+    offered_branch: Option<String>,
     from: Option<CommitId>,
     setup: bool,
     waiting: bool,
+    hurried: bool,
     every_choice: bool,
     mend_focus: FocusHandle,
     start_focus: FocusHandle,
@@ -101,7 +105,7 @@ impl NewSessionForm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let branch = cx.new(|cx| InputState::new(window, cx).placeholder("fix/login-button"));
+        let branch = cx.new(|cx| InputState::new(window, cx));
         let subscriptions = [
             cx.observe_in(&cockpit, window, |this, _, window, cx| {
                 this.follow(window, cx);
@@ -125,15 +129,17 @@ impl NewSessionForm {
             .or(opened)
             .or_else(|| view.selected_project().map(|project| project.id))
             .or_else(|| view.state().projects().first().map(|project| project.id));
-        let form = Self {
+        let mut form = Self {
             cockpit,
             project,
             choices: prefs::current(cx).into(),
-            place: Place::default(),
+            place: usual_place(project, cx),
             branch,
+            offered_branch: None,
             from: None,
             setup: false,
             waiting: false,
+            hurried: false,
             every_choice: layout_memory::current(cx).every_choice,
             mend_focus: cx.focus_handle(),
             start_focus: cx.focus_handle(),
@@ -142,6 +148,7 @@ impl NewSessionForm {
             _subscriptions: subscriptions,
         };
         form.learn_worktrees(cx);
+        form.name_the_branch(window, cx);
         form
     }
 
@@ -166,6 +173,7 @@ impl NewSessionForm {
             self.from = None;
         }
         self.project = Some(project);
+        self.place = usual_place(self.project, cx);
         self.learn_worktrees(cx);
         cx.notify();
     }
@@ -277,7 +285,15 @@ impl NewSessionForm {
             return;
         };
         let choices = self.choices;
-        if self.place(cx) == Place::Folder {
+        if self.place == Place::Worktree && self.is_looking(cx) {
+            self.hurried = true;
+            return;
+        }
+        let place = self.place(cx);
+        if self.from.is_none() {
+            remember_the_place(project, place, cx);
+        }
+        if place == Place::Folder {
             window.close_dialog(cx);
             self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.start_session(project, choices, window, cx);
@@ -311,11 +327,12 @@ impl NewSessionForm {
         self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
     }
 
-    fn branch_name(&self, cx: &App) -> String {
-        self.branch.read(cx).value().trim().to_owned()
-    }
-
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.name_the_branch(window, cx);
+        if self.hurried && !self.is_looking(cx) {
+            self.hurried = false;
+            self.start(window, cx);
+        }
         let view = self.cockpit.read(cx);
         if self.waiting && !view.preparing_slot() {
             self.waiting = false;
@@ -327,23 +344,6 @@ impl NewSessionForm {
             }
         }
         cx.notify();
-    }
-
-    fn learn_worktrees(&self, cx: &mut Context<Self>) {
-        if let Some(project) = self.project {
-            self.cockpit.update(cx, |cockpit, cx| {
-                cockpit.review_worktrees(project, false, cx);
-            });
-        }
-    }
-
-    fn offers_worktree(&self, cx: &App) -> bool {
-        self.project.is_some_and(|project| {
-            self.cockpit
-                .read(cx)
-                .worktrees(project)
-                .is_some_and(|known| known.repository && known.has_commits)
-        })
     }
 
     fn setup_command(&self, cx: &App) -> Option<String> {

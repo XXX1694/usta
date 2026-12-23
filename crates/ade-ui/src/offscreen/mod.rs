@@ -19,6 +19,7 @@ pub use script::Script;
 
 const ASKED: &str = "GPUI_KIT_DRIVER";
 const SCRIPT: &str = "USTA_SCRIPT";
+const RELEASE: &str = "USTA_DRIVER_RELEASE";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
@@ -78,6 +79,11 @@ pub fn application() -> Result<(Application, Option<Script>)> {
 
 pub fn is_driven() -> bool {
     ABLE && std::env::var_os(ASKED).is_some_and(|asked| !asked.is_empty())
+}
+
+pub fn pretended_release() -> Option<String> {
+    let tag = std::env::var(RELEASE).ok()?;
+    (is_driven() && !tag.is_empty()).then_some(tag)
 }
 
 pub fn is_scripted() -> bool {

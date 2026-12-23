@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, KeyDownEvent, Pixels, Role, TestSupportExt, Window, div, point,
-};
+use gpui_kit::{Context, Div, KeyDownEvent, Pixels, Role, TestSupportExt, Window, div, point};
 
 use super::shape::Shape;
 use super::tree::Tree;
+use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::shortcuts::FocusComposer;
 
@@ -14,13 +13,12 @@ const COMMITS: &str = "Commits";
 const PAGE: f32 = 0.85;
 
 impl Tree {
-    pub(super) fn keys(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn keys(&self, rows: Vec<Div>, cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
             .id(ids::COMMITS_KEYS)
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_0()
+            .relative()
+            .flex_1()
+            .min_h_0()
             .role(Role::List)
             .aria_label(COMMITS)
             .on_key_down(cx.listener(|this, event, window, cx| {
@@ -29,9 +27,10 @@ impl Tree {
                     cx.notify();
                 }
             }))
+            .kept_by_keyboard()
+            .children(rows)
             .test_support()
             .track_focus(&self.focus)
-            .into_any_element()
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
