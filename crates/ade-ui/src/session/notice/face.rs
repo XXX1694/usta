@@ -151,7 +151,8 @@ impl SessionView {
         let cockpit = self.cockpit.read(cx);
         let busy = cockpit.is_being_heard(session.id);
         let leads_there = acts.main.is_some_and(Act::leads_to_the_terminal);
-        let is_there = leads_there && cockpit.sees_the_agent(session.id, cx);
+        let is_there =
+            leads_there && self.notice.types_there && cockpit.sees_the_agent(session.id, cx);
         let is_first = !written || waits_for_the_terminal(cockpit, session, cx);
         let readiness = cockpit.readiness();
         let command = acts
@@ -165,8 +166,7 @@ impl SessionView {
             };
             let button = Button::new(id).label(act.label());
             let button = match (acts.rests || busy, is_first) {
-                _ if is_there && self.notice.types_there => button.commit(true, cx),
-                _ if is_there => button.word(cx.theme().muted_foreground, cx),
+                _ if is_there => button.commit(true, cx),
                 (true, _) => button.at_rest(cx).px(press::PAD),
                 (false, true) => button.commit(false, cx),
                 (false, false) => button.offered(cx.theme().foreground, cx),

@@ -69,6 +69,9 @@ pub fn beside_text(columns: Columns) -> Vec<Zone> {
 }
 
 pub fn beside_nothing(columns: Columns) -> Vec<Zone> {
+    if columns.panel.is_some() {
+        return Vec::new();
+    }
     let Columns { left, center, .. } = columns;
     let from = left + field::MARGIN;
     let before = Zone::between(Side::Left, from, from + center * field::NOTHING_SHARE);
@@ -112,10 +115,8 @@ mod tests {
             ..open
         };
         assert!(beside_text(beside_the_panel).is_empty());
-        let far = f32::from(beside_the_panel.left + beside_the_panel.center);
-        for zone in beside_nothing(beside_the_panel) {
-            assert!(zone.to < far, "nothing is drawn in the side panel");
-        }
+        assert!(beside_nothing(beside_the_panel).is_empty());
+        assert_eq!(beside_nothing(open).len(), 2);
     }
 
     #[test]
