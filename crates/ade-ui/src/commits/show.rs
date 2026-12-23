@@ -133,6 +133,7 @@ pub(crate) fn still(log: &Log, view: &View, width: Pixels, opened: usize) -> Any
                 chosen: at == opened,
                 lit: false,
                 ink: 1.0,
+                names_ink: 1.0,
             };
             let row = row(&drawn, &told, window, cx);
             rows.push(row.test_support().into_any_element());

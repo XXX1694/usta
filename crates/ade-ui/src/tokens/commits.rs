@@ -30,6 +30,7 @@ pub const SIGN: Pixels = px(20.);
 pub const QUIET: f32 = 0.62;
 pub const FAR: f32 = 0.45;
 pub const HALF: f32 = 0.5;
+pub const CUT: Pixels = px(8.);
 pub const FADE: Pixels = px(24.);
 pub const LEAST: Pixels = px(160.);
 pub const BESIDE: Pixels = px(120.);

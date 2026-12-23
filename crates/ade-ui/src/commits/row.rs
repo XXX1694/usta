@@ -25,6 +25,7 @@ pub(super) struct Row<'a> {
     pub(super) chosen: bool,
     pub(super) lit: bool,
     pub(super) ink: f32,
+    pub(super) names_ink: f32,
 }
 
 pub(super) trait Told {
@@ -210,7 +211,7 @@ fn names(look: &Look, told: &Row<'_>, cx: &App) -> Option<Div> {
     Some(
         div()
             .mt(-space::S1)
-            .opacity(told.ink)
+            .opacity(told.names_ink)
             .child(line.test_support()),
     )
 }

@@ -60,6 +60,11 @@ impl Shape {
     }
 }
 
+pub(crate) fn uncut(from: Pixels, to: Pixels, room: Pixels) -> f32 {
+    let outside = (to - room).max(-from).max(Pixels::ZERO);
+    1.0 - (outside / token::CUT).min(1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use gpui_kit::px;
@@ -95,5 +100,19 @@ mod tests {
         assert_eq!(shape.seen(shape.whole(), px(9_000.)), 0..0);
         assert_eq!(shape.seen(shape.top(5), px(9_000.)), 5..6);
         assert_eq!(Shape::default().seen(px(0.), px(100.)), 0..0);
+    }
+
+    #[test]
+    fn words_that_would_be_cut_are_not_there() {
+        let room = px(100.);
+        assert_eq!(uncut(px(0.), px(28.), room), 1.0);
+        assert_eq!(uncut(px(72.), px(100.), room), 1.0);
+        assert_eq!(
+            uncut(px(86.), px(114.), room),
+            0.0,
+            "half of the row is seen"
+        );
+        assert_eq!(uncut(px(-14.), px(14.), room), 0.0);
+        assert_eq!(uncut(px(76.), px(104.), room), 0.5, "it goes softly");
     }
 }

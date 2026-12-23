@@ -9,8 +9,8 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle,
-    Subscription, TestSupportExt, Window, div, point,
+    AnyElement, App, Context, Entity, FocusHandle, Pixels, ScrollHandle, Subscription,
+    TestSupportExt, Window, div, point,
 };
 
 use super::acts;
@@ -21,33 +21,29 @@ use super::live::{Agent, Places, places};
 use super::look::{Lanes, Look};
 use super::paint::Arriving;
 use super::row::{Row, row};
-use super::shape::Shape;
+use super::shape::{Shape, uncut};
 use super::state;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::motion;
 use crate::page::rolled;
-use crate::shortcuts::FocusComposer;
 use crate::tokens::{commits as token, motion as time, space};
 
-const COMMITS: &str = "Commits";
-const PAGE: f32 = 0.85;
-
-struct Laid {
+pub(super) struct Laid {
     turn: (Option<ProjectId>, u64),
-    history: Arc<History>,
-    shape: Arc<Shape>,
+    pub(super) history: Arc<History>,
+    pub(super) shape: Arc<Shape>,
     places: Arc<Places>,
     agents: Vec<Agent>,
     kept: u16,
 }
 
 pub struct Tree {
-    chronicle: Entity<Chronicle>,
-    focus: FocusHandle,
-    at: Option<CommitId>,
-    scroll: ScrollHandle,
-    laid: Option<Laid>,
+    pub(super) chronicle: Entity<Chronicle>,
+    pub(super) focus: FocusHandle,
+    pub(super) at: Option<CommitId>,
+    pub(super) scroll: ScrollHandle,
+    pub(super) laid: Option<Laid>,
     pointed: Option<PathBuf>,
     _chronicle: Subscription,
 }
@@ -66,7 +62,7 @@ impl Tree {
         }
     }
 
-    fn cockpit(&self, cx: &App) -> Entity<Cockpit> {
+    pub(super) fn cockpit(&self, cx: &App) -> Entity<Cockpit> {
         self.chronicle.read(cx).cockpit().clone()
     }
 
@@ -88,12 +84,14 @@ impl Tree {
         };
         let id = commit.id;
         let maker = self.chronicle.read(cx).maker_of(id);
+        let top = look.shape.top(at);
         let told = Row {
             commit,
             at,
             chosen: self.is_open(id, cx),
             lit: self.at == Some(id) && self.focus.is_focused(window),
-            ink,
+            ink: ink * self.uncut(top, top + token::ROW),
+            names_ink: ink * self.uncut(top, look.shape.top(at + 1)),
         };
         let menu = acts::menu(&self.chronicle, id, maker);
         row(look, &told, window, cx)
@@ -103,7 +101,16 @@ impl Tree {
             .into_any_element()
     }
 
-    fn press(&mut self, id: CommitId, cx: &mut Context<Self>) {
+    fn uncut(&self, from: Pixels, to: Pixels) -> f32 {
+        let (hidden, room) = (-self.scroll.offset().y, self.scroll.bounds().size.height);
+        if room > Pixels::ZERO {
+            uncut(from - hidden, to - hidden, room)
+        } else {
+            1.0
+        }
+    }
+
+    pub(super) fn press(&mut self, id: CommitId, cx: &mut Context<Self>) {
         self.at = Some(id);
         let Some(project) = self.chronicle.read(cx).project() else {
             return;
@@ -225,26 +232,6 @@ impl Tree {
         grove(look, arriving, build)
     }
 
-    fn keys(&self, cx: &Context<Self>) -> AnyElement {
-        div()
-            .id(ids::COMMITS_KEYS)
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_0()
-            .role(Role::List)
-            .aria_label(COMMITS)
-            .on_key_down(cx.listener(|this, event, window, cx| {
-                if this.key(event, window, cx) {
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .test_support()
-            .track_focus(&self.focus)
-            .into_any_element()
-    }
-
     pub(crate) fn whole(
         &mut self,
         width: Pixels,
@@ -304,81 +291,6 @@ impl Tree {
         let last = self.scroll.max_offset().y;
         self.scroll.set_offset(point(Pixels::ZERO, -y.min(last)));
         cx.notify();
-    }
-
-    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if event.keystroke.modifiers.modified() {
-            return false;
-        }
-        let Some((history, shape)) = self
-            .laid
-            .as_ref()
-            .map(|laid| (Arc::clone(&laid.history), Arc::clone(&laid.shape)))
-        else {
-            return false;
-        };
-        let Some(last) = history.len().checked_sub(1) else {
-            return false;
-        };
-        let here = self.at.and_then(|id| history.place_of(id));
-        let page = self.scroll.bounds().size.height * PAGE;
-        let next = match (event.keystroke.key.as_str(), here) {
-            ("up", Some(at)) => at.saturating_sub(1),
-            ("down", Some(at)) => (at + 1).min(last),
-            ("down" | "home", _) => 0,
-            ("up" | "end", _) => last,
-            ("pagedown", at) => shape.row_at(shape.top(at.unwrap_or(0)) + page).min(last),
-            ("pageup", at) => shape.row_at((shape.top(at.unwrap_or(0)) - page).max(Pixels::ZERO)),
-            ("enter" | "space", Some(at)) if !event.is_held => {
-                if let Some(commit) = history.commit(at) {
-                    self.press(commit.id, cx);
-                }
-                return true;
-            }
-            ("escape", _) => {
-                let closed = self
-                    .cockpit(cx)
-                    .update(cx, |cockpit, cx| cockpit.leave_commit(cx));
-                if !closed {
-                    window.dispatch_action(Box::new(FocusComposer), cx);
-                }
-                return true;
-            }
-            _ => return false,
-        };
-        self.at = history.commit(next).map(|commit| commit.id);
-        self.bring_into_view(&shape, next);
-        true
-    }
-
-    fn bring_into_view(&self, shape: &Shape, at: usize) {
-        let offset = self.scroll.offset();
-        let room = self.scroll.bounds().size.height;
-        let (top, bottom) = (shape.top(at), shape.top(at + 1));
-        let y = if top + offset.y < Pixels::ZERO {
-            -top
-        } else if bottom + offset.y > room {
-            room - bottom
-        } else {
-            return;
-        };
-        self.scroll.set_offset(point(offset.x, y));
-    }
-
-    pub fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.focus.focus(window, cx);
-        cx.notify();
-        if self.at.is_none() {
-            let history = self.chronicle.read(cx).history();
-            self.at = history.and_then(|history| {
-                let opened = self
-                    .chronicle
-                    .read(cx)
-                    .opened()
-                    .map(|opened| opened.read.id);
-                opened.or(history.head())
-            });
-        }
     }
 }
 
