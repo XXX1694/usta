@@ -48,7 +48,7 @@ fn without_git(chronicle: &Entity<Chronicle>, cx: &App) -> AnyElement {
         .items_start()
         .child(line(words::NO_GIT, cx))
         .child(
-            div().px(space::S3).child(
+            div().px(space::S5).child(
                 Button::new(ids::COMMITS_SET_UP_GIT)
                     .label(words::SET_UP)
                     .offered(cx.theme().foreground, cx)

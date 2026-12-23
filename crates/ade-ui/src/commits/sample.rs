@@ -72,11 +72,6 @@ impl Sample {
     pub(crate) fn log(self) -> Log {
         Log::told(self.telling)
     }
-
-    #[cfg(test)]
-    pub(crate) fn told(self) -> History {
-        self.log().seen(&View::of_every_branch(), None)
-    }
 }
 
 #[cfg(test)]

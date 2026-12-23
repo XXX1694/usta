@@ -31,11 +31,13 @@ pub(super) fn places(history: &History, agents: &[Agent]) -> Places {
             let Some(folder) = name.folder.as_deref() else {
                 continue;
             };
-            let agent = agents.iter().find(|agent| agent.folder == folder);
-            if agent.is_some_and(|agent| agent.busy) && places.perches.last() != Some(&tip) {
+            let here = |agent: &&Agent| history.home_of(&agent.folder) == Some(folder);
+            let mut at_work = agents.iter().filter(here).peekable();
+            let is_somebody = at_work.peek().is_some();
+            if at_work.any(|agent| agent.busy) && places.perches.last() != Some(&tip) {
                 places.perches.push(tip);
             }
-            own_lines(history, tip, folder, agent.is_some(), &mut places.lines);
+            own_lines(history, tip, folder, is_somebody, &mut places.lines);
         }
     }
     places
@@ -74,6 +76,8 @@ fn own_lines(history: &History, tip: usize, folder: &Path, at_work: bool, lines:
 
 #[cfg(test)]
 mod tests {
+    use ade_git::View;
+
     use super::*;
     use crate::commits::sample::Sample;
 
@@ -82,6 +86,15 @@ mod tests {
             folder: folder.into(),
             busy,
         }
+    }
+
+    fn at_work(sample: Sample) -> History {
+        let folders = ["/work/slot-1", "/work/slot-2"];
+        let view = View {
+            at_work: folders.map(PathBuf::from).to_vec(),
+            ..View::of_every_branch()
+        };
+        sample.log().seen(&view, None)
     }
 
     #[test]
@@ -94,7 +107,7 @@ mod tests {
         let tip = sample.commit("tip", 5, &[first]);
         sample.here("main", main, "/work/app");
         sample.worktree("usta/login", tip, "/work/slot-1");
-        let history = sample.told();
+        let history = at_work(sample);
         let found = places(&history, &[agent("/work/slot-1", true)]);
         assert_eq!(found.perches, [0]);
         let [line] = found.lines.as_slice() else {
@@ -113,7 +126,7 @@ mod tests {
         sample.here("main", root, "/work/app");
         sample.worktree("usta/one", root, "/work/slot-1");
         sample.worktree("usta/two", root, "/work/slot-2");
-        let history = sample.told();
+        let history = at_work(sample);
         let both = [agent("/work/slot-1", true), agent("/work/slot-2", true)];
         assert_eq!(places(&history, &both).perches, [0]);
         assert!(

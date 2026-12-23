@@ -31,6 +31,7 @@ impl View {
 
 pub(super) struct Pick {
     pub(super) here: Option<Name>,
+    pub(super) homes: HashMap<PathBuf, PathBuf>,
     pub(super) first: Vec<CommitId>,
     pub(super) names: Vec<Name>,
     pub(super) folded: usize,
@@ -100,15 +101,16 @@ impl Reach<'_> {
     }
 }
 
-fn is_in(folder: &Path) -> impl Fn(&&Name) -> bool {
-    move |name| name.folder.as_deref() == Some(folder)
-}
-
 impl Log {
-    fn standing_name(&self, open: Option<&Path>) -> Option<&Name> {
-        let mut names = self.refs.names.iter();
-        let open = open.and_then(|folder| names.find(is_in(folder)));
-        open.or_else(|| self.refs.names.iter().find(|name| name.here))
+    fn checked_out_around(&self, folder: &Path) -> Option<&Name> {
+        let real = folder.canonicalize();
+        let folder = real.as_deref().unwrap_or(folder);
+        let around = |name: &&Name| {
+            let own = name.folder.as_deref();
+            own.is_some_and(|own| folder.starts_with(own))
+        };
+        let length = |name: &&Name| name.folder.as_ref().map(|own| own.components().count());
+        self.refs.names.iter().filter(around).max_by_key(length)
     }
 
     fn index_of(&self, name: Option<&Name>) -> Option<usize> {
@@ -117,8 +119,18 @@ impl Log {
     }
 
     pub(super) fn picked(&self, view: &View) -> Pick {
-        let here = self.standing_name(view.open.as_deref());
         let checked_out = self.refs.names.iter().find(|name| name.here);
+        let open = view.open.as_deref();
+        let open = open.and_then(|folder| Some((folder, self.checked_out_around(folder)?)));
+        let here = open.map(|(_, name)| name).or(checked_out);
+        let at_work: Vec<(&Path, &Name)> = view
+            .at_work
+            .iter()
+            .filter_map(|folder| Some((folder.as_path(), self.checked_out_around(folder)?)))
+            .collect();
+        let home =
+            |(folder, name): &(&Path, &Name)| Some(((*folder).to_owned(), name.folder.clone()?));
+        let homes = at_work.iter().chain(&open).filter_map(home).collect();
         let mut reach = Reach {
             log: self,
             spine: here.and_then(|name| self.graph.row_of(name.at)),
@@ -133,8 +145,7 @@ impl Log {
         for name in [here, checked_out] {
             first.extend([name, name.and_then(|name| self.refs.copy_of(name))]);
         }
-        let at_work = view.at_work.iter();
-        first.extend(at_work.map(|folder| self.refs.names.iter().find(is_in(folder))));
+        first.extend(at_work.iter().map(|(_, name)| Some(*name)));
         for name in first.into_iter().filter_map(|name| self.index_of(name)) {
             reach.take(name);
         }
@@ -157,6 +168,7 @@ impl Log {
         };
         Pick {
             here: here.cloned(),
+            homes,
             first: firsts.iter().map(|at| self.refs.names[*at].at).collect(),
             names: self
                 .refs

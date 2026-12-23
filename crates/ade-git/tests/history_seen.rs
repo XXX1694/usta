@@ -173,6 +173,29 @@ fn an_agent_that_has_not_committed_costs_no_line() {
 }
 
 #[test]
+fn a_project_in_a_part_of_a_repository_knows_its_branch() {
+    let repo = busy();
+    let slot = worktree(&repo, "usta/login", "side-0");
+    for folder in [&slot, &repo.root] {
+        write(folder, "app/page.txt", b"x\n");
+    }
+    let link = repo.base.join("link");
+    std::os::unix::fs::symlink(&slot, &link).unwrap();
+    let view = View {
+        open: Some(slot.join("app")),
+        at_work: vec![repo.root.join("app"), link.clone()],
+        ..View::default()
+    };
+    let few = look(&repo.root, view);
+    assert_eq!(few.branch(), Some("usta/login"));
+    assert_eq!(few.home_of(&slot.join("app")), Some(slot.as_path()));
+    assert_eq!(few.home_of(&link), Some(slot.as_path()));
+    let root = repo.root.canonicalize().unwrap();
+    assert_eq!(few.home_of(&repo.root.join("app")), Some(root.as_path()));
+    assert_eq!(few.home_of(&repo.base), None);
+}
+
+#[test]
 fn arrows_speak_of_the_copy_on_the_server_only() {
     let repo = Repo::with_origin();
     let slot = worktree(&repo, "usta/login", "origin/main");

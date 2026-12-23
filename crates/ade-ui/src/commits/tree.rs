@@ -204,14 +204,17 @@ impl Tree {
             false => Lanes::few(laid.kept),
         };
         let project = chronicle.project();
+        let home = |folder: PathBuf| history.home_of(&folder).unwrap_or(&folder).to_owned();
         let opened = chronicle.opened().map(|opened| opened.read.id);
         Some(Rc::new(Look {
             room: width,
             chosen: opened.and_then(|id| history.place_of(id)),
             lanes,
             here: history.head().and_then(|id| history.place_of(id)),
-            open: project.and_then(|project| chronicle.open_folder(project, cx)),
-            pointed: self.pointed.clone(),
+            open: project
+                .and_then(|project| chronicle.open_folder(project, cx))
+                .map(home),
+            pointed: self.pointed.clone().map(home),
             places: Arc::clone(&laid.places),
             history: Arc::clone(history),
             shape: Arc::clone(&laid.shape),
@@ -306,8 +309,9 @@ impl Tree {
 
 fn kept_lanes(history: &History, agents: &[Agent]) -> u16 {
     let at_work = |name: &&Name| {
-        let folder = name.folder.as_ref();
-        !name.here && agents.iter().any(|agent| Some(&agent.folder) == folder)
+        let folder = name.folder.as_deref();
+        let is_here = |agent: &Agent| history.home_of(&agent.folder) == folder;
+        !name.here && folder.is_some() && agents.iter().any(is_here)
     };
     let names = (0..history.len()).flat_map(|at| history.names(at));
     let beside = u16::try_from(names.filter(at_work).count()).unwrap_or(token::FEW);

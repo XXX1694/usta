@@ -12,6 +12,7 @@ mod walk;
 mod watch;
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use commit::{Commit, CommitId};
@@ -36,6 +37,7 @@ pub struct History {
     names: HashMap<u32, Vec<Name>>,
     texts: Vec<String>,
     here: Option<Name>,
+    homes: HashMap<PathBuf, PathBuf>,
     head: Option<CommitId>,
     distances: HashMap<String, Distance>,
     own: HashMap<u32, u32>,
@@ -50,6 +52,7 @@ impl Log {
     pub fn seen(&self, view: &View, before: Option<&History>) -> History {
         let Pick {
             here,
+            homes,
             first,
             names,
             folded,
@@ -105,6 +108,7 @@ impl Log {
             names: named,
             texts,
             here,
+            homes,
             head,
             folded,
             every: view.every,
@@ -193,6 +197,10 @@ impl History {
     pub fn branch(&self) -> Option<&str> {
         let here = self.here.as_ref()?;
         (here.kind == NameKind::Branch).then_some(here.text.as_str())
+    }
+
+    pub fn home_of(&self, folder: &Path) -> Option<&Path> {
+        self.homes.get(folder).map(PathBuf::as_path)
     }
 
     pub fn head(&self) -> Option<CommitId> {
