@@ -252,10 +252,26 @@ fn a_shell_that_never_answers_is_given_up_on() {
     assert!(started.elapsed() < Duration::from_secs(5));
 }
 
+fn started_once(shell: &str) {
+    use std::io::BufRead;
+
+    let mut child = std::process::Command::new(shell)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = String::new();
+    std::io::BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut said)
+        .unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
 #[test]
 fn what_a_slow_shell_said_in_time_is_kept() {
     let folder = tempfile::tempdir().unwrap();
     let shell = stand_in_shell(folder.path(), "echo here\nsleep 30");
+    started_once(&shell);
     let answer = ade_terminal::ask(&shell, "echo late", Duration::from_secs(2)).unwrap();
     assert!(!answer.finished);
     assert_eq!(answer.lines, ["here"]);
