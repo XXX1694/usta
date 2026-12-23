@@ -66,7 +66,7 @@ fn first_question(
     let top = place_of_the_question(window.viewport_size().height);
     let fits = room.get() >= top + question.get();
     let sheet = view.sheet();
-    let is_roomy = sheet.annotated();
+    let is_roomy = view.room.get() >= width::COMPOSER_ROOMY;
     let asked = fits.then(|| {
         v_flex()
             .relative()

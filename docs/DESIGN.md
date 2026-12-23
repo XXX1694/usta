@@ -158,7 +158,7 @@ Until the first chat opens there is one step in the middle of a black window: no
 
 `field/` draws faint code tokens, the sign that a machine works here. It is only where nobody reads: in Home's margins (`beside_page`), in the outer margins of a chat without a panel (`beside_text`) and beside an empty chat (`beside_nothing`). Never in the reading column, in the sidebar, in the side panel, under data, or beside the first tasks. It is lit near the pointer, moves only while an agent works or the pointer does, and stands still under Reduce motion.
 
-**No token is cut.** Three strangers of three took "await chisel" at the edge of an empty panel for a fault of the drawing. A token is drawn whole or not at all: it ends inside its zone, it fades as a whole word (`Zone::ink_of_a_word`), and nothing with a ground of its own ends across it.
+**No token is cut.** Three strangers of three took "await chisel" at the edge of an empty panel for a fault of the drawing. A token is drawn whole or not at all: it ends inside its zone, it fades and breathes as a whole word (`Zone::ink_of_a_word`), and nothing with a ground of its own ends across it.
 
 ## Spacing and size
 

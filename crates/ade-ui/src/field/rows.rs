@@ -16,7 +16,6 @@ const SCRAMBLE: [char; 21] = [
 const SALT: u64 = 0x5553_5441;
 const UNIT_SHIFT: u32 = 40;
 const UNIT_SCALE: f32 = 16_777_216.0;
-const HALF: f32 = 0.5;
 const MIN_CELLS: usize = 4;
 const INDENT_STEPS: usize = 8;
 const INDENT_WIDTH: usize = 2;
@@ -25,7 +24,6 @@ const GAP_CHANCE: f32 = 0.2;
 const GAP_MIN: usize = 2;
 const GAP_SPREAD: usize = 4;
 const BASE_MIN: f32 = 0.55;
-const PHASE_JITTER: f32 = 1.6;
 const PERIOD_MIN: f32 = 0.6;
 const PERIOD_SPREAD: f32 = 0.9;
 
@@ -79,15 +77,17 @@ fn written(seed: u64, indent: usize, end: usize, cells: usize) -> Vec<Glyph> {
             break;
         }
         let phase = unit(hash((seed, 4, word))) * TAU;
+        let base = BASE_MIN + (1.0 - BASE_MIN) * unit(hash((seed, 5, word)));
+        let period = PERIOD_MIN + PERIOD_SPREAD * unit(hash((seed, 7, word)));
         let whole = (at, at + token.chars().count());
         for ch in token.chars() {
             glyphs.push(Glyph {
                 column: at,
                 word: whole,
                 ch,
-                base: BASE_MIN + (1.0 - BASE_MIN) * unit(hash((seed, 5, at))),
-                phase: phase + (unit(hash((seed, 6, at))) - HALF) * PHASE_JITTER,
-                period: PERIOD_MIN + PERIOD_SPREAD * unit(hash((seed, 7, at))),
+                base,
+                phase,
+                period,
             });
             at += 1;
         }

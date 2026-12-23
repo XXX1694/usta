@@ -128,6 +128,11 @@ fn background_rows_are_stable_and_stay_in_their_gutter() {
                 assert!((from..to).contains(&glyph.column) && to <= CELLS);
                 let letters = first.iter().filter(|other| other.word == glyph.word);
                 assert_eq!(letters.count(), to - from, "a word is drawn whole");
+                let mut letters = first.iter().filter(|other| other.word == glyph.word);
+                assert!(
+                    letters.all(|other| other.phase == glyph.phase && other.base == glyph.base),
+                    "its letters light up together"
+                );
             }
             filled += usize::from(!first.is_empty());
         }
