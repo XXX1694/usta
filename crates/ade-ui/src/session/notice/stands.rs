@@ -173,7 +173,7 @@ pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
         ),
         (Greeting::FirstSetup, true) => (
             "First, how should Claude Code look?",
-            "It changes nothing in Usta. Enter takes the marked answer.",
+            "It changes nothing in Usta. Enter takes the marked answer and goes on.",
         ),
         (Greeting::Trust, false) => (
             "Claude Code asks if you trust this folder",

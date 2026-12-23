@@ -16,7 +16,7 @@ use support::agent::{write, written};
 use support::failing::{Desk, Stage, headline, offers, presses, shows};
 use support::mac::until;
 use support::pointer::bounds;
-use support::{agent_screen, frame, later, wait_until};
+use support::{agent_screen, frame, later, open_session, wait_until};
 
 const ASKS_TWICE: &str = "echo 'Choose a look'; hear; echo 'Trust this folder?'; hear
 start; hear; prompt; answer \"Done.\"; rest\n";
@@ -240,6 +240,31 @@ fn the_terminal_leaves_when_its_questions_are_answered(cx: &mut TestAppContext) 
         write(newcomer.cx, "fix the total", "");
         assert_eq!(written(&newcomer.desk.shell, newcomer.cx), "fix the total");
     }
+}
+
+#[gpui_kit::test]
+fn a_terminal_is_not_taken_away_under_another_session(cx: &mut TestAppContext) {
+    let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
+    newcomer.is_asked();
+    presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
+    newcomer.stage.config(true);
+    newcomer.stage.plays("rest\n");
+    let folder = newcomer.stage.folder.path().to_path_buf();
+    newcomer.desk.begins(&folder, newcomer.cx);
+    let first = newcomer.desk.cockpit.read_with(newcomer.cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().read(cx);
+        terminals.running_agent(newcomer.id, cx).unwrap()
+    });
+    for _ in 0..2 {
+        first.update(newcomer.cx, |first, cx| first.type_text("\r", cx));
+    }
+    newcomer.desk.is_ready(newcomer.id, newcomer.cx);
+    frame(newcomer.cx);
+    assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
+
+    open_session(&newcomer.desk.shell, newcomer.cx, newcomer.id);
+    frame(newcomer.cx);
+    assert!(!newcomer.panel().0, "back at its own chat it leaves");
 }
 
 #[gpui_kit::test]
