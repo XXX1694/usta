@@ -5,6 +5,7 @@ mod host;
 mod judge;
 mod ledger;
 mod outcome;
+mod probe;
 mod process;
 mod report;
 mod runner;
@@ -22,6 +23,8 @@ fn main() -> Result<()> {
         Command::Prove { tasks } => judge::prove(&tasks),
         Command::Run(plan) => runner::run(&plan),
         Command::Report { folder } => report::print(&folder),
+        Command::Hooks { guard } => probe::hooks(&guard),
+        Command::Soak { seconds, agents } => probe::soak(seconds, agents),
         Command::Host(hosted) => host::host(&hosted),
         Command::Tools { home, session } => host::serve_tools(&home, &session),
         Command::Help => {

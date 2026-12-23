@@ -16,6 +16,8 @@ ade-bench measures how the harness of Usta helps Claude Code.
                 [--before <ade-bench built from the old commit>]
                 [--model opus] [--effort high] [--parallel 3] [--with-plugins]
   ade-bench report <folder>
+  ade-bench hooks [guard]           how long a hook holds the agent
+  ade-bench soak [seconds] [agents] whether memory, files or threads grow
 
 `run` skips what the folder already holds, so an interrupted run goes on.
 ";
@@ -24,6 +26,9 @@ const MODEL: &str = "opus";
 const EFFORT: &str = "high";
 const REPEATS: u32 = 2;
 const PARALLEL: usize = 3;
+const GUARD: &str = "guard";
+const SOAK_SECONDS: u64 = 60;
+const SOAK_AGENTS: u64 = 15;
 const MOST_AT_ONCE: usize = 3;
 
 #[derive(Debug)]
@@ -32,6 +37,8 @@ pub enum Command {
     Prove { tasks: Vec<String> },
     Run(Plan),
     Report { folder: PathBuf },
+    Hooks { guard: String },
+    Soak { seconds: u64, agents: usize },
     Host(Hosted),
     Tools { home: PathBuf, session: String },
     Help,
@@ -44,6 +51,10 @@ impl<I: Iterator<Item = String>> Words<I> {
         self.0
             .next()
             .with_context(|| format!("{flag} needs a value"))
+    }
+
+    fn number(&mut self, usual: u64) -> Result<u64> {
+        self.0.next().map_or(Ok(usual), |text| Ok(text.parse()?))
     }
 }
 
@@ -60,6 +71,13 @@ pub fn parse(words: impl Iterator<Item = String>) -> Result<Command> {
         "run" => run(words).map(Command::Run),
         "report" => Ok(Command::Report {
             folder: words.value("report")?.into(),
+        }),
+        "hooks" => Ok(Command::Hooks {
+            guard: words.0.next().unwrap_or_else(|| GUARD.to_owned()),
+        }),
+        "soak" => Ok(Command::Soak {
+            seconds: words.number(SOAK_SECONDS)?,
+            agents: usize::try_from(words.number(SOAK_AGENTS)?)?,
         }),
         "host" => host(words).map(Command::Host),
         ade_mcp::PROXY_FLAG => tools(words),
