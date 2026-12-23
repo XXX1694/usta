@@ -60,6 +60,17 @@ impl SessionView {
                 cockpit.update(cx, |cockpit, cx| cockpit.new_terminal(window, cx));
             }
             Act::OpenPage(page) => cx.open_url(page),
+            Act::Repair(_) => {
+                let view = cockpit.read(cx);
+                let session = view.state().session(id);
+                let Some(project) = session.and_then(|session| session.project_id) else {
+                    return;
+                };
+                match view.fault_of_project(project).and_then(|fault| fault.main) {
+                    Some(mend) => mend.run(&cockpit, window, cx),
+                    None => cockpit.update(cx, |cockpit, cx| cockpit.open_project(project, cx)),
+                }
+            }
         }
         cx.notify();
     }

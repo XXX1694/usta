@@ -36,7 +36,7 @@ impl Versions {
         }
     }
 
-    fn line(&self) -> String {
+    pub(crate) fn line(&self) -> String {
         let build = self
             .build
             .as_ref()

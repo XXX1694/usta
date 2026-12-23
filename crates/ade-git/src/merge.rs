@@ -1,5 +1,5 @@
 use crate::actions;
-use crate::error::GitError;
+use crate::error::{GitError, NotReady};
 use crate::pool::Pool;
 use crate::repo;
 use crate::run::{self, Git};
@@ -34,15 +34,8 @@ impl Pool {
                 commit: actions::short_head(&main)?,
             });
         }
-        let listing = main.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
-        let conflicts: Vec<String> = listing
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect();
-        if is_merging(&main)? {
-            main.run(&["merge", "--abort"])?;
-        }
+        let conflicts = conflicts_of(&main)?;
+        abandon(&main)?;
         if conflicts.is_empty() {
             Err(run::failure(&merge, &output))
         } else {
@@ -53,16 +46,35 @@ impl Pool {
     fn check_main(&self, main: &Git<'_>, into: &str) -> Result<(), GitError> {
         let repo = repo::open(&self.repo)?;
         let reason = match repo::branch(&repo)? {
-            None => Some("its HEAD is detached".to_owned()),
-            Some(current) if current != into => Some(format!("it is on {current}, not on {into}")),
-            Some(_) if is_merging(main)? => Some("a merge is already in progress".to_owned()),
+            None => Some(NotReady::Detached),
+            Some(current) if current != into => Some(NotReady::OnAnotherBranch {
+                current,
+                into: into.to_owned(),
+            }),
+            Some(_) if is_merging(main)? => Some(NotReady::Merging),
             Some(_) => snapshot::statuses(&repo)?
                 .iter()
                 .any(|file| !file.is_untracked())
-                .then(|| "it has uncommitted changes".to_owned()),
+                .then_some(NotReady::Uncommitted),
         };
         reason.map_or(Ok(()), |reason| Err(GitError::MainNotReady(reason)))
     }
+}
+
+pub(crate) fn conflicts_of(git: &Git<'_>) -> Result<Vec<String>, GitError> {
+    let listing = git.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
+    Ok(listing
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect())
+}
+
+pub(crate) fn abandon(git: &Git<'_>) -> Result<(), GitError> {
+    if is_merging(git)? {
+        git.run(&["merge", "--abort"])?;
+    }
+    Ok(())
 }
 
 fn is_merging(git: &Git<'_>) -> Result<bool, GitError> {

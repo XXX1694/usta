@@ -7,17 +7,20 @@ use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt
 
 use super::{NewSessionForm, Place, TITLE};
 use crate::cockpit::Choices;
+use crate::fault::Notice;
 use crate::folio::{blank, labelled, measure, parted};
 use crate::ids;
 use crate::page::hint;
 use crate::readiness::mend;
 use crate::status::agent_name;
-use crate::tokens::{Type, press, size, space, width};
+use crate::tokens::{press, size, space, width};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
 
 const CHOICES: &str = "Agent, model, effort and permissions";
 const FEWER: &str = "Fewer choices";
+const NEIGHBOUR: usize = 32;
+const APART: &str = "A new worktree keeps them apart.";
 const A_COPY: &str = "A separate copy of the project, on a branch of its own";
 
 impl NewSessionForm {
@@ -120,13 +123,6 @@ impl NewSessionForm {
             .unwrap_or_else(|| "the current branch".to_owned())
     }
 
-    fn problem(&self, cx: &App) -> Option<String> {
-        self.cockpit
-            .read(cx)
-            .slot_problem(self.project?)
-            .map(str::to_owned)
-    }
-
     fn worktree_rows(&self, cx: &Context<Self>) -> Vec<Div> {
         let name = blank(ids::NEW_SESSION_BRANCH, &self.branch)
             .named("Branch")
@@ -163,11 +159,20 @@ impl NewSessionForm {
         [branch].into_iter().chain(setup).collect()
     }
 
+    fn neighbour(&self, cx: &App) -> Option<String> {
+        let other = self.cockpit.read(cx).agent_in(self.project?)?;
+        let title: String = other.title.chars().take(NEIGHBOUR).collect();
+        Some(format!("“{title}” works here too. {APART}"))
+    }
+
     fn place_rows(&self, place: Place, cx: &Context<Self>) -> Vec<Div> {
         if !self.offers_worktree(cx) {
             return Vec::new();
         }
-        let copy = (place == Place::Worktree).then(|| hint(A_COPY, cx));
+        let copy = match place {
+            Place::Worktree => Some(hint(A_COPY, cx)),
+            Place::Folder => self.neighbour(cx).map(|told| hint(told, cx)),
+        };
         let tabs = v_flex()
             .w_full()
             .child(h_flex().w_full().child(self.place_field(place, cx)))
@@ -198,11 +203,14 @@ impl NewSessionForm {
     }
 
     fn answers(&self, cx: &Context<Self>) -> Div {
-        let mends = self.in_the_way(cx).is_some_and(|told| told.step.is_some());
-        let label = match (self.waiting, mends) {
-            (true, _) => "Preparing…",
-            (false, true) if self.can_start(cx) => "Start anyway",
-            (false, _) => "Start",
+        let misses = self.misses_a_step(cx);
+        let failed = self.fault(cx).is_some_and(|fault| fault.main.is_some());
+        let mends = misses || failed;
+        let label = match self.waiting {
+            true => "Preparing…",
+            false if misses && self.can_start(cx) => "Start anyway",
+            false if failed && self.can_start(cx) => "Try again",
+            false => "Start",
         };
         let start = Button::new(ids::NEW_SESSION_START)
             .label(label)
@@ -222,15 +230,10 @@ impl NewSessionForm {
         parted(start, Some(cancel.into_any_element()))
     }
 
-    fn problem_line(&self, problem: String, cx: &App) -> AnyElement {
-        div()
-            .id(ids::NEW_SESSION_PROBLEM)
-            .w_full()
-            .type_meta()
-            .text_color(cx.theme().danger)
-            .child(SharedString::from(problem))
-            .test_support()
-            .into_any_element()
+    fn fault_row(&self, cx: &App) -> Option<Div> {
+        let notice = Notice::new(ids::NEW_SESSION_FAULT, self.fault(cx)?, &self.cockpit)
+            .focused_by(&self.mend_focus);
+        Some(labelled("", div().w_full().pt(space::S2).child(notice), cx))
     }
 }
 
@@ -238,10 +241,10 @@ impl Render for NewSessionForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chosen = self.chosen(cx);
         let place = self.place(cx);
-        let problem = self
-            .problem(cx)
-            .filter(|_| place == Place::Worktree)
-            .map(|problem| self.problem_line(problem, cx));
+        let in_the_way = match self.fault_row(cx) {
+            Some(row) => Some(row.into_any_element()),
+            None => self.in_the_way_row(cx),
+        };
         let project = h_flex()
             .w_full()
             .child(self.project_field(chosen.as_ref(), cx));
@@ -254,14 +257,13 @@ impl Render for NewSessionForm {
             .child(labelled("Project", project, cx))
             .children(self.place_rows(place, cx))
             .children(self.choice_rows(cx))
-            .children(self.in_the_way_row(cx))
+            .children(in_the_way)
             .child(
                 v_flex()
                     .w_full()
                     .pl(measure::LABEL + measure::LABEL_GAP)
                     .pt(space::S4)
                     .gap(space::S3)
-                    .children(problem)
                     .child(self.answers(cx)),
             )
             .test_support()

@@ -24,7 +24,44 @@ pub enum StoreError {
     SchemaTooNew { found: u32, supported: u32 },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StoreTrouble {
+    Damaged,
+    Newer,
+    Full,
+    Closed,
+    Busy,
+    Unknown,
+}
+
+impl StoreTrouble {
+    pub fn may_pass(self) -> bool {
+        !matches!(self, StoreTrouble::Damaged | StoreTrouble::Newer)
+    }
+}
+
 impl StoreError {
+    pub fn trouble(&self) -> StoreTrouble {
+        use rusqlite::ErrorCode;
+
+        match self {
+            StoreError::SchemaTooNew { .. } => StoreTrouble::Newer,
+            StoreError::InvalidId { .. }
+            | StoreError::InvalidTimestamp { .. }
+            | StoreError::Json(_) => StoreTrouble::Damaged,
+            StoreError::Sqlite(rusqlite::Error::SqliteFailure(failure, _)) => match failure.code {
+                ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase => StoreTrouble::Damaged,
+                ErrorCode::DiskFull => StoreTrouble::Full,
+                ErrorCode::CannotOpen | ErrorCode::ReadOnly | ErrorCode::PermissionDenied => {
+                    StoreTrouble::Closed
+                }
+                ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked => StoreTrouble::Busy,
+                _ => StoreTrouble::Unknown,
+            },
+            _ => StoreTrouble::Unknown,
+        }
+    }
+
     pub(crate) fn is_about_the_data(&self) -> bool {
         use rusqlite::ErrorCode;
 

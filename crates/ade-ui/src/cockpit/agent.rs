@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
+use ade_project::{Ground, has_our_status_line};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
@@ -13,17 +14,43 @@ const SUBMIT_DELAY: Duration = Duration::from_millis(150);
 const NOT_SENT: &str = "The message was not sent";
 const PRESS_ENTER: &str =
     "The agent started asking something. Answer it, then press Enter in the terminal.";
-const NOT_INSTALLED: &str = "Claude Code hooks were not installed";
-const NOT_REMOVED: &str = "Claude Code hooks were not removed";
-const HOOK_FILE: &str = ".claude/settings.local.json";
+const NOT_INSTALLED: &str = "Usta cannot hear Claude Code in this project";
+const NOT_REMOVED: &str = "Usta's lines stay in the project's settings";
+const HARMLESS: &str =
+    "They do nothing without Usta. To remove them, open .claude/settings.local.json.";
 const RESUMING: &str = "Resuming";
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
+
+const SCRIPT_NAME: &str = "usta-hook";
+
+pub(super) fn lines_stay(project: ProjectId) -> Trouble {
+    Trouble::new(format!("hooks-{project}"), NOT_REMOVED, HARMLESS)
+}
+
+struct Hooks {
+    health: Health,
+    has_our_line: bool,
+    ground: Option<Ground>,
+    failed: Option<String>,
+}
+
+impl Hooks {
+    fn rest(health: Health, root: &Path) -> Self {
+        Self {
+            health,
+            has_our_line: has_our_status_line(root, SCRIPT_NAME),
+            ground: None,
+            failed: None,
+        }
+    }
+}
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
         self.hooks = Some(installer);
         self.review_hooks(cx);
+        self.look_at_the_ground(cx);
     }
 
     pub fn hook_health(&self, project: ProjectId) -> Option<Health> {
@@ -54,7 +81,12 @@ impl Cockpit {
         }
     }
 
-    fn look_at_hooks(&mut self, project: ProjectId, install: bool, cx: &mut Context<Self>) {
+    pub(super) fn look_at_hooks(
+        &mut self,
+        project: ProjectId,
+        install: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(installer) = self.hooks.clone() else {
             return;
         };
@@ -64,32 +96,45 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             let found = installer.health(&root);
             if !install && found != Health::Outdated {
-                return (found, None);
+                return Hooks::rest(found, &root);
             }
             let failed = installer.install(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
-                Trouble::new(
-                    format!("hooks-{}", root.display()),
-                    NOT_INSTALLED,
-                    format!("Fix {HOOK_FILE}, then Install hooks again. {error}"),
-                )
+                error.to_string()
             });
-            (installer.health(&root), failed)
+            Hooks {
+                health: installer.health(&root),
+                has_our_line: has_our_status_line(&root, SCRIPT_NAME),
+                ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
+                failed,
+            }
         });
         cx.spawn(async move |this, cx| {
-            let (health, failed) = job.await;
-            this.update(cx, |this, cx| {
-                if let Some(failed) = failed {
-                    this.report(failed, cx);
-                }
-                if this.state.project(project).is_some() {
-                    this.health.insert(project, health);
-                    cx.notify();
-                }
-            })
-            .ok();
+            let hooks = job.await;
+            this.update(cx, |this, cx| this.hooks_seen(project, hooks, cx))
+                .ok();
         })
         .detach();
+    }
+
+    fn hooks_seen(&mut self, project: ProjectId, hooks: Hooks, cx: &mut Context<Self>) {
+        if self.state.project(project).is_none() {
+            return;
+        }
+        self.health.insert(project, hooks.health);
+        self.grounds.note_our_line(project, hooks.has_our_line);
+        self.owe_hooks(project, hooks.health);
+        if let Some(said) = hooks.failed {
+            self.hooks_failed(project);
+            match hooks.ground {
+                Some(ground) => self.learn_ground(project, Some(ground), cx),
+                None => self.report(
+                    Trouble::new(format!("hooks-{project}"), NOT_INSTALLED, said),
+                    cx,
+                ),
+            }
+        }
+        cx.notify();
     }
 
     pub(super) fn drop_hooks(&mut self, root: PathBuf, cx: &mut Context<Self>) {
@@ -99,14 +144,7 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             installer.remove(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                Trouble::new(
-                    format!("hooks-{}", root.display()),
-                    NOT_REMOVED,
-                    format!(
-                        "Remove the Usta entries from {} yourself. {error}",
-                        Installer::settings_path(&root).display()
-                    ),
-                )
+                Trouble::new(format!("hooks-{}", root.display()), NOT_REMOVED, HARMLESS)
             })
         });
         cx.spawn(async move |this, cx| {

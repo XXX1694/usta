@@ -29,8 +29,10 @@ fn a_commit_that_a_hook_refuses_keeps_its_message(cx: &mut TestAppContext) {
 
     let (said, failed) = desk.note(cx).unwrap();
     assert!(failed);
-    assert!(said.contains("lint: 3 problems"), "{said}");
-    assert!(!said.contains("Reword the notes"), "{said}");
+    assert_eq!(said, "A check of this project stopped the commit");
+    let details = desk.details(cx);
+    assert!(details.contains("lint: 3 problems"), "{details}");
+    assert!(!details.contains("Reword the notes"), "{details}");
     assert!(can_commit(cx), "the message is still in the box");
 
     desk.hook("pre-commit", "exit 0");

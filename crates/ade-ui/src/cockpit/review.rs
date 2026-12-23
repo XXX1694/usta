@@ -1,30 +1,68 @@
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{FileDiff, GitError, Reverted};
-use gpui_kit::{AppContext as _, Context};
+use ade_git::{Brought, FileDiff, GitError, Reverted};
+use gpui_kit::{AppContext as _, Context, Window};
 
-use super::{Change, Cockpit};
+use super::{Change, Cockpit, PanelTab};
+use crate::fault::{Doing, Fault, Mend, about_conflict, about_git};
+use crate::terminals::PUSH_TAB;
 
 const FALLBACK_BASE: &str = "main";
 const HUNK_DISCARDED: &str = "Change discarded";
 const FILE_DISCARDED: &str = "Changes discarded";
+const PUSHED: &str = "Pushed";
+const PUSHED_ELSEWHERE: &str = "Pushed. Open the pull request on your git host.";
+const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
+const NO_REPOSITORY: &str = "server-no-repository";
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum GitAction {
     Stage(String),
     Unstage(String),
-    RevertHunk { file: FileDiff, hunk: usize },
+    RevertHunk {
+        file: FileDiff,
+        hunk: usize,
+    },
     Discard(FileDiff),
     Commit(String),
+    Push,
     OpenPr,
+    BringIn(Box<GitAction>),
+    SetServer(String),
+    Introduce {
+        name: String,
+        email: String,
+        then: Option<Box<GitAction>>,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GitNote {
     pub text: String,
-    pub failed: bool,
     pub undo: Option<Reverted>,
+    pub fault: Option<Fault>,
+}
+
+impl GitNote {
+    pub(super) fn said(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn of(fault: Fault) -> Self {
+        Self {
+            text: fault.headline().to_owned(),
+            undo: None,
+            fault: Some(fault),
+        }
+    }
+
+    pub fn failed(&self) -> bool {
+        self.fault.is_some()
+    }
 }
 
 #[derive(Default)]
@@ -33,6 +71,15 @@ struct Done {
     open: Option<String>,
     undo: Option<Reverted>,
     committed: bool,
+}
+
+impl Done {
+    fn told(note: &str) -> Self {
+        Self {
+            note: Some(note.to_owned()),
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Default)]
@@ -68,7 +115,13 @@ pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
         .to_string()
 }
 
-fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, GitError> {
+fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done, Box<Fault>> {
+    let doing = &Doing {
+        action: Some(action.clone()),
+        ..doing.clone()
+    };
+    let root = doing.root.as_path();
+    let stopped = |error: GitError| Box::new(about_git(&error, doing));
     let quiet = |()| Done::default();
     let kept = |said: &str, reverted: Reverted| Done {
         note: Some(said.to_owned()),
@@ -76,31 +129,56 @@ fn perform(root: &Path, action: GitAction, base: Option<&str>) -> Result<Done, G
         ..Done::default()
     };
     match action {
-        GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet),
-        GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet),
-        GitAction::RevertHunk { file, hunk } => {
-            ade_git::revert_hunk(root, &file, hunk).map(|reverted| kept(HUNK_DISCARDED, reverted))
-        }
-        GitAction::Discard(file) => {
-            ade_git::discard_file(root, &file).map(|reverted| kept(FILE_DISCARDED, reverted))
-        }
-        GitAction::Commit(message) => ade_git::commit(root, &message).map(|commit| Done {
-            note: Some(format!("Committed as {commit}")),
-            committed: true,
-            ..Done::default()
-        }),
-        GitAction::OpenPr => {
-            ade_git::push(root)?;
-            let url = ade_git::compare_url(root, base.unwrap_or(FALLBACK_BASE))?;
-            let note = match url {
-                Some(_) => "Pushed",
-                None => "Pushed. Open the pull request on your git host.",
-            };
-            Ok(Done {
-                note: Some(note.to_owned()),
-                open: url,
+        GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet).map_err(stopped),
+        GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet).map_err(stopped),
+        GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk)
+            .map(|reverted| kept(HUNK_DISCARDED, reverted))
+            .map_err(stopped),
+        GitAction::Discard(file) => ade_git::discard_file(root, &file)
+            .map(|reverted| kept(FILE_DISCARDED, reverted))
+            .map_err(stopped),
+        GitAction::Commit(message) => ade_git::commit(root, &message)
+            .map(|commit| Done {
+                note: Some(format!("Committed as {commit}")),
+                committed: true,
                 ..Done::default()
             })
+            .map_err(stopped),
+        GitAction::Push => ade_git::push(root)
+            .map(|()| Done::told(PUSHED))
+            .map_err(stopped),
+        GitAction::OpenPr => {
+            ade_git::push(root).map_err(stopped)?;
+            let url = ade_git::compare_url(root, base.unwrap_or(FALLBACK_BASE)).map_err(stopped)?;
+            Ok(Done {
+                open: url.clone(),
+                ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
+            })
+        }
+        GitAction::BringIn(then) => match ade_git::bring_in(root).map_err(stopped)? {
+            Brought::Conflicts(files) => {
+                let branch = ade_git::snapshot(root).ok().and_then(|seen| seen.branch);
+                let theirs = format!("origin/{}", branch.unwrap_or_default());
+                Err(Box::new(about_conflict(&files, &theirs, doing)))
+            }
+            Brought::Nothing | Brought::Commits(_) => perform(doing, *then, base),
+        },
+        GitAction::SetServer(address) => {
+            ade_git::set_origin(root, &address).map_err(stopped)?;
+            perform(doing, GitAction::Push, base).map_err(|fault| match doing.session {
+                Some(session) if fault.name == NO_REPOSITORY => {
+                    let _ = ade_git::forget_origin(root);
+                    Box::new((*fault).mended_by(Mend::AddServer(session)))
+                }
+                _ => fault,
+            })
+        }
+        GitAction::Introduce { name, email, then } => {
+            ade_git::introduce(root, &name, &email).map_err(stopped)?;
+            match then {
+                Some(then) => perform(doing, *then, base),
+                None => Ok(Done::default()),
+            }
         }
     }
 }
@@ -153,8 +231,12 @@ impl Cockpit {
             .session(session)
             .and_then(|session| self.git_of(session))
             .and_then(|view| view.base.clone());
-        let folder = root.clone();
-        let job = cx.background_spawn(async move { perform(&folder, action, base.as_deref()) });
+        let doing = Doing {
+            root: root.clone(),
+            session: Some(session),
+            action: None,
+        };
+        let job = cx.background_spawn(async move { perform(&doing, action, base.as_deref()) });
         cx.spawn(async move |this, cx| {
             let done = job.await;
             this.update(cx, |this, cx| this.git_done(session, &root, done, cx))
@@ -165,11 +247,40 @@ impl Cockpit {
         true
     }
 
+    pub fn push_in_terminal(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.git_root_of(session) else {
+            return;
+        };
+        self.dismiss_git_note(session, cx);
+        self.terminals.update(cx, |terminals, cx| {
+            let tab = terminals.run_line(session, &root, PUSH_TAB, PUSH_LINE, window, cx);
+            terminals.select(session, tab, cx);
+            terminals.focus_active(session, window, cx);
+        });
+        self.show_panel(PanelTab::Terminal, cx);
+    }
+
+    pub(crate) fn errand_is_done(&mut self, cx: &mut Context<Self>) {
+        self.reviews.notes.clear();
+        self.forget_slot_problems();
+        let roots: Vec<PathBuf> = self.gits.roots.keys().cloned().collect();
+        for root in roots {
+            self.refresh_git(&root, cx);
+        }
+        self.look_at_the_ground(cx);
+        cx.notify();
+    }
+
     fn git_done(
         &mut self,
         session: SessionId,
         root: &Path,
-        done: Result<Done, GitError>,
+        done: Result<Done, Box<Fault>>,
         cx: &mut Context<Self>,
     ) {
         let note = match done {
@@ -181,16 +292,11 @@ impl Cockpit {
                     cx.open_url(url);
                 }
                 done.note.map(|text| GitNote {
-                    text,
-                    failed: false,
                     undo: done.undo,
+                    ..GitNote::said(text)
                 })
             }
-            Err(error) => Some(GitNote {
-                text: sentence(&error.to_string()),
-                failed: true,
-                undo: None,
-            }),
+            Err(fault) => Some(GitNote::of(*fault)),
         };
         self.reviews.finish(root, note);
         self.refresh_git(root, cx);

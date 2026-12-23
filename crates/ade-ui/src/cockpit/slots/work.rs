@@ -2,18 +2,18 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ade_bridge::Installer;
+use ade_core::SessionId;
 use ade_git::{GitError, Holders, MergeOutcome, Pool, Slot};
 use gpui_kit::Context;
 
 use super::{SlotRow, Worktrees};
-use crate::cockpit::review::{GitNote, sentence};
+use crate::cockpit::review::GitNote;
 use crate::cockpit::{Cockpit, Trouble};
-use crate::format::counted;
+use crate::fault::{Doing, Fault, about_conflict, about_worktree};
 
 const STALE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 const HOOK_SETTINGS: &str = ".claude/settings.local.json";
 const UNHOOKED: &str = "Claude Code hooks are missing in the worktree";
-const LISTED_CONFLICTS: usize = 3;
 
 #[derive(Clone)]
 pub(super) struct Yard {
@@ -25,9 +25,9 @@ pub(super) struct Yard {
 impl Cockpit {
     pub(super) fn settle_slot(
         &mut self,
-        equipped: Result<Equipped, GitError>,
+        equipped: Result<Equipped, Box<Fault>>,
         cx: &mut Context<Self>,
-    ) -> Result<Slot, GitError> {
+    ) -> Result<Slot, Box<Fault>> {
         equipped.map(|equipped| {
             if let Some(trouble) = equipped.without_hooks {
                 self.report(trouble, cx);
@@ -37,22 +37,13 @@ impl Cockpit {
     }
 }
 
-pub(super) fn explain(error: &GitError) -> String {
-    match error {
-        GitError::PoolFull => "Every worktree of this project is in use. Merge or finish one, \
-                               or raise the limit in Project settings."
-            .to_owned(),
-        GitError::InvalidName(name) => format!("{name} cannot be used as a branch name."),
-        GitError::MainNotReady(reason) => {
-            format!("Not merged. The project folder is not ready: {reason}.")
-        }
-        GitError::SlotTaken(_) => {
-            "This worktree holds another session's work now. Merge or finish that one first."
-                .to_owned()
-        }
-        GitError::NoSuchSlot(_) => "This session's worktree was removed.".to_owned(),
-        other => sentence(&other.to_string()),
-    }
+pub(super) fn explain(error: &GitError, yard: &Yard, session: Option<SessionId>) -> Box<Fault> {
+    let doing = Doing {
+        root: yard.root.clone(),
+        session,
+        action: None,
+    };
+    Box::new(about_worktree(error, &doing))
 }
 
 fn base_of(root: &Path) -> Result<String, GitError> {
@@ -151,41 +142,30 @@ pub(super) fn reclaim(
     Ok(equip(slot, hooks))
 }
 
-pub(super) fn merge(yard: &Yard, index: u8) -> Result<GitNote, GitError> {
-    let pool = Pool::new(&yard.root, &yard.home, yard.limit)?;
-    let base = base_of(&yard.root)?;
-    let note = match pool.merge(index, &base)? {
-        MergeOutcome::Merged { commit } => GitNote {
-            text: format!("Merged into {base} as {commit}."),
-            failed: false,
-            undo: None,
-        },
-        MergeOutcome::UpToDate => GitNote {
-            text: format!("{base} already has everything from this worktree."),
-            failed: false,
-            undo: None,
-        },
-        MergeOutcome::Conflicts(files) => {
-            let mut listed: Vec<&str> = files
-                .iter()
-                .take(LISTED_CONFLICTS)
-                .map(String::as_str)
-                .collect();
-            if files.len() > LISTED_CONFLICTS {
-                listed.push("…");
-            }
-            GitNote {
-                text: format!(
-                    "Not merged: {} conflict with {base} ({}). Nothing was changed.",
-                    counted(files.len(), "file"),
-                    listed.join(", ")
-                ),
-                failed: true,
-                undo: None,
-            }
+pub(super) fn merge(
+    yard: &Yard,
+    index: u8,
+    session: Option<SessionId>,
+) -> Result<GitNote, Box<Fault>> {
+    let stopped = |error: GitError| explain(&error, yard, session);
+    let pool = Pool::new(&yard.root, &yard.home, yard.limit).map_err(stopped)?;
+    let base = base_of(&yard.root).map_err(stopped)?;
+    match pool.merge(index, &base).map_err(stopped)? {
+        MergeOutcome::Merged { commit } => {
+            Ok(GitNote::said(format!("Merged into {base} as {commit}.")))
         }
-    };
-    Ok(note)
+        MergeOutcome::UpToDate => Ok(GitNote::said(format!(
+            "{base} already has everything from this worktree."
+        ))),
+        MergeOutcome::Conflicts(files) => {
+            let doing = Doing {
+                root: yard.root.clone(),
+                session,
+                action: None,
+            };
+            Err(Box::new(about_conflict(&files, &base, &doing)))
+        }
+    }
 }
 
 pub(super) fn tidy(yard: &Yard, in_use: &Holders) -> Result<(), GitError> {

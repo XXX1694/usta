@@ -169,7 +169,7 @@ pub struct HomeSection<'a> {
 }
 
 pub fn home_sections(state: &CockpitState, pending_only: bool) -> Vec<HomeSection<'_>> {
-    let sessions = state.by_project();
+    let sessions = state.on_home();
     HomeKey::ORDER
         .into_iter()
         .filter(|key| !pending_only || key.waits_for_you())

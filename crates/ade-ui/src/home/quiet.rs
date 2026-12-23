@@ -13,6 +13,7 @@ use super::leaf::{Leaf, progress_rule};
 use super::rows::{beside, entry_frame, headed, more_lane, quiet_text};
 use crate::brands::stack_mark;
 use crate::cockpit::{Cockpit, nothing_was_said};
+use crate::fault::sign_in_a_list;
 use crate::format::age;
 use crate::status::status_label;
 use crate::tokens::{Type, leaf as paper, size, space};
@@ -24,6 +25,7 @@ pub(super) const TITLE: &str = "Projects";
 const NOTHING_YET: &str = "No sessions yet";
 const BEGIN: &str = "New session";
 const RESUME: &str = "Resume";
+const MEND: &str = "Repair";
 const NOT_STARTED: &str = "Not started";
 const PLACE: &str = "home-project";
 
@@ -105,7 +107,12 @@ fn project_row(
     } = row;
     let id = project.id;
     let (quiet, ink) = (cx.theme().muted_foreground, cx.theme().foreground);
+    let fault = cockpit
+        .read(cx)
+        .fault_of_project(id)
+        .filter(|fault| fault.waits);
     let resumable = last
+        .filter(|_| fault.is_none())
         .map(|last| last.id)
         .filter(|last| cockpit.read(cx).can_resume(*last, cx));
     let below = div()
@@ -114,10 +121,11 @@ fn project_row(
         .truncate()
         .type_living()
         .text_color(quiet)
-        .child(last.map_or_else(
-            || SharedString::from(NOTHING_YET),
-            |last| SharedString::from(last.title.clone()),
-        ));
+        .child(match (&fault, last) {
+            (Some(fault), _) => SharedString::from(fault.headline().to_owned()),
+            (None, Some(last)) => SharedString::from(last.title.clone()),
+            (None, None) => SharedString::from(NOTHING_YET),
+        });
     let (resume, begin) = (cockpit.clone(), cockpit.clone());
     let spot = Spot::Project(id);
     let here = keys.is_here(spot, cx);
@@ -138,7 +146,10 @@ fn project_row(
         .w_full()
         .h(size::HEADLINE)
         .gap(space::S2)
-        .child(stack_mark(project.stack.as_deref(), size::ICON, cx))
+        .child(match &fault {
+            Some(fault) => sign_in_a_list(ids::GROUND_ON_HOME, fault, cx),
+            None => stack_mark(project.stack.as_deref(), size::ICON, cx),
+        })
         .child(headed(&project.name))
         .children(resumable.map(|last| {
             Button::new(ids::home_resume(last))
@@ -152,7 +163,20 @@ fn project_row(
                     });
                 })
         }))
-        .when(last.is_none(), |row| {
+        .when(fault.is_some(), |row| {
+            let mender = cockpit.clone();
+            row.child(
+                Button::new(ids::home_mend(id))
+                    .label(MEND)
+                    .word(ink, cx)
+                    .tab_stop(here)
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        mender.update(cx, |cockpit, cx| cockpit.open_project(id, cx));
+                    }),
+            )
+        })
+        .when(last.is_none() && fault.is_none(), |row| {
             row.child(
                 div().flex_none().child(
                     keys.button(

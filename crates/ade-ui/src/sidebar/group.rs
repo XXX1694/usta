@@ -5,12 +5,15 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, MouseButton, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, MouseButton, SharedString, TestSupportExt, Window, div,
+};
 
 use super::Sidebar;
 use super::keys::Spot;
 use crate::brands::stack_mark;
 use crate::cockpit::GroupKey;
+use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::shortcuts::AddProject;
 use crate::surface::list_row;
@@ -67,6 +70,16 @@ impl Sidebar {
             .into_any_element()
     }
 
+    fn mark_of(&self, project: &Project, cx: &App) -> AnyElement {
+        match self.cockpit.read(cx).fault_of_project(project.id) {
+            Some(fault) if fault.waits => sign_in_a_list(ids::GROUND_IN_LIST, &fault, cx),
+            _ => div()
+                .opacity(toc::LOGO)
+                .child(stack_mark(project.stack.as_deref(), size::ICON, cx))
+                .into_any_element(),
+        }
+    }
+
     pub(super) fn project_header(
         &self,
         project: &Arc<Project>,
@@ -99,11 +112,7 @@ impl Sidebar {
                     .min_w_0()
                     .h_full()
                     .gap(space::S2)
-                    .child(div().opacity(toc::LOGO).child(stack_mark(
-                        project.stack.as_deref(),
-                        size::ICON,
-                        cx,
-                    )))
+                    .child(self.mark_of(project, cx))
                     .child(
                         div()
                             .min_w_0()

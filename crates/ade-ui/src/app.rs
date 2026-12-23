@@ -1,7 +1,4 @@
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
-use std::sync::Arc;
 
 use ade_bridge::Bridge;
 use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, time};
@@ -10,24 +7,22 @@ use anyhow::{Context as _, Result};
 use gpui_kit::{
     App, AppContext as _, Bounds, Entity, TaskExt as _, Window, WindowBounds, WindowOptions, size,
 };
-use tokio::task::JoinHandle;
 
 use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::demo;
 use crate::glass;
+use crate::hearing::{Ear, Heard};
 use crate::instance;
 use crate::launch::Launch;
 use crate::offscreen;
 use crate::shell::Shell;
 use crate::stage;
-use crate::storage::Stored;
-use crate::terminals::ToolServer;
+use crate::storage::{Keeper, Shut, Stored};
 use crate::theme::layout;
-use crate::toasts::{self, Toast};
 use crate::{
-    assets, gallery, layout_memory, prefs, projects, quit, shortcuts, smoke, storage, terminal,
-    theme, tools,
+    assets, gallery, hearing, history, layout_memory, prefs, projects, quit, shortcuts, smoke,
+    storage, terminal, theme, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -38,15 +33,9 @@ const BACKGROUND_THREADS: usize = 2;
 struct Feeds {
     subscription: BusSubscription,
     bus: EventBus,
-    storage: Option<JoinHandle<Result<Stored>>>,
-    bridge: Option<Result<Bridge, String>>,
-    tooling: Option<Tooling>,
+    keeper: Option<Keeper>,
+    hearing: Option<(Result<Bridge, String>, Ear)>,
     pretend: Option<Toolbox>,
-}
-
-struct Tooling {
-    toolbox: Toolbox,
-    server: Option<ToolServer>,
 }
 
 pub fn run(launch: Launch) -> Result<()> {
@@ -92,30 +81,18 @@ pub fn run(launch: Launch) -> Result<()> {
             runtime.spawn(stage::hand_out(bus.subscribe(), toolbox));
             runtime.spawn(DemoFeed::new(bus.clone()).run())
         });
-    let served = launch.bridge_home().map(|home| {
-        let toolbox = Toolbox::new(bus.clone(), &home);
-        let bridge = runtime
-            .block_on(Bridge::start_serving(
-                &home,
-                bus.clone(),
-                Arc::new(toolbox.clone()),
-            ))
-            .map_err(|error| error.to_string());
-        let server = std::env::current_exe()
-            .ok()
-            .map(|program| ToolServer { program, home });
-        (bridge, Tooling { toolbox, server })
+    let hearing = launch.bridge_home().map(|home| {
+        let ear = Ear::new(runtime.handle(), bus.clone(), home);
+        (runtime.block_on(ear.listen()), ear)
     });
-    let (bridge, tooling) = served.unzip();
-    let storage = launch
+    let keeper = launch
         .store_path()
-        .map(|path| storage::start(runtime.handle(), bus.clone(), path));
+        .map(|path| Keeper::new(runtime.handle(), bus.clone(), path));
     let feeds = Feeds {
         subscription,
         bus,
-        storage,
-        bridge,
-        tooling,
+        keeper,
+        hearing,
         pretend,
     };
     let chosen = prefs::Loaded::read(launch.prefs_file());
@@ -186,10 +163,9 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
 
 fn connect(
     cockpit: &Entity<Cockpit>,
-    bridge: Option<Result<Bridge, String>>,
-    stored: Option<Result<Stored, String>>,
+    hearing: Option<(Result<Bridge, String>, Ear)>,
+    stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
-    tooling: Option<Tooling>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -199,55 +175,17 @@ fn connect(
             cockpit.use_home(home, cx);
         }
     });
-    let mut kept = None;
-    match stored {
-        Some(Ok(stored)) => {
-            let store = Arc::clone(&stored.store);
-            cockpit.update(cx, |cockpit, cx| cockpit.use_store(store, cx));
-            let stored = Arc::new(stored);
-            quit::save_first(Arc::clone(&stored), cx);
-            kept = Some(stored);
-        }
-        Some(Err(problem)) => {
-            tracing::error!(%problem, "the store is not available");
-            toasts::push(
-                Toast::error(format!("Nothing will be saved: {problem}")),
-                window,
-                cx,
-            );
-        }
-        None => {}
+    let kept = history::Kept::default();
+    if let Some((stored, keeper)) = stored {
+        history::settle(cockpit, stored, keeper, &kept, window, cx);
     }
-    let (mut running, mut closing) = (None, None);
-    match bridge {
-        Some(Ok(bridge)) => {
-            let installer = bridge.installer();
-            cockpit.update(cx, |cockpit, cx| cockpit.use_hooks(installer, cx));
-            running = Some(bridge);
-            if let Some(Tooling { toolbox, server }) = tooling {
-                closing = Some(toolbox.clone());
-                let playing = toolbox.clone();
-                quit::end_runs_first(move || playing.end_runs(), cx);
-                cockpit.update(cx, |cockpit, cx| {
-                    cockpit.use_tools(toolbox, server, cx);
-                    cockpit.probe_devices(cx);
-                });
-            }
-        }
-        Some(Err(problem)) => {
-            tracing::error!(%problem, "the Claude Code bridge did not start");
-            toasts::push(
-                Toast::error(format!("Claude Code events are off: {problem}")),
-                window,
-                cx,
-            );
-        }
-        None => {}
+    let heard = Heard::default();
+    if let Some((bridge, ear)) = hearing {
+        hearing::settle(cockpit, bridge, ear, &heard, cx);
     }
-    let leaving = Rc::new(RefCell::new((kept, running, closing)));
     cx.on_app_quit(move |cx| {
         ade_project::gates::stop_all();
-        let (stored, bridge, toolbox) = leaving.take();
+        let (stored, (bridge, toolbox)) = (kept.take(), heard.take());
         let saved = stored.map(|stored| cx.background_spawn(storage::put_away(stored)));
         let retired = quit::at_once(move || {
             if let Some(toolbox) = toolbox {
@@ -269,11 +207,11 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     let Feeds {
         subscription,
         bus,
-        storage,
-        bridge,
-        tooling,
+        keeper,
+        hearing,
         pretend,
     } = feeds;
+    let opened_store = keeper.as_ref().map(Keeper::open);
     let usual = || {
         let size = size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
         (None, Bounds::centered(None, size, cx))
@@ -306,6 +244,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.read_greetings_from(ade_bridge::config_file());
                 cockpit.feel_the_connection(std::sync::Arc::new(ade_bridge::reaches_claude));
                 cockpit.check_readiness(cx);
+                cockpit.look_where_usta_stands(cx);
             });
         }
         match (pretend, launch.scene) {
@@ -316,32 +255,21 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
-        if let Some(problem) = prefs::problem(cx) {
-            toasts::push(
-                Toast::error(format!("Settings were not read: {problem}")),
-                window,
-                cx,
-            );
-        }
         shell
     });
     cx.spawn(async move |cx| {
         let (window, shell) = opened.await?;
-        let stored = match storage {
-            Some(storage) => Some(match storage.await {
-                Ok(Ok(stored)) => Ok(stored),
-                Ok(Err(error)) => Err(format!("{error:#}")),
-                Err(error) => Err(error.to_string()),
-            }),
+        let stored = match opened_store {
+            Some(opened) => Some(opened.await),
             None => None,
         };
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
-            connect(&cockpit, bridge, stored, home, tooling, window, cx);
+            connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
-                projects::add(&cockpit, folder, window, cx, |_, _, _| {}).detach();
+                projects::add(&cockpit, folder, window, cx).detach();
             }
         })
     })

@@ -1,6 +1,4 @@
-use ade_core::{AgentStatus, BusSubscription, EventBus, SessionId};
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::{Notification, NotificationDelivery};
+use ade_core::{BusSubscription, EventBus};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div};
@@ -10,14 +8,14 @@ use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
 use crate::demo;
+use crate::fault;
 use crate::field;
 use crate::home;
 use crate::ids;
 use crate::kept::{kept, side_panel};
 use crate::layout_memory;
-use crate::notify::{Note, Notifier};
+use crate::notify::Notifier;
 use crate::panel::Panel;
-use crate::prefs;
 use crate::project::ProjectView;
 use crate::session::SessionView;
 use crate::settings;
@@ -25,6 +23,8 @@ use crate::sidebar::Sidebar;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::space;
+
+mod notes;
 
 pub struct Shell {
     cockpit: Entity<Cockpit>,
@@ -43,15 +43,6 @@ pub struct Shell {
 
 const SIDEBAR_COLUMN: usize = 0;
 const PANEL_COLUMN: usize = 2;
-
-struct SessionNote;
-
-fn waits(status: AgentStatus) -> bool {
-    matches!(
-        status,
-        AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed
-    )
-}
 
 impl Shell {
     pub fn new(
@@ -191,72 +182,6 @@ impl Shell {
         });
     }
 
-    fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
-        let id = match change {
-            Change::Session(id) => id,
-            Change::SessionRemoved(id) => {
-                toasts::dismiss_key(&toasts::of_session(id), cx);
-                return self.notifier.forget(id);
-            }
-            _ => return,
-        };
-        let view = self.cockpit.read(cx);
-        let Some(session) = view.state().session(id).cloned() else {
-            return;
-        };
-        let open = view.shown_session() == Some(id);
-        let watching = open && window.is_window_active();
-        let listed = view.view() == CenterView::Home || view.sidebar_shown();
-        if !waits(session.agent_status) {
-            toasts::dismiss_question(id, cx);
-        }
-        let Some(note) = self.notifier.session(&session) else {
-            return;
-        };
-        if watching {
-            return;
-        }
-        let cockpit = self.cockpit.clone();
-        if !listed && !open {
-            self.toast(&note, id, window, cx);
-        }
-        if prefs::current(cx).system_notifications {
-            let system = Notification::info(note.message)
-                .id1::<SessionNote>(ids::session_note(id))
-                .title(note.title)
-                .delivery(NotificationDelivery::System)
-                .on_click(move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-                });
-            window.push_notification(system, cx);
-        }
-    }
-
-    fn drop_toasts_of_the_open_session(&self, cx: &mut Context<Self>) {
-        if let Some(open) = self.cockpit.read(cx).shown_session() {
-            toasts::dismiss_key(&toasts::of_session(open), cx);
-        }
-    }
-
-    fn toast(&self, note: &Note, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
-        let opener = self.cockpit.clone();
-        let toast = if note.urgent {
-            Toast::warning(note.message.clone())
-        } else {
-            Toast::info(note.message.clone())
-        };
-        toasts::push(
-            toast
-                .about_session(id, note.urgent)
-                .title(note.title.clone())
-                .on_click(move |_, cx| {
-                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-                }),
-            window,
-            cx,
-        );
-    }
-
     pub fn cockpit(&self) -> &Entity<Cockpit> {
         &self.cockpit
     }
@@ -308,7 +233,7 @@ impl Render for Shell {
             panel,
         };
         let blank = self.panel.read(cx).is_blank(cx);
-        let arriving = view.shows_the_arrival();
+        let arriving = view.stands_alone();
         let zones = if maximized
             || arriving
             || matches!(
@@ -326,7 +251,10 @@ impl Render for Shell {
         } else {
             field::beside_page(columns, home::PAGE)
         };
-        let center = if maximized {
+        let shut = self.cockpit.read(cx).fault_of_history();
+        let center = if let Some(shut) = shut {
+            fault::alone(shut, &self.cockpit, cx).into_any_element()
+        } else if maximized {
             self.panel.clone().into_any_element()
         } else if in_session {
             kept(&self.session)
@@ -393,6 +321,7 @@ impl Render for Shell {
                         ),
                 ),
             )
+            .children(fault::strip(&self.cockpit, cx))
             .children(demo::strip(cx))
     }
 }

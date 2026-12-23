@@ -9,6 +9,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use super::slots::Standing;
 use super::{Change, Cockpit};
+use crate::fault::{Doing, Fault, about_git};
 
 const DETACHED: &str = "detached";
 
@@ -104,6 +105,7 @@ pub(super) struct Tracked {
     pub(super) loading: bool,
     pub(super) stale: bool,
     pub(super) missing: bool,
+    pub(super) fault: Option<Fault>,
     pub(super) _listener: Task<()>,
 }
 
@@ -123,6 +125,21 @@ impl Cockpit {
 
     pub fn has_no_repository(&self, session: &TaskSession) -> bool {
         self.is_missing(&session.project_root)
+    }
+
+    pub fn is_reading_git_of(&self, session: &TaskSession) -> bool {
+        self.gits
+            .roots
+            .get(&session.project_root)
+            .is_some_and(|tracked| {
+                let is_opening = tracked.watch.is_none() && !tracked.missing;
+                tracked.view.is_none() && tracked.fault.is_none() && (tracked.loading || is_opening)
+            })
+    }
+
+    pub fn fault_of_reading(&self, session: SessionId) -> Option<Fault> {
+        let root = &self.state.session(session)?.project_root;
+        self.gits.roots.get(root)?.fault.clone()
     }
 
     pub fn left_its_worktree(&self, session: &TaskSession) -> bool {
@@ -207,7 +224,7 @@ impl Cockpit {
             && !self.left_its_worktree(session)
     }
 
-    fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+    pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         let (changed, mut changes) = unbounded_channel::<()>();
         let folder = root.clone();
         let opened = cx.background_spawn(async move {
@@ -258,6 +275,7 @@ impl Cockpit {
                 loading: false,
                 stale: false,
                 missing: false,
+                fault: None,
                 _listener: listener,
             },
         );
@@ -296,6 +314,7 @@ impl Cockpit {
         let again = std::mem::take(&mut tracked.stale);
         match read {
             Ok(view) => {
+                tracked.fault = None;
                 if tracked.view.as_deref() != Some(&view) {
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
@@ -303,6 +322,13 @@ impl Cockpit {
             }
             Err(error) => {
                 tracing::warn!(%error, root = %root.display(), "git status could not be read");
+                let doing = Doing {
+                    root: root.to_owned(),
+                    session: None,
+                    action: None,
+                };
+                tracked.fault = Some(about_git(&error, &doing));
+                cx.notify();
             }
         }
         self.publish_git(root, cx);

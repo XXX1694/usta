@@ -343,7 +343,7 @@ fn slot_index(name: &str) -> Option<u8> {
     (index >= FEWEST_SLOTS && format!("slot-{index}") == name).then_some(index)
 }
 
-fn project_key(root: &Path) -> String {
+pub(crate) fn project_key(root: &Path) -> String {
     let name: String = root
         .file_name()
         .map(|name| name.to_string_lossy())

@@ -70,7 +70,7 @@ pub fn row(
         return row.pl(inset);
     }
     let row = row.pl(lights_room(window));
-    if cockpit.read(cx).shows_the_arrival() {
+    if cockpit.read(cx).stands_alone() {
         return row;
     }
     row.child(sidebar_toggle(cockpit, cx))

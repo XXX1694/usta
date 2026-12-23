@@ -4,6 +4,7 @@ use super::scoped;
 
 pub const QUESTION_ANSWER: &str = "question-answer";
 pub const QUESTION_CANCEL: &str = "question-cancel";
+pub const QUESTION_OTHER: &str = "question-other";
 pub const QUESTION_NAME: &str = "question-name";
 
 pub const NEW_SESSION_FORM: &str = "new-session-form";
@@ -23,7 +24,7 @@ pub const NEW_SESSION_PLACE: &str = "new-session-place";
 pub const NEW_SESSION_PLACE_TABS: &str = "new-session-place-tabs";
 pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
-pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
+pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
 
 pub const SETTINGS: &str = "settings";
@@ -41,7 +42,9 @@ pub fn shortcut_row(at: usize) -> ElementId {
 }
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
-pub const SETTINGS_PROBLEM: &str = "settings-problem";
+pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_MAC_NOTES: &str = "settings-mac-notes";
+pub const SETTINGS_FAULT: &str = "settings";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";

@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 const USAGE: &str = "https://claude.ai/settings/usage";
 const BILLING: &str = "https://claude.ai/settings/billing";
 const KEY_BILLING: &str = "https://platform.claude.com/settings/billing";
+const FIND_THE_FOLDER: &str = "Find the folder…";
 const ON_HOLD: &str = "https://claude.ai/restricted";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +23,7 @@ pub enum Act {
     AnswerThere,
     OpenShell,
     OpenPage(&'static str),
+    Repair(&'static str),
 }
 
 impl Act {
@@ -43,6 +45,7 @@ impl Act {
             Act::OpenPage(USAGE) => "Open usage settings",
             Act::OpenPage(ON_HOLD) => "Open account page",
             Act::OpenPage(_) => "Open billing",
+            Act::Repair(label) => label,
         }
     }
 }
@@ -96,7 +99,8 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, returns: bool, pays_by_key: b
         Cause::Unknown => Acts::only(Act::GoOn).and(Act::ShowTerminal),
         Cause::NotInstalled => Acts::only(Act::Install),
         Cause::NotStarted => Acts::only(Act::StartAgain).and(Act::ShowTerminal),
-        Cause::FolderMissing | Cause::FolderRefused => Acts::only(Act::StartAgain),
+        Cause::FolderMissing => Acts::only(Act::StartAgain).and(Act::Repair(FIND_THE_FOLDER)),
+        Cause::FolderRefused => Acts::only(Act::StartAgain),
         Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => Acts::only(going_on),
     }
 }

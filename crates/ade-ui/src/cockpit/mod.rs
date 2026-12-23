@@ -1,18 +1,23 @@
 mod agent;
 mod answers;
 mod arrival;
+mod begin;
 mod board;
 mod choices;
 mod commands;
 mod devices;
 mod earlier;
 mod exits;
+mod farewell;
 mod files;
 mod frame;
 mod git;
+mod ground;
 mod groups;
 mod history;
+mod keeping;
 mod kit;
+mod lacks;
 mod link;
 mod manage;
 mod navigation;
@@ -20,7 +25,9 @@ mod readiness;
 mod repair;
 mod review;
 mod run;
+mod server;
 mod setup;
+mod sharing;
 mod slots;
 mod stand_in;
 mod start;
@@ -51,6 +58,7 @@ pub use git::{GitView, Review};
 pub use groups::{
     GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
 };
+pub use keeping::Door;
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
@@ -105,10 +113,15 @@ pub struct Cockpit {
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
+    keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
+    sharing: sharing::Sharing,
+    servers: server::Servers,
+    lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
@@ -153,10 +166,15 @@ impl Cockpit {
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),
+            keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
+            sharing: sharing::Sharing::default(),
+            servers: server::Servers::default(),
+            lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
@@ -273,6 +291,8 @@ impl Cockpit {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
                 self.repairs.forget(id);
+                self.sharing.forget(id);
+                self.servers.forget(id);
                 self.loaded.remove(&id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
@@ -286,8 +306,10 @@ impl Cockpit {
             cx.emit(*change);
         }
         self.follow_devices(&batch, cx);
+        self.follow_edits(&batch);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
+            self.look_at_the_ground(cx);
         }
         self.hear_answers(&changes);
         self.confirm_modes(&changes, cx);
@@ -301,28 +323,6 @@ impl Cockpit {
             self.keep_looking(cx);
             cx.notify();
         }
-    }
-
-    pub fn show_home(&mut self, cx: &mut Context<Self>) {
-        if self.view != CenterView::Home {
-            self.view = CenterView::Home;
-            self.keep_looking(cx);
-            cx.notify();
-        }
-    }
-
-    pub fn open_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        if self.state.session(id).is_none() {
-            return;
-        }
-        if self.selected.replace(id) != Some(id) {
-            self.terminal_maximized = false;
-        }
-        self.view = CenterView::Session;
-        self.load_history(id, cx);
-        self.follow_git(&[], cx);
-        self.review_its_worktree(id, cx);
-        cx.notify();
     }
 
     pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {

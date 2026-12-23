@@ -11,6 +11,7 @@ use ade_core::{
     AgentStatus, BusEvent, Cause, Limit, PlanUsage, Project, TaskSession, TraceKind, TracePayload,
     Trouble, time,
 };
+use ade_ui::cockpit::{HomeKey, home_sections};
 use ade_ui::storage::rested;
 use ade_ui::{Shell, ids};
 use chrono::TimeDelta;
@@ -106,6 +107,90 @@ fn a_turn_cut_by_the_end_of_usta_is_not_called_done(cx: &mut TestAppContext) {
     listed(&shell, cx, harbor, &session);
     assert_eq!(headline(cx), "Usta closed while the agent worked");
     assert_eq!(offers(cx), "Continue");
+}
+
+#[gpui_kit::test]
+fn a_turn_that_was_cut_needs_the_person_until_it_goes_on_or_is_archived(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = support::cockpit(&shell, cx);
+    let (harbor, atlas) = (project("harbor_app"), project("atlas_web"));
+    let cut = rested(support::session(
+        &harbor,
+        "Fix the total",
+        AgentStatus::Working,
+    ));
+    let done = rested(support::session(&atlas, "Sticky header", AgentStatus::Idle));
+    let feed_all = |sessions: &[&TaskSession], cx: &mut VisualTestContext| {
+        let events = sessions
+            .iter()
+            .map(|session| BusEvent::Session(Arc::new(TaskSession::clone(session))))
+            .collect();
+        support::feed(&shell, cx, events);
+    };
+    let projects = [&harbor, &atlas].map(|project| BusEvent::Project(Arc::new(project.clone())));
+    support::feed(&shell, cx, projects.into());
+    feed_all(&[&cut, &done], cx);
+    let needs = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, _| {
+            let state = cockpit.state();
+            let listed: Vec<String> = home_sections(state, false)
+                .iter()
+                .filter(|section| section.key == HomeKey::NeedsYou)
+                .flat_map(|section| &section.sessions)
+                .map(|session| session.title.clone())
+                .collect();
+            (state.needs_you_count(), listed)
+        })
+    };
+    assert_eq!(needs(cx), (1, vec!["Fix the total".to_owned()]));
+    let quiet = cockpit.read_with(cx, |cockpit, _| cockpit.state().quiet_projects().len());
+    assert_eq!(quiet, 1, "it is not listed twice");
+    cockpit.update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
+    let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
+    assert_eq!(shown, Some(cut.id), "the counter leads there");
+
+    let other = rested(support::session(&atlas, "Dark mode", AgentStatus::Working));
+    feed_all(&[&other], cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
+    let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
+    assert_eq!(shown, Some(other.id), "and then to the next one");
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.archive_session(other.id, true, cx);
+        cockpit.archive_session(cut.id, true, cx);
+    });
+    assert_eq!(needs(cx), (0, Vec::new()));
+    let mut goes_on = cut.clone();
+    goes_on.agent_status = AgentStatus::Working;
+    goes_on.trouble = None;
+    feed_all(&[&goes_on], cx);
+    assert_eq!(needs(cx), (0, Vec::new()));
+}
+
+#[gpui_kit::test]
+fn a_turn_cut_long_ago_does_not_need_the_person_any_more(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = support::cockpit(&shell, cx);
+    let harbor = project("harbor_app");
+    let ago = |title: &str, hours: i64| {
+        let when = time::now() - TimeDelta::hours(hours);
+        let working = support::session(&harbor, title, AgentStatus::Working);
+        rested(working.with_timestamps(when, when))
+    };
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor.clone())),
+        BusEvent::Session(Arc::new(ago("Before the weekend", 70))),
+        BusEvent::Session(Arc::new(ago("Weeks ago", 500))),
+    ];
+    support::feed(&shell, cx, events);
+    let cut: Vec<String> = cockpit.read_with(cx, |cockpit, _| {
+        let state = cockpit.state();
+        assert_eq!(state.needs_you_count(), 1);
+        state
+            .cut_off()
+            .map(|session| session.title.clone())
+            .collect()
+    });
+    assert_eq!(cut, ["Before the weekend"]);
 }
 
 #[test]

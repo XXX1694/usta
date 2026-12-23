@@ -32,7 +32,6 @@ use crate::ids;
 
 const DISCARD_NOTE: &str = "It goes back to the last commit. A patch is kept.";
 const DISCARD_NEW_NOTE: &str = "The new file is deleted. A patch is kept.";
-const PUSH_NOTE: &str = "The browser then opens a new pull request.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
@@ -206,27 +205,6 @@ impl Panel {
         let cockpit = self.cockpit.clone();
         ask(question, window, cx, move |_, cx| {
             cockpit.update(cx, |cockpit, cx| cockpit.merge_slot(session, cx));
-        });
-    }
-
-    pub fn confirm_open_pr(
-        &mut self,
-        session: SessionId,
-        branch: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let question = Question {
-            title: format!("Push {branch} to origin?").into(),
-            note: PUSH_NOTE.into(),
-            answer: "Push and open",
-            weight: Weight::Usual,
-        };
-        let cockpit = self.cockpit.clone();
-        ask(question, window, cx, move |_, cx| {
-            cockpit.update(cx, |cockpit, cx| {
-                cockpit.git_act(session, GitAction::OpenPr, cx);
-            });
         });
     }
 }

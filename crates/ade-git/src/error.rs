@@ -33,7 +33,7 @@ pub enum GitError {
     #[error("the worktree has uncommitted changes")]
     SlotDirty,
     #[error("the main worktree is not ready: {0}")]
-    MainNotReady(String),
+    MainNotReady(NotReady),
     #[error("slot {0} now serves another session")]
     SlotTaken(u8),
     #[error("there is no slot {0}")]
@@ -52,6 +52,18 @@ pub enum GitError {
     Watch(#[from] notify::Error),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotReady {
+    #[error("its HEAD is detached")]
+    Detached,
+    #[error("it is on {current}, not on {into}")]
+    OnAnotherBranch { current: String, into: String },
+    #[error("a merge is already in progress")]
+    Merging,
+    #[error("it has uncommitted changes")]
+    Uncommitted,
 }
 
 impl From<gix::Error> for GitError {

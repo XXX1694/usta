@@ -5,6 +5,7 @@ mod composer;
 mod controls;
 mod devices;
 mod drawings;
+mod faults;
 mod first_run;
 mod foundations;
 mod look;
@@ -31,7 +32,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 37] = [
+const SECTIONS: [(&str, Sample); 38] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -53,6 +54,7 @@ const SECTIONS: [(&str, Sample); 37] = [
     ("Cards", components::cards),
     ("Asking", asking::asking),
     ("Troubles", troubles::troubles),
+    ("What stands in the way", faults::faults),
     ("Grouped rows", look::inbox),
     ("Pages", pages::rows),
     ("First run", first_run::steps),

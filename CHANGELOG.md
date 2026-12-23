@@ -36,6 +36,16 @@
 - Write before the agent is ready: the message waits in sight and goes by itself. It is never typed into a question of Claude Code.
 - The draft and the queued messages come back with their session after a restart. A session that was cut off when Usta closed says so and continues with one press.
 - The sidebar says when a limit that is nearly spent resets.
+- A project says what stands in its way, with the button that repairs it: its folder was moved, its disk is not connected, macOS or the permissions keep Usta out, it is read-only, its Claude settings have a mistake (with the line). Usta notices the repair by itself. A moved project keeps its sessions and its worktrees.
+- Adding a folder asks first when it is your home folder, holds everything, or is a part of another project.
+- Git says in plain words why it stopped, and helps: get the commits of the server and push, sign in, set up a server, tell git your name, install git. A conflict changes nothing and can go to the agent as a draft. A folder without git can begin with it in one press.
+- Push on the base branch. The button was dead there before.
+- A session that was cut off in the middle of its work stands under Needs you on Home until it goes on or is archived, for three days.
+- Two agents in the same files are told apart in Changes, and New session says when another agent works in the folder.
+- A history that is damaged or from a newer Usta is kept beside a new one, with your projects, without a terminal. A full disk and settings with a mistake say so in one line, which goes when it is over.
+- Preview offers to start the project with the command Usta knows, which stands beside the button, and says why the app ended: the port is taken, packages or a tool are missing. What a device needs (Xcode, its licence, a simulator, AXe, Android, Chrome) is told where it is needed, with one button.
+- Usta says when it runs from its disk image. Settings can take Usta's lines out of all projects.
+- The Dock icon jumps when an agent needs you and Usta is not in front, also when macOS blocks notifications.
 
 ### Changed
 
