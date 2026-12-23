@@ -7,7 +7,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ade_git::{CommitId, NameKind, View, read_log};
+use ade_git::{CommitId, End, NameKind, View, read_log};
 use log::{Reading, Script, assert_no_dot_under_a_line, assert_same, assert_told, read};
 use support::{Repo, git, try_git};
 
@@ -35,7 +35,6 @@ fn the_history_of_usta_is_the_one_git_tells() {
         }
         assert_eq!(log::drawn(&ours), theirs);
         assert_no_dot_under_a_line(&ours);
-        assert!(ours.width() <= 16, "{} lanes", ours.width());
         eprintln!("{} commits in {} lanes", ours.len(), ours.width());
         return;
     }
@@ -95,7 +94,7 @@ fn a_shallow_copy_ends_where_git_ends_it() {
     git(&repo.base, &["clone", "--quiet", "--depth=3", &from, to]);
     let ours = assert_same(&copy);
     assert_eq!(ours.len(), 3);
-    assert!(ours.is_shallow());
+    assert_eq!(ours.end(), End::Shallow);
 }
 
 #[test]

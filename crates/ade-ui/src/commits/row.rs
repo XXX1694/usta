@@ -89,7 +89,7 @@ fn words_ink(look: &Look, told: &Row<'_>, cx: &App) -> Hsla {
         _ if told.chosen || is_here => theme.foreground,
         Standing::OnlyThere => fill::idle(cx),
         _ if told.commit.is_merge() => fill::idle(cx),
-        _ if own || look.is_at_work(told.at) => fill::control(),
+        _ if own && !look.rests() || look.is_at_work(told.at) => fill::control(),
         _ => theme.muted_foreground,
     };
     ink.opacity(told.ink)

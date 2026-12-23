@@ -14,15 +14,16 @@ use gpui_kit::{
 };
 
 use super::acts;
-use super::around::{fade_above, fade_below, more_branches, where_i_am};
+use super::around::{fade_above, fade_below, more_branches, the_end, where_i_am};
 use super::arriving::Arriving;
-use super::chronicle::{Chronicle, Page};
+use super::chronicle::{Arrived, Chronicle, Page};
 use super::grove::grove;
 use super::live::{Agent, Places, places};
 use super::look::{Lanes, Look};
+use super::makers::Makers;
 use super::row::{Row, row};
 use super::shape::{Shape, uncut};
-use super::state;
+use super::{state, words};
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::motion;
@@ -36,6 +37,8 @@ pub(super) struct Laid {
     stood: Option<Arc<Shape>>,
     places: Arc<Places>,
     agents: Vec<Agent>,
+    makers: Arc<Makers>,
+    arrived: Option<Arrived>,
     kept: u16,
 }
 
@@ -95,7 +98,10 @@ impl Tree {
             names_ink: ink * self.uncut(top, look.shape.top(at + 1)),
         };
         let menu = acts::menu(&self.chronicle, id, maker);
+        let is_here = told.lit;
         row(look, &told, window, cx)
+            .aria_selected(told.chosen || is_here)
+            .when(is_here, |row| row.aria_active_descendant())
             .on_click(cx.listener(move |this, _, _, cx| this.press(id, cx)))
             .test_support()
             .context_menu(menu)
@@ -137,10 +143,12 @@ impl Tree {
     fn lay(&mut self, history: Arc<History>, cx: &App) {
         let turn = self.chronicle.read(cx).turn();
         let agents = self.agents(cx);
+        let makers = self.chronicle.read(cx).makers();
         let before = self.laid.take();
         let known = |laid: &Laid| laid.turn == turn;
         if let Some(laid) = before.as_ref().filter(|laid| known(laid))
             && laid.agents == agents
+            && Arc::ptr_eq(&laid.makers, &makers)
         {
             self.laid = before;
             return;
@@ -160,11 +168,12 @@ impl Tree {
         let as_before = before
             .filter(|before| before.history.shows_every_branch() == history.shows_every_branch());
         let kept = as_before.as_ref().map_or(0, |before| before.kept);
+        let arrived = self.chronicle.read(cx).arrived();
         let stood = as_before.and_then(|before| {
-            if before.turn == turn {
+            if before.arrived == arrived {
                 return before.stood;
             }
-            let arrived = self.chronicle.read(cx).arrived()?;
+            let arrived = arrived?;
             let first = history.commit(arrived.rows)?.id;
             let goes_on = before.history.commit(0).map(|commit| commit.id) == Some(first);
             goes_on.then_some(before.shape)
@@ -173,10 +182,12 @@ impl Tree {
             turn,
             shape,
             stood,
-            places: Arc::new(places(&history, &agents)),
+            places: Arc::new(places(&history, &agents, &makers)),
             kept: kept.max(kept_lanes(&history, &agents)),
             history,
             agents,
+            makers,
+            arrived,
         });
     }
 
@@ -253,7 +264,7 @@ impl Tree {
     ) -> AnyElement {
         let page = self.chronicle.read(cx).page();
         let history = match page {
-            Some(Page::Written(history)) if !history.is_empty() => history,
+            Some(Page::Written(history)) if self.has_commits(cx) => history,
             other => return state::instead(other, &self.chronicle, cx),
         };
         self.lay(Arc::clone(&history), cx);
@@ -262,7 +273,14 @@ impl Tree {
         };
         let hidden = -self.scroll.offset().y;
         let room = self.scroll.bounds().size.height;
-        let below = look.shape.whole() + space::S3 - hidden - room;
+        let ends = words::end(history.end());
+        let foot = if ends.is_some() {
+            token::ROW
+        } else {
+            space::S3
+        };
+        let below = look.shape.whole() + foot - hidden - room;
+        let ends = ends.map(|said| the_end(said, look.edge(), cx));
         let here = where_i_am(&history, cx).map(|row| {
             row.on_click(cx.listener(|this, _, _, cx| this.go_home(cx)))
                 .test_support()
@@ -275,22 +293,28 @@ impl Tree {
             .test_support()
         });
         let rows = self.rows(look, window, cx);
-        let body = div().px(space::S2).pb(space::S3).child(rows);
+        let body = div().px(space::S2).child(rows);
+        let body = match ends {
+            Some(ends) => body.child(ends),
+            None => body.pb(space::S3),
+        };
+        let mut inside = vec![rolled(ids::COMMITS_SCROLL, &self.scroll, body)];
+        if hidden > Pixels::ZERO {
+            inside.push(fade_above(cx));
+        }
+        if below > Pixels::ZERO {
+            inside.push(fade_below(cx));
+        }
         v_flex()
             .size_full()
             .children(here)
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.keys(cx))
-                    .child(rolled(ids::COMMITS_SCROLL, &self.scroll, body))
-                    .when(hidden > Pixels::ZERO, |view| view.child(fade_above(cx)))
-                    .when(below > Pixels::ZERO, |view| view.child(fade_below(cx))),
-            )
+            .child(self.keys(inside, cx))
             .children(more)
             .into_any_element()
+    }
+
+    fn has_commits(&self, cx: &App) -> bool {
+        self.chronicle.read(cx).has_a_tree() == Some(true)
     }
 
     fn go_home(&mut self, cx: &mut Context<Self>) {

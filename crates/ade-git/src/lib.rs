@@ -42,9 +42,9 @@ pub use diff::{FileDiff, changes};
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
-    Commit, CommitDetail, CommitId, Distance, History, Line, Log, MOST_LANES, MOST_OPEN, Name,
+    Commit, CommitDetail, CommitId, Distance, End, History, Line, Log, MOST_LANES, MOST_OPEN, Name,
     NameKind, Part, Standing, TINTS, Telling, View, commit_detail, commit_page, create_branch,
-    find_commit, log_after, read_log, watch_history,
+    find_commit, log_after, read_log, watch_for_git, watch_history,
 };
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
