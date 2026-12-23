@@ -37,6 +37,14 @@ impl Cockpit {
         PanelTab::ALL.into_iter().filter(is_there)
     }
 
+    pub fn show_team(&mut self, cx: &mut Context<Self>) -> bool {
+        let has_a_team = self.shown_session().is_some() && self.team().is_some();
+        if has_a_team {
+            self.show_panel(PanelTab::Team, cx);
+        }
+        has_a_team
+    }
+
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
         if self.view != CenterView::Home {
             self.view = CenterView::Home;

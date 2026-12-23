@@ -225,6 +225,7 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 | A picture | develops over `DEVELOP` 420 ms |
 | A drawing | nodes fade in one after another within `drawing::NODES` 300 ms, lines draw themselves from start to end over `LINES` 340 ms, 540 ms in all, once; with Reduce motion it is simply there. For these 540 ms it asks for frames of its own, because lines that draw themselves would jump at 25 a second; a finished drawing asks for none |
 | The agent at work | its mark moves in one place only: the open session's in its thinking line (`size::MARK` 20), the others in the sidebar. Every other mark is still (`widgets::still_mark`). What it does is seen in the mark (`ade_core::Toil`, read from the activity): it **reads** and its look goes line by line, down and back to the top, it **writes** and the lines are typed from the crown down over a dim head until they join into a whole one, which fades back over half a second and never goes out, it **thinks** or runs something and a wave of light leaves the eye through a grid of dots to the feathers. One round takes `motion::MARK` 2.4 s. Mark, shimmer and living code share one clock of 40 ms (`STEP`), so a second has 25 frames at most |
+| The team | the picture of the team shows only what happened, once: a task given out draws its line over `team::ARRIVES` 300 ms, a message, a task and a report travel as one dot from the one who sent it to the one who got it over `team::TRAVEL` 620 ms, a new row comes in over 300 ms. Then it stands. Nobody's mark moves there, no line runs, and a working agent is told by its turquoise and by what it does in words. While agents work it is drawn once a second for the clocks. A replay asks for frames only while it plays; when it stands or is over it asks for none, and under Reduce motion it goes from event to event, `team::STILL_STEP` 900 ms each, without anything on the way |
 | The end of a turn | the eye of the mark in the header lights up once, over `PRIDE` 1.4 s, and stays lit while the session is ready for review |
 
 **Reduce motion** leaves only changes of state: no shimmer, no moving mark, no pouring; the verb reads "Working…" and the window asks for no frame at all.
@@ -339,6 +340,7 @@ One command, one key, the same in the palette, the app menu and Settings (`short
 | ⌘J | The side panel | VS Code, Cursor |
 | ⌘⇧G, ⌘⇧V | Changes, Preview | VS Code's source control |
 | ⌘⇧D | The device board: the run of this session if one goes, else a new one | Usta |
+| ⌘⇧T | The team of this session | Usta |
 | ⌃\`, ⌃⇧\` | The terminal, a new terminal tab | VS Code |
 | ⌘R, ⌘. | Run the project (sets it up first when there is no approved command), stop it | Xcode |
 | ⌘L | Write to the agent | Cursor, VS Code chat |
