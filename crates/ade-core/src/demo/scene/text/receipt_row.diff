@@ -1,0 +1,6 @@
+@@ -31,2 +31,5 @@ class ExpenseRow
+       title: Text(expense.title),
++      leading: expense.receipt == null
++          ? null
++          : ReceiptThumb(expense: expense.id),
+       trailing: AmountText(expense.amount),

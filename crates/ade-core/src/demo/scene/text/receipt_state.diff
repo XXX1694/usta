@@ -1,0 +1,9 @@
+@@ -4,6 +4,8 @@ class Expense {
+     required this.amount,
+     required this.payer,
+     required this.people,
++    this.receipt,
+   });
+ 
++  final ReceiptState? receipt;
+   Money get share => split.of(payer);
