@@ -9,13 +9,12 @@ use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use crate::breath::{Breath, PAUSE, QUICK};
 use crate::engine::Step;
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
@@ -30,7 +29,7 @@ const NO_PLAN: &str = "Usta could not read the steps of this scenario";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
-const LONGEST_SILENCE_OF_THE_ENGINE: Duration = Duration::from_secs(5);
+const LONGEST_SILENCE_OF_THE_ENGINE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Looked {
@@ -100,6 +99,7 @@ pub(crate) async fn serve(
         .route("/status/", post(status))
         .route("/status", post(status))
         .route("/call/{tool}", post(call))
+        .route("/alive", get(alive))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(shared);
     let task = tokio::spawn(async move {
@@ -249,14 +249,14 @@ struct Waiting {
 }
 
 impl Waiting {
-    async fn decision(&mut self, decided: &mut Decided) -> Option<Value> {
+    async fn decision(&mut self, mut decided: Decided) -> Option<Value> {
         loop {
             let left = self.patience.left();
             if left.is_zero() {
                 break;
             }
             let pause = left.min(LOOK_AGAIN);
-            if let Ok(told) = tokio::time::timeout(pause, &mut *decided).await {
+            if let Ok(told) = tokio::time::timeout(pause, &mut decided).await {
                 self.answered = told.is_ok();
                 return told.ok().flatten();
             }
@@ -265,34 +265,6 @@ impl Waiting {
         let told = decided.try_recv();
         self.answered = told.is_ok();
         told.ok().flatten()
-    }
-
-    async fn engine_is_there(&self) -> bool {
-        let (answer, heard) = oneshot::channel();
-        let _ = self.shared.incoming.send(Incoming::AreYouThere(answer));
-        let heard = tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await;
-        matches!(heard, Ok(Ok(())))
-    }
-
-    async fn answer_in_time(mut self, mut decided: Decided, breath: Breath) {
-        let mut signs = tokio::time::interval(PAUSE);
-        loop {
-            tokio::select! {
-                biased;
-                decision = self.decision(&mut decided) => {
-                    if let Some(decision) = decision {
-                        breath.say(decision.to_string()).await;
-                    }
-                    return;
-                }
-                () = breath.nobody_listens() => return,
-                _ = signs.tick() => {
-                    if self.engine_is_there().await {
-                        breath.sign().await;
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -328,7 +300,7 @@ async fn ask(
         plan: plan_of(&shared, session, &event).await,
     };
     let ask = shared.asks.fetch_add(1, Ordering::Relaxed);
-    let (answer, mut decided) = oneshot::channel();
+    let (answer, decided) = oneshot::channel();
     let sent = shared.incoming.send(Incoming::Ask {
         session,
         ask,
@@ -346,15 +318,22 @@ async fn ask(
         ask,
         answered: false,
     };
-    let json = [(header::CONTENT_TYPE, "application/json")];
-    match tokio::time::timeout(QUICK, waiting.decision(&mut decided)).await {
-        Ok(Some(decision)) => (json, decision.to_string()).into_response(),
-        Ok(None) => StatusCode::NO_CONTENT.into_response(),
-        Err(_) => {
-            let (breath, body) = Breath::new();
-            tokio::spawn(waiting.answer_in_time(decided, breath));
-            (json, body).into_response()
-        }
+    match waiting.decision(decided).await {
+        Some(decision) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            decision.to_string(),
+        )
+            .into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+async fn alive(State(shared): State<Shared>) -> StatusCode {
+    let (answer, heard) = oneshot::channel();
+    let _ = shared.incoming.send(Incoming::AreYouThere(answer));
+    match tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
 

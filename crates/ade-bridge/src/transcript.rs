@@ -1,11 +1,15 @@
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::status::Usage;
+
+const PIECE: usize = 256 * 1024;
+const LONGEST_LINE: usize = 4 * 1024 * 1024;
+const AT_ONCE: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Entry {
@@ -19,6 +23,7 @@ pub struct Tail {
     path: PathBuf,
     offset: u64,
     partial: Vec<u8>,
+    too_long: bool,
     skip_existing: bool,
 }
 
@@ -29,7 +34,7 @@ struct Line {
     #[serde(rename = "aiTitle", default)]
     title: Option<String>,
     #[serde(rename = "isSidechain", default)]
-    sidechain: bool,
+    sidechain: Option<bool>,
     #[serde(default)]
     message: Option<Message>,
 }
@@ -39,7 +44,7 @@ struct Message {
     #[serde(default)]
     content: Value,
     #[serde(default)]
-    usage: Option<Usage>,
+    usage: Value,
 }
 
 impl Tail {
@@ -48,6 +53,7 @@ impl Tail {
             path: path.into(),
             offset: 0,
             partial: Vec::new(),
+            too_long: false,
             skip_existing: false,
         }
     }
@@ -81,22 +87,31 @@ impl Tail {
         if length < self.offset {
             self.offset = 0;
             self.partial.clear();
+            self.too_long = false;
         }
         file.seek(SeekFrom::Start(self.offset))?;
-        let mut fresh = Vec::new();
-        let read = file.read_to_end(&mut fresh)?;
+        let mut fresh = BufReader::with_capacity(PIECE, file).take(AT_ONCE);
+        let mut found = Vec::new();
+        while self.read_on(&mut fresh)? {
+            if self.partial.ends_with(b"\n") {
+                if !std::mem::take(&mut self.too_long) {
+                    found.extend(entries(&self.partial));
+                }
+                self.partial.clear();
+            } else if self.partial.len() >= LONGEST_LINE {
+                self.too_long = true;
+                self.partial.clear();
+            }
+        }
+        self.partial.shrink_to_fit();
+        Ok(found)
+    }
+
+    fn read_on(&mut self, fresh: &mut impl BufRead) -> io::Result<bool> {
+        let room = u64::try_from(LONGEST_LINE - self.partial.len()).unwrap_or(0);
+        let read = fresh.take(room).read_until(b'\n', &mut self.partial)?;
         self.offset += u64::try_from(read).unwrap_or(0);
-        let mut bytes = std::mem::take(&mut self.partial);
-        bytes.extend_from_slice(&fresh);
-        let complete = bytes
-            .iter()
-            .rposition(|byte| *byte == b'\n')
-            .map_or(0, |at| at + 1);
-        self.partial = bytes.split_off(complete);
-        Ok(bytes
-            .split(|byte| *byte == b'\n')
-            .flat_map(entries)
-            .collect())
+        Ok(read > 0)
     }
 }
 
@@ -118,7 +133,7 @@ fn entries(line: &[u8]) -> Vec<Entry> {
             .map(Entry::Title)
             .into_iter()
             .collect(),
-        "assistant" if !line.sidechain => line.message.map(spoken).unwrap_or_default(),
+        "assistant" if line.sidechain != Some(true) => line.message.map(spoken).unwrap_or_default(),
         _ => Vec::new(),
     }
 }
@@ -135,11 +150,12 @@ fn spoken(message: Message) -> Vec<Entry> {
         .filter(|text| !text.is_empty())
         .map(|text| Entry::Text(text.to_owned()))
         .collect();
-    if let Some(usage) = message.usage {
+    if let Ok(usage) = Usage::deserialize(&message.usage) {
         found.push(Entry::Usage {
-            used_tokens: usage.input_tokens
-                + usage.cache_creation_input_tokens
-                + usage.cache_read_input_tokens,
+            used_tokens: usage
+                .input_tokens
+                .saturating_add(usage.cache_creation_input_tokens)
+                .saturating_add(usage.cache_read_input_tokens),
         });
     }
     found

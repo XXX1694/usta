@@ -220,7 +220,6 @@ dependencies = [
  "ade-git",
  "ade-project",
  "axum",
- "futures-core",
  "serde",
  "serde_json",
  "similar 3.3.0",

@@ -8,7 +8,8 @@ pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
-pub(crate) const SILENCE_SECONDS: u64 = 30;
+const PAUSE_SECONDS: u32 = 10;
+const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
 const STALLED_SECONDS: u32 = 30;
 const CURL_TIMED_OUT: u8 = 28;
@@ -34,6 +35,9 @@ impl Forwarder {
             fs::create_dir_all(folder)?;
         }
         let text = script(&self.endpoint, &self.pass);
+        if fs::read_to_string(&self.script).is_ok_and(|written| written == text) {
+            return Ok(());
+        }
         replace_as(&self.script, text.as_bytes(), Some(0o755))
     }
 
@@ -91,41 +95,72 @@ fn script(endpoint: &Path, pass: &Path) -> String {
     let endpoint = quote(&endpoint.to_string_lossy());
     let pass = quote(&pass.to_string_lossy());
     format!(
-        "#!/bin/sh\n\
-         [ -n \"${{{SESSION_VARIABLE}:-}}\" ] || exit 0\n\
-         endpoint={endpoint}\n\
-         pass={pass}\n\
-         stalled=\"$endpoint.stalled\"\n\
-         [ -r \"$endpoint\" ] && [ -r \"$pass\" ] || exit 0\n\
-         {{ IFS= read -r port && IFS= read -r owner; }} < \"$endpoint\" || exit 0\n\
-         kill -0 \"$owner\" 2>/dev/null || exit 0\n\
-         curl=\"$(command -v curl)\" || exit 0\n\
-         route=\"$1\"\n\
-         quiet={ASK_SECONDS}\n\
-         case \"$1\" in\n\
-         ask) limit={ASK_SECONDS} quiet={SILENCE_SECONDS} ;;\n\
-         guard) route=ask limit={GUARD_SECONDS} ;;\n\
-         status) limit=2 ;;\n\
-         *) limit=5 ;;\n\
-         esac\n\
-         if [ -e \"$stalled\" ]; then\n\
-         case \"$1\" in guard | status)\n\
-         since=0\n\
-         {{ IFS= read -r since; }} < \"$stalled\"\n\
-         [ $(($(date +%s) - ${{since:-0}})) -ge {STALLED_SECONDS} ] || exit 0 ;;\n\
-         esac\n\
-         fi\n\
-         answer=\"$(\"$curl\" -s -m \"$limit\" --speed-limit 1 --speed-time \"$quiet\" \\\n\
-         -X POST -H 'Content-Type: application/json' -H 'Expect:' \\\n\
-         -H \"@$pass\" -H \"X-Usta-Session: ${SESSION_VARIABLE}\" \\\n\
-         --data-binary @- \"http://127.0.0.1:$port/$route/${{2:-}}\" 2>/dev/null)\"\n\
-         code=$?\n\
-         if [ $code = {CURL_TIMED_OUT} ] && [ \"$1\" != ask ]; then\n\
-         date +%s > \"$stalled\"\n\
-         fi\n\
-         [ $code = 0 ] || exit 0\n\
-         [ ! -e \"$stalled\" ] || rm -f \"$stalled\"\n\
-         [ \"$1\" = notify ] || printf '%s' \"${{answer#\"${{answer%%[! ]*}}\"}}\"\n\
-         exit 0\n"
+        r#"#!/bin/sh
+[ -n "${{{SESSION_VARIABLE}:-}}" ] || exit 0
+endpoint={endpoint}
+pass={pass}
+stalled="$endpoint.stalled"
+pause={PAUSE_SECONDS}
+[ -r "$endpoint" ] && [ -r "$pass" ] || exit 0
+{{ IFS= read -r port && IFS= read -r owner; }} < "$endpoint" || exit 0
+kill -0 "$owner" 2>/dev/null || exit 0
+curl="$(command -v curl)" || exit 0
+usta="http://127.0.0.1:$port"
+
+call() {{
+  exec "$curl" -s -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:'     -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" --data-binary @- "$usta/$2" 2>/dev/null
+}}
+
+watch() {{
+  silent=0
+  while :; do
+    sleep "$pause" & nap=$!
+    trap 'kill "$nap" 2>/dev/null; exit 0' TERM
+    wait "$nap"
+    kill -0 "$1" 2>/dev/null || exit 0
+    if "$curl" -s -f -m 3 "$usta/alive"; then
+      silent=0
+    else
+      silent=$((silent + 1))
+    fi
+    if [ "$silent" -ge {MOST_SILENT} ]; then
+      kill "$1" 2>/dev/null
+      exit 0
+    fi
+  done
+}}
+
+if [ "$1" = ask ]; then
+  exec 3<&0
+  (call {ASK_SECONDS} "ask/${{2:-}}") <&3 &
+  asked=$!
+  (watch "$asked") </dev/null >/dev/null 2>&1 &
+  watching=$!
+  exec 3<&-
+  trap 'kill "$asked" "$watching" 2>/dev/null; exit 0' TERM INT HUP
+  wait "$asked"
+  kill "$watching" 2>/dev/null
+  exit 0
+fi
+
+route="$1"
+limit=5
+case "$1" in
+guard) route=ask limit={GUARD_SECONDS} ;;
+status) limit=2 ;;
+esac
+if [ -e "$stalled" ] && [ "$1" != notify ]; then
+  since=0
+  {{ IFS= read -r since; }} < "$stalled"
+  [ $(($(date +%s) - ${{since:-0}})) -ge {STALLED_SECONDS} ] || exit 0
+fi
+answer="$(call "$limit" "$route/${{2:-}}")"
+code=$?
+[ $code != {CURL_TIMED_OUT} ] || date +%s > "$stalled"
+[ $code = 0 ] || exit 0
+[ ! -e "$stalled" ] || rm -f "$stalled"
+[ "$1" = notify ] || printf '%s' "$answer"
+exit 0
+"#
     )
 }

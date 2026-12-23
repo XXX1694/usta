@@ -139,21 +139,18 @@ impl Proof {
                 },
             ),
             TracePayload::Command {
-                command, exit_code, ..
-            } if TESTING.iter().any(|sign| command.contains(sign)) => {
-                if let Some(code) = exit_code {
-                    let command = short(command);
-                    latest(
-                        &mut self.ran,
-                        ProvenCheck {
-                            name: String::new(),
-                            command,
-                            passed: *code == 0,
-                            at,
-                        },
-                    );
-                }
-            }
+                command,
+                exit_code: Some(code),
+                ..
+            } if TESTING.iter().any(|sign| command.contains(sign)) => latest(
+                &mut self.ran,
+                ProvenCheck {
+                    name: String::new(),
+                    command: short(command),
+                    passed: *code == 0,
+                    at,
+                },
+            ),
             TracePayload::Device {
                 action,
                 detail,

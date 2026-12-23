@@ -41,7 +41,6 @@ bytes = "1.12.2"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
 dispatch2 = "0.3.1"
 futures-channel = "0.3.34"
-futures-core = "0.3.34"
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
 gpui-kit = "1.0.0"
 h2 = "0.4.21"
