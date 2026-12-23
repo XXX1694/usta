@@ -149,7 +149,15 @@ fn a_turn_that_was_cut_needs_the_person_until_it_goes_on_or_is_archived(cx: &mut
     let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
     assert_eq!(shown, Some(cut.id), "the counter leads there");
 
-    cockpit.update(cx, |cockpit, cx| cockpit.archive_session(cut.id, true, cx));
+    let other = rested(support::session(&atlas, "Dark mode", AgentStatus::Working));
+    feed_all(&[&other], cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
+    let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
+    assert_eq!(shown, Some(other.id), "and then to the next one");
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.archive_session(other.id, true, cx);
+        cockpit.archive_session(cut.id, true, cx);
+    });
     assert_eq!(needs(cx), (0, Vec::new()));
     let mut goes_on = cut.clone();
     goes_on.agent_status = AgentStatus::Working;
