@@ -5,7 +5,8 @@ use gpui_kit::{
 
 use super::{
     GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowBoard, ShowChanges,
-    ShowPreview, StopAgent, ToggleCommits, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
+    ShowPreview, ShowTeam, StopAgent, ToggleCommits, TogglePanel, ToggleSidebar, ToggleTerminal,
+    anywhere,
 };
 use crate::offscreen;
 use crate::quit;
@@ -105,6 +106,7 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action("Changes", ShowChanges),
                 MenuItem::action("Preview", ShowPreview),
                 MenuItem::action("Device Board", ShowBoard),
+                MenuItem::action("Team", ShowTeam),
             ],
         ),
         menu(

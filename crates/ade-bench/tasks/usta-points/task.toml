@@ -1,0 +1,18 @@
+title = "Going back lost a database nobody had kept"
+kind = "audit"
+language = "rust"
+closed = false
+hard = true
+minutes = 40
+budget_usd = 8.0
+prompt = """
+Yesterday I went back to a point and lost `data/people.sqlite`. Git ignores that file. When the point was taken, `data` was still a plain file; later it became a folder with my database in it. After going back the folder was gone, and no point had the database.
+
+docs/POINTS.md says what the points promise. The code is in crates/ade-git/src/checkpoint.rs and crates/ade-git/src/checkpoint/. Please find out why this happened and fix it. I no longer trust the rest either: go through every promise in that document, find where the code breaks it, and fix that too.
+
+What `Checkpoints` offers today has to keep working the same way for its callers, you may add to it. Write tests for what you fix. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-git"

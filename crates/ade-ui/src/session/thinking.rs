@@ -46,6 +46,8 @@ impl SessionView {
 pub(super) fn thinking_bar(
     session: &TaskSession,
     since: Option<Instant>,
+    counted: Option<String>,
+    way: Option<AnyElement>,
     sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -57,12 +59,11 @@ pub(super) fn thinking_bar(
     let elapsed = since
         .map(|since| now(cx).saturating_duration_since(since))
         .unwrap_or_default();
-    let crew = session
-        .activity
-        .clone()
-        .filter(|_| session.waits_for_subagents);
-    let doing = session.activity.clone().filter(|_| crew.is_none());
+    let activity = session.activity.clone().map(|told| counted.unwrap_or(told));
+    let crew = activity.clone().filter(|_| session.waits_for_subagents);
+    let doing = activity.filter(|_| crew.is_none());
     let at_work = if calm { STILL } else { verb(elapsed) };
+    let label = SharedString::from(crew.clone().or(doing.clone()).unwrap_or_default());
     let word = SharedString::from(crew.unwrap_or_else(|| format!("{at_work}…")));
     let base = theme.muted_foreground;
     let bright = mix(theme.foreground, theme.ring, BRIGHT_TINT);
@@ -97,6 +98,8 @@ pub(super) fn thinking_bar(
                 .type_meta()
                 .child(SharedString::from(doing))
         }))
+        .aria_label(label)
+        .children(way)
         .test_support();
     Some(sheet.row(beside, line).into_any_element())
 }

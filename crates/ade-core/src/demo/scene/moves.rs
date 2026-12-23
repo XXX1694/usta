@@ -192,6 +192,16 @@ impl Teller {
                 self.session.attention = None;
             }
             Move::Calls(..) => {}
+            Move::Hires(by, hire) => self.hires(*by, hire),
+            Move::Writes {
+                by,
+                to,
+                line,
+                text,
+                wakes,
+            } => self.writes((*by, *to), (line, text), *wakes),
+            Move::HandsIn(at, text, tokens) => self.hands_in(*at, text, *tokens),
+            Move::Fails(at, why) => self.fails(*at, why),
         }
     }
 
@@ -201,6 +211,7 @@ impl Teller {
     }
 
     fn begins(&mut self, who: Who, step: &'static Step) {
+        self.goes_on(who);
         let by = match who {
             Who::Main => None,
             Who::Helper(at) => self.member(at),

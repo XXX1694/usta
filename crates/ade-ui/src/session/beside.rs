@@ -1,0 +1,127 @@
+use ade_core::{EventId, UserReply};
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::button::Button;
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Context, EventEmitter, ListOffset, Pixels, Window, px};
+
+use super::SessionView;
+use crate::cockpit::PanelTab;
+use crate::ids;
+use crate::words::Words as _;
+
+const SHOW_THE_TEAM: &str = "Show the team";
+const MOST_OF_A_CARD: f32 = 0.6;
+
+pub struct CardsMoved;
+
+impl EventEmitter<CardsMoved> for SessionView {}
+
+impl SessionView {
+    pub(super) fn way_to_the_team(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let cockpit = self.cockpit.read(cx);
+        let is_in_sight = cockpit.panel_shown() && cockpit.panel_tab() == PanelTab::Team;
+        cockpit.team().filter(|_| !is_in_sight)?;
+        let button = Button::new(ids::SESSION_TEAM)
+            .label(SHOW_THE_TEAM)
+            .word(cx.theme().muted_foreground, cx)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.cockpit.update(cx, |cockpit, cx| {
+                    cockpit.show_team(cx);
+                });
+            }));
+        Some(button.into_any_element())
+    }
+
+    pub fn go_to(&mut self, key: EventId, cx: &mut Context<Self>) -> bool {
+        let state = self.cockpit.read(cx).state();
+        let timeline = self.shown.and_then(|shown| state.timeline(shown));
+        let place = timeline.and_then(|told| {
+            let mut items = told.items().iter();
+            items.position(|item| item.key() == key)
+        });
+        let Some(ix) = place else {
+            return false;
+        };
+        if self.expanded.insert(key) {
+            self.folds.mark(key, cx);
+        }
+        self.list.pause_following_tail();
+        self.list.remeasure_items(ix..ix + 1);
+        self.list.scroll_to(ListOffset {
+            item_ix: ix,
+            offset_in_item: Pixels::ZERO,
+        });
+        self.walk.go(key);
+        cx.notify();
+        true
+    }
+
+    pub(crate) fn reach_card(
+        &mut self,
+        card: EventId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let asked = self.asked(cx).into_iter().find(|(_, key)| *key == card);
+        let item = asked.and_then(|(row, _)| Some((row, self.item_at(row, cx)?.0)));
+        if let Some((row, item)) = item {
+            self.reach(row, &item, window, cx);
+        }
+    }
+
+    pub(crate) fn shows_card(&self, card: EventId) -> bool {
+        let seen = self.cards.is_seen(card);
+        seen.unwrap_or_else(|| self.list.is_following_tail())
+    }
+
+    fn asked(&self, cx: &App) -> Vec<(usize, EventId)> {
+        let state = self.cockpit.read(cx).state();
+        let timeline = self.shown.and_then(|shown| state.timeline(shown));
+        let items = timeline.into_iter().flat_map(|told| told.items());
+        items
+            .enumerate()
+            .filter(|(_, item)| item.awaits_user())
+            .map(|(row, item)| (row, item.key()))
+            .collect()
+    }
+
+    fn sights(&self, cx: &App) -> Vec<(EventId, bool)> {
+        if self.cards.is_empty() {
+            return Vec::new();
+        }
+        let view = self.list.viewport_bounds();
+        let is_seen = |(row, key): (usize, EventId)| {
+            let foot = self.foot_of(row, key);
+            let is_seen = foot.is_some_and(|(foot, height)| {
+                let above = height.min(view.size.height) * MOST_OF_A_CARD;
+                foot <= view.bottom() + px(1.) && foot - above >= view.top()
+            });
+            (key, is_seen)
+        };
+        let asked = self.asked(cx).into_iter();
+        let held = asked.filter(|(_, card)| self.cards.holds(*card));
+        held.map(is_seen).collect()
+    }
+
+    pub(super) fn cards_moved(&self, cx: &App) -> bool {
+        let mut sights = self.sights(cx).into_iter();
+        sights.any(|(card, seen)| self.cards.is_seen(card) != Some(seen))
+    }
+
+    pub(super) fn tell_of_the_cards(&self, cx: &mut Context<Self>) {
+        for (card, seen) in self.sights(cx) {
+            self.cards.saw(card, seen);
+        }
+        cx.emit(CardsMoved);
+    }
+
+    pub(crate) fn answer_from_beside(
+        &mut self,
+        card: EventId,
+        reply: UserReply,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.reply(card, reply, window, cx);
+    }
+}

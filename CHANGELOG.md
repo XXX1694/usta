@@ -17,6 +17,9 @@
 
 ### Added
 
+- The team: when Claude gives work to several agents, a tab of the side panel (`⌘⇧T`) shows them as one list: who called whom, what each does, how long and beside whom it worked, who waits for you and which file two of them changed. A click on an agent opens its task, steps, report and files, with one step to its place in the chat or to its changes. When the question of an agent is out of sight in the chat, it can be answered there. Replay shows in a few seconds how the work went.
+- The chat and the team tell the same time, name and number of agents. An agent called by another agent has its own sign, not the one of its caller.
+- The chat names whom an agent wrote to, and says when a message did not arrive.
 - The first start leads to the first answer: Usta finds Claude Code and your account by itself, installs or signs in with one click in a terminal you can watch, and after you choose a folder the chat is open with three first tasks to try. What you install or change later is noticed without a restart.
 - New session says what is missing, with the same button. The rarely used choices are one line that unfolds.
 - See a demo, a button on the first screen: a second window with sample projects, without an account.

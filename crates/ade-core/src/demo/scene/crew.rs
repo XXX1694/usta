@@ -45,6 +45,7 @@ impl Teller {
             let mut member = Member {
                 launch,
                 agent,
+                name: None,
                 running: None,
             };
             match &helper.ending {
@@ -76,6 +77,7 @@ impl Teller {
         self.duty = Some(Member {
             launch,
             agent: role.to_lowercase(),
+            name: None,
             running: None,
         });
     }

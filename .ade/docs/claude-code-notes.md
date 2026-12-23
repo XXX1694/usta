@@ -140,6 +140,16 @@ Documented (hooks, statusline, errors, agent-teams pages), unless a line says "s
 - Seen in two `claude -p` probes: a message between agents is an ordinary call of the tool `SendMessage`. `PreToolUse` and `PostToolUse` carry the sender in `agent_id` (absent for the main agent), the addressee in `tool_input.to`, a line in `summary` and the text in `message`. `tool_response` says `success`, and `resumedAgentId` when a finished agent was woken; a new `SubagentStart` with the same `agent_id` follows, and later one more `SubagentStop` and one more notification of the same task.
 - Seen: a name works only with `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`. Then the `Agent` tool takes `name`, and its `PostToolUse` ties the name to `tool_response.agentId`. Without it a message to a name ends with `success: false` and "No agent named …"; a message to the id of an agent arrives.
 
+## Rounds of a subagent and nested ones (2026-12-23, from the two probes above, unless a line says "documented")
+
+- **A subagent works in rounds.** A finished one that gets a message fires a new `SubagentStart` with the same `agent_id`, works, and fires `SubagentStop` again. `<tool-use-id>` of a `<task-notification>` names the round: it is the call of `Agent` that launched it, or the call of `SendMessage` that woke it.
+- **A notification can be late.** Seen: the note of the second round of an agent came after `SubagentStart` of its third. Usta takes the cost from such a note and does not end the agent.
+- `SendMessage` answers `queuedForAgent: true` for an agent at work, `resumedAgentId` for one that slept, `success: false` with a `message` when nobody was found. `pin {id, name}` ties a name to an id. The order of `SubagentStart` and `PostToolUse(SendMessage)` differs from call to call.
+- `<subagent_tokens>` is the size of the last request, not a sum: the later figure of an agent replaces the earlier one.
+- `SubagentStop.last_assistant_message` is the report. For a nested agent it is the only one that reaches a hook: its notification goes to the agent that launched it. An agent also fires `SubagentStop` while its own background agents still work; Usta does not take that for a report.
+- Documented (agent-teams, tools pages): there is no broadcast, one message goes to one agent. With agent teams on, a named agent in an interactive terminal starts as a teammate; with `-p` it stays an ordinary subagent. A teammate that goes idle has already sent its last words to the lead. How a subagent addresses the main agent is not documented.
+- `TeammateIdle` is not among the hooks Usta installs. The bridge understands it.
+
 ## Read and seen on 2026-12-23 (2.1.357)
 
 What the harness relies on is in `docs/HARNESS.md`, Facts about Claude Code. Beside it:

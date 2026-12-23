@@ -9,21 +9,42 @@ pub enum PanelTab {
     Changes,
     Preview,
     Terminal,
+    Team,
 }
 
 impl PanelTab {
-    pub const ALL: [PanelTab; 3] = [PanelTab::Changes, PanelTab::Preview, PanelTab::Terminal];
+    pub const ALL: [PanelTab; 4] = [
+        PanelTab::Changes,
+        PanelTab::Preview,
+        PanelTab::Terminal,
+        PanelTab::Team,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             PanelTab::Changes => "Changes",
             PanelTab::Preview => "Preview",
             PanelTab::Terminal => "Terminal",
+            PanelTab::Team => "Team",
         }
     }
 }
 
 impl Cockpit {
+    pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
+        let has_a_team = self.team().is_some();
+        let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;
+        PanelTab::ALL.into_iter().filter(is_there)
+    }
+
+    pub fn show_team(&mut self, cx: &mut Context<Self>) -> bool {
+        let has_a_team = self.shown_session().is_some() && self.team().is_some();
+        if has_a_team {
+            self.show_panel(PanelTab::Team, cx);
+        }
+        has_a_team
+    }
+
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
         self.leave_commit(cx);
         if self.view != CenterView::Home {

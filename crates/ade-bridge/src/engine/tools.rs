@@ -9,6 +9,8 @@ use serde_json::Value;
 
 use super::Live;
 use super::asks::NOT_ALLOWED;
+use super::hand_in::used_by;
+use super::letters::is_letter;
 use super::running::{Outcome, settled};
 use crate::agent::Agent;
 use crate::describe::{
@@ -32,7 +34,9 @@ impl Live {
         self.call_begins(by, call);
         let tool = call.tool_name.as_str();
         let named = call.named.as_deref();
-        self.uses_a_tool(by, activity(tool, &call.tool_input, named));
+        let doing = self.writing(tool, &call.tool_input);
+        let doing = doing.unwrap_or_else(|| activity(tool, &call.tool_input, named));
+        self.uses_a_tool(by, doing);
         match tool {
             "TodoWrite" if by.is_main() => self.todos(&call.tool_input),
             "TaskUpdate" if by.is_main() => self.task_update(&call.tool_input),
@@ -74,6 +78,9 @@ impl Live {
                     exit_code: None,
                     output: String::new(),
                 });
+        }
+        if is_letter(tool) {
+            return self.letter(by, input);
         }
         let kind = if is_subagent(tool) {
             TraceKind::Subagent
@@ -126,26 +133,25 @@ impl Live {
         if is_silent(tool) {
             return;
         }
-        let row = self.ended(by, tool, input, id);
+        let mut row = self.ended(by, tool, input, id);
+        let said = output(response, OUTPUT_LIMIT);
+        if is_letter(tool) {
+            self.letter_went(&mut row, input, id, response);
+        }
         if is_subagent(tool)
             && let Some(launched) = response.get("agentId").and_then(Value::as_str)
         {
             let apart = response.get("status").and_then(Value::as_str) == Some(LAUNCHED);
+            self.joins(launched, by, input, &row, id);
             self.crew.launched(launched, row.id, apart);
-            let number = |field: &str| response.get(field).and_then(Value::as_u64);
-            if let Some(tokens) = number("totalTokens") {
-                let used = Used {
-                    tokens,
-                    tools: number("totalToolUseCount")
-                        .and_then(|count| u32::try_from(count).ok())
-                        .unwrap_or_default(),
-                    milliseconds: number("totalDurationMs").unwrap_or_default(),
-                };
+            if let Some(used) = used_by(response) {
                 let model = response.get("resolvedModel").and_then(Value::as_str);
                 self.agent_spent(launched, model, used, bus);
             }
+            if !apart {
+                self.came_back(launched, response, &said, bus);
+            }
         }
-        let said = output(response, OUTPUT_LIMIT);
         bus.publish_trace(settled(row, Outcome::of(response, said)));
     }
 
@@ -159,6 +165,21 @@ impl Live {
             milliseconds: used.milliseconds,
         };
         bus.publish(BusEvent::AgentSpent(self.session.id, Arc::new(spent)));
+    }
+
+    fn joins(
+        &mut self,
+        id: &str,
+        by: &Agent,
+        input: &Value,
+        launch: &TraceEvent,
+        call: Option<&str>,
+    ) {
+        let known = self.crew.signature(id).1;
+        let name = input.get("name").and_then(Value::as_str);
+        self.roster.launched(id, by, name, call);
+        self.roster
+            .stood_under(id, known.filter(|under| *under != launch.id));
     }
 
     pub(super) fn tool_failed(

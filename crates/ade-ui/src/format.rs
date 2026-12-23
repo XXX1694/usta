@@ -72,6 +72,52 @@ fn under_home(path: &Path, home: Option<&Path>) -> String {
     }
 }
 
+const ENDS_A_PATH: [char; 10] = ['"', '\'', '`', ')', '(', '<', '>', ',', ';', '|'];
+const TRAILING: [char; 3] = ['.', ':', '!'];
+const PARTS_KEPT: usize = 2;
+
+fn nearer(path: &str, root: &Path) -> Option<String> {
+    let names = path
+        .split('/')
+        .filter(|name| !name.is_empty() && *name != "~");
+    let names: Vec<&str> = names.collect();
+    if names.len() <= PARTS_KEPT {
+        return None;
+    }
+    if let Ok(inside) = Path::new(path).strip_prefix(root)
+        && root.is_absolute()
+        && !inside.as_os_str().is_empty()
+    {
+        return Some(inside.display().to_string());
+    }
+    Some(names[names.len() - PARTS_KEPT..].join("/"))
+}
+
+pub fn without_the_machine(text: &str, root: &Path) -> String {
+    let mut told = String::with_capacity(text.len());
+    let mut rest = text;
+    let starts = |rest: &str, before: Option<char>| {
+        let is_apart = before.is_none_or(|it| it.is_whitespace() || ENDS_A_PATH.contains(&it));
+        is_apart && (rest.starts_with('/') || rest.starts_with("~/"))
+    };
+    while let Some(next) = rest.chars().next() {
+        if !starts(rest, told.chars().last()) {
+            told.push(next);
+            rest = &rest[next.len_utf8()..];
+            continue;
+        }
+        let is_end = |it: char| it.is_whitespace() || ENDS_A_PATH.contains(&it);
+        let whole = &rest[..rest.find(is_end).unwrap_or(rest.len())];
+        let path = whole.trim_end_matches(TRAILING);
+        match nearer(path, root) {
+            Some(near) => told.push_str(&near),
+            None => told.push_str(path),
+        }
+        rest = &rest[path.len()..];
+    }
+    told
+}
+
 pub fn split_path(path: &str) -> (&str, &str) {
     match path.rfind('/') {
         Some(at) => path.split_at(at + 1),
@@ -150,5 +196,39 @@ mod tests {
         assert_eq!(disk(1_536), "1.5 KB");
         assert_eq!(disk(340 * 1_048_576), "340 MB");
         assert_eq!(disk(1_288_490_189), "1.2 GB");
+    }
+
+    #[test]
+    fn a_path_of_this_machine_is_told_from_the_project() {
+        let near = |text: &str| without_the_machine(text, Path::new("/private/tmp/x/receipts"));
+        assert_eq!(
+            near("money.py is written at /private/tmp/x/receipts/src/money.py."),
+            "money.py is written at src/money.py."
+        );
+        assert_eq!(
+            near("See `/Users/dev/notes/plan.md`, then go on"),
+            "See `notes/plan.md`, then go on"
+        );
+        assert_eq!(
+            near("Checked /private/tmp/x/receipts"),
+            "Checked x/receipts"
+        );
+        assert_eq!(near("~/work/shop/a.rs:12 fails"), "shop/a.rs:12 fails");
+        assert_eq!(near("cat /private/tmp/x/receipts/a.py"), "cat a.py");
+    }
+
+    #[test]
+    fn what_is_no_long_path_stays_as_it_was_written() {
+        let near = |text: &str| without_the_machine(text, Path::new("/work/shop"));
+        for text in [
+            "Use /compact and/or /clear",
+            "https://example.dev/a/b/c is up",
+            "Чеки лежат в receipts/, семь тестов",
+            "a / b",
+            "/",
+            "",
+        ] {
+            assert_eq!(near(text), text);
+        }
     }
 }

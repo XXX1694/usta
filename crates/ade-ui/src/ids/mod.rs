@@ -16,6 +16,7 @@ mod permission;
 mod preview;
 mod readiness;
 mod subagent;
+mod team;
 mod worktrees;
 
 pub use board::*;
@@ -31,6 +32,7 @@ pub use permission::*;
 pub use preview::*;
 pub use readiness::*;
 pub use subagent::*;
+pub use team::*;
 pub use worktrees::*;
 
 pub const REFUSAL_QUIT: &str = "refusal-quit";

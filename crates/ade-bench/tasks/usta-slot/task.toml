@@ -1,0 +1,16 @@
+title = "A line typed into a free copy is gone"
+kind = "race"
+language = "rust"
+closed = false
+hard = true
+minutes = 30
+budget_usd = 6.0
+prompt = """
+I had the folder of a free slot open in my editor and typed a line into `src/lib.txt`, a file that git knows. At the same moment a new session took that slot. My line is gone, and there is no backup of it either. It does not happen every time: most times I find what I typed in the backup.
+
+docs/SLOTS.md says what must never happen with slots. The code is in crates/ade-git (pool.rs is where it starts). Please find out how my line could be lost, and make sure nothing typed into a slot can get lost on that way any more. Write a test that shows it. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-git"

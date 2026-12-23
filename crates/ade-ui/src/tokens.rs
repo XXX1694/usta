@@ -4,6 +4,8 @@ use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, 
 
 pub mod commits;
 pub mod drawing;
+pub mod team;
+pub mod toc;
 pub mod welcome;
 pub mod space {
     use gpui_kit::{Pixels, px};
@@ -255,11 +257,6 @@ pub mod markdown {
     pub const INLINE_CODE: Pixels = px(14.4);
     pub const CELL: Pixels = px(6.);
     pub const CELL_TEXT: Pixels = px(15.);
-}
-
-pub mod toc {
-    pub const LOGO: f32 = 0.85;
-    pub const HOVERED: f32 = 0.5;
 }
 
 pub mod sheet {
