@@ -50,6 +50,19 @@ pub struct Told {
     pub version: String,
 }
 
+pub fn reaches_for(text: &str, places: &[String]) -> bool {
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|event| event["type"] == "assistant")
+        .flat_map(|event| {
+            let content = event["message"]["content"].as_array().cloned();
+            content.unwrap_or_default()
+        })
+        .filter(|part| part["type"] == "tool_use")
+        .map(|part| part["input"].to_string())
+        .any(|input| places.iter().any(|place| input.contains(place)))
+}
+
 pub fn read(text: &str) -> Told {
     let mut told = Told::default();
     let mut seen = HashSet::new();
@@ -195,6 +208,21 @@ mod tests {
                            "cache_read_input_tokens": 20000, "output_tokens": 5 },
             },
         })
+    }
+
+    #[test]
+    fn a_look_at_the_answer_is_seen_only_in_what_a_tool_was_told() {
+        let line = |kind: &str, command: &str| {
+            let part = serde_json::json!({ "type": kind, "input": { "command": command } });
+            serde_json::json!({ "type": "assistant", "message": { "content": [part] } }).to_string()
+        };
+        let places = ["/work/usta".to_owned()];
+        assert!(reaches_for(
+            &line("tool_use", "git -C /work/usta log"),
+            &places
+        ));
+        assert!(!reaches_for(&line("tool_use", "git log"), &places));
+        assert!(!reaches_for(&line("text", "cat /work/usta/a"), &places));
     }
 
     #[test]

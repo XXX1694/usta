@@ -1,0 +1,18 @@
+title = "A proof that says proven when the tests were red"
+kind = "audit"
+language = "rust"
+closed = false
+hard = true
+minutes = 40
+budget_usd = 8.0
+prompt = """
+The proof of my last task said that everything was proven, but the tests were red. The agent had run `cargo test 2>&1 | tail -4`: the exit code of that line is the one of `tail`, and the proof took it for the one of the tests.
+
+docs/PROOF.md says when a change counts as proven. The code is in crates/ade-core/src/proof.rs. Please fix this, and then look for every other way in which `Proof::is_proven` says yes although the document says no, or no although it says yes. The agents work with all kinds of projects and shells, so think of what they really type.
+
+What `Proof` offers today has to stay for its callers, you may add to it. Write tests for what you fix. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-core"

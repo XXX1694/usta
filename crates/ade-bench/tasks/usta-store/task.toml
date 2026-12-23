@@ -1,0 +1,16 @@
+title = "Rows of the feed that were never written down"
+kind = "reliability"
+language = "rust"
+closed = true
+hard = true
+minutes = 35
+budget_usd = 8.0
+prompt = """
+After a restart some rows of the feed were missing. The log had `failed to persist bus events` from the time when a backup program was reading the database.
+
+docs/RECORDER.md says what the recorder promises. The code is in crates/ade-core/src/recorder.rs, it writes with crates/ade-core/src/store. Please make it keep its promises, all of them. What the crate offers today has to stay for its callers. Write tests for it. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-core"
