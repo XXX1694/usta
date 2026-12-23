@@ -133,19 +133,28 @@ fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<
         .project_id
         .and_then(|project| cockpit.hook_health(project));
     match health {
-        Some(Health::Missing | Health::Outdated) => {
-            return Some(Stands::asks(
-                "Usta cannot hear Claude Code in this project",
-                "Its hooks are missing. Install them, and the chat comes alive.",
-                Acts::only(Act::InstallHooks),
-            ));
-        }
-        Some(Health::Unreadable) => {
-            return Some(Stands::asks(
-                "Usta cannot hear Claude Code in this project",
-                "Fix .claude/settings.local.json, it is not valid JSON. The terminal works.",
-                Acts::only(Act::ShowTerminal),
-            ));
+        Some(health @ (Health::Missing | Health::Outdated | Health::Unreadable)) => {
+            let fault = session
+                .project_id
+                .and_then(|project| cockpit.fault_of_project(project))
+                .filter(|fault| fault.waits);
+            return Some(match (fault, health) {
+                (Some(fault), _) => Stands::asks(
+                    fault.headline(),
+                    fault.advice(),
+                    Acts::only(fault.answer().map_or(Act::ShowTerminal, Act::Repair)),
+                ),
+                (None, Health::Unreadable) => Stands::asks(
+                    "Usta cannot hear Claude Code in this project",
+                    "Fix .claude/settings.local.json, it is not valid JSON. The terminal works.",
+                    Acts::only(Act::ShowTerminal),
+                ),
+                (None, _) => Stands::asks(
+                    "Usta cannot hear Claude Code in this project",
+                    "Its hooks are missing. Install them, and the chat comes alive.",
+                    Acts::only(Act::InstallHooks),
+                ),
+            });
         }
         _ => {}
     }

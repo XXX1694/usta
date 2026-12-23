@@ -22,6 +22,7 @@ pub enum Act {
     AnswerThere,
     OpenShell,
     OpenPage(&'static str),
+    Repair(&'static str),
 }
 
 impl Act {
@@ -43,6 +44,7 @@ impl Act {
             Act::OpenPage(USAGE) => "Open usage settings",
             Act::OpenPage(ON_HOLD) => "Open account page",
             Act::OpenPage(_) => "Open billing",
+            Act::Repair(label) => label,
         }
     }
 }

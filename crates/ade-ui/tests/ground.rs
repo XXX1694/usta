@@ -12,14 +12,15 @@ use std::time::Duration;
 use ade_bridge::{Forwarder, Health, Installer};
 use ade_core::{AgentStatus, BusEvent, Project, ProjectId, Store};
 use ade_project::settings_file;
-use ade_ui::cockpit::{CenterView, Cockpit};
-use ade_ui::{ids, projects, toasts};
+use ade_ui::cockpit::{CenterView, Choices, Cockpit};
+use ade_ui::{Shell, ids, projects, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
+use support::failing::{headline, offers};
 use support::settings::click;
-use support::{cockpit, feed, frame, open, session};
+use support::{cockpit, feed, frame, open, session, use_fake_agent};
 
 const LATER: Duration = Duration::from_secs(4);
 
@@ -72,7 +73,7 @@ impl Stand {
     }
 }
 
-fn stand(cx: &mut TestAppContext) -> (Stand, Entity<ade_ui::Shell>, &mut VisualTestContext) {
+fn stand(cx: &mut TestAppContext) -> (Stand, Entity<Shell>, &mut VisualTestContext) {
     let base = TempDir::new().unwrap();
     let place = base.path().canonicalize().unwrap();
     let home = place.join("usta-data");
@@ -214,6 +215,44 @@ fn broken_settings_name_the_line_and_their_repair_is_noticed(cx: &mut TestAppCon
     assert_eq!(stand.health(shop, cx), Some(Health::Installed));
     let kept = fs::read_to_string(&file).unwrap();
     assert!(kept.contains("\"model\": \"opus\""), "{kept}");
+}
+
+fn chat_in(stand: &Stand, shell: &Entity<Shell>, shop: ProjectId, cx: &mut VisualTestContext) {
+    let agent = stand.folder("agent");
+    use_fake_agent(shell, &agent, cx);
+    cx.update(|window, cx| {
+        stand.cockpit.update(cx, |cockpit, cx| {
+            cockpit.start_session(shop, Choices::default(), window, cx)
+        })
+    })
+    .unwrap();
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn the_chat_names_what_is_wrong_with_the_folder_and_offers_its_repair(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    let root = stand.folder("shop");
+    let file = settings_file(&root);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "{ oops").unwrap();
+    let shop = stand.add(&root, cx);
+    chat_in(&stand, &shell, shop, cx);
+    assert_eq!(
+        headline(cx),
+        "This project's Claude settings have a mistake"
+    );
+    assert_eq!(offers(cx), "Open the file");
+
+    fs::write(&file, "{}").unwrap();
+    allow(file.parent().unwrap(), 0o555);
+    later(cx);
+    assert_eq!(headline(cx), "Usta cannot write in this folder");
+    assert_eq!(offers(cx), "Show in Finder");
+
+    allow(file.parent().unwrap(), 0o755);
+    later(cx);
+    assert_eq!(stand.health(shop, cx), Some(Health::Installed));
 }
 
 #[gpui_kit::test]
