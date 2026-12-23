@@ -93,7 +93,8 @@ pub(in crate::session) fn stands(
         .is_some();
     let link = cockpit.agent_link(session);
     if runs && link != Link::Heard {
-        return at_the_start(cockpit, session, link);
+        let is_open = cockpit.sees_the_agent(session.id, cx);
+        return at_the_start(cockpit, session, link, is_open);
     }
     if runs && cockpit.asks_in_the_terminal(session.id) {
         return Some(question(session));
@@ -153,7 +154,45 @@ fn signed_out(now: DateTime<Utc>) -> Stands {
     Stands::of(&Trouble::new(Cause::SignedOut), case, now)
 }
 
-fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<Stands> {
+pub(in crate::session) fn waits_for_the_terminal(
+    cockpit: &Cockpit,
+    session: &TaskSession,
+    cx: &App,
+) -> bool {
+    cockpit.send_block_for(session.id, cx).is_some()
+        && stands(cockpit, session, cx)
+            .and_then(|stands| stands.acts.main)
+            .is_some_and(Act::leads_to_the_terminal)
+}
+
+pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
+    let (headline, advice) = match (greeting, is_open) {
+        (Greeting::FirstSetup, false) => (
+            "Claude Code has a few short questions",
+            "It asks in its own terminal. Then your message can go.",
+        ),
+        (Greeting::FirstSetup, true) => (
+            "Claude Code sets itself up",
+            "Its look changes nothing in Usta. Enter takes the marked answer and goes on.",
+        ),
+        (Greeting::Trust, false) => (
+            "Claude Code asks if you trust this folder",
+            "It may read, change and run what is inside. Choose Yes for a project you know.",
+        ),
+        (Greeting::Trust, true) => (
+            "Do you trust this folder?",
+            "Go to Yes with ↑ or ↓, then press Enter. Claude Code may then read, change and run it.",
+        ),
+    };
+    Told::new(headline, advice)
+}
+
+fn at_the_start(
+    cockpit: &Cockpit,
+    session: &TaskSession,
+    link: Link,
+    is_open: bool,
+) -> Option<Stands> {
     let health = session
         .project_id
         .and_then(|project| cockpit.hook_health(project));
@@ -185,16 +224,14 @@ fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<
     }
     match link {
         Link::Heard | Link::Starting | Link::Slow => None,
-        Link::Greets(Greeting::Trust) => Some(Stands::asks(
-            "Claude Code asks if you trust this folder",
-            "It may read, change and run what is inside. Choose Yes for a project you know.",
-            Acts::only(Act::AnswerThere),
-        )),
-        Link::Greets(Greeting::FirstSetup) => Some(Stands::asks(
-            "Claude Code asks for its first settings",
-            "Pick a look with the arrows and press Enter, once on this Mac.",
-            Acts::only(Act::AnswerThere),
-        )),
+        Link::Greets(greeting) => {
+            let Told { headline, advice } = greeted(greeting, is_open);
+            Some(Stands::asks(
+                &headline,
+                advice,
+                Acts::only(Act::AnswerThere),
+            ))
+        }
         Link::Silent => Some(Stands {
             sign: IconName::TriangleAlert,
             ..Stands::asks(
@@ -268,5 +305,27 @@ pub(in crate::session) fn line(cockpit: &Cockpit, session: &TaskSession, cx: &Ap
         _ if nothing_was_said(session) => Some(Line::NeverBegun),
         _ if cockpit.can_resume(session.id, cx) => Some(Line::Ended),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LONGEST_HEADLINE: usize = 48;
+    const LONGEST_ADVICE: usize = 90;
+
+    #[test]
+    fn a_question_at_the_start_is_short_and_says_what_enter_does_once_it_is_open() {
+        for greeting in [Greeting::FirstSetup, Greeting::Trust] {
+            let [closed, open] = [false, true].map(|is_open| greeted(greeting, is_open));
+            assert_ne!(closed.advice, open.advice);
+            assert!(!closed.headline.contains("two"), "nobody counted them");
+            assert!(open.advice.contains("Enter"));
+            for told in [closed, open] {
+                assert!(told.headline.chars().count() <= LONGEST_HEADLINE);
+                assert!(told.advice.chars().count() <= LONGEST_ADVICE);
+            }
+        }
     }
 }

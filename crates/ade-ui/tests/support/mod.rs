@@ -8,6 +8,7 @@ pub mod history;
 pub mod kept;
 pub mod keys;
 pub mod mac;
+pub mod newcomer;
 pub mod pointer;
 pub mod repo;
 pub mod review;

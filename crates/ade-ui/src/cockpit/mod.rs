@@ -32,6 +32,7 @@ mod run;
 mod server;
 mod setup;
 mod sharing;
+mod side;
 mod slots;
 mod stand_in;
 mod start;
@@ -318,6 +319,7 @@ impl Cockpit {
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
         self.hear_commits(&batch);
+        self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
             self.look_at_the_ground(cx);

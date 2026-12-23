@@ -59,7 +59,7 @@ fn bring(root: &Path, kin: Kin, limit: Duration) -> Result<Brought, GitError> {
         return Err(GitError::Strangers(top_level(&git, &theirs)?));
     }
     let options: &[&str] = match is_kin {
-        true => &[],
+        true => &["--ff"],
         false => &["--allow-unrelated-histories"],
     };
     Ok(match join(&root, options, &theirs, limit)? {

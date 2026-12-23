@@ -63,7 +63,7 @@ pub(crate) fn claude(readiness: &Readiness) -> Told {
         ClaudeCode::Found(_) => Told::new(Stands::Ready, "Claude Code"),
         ClaudeCode::Missing => Told::missing(
             "Install Claude Code",
-            "The agent Usta works with. Needs a paid Claude plan or an API key.",
+            "The agent Usta works with. Needs a paid Claude plan, or you pay per use.",
         )
         .mended_by(Step::Install),
         ClaudeCode::Broken => Told::missing(

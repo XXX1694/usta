@@ -2,7 +2,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, FontWeight, Hsla, div};
+use gpui_kit::{App, FontWeight, Hsla, div, transparent_black};
 
 use crate::fill;
 use crate::tokens::press;
@@ -13,6 +13,7 @@ const OFFERED: f32 = 0.11;
 
 pub trait Words: Sized {
     fn word(self, ink: Hsla, cx: &App) -> Self;
+    fn word_once_moved(self, has_moved: bool, ink: Hsla, cx: &App) -> Self;
     fn commit(self, disabled: bool, cx: &App) -> Self;
     fn at_rest(self, cx: &App) -> Self;
     fn control(self, cx: &App) -> Self;
@@ -32,6 +33,20 @@ impl Words for Button {
                 .foreground(ink)
                 .hover_foreground(theme.foreground)
                 .hover(fill::hover(cx))
+                .active(fill::pressed(cx)),
+        )
+        .font_weight(FontWeight::MEDIUM)
+    }
+
+    fn word_once_moved(self, has_moved: bool, ink: Hsla, cx: &App) -> Self {
+        if has_moved {
+            return self.word(ink, cx);
+        }
+        self.custom(
+            ButtonCustomVariant::new(cx)
+                .foreground(ink)
+                .hover_foreground(ink)
+                .hover(transparent_black())
                 .active(fill::pressed(cx)),
         )
         .font_weight(FontWeight::MEDIUM)

@@ -52,7 +52,11 @@ impl SessionView {
         if at_work.is_some() && notice.is_none() {
             self.wait_for_news(session, cx);
         }
-        let quiet = quiet.map(|line| sheet.row(None, self.quiet_line(session, &line, cx)));
+        let quiet = quiet.map(|line| {
+            let starts = matches!(line, Line::Starting | Line::StillStarting(_));
+            let alive = starts.then(|| thinking::sign_of_life(session, cx));
+            sheet.row(alive, self.quiet_line(session, &line, cx))
+        });
         h_flex()
             .relative()
             .w_full()
@@ -87,6 +91,7 @@ impl SessionView {
         h_flex()
             .id(element)
             .w_full()
+            .min_h(size::ROW)
             .gap(space::S2)
             .type_meta()
             .text_color(theme.muted_foreground)

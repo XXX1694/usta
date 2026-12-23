@@ -65,6 +65,9 @@ impl AgentLinks {
         self.started.remove(&id);
         self.sent.remove(&id);
         self.on_screen.forget(id);
+        if self.answering == Some(id) {
+            self.answering = None;
+        }
         self.stopped.remove(&id);
         self.queued.remove(&id);
     }

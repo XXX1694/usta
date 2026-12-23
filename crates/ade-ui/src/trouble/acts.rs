@@ -27,6 +27,10 @@ pub enum Act {
 }
 
 impl Act {
+    pub fn leads_to_the_terminal(self) -> bool {
+        matches!(self, Act::AnswerThere | Act::ShowTerminal)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Act::GoOn => "Continue",

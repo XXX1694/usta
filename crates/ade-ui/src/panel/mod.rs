@@ -14,7 +14,7 @@ use std::rc::Rc;
 use ade_core::{SessionId, Surface};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
+use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
@@ -121,26 +121,6 @@ impl Panel {
 }
 
 impl Panel {
-    pub fn is_blank(&self, cx: &App) -> bool {
-        let view = self.cockpit.read(cx);
-        let Some(session) = view.selected_session() else {
-            return true;
-        };
-        match view.panel_tab() {
-            PanelTab::Changes => {
-                session.diff.files == 0
-                    && view.git_of(session).is_none_or(|git| git.files.is_empty())
-            }
-            PanelTab::Preview => {
-                self.outputs.steps.is_empty()
-                    && self.outputs.checks.is_empty()
-                    && self.screens(session.id).is_empty()
-                    && runtime::run_view(self, session, cx).is_none()
-            }
-            PanelTab::Terminal => false,
-        }
-    }
-
     fn edited_files(&self) -> Rc<Vec<outputs::FileView>> {
         Rc::clone(&self.outputs.files)
     }

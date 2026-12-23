@@ -15,7 +15,7 @@ use gpui_kit::{
 use super::SessionView;
 use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
-use super::{composer_keys, effort, goal, slash_list, usage};
+use super::{composer_keys, effort, goal, notice, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::fill;
@@ -25,7 +25,7 @@ use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
 const SEND: &str = "Send";
-const SEND_HINT: &str = "⌘Enter sends at once";
+const AT_ONCE: &str = "⌘Enter sends it at once";
 const START_GOAL: &str = "Start goal";
 const START_HINT: &str = "Work until this is done: /goal";
 const TOO_LONG: &str = "Over 4,000 characters";
@@ -133,13 +133,20 @@ pub(super) fn composer(
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
+        let yields = notice::waits_for_the_terminal(view.cockpit.read(cx), session, cx);
+        let when = match (takes, empty) {
+            (false, _) => Some(hint("").into()),
+            (true, true) => None,
+            (true, false) => later(view, session, can_send, cx),
+        };
         Button::new(ids::COMPOSER_SEND)
             .label(SEND)
-            .map(|send| match takes && empty {
-                true => send.at_rest(cx),
-                false => send.commit(!takes, cx),
+            .map(|send| match (takes && empty, yields) {
+                (true, _) => send.at_rest(cx),
+                (false, true) if takes => send.word(theme.foreground, cx),
+                (false, _) => send.commit(!takes, cx),
             })
-            .tooltip(hint(SEND_HINT))
+            .when_some(when, |send, when: SharedString| send.tooltip(when))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
     let stops = can_stop && empty && !goal_mode;
@@ -205,6 +212,19 @@ pub(super) fn composer(
         .children(slash_list::list(view, cx))
         .child(frame)
         .into_any_element()
+}
+
+fn later(
+    view: &SessionView,
+    session: &TaskSession,
+    can_send: bool,
+    cx: &Context<SessionView>,
+) -> Option<SharedString> {
+    let when = view.goes_later(session.id, cx)?;
+    Some(match can_send {
+        true => format!("It {when}. {AT_ONCE}").into(),
+        false => format!("It {when}").into(),
+    })
 }
 
 fn whole(control: AnyElement) -> Div {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta, 2026-12-23
 
 ### Added
 
@@ -36,7 +36,7 @@
 - When something goes wrong with an agent, the chat says what happened and what to do, in plain words, with one button that helps: a used-up limit with the time it resets, an overloaded server, no connection, an expired sign-in, a model you do not have, a conversation that got too long, a crash, a Claude Code that did not start or asks in its terminal. It goes away by itself when the cause is gone, and Continue picks the work up.
 - Write before the agent is ready: the message waits in sight and goes by itself. It is never typed into a question of Claude Code.
 - A question that Claude Code asks only in its terminal cannot be answered by accident: messages, commands and the mode picker wait until you have answered it there.
-- `Go on anyway` on the first screen, if your company signs you in another way.
+- `My company signs me in` on the first screen goes on without an account of your own.
 - The draft and the queued messages come back with their session after a restart. A session that was cut off when Usta closed says so and continues with one press.
 - The sidebar says when a limit that is nearly spent resets.
 - A project says what stands in its way, with the button that repairs it: its folder was moved, its disk is not connected, macOS or the permissions keep Usta out, it is read-only, its Claude settings have a mistake (with the line). Usta notices the repair by itself. A moved project keeps its sessions and its worktrees.
@@ -46,6 +46,7 @@
 - A session that was cut off in the middle of its work stands under Needs you on Home until it goes on or is archived, for three days.
 - Two agents in the same files are told apart in Changes, and New session says when another agent works in the folder.
 - A repository on GitHub that was made with a README can be joined with your commits in one press. A wrong address of a server can be corrected where you typed it.
+- Getting the commits of the server never touches what an agent or you changed meanwhile, and never overwrites a file you keep only on this Mac, like `.env.development`.
 - What a button runs in a terminal stands before it, also for installing git, Xcode and AXe.
 - A history that is damaged or from a newer Usta is kept beside a new one, with your projects, without a terminal, also when the damage shows while you work. A full disk and settings with a mistake say so in one line, which goes when it is over.
 - Preview offers to start the project with the command Usta knows, which stands beside the button, and says why the app ended: the port is taken, packages or a tool are missing. What a device needs (Xcode, its licence, a simulator, AXe, Android, Chrome) is told where it is needed, with one button.
@@ -61,7 +62,12 @@
 
 ### Changed
 
-- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there.
+- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there, and goes again with your next message.
+- On a new install the side panel is hidden until an agent changes the first file. A layout you already have stays as it is.
+- Before the very first message Usta says that Claude Code has a few short questions, what they mean and which keys answer them.
+- The first tasks to try stand still when a notice comes, and the one bright button is the one that leads on.
+- A tooltip comes only when you move the pointer onto a button, never because a button appeared under it.
+- The faint code in the background is gone from the side panel, and none of its words is cut any more.
 - The orchestrator hands a change over early, to one worker on Sonnet, instead of solving it first and dictating the solution, and judges the result once. The agents of the kit are rewritten; copies you edited stay as they are.
 - When a check fails the agent gets the first real errors and the path to the whole output instead of up to 30 KB of it. What failed last time runs first, and checks that passed are not run again while no file has changed.
 - A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.

@@ -63,6 +63,7 @@ struct Dock {
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
     AgentPrinted(SessionId),
+    AgentTypedTo(SessionId),
     AgentExited {
         session: SessionId,
         code: Option<i32>,
@@ -288,10 +289,17 @@ impl Terminals {
         event: TerminalViewEvent,
         cx: &mut Context<Self>,
     ) {
-        if event == TerminalViewEvent::TitleChanged {
+        let is_the_agents = self.tab(session, tab).is_some_and(|tab| tab.agent);
+        if event == TerminalViewEvent::Typed && is_the_agents {
+            cx.emit(TerminalsEvent::AgentTypedTo(session));
+        }
+        if matches!(
+            event,
+            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged
+        ) {
             return;
         }
-        if self.tab(session, tab).is_some_and(|tab| tab.agent) {
+        if is_the_agents {
             match event {
                 TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
                 TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
@@ -299,7 +307,7 @@ impl Terminals {
                     cx.emit(TerminalsEvent::AgentExited { session, code });
                 }
                 TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
-                TerminalViewEvent::TitleChanged => {}
+                TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged => {}
             }
         }
         cx.notify();

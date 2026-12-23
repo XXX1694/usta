@@ -115,6 +115,7 @@ pub struct SessionView {
     texts: edge::Texts,
     figures: figure::Figures,
     notice: notice::NoticeState,
+    blank: blank::Blank,
     keeping: unsent::Keeping,
     _subscriptions: [Subscription; 9],
 }
@@ -214,6 +215,7 @@ impl SessionView {
             texts: edge::Texts::default(),
             figures: figure::Figures::default(),
             notice: notice::NoticeState::default(),
+            blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
             _subscriptions: subscriptions,
         }
@@ -319,7 +321,8 @@ impl Render for SessionView {
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
-        self.fold_the_composer(folded);
+        let foot = self.foot_under(&session, folded, window, cx);
+        self.stand_on(foot);
         self.note_the_turn(session.agent_status, cx);
         self.hide_what_is_told_below(cx);
         self.begin_frame();
@@ -345,7 +348,7 @@ impl Render for SessionView {
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
             .child(if self.list.item_count() == 0 {
-                blank::blank(&self.cockpit, &session, cx)
+                blank::blank(self, &session, window, cx)
             } else {
                 div()
                     .id(ids::SESSION_TIMELINE)

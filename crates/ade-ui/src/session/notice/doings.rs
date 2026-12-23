@@ -53,8 +53,11 @@ impl SessionView {
             Act::SendAgain => {
                 cockpit.update(cx, |cockpit, cx| cockpit.send_again(id, cx));
             }
-            Act::ShowTerminal | Act::AnswerThere => {
+            Act::ShowTerminal => {
                 cockpit.update(cx, |cockpit, cx| cockpit.show_agent_terminal(window, cx));
+            }
+            Act::AnswerThere => {
+                cockpit.update(cx, |cockpit, cx| cockpit.answer_in_terminal(window, cx));
             }
             Act::OpenShell => {
                 cockpit.update(cx, |cockpit, cx| cockpit.new_terminal(window, cx));
@@ -93,11 +96,12 @@ impl SessionView {
     ) {
         let gives_back = self.cockpit.update(cx, |cockpit, cx| {
             cockpit.restart_the_signed_in(window, cx);
-            cockpit.hands_back_the_keyboard()
+            cockpit.hands_back_the_keyboard(window, cx)
         });
         if gives_back {
             self.composer.focus_handle(cx).focus(window, cx);
         }
+        self.note_the_keyboard(window, cx);
         self.take_back_unsent(window, cx);
         self.forget_what_went_on(cx);
     }

@@ -11,6 +11,7 @@ use crate::commits::{Chronicle, Reader};
 use crate::demo;
 use crate::fault;
 use crate::field;
+use crate::hints;
 use crate::home;
 use crate::ids;
 use crate::kept::{kept, side_panel};
@@ -38,6 +39,7 @@ pub struct Shell {
     reader: Entity<Reader>,
     columns: Entity<ResizableState>,
     panel_sized_for: Option<Pixels>,
+    sidebar_was_seen: bool,
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
@@ -54,6 +56,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        hints::wait_for_the_pointer(cx);
         let cockpit = cx.new(|cx| Cockpit::new(subscription, replies, cx));
         let chronicle = cx.new(|cx| Chronicle::new(cockpit.clone(), cx));
         let reader = cx.new(|cx| Reader::new(chronicle.clone(), cx));
@@ -81,6 +84,7 @@ impl Shell {
                 kept.panel_hidden,
                 cx,
             );
+            cockpit.let_the_panel_wait_for_work(kept.panel_waits);
             cockpit.restore_pins(kept.pinned.clone(), cx);
         });
         sidebar.update(cx, |sidebar, cx| sidebar.restore_folded(&kept.folded, cx));
@@ -122,6 +126,7 @@ impl Shell {
             reader,
             columns,
             panel_sized_for: None,
+            sidebar_was_seen: false,
             kept_widths,
             notifier: Notifier::default(),
             _ages: ages,
@@ -149,7 +154,8 @@ impl Shell {
     fn remember(&self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
         let widths = view.fit_widths();
-        let (sidebar_hidden, panel_hidden) = (view.sidebar_hidden(), view.panel_collapsed());
+        let sidebar_hidden = view.sidebar_hidden();
+        let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
         let folded = self.sidebar.read(cx).folded();
         layout_memory::change(cx, |kept| {
@@ -157,6 +163,7 @@ impl Shell {
             kept.panel_width = Some(widths.panel.into());
             kept.sidebar_hidden = sidebar_hidden;
             kept.panel_hidden = panel_hidden;
+            kept.panel_waits = panel_waits;
             kept.pinned = pinned;
             kept.folded = folded;
         });
@@ -181,10 +188,26 @@ impl Shell {
             return;
         }
         self.panel_sized_for = Some(width);
+        self.size_column(PANEL_COLUMN, width, window, cx);
+    }
+
+    fn size_revealed_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !std::mem::replace(&mut self.sidebar_was_seen, true) {
+            self.size_column(SIDEBAR_COLUMN, self.kept_widths.0, window, cx);
+        }
+    }
+
+    fn size_column(
+        &self,
+        column: usize,
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let columns = self.columns.clone();
         window.defer(cx, move |window, cx| {
             columns.update(cx, |columns, cx| {
-                columns.resize_panel(PANEL_COLUMN, width, window, cx);
+                columns.resize_panel(column, width, window, cx);
             });
         });
     }
@@ -231,6 +254,9 @@ impl Render for Shell {
         if fit.panel {
             self.size_revealed_panel(widest, window, cx);
         }
+        if fit.sidebar {
+            self.size_revealed_sidebar(window, cx);
+        }
         let view = self.cockpit.read(cx);
         let live = view.state().anyone_working();
         let widths = view.fit_widths();
@@ -245,7 +271,6 @@ impl Render for Shell {
             center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
             panel,
         };
-        let blank = self.panel.read(cx).is_blank(cx);
         let arriving = view.stands_alone();
         let zones = if maximized
             || arriving
@@ -257,10 +282,9 @@ impl Render for Shell {
             Vec::new()
         } else if in_session {
             match self.session.read(cx).row_count() {
-                0 if !self.cockpit.read(cx).shows_first_tasks(cx) => {
-                    field::beside_nothing(columns, blank)
-                }
-                _ => field::beside_text(columns, blank),
+                0 if self.cockpit.read(cx).shows_first_tasks(cx) => Vec::new(),
+                0 => field::beside_nothing(columns),
+                _ => field::beside_text(columns),
             }
         } else {
             field::beside_page(columns, home::PAGE)
@@ -283,7 +307,11 @@ impl Render for Shell {
         } else {
             home::home(&self.cockpit, window, cx)
         };
-        let backdrop = (!zones.is_empty()).then(|| field::field(zones, live, window, cx));
+        let foot = match in_session {
+            true => self.session.read(cx).foot_height(),
+            false => Pixels::ZERO,
+        };
+        let backdrop = (!zones.is_empty()).then(|| field::field(zones, foot, live, window, cx));
         let theme = cx.theme();
         let head = (!in_session && !reads_here).then(|| {
             column_head::column_head(
@@ -313,6 +341,7 @@ impl Render for Shell {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .child(hints::follow_the_pointer())
             .children(backdrop)
             .child(
                 div().flex_1().min_h_0().child(
