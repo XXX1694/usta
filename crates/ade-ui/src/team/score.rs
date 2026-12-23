@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Hsla, Pixels, Role as Aria, SharedString, TestSupportExt,
-    Window, div, relative, rgb,
+    Window, div, px, relative, rgb,
 };
 
 use super::TeamView;
@@ -241,7 +241,7 @@ fn axis(scale: Scale, cx: &App) -> Div {
 impl TeamView {
     fn lane(
         &self,
-        member: &Member,
+        (member, depth): (&Member, usize),
         height: Pixels,
         (cast, is_alone): (&Cast, bool),
         eye: &Eye<'_>,
@@ -273,6 +273,7 @@ impl TeamView {
             .h(height)
             .items_start()
             .pt(space::S0_5)
+            .pl(px(depth.saturating_sub(1) as f32 * team::LANE))
             .gap(space::S2)
             .rounded(radius::MD)
             .role(Aria::Button)
@@ -344,7 +345,7 @@ impl TeamView {
         let score = Score::of(&rows, picture, eye, height, cx);
         let lanes = rows
             .iter()
-            .map(|(member, _)| self.lane(member, height, (cast, is_alone), eye, window, cx));
+            .map(|row| self.lane(*row, height, (cast, is_alone), eye, window, cx));
         let drawn = v_flex()
             .relative()
             .flex_none()

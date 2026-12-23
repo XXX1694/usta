@@ -226,7 +226,9 @@ async fn a_nested_agent_reports_to_the_one_that_launched_it() {
             (WordKind::Report, "A", "main")
         ])
     );
-    assert!(seen.is_over());
+    assert!(seen.members.iter().all(|member| !member.is_open()));
+    assert!(!seen.is_over(), "the turn of the main agent goes on");
+    assert!(seen.at_rest().is_over());
 }
 
 #[tokio::test(flavor = "multi_thread")]
