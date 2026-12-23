@@ -32,6 +32,12 @@ impl Zone {
         (depth / fade).clamp(0.0, 1.0)
     }
 
+    pub(super) fn ink_of_a_word(&self, (first, end): (usize, usize), cell: f32) -> f32 {
+        let from = self.from + first as f32 * cell;
+        let to = self.from + end as f32 * cell;
+        self.ink(from).min(self.ink(to))
+    }
+
     pub(super) fn holds(&self, at: f32) -> bool {
         let reach = f32::from(field::RADIUS);
         at > self.from - reach && at < self.to + reach
@@ -45,39 +51,31 @@ pub struct Columns {
     pub panel: Option<Pixels>,
 }
 
-pub fn beside_text(columns: Columns, blank: bool) -> Vec<Zone> {
-    let Columns {
-        left,
-        center,
-        panel,
-    } = columns;
+pub fn beside_text(columns: Columns) -> Vec<Zone> {
+    if columns.panel.is_some() {
+        return Vec::new();
+    }
+    let Columns { left, center, .. } = columns;
     let page = Sheet::of(center);
     let text = left + page.text_left(center);
     let notes = left + (text - sheet::GAP - left) * field::NOTES_SHARE;
-    let before = panel
-        .is_none()
-        .then(|| Zone::between(Side::Left, left + field::MARGIN, notes))
-        .flatten();
-    let after = match panel {
-        Some(_) if !blank => None,
-        Some(panel) => {
-            let edge = left + center + panel - field::MARGIN;
-            Zone::between(Side::Right, edge - panel * field::PANEL_SHARE, edge)
-        }
-        None => Zone::between(
-            Side::Right,
-            text + sheet::MEASURE + sheet::EDGE,
-            left + center - field::MARGIN,
-        ),
-    };
+    let before = Zone::between(Side::Left, left + field::MARGIN, notes);
+    let after = Zone::between(
+        Side::Right,
+        text + sheet::MEASURE + sheet::EDGE,
+        left + center - field::MARGIN,
+    );
     before.into_iter().chain(after).collect()
 }
 
-pub fn beside_nothing(columns: Columns, blank: bool) -> Vec<Zone> {
+pub fn beside_nothing(columns: Columns) -> Vec<Zone> {
+    if columns.panel.is_some() {
+        return Vec::new();
+    }
     let Columns { left, center, .. } = columns;
     let from = left + field::MARGIN;
-    let before = Zone::between(Side::Left, from, from + center * field::PANEL_SHARE);
-    let after = beside_text(columns, blank)
+    let before = Zone::between(Side::Left, from, from + center * field::NOTHING_SHARE);
+    let after = beside_text(columns)
         .into_iter()
         .filter(|zone| zone.side == Side::Right);
     before.into_iter().chain(after).collect()
@@ -107,16 +105,30 @@ mod tests {
             panel: None,
         };
         let text = 264. + f32::from(Sheet::of(px(1176.)).text_left(px(1176.)));
-        for zone in beside_text(open, false) {
+        for zone in beside_text(open) {
             assert!(zone.to < text || zone.from > text + f32::from(sheet::MEASURE));
         }
-        assert_eq!(beside_text(open, false).len(), 2);
+        assert_eq!(beside_text(open).len(), 2);
         let beside_the_panel = Columns {
             center: px(696.),
             panel: Some(px(480.)),
             ..open
         };
-        assert!(beside_text(beside_the_panel, false).is_empty());
+        assert!(beside_text(beside_the_panel).is_empty());
+        assert!(beside_nothing(beside_the_panel).is_empty());
+        assert_eq!(beside_nothing(open).len(), 2);
+    }
+
+    #[test]
+    fn a_word_is_faint_as_a_whole() {
+        let zone = Zone {
+            side: Side::Right,
+            from: 0.,
+            to: 100.,
+            fade: 100.,
+        };
+        assert_eq!(zone.ink_of_a_word((0, 5), 10.), 0.);
+        assert_eq!(zone.ink_of_a_word((4, 9), 10.), 0.4);
     }
 
     #[test]

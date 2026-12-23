@@ -13,6 +13,8 @@ const CLEARED: &str = "Conversation cleared";
 const WAIT_IS_STALE: &str = "quota_auto_resume_stale";
 const WAIT_IS_OVER: &str = "quota_auto_resume_fired";
 const SIGNED_IN: &str = "auth_success";
+const FORM_IS_SENT: &str = "elicitation_response";
+const PAGE_IS_DONE: &str = "elicitation_complete";
 const GOES_ON: &str = "Going on after the limit";
 
 impl Live {
@@ -65,6 +67,7 @@ impl Live {
         match notice {
             WAIT_IS_STALE => self.trouble_is_over(|cause| matches!(cause, Cause::Limit(_))),
             WAIT_IS_OVER if self.is_limited() => self.busy(&Agent::Main, GOES_ON),
+            FORM_IS_SENT | PAGE_IS_DONE => self.answered_in_the_terminal(),
             SIGNED_IN => self.trouble_is_over(Cause::needs_an_account),
             _ => {}
         }

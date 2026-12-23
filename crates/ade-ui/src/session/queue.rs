@@ -1,3 +1,5 @@
+mod when;
+
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
@@ -11,6 +13,7 @@ use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div,
 };
 
+use self::when::goes_when;
 use super::SessionView;
 use crate::cockpit::Wait;
 use crate::fill;
@@ -82,15 +85,9 @@ impl SessionView {
         let Some(session) = self.shown else {
             return false;
         };
-        let working = self
-            .cockpit
-            .read(cx)
-            .state()
-            .session(session)
-            .is_some_and(|session| session.main_agent_works());
         let waits = self.cockpit.read(cx).waits_for(session, cx);
         let cannot_go = waits.is_some_and(Wait::is_firm);
-        let goes_later = working || waits.is_some() || self.queue_goes_first(session, cx);
+        let goes_later = self.goes_later(session, cx).is_some();
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
             let sent = self.submit(text, cx);
             if sent && !self.queue.pending.contains_key(&session) {
@@ -161,7 +158,16 @@ impl SessionView {
             .unwrap_or_default()
     }
 
-    fn unqueue(&mut self, session: SessionId, id: u64, cx: &mut Context<Self>) {
+    pub(super) fn queued_first(&self, text: &str) -> Vec<(SessionId, u64)> {
+        let firsts = self.queue.pending.iter();
+        firsts
+            .filter_map(|(session, pending)| Some((*session, pending.front()?)))
+            .filter(|(_, first)| first.text == text)
+            .map(|(session, first)| (session, first.id))
+            .collect()
+    }
+
+    pub(super) fn unqueue(&mut self, session: SessionId, id: u64, cx: &mut Context<Self>) {
         if let Some(pending) = self.queue.pending.get_mut(&session) {
             pending.retain(|queued| queued.id != id);
         }
@@ -297,17 +303,6 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
                     .tooltip(REMOVE),
             ),
         )
-}
-
-fn goes_when(wait: Wait) -> &'static str {
-    match wait {
-        Wait::Start => "goes when Claude Code is ready",
-        Wait::Return => "goes when the session runs again",
-        Wait::Question => "goes after you answer in the terminal",
-        Wait::SignIn => "goes after you sign in",
-        Wait::Reset => "goes with Continue, after the reset",
-        Wait::Look | Wait::Answer => "goes when Claude Code answers again",
-    }
 }
 
 pub fn queue_list(

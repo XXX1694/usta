@@ -151,12 +151,14 @@ impl Live {
         for row in self.tools.end_all(whose) {
             bus.publish_trace(settled(row, Outcome::Failed(why.to_owned())));
         }
+        self.calls_are_over(whose);
     }
 
     fn forget_tools_of(&mut self, by: &Agent, bus: &EventBus) {
         for row in self.tools.end_all(Whose::Only(by)) {
             bus.publish_trace(settled(row, Outcome::Unheard));
         }
+        self.calls_are_over(Whose::Only(by));
     }
 
     pub(super) fn turn_is_past(&mut self, by: &Agent, bus: &EventBus) {

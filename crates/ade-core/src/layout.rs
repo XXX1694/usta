@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::Path;
 
 use serde::de::DeserializeOwned;
@@ -32,6 +33,8 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub panel_hidden: bool,
     #[serde(deserialize_with = "readable")]
+    pub panel_waits: bool,
+    #[serde(deserialize_with = "readable")]
     pub every_choice: bool,
     #[serde(deserialize_with = "each_readable")]
     pub pinned: Vec<SessionId>,
@@ -61,11 +64,20 @@ where
 }
 
 impl Layout {
+    pub fn fresh() -> Self {
+        Self {
+            panel_hidden: true,
+            panel_waits: true,
+            ..Self::default()
+        }
+    }
+
     pub fn load(path: &Path) -> Self {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        match std::fs::read_to_string(path) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
+            Err(error) if error.kind() == ErrorKind::NotFound => Self::fresh(),
+            Err(_) => Self::default(),
+        }
     }
 
     pub fn save(&self, path: &Path) -> Result<(), PrefsError> {
@@ -78,12 +90,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_missing_or_broken_file_is_the_default_layout() {
+    fn a_missing_file_is_a_fresh_layout_and_a_broken_one_the_default() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join(LAYOUT_FILE);
-        assert_eq!(Layout::load(&file), Layout::default());
+        assert_eq!(Layout::load(&file), Layout::fresh());
         std::fs::write(&file, "{ not json").unwrap();
         assert_eq!(Layout::load(&file), Layout::default());
+    }
+
+    #[test]
+    fn a_layout_kept_by_an_older_usta_does_not_wait_for_work() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join(LAYOUT_FILE);
+        std::fs::write(&file, r#"{"panel_hidden":false,"sidebar_width":264}"#).unwrap();
+        let kept = Layout::load(&file);
+        assert!(!kept.panel_hidden && !kept.panel_waits);
     }
 
     #[test]
