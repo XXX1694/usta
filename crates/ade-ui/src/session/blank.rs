@@ -6,6 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
 use crate::cockpit::{Cockpit, Link, Standing};
+use crate::first_tasks;
 use crate::ids;
 use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
@@ -125,6 +126,10 @@ pub(super) fn resume_bar(
 
 pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> AnyElement {
     let (sentence, action) = state(cockpit.read(cx), session, cx);
+    let can_begin = matches!(sentence, STARTING | CONNECTED);
+    let examples = can_begin
+        .then(|| first_tasks::examples(cockpit, session, cx))
+        .flatten();
     let id = session.id;
     let project = session.project_id;
     let cockpit = cockpit.clone();
@@ -138,6 +143,7 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .type_prose()
         .text_color(cx.theme().muted_foreground)
         .child(div().max_w(width::SAMPLE).text_center().child(sentence))
+        .children(examples)
         .children(action.map(|action| {
             let (button, label) = match action {
                 Action::Terminal => (ids::SESSION_OPEN_TERMINAL, "Open terminal"),

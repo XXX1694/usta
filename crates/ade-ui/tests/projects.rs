@@ -355,6 +355,8 @@ fn a_model_is_picked_with_the_keys_without_leaving_the_dialog(cx: &mut TestAppCo
     harbor(folder.path(), &cockpit, cx);
 
     open_dialog(&cockpit, cx);
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_CHOICES, cx));
+    frame(cx);
     cx.update(|window, cx| window.click(ids::NEW_SESSION_MODEL, cx));
     frame(cx);
     press("down", cx);

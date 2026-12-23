@@ -9,6 +9,7 @@ use crate::ages;
 use crate::board::{self, BoardPage};
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
+use crate::demo;
 use crate::field;
 use crate::home;
 use crate::ids;
@@ -37,7 +38,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 8],
+    _subscriptions: [Subscription; 6],
 }
 
 const SIDEBAR_COLUMN: usize = 0;
@@ -67,7 +68,10 @@ impl Shell {
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
-        cockpit.update(cx, |cockpit, cx| cockpit.set_window_width(width, cx));
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.set_window_width(width, cx);
+            cockpit.follow_window(window, cx);
+        });
         let kept = layout_memory::current(cx);
         let kept_widths = (
             layout_memory::sidebar_width(&kept),
@@ -109,17 +113,6 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
-            cx.observe_window_activation(window, |this, window, cx| {
-                if window.is_window_active() {
-                    this.cockpit
-                        .update(cx, |cockpit, cx| cockpit.window_came_back(cx));
-                }
-            }),
-            cx.observe_window_visibility(window, |this, shows, _, cx| {
-                this.cockpit.update(cx, |cockpit, cx| {
-                    cockpit.window_shows(shows.is_visible(), cx);
-                });
-            }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
@@ -367,32 +360,35 @@ impl Render for Shell {
                     .child(div().size_full().child(center)),
             )
             .children(toasts::layer(cx));
-        div()
+        v_flex()
             .relative()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
             .children(backdrop)
             .child(
-                h_resizable(ids::SHELL_COLUMNS)
-                    .with_state(&self.columns)
-                    .child(
-                        resizable_panel()
-                            .size(self.kept_widths.0)
-                            .size_range(layout::SIDEBAR_RANGE)
-                            .fixed()
-                            .visible(fit.sidebar)
-                            .child(kept(&self.sidebar)),
-                    )
-                    .child(resizable_panel().child(center))
-                    .child(
-                        resizable_panel()
-                            .size(self.kept_widths.1)
-                            .size_range(layout::PANEL_RANGE.start..widest)
-                            .fixed()
-                            .visible(fit.panel)
-                            .child(side_panel(&self.panel, &self.cockpit, cx)),
-                    ),
+                div().flex_1().min_h_0().child(
+                    h_resizable(ids::SHELL_COLUMNS)
+                        .with_state(&self.columns)
+                        .child(
+                            resizable_panel()
+                                .size(self.kept_widths.0)
+                                .size_range(layout::SIDEBAR_RANGE)
+                                .fixed()
+                                .visible(fit.sidebar)
+                                .child(kept(&self.sidebar)),
+                        )
+                        .child(resizable_panel().child(center))
+                        .child(
+                            resizable_panel()
+                                .size(self.kept_widths.1)
+                                .size_range(layout::PANEL_RANGE.start..widest)
+                                .fixed()
+                                .visible(fit.panel)
+                                .child(side_panel(&self.panel, &self.cockpit, cx)),
+                        ),
+                ),
             )
+            .children(demo::strip(cx))
     }
 }

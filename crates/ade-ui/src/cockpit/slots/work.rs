@@ -95,9 +95,11 @@ pub(super) fn survey(yard: &Yard, in_use: &Holders, measure: bool) -> Result<Wor
         return Ok(Worktrees::default());
     }
     let base = base_of(&yard.root).ok();
+    let has_commits = ade_git::has_commits(&yard.root);
     let Some(pool) = Pool::find(&yard.root, &yard.home, yard.limit)? else {
         return Ok(Worktrees {
             repository: true,
+            has_commits,
             base,
             slots: Vec::new(),
         });
@@ -114,6 +116,7 @@ pub(super) fn survey(yard: &Yard, in_use: &Holders, measure: bool) -> Result<Wor
         .collect();
     Ok(Worktrees {
         repository: true,
+        has_commits,
         base,
         slots,
     })

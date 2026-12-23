@@ -2,6 +2,7 @@ mod approved;
 mod config;
 mod detect;
 mod error;
+mod first_tasks;
 mod frontmatter;
 pub mod gates;
 mod import;
@@ -18,6 +19,7 @@ pub use config::{
 };
 pub use detect::{Detection, detect, profile, stack_labels};
 pub use error::ProjectError;
+pub use first_tasks::{first_tasks, is_empty, is_first_task};
 pub use frontmatter::{Document, choose_model, model_in};
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};

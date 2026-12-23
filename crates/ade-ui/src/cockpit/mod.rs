@@ -1,4 +1,5 @@
 mod agent;
+mod arrival;
 mod board;
 mod choices;
 mod commands;
@@ -103,6 +104,7 @@ pub struct Cockpit {
     surface: Option<Surface>,
     skipped: u64,
     watch: readiness::Watch,
+    arrival: arrival::Arrival,
     codex: Availability,
     hooks: Option<Installer>,
     health: HashMap<ProjectId, Health>,
@@ -148,6 +150,7 @@ impl Cockpit {
             surface: None,
             skipped: 0,
             watch: readiness::Watch::default(),
+            arrival: arrival::Arrival::default(),
             codex: Availability::Unknown,
             hooks: None,
             health: HashMap::new(),
