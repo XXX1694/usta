@@ -195,6 +195,10 @@ impl Installer {
         groups
     }
 
+    pub fn for_one_session(&self) -> String {
+        json!({ "statusLine": self.status_line() }).to_string()
+    }
+
     fn status_line(&self) -> Value {
         json!({ "type": "command", "command": self.forwarder.command("status", "") })
     }
