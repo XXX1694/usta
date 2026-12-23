@@ -5,7 +5,7 @@
 ### Added
 
 - A new mark, the head of an eagle: the app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a new link preview image for the repository (`assets/social`). In the window it shows what an agent does: it reads, writes or thinks, turns amber when it waits for you, and its eye lights up when the work is ready.
-- `Usta.dmg` to download, without Rust: GitHub builds it from `beta` after every change and puts it into Releases (`.github/workflows/dmg.yml`). `scripts/bundle-macos.sh` builds the same on your Mac. macOS notifications work from there.
+- `Usta.dmg` to download, without Rust: GitHub builds it from `beta` after every change and puts it into Releases (`.github/workflows/dmg.yml`). Its window shows the eagle, written in the code of Usta, with the app in its beak. `scripts/bundle-macos.sh` builds the same on your Mac. macOS notifications work from there.
 - The license: MIT or Apache-2.0, at your option.
 - The design system: `docs/DESIGN.md` and `ade-ui --gallery`, a window that shows every token and component and touches no data.
 - A project shows the colour logo of its stack (Flutter, Swift, Next.js, Go and 26 more) in the sidebar, on Home and in the project header, and its silhouette in the command palette.
