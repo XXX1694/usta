@@ -1,3 +1,5 @@
+mod moving;
+
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -13,15 +15,15 @@ use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{Fault, Mend, about_concern, about_place};
 use crate::toasts::{self, Toast};
 
+pub(crate) use moving::find_again;
+pub use moving::move_to;
+
 pub type Then = Rc<dyn Fn(ProjectId, &mut Window, &mut App)>;
 
 const ADD: &str = "Add project";
 const ADD_ANYWAY: &str = "Add it anyway";
 const CHOOSE_ANOTHER: &str = "Choose another folder…";
-const HERE: &str = "It is here";
 const NOT_ADDED: &str = "The folder was not added";
-const NOT_MOVED: &str = "The project stays as it was";
-const TAKEN: &str = "That folder is already another project here.";
 const REMOVE: &str = "Remove project";
 const REMOVE_NOTE: &str =
     "Its sessions and their history are deleted from Usta. The files on disk stay.";
@@ -273,54 +275,6 @@ fn refuse(cockpit: &Entity<Cockpit>, fault: Fault, then: Then, window: &mut Wind
         ),
         None => ask(question, window, cx, choose),
     }
-}
-
-pub(crate) fn find_again(
-    cockpit: &Entity<Cockpit>,
-    project: ProjectId,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let cockpit = cockpit.clone();
-    choose_a_folder(HERE, window, cx, move |root, window, cx| {
-        move_to(&cockpit, project, root, window, cx).detach();
-    });
-}
-
-pub fn move_to(
-    cockpit: &Entity<Cockpit>,
-    project: ProjectId,
-    root: PathBuf,
-    window: &mut Window,
-    cx: &mut App,
-) -> Task<()> {
-    let folder = root.clone();
-    let seen = cx.background_spawn(async move { Seen::at(&folder) });
-    let cockpit = cockpit.clone();
-    window.spawn(cx, async move |cx| {
-        let seen = seen.await;
-        cx.update(|window, cx| {
-            let found = match (seen.ground, seen.project) {
-                (Some(ground), _) if ground.is_out_of_reach() => {
-                    let fault = about_place(&ground, &root);
-                    let toast = Toast::error(fault.advice().to_owned())
-                        .title(fault.headline().to_owned())
-                        .key(NOT_ADDED);
-                    return toasts::push(toast, window, cx);
-                }
-                (_, Err(error)) => return not_added(&error, window, cx),
-                (_, Ok(found)) => found,
-            };
-            if !cockpit.update(cx, |cockpit, cx| cockpit.rehouse(project, found, cx)) {
-                toasts::push(
-                    Toast::error(TAKEN).title(NOT_MOVED).key(NOT_ADDED),
-                    window,
-                    cx,
-                );
-            }
-        })
-        .ok();
-    })
 }
 
 pub fn confirm_removal(

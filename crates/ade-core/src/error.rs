@@ -1,3 +1,5 @@
+use std::io;
+
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -22,6 +24,8 @@ pub enum StoreError {
     RootTaken { root: String, owner: String },
     #[error("database schema version {found} is newer than supported version {supported}")]
     SchemaTooNew { found: u32, supported: u32 },
+    #[error("files: {0}")]
+    Files(#[from] io::Error),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +39,16 @@ pub enum StoreTrouble {
 }
 
 impl StoreTrouble {
+    pub fn of_the_disk(error: &io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::StorageFull => StoreTrouble::Full,
+            io::ErrorKind::PermissionDenied
+            | io::ErrorKind::ReadOnlyFilesystem
+            | io::ErrorKind::NotFound => StoreTrouble::Closed,
+            _ => StoreTrouble::Unknown,
+        }
+    }
+
     pub fn may_pass(self) -> bool {
         !matches!(self, StoreTrouble::Damaged | StoreTrouble::Newer)
     }
@@ -46,6 +60,7 @@ impl StoreError {
 
         match self {
             StoreError::SchemaTooNew { .. } => StoreTrouble::Newer,
+            StoreError::Files(error) => StoreTrouble::of_the_disk(error),
             StoreError::InvalidId { .. }
             | StoreError::InvalidTimestamp { .. }
             | StoreError::Json(_) => StoreTrouble::Damaged,

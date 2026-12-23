@@ -3,11 +3,11 @@
 mod support;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use ade_git::{
-    Brought, GitError, Snag, begin, bring_in, commit, has_commits, push, snag, snapshot,
+    Brought, GitError, Snag, begin, bring_in, bring_in_a_stranger, commit, has_commits,
+    has_met_origin, introduce, introduces_everywhere, push, snag, snapshot,
 };
 use support::{Repo, git};
 
@@ -28,13 +28,6 @@ fn colleague(repo: &Repo, file: &str, text: &str) -> PathBuf {
     git(&other, &["commit", "--quiet", "-m", "from a colleague"]);
     git(&other, &["push", "--quiet", "origin", "main"]);
     other
-}
-
-fn hook(repo: &Repo, name: &str, body: &str) {
-    let path = repo.path(".git/hooks").join(name);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[test]
@@ -90,13 +83,13 @@ fn edits_nobody_committed_are_never_overwritten() {
 fn a_check_of_the_project_is_told_apart_from_the_server() {
     let repo = Repo::with_origin();
     repo.write("mine.txt", "mine\n");
-    hook(&repo, "pre-commit", "echo 'lint: 3 problems' >&2\nexit 1");
+    repo.hook("pre-commit", "echo 'lint: 3 problems' >&2\nexit 1");
     let refused = commit(&repo.root, "Mine").unwrap_err();
     assert_eq!(snag(&refused, &repo.root), Snag::CommitCheck);
 
     fs::remove_file(repo.path(".git/hooks/pre-commit")).unwrap();
     commit(&repo.root, "Mine").unwrap();
-    hook(&repo, "pre-push", "echo 'tests failed' >&2\nexit 1");
+    repo.hook("pre-push", "echo 'tests failed' >&2\nexit 1");
     let refused = push(&repo.root).unwrap_err();
     assert_eq!(snag(&refused, &repo.root), Snag::PushCheck);
 }
@@ -129,4 +122,141 @@ fn a_plain_folder_becomes_a_repository_without_its_secrets_and_its_build_output(
     assert_eq!(seen.branch.as_deref(), Some("main"));
     let files: Vec<&str> = seen.files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(files, ["app.js"]);
+}
+
+#[test]
+fn a_secret_is_left_out_also_beside_a_list_of_the_person() {
+    ade_git::isolate();
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().canonicalize().unwrap();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    for file in [".env", ".env.local", ".env.example", "app.js"] {
+        fs::write(root.join(file), "KEY=secret\n").unwrap();
+    }
+    fs::create_dir(root.join("dist")).unwrap();
+    fs::write(root.join("dist/kept.js"), "the list of the person rules\n").unwrap();
+
+    begin(&root).unwrap();
+
+    let seen = snapshot(&root).unwrap();
+    let mut files: Vec<&str> = seen.files.iter().map(|file| file.path.as_str()).collect();
+    files.sort_unstable();
+    assert_eq!(
+        files,
+        [".env.example", ".gitignore", "app.js", "dist/kept.js"]
+    );
+}
+
+#[test]
+fn a_person_with_a_name_for_every_project_gets_it_for_this_one_only() {
+    let repo = Repo::new();
+    repo.git(&["config", "user.useConfigOnly", "true"]);
+    assert!(!introduces_everywhere(&repo.root));
+    introduce(&repo.root, " Ada Lovelace ", "ada@example.com").unwrap();
+    assert_eq!(
+        repo.git(&["config", "--local", "user.name"]),
+        "Ada Lovelace"
+    );
+    assert_eq!(
+        repo.git(&["config", "--local", "user.email"]),
+        "ada@example.com"
+    );
+    assert!(introduces_everywhere(&Repo::new().root));
+}
+
+#[test]
+fn a_check_that_speaks_like_a_server_is_still_a_check() {
+    let repo = Repo::with_origin();
+    repo.write("mine.txt", "mine\n");
+    repo.commit_all("mine");
+    for words in [
+        "curl: (6) Could not resolve host: ci.example.com",
+        "tests: permission to delete was refused, authentication failed",
+        "No space left on device",
+    ] {
+        repo.hook("pre-push", &format!("echo '{words}' >&2; exit 1"));
+        let refused = push(&repo.root).unwrap_err();
+        assert_eq!(snag(&refused, &repo.root), Snag::PushCheck, "{words}");
+    }
+}
+
+#[test]
+fn a_check_that_passes_does_not_speak_for_the_server() {
+    let repo = Repo::with_origin();
+    colleague(&repo, "theirs.txt", "theirs\n");
+    repo.write("mine.txt", "mine\n");
+    repo.commit_all("mine");
+    repo.hook("pre-push", "echo 'large files detected: none' >&2; exit 0");
+    let refused = push(&repo.root).unwrap_err();
+    assert_eq!(snag(&refused, &repo.root), Snag::Behind);
+}
+
+#[test]
+fn setting_git_up_again_changes_nothing_in_a_real_repository() {
+    let repo = Repo::new();
+    let exclude = repo.path(".git/info/exclude");
+    fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    fs::write(&exclude, "notes/\n").unwrap();
+    begin(&repo.root).unwrap();
+    assert_eq!(fs::read_to_string(&exclude).unwrap(), "notes/\n");
+}
+
+fn server_with(repo: &Repo, files: &[(&str, &str)]) {
+    let origin = repo.base.join("origin.git");
+    let other = repo.base.join("website");
+    let address = origin.to_str().unwrap();
+    git(&repo.base, &["init", "--quiet", "--bare", address]);
+    git(
+        &repo.base,
+        &["clone", "--quiet", address, other.to_str().unwrap()],
+    );
+    for (file, text) in files {
+        fs::write(other.join(file), text).unwrap();
+    }
+    git(&other, &["add", "-A"]);
+    git(&other, &["commit", "--quiet", "-m", "Initial commit"]);
+    git(&other, &["push", "--quiet", "origin", "HEAD:main"]);
+    repo.git(&["remote", "add", "origin", address]);
+}
+
+#[test]
+fn a_repository_made_with_a_readme_is_joined_on_a_word() {
+    let repo = Repo::empty();
+    repo.write("app.js", "app\n");
+    repo.commit_all("mine");
+    server_with(&repo, &[("README.md", "# shop\n"), ("LICENSE", "MIT\n")]);
+
+    let refused = bring_in(&repo.root).unwrap_err();
+    assert_eq!(snag(&refused, &repo.root), Snag::FirstCommit);
+    assert!(refused.to_string().contains("README.md"), "{refused}");
+    assert!(!repo.path("README.md").exists());
+
+    assert_eq!(
+        bring_in_a_stranger(&repo.root).unwrap(),
+        Brought::Commits(1)
+    );
+    assert_eq!(repo.read("README.md"), "# shop\n");
+    assert_eq!(repo.read("app.js"), "app\n");
+    push(&repo.root).unwrap();
+}
+
+#[test]
+fn another_project_on_the_server_is_not_taken_for_a_first_commit() {
+    let repo = Repo::empty();
+    repo.write("app.js", "app\n");
+    repo.commit_all("mine");
+    server_with(
+        &repo,
+        &[("README.md", "# other\n"), ("main.rs", "fn main() {}\n")],
+    );
+    let refused = bring_in(&repo.root).unwrap_err();
+    assert_eq!(snag(&refused, &repo.root), Snag::Unrelated);
+}
+
+#[test]
+fn a_server_that_answered_once_is_known() {
+    assert!(has_met_origin(&Repo::with_origin().root));
+    let repo = Repo::new();
+    repo.git(&["remote", "add", "origin", "https://nowhere.invalid/x.git"]);
+    assert!(!has_met_origin(&repo.root));
 }

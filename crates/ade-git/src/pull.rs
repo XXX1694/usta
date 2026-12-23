@@ -2,10 +2,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::error::GitError;
-use crate::merge::{abandon, conflicts_of};
+use crate::halfway::halfway;
+use crate::join::{Joined, LIMIT, join};
 use crate::remote::origin;
 use crate::repo;
-use crate::run::{Git, failure};
+use crate::run::Git;
 
 const FETCH_LIMIT: Duration = Duration::from_secs(120);
 
@@ -17,7 +18,28 @@ pub enum Brought {
 }
 
 pub fn bring_in(root: &Path) -> Result<Brought, GitError> {
+    bring(root, Kin::Known, LIMIT)
+}
+
+pub fn bring_in_within(root: &Path, limit: Duration) -> Result<Brought, GitError> {
+    bring(root, Kin::Known, limit)
+}
+
+pub fn bring_in_a_stranger(root: &Path) -> Result<Brought, GitError> {
+    bring(root, Kin::Stranger, LIMIT)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kin {
+    Known,
+    Stranger,
+}
+
+fn bring(root: &Path, kin: Kin, limit: Duration) -> Result<Brought, GitError> {
     let repo = repo::open(root)?;
+    if let Some(begun) = halfway(&repo) {
+        return Err(GitError::Unfinished(begun));
+    }
     let branch = repo::branch(&repo)?.ok_or(GitError::Detached)?;
     if origin(&repo).is_none() {
         return Err(GitError::NoRemote);
@@ -32,16 +54,25 @@ pub fn bring_in(root: &Path) -> Result<Brought, GitError> {
     if missing == 0 {
         return Ok(Brought::Nothing);
     }
-    let merge = ["merge", "--no-edit", "--quiet", theirs.as_str()];
-    let output = git.output(&merge)?;
-    if output.status.success() {
-        return Ok(Brought::Commits(missing));
+    let is_kin = git.succeeds(&["merge-base", "HEAD", &theirs])?;
+    if !is_kin && kin == Kin::Known {
+        return Err(GitError::Strangers(top_level(&git, &theirs)?));
     }
-    let conflicts = conflicts_of(&git)?;
-    abandon(&git)?;
-    if conflicts.is_empty() {
-        Err(failure(&merge, &output))
-    } else {
-        Ok(Brought::Conflicts(conflicts))
-    }
+    let options: &[&str] = match is_kin {
+        true => &[],
+        false => &["--allow-unrelated-histories"],
+    };
+    Ok(match join(&root, options, &theirs, limit)? {
+        Joined::Whole => Brought::Commits(missing),
+        Joined::Conflicts(files) => Brought::Conflicts(files),
+    })
+}
+
+fn top_level(git: &Git<'_>, theirs: &str) -> Result<Vec<String>, GitError> {
+    let listing = git.run(&["ls-tree", "--name-only", "-z", theirs])?;
+    Ok(listing
+        .split(|byte| *byte == 0)
+        .filter(|name| !name.is_empty())
+        .map(|name| String::from_utf8_lossy(name).into_owned())
+        .collect())
 }

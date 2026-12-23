@@ -1,9 +1,14 @@
+mod around;
+mod asks;
+
 use std::path::PathBuf;
 
 use ade_core::SessionId;
 use ade_git::{GitError, Snag, snag};
 use gpui_kit::assets::IconName;
 
+use self::around::Around;
+use self::asks::*;
 use super::{Errand, Fault, Mend, Pane};
 use crate::cockpit::GitAction;
 
@@ -29,6 +34,11 @@ impl Doing {
         Some(Mend::GetThem(session, Box::new(action)))
     }
 
+    fn joins_them(&self) -> Option<Mend> {
+        let (session, action) = (self.session?, self.action.clone()?);
+        Some(Mend::JoinThem(session, Box::new(action)))
+    }
+
     fn introduces(&self) -> Option<Mend> {
         let then = self.action.clone().map(Box::new);
         self.session.map(|session| Mend::Introduce(session, then))
@@ -41,13 +51,38 @@ impl Doing {
 
 pub(crate) fn about_git(error: &GitError, doing: &Doing) -> Fault {
     let snag = snag(error, &doing.root);
-    about_snag(snag, doing, page_of(snag, doing)).said(raw(error))
+    let around = Around::of(snag, error, &doing.root);
+    let fault = about_snag(snag, doing, around)
+        .said(raw(error))
+        .passing(ade_git::passing(error, &doing.root));
+    match snag {
+        Snag::CommitCheck | Snag::PushCheck | Snag::Unknown => fault.shows_the_work(),
+        _ => fault,
+    }
 }
 
-fn page_of(snag: Snag, doing: &Doing) -> Option<String> {
-    matches!(snag, Snag::NoAccess | Snag::NoSuchRepository)
-        .then(|| ade_git::home_page(&doing.root))
-        .flatten()
+pub(crate) fn leads_nowhere(fault: &Fault) -> bool {
+    [Snag::NoSuchRepository, Snag::Offline]
+        .into_iter()
+        .any(|snag| fault.name == name_of(snag))
+}
+
+pub(crate) fn about_an_address(address: String, session: SessionId, stopped: Fault) -> Fault {
+    let (headline, advice) = if stopped.name == name_of(Snag::Offline) {
+        (
+            "There is no way to this address",
+            "Look for a typing mistake, or this Mac is offline. It was not kept.",
+        )
+    } else {
+        (
+            "There is no repository at this address",
+            "Look for a typing mistake, or your account does not see it. It was not kept.",
+        )
+    };
+    let raw = stopped.raw.unwrap_or_default();
+    Fault::new("server-address", IconName::SearchX, headline, advice)
+        .mended_by(Mend::AddServer(session, Some(address)))
+        .said(raw)
 }
 
 fn raw(error: &GitError) -> String {
@@ -60,7 +95,8 @@ fn raw(error: &GitError) -> String {
     }
 }
 
-fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
+fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
+    let page = around.page.clone().map(Mend::OpenPage);
     let fault =
         |sign, headline: &str, advice: &str| Fault::new(name_of(snag), sign, headline, advice);
     match snag {
@@ -87,38 +123,48 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
             "The server does not know who you are",
             "Push once in the terminal and answer it there. This Mac remembers the answer.",
         )
-        .maybe(doing.pushes_by_hand()),
+        .maybe(doing.pushes_by_hand())
+        .maybe_also(around.corrects_if_new(doing)),
         Snag::NoAccess => fault(
             IconName::Lock,
             "You may not push to this repository",
             "Ask its owner for access, or sign in with another account in the terminal.",
         )
-        .maybe(page.map(Mend::OpenPage).or(doing.pushes_by_hand())),
+        .maybe(page.or(doing.pushes_by_hand()))
+        .maybe_also(around.corrects(doing)),
         Snag::NoSuchRepository => fault(
             IconName::SearchX,
             "The server has no such repository",
             "It was moved or deleted, or your account does not see it. Look at its page.",
         )
-        .maybe(page.map(Mend::OpenPage).or(doing.again())),
+        .maybe(around.corrects(doing))
+        .maybe_also(page),
         Snag::Offline => fault(
             IconName::WifiOff,
             "No connection to the server of this project",
             "Check the internet or the VPN. Your commits are safe on this Mac.",
         )
-        .maybe(doing.again()),
-        Snag::NoAnswer => fault(
-            IconName::Hourglass,
-            "The server did not answer in two minutes",
-            "It may be slow, or it waits for a word in the terminal. Nothing is lost.",
-        )
         .maybe(doing.again())
-        .maybe_also(doing.pushes_by_hand()),
+        .maybe_also(around.corrects_if_new(doing)),
+        Snag::PushTooLong => fault(
+            IconName::Hourglass,
+            "The push took longer than two minutes",
+            "A large upload or a check of this project can. In the terminal it has no limit.",
+        )
+        .maybe(doing.pushes_by_hand()),
+        Snag::FetchTooLong => fault(
+            IconName::Hourglass,
+            "The commits did not come in two minutes",
+            "They may be many, or the server is slow. In the terminal it has no limit.",
+        )
+        .maybe(doing.session.map(Mend::FetchInTerminal)),
         Snag::StrangeServer => fault(
             IconName::ShieldQuestionMark,
             "This Mac meets the server for the first time",
             "Push once in the terminal and answer yes, if the address is the one you know.",
         )
-        .maybe(doing.pushes_by_hand()),
+        .maybe(doing.pushes_by_hand())
+        .maybe_also(around.corrects_if_new(doing)),
         Snag::Protected => fault(
             IconName::ShieldAlert,
             "The server protects this branch",
@@ -163,10 +209,29 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
             "Usta stopped it after ten minutes. Nothing was committed, your message is kept.",
         )
         .maybe(doing.again()),
+        Snag::MergeTooLong => fault(
+            IconName::Hourglass,
+            "Joining the two sides never ended",
+            "Usta stopped it after ten minutes and took it back. The agent can find what hangs.",
+        )
+        .maybe(doing.asks(FIND_WHAT_HANGS.to_owned()))
+        .maybe_also(doing.again()),
+        Snag::Unfinished(begun) => fault(
+            IconName::GitMerge,
+            &format!("A {begun} is not finished here"),
+            "You or an agent began it, and Usta touched nothing. Finish it, then try again.",
+        )
+        .maybe(doing.asks(format!(
+            "A {begun} is under way in this folder and not finished. {FINISH_IT}"
+        )))
+        .maybe_also(doing.again()),
         Snag::NoIdentity => fault(
             IconName::UserRound,
             "Git does not know your name yet",
-            "Every commit says who made it. Tell it once, for all projects of this Mac.",
+            match around.is_for_one_project {
+                true => "Every commit says who made it. Tell it for this project, others stay as they are.",
+                false => "Every commit says who made it. Tell it once, for all projects of this Mac.",
+            },
         )
         .maybe(doing.introduces()),
         Snag::Signing => fault(
@@ -200,7 +265,9 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
             "This folder belongs to somebody else",
             "Git leaves such folders alone until you say that you trust this one.",
         )
-        .mended_by(Mend::Run(Errand::TrustFolder(doing.root.clone()))),
+        .mended_by(Mend::Run(Errand::TrustFolder(
+            around.untrusted.unwrap_or_else(|| doing.root.clone()),
+        ))),
         Snag::EditsInTheWay => fault(
             IconName::PencilLine,
             "Your uncommitted changes are in the way",
@@ -211,7 +278,15 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
             "The server holds a different project",
             "The two histories have nothing in common. Check the address of the repository.",
         )
-        .maybe(page.map(Mend::OpenPage)),
+        .maybe(around.corrects(doing))
+        .maybe_also(page),
+        Snag::FirstCommit => fault(
+            IconName::GitMerge,
+            "The server has a first commit of its own",
+            "Only starting files like a README. Usta can join them with yours, nothing is lost.",
+        )
+        .maybe(doing.joins_them())
+        .maybe_also(around.corrects(doing)),
         Snag::Changed => fault(
             IconName::RefreshCw,
             "The file changed in the meantime",
@@ -228,7 +303,7 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
             "This project has no server yet",
             "Make an empty repository on GitHub and give Usta its address.",
         )
-        .maybe(doing.session.map(Mend::AddServer)),
+        .maybe(doing.session.map(|session| Mend::AddServer(session, None))),
         Snag::NoBranch => fault(
             IconName::GitBranch,
             "You are looking at an old commit",
@@ -262,16 +337,6 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
     }
 }
 
-const MOVE_TO_A_BRANCH: &str = "The server refused my push because this branch is protected. Move my unpushed commits to a new branch with a fitting name and leave this branch as it is on the server. Do not force anything.";
-const FOLLOW_THE_SERVER: &str = "The server refused my push. Run the push again to read its answer, tell me what its rule asks for, and change the unpushed commits so that it takes them. Do not force anything.";
-const TAKE_OUT_THE_LARGE: &str = "The server refused my push because a file in the unpushed commits is too large. Find it, take it out of those commits, keep it on the disk and in .gitignore. Do not touch commits that are pushed already.";
-const TAKE_OUT_THE_SECRET: &str = "The server refused my push because the unpushed commits hold a secret. Find it without printing it, take it out of those commits, move it to a file that git ignores and tell me which key to renew. Do not touch commits that are pushed already.";
-const REPAIR_THE_CHECK: &str = "The commit was stopped by a git hook of this project. Run the hook, read what it says, repair the cause and tell me what you changed. Do not skip the hook and do not commit.";
-const REPAIR_THE_PUSH_CHECK: &str = "The push was stopped by the pre-push hook of this project. Run the hook, read what it says, repair the cause and tell me what you changed. Do not skip the hook and do not push.";
-const RESOLVE_THE_MERGE: &str = "There are unresolved merge conflicts in this folder. Bring both sides together so that both changes keep their meaning, then run the checks and tell me what you decided.";
-const MAKE_A_BRANCH: &str = "HEAD is detached here. Make a branch with a fitting name from this commit and switch to it, keep all uncommitted changes.";
-const EXPLAIN_GIT: &str = "A git command failed in this project. Look at git status and at what is unusual in this repository, tell me in plain words what is wrong and what you suggest. Change nothing yet.";
-
 fn name_of(snag: Snag) -> &'static str {
     match snag {
         Snag::NoGit => "git-missing",
@@ -281,7 +346,8 @@ fn name_of(snag: Snag) -> &'static str {
         Snag::NoAccess => "server-no-access",
         Snag::NoSuchRepository => "server-no-repository",
         Snag::Offline => "server-offline",
-        Snag::NoAnswer => "server-no-answer",
+        Snag::PushTooLong => "push-too-long",
+        Snag::FetchTooLong => "fetch-too-long",
         Snag::StrangeServer => "server-unknown-host",
         Snag::Protected => "branch-protected",
         Snag::ServerRefused => "server-refused",
@@ -290,6 +356,8 @@ fn name_of(snag: Snag) -> &'static str {
         Snag::CommitCheck => "commit-hook",
         Snag::PushCheck => "push-hook",
         Snag::CheckTooLong => "commit-hook-too-long",
+        Snag::MergeTooLong => "merge-too-long",
+        Snag::Unfinished(_) => "git-unfinished",
         Snag::NoIdentity => "git-identity",
         Snag::Signing => "commit-signing",
         Snag::DiskFull => "disk-full",
@@ -298,6 +366,7 @@ fn name_of(snag: Snag) -> &'static str {
         Snag::ForeignOwner => "git-foreign-owner",
         Snag::EditsInTheWay => "edits-in-the-way",
         Snag::Unrelated => "unrelated-histories",
+        Snag::FirstCommit => "server-first-commit",
         Snag::Changed => "file-changed",
         Snag::Conflicted => "file-conflicted",
         Snag::NoRemote => "no-remote",

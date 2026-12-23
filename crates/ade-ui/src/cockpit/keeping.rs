@@ -2,11 +2,11 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use ade_core::StoreTrouble;
+use ade_core::{BusEvent, Held, StoreError, StoreTrouble};
 use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
-use super::{CenterView, Cockpit};
+use super::{CenterView, Change, Cockpit, Trouble};
 use crate::fault::{Fault, about_a_stray, about_deafness, about_history, about_outage};
 use crate::place::{self, Stray};
 use crate::prefs;
@@ -21,7 +21,9 @@ pub(super) struct Keeping {
     shut: Option<Shut>,
     door: Option<Door>,
     opening: bool,
+    wants_anew: bool,
     outage: Option<StoreTrouble>,
+    recorder: Option<watch::Receiver<Option<StoreTrouble>>>,
     deaf: Option<String>,
     stray: Option<Stray>,
     put_away: HashSet<&'static str>,
@@ -35,7 +37,9 @@ impl Default for Keeping {
             shut: None,
             door: None,
             opening: false,
+            wants_anew: false,
             outage: None,
+            recorder: None,
             deaf: None,
             stray: None,
             put_away: HashSet::new(),
@@ -51,6 +55,11 @@ impl Cockpit {
         self.keeping.shut = Some(shut);
         self.keeping.door = Some(door);
         self.keeping.opening = false;
+        if std::mem::take(&mut self.keeping.wants_anew) {
+            self.open_history(Opening::Anew, cx);
+            cx.notify();
+            return;
+        }
         self.keeping._tries = if may_pass {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(TRIES_EVERY).await;
@@ -66,12 +75,15 @@ impl Cockpit {
     pub fn history_opens(
         &mut self,
         mut outage: watch::Receiver<Option<StoreTrouble>>,
+        door: Door,
         cx: &mut Context<Self>,
     ) {
         self.keeping.shut = None;
-        self.keeping.door = None;
+        self.keeping.door = Some(door);
         self.keeping.opening = false;
+        self.keeping.wants_anew = false;
         self.keeping._tries = Task::ready(());
+        self.keeping.recorder = Some(outage.clone());
         self.keeping._follows = cx.spawn(async move |this, cx| {
             while outage.changed().await.is_ok() {
                 if outage.borrow().is_some() {
@@ -91,11 +103,56 @@ impl Cockpit {
     }
 
     pub fn open_history(&mut self, opening: Opening, cx: &mut Context<Self>) {
-        let Some(door) = self.keeping.door.clone().filter(|_| !self.keeping.opening) else {
+        if self.keeping.opening {
+            self.keeping.wants_anew |= opening == Opening::Anew;
+            return;
+        }
+        let Some(door) = self.keeping.door.clone() else {
             return;
         };
         self.keeping.opening = true;
         cx.defer(move |cx| door(opening, cx));
+    }
+
+    pub(crate) fn all_held(&self) -> Held {
+        let projects = self.state.projects().iter().cloned();
+        let sessions = self.state.sessions().iter().cloned();
+        let events = projects
+            .map(BusEvent::Project)
+            .chain(sessions.map(BusEvent::Session));
+        Held {
+            events: events.collect(),
+            ..Held::default()
+        }
+    }
+
+    pub(crate) fn history_was_changed(&mut self, cx: &mut Context<Self>) {
+        self.keeping.opening = false;
+        let recorder = self.keeping.recorder.as_ref();
+        self.keeping.outage = recorder.and_then(|recorder| *recorder.borrow());
+        self.refresh_earlier(cx);
+        cx.emit(Change::HistoryRenewed);
+        cx.notify();
+    }
+
+    pub(crate) fn history_stays_as_it_is(&mut self, why: StoreTrouble, cx: &mut Context<Self>) {
+        self.keeping.opening = false;
+        self.keeping.outage = Some(why);
+        cx.notify();
+    }
+
+    pub(super) fn store_failed(
+        &mut self,
+        error: &StoreError,
+        told: Trouble,
+        cx: &mut Context<Self>,
+    ) {
+        tracing::warn!(%error, told = %told.title, "the store failed");
+        if error.trouble() == StoreTrouble::Damaged {
+            self.history_stays_as_it_is(StoreTrouble::Damaged, cx);
+        } else if self.keeping.outage.is_none() {
+            self.report(told, cx);
+        }
     }
 
     pub fn fault_of_history(&self) -> Option<Fault> {

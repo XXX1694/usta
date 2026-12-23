@@ -12,7 +12,7 @@ pub(crate) fn about_an_app_that_never_ran(session: SessionId, command: &str) -> 
         "app-never-ran",
         IconName::Play,
         "Usta can start this project",
-        "Run starts this command in a terminal here, now and whenever you press Run.",
+        "Usta keeps this command and runs it again whenever you press Run.",
     )
     .mended_by(Mend::KeepAndRun(session, command.to_owned()))
     .by_command(command)
@@ -24,7 +24,7 @@ pub(crate) fn about_an_app_at_rest(session: SessionId, command: &str) -> Fault {
         "app-at-rest",
         IconName::Play,
         "The app is not running",
-        "Run starts it in a terminal here.",
+        "Start it, and its page shows here.",
     )
     .mended_by(Mend::RunApp(session))
     .by_command(command)
@@ -88,6 +88,19 @@ pub(crate) fn about_an_ended_app(
             .mended_by(Mend::Ask(session, words))
             .or_by(again)
         }
+        Ended::NotFound(tool) => {
+            let words = format!(
+                "The app of this project stops because {tool} was not found. Find out if it comes with the packages of the project or is a program of its own, and tell me. Wait for my yes before you install anything."
+            );
+            Fault::new(
+                "command-missing",
+                IconName::SearchX,
+                format!("{tool} was not found"),
+                "It may come with the packages of this project. The agent can find out.",
+            )
+            .mended_by(Mend::Ask(session, words))
+            .or_by(again)
+        }
         Ended::Unknown => Fault::new(
             "app-ended",
             IconName::PowerOff,
@@ -97,7 +110,7 @@ pub(crate) fn about_an_ended_app(
         .mended_by(again)
         .or_by(Mend::Ask(session, REPAIR.to_owned())),
     };
-    fault.said(printed)
+    fault.said(printed).shows_the_work()
 }
 
 const INSTALL: &str =
@@ -121,6 +134,7 @@ mod tests {
             ended("sh: vite: command not found"),
             ended("zsh:1: command not found: npm"),
             ended("zsh:1: command not found: flutter"),
+            ended("sh: our-server: command not found"),
             ended("boom"),
             about_an_app_that_never_ran(SessionId::new(), long),
             about_an_app_at_rest(SessionId::new(), long),
@@ -134,9 +148,10 @@ mod tests {
         assert_eq!(faults[1].answer(), Some("Install them"));
         assert_eq!(faults[2].headline(), "Node.js is not on this Mac");
         assert_eq!(faults[3].headline(), "flutter is not on this Mac");
-        assert_eq!(faults[4].details(), Some("boom"));
+        assert_eq!(faults[4].headline(), "our-server was not found");
+        assert_eq!(faults[5].details(), Some("boom"));
         assert_eq!(faults[1].command(), Some("npm install"));
-        for whole in &faults[5..] {
+        for whole in &faults[6..] {
             assert_eq!(whole.command(), Some(long), "a command is never cut");
         }
     }
