@@ -65,6 +65,8 @@ fn first_question(
     let Blank { room, question } = &view.blank;
     let top = place_of_the_question(window.viewport_size().height);
     let fits = room.get() >= top + question.get();
+    let sheet = view.sheet();
+    let is_roomy = sheet.annotated();
     let asked = fits.then(|| {
         v_flex()
             .relative()
@@ -72,7 +74,7 @@ fn first_question(
             .gap(space::S3)
             .child(measured(question.clone(), |at| at.size.height, cx.entity()))
             .child(div().w_full().text_center().type_title().child(ASK))
-            .children(first_tasks::examples(&view.cockpit, session, cx))
+            .children(first_tasks::examples(&view.cockpit, session, is_roomy, cx))
     });
     div()
         .id(ids::SESSION_BLANK)
@@ -88,7 +90,7 @@ fn first_question(
                 .top(top)
                 .left_0()
                 .right_0()
-                .child(view.sheet().row(None, asked))
+                .child(sheet.row(None, asked))
         }))
         .test_support()
         .into_any_element()

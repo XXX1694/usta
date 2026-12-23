@@ -5,9 +5,9 @@ mod support;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use ade_core::SessionId;
+use ade_core::{Layout, SessionId};
 use ade_ui::cockpit::PanelTab;
-use ade_ui::ids;
+use ade_ui::{ids, layout_memory};
 use gpui_kit::base::test_support::snapshots;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Background, Pixels, TestAppContext, VisualTestContext, px, size};
@@ -33,6 +33,7 @@ struct Newcomer<'a> {
 
 impl<'a> Newcomer<'a> {
     fn begins(cx: &'a mut TestAppContext, room: (f32, f32), panel: bool) -> Self {
+        cx.update(|cx| layout_memory::install(None, Layout::default(), cx));
         let stage = Stage::new(ASKS_TWICE);
         let (desk, cx) = stage.opens(cx);
         cx.simulate_resize(size(px(room.0), px(room.1)));
@@ -101,7 +102,8 @@ fn the_examples_stand_still_while_a_question_comes_and_goes(cx: &mut TestAppCont
             let before = newcomer.examples();
             assert!(before.iter().all(Option::is_some), "{room:?} {panel}");
             newcomer.is_asked();
-            assert_eq!(newcomer.examples(), before, "asked, {room:?} {panel}");
+            let asked = newcomer.examples();
+            assert_eq!(asked, before, "asked, {room:?} {panel}");
 
             presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
             let first = newcomer.examples()[0];
@@ -304,10 +306,10 @@ fn a_terminal_the_person_opened_stays(cx: &mut TestAppContext) {
 fn an_example_says_where_it_goes_and_leaves_the_caret_at_its_end(cx: &mut TestAppContext) {
     let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
     let label = newcomer.cx.update(|window, _| {
-        let row = window.find(ids::first_task(0));
+        let row = window.find(ids::first_task(2));
         row.label().unwrap_or_default().to_owned()
     });
-    assert!(label.starts_with("Add to message: "), "{label}");
+    let task = label.strip_prefix("Add to message: ").expect(&label);
     for at in [0, 2] {
         newcomer
             .cx
@@ -319,7 +321,7 @@ fn an_example_says_where_it_goes_and_leaves_the_caret_at_its_end(cx: &mut TestAp
     frame(newcomer.cx);
     assert_eq!(
         written(&newcomer.desk.shell, newcomer.cx),
-        "Find one small bug, fix it and show me the change. Now."
+        format!("{task} Now.")
     );
     newcomer.is_asked();
 }

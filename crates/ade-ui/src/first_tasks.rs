@@ -32,6 +32,7 @@ fn row(
     at: usize,
     task: &'static str,
     session: SessionId,
+    is_roomy: bool,
     cockpit: &Entity<Cockpit>,
     cx: &App,
 ) -> Button {
@@ -48,15 +49,15 @@ fn row(
                 .whitespace_normal()
                 .child(task),
         )
-        .child(
+        .children(is_roomy.then(|| {
             div()
                 .flex_none()
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .invisible()
                 .group_hover(ROW_GROUP, |adds| adds.visible())
-                .child(ADDS),
-        )
+                .child(ADDS)
+        }))
         .child(
             row_icon(IconName::Plus)
                 .flex_none()
@@ -82,6 +83,7 @@ fn row(
 pub(crate) fn examples(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
+    is_roomy: bool,
     cx: &App,
 ) -> Option<AnyElement> {
     if session.agent != AgentKind::Claude {
@@ -94,7 +96,7 @@ pub(crate) fn examples(
             .w_full()
             .border_b_1()
             .border_color(line)
-            .child(row(at, task, session.id, cockpit, cx))
+            .child(row(at, task, session.id, is_roomy, cockpit, cx))
     });
     Some(
         v_flex()
