@@ -43,7 +43,7 @@ From the documentation, read on 2026-12-23, unless a line says seen.
 - Tools of MCP servers are loaded on demand by default; server instructions are cut at 4,096 characters (Usta's are 2,046).
 - The prompt cache is lost by another model, by compaction and by an upgrade. Since Opus 5.5 it survives a change of effort. Edits of CLAUDE.md, permission modes, subagents and deferred tools keep it. `--append-system-prompt` is recorded with the conversation: a resumed session keeps the old text until it is compacted.
 - `/rewind` follows the file tools of the main agent. Files changed only by a command or by a subagent are usually not brought back.
-- `SendMessage` to a named subagent works without `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`; with it, a named subagent becomes a teammate, and the documentation says teams use significantly more tokens.
+- Without `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` a subagent has no name: `SendMessage` reaches it by its agent id and wakes a finished one, a message to a name fails. With it, names work both ways. Seen in the hook records of two `claude -p` probes of the neighbouring session, not tried in a terminal, where the documentation says a named subagent becomes a teammate and teams use significantly more tokens.
 
 ## Measurements without a model
 
@@ -174,7 +174,7 @@ The first round changed several things at once, to stay within 90 live runs. So 
 | Workers on Opus for faults nobody understands | Ledger 0.69 | Back: two contexts on Opus cost more than one |
 | Nobody writes a browser script, only Usta's tools | Web page 0.89 · 1.91 · 1.89 · 0.90 | Back: a date popup and a phone nobody asked for took up to 148 calls |
 | A map of the folders in the instructions | Search task 0.65 against 0.64 · 0.70 | Back: no difference |
-| Agent teams (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`) | Six parsers 1.16 against 1.09 · 1.17 | Not switched on: no gain, and `SendMessage` works without it |
+| Agent teams (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`) | Six parsers 1.16 against 1.09 · 1.17 | Not switched on: no gain, and without it `SendMessage` still reaches a worker by its id |
 | A worker with four tools only | First request 8,500 tokens instead of 15,900; refactoring 0.73 against 0.64 · 0.68, coupons 0.68 against 0.63 · 0.82 | Back: the bill did not fall, and the worker lost the tools of the project |
 | Signs of life inside a long hook answer | A card was dropped after 36 s | Back: the script asks `/alive` instead |
 
