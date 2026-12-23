@@ -96,23 +96,26 @@ pub fn tell_with_another_way(
     let first = choice.yes.clone();
     let note = question.note;
     let body = move |cx: &App| {
-        let shown = mono(told.clone(), cx)
-            .id(ids::QUESTION_TOLD)
-            .aria_label(told.clone())
-            .w_full()
-            .px(space::S4)
-            .py(space::S3)
-            .rounded(radius::LG)
-            .bg(fill::inset(cx))
-            .test_support();
         v_flex()
             .w_full()
             .gap(space::S3)
-            .child(shown)
+            .child(told_text(told.clone(), cx))
             .child(note.clone())
     };
     open(question.title, body, choice, window, cx);
     first.focus(window, cx);
+}
+
+pub(crate) fn told_text(told: SharedString, cx: &App) -> impl IntoElement + use<> {
+    mono(told.clone(), cx)
+        .id(ids::QUESTION_TOLD)
+        .aria_label(told)
+        .w_full()
+        .px(space::S4)
+        .py(space::S3)
+        .rounded(radius::LG)
+        .bg(fill::inset(cx))
+        .test_support()
 }
 
 fn put(title: SharedString, note: SharedString, choice: Choice, window: &mut Window, cx: &mut App) {
