@@ -17,6 +17,7 @@ ade-bench measures how the harness of Usta helps Claude Code.
                 [--model opus] [--effort high] [--parallel 3] [--with-plugins]
   ade-bench report <folder>
   ade-bench hooks [guard]           how long a hook holds the agent
+  ade-bench told <folder> <check>   what the agent hears of a check that fails
   ade-bench soak [seconds] [agents] whether memory, files or threads grow
 
 `run` skips what the folder already holds, so an interrupted run goes on.
@@ -39,6 +40,7 @@ pub enum Command {
     Report { folder: PathBuf },
     Hooks { guard: String },
     Soak { seconds: u64, agents: usize },
+    Told { folder: PathBuf, command: String },
     Host(Hosted),
     Tools { home: PathBuf, session: String },
     Help,
@@ -78,6 +80,10 @@ pub fn parse(words: impl Iterator<Item = String>) -> Result<Command> {
         "soak" => Ok(Command::Soak {
             seconds: words.number(SOAK_SECONDS)?,
             agents: usize::try_from(words.number(SOAK_AGENTS)?)?,
+        }),
+        "told" => Ok(Command::Told {
+            folder: words.value("told")?.into(),
+            command: words.value("told")?,
         }),
         "host" => host(words).map(Command::Host),
         ade_mcp::PROXY_FLAG => tools(words),
