@@ -17,12 +17,19 @@ struct Stand {
     top: Pixels,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) enum Foot {
+    #[default]
+    Open,
+    Noticed,
+    Folded,
+}
+
 #[derive(Default)]
 struct Measured {
     heights: HashMap<EventId, Pixels>,
     seen: Option<Stand>,
-    open_foot: Option<Pixels>,
-    folded_foot: Option<Pixels>,
+    feet: HashMap<Foot, Pixels>,
     foot: Option<Pixels>,
 }
 
@@ -35,7 +42,7 @@ struct Frame {
 
 #[derive(Default)]
 pub(super) struct Hold {
-    folded: bool,
+    stands: Foot,
     frame: Frame,
     anchor: Option<Stand>,
     measured: Rc<RefCell<Measured>>,
@@ -45,10 +52,10 @@ pub(super) struct Hold {
 impl Hold {
     fn foot_grows_by(&self) -> Pixels {
         let measured = self.measured.borrow();
-        let folded = size::HEAD + space::S4;
-        let next = match self.folded {
-            true => Some(measured.folded_foot.unwrap_or(folded)),
-            false => measured.open_foot,
+        let known = measured.feet.get(&self.stands).copied();
+        let next = match self.stands {
+            Foot::Folded => known.or(Some(size::HEAD + space::S4)),
+            Foot::Open | Foot::Noticed => known,
         };
         next.zip(measured.foot)
             .map_or(px(0.), |(next, was)| next - was)
@@ -62,10 +69,10 @@ impl SessionView {
         }
     }
 
-    pub(super) fn fold_the_composer(&mut self, folded: bool) {
-        if self.hold.folded != folded {
+    pub(super) fn stand_on(&mut self, foot: Foot) {
+        if self.hold.stands != foot {
             self.hold_the_text();
-            self.hold.folded = folded;
+            self.hold.stands = foot;
         }
     }
 
@@ -140,16 +147,13 @@ impl SessionView {
     }
 
     pub(super) fn measured_foot(&self) -> impl IntoElement + use<> {
-        let (measured, folded) = (self.hold.measured.clone(), self.hold.folded);
+        let (measured, foot) = (self.hold.measured.clone(), self.hold.stands);
         canvas(
             move |bounds, _, _| {
-                let height = Some(bounds.size.height);
+                let height = bounds.size.height;
                 let mut measured = measured.borrow_mut();
-                measured.foot = height;
-                match folded {
-                    true => measured.folded_foot = height,
-                    false => measured.open_foot = height,
-                }
+                measured.foot = Some(height);
+                measured.feet.insert(foot, height);
             },
             |_, (), _, _| {},
         )

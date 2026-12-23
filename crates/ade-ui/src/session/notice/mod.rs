@@ -12,6 +12,7 @@ use chrono::{DateTime, Utc};
 use gpui_kit::{AnyElement, Context};
 
 use super::SessionView;
+use super::hold::Foot;
 use super::sheet::Sheet;
 
 #[derive(Default)]
@@ -36,6 +37,13 @@ impl SessionView {
         let is_open = opens_itself != is_turned;
         let written = !self.composer.read(cx).value().trim().is_empty();
         Some(self.drawn(session, stands, is_open, written, sheet, cx))
+    }
+
+    pub(super) fn foot_under(&self, session: &ade_core::TaskSession, cx: &Context<Self>) -> Foot {
+        match stands(self.cockpit.read(cx), session, cx) {
+            Some(_) => Foot::Noticed,
+            None => Foot::Open,
+        }
     }
 
     pub(super) fn is_told_below(&self, item: &TimelineItem, cx: &Context<Self>) -> bool {

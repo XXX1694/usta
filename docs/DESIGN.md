@@ -131,7 +131,7 @@ In the margin: the time and the 2 px turquoise rule of what the person said, the
 
 Space says what belongs together (`Shape::gap_after`): entries of one kind touch, `HALF` 13 between text and entries, 16 after what the person said, 24 around a waiting card. A new prompt opens a chapter: `CHAPTER` 48 of plain space above it. No line divides the turns. A short prompt whose last line would hold one word is shared out over its lines (`prompt::balanced`).
 
-**The text stands still under the reader** (`session/hold.rs`). When a card comes or goes, when a turn ends or a row leaves, the chat remembers where the topmost visible entry stands, and the last entry keeps at least the height that leaves it there; what is new fills that room first. So the text only ever moves up, by no more than the height of what is new, and that is eased.
+**The text stands still under the reader** (`session/hold.rs`). When a card or a notice comes or goes, when a turn ends or a row leaves, the chat remembers where the topmost visible entry stands, and the last entry keeps at least the height that leaves it there; what is new fills that room first. So the text only ever moves up, by no more than the height of what is new, and that is eased.
 
 While the feed follows its end, its first line is whole: `edge::clean_start` covers a line whose letters the top edge cuts. A feed that the person scrolled is shown as it is.
 
