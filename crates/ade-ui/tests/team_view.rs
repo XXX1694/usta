@@ -518,3 +518,21 @@ fn the_last_message_opens_into_all_of_them_and_back(cx: &mut TestAppContext) {
     set.press("enter");
     assert!(!set.sees(ids::TEAM_FEED));
 }
+
+#[gpui_kit::test]
+fn a_long_report_of_the_check_does_not_bury_the_list(cx: &mut TestAppContext) {
+    let mut set = set(Scene::TeamLong, NARROW, cx);
+    let left = set
+        .cx
+        .update(|_, cx| stage::current(cx).unwrap().read(cx).cues_left());
+    set.cue(left);
+    set.rest();
+    let last = ids::team_member(Some(set.key(3)));
+    let (found, row, window) = set.cx.update(|window, _| {
+        let found = window.find(ids::TEAM_FOUND).bounds();
+        let row = window.find(last).bounds();
+        (found, row, window.viewport_size())
+    });
+    assert!(found.size.height < px(110.), "{:?}", found.size.height);
+    assert!(row.bottom() < window.height, "the last agent is in sight");
+}

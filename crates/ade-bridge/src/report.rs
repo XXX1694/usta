@@ -61,6 +61,10 @@ impl Report {
     }
 }
 
+pub(crate) fn is_a_note(text: &str) -> bool {
+    text.trim_start().starts_with(OPENING)
+}
+
 pub(crate) fn reports_in(prompt: &str) -> Option<Vec<Report>> {
     let mut rest = prompt.trim();
     let mut found = Vec::new();

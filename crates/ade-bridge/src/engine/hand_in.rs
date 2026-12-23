@@ -4,7 +4,7 @@ use serde_json::Value;
 use super::Live;
 use crate::agent::Agent;
 use crate::describe::shorten;
-use crate::report::{Report, Used};
+use crate::report::{Report, Used, reports_in};
 
 const SUMMARY: usize = 120;
 const REPORTED: &str = "Subagent reported back";
@@ -102,6 +102,20 @@ impl Live {
         }
         self.roster.round(id, None).handed_in = Some(row.clone());
         bus.publish_trace(row);
+    }
+
+    pub(super) fn takes_the_cost(&mut self, note: &str, bus: &EventBus) {
+        for report in reports_in(note).unwrap_or_default() {
+            let id = report.task.clone();
+            if !report.is_final() || report.used.is_none() || !self.crew.knows(&id) {
+                continue;
+            }
+            let round = self.roster.round(&id, report.call.as_deref());
+            if round.handed_in.is_some() {
+                let row = self.report_row(&Agent::Sub(id), report);
+                bus.publish_trace(row);
+            }
+        }
     }
 
     pub(super) fn report_row(&mut self, by: &Agent, report: Report) -> TraceEvent {

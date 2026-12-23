@@ -4,7 +4,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, SharedString, div};
 
-use super::act::doing;
+use super::act::{doing, state};
 use super::who::{Cast, mark};
 use crate::tokens::{Type, size, space, width};
 
@@ -29,24 +29,19 @@ fn after(scene: Scene, cues: usize) -> Option<Picture> {
 fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
     h_flex()
         .w(width::SAMPLE)
-        .h(size::ROW_TWO)
-        .items_start()
+        .h(size::ROW)
         .gap(space::S2)
         .child(mark(member, size::TITLE_LINE, cx))
         .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .type_body()
-                        .font_medium()
-                        .text_color(cx.theme().foreground)
-                        .child(SharedString::from(cast.name(member.key()))),
-                )
-                .child(doing(member, cast, cx)),
+            div()
+                .flex_none()
+                .type_body()
+                .font_medium()
+                .text_color(cx.theme().foreground)
+                .child(SharedString::from(cast.name(member.key()))),
         )
+        .child(doing(member, cast, cx).flex_1())
+        .child(state(member, cx))
         .into_any_element()
 }
 

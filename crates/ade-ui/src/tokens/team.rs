@@ -42,3 +42,4 @@ pub const STEPS_BACK: f32 = 0.35;
 pub const ASKED_LINES: usize = 8;
 pub const URGENT_LINES: usize = 4;
 pub const TASK_LINES: usize = 6;
+pub const FOUND_LINES: usize = 3;

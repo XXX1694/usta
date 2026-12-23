@@ -17,7 +17,7 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::role::Role;
-use crate::session::said;
+use crate::session::first_words;
 use crate::tokens::{Type, radius, size, space, team};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
@@ -127,7 +127,7 @@ impl TeamView {
 
     pub(super) fn found(&self, picture: &Picture, cx: &Context<Self>) -> Option<AnyElement> {
         let last = picture.member(who_checked(picture)?)?;
-        let (id, text) = last.report()?;
+        let (_, text) = last.report()?;
         let key = last.key();
         let block = v_flex()
             .id(ids::TEAM_FOUND)
@@ -150,8 +150,8 @@ impl TeamView {
                 div()
                     .w_full()
                     .type_body()
-                    .line_clamp(team::TASK_LINES)
-                    .child(said(id, text, cx)),
+                    .line_clamp(team::FOUND_LINES)
+                    .child(SharedString::from(first_words(text))),
             )
             .test_support();
         Some(block.into_any_element())

@@ -1,10 +1,13 @@
 use super::beat::{Act, Cue, Hire, Move, Request, Who};
 use super::receipts_steps::{STORE, TESTS_THE_FORM, read};
 use crate::asked::AskedKind;
+use crate::demo::script::Step;
+use crate::session::AgentStatus;
 
 const MAIN: Who = Who::Main;
 const KEEPS: Who = Who::Helper(0);
 const QUEUE: Who = Who::Helper(2);
+const CHECKS: Who = Who::Helper(3);
 
 const HIRED: [Hire; 4] = [
     Hire {
@@ -85,11 +88,40 @@ pub(super) const AT_WORK: &[Act] = &[
     ),
 ];
 
-pub(super) const CUES: &[Cue] = &[Cue {
-    after: 900,
-    moves: &[Move::HandsIn(
-        1,
-        "Чек можно добавить из камеры и из галереи.",
-        61_900,
-    )],
-}];
+const LONG_CHECK: &str = "Check of the form, the storage and the queue against the task. No files edited, no commits.\n\n**Test output** (`flutter test`, exit 0):\n\n```\n00:00 +0: receipts stay after a restart\n00:04 +18: the form keeps a photo\n00:12 +51: All tests passed!\n```\n\n**Edge case 1: a photo without a network**\n\n- `ReceiptStore.of(expense)` gives the file before and after a restart\n- the queue holds one entry and asks for no second one\n- a removed expense takes its photo with it\n\n**Edge case 2: ten attempts**\n\n- the queue stops after ten and says why\n- a new network starts it again from one\n\nNothing I checked contradicts the task.";
+
+pub(super) const CUES: &[Cue] = &[
+    Cue {
+        after: 900,
+        moves: &[
+            Move::HandsIn(1, "Чек можно добавить из камеры и из галереи.", 61_900),
+            Move::Ends(QUEUE),
+            Move::HandsIn(
+                2,
+                "The queue stops after ten attempts and says why.",
+                44_100,
+            ),
+        ],
+    },
+    Cue {
+        after: 900,
+        moves: &[Move::Writes {
+            by: MAIN,
+            to: CHECKS,
+            line: "Попробуй ещё раз",
+            text: "Симулятор поднялся, запусти тесты ещё раз.",
+            wakes: true,
+        }],
+    },
+    Cue {
+        after: 1_400,
+        moves: &[
+            Move::HandsIn(3, LONG_CHECK, 52_300),
+            Move::Does(MAIN, &Step::Say("Чеки готовы, все тесты зелёные.")),
+            Move::Turns {
+                status: AgentStatus::ReadyForReview,
+                activity: "Ready for review",
+            },
+        ],
+    },
+];

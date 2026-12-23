@@ -322,3 +322,58 @@ async fn a_teammate_that_goes_idle_sleeps_and_holds_nobody() {
     let (_, rested) = rig.stops("Done.", &[]).await;
     assert_eq!(rested.agent_status, AgentStatus::Idle);
 }
+
+fn note(agent: &str, call: &str, tokens: u64) -> String {
+    format!(
+        "<task-notification>\n<task-id>{agent}</task-id>\n<tool-use-id>{call}</tool-use-id>\n\
+         <status>completed</status>\n<summary>Agent \"Port it\" finished</summary>\n\
+         <result>Ported.</result>\n<usage><subagent_tokens>{tokens}</subagent_tokens>\
+         <tool_uses>4</tool_uses><duration_ms>12574</duration_ms></usage>\n</task-notification>"
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_note_that_waits_in_the_queue_tells_the_cost_and_nothing_twice() {
+    let folder = tempfile::tempdir().unwrap();
+    let transcript = folder.path().join("talk.jsonl");
+    std::fs::write(&transcript, "").unwrap();
+    let within = |mut body: Value| {
+        body["transcript_path"] = json!(transcript);
+        body
+    };
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", within(json!({ "prompt": "Port it" })))
+        .await;
+    let task = json!({ "description": "Port it", "run_in_background": true });
+    rig.told("PreToolUse", within(launch("toolu_a", task.clone())))
+        .await;
+    rig.told("PostToolUse", within(launched("toolu_a", task, A)))
+        .await;
+    rig.told("SubagentStart", within(by(A, json!({})))).await;
+    rig.told("SubagentStop", within(by(A, stopped("Ported."))))
+        .await;
+    assert_eq!(member(&picture(&rig), A).toll(), None);
+
+    let queued = json!({
+        "type": "queue-operation",
+        "operation": "enqueue",
+        "content": note(A, "toolu_a", 67_385),
+    });
+    std::fs::write(&transcript, format!("{queued}\n")).unwrap();
+    rig.told("PreToolUse", within(bash("toolu_x", "ls"))).await;
+    let seen = picture(&rig);
+    assert_eq!(member(&seen, A).toll().unwrap().tokens, 67_385);
+    assert_eq!(member(&seen, A).standing(), Standing::Done);
+    let once = expected(&[
+        (WordKind::Task, "main", "A"),
+        (WordKind::Report, "A", "main"),
+    ]);
+    assert_eq!(told(&seen), once);
+
+    rig.told(
+        "UserPromptSubmit",
+        within(json!({ "prompt": note(A, "toolu_a", 67_385) })),
+    )
+    .await;
+    assert_eq!(told(&picture(&rig)), once, "the same note, once more");
+}
