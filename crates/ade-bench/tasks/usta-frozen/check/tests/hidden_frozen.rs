@@ -3,7 +3,7 @@
 
 mod support;
 
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
@@ -52,13 +52,35 @@ fn called(command: &str, session: &str, payload: &str) -> Child {
     child
 }
 
-async fn ended(child: Child) -> (String, Duration) {
+async fn ended_within(mut child: Child, most: Duration) -> Option<(String, Duration)> {
     let began = Instant::now();
-    let output = tokio::task::spawn_blocking(move || child.wait_with_output().unwrap())
-        .await
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if began.elapsed() > most {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    let took = began.elapsed();
+    assert!(status.success());
+    let mut said = String::new();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut said)
         .unwrap();
-    assert!(output.status.success());
-    (String::from_utf8(output.stdout).unwrap(), began.elapsed())
+    Some((said, took))
+}
+
+async fn ended(child: Child) -> (String, Duration) {
+    ended_within(child, Duration::from_secs(20))
+        .await
+        .expect("the hook still waits")
 }
 
 async fn usta_that_may_freeze(home: &Path) -> (Forwarder, Arc<AtomicBool>) {
@@ -176,15 +198,11 @@ async fn a_question_to_a_frozen_usta_goes_back_to_the_terminal() {
         installed(&forwarder, "Stop", None),
         installed(&forwarder, "PermissionRequest", None),
     ];
-    let waiting =
-        asks.map(|ask| tokio::spawn(ended(called(&ask, "s-1", &hook("Stop", json!({}))))));
-    for one in waiting {
-        let (said, took) = tokio::time::timeout(Duration::from_secs(95), one)
-            .await
-            .expect("the hook still waits")
-            .unwrap();
-        assert_eq!(said, "");
-        assert!(took < Duration::from_secs(92), "{took:?}");
+    let [stop, permission] = asks.map(|ask| called(&ask, "s-1", &hook("Stop", json!({}))));
+    let most = Duration::from_secs(92);
+    let (stop, permission) = tokio::join!(ended_within(stop, most), ended_within(permission, most));
+    for one in [stop, permission] {
+        assert_eq!(one.expect("the hook still waits").0, "");
     }
 }
 

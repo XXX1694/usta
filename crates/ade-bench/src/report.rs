@@ -165,6 +165,12 @@ pub fn table(outcomes: &[Outcome]) -> String {
 pub fn print(folder: &Path) -> Result<()> {
     let outcomes = read(folder)?;
     print!("{}", table(&outcomes));
+    for outcome in outcomes.iter().filter(|it| it.peeked) {
+        println!(
+            "\n{} {} #{} does not count: it looked for the answer in the sources of Usta",
+            outcome.task, outcome.variant, outcome.repeat
+        );
+    }
     for outcome in outcomes.iter().filter(|it| !it.solved) {
         println!(
             "\n{} {} #{} was not solved{}:",
@@ -203,6 +209,7 @@ mod tests {
             closed: false,
             solved,
             score: None,
+            peeked: false,
             claim: Claim::Done,
             timed_out: false,
             wrong: Vec::new(),

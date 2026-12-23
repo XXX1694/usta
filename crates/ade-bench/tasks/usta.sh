@@ -1,7 +1,7 @@
 set -eu
 commit="$1"
 shift
-git -C "$USTA" archive "$commit" Cargo.toml Cargo.lock .gitignore $(printf 'crates/%s ' "$@") | tar -x
+git -C "$USTA" archive "$commit" Cargo.toml Cargo.lock .gitignore $(printf 'crates/%s ' "$@") | tar -xm
 wanted=" $* "
 for line in $(sed -n 's|^    "crates/\(.*\)",$|\1|p' Cargo.toml); do
   case "$wanted" in

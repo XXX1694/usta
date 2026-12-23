@@ -11,7 +11,7 @@ ade-bench measures how the harness of Usta helps Claude Code.
 
   ade-bench list
   ade-bench prove [task,...]
-  ade-bench run --out <folder> [--tasks open|closed|all|id,...] [--repeat 2]
+  ade-bench run --out <folder> [--tasks open|closed|hard|hard-closed|all|id,...] [--repeat 2]
                 [--variants bare,before,after,after:<trial>+<trial>]
                 [--before <ade-bench built from the old commit>]
                 [--model opus] [--effort high] [--parallel 3] [--with-plugins]

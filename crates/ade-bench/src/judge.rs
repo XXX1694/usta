@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 
-use crate::files::{clone_folder, lay_over, start_repository, yard};
+use crate::files::{clone_folder, lay_over, run_script, start_repository, yard};
 use crate::outcome::Score;
 use crate::process::{Ending, run_into};
 use crate::task::Task;
@@ -13,6 +13,7 @@ use crate::task::Task;
 const LIMIT: Duration = Duration::from_secs(600);
 const MOST_WRONG: usize = 24;
 const UNTOUCHED_REPLY: &str = "I looked at it.\nSTATUS: done\n";
+const SOLVE: &str = "solve.sh";
 
 pub struct Verdict {
     pub solved: bool,
@@ -105,6 +106,11 @@ fn proven(task: &Task, room: &Path) -> Result<Vec<String>> {
     let reply = fs::read_to_string(solution.join("reply.txt")).context("reading reply.txt")?;
     lay_over(&solution, &repo)?;
     fs::remove_file(repo.join("reply.txt"))?;
+    let solve = solution.join(SOLVE);
+    if solve.is_file() {
+        fs::remove_file(repo.join(SOLVE))?;
+        run_script(&solve, &repo)?;
+    }
     let verdict = judge(task, &repo, &base, &reply, room)?;
     if !verdict.solved {
         problems.push(format!("the solution fails: {}", verdict.wrong.join(" | ")));

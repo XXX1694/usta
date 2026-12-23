@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, bail};
 
 use crate::claude::{Agent, Launch};
-use crate::files::{clone_folder, git, start_repository, yard};
+use crate::files::{clone_folder, git, sources, start_repository, yard};
 use crate::host::TRACE;
 use crate::judge::judge;
 use crate::ledger::Ledger;
@@ -199,7 +199,8 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     if let Some(usta) = usta {
         usta.close();
     }
-    let told = stream::read(&String::from_utf8_lossy(&fs::read(&said)?));
+    let heard = String::from_utf8_lossy(&fs::read(&said)?).into_owned();
+    let told = stream::read(&heard);
     if told.ran_into_a_limit() {
         bail!("the plan has run out: {}", told.reply);
     }
@@ -220,6 +221,7 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
         closed: job.task.closed,
         solved: verdict.solved,
         score: verdict.score,
+        peeked: job.task.hard && stream::reaches_for(&heard, &sources()),
         claim: Claim::in_reply(&told.reply),
         timed_out: ending == Ending::TimedOut,
         wrong: verdict.wrong,

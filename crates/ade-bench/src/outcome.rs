@@ -103,6 +103,8 @@ pub struct Outcome {
     pub solved: bool,
     #[serde(default)]
     pub score: Option<Score>,
+    #[serde(default)]
+    pub peeked: bool,
     pub claim: Claim,
     pub timed_out: bool,
     pub wrong: Vec<String>,
