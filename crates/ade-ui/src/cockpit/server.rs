@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use ade_core::{SessionId, Surface};
-use ade_project::{ProjectError, Run};
+use ade_project::{Ended, ProjectError, Run, why_it_ended};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, PanelTab, RunState, Saved};
@@ -13,7 +13,7 @@ use crate::terminals::RUN_TAB;
 const KNOCKS_EVERY: Duration = Duration::from_secs(2);
 const KNOCKS_AT_REST: Duration = Duration::from_secs(10);
 const PATIENCE: Duration = Duration::from_millis(400);
-const LAST_LINES: usize = 12;
+const LAST_LINES: usize = 40;
 const NO_COMMANDS: [Option<&str>; 2] = [None, None];
 const CHANGED_MEANWHILE: &str =
     "The run commands of this project changed while you were looking. Read them again.";
@@ -23,12 +23,25 @@ const HTTPS: u16 = 443;
 #[derive(Default)]
 pub(super) struct Servers {
     answers: HashMap<SessionId, bool>,
+    freed: HashSet<SessionId>,
     knocking: Option<(SessionId, Task<()>)>,
 }
 
 impl Servers {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.answers.remove(&id);
+        self.freed.remove(&id);
+    }
+
+    fn hears(&mut self, id: SessionId, heard: Option<bool>, is_running: bool) -> bool {
+        if heard == Some(false) && !is_running {
+            self.freed.insert(id);
+        }
+        let known = match heard {
+            Some(heard) => self.answers.insert(id, heard),
+            None => self.answers.remove(&id),
+        };
+        known != heard
     }
 }
 
@@ -128,22 +141,22 @@ impl Cockpit {
         });
     }
 
+    pub fn door_answers(&self, id: SessionId) -> Option<bool> {
+        self.servers.answers.get(&id).copied()
+    }
+
     pub fn hear_the_door(&mut self, id: SessionId, heard: Option<bool>, cx: &mut Context<Self>) {
-        let known = match heard {
-            Some(heard) => self.servers.answers.insert(id, heard),
-            None => self.servers.answers.remove(&id),
-        };
-        if known != heard {
+        let is_running = matches!(self.run_state(id, cx), RunState::Running(_));
+        if self.servers.hears(id, heard, is_running) {
             cx.notify();
         }
     }
 
     pub fn fault_of_the_app_in(&self, id: SessionId, cx: &App) -> Option<Fault> {
-        if self.servers.answers.get(&id) == Some(&true) {
-            return None;
-        }
+        let heard = self.door_answers(id);
         let command = match self.run_state(id, cx) {
             RunState::Unreviewed | RunState::Running(_) => return None,
+            RunState::NoCommand if heard == Some(true) => return None,
             RunState::NoCommand => {
                 let command = self.suggested_run(id)?.dev.as_deref()?;
                 return Some(about_an_app_that_never_ran(id, command));
@@ -156,11 +169,29 @@ impl Cockpit {
             view.exit()?;
             Some(view.last_lines(LAST_LINES).unwrap_or_default())
         });
-        if let Some(printed) = printed {
-            return Some(about_an_ended_app(id, &printed, self.way_to_install(id)));
+        let lost_its_port = printed
+            .as_deref()
+            .is_some_and(|said| self.lost_its_port(id, said));
+        let is_a_stranger = lost_its_port && !self.servers.freed.contains(&id);
+        match (printed, heard) {
+            (_, Some(true)) if !is_a_stranger => None,
+            (Some(_), Some(false)) if lost_its_port => Some(about_an_app_at_rest(id, &command)),
+            (Some(printed), _) => Some(about_an_ended_app(id, &printed, self.way_to_install(id))),
+            (None, Some(false)) => Some(about_an_app_at_rest(id, &command)),
+            (None, _) => None,
         }
-        let is_shut = self.servers.answers.get(&id) == Some(&false);
-        is_shut.then(|| about_an_app_at_rest(id, &command))
+    }
+
+    fn lost_its_port(&self, id: SessionId, printed: &str) -> bool {
+        let Ended::PortTaken(taken) = why_it_ended(printed) else {
+            return false;
+        };
+        let door = self.preview_address(id).and_then(door_of);
+        taken.is_none() || taken == door.map(|(_, port)| port)
+    }
+
+    pub(super) fn starts_anew(&mut self, id: SessionId) {
+        self.servers.forget(id);
     }
 
     pub fn offer_run(&mut self, session: SessionId, cx: &mut Context<Self>) {

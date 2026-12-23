@@ -166,6 +166,33 @@ fn a_turn_that_was_cut_needs_the_person_until_it_goes_on_or_is_archived(cx: &mut
     assert_eq!(needs(cx), (0, Vec::new()));
 }
 
+#[gpui_kit::test]
+fn a_turn_cut_long_ago_does_not_need_the_person_any_more(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = support::cockpit(&shell, cx);
+    let harbor = project("harbor_app");
+    let ago = |title: &str, hours: i64| {
+        let when = time::now() - TimeDelta::hours(hours);
+        let working = support::session(&harbor, title, AgentStatus::Working);
+        rested(working.with_timestamps(when, when))
+    };
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor.clone())),
+        BusEvent::Session(Arc::new(ago("Before the weekend", 70))),
+        BusEvent::Session(Arc::new(ago("Weeks ago", 500))),
+    ];
+    support::feed(&shell, cx, events);
+    let cut: Vec<String> = cockpit.read_with(cx, |cockpit, _| {
+        let state = cockpit.state();
+        assert_eq!(state.needs_you_count(), 1);
+        state
+            .cut_off()
+            .map(|session| session.title.clone())
+            .collect()
+    });
+    assert_eq!(cut, ["Before the weekend"]);
+}
+
 #[test]
 fn only_a_turn_that_was_cut_is_marked() {
     let harbor = project("harbor_app");

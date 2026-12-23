@@ -115,13 +115,13 @@ pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
         .to_string()
 }
 
-fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done, Fault> {
+fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done, Box<Fault>> {
     let doing = &Doing {
         action: Some(action.clone()),
         ..doing.clone()
     };
     let root = doing.root.as_path();
-    let stopped = |error: GitError| about_git(&error, doing);
+    let stopped = |error: GitError| Box::new(about_git(&error, doing));
     let quiet = |()| Done::default();
     let kept = |said: &str, reverted: Reverted| Done {
         note: Some(said.to_owned()),
@@ -159,7 +159,7 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             Brought::Conflicts(files) => {
                 let branch = ade_git::snapshot(root).ok().and_then(|seen| seen.branch);
                 let theirs = format!("origin/{}", branch.unwrap_or_default());
-                Err(about_conflict(&files, &theirs, doing))
+                Err(Box::new(about_conflict(&files, &theirs, doing)))
             }
             Brought::Nothing | Brought::Commits(_) => perform(doing, *then, base),
         },
@@ -168,7 +168,7 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             perform(doing, GitAction::Push, base).map_err(|fault| match doing.session {
                 Some(session) if fault.name == NO_REPOSITORY => {
                     let _ = ade_git::forget_origin(root);
-                    fault.mended_by(Mend::AddServer(session))
+                    Box::new((*fault).mended_by(Mend::AddServer(session)))
                 }
                 _ => fault,
             })
@@ -280,7 +280,7 @@ impl Cockpit {
         &mut self,
         session: SessionId,
         root: &Path,
-        done: Result<Done, Fault>,
+        done: Result<Done, Box<Fault>>,
         cx: &mut Context<Self>,
     ) {
         let note = match done {
@@ -296,7 +296,7 @@ impl Cockpit {
                     ..GitNote::said(text)
                 })
             }
-            Err(fault) => Some(GitNote::of(fault)),
+            Err(fault) => Some(GitNote::of(*fault)),
         };
         self.reviews.finish(root, note);
         self.refresh_git(root, cx);

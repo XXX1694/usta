@@ -4,7 +4,10 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, EventBus, Project, Store, StoreTrouble, set_aside, spawn_recorder, time};
+use ade_core::{
+    BusEvent, EventBus, Project, Store, StoreTrouble, projects_left_in, set_aside, spawn_recorder,
+    time,
+};
 use rusqlite::Connection;
 
 fn trouble_of(file: &std::path::Path) -> StoreTrouble {
