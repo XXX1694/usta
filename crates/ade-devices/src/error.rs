@@ -27,6 +27,8 @@ pub enum DeviceError {
 }
 
 pub(crate) const SILENT: &str = "no output";
+const TOOLS_GONE: &str = "Its tools are no longer on this Mac.";
+const SILENT_DEVICE: &str = "It does not answer. It may have been closed.";
 const NOT_TYPED: &str = "the text could not be typed";
 
 impl DeviceError {
@@ -44,6 +46,14 @@ impl DeviceError {
                 }
             }
             other => other,
+        }
+    }
+
+    pub fn plainly(&self) -> &'static str {
+        match self {
+            Self::Missing { .. } => TOOLS_GONE,
+            Self::Io(error) if error.kind() == io::ErrorKind::NotFound => TOOLS_GONE,
+            _ => SILENT_DEVICE,
         }
     }
 
