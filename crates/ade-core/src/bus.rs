@@ -8,6 +8,7 @@ use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, SessionId};
 use crate::project::Project;
+use crate::proof::Proof;
 use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::trace::TraceEvent;
@@ -25,6 +26,7 @@ pub enum BusEvent {
     Reply(Arc<UserReply>),
     Checkpoint(SessionId, Arc<CheckpointNews>),
     GoBack(Arc<GoBack>),
+    Proof(Arc<Proof>),
 }
 
 #[derive(Clone, Debug)]

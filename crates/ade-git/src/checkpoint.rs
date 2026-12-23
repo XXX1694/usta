@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ade_core::{Checkpoint, WentBack};
+use ade_core::{Checkpoint, ProvenChange, WentBack};
 use chrono::{TimeDelta, Utc};
 
 use crate::error::GitError;
@@ -88,6 +88,13 @@ impl Checkpoints {
         })
     }
 
+    pub fn changes_since(&self, id: &str) -> Result<Vec<ProvenChange>, GitError> {
+        let shadow = Shadow::open(&self.root, &self.git_dir, &self.common)?;
+        let then = shadow.commit(&self.session, id)?;
+        self.take_up(&shadow)?;
+        shadow.counted(&then)
+    }
+
     pub fn forget(&self) -> Result<(), GitError> {
         match Shadow::existing(&self.root, &self.git_dir)? {
             Some(shadow) => shadow.drop_all(&self.session),
@@ -95,7 +102,7 @@ impl Checkpoints {
         }
     }
 
-    fn take_in(&self, shadow: &Shadow, note: &str) -> Result<Checkpoint, GitError> {
+    fn take_up(&self, shadow: &Shadow) -> Result<Vec<String>, GitError> {
         let changed = shadow.changed()?;
         let mut left_out = Vec::new();
         let mut taken = Vec::new();
@@ -122,6 +129,11 @@ impl Checkpoints {
             });
         }
         shadow.take_up(&taken, &[gone, left_out.clone()].concat())?;
+        Ok(left_out)
+    }
+
+    fn take_in(&self, shadow: &Shadow, note: &str) -> Result<Checkpoint, GitError> {
+        let left_out = self.take_up(shadow)?;
         let note: String = note
             .lines()
             .next()

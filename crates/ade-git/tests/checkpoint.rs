@@ -121,6 +121,26 @@ fn ignored_files_are_neither_kept_nor_touched() {
 }
 
 #[test]
+fn the_changes_since_a_message_are_counted_whoever_made_them() {
+    let repo = a_shop();
+    let point = kept(&repo.root).take("first").unwrap();
+    repo.write("src/cart.rs", "one\ntwo\n");
+    fs::remove_file(repo.path("src/old.rs")).unwrap();
+    repo.commit_all("agent");
+    repo.write("new file.txt", "a\nb\nc\n");
+    let mut changes: Vec<_> = kept(&repo.root)
+        .changes_since(&point.id)
+        .unwrap()
+        .into_iter()
+        .map(|change| (change.path, change.added, change.removed))
+        .collect();
+    changes.sort();
+    let wanted = [("new file.txt", 3, 0), ("src/cart.rs", 1, 0), ("src/old.rs", 0, 1)];
+    assert_eq!(changes, wanted.map(|(path, a, r)| (path.to_owned(), a, r)));
+    assert_eq!(kept(&repo.root).list().unwrap().len(), 1);
+}
+
+#[test]
 fn a_huge_file_is_named_and_left_alone() {
     let repo = a_shop();
     let huge = repo.path("video.mov");

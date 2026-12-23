@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use ade_core::Checkpoint;
+use ade_core::{Checkpoint, ProvenChange};
 use chrono::{DateTime, Utc};
 
 use crate::error::GitError;
@@ -277,6 +277,31 @@ impl Shadow {
             });
         }
         Ok(changes)
+    }
+
+    pub(super) fn counted(&self, from: &str) -> Result<Vec<ProvenChange>, GitError> {
+        let tree = text(&self.run(&["write-tree"], &[])?).trim().to_owned();
+        let count = [
+            "diff-tree",
+            "-r",
+            "-z",
+            "--no-renames",
+            "--numstat",
+            from,
+            &tree,
+        ];
+        let found = text(&self.run(&count, &[])?);
+        let changes = found.split('\0').filter_map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            let added = parts.next()?.trim().parse().unwrap_or_default();
+            let removed = parts.next()?.parse().unwrap_or_default();
+            Some(ProvenChange {
+                path: parts.next()?.to_owned(),
+                added,
+                removed,
+            })
+        });
+        Ok(changes.collect())
     }
 
     pub(super) fn write_files(&self, commit: &str, paths: &[String]) -> Result<(), GitError> {

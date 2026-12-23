@@ -136,3 +136,30 @@ async fn a_report_of_a_subagent_is_no_message_and_a_folder_without_git_is_told()
         .count();
     assert!(told <= 1, "{told}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn when_the_task_is_over_its_proof_is_written_beside_the_data_of_the_session() {
+    let mut rig = rig().await;
+    let folder = repository();
+    works_in(&mut rig, folder.path()).await;
+    asks(&rig, "Add coupons").await;
+    taken(&mut rig).await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+        .await;
+    std::fs::write(folder.path().join("cart.rs"), "one\ntwo\n").unwrap();
+    rig.told("Stop", stop("The cart takes coupons. More.", &[])).await;
+    let proof = rig
+        .until("the proof", |event| match event {
+            BusEvent::Proof(proof) => Some(ade_core::Proof::clone(proof)),
+            _ => None,
+        })
+        .await;
+    assert_eq!(proof.asked, "Add coupons");
+    assert_eq!(proof.changes[0].path, "cart.rs");
+    assert_eq!(proof.said.as_deref(), Some("The cart takes coupons."));
+    assert_eq!(proof.unproven(), ["No check has passed since the last change"]);
+    let kept = rig.home.path().join("proofs").join(rig.session.id.to_string());
+    let pages = std::fs::read_dir(&kept).unwrap().count();
+    assert_eq!(pages, 2);
+    assert!(!folder.path().join("proofs").exists());
+}

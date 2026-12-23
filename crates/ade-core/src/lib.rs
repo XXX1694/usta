@@ -11,6 +11,7 @@ pub mod layout;
 pub mod model;
 pub mod prefs;
 pub mod project;
+pub mod proof;
 pub mod recorder;
 pub mod reply;
 pub mod session;
@@ -33,6 +34,7 @@ pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use model::{Effort, ModelChoice};
 pub use prefs::{PREFS_FILE, Prefs, PrefsError};
 pub use project::{Project, Surface, reordered};
+pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use recorder::{Recorder, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
