@@ -14,6 +14,7 @@ mod player;
 mod sign_in;
 mod splits;
 mod splits_crew;
+mod squad;
 mod teller;
 
 use std::time::Duration;

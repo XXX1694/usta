@@ -176,7 +176,8 @@ mod tests {
         assert_eq!(roster.found("@docs"), Some(B));
         assert_eq!(roster.found(B), Some(B));
         assert_eq!(roster.found("qa"), None);
-        let inner: Vec<&str> = roster.launched_by(&Agent::Sub(A.to_owned())).collect();
+        let outer = Agent::Sub(A.to_owned());
+        let inner: Vec<&str> = roster.launched_by(&outer).collect();
         assert_eq!(inner, [B]);
     }
 }

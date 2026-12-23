@@ -192,6 +192,16 @@ impl Teller {
                 self.session.attention = None;
             }
             Move::Calls(..) => {}
+            Move::Hires(by, hire) => self.hires(*by, hire),
+            Move::Writes {
+                by,
+                to,
+                line,
+                text,
+                wakes,
+            } => self.writes((*by, *to), (line, text), *wakes),
+            Move::HandsIn(at, text, tokens) => self.hands_in(*at, text, *tokens),
+            Move::Fails(at, why) => self.fails(*at, why),
         }
     }
 

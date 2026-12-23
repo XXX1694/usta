@@ -92,6 +92,7 @@ pub(super) enum Beat {
     Prompt(&'static str),
     Play(&'static [Step]),
     Crew(&'static [Helper]),
+    Acts(&'static [Act]),
     Request(Request),
     Question {
         question: &'static str,
@@ -104,7 +105,7 @@ pub(super) enum Beat {
 impl Beat {
     pub(super) fn is_over(&self) -> bool {
         match self {
-            Beat::Prompt(_) | Beat::Play(_) | Beat::Retold(_) => true,
+            Beat::Prompt(_) | Beat::Play(_) | Beat::Acts(_) | Beat::Retold(_) => true,
             Beat::Crew(helpers) => helpers
                 .iter()
                 .all(|helper| matches!(helper.ending, Ending::Reported(_))),
@@ -120,6 +121,15 @@ pub(super) struct Helper {
     pub steps: &'static [Step],
     pub ending: Ending,
 }
+
+pub(super) struct Hire {
+    pub id: &'static str,
+    pub name: Option<&'static str>,
+    pub role: &'static str,
+    pub task: &'static str,
+}
+
+pub(super) struct Act(pub u32, pub Move);
 
 pub(super) enum Ending {
     Reported(&'static str),
@@ -159,6 +169,16 @@ pub(super) enum Move {
         activity: &'static str,
     },
     Calls(Who, &'static [Call]),
+    Hires(Who, &'static Hire),
+    Writes {
+        by: Who,
+        to: Who,
+        line: &'static str,
+        text: &'static str,
+        wakes: bool,
+    },
+    HandsIn(usize, &'static str, u64),
+    Fails(usize, &'static str),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
