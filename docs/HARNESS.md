@@ -157,7 +157,7 @@ The runs lie on the owner's Mac in `.ade/runtime/harness` (not in git). The web 
 | Workers in the background | Workers that could be sent back to their work with a message. The bench keeps no transcripts, the app does | 0 of 2 | 2 of 3 |
 | A screen is tried once | Web page | 1.48 · 1.24 | 1.25 · 0.86 |
 | A failed check is told in its first real errors | `cargo test` with 2 errors under 150 warnings, 39,339 bytes | 12,288 bytes | 1,706 bytes |
-| Checks that passed are not run again | A second stop without a changed file | the whole check | one look by git, about 20 ms |
+| Checks that passed are not run again | A second stop without a changed file. Ignored files count too, except folders a build makes or fetches | the whole check | one look by git, about 20 ms |
 | A guard that gives up | Usta frozen, per command | 10 s each time | 3 s once |
 | Facts at resume and after compaction | Seen in a live session at start, resume and `/compact`: once each | nothing | 40 to 200 tokens, 21 to 83 ms |
 | Files kept before a message | 400 files | nothing | 101 ms |

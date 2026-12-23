@@ -11,6 +11,27 @@ use tokio::process::Command;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 const RECORD: usize = 3;
+const MOST_IGNORED: usize = 2_000;
+const MADE_OR_FETCHED: [&str; 18] = [
+    "node_modules",
+    "target",
+    "build",
+    "dist",
+    "out",
+    "coverage",
+    ".next",
+    ".nuxt",
+    ".turbo",
+    ".gradle",
+    ".dart_tool",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    "Pods",
+    "DerivedData",
+];
 const MODULES: &str = ".gitmodules";
 const CHANGED: [&str; 4] = ["status", "--porcelain", "-z", "--untracked-files=all"];
 const IGNORED: [&str; 6] = [
@@ -74,16 +95,46 @@ impl FilesState {
                 about.modified().ok().hash(&mut state);
             }
         }
+        let mut left = MOST_IGNORED;
         let ignored = listed.ignored.split(|byte| *byte == 0);
         for path in ignored.filter(|path| !path.is_empty()) {
-            path.hash(&mut state);
-            if let Ok(about) = fs::symlink_metadata(root.join(OsStr::from_bytes(path))) {
-                (!about.is_dir()).then_some(about.len()).hash(&mut state);
-                about.modified().ok().hash(&mut state);
+            let place = root.join(OsStr::from_bytes(path));
+            if !is_made_or_fetched(&place) {
+                path.hash(&mut state);
+                weigh(&place, &mut state, &mut left)?;
             }
         }
         Some(Self(state.finish()))
     }
+}
+
+fn is_made_or_fetched(place: &Path) -> bool {
+    place
+        .file_name()
+        .and_then(OsStr::to_str)
+        .is_some_and(|name| MADE_OR_FETCHED.contains(&name))
+}
+
+fn weigh(place: &Path, state: &mut DefaultHasher, left: &mut usize) -> Option<()> {
+    *left = left.checked_sub(1)?;
+    let Ok(about) = fs::symlink_metadata(place) else {
+        return Some(());
+    };
+    if !about.is_dir() {
+        about.len().hash(state);
+        about.modified().ok().hash(state);
+        return Some(());
+    }
+    let mut inside: Vec<PathBuf> = fs::read_dir(place)
+        .ok()?
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .collect();
+    inside.sort_unstable();
+    for path in inside.iter().filter(|path| !is_made_or_fetched(path)) {
+        path.hash(state);
+        weigh(path, state, left)?;
+    }
+    Some(())
 }
 
 async fn git(folder: &Path, arguments: &[&str]) -> Option<Vec<u8>> {

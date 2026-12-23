@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -68,24 +68,43 @@ pub(super) fn named(plan: &Gates) -> Option<String> {
     })
 }
 
-impl Live {
-    pub(super) async fn brief_at_start(
-        &self,
-        source: &str,
-        checks: Option<String>,
-    ) -> Option<Value> {
-        let goes_on = matches!(source, "compact" | "resume");
-        let changed = match self.changed() {
-            None if goes_on => not_committed(&self.session.project_root).await,
-            known => known,
+pub(super) struct Brief {
+    checks: Option<String>,
+    goal: Option<String>,
+    plan: Option<String>,
+    changed: Option<String>,
+    last_checks: Option<String>,
+    others: Option<String>,
+    folder: Option<PathBuf>,
+}
+
+impl Brief {
+    pub(super) async fn told(self) -> Option<Value> {
+        let changed = match (self.changed, self.folder) {
+            (None, Some(folder)) => not_committed(&folder).await,
+            (known, _) => known,
         };
-        let kept = [self.plan(), changed, self.checks(), self.others(None)];
-        let kept: Vec<String> = kept.into_iter().flatten().filter(|_| goes_on).collect();
-        let goal = self.goal().filter(|_| !kept.is_empty());
-        told(
-            "SessionStart",
-            checks.into_iter().chain(goal).chain(kept).collect(),
-        )
+        let kept = [self.plan, changed, self.last_checks, self.others];
+        let kept: Vec<String> = kept.into_iter().flatten().collect();
+        let goal = self.goal.filter(|_| !kept.is_empty());
+        let facts = self.checks.into_iter().chain(goal).chain(kept);
+        told("SessionStart", facts.collect())
+    }
+}
+
+impl Live {
+    pub(super) fn brief_at_start(&self, source: &str, checks: Option<String>) -> Brief {
+        let goes_on = matches!(source, "compact" | "resume");
+        let only = |fact: Option<String>| fact.filter(|_| goes_on);
+        Brief {
+            goal: only(self.goal()),
+            plan: only(self.plan()),
+            changed: only(self.changed()),
+            others: only(self.others(None)),
+            last_checks: only(self.checks()),
+            folder: goes_on.then(|| self.session.project_root.clone()),
+            checks,
+        }
     }
 
     pub(super) fn brief_for_a_subagent(&self, by: &Agent) -> Option<Value> {

@@ -253,3 +253,30 @@ async fn a_resumed_session_hears_which_files_are_not_committed_yet() {
         "{body}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_somebody_else_changed_after_the_check_leaves_the_proof_open() {
+    let mut rig = rig().await;
+    let folder = repository();
+    works_in(&mut rig, folder.path()).await;
+    asks(&rig, "Add coupons").await;
+    taken(&mut rig).await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Add coupons" }))
+        .await;
+    std::fs::write(folder.path().join("cart.rs"), "two\n").unwrap();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let mut call = support::bash("toolu_test", "cargo test");
+    rig.told("PreToolUse", call.clone()).await;
+    call["tool_response"] = json!({ "stdout": "ok", "stderr": "" });
+    rig.told("PostToolUse", call).await;
+    std::fs::write(folder.path().join("by hand.rs"), "x\n").unwrap();
+    rig.told("Stop", stop("Done.", &[])).await;
+    let proof = rig
+        .until("the proof", |event| match event {
+            BusEvent::Proof(proof) => Some(ade_core::Proof::clone(proof)),
+            _ => None,
+        })
+        .await;
+    assert_eq!(proof.changes.len(), 2);
+    assert!(!proof.is_proven(), "{proof:?}");
+}

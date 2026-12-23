@@ -200,7 +200,7 @@ impl Proof {
         self.changed_at.is_some_and(|changed| at < changed)
     }
 
-    fn may_have_changed(&mut self, at: DateTime<Utc>) {
+    pub fn may_have_changed(&mut self, at: DateTime<Utc>) {
         self.changed_at = self.changed_at.max(Some(at));
         for check in self.checks.iter_mut().chain(&mut self.ran) {
             check.is_outdated |= check.started_at < at;

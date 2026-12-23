@@ -374,9 +374,7 @@ async fn the_state_of_the_files_tells_whether_anything_changed() {
     assert_eq!(FilesState::of(root).await, Some(clean));
     std::fs::create_dir_all(root.join("build")).unwrap();
     std::fs::write(root.join("build/out"), "x").unwrap();
-    let built = FilesState::of(root).await.unwrap();
-    assert_ne!(built, clean);
-    let clean = built;
+    assert_eq!(FilesState::of(root).await, Some(clean));
     std::fs::write(root.join("a b.txt"), "two").unwrap();
     let edited = FilesState::of(root).await.unwrap();
     assert_ne!(edited, clean);

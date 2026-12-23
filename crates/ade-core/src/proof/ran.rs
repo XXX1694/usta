@@ -43,6 +43,17 @@ const RUNNERS: [&str; 41] = [
     "xcodebuild test",
     "make test",
 ];
+const RUNS_NOTHING: [&str; 9] = [
+    "--version",
+    "--help",
+    "-h",
+    "--list",
+    "--listTests",
+    "--collect-only",
+    "--no-run",
+    "--init",
+    "--showConfig",
+];
 const REWRITES: [&str; 6] = [
     "--fix",
     "--write",
@@ -203,7 +214,8 @@ fn is_a_check(words: &[&str]) -> bool {
         let mut words = words.iter();
         runner.split(' ').all(|part| words.next() == Some(&part))
     };
-    RUNNERS.iter().any(is_run) && !words.iter().any(|word| REWRITES.contains(word))
+    let is_refused = |word: &&str| REWRITES.contains(word) || RUNS_NOTHING.contains(word);
+    RUNNERS.iter().any(is_run) && !words.iter().any(is_refused)
 }
 
 fn asks_about_itself(words: &[&str]) -> bool {
@@ -365,6 +377,21 @@ mod tests {
             "$TOOL run",
         ] {
             assert!(read(command, None).may_change, "{command}");
+        }
+    }
+
+    #[test]
+    fn a_runner_that_runs_nothing_proves_nothing() {
+        for command in [
+            "npx tsc --version",
+            "cargo test -- --list",
+            "cargo test --no-run",
+            "pytest --collect-only",
+            "npx jest --listTests",
+            "npx tsc --init",
+        ] {
+            let reading = read(command, Some(true));
+            assert!(reading.checks.is_empty(), "{command}");
         }
     }
 }

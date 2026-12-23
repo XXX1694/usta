@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,6 +10,7 @@ use ade_core::{
 };
 use ade_git::Checkpoints;
 use ade_project::safe::{private_folder, replace_as};
+use chrono::{DateTime, Utc};
 
 const FOLDER: &str = "proofs";
 const KEPT: usize = 20;
@@ -25,6 +26,7 @@ struct Task {
     folder: PathBuf,
     point: Option<String>,
     last_words: Option<String>,
+    beside: HashSet<PathBuf>,
 }
 
 struct Due {
@@ -46,7 +48,7 @@ pub(crate) async fn collect(home: PathBuf, bus: EventBus, mut heard: BusSubscrip
                 if place.is_at_work {
                     let others = tasks.iter_mut().filter(|(id, _)| **id != session.id);
                     for (_, task) in others {
-                        task.proof.shared |= is_the_same(&task.folder, &place.folder);
+                        task.beside.insert(place.folder.clone());
                     }
                 }
                 places.insert(session.id, place);
@@ -71,19 +73,22 @@ pub(crate) async fn collect(home: PathBuf, bus: EventBus, mut heard: BusSubscrip
             BusRecv::Event(BusEvent::Trace(event)) => {
                 let session = event.session_id;
                 if let Some(asked) = asked_in(&event) {
-                    let mut proof = Proof::begins(session, asked, event.started_at);
+                    let proof = Proof::begins(session, asked, event.started_at);
                     let folder = places
                         .get(&session)
                         .map(|place| place.folder.clone())
                         .unwrap_or_default();
-                    proof.shared = places.iter().any(|(id, place)| {
-                        *id != session && place.is_at_work && is_the_same(&folder, &place.folder)
-                    });
+                    let beside = places
+                        .iter()
+                        .filter(|(id, place)| **id != session && place.is_at_work)
+                        .map(|(_, place)| place.folder.clone())
+                        .collect();
                     let task = Task {
                         proof,
                         folder,
                         point: points.remove(&session),
                         last_words: None,
+                        beside,
                     };
                     tasks.insert(session, task);
                 } else if let Some(task) = tasks.get_mut(&session) {
@@ -115,8 +120,28 @@ fn is_at_work(session: &TaskSession) -> bool {
     session.waits_for_subagents || session.agent_status == AgentStatus::Working
 }
 
-fn is_the_same(folder: &Path, other: &Path) -> bool {
-    !folder.as_os_str().is_empty() && folder == other
+fn share_files(folder: &Path, other: &Path, session: SessionId) -> bool {
+    if folder == other {
+        return true;
+    }
+    let root = |folder: &Path| Checkpoints::of(folder, &session.to_string()).ok();
+    match (root(folder), root(other)) {
+        (Some(mine), Some(theirs)) => mine.root() == theirs.root(),
+        _ => false,
+    }
+}
+
+fn last_touched(folder: &Path, changes: &[ProvenChange]) -> Option<DateTime<Utc>> {
+    let root = Checkpoints::of(folder, "any").ok()?.root().to_path_buf();
+    let touched = changes.iter().filter_map(|change| {
+        let file = root.join(&change.path);
+        let there = file
+            .ancestors()
+            .take_while(|place| place.starts_with(&root))
+            .find_map(|place| fs::symlink_metadata(place).ok())?;
+        Some(DateTime::<Utc>::from(there.modified().ok()?))
+    });
+    touched.max()
 }
 
 fn asked_in(event: &TraceEvent) -> Option<&str> {
@@ -146,8 +171,13 @@ async fn write_down(home: PathBuf, bus: EventBus, due: Due) {
         let words = task.last_words.as_deref().and_then(first_sentence);
         proof.ends(words);
         if let Some(changes) = changes_in(&task.folder, session, task.point.as_deref()) {
+            if let Some(at) = last_touched(&task.folder, &changes) {
+                proof.may_have_changed(at);
+            }
             proof.changes = changes;
         }
+        let shares = |other: &PathBuf| share_files(&task.folder, other, session);
+        proof.shared = task.beside.iter().any(shares);
         if !proof.says_something() {
             return None;
         }
