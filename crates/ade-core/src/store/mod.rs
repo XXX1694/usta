@@ -6,6 +6,7 @@ mod made;
 mod manage;
 mod migrations;
 mod project;
+mod renew;
 mod requests;
 mod session;
 mod trace;
@@ -23,6 +24,7 @@ use crate::project::Project;
 pub use aside::set_aside;
 pub use manage::{EarlierCount, EarlierTitle};
 pub use project::projects_left_in;
+pub use renew::{Held, left_aside, renew};
 
 #[derive(Debug)]
 pub struct Store {
@@ -93,13 +95,17 @@ impl Store {
         Ok(())
     }
 
-    fn prepare(mut connection: Connection) -> Result<Self, StoreError> {
+    fn prepare(connection: Connection) -> Result<Self, StoreError> {
+        Ok(Self {
+            connection: Mutex::new(Self::ready(connection)?),
+        })
+    }
+
+    fn ready(mut connection: Connection) -> Result<Connection, StoreError> {
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
         migrations::migrate(&mut connection)?;
-        Ok(Self {
-            connection: Mutex::new(connection),
-        })
+        Ok(connection)
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, StoreError> {

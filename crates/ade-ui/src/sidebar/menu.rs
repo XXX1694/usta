@@ -33,7 +33,8 @@ impl Sidebar {
             .tooltip(MORE)
             .tab_stop(stop)
             .dropdown_menu(move |menu, _, _| {
-                let (start, up, down, remove, hooks, settings) = (
+                let (start, up, down, remove, hooks, settings, mover) = (
+                    cockpit.clone(),
                     cockpit.clone(),
                     cockpit.clone(),
                     cockpit.clone(),
@@ -49,6 +50,11 @@ impl Sidebar {
                 .item(
                     PopupMenuItem::new("Project settings").on_click(move |_, _, cx| {
                         settings.update(cx, |cockpit, cx| cockpit.open_project(project, cx));
+                    }),
+                )
+                .item(
+                    PopupMenuItem::new("Change folder…").on_click(move |_, window, cx| {
+                        projects::find_again(&mover, project, window, cx);
                     }),
                 )
                 .separator()

@@ -76,6 +76,14 @@ impl SessionView {
         }));
     }
 
+    pub(super) fn keep_all_unsent(&mut self, cx: &mut Context<Self>) {
+        let known = self.cockpit.read(cx).state().sessions();
+        let sessions: Vec<SessionId> = known.iter().map(|session| session.id).collect();
+        for session in sessions {
+            self.keep_unsent(session, cx);
+        }
+    }
+
     pub(super) fn save_unsent(
         &mut self,
         cx: &mut Context<Self>,

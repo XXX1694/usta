@@ -9,6 +9,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::{Cockpit, PanelTab};
 use crate::fault::{Around, Fault, about_lack};
+use crate::sight;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(5);
 
@@ -62,6 +63,7 @@ impl Cockpit {
                         break;
                     }
                     cx.background_executor().timer(LOOKS_EVERY).await;
+                    cx.update(sight::returns).await;
                 }
                 this.update(cx, |this, _| {
                     if !this.shows(surface) {

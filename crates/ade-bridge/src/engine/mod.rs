@@ -6,6 +6,7 @@ mod folders;
 mod forget;
 mod gates;
 mod handover;
+mod in_terminal;
 mod keeper;
 mod learn;
 mod loops;
@@ -23,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, PermissionMode, SessionId, Stage,
-    TaskSession, TraceEvent, TraceKind,
+    TaskSession, TraceEvent, TraceKind, UserReply,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -34,6 +35,7 @@ use crate::transcript::Tail;
 use asks::Ask;
 use crew::Crew;
 use gates::{GateMemory, GateRun};
+use in_terminal::InTerminal;
 use keeper::Teller;
 use loops::Loops;
 use messages::Streaming;
@@ -54,6 +56,7 @@ pub(crate) struct Live {
     compaction: Option<Compaction>,
     stirred: Instant,
     tools: Tools,
+    in_terminal: InTerminal,
     message: Option<Streaming>,
     closed: Option<Streaming>,
     asks: Vec<Ask>,
@@ -85,6 +88,7 @@ impl Live {
             compaction: None,
             stirred: Instant::now(),
             tools: Tools::default(),
+            in_terminal: InTerminal::default(),
             message: None,
             closed: None,
             asks: Vec::new(),
@@ -233,7 +237,9 @@ impl Engine {
             BusRecv::Event(BusEvent::Reply(reply)) => {
                 if let Some(live) = self.sessions.get_mut(&reply.session_id()) {
                     let before = live.session.clone();
-                    live.asked_lately = Some(Instant::now());
+                    if !matches!(&*reply, UserReply::AnsweredInTerminal { .. }) {
+                        live.asked_lately = Some(Instant::now());
+                    }
                     live.reply(&reply, &self.bus);
                     live.settle(&before, &self.bus);
                 }

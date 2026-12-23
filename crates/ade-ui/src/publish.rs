@@ -18,14 +18,25 @@ fn blank(placeholder: &'static str, window: &mut Window, cx: &mut App) -> Entity
 pub(crate) fn add_server(
     cockpit: &Entity<Cockpit>,
     session: SessionId,
+    before: Option<String>,
     window: &mut Window,
     cx: &mut App,
 ) {
     let cockpit = cockpit.clone();
     let naming = Naming {
-        title: "Address of an empty repository",
-        field: blank(EXAMPLE, window, cx),
-        answer: "Add and push",
+        title: match before {
+            Some(_) => "Address of the repository",
+            None => "Address of an empty repository",
+        },
+        answer: match before {
+            Some(_) => "Change and push",
+            None => "Add and push",
+        },
+        field: cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(EXAMPLE)
+                .default_value(before.unwrap_or_default())
+        }),
     };
     ask_for_name(naming, window, cx, move |address, _, cx| {
         if address.trim().is_empty() {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_git::{History, Line, MOST_LANES, Part, Standing};
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Hsla, Pixels, px, rgb};
+use gpui_kit::{App, Hsla, Pixels, rgb};
 
 use super::makers::Makers;
 use super::shape::Shape;
@@ -228,6 +228,8 @@ pub(super) fn live_lines(history: &History, tips: &[usize]) -> Vec<Live> {
 
 #[cfg(test)]
 mod tests {
+    use gpui_kit::px;
+
     use super::*;
     use crate::commits::sample::Sample;
 

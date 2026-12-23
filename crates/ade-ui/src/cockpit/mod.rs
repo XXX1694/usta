@@ -23,6 +23,7 @@ mod lacks;
 mod link;
 mod manage;
 mod navigation;
+mod outlived;
 mod questions;
 mod readiness;
 mod repair;
@@ -51,6 +52,7 @@ use ade_core::{
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
+pub(crate) use agent::SCRIPT_NAME;
 pub use answers::Wait;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
@@ -59,6 +61,7 @@ pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
+pub use ground::Look;
 pub use groups::{
     GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
 };
@@ -68,6 +71,7 @@ pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
+pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
@@ -320,6 +324,7 @@ impl Cockpit {
         }
         self.hear_answers(&changes);
         self.confirm_modes(&changes, cx);
+        self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
         if lagged {

@@ -7,6 +7,7 @@ use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
 use crate::fault::{Fault, about_settings};
 use crate::outbox::Outbox;
+use crate::sight;
 use crate::toasts::{self, Toast};
 
 pub const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -145,6 +146,7 @@ fn look_for_the_repair(cx: &mut App) {
     let looking = cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(LOOKS_EVERY).await;
+            cx.update(sight::returns).await;
             let wanted = file.clone();
             let read = cx.background_spawn(async move { Prefs::load(&wanted) });
             match read.await {

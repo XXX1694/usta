@@ -141,19 +141,29 @@ impl Cockpit {
             return;
         }
         let in_use = self.holders(cx);
+        let limit = yard.limit;
+        let problem = self.slots.problems.get(&project);
+        let passing = problem.and_then(Problem::passing);
         let job = cx.background_spawn(async move {
-            work::survey(&yard, &in_use, measure).map_err(|error| explain(&error, &yard, None))
+            let has_passed = passing.is_some_and(|passing| passing.is_over());
+            let found = work::survey(&yard, &in_use, measure);
+            let found = found.map_err(|error| explain(&error, &yard, None));
+            (found, has_passed)
         });
         cx.spawn(async move |this, cx| {
-            let found = job.await;
+            let (found, has_passed) = job.await;
             this.update(cx, |this, cx| {
                 let again = this.slots.surveys.end(project);
                 match found {
                     Ok(found) => {
+                        this.slots.problems.retain(|known, problem| {
+                            *known != project || !problem.is_over(&found, limit, has_passed)
+                        });
                         this.slots.known.insert(project, Arc::new(found));
                     }
                     Err(fault) => {
-                        this.slots.problems.insert(project, (*fault).into());
+                        let problem = Problem::of_the_survey(*fault);
+                        this.slots.problems.insert(project, problem);
                     }
                 }
                 this.follow_git(&[], cx);

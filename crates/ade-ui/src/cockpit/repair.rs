@@ -240,9 +240,9 @@ impl Cockpit {
             self.repairs.signed_out.extend(waiting);
             return;
         }
-        let signed_in = matches!(self.readiness().account, Account::SignedIn(_));
-        let is_proven = self.repairs.was_out || self.repairs.signed_in_here;
-        if !signed_in || !is_proven || self.open_step(cx).is_some() {
+        let is_told = matches!(self.readiness().account, Account::SignedIn(_));
+        let is_proven = is_told && self.repairs.was_out || self.repairs.signed_in_here;
+        if !is_proven || self.open_step(cx).is_some() {
             return;
         }
         self.repairs.was_out = false;

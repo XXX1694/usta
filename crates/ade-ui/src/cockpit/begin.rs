@@ -1,3 +1,4 @@
+use ade_bridge::Health;
 use ade_core::SessionId;
 use gpui_kit::{AppContext as _, Context};
 
@@ -28,7 +29,9 @@ impl Cockpit {
                 this.finish_review(&root, begun.err().map(GitNote::of));
                 this.track(root, cx);
                 if let Some(project) = project {
-                    this.install_hooks(project, cx);
+                    if this.hook_health(project) == Some(Health::Installed) {
+                        this.install_hooks(project, cx);
+                    }
                     this.review_worktrees(project, false, cx);
                 }
                 cx.notify();

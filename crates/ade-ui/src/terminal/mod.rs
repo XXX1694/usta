@@ -22,6 +22,7 @@ use gpui_kit::{
 
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
+pub(crate) use self::told::without_gaps;
 use crate::fill;
 use crate::prefs;
 use crate::theme::layout;

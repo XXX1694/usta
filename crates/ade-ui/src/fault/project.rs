@@ -45,6 +45,14 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
             "In Finder choose Get Info and allow yourself Read & Write.",
         )
         .mended_by(in_finder()),
+        Ground::Silent(said) => Fault::new(
+            "folder-silent",
+            IconName::HardDrive,
+            "This folder does not answer",
+            "The disk or the network behind it may have a problem. Usta looks again by itself.",
+        )
+        .mended_by(in_finder())
+        .said(said.clone()),
         Ground::ReadOnly => Fault::new(
             "folder-read-only",
             IconName::FolderLock,
@@ -97,6 +105,7 @@ pub(crate) fn about_usta_file(file: &Path, said: &str) -> Fault {
     )
     .mended_by(Mend::OpenFile(file.to_owned()))
     .said(said)
+    .shows_the_work()
 }
 
 fn named(before: &str, name: &str, after: &str) -> String {
@@ -156,6 +165,7 @@ mod tests {
                 said: "expected value at line 1204 column 3".to_owned(),
             },
             Ground::InTheCloud,
+            Ground::Silent("Input/output error (os error 5)".to_owned()),
         ]
     }
 

@@ -65,9 +65,11 @@ impl Element for Grove {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let mut style = Style::default();
-        style.size = size(relative(1.).into(), self.look.shape.whole().into());
-        style.flex_shrink = 0.;
+        let style = Style {
+            size: size(relative(1.).into(), self.look.shape.whole().into()),
+            flex_shrink: 0.,
+            ..Style::default()
+        };
         (window.request_layout(style, [], cx), ())
     }
 
