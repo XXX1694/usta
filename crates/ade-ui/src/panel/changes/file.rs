@@ -5,7 +5,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, Context, Div, Pixels};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels};
 
 use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
@@ -28,7 +28,7 @@ const EMPTY_NEW: &str = "New file, empty";
 const EMPTY_DELETED: &str = "Deleted file, empty";
 const CONFLICT: &str = "Conflict: choose what stays, then stage the file";
 
-fn story(file: &FileDiff) -> Option<String> {
+pub(crate) fn story(file: &FileDiff) -> Option<String> {
     if file.binary {
         return Some(BINARY.to_owned());
     }
@@ -206,10 +206,12 @@ fn hunks(
         };
         body = add_rows(body, panel.shows_split(), &rows, shown, cx);
     }
-    body.when(hidden > 0, |body| body.child(not_shown(hidden, gutter, cx)))
-        .when(!commented, |body| {
-            body.children(left_behind(panel, session, &file.path, cx))
-        })
+    body.when(hidden > 0, |body| {
+        body.child(hidden_lines(hidden, gutter, cx))
+    })
+    .when(!commented, |body| {
+        body.children(left_behind(panel, session, &file.path, cx))
+    })
 }
 
 fn add_rows(body: Div, split: bool, rows: &Shown<'_>, shown: usize, cx: &Context<Panel>) -> Div {
@@ -223,7 +225,7 @@ fn add_rows(body: Div, split: bool, rows: &Shown<'_>, shown: usize, cx: &Context
     }
 }
 
-fn not_shown(hidden: usize, gutter: Pixels, cx: &Context<Panel>) -> Div {
+pub(crate) fn hidden_lines(hidden: usize, gutter: Pixels, cx: &App) -> Div {
     let text = format!("{} more not shown", counted(hidden, "line"));
     quiet_line(text, code_column(Some(gutter)), cx).pr(space::S3)
 }

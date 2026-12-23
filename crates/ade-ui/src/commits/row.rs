@@ -1,5 +1,5 @@
 use ade_core::{SessionId, time};
-use ade_git::{Commit, CommitId, Name, NameKind, Standing};
+use ade_git::{Commit, Name, NameKind, Standing};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::tooltip::Tooltip;
@@ -46,18 +46,13 @@ impl Tree {
         let told = Told {
             commit,
             at,
-            maker: self.maker_of(id),
+            maker: self.maker_of(id, cx),
             chosen: self.is_open(id, cx),
             lit: self.is_lit(id, window),
             ink,
         };
         let row_id = ids::commit(id);
-        let (shown, track) = hover_fill(
-            &row_id,
-            fill::hover(cx).opacity(toc::HOVERED),
-            window,
-            cx,
-        );
+        let (shown, track) = hover_fill(&row_id, fill::hover(cx).opacity(toc::HOVERED), window, cx);
         let ground = if told.chosen { fill::hover(cx) } else { shown };
         let said = SharedString::from(words::told(&look.history, at, commit));
         let spoken = said.replace('\n', ", ");
@@ -206,8 +201,4 @@ fn names(look: &Look, at: usize, cx: &App) -> Option<Div> {
             }),
     )
     .map(|line| div().child(line.test_support()))
-}
-
-pub(super) fn is_known(look: &Look, id: CommitId) -> bool {
-    look.history.place_of(id).is_some()
 }

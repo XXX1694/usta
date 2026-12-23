@@ -2,6 +2,7 @@ mod fields;
 mod view;
 
 use ade_core::{AgentKind, ProjectId};
+use ade_git::CommitId;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -29,6 +30,7 @@ pub struct NewSessionForm {
     choices: Choices,
     place: Place,
     branch: Entity<InputState>,
+    from: Option<CommitId>,
     setup: bool,
     waiting: bool,
     every_choice: bool,
@@ -49,6 +51,33 @@ pub fn open(
         return;
     }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
+    show(form, window, cx);
+}
+
+pub fn open_from(
+    cockpit: &Entity<Cockpit>,
+    project: ProjectId,
+    from: CommitId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if demo::refuses(window, cx) {
+        return;
+    }
+    let form = cx.new(|cx| {
+        let mut form = NewSessionForm::new(cockpit.clone(), Some(project), window, cx);
+        form.from = Some(from);
+        form.place = Place::Worktree;
+        form
+    });
+    let branch = form.read(cx).branch.clone();
+    show(form, window, cx);
+    window.defer(cx, move |window, cx| {
+        branch.update(cx, |branch, cx| branch.focus(window, cx));
+    });
+}
+
+fn show(form: Entity<NewSessionForm>, window: &mut Window, cx: &mut App) {
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
@@ -102,6 +131,7 @@ impl NewSessionForm {
             choices: prefs::current(cx).into(),
             place: Place::default(),
             branch,
+            from: None,
             setup: false,
             waiting: false,
             every_choice: layout_memory::current(cx).every_choice,
@@ -132,6 +162,9 @@ impl NewSessionForm {
     }
 
     pub fn set_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        if self.project != Some(project) {
+            self.from = None;
+        }
         self.project = Some(project);
         self.learn_worktrees(cx);
         cx.notify();
@@ -255,6 +288,7 @@ impl NewSessionForm {
             project,
             choices,
             branch: self.branch_name(cx),
+            from: self.from,
             setup: self.setup && self.setup_command(cx).is_some(),
         };
         self.waiting = self

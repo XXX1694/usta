@@ -136,7 +136,13 @@ impl Rows<'_> {
         let ink = self.look.ink(at, lane, inks);
         let side = dot_side(history, at);
         if self.look.here == Some(at) {
-            disc(middle, token::HERE + token::GAP * 2., inks.ground, None, window);
+            disc(
+                middle,
+                token::HERE + token::GAP * 2.,
+                inks.ground,
+                None,
+                window,
+            );
             disc(middle, token::HERE, inks.ground, Some(inks.here), window);
             disc(middle, token::DOT, inks.here, None, window);
             return;

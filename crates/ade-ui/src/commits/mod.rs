@@ -4,6 +4,7 @@ mod chronicle;
 mod grove;
 mod look;
 mod makers;
+mod opened;
 mod paint;
 mod reader;
 mod row;
@@ -15,4 +16,5 @@ mod words;
 
 pub use chronicle::Chronicle;
 pub use reader::Reader;
+pub(crate) use state::distance;
 pub use tree::Tree;

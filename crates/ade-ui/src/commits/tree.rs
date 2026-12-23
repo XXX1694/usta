@@ -158,7 +158,7 @@ impl Tree {
         (arrived.rows, share)
     }
 
-    pub(super) fn grown(
+    pub(crate) fn grown(
         &mut self,
         width: Pixels,
         most: Option<usize>,
@@ -216,7 +216,7 @@ impl Tree {
             .into_any_element()
     }
 
-    pub(super) fn whole(
+    pub(crate) fn whole(
         &mut self,
         width: Pixels,
         window: &mut Window,
@@ -297,11 +297,17 @@ impl Tree {
         self.scroll.set_offset(point(offset.x, y));
     }
 
-    pub fn start_keys(&mut self, cx: &App) {
+    pub fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.focus(window, cx);
+        cx.notify();
         if self.at.is_none() {
             let history = self.chronicle.read(cx).history();
             self.at = history.and_then(|history| {
-                let opened = self.chronicle.read(cx).opened().map(|opened| opened.read.id);
+                let opened = self
+                    .chronicle
+                    .read(cx)
+                    .opened()
+                    .map(|opened| opened.read.id);
                 opened.or(history.head())
             });
         }

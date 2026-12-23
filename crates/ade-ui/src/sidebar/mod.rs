@@ -1,3 +1,4 @@
+mod commits;
 mod earlier;
 mod foot;
 mod group;
@@ -23,6 +24,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
 use crate::column_head::{self, Rule};
+use crate::commits::Chronicle;
 use crate::focus::Walk;
 use crate::motion::{Reveal, Toggles};
 use crate::page::scrolled;
@@ -43,6 +45,7 @@ pub struct Sidebar {
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
+    commits: commits::Commits,
     _subscriptions: [Subscription; 3],
 }
 
@@ -54,7 +57,8 @@ struct Group {
 }
 
 impl Sidebar {
-    pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(chronicle: Entity<Chronicle>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let cockpit = chronicle.read(cx).cockpit().clone();
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         let subscriptions = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
@@ -77,6 +81,7 @@ impl Sidebar {
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
+            commits: commits::Commits::new(chronicle, cx),
             _subscriptions: subscriptions,
         }
     }
@@ -183,6 +188,11 @@ impl Sidebar {
         let mut roomy_before = false;
         for group in &groups {
             let rows = self.rows(group, shown_session, window, cx);
+            let commits = group
+                .project
+                .as_ref()
+                .filter(|_| query.is_empty())
+                .and_then(|project| self.commits_in(project.id, window, cx));
             let earlier = self
                 .with_earlier(group, query)
                 .map(|project| self.earlier(project, shown_session, window, cx))
@@ -201,6 +211,7 @@ impl Sidebar {
                             .child(header)
                             .children(rows)
                             .children(earlier)
+                            .children(commits)
                             .into_any_element(),
                     );
                     roomy_before = roomy;
@@ -331,35 +342,36 @@ impl Render for Sidebar {
             column_head::sidebar_row(&self.cockpit, window, cx),
             cx,
         );
+        let list = div()
+            .relative()
+            .size_full()
+            .on_key_down(cx.listener(|this, event, window, cx| {
+                this.walked(event, window, cx);
+            }))
+            .child(scrolled(
+                ids::SIDEBAR_GROUPS,
+                &self.scroll,
+                v_flex().px(space::S2).pb(space::S3).children(blocks),
+                cx,
+            ))
+            .child(self.overflow_watch(cx))
+            .when(self.overflows.get(), |list| {
+                list.child(
+                    column_head::edge(cx)
+                        .id(ids::SIDEBAR_EDGE)
+                        .bottom_0()
+                        .test_support(),
+                )
+            })
+            .into_any_element();
+        let ink = theme.sidebar_foreground;
+        let middle = self.with_commits(list, window, cx);
         v_flex()
             .size_full()
-            .text_color(theme.sidebar_foreground)
+            .text_color(ink)
             .child(head)
             .child(navigation)
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .on_key_down(cx.listener(|this, event, window, cx| {
-                        this.walked(event, window, cx);
-                    }))
-                    .child(scrolled(
-                        ids::SIDEBAR_GROUPS,
-                        &self.scroll,
-                        v_flex().px(space::S2).pb(space::S3).children(blocks),
-                        cx,
-                    ))
-                    .child(self.overflow_watch(cx))
-                    .when(self.overflows.get(), |list| {
-                        list.child(
-                            column_head::edge(cx)
-                                .id(ids::SIDEBAR_EDGE)
-                                .bottom_0()
-                                .test_support(),
-                        )
-                    }),
-            )
+            .child(middle)
             .child(foot)
     }
 }

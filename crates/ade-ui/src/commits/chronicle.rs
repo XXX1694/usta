@@ -3,13 +3,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ade_core::{GitCommand, ProjectId, SessionId, StoreError};
-use ade_git::{CommitDetail, CommitId, History, Watch};
+use ade_git::{CommitId, History, Watch};
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Task};
 
-use super::book::{doing, listen, trouble};
+use super::book::{listen, trouble};
 use super::makers::{Makers, makers};
-use crate::cockpit::{CenterView, Cockpit, ReadCommit};
-use crate::fault::{Fault, about_git};
+use super::opened::Opened;
+use crate::cockpit::{CenterView, Cockpit};
+use crate::fault::Fault;
 use crate::motion;
 
 const KEPT: usize = 3;
@@ -48,18 +49,12 @@ struct Book {
     _listener: Task<()>,
 }
 
-pub(crate) struct Opened {
-    pub(crate) read: ReadCommit,
-    pub(crate) detail: Option<Result<Arc<CommitDetail>, Box<Fault>>>,
-    pub(crate) page: Option<String>,
-}
-
 pub struct Chronicle {
-    cockpit: Entity<Cockpit>,
+    pub(super) cockpit: Entity<Cockpit>,
     project: Option<ProjectId>,
     looked_at: bool,
     books: Vec<Book>,
-    opened: Option<Opened>,
+    pub(super) opened: Option<Opened>,
     heard: usize,
     _cockpit: Subscription,
 }
@@ -172,7 +167,7 @@ impl Chronicle {
         }
     }
 
-    fn root_of(&self, project: ProjectId, cx: &App) -> Option<PathBuf> {
+    pub(super) fn root_of(&self, project: ProjectId, cx: &App) -> Option<PathBuf> {
         let state = self.cockpit.read(cx).state();
         state.project(project).map(|project| project.root.clone())
     }
@@ -370,44 +365,6 @@ impl Chronicle {
                     this.begin(project, root, cx);
                 }
                 Err(error) => this.write(project, trouble(&error, &root), cx),
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    fn follow_opened(&mut self, cx: &mut Context<Self>) {
-        let read = self.cockpit.read(cx).commit_read();
-        if self.opened.as_ref().map(|opened| opened.read) == read {
-            return;
-        }
-        self.opened = read.map(|read| Opened {
-            read,
-            detail: None,
-            page: None,
-        });
-        cx.notify();
-        let Some(read) = read else {
-            return;
-        };
-        let Some(root) = self.root_of(read.project, cx) else {
-            return;
-        };
-        let told = cx.background_spawn(async move {
-            let detail = ade_git::commit_detail(&root, read.id)
-                .map(Arc::new)
-                .map_err(|error| Box::new(about_git(&error, &doing(&root))));
-            (detail, ade_git::commit_page(&root, read.id))
-        });
-        cx.spawn(async move |this, cx| {
-            let (detail, page) = told.await;
-            this.update(cx, |this, cx| {
-                let opened = this.opened.as_mut().filter(|opened| opened.read == read);
-                if let Some(opened) = opened {
-                    opened.detail = Some(detail);
-                    opened.page = page;
-                    cx.notify();
-                }
             })
             .ok();
         })

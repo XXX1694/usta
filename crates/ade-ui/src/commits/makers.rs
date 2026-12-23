@@ -84,10 +84,16 @@ mod tests {
         assert_eq!(id(0).and_then(|id| named.get(&id)), Some(&one));
         assert_eq!(named.len(), 1);
 
-        let both = [command(one, line, "", 2_000), command(other, line, "", 2_000)];
+        let both = [
+            command(one, line, "", 2_000),
+            command(other, line, "", 2_000),
+        ];
         assert!(makers(&history, &both, &[]).is_empty(), "two said the same");
 
-        let told = [command(one, line, "", 2_000), command(other, line, &said, 2_000)];
+        let told = [
+            command(one, line, "", 2_000),
+            command(other, line, &said, 2_000),
+        ];
         let told = makers(&history, &told, &[]);
         assert_eq!(id(0).and_then(|id| told.get(&id)), Some(&other));
 

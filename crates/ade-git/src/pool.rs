@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::error::GitError;
+use crate::history::CommitId;
 use crate::lease::{self, Holders, Lease};
 use crate::recycle;
 use crate::repo;
@@ -93,9 +94,24 @@ impl Pool {
         base: &str,
         seed: &[String],
     ) -> Result<Slot, GitError> {
+        self.acquire_from(holder, branch, (base, None), seed)
+    }
+
+    pub fn acquire_from(
+        &self,
+        holder: &str,
+        branch: &str,
+        (base, from): (&str, Option<CommitId>),
+        seed: &[String],
+    ) -> Result<Slot, GitError> {
         let _guard = self.lock()?;
         let branch = self.checked_branch(branch)?;
         let base = repo::revision(base)?;
+        if from.is_some() && snapshot::has_branch(&repo::open(&self.repo)?, branch)? {
+            return Err(GitError::BranchExists(branch.to_owned()));
+        }
+        let from = from.map(|from| from.to_string());
+        let start = from.as_deref().unwrap_or(base);
         let indices = self.indices()?;
         for &index in &indices {
             let lease = lease::read(&self.lease_path(index))?;
@@ -106,7 +122,7 @@ impl Pool {
         for &index in &indices {
             let path = self.existing(index)?;
             if self.can_recycle(index, &path, base)? {
-                recycle::recycle(self, &path, branch, base)?;
+                recycle::recycle(self, &path, branch, start)?;
                 return self.lease_out(index, holder, branch, base);
             }
         }
@@ -116,7 +132,7 @@ impl Pool {
         let Some(index) = free else {
             return Err(GitError::PoolFull);
         };
-        self.create(index, branch, base, seed)?;
+        self.create(index, branch, start, seed)?;
         self.lease_out(index, holder, branch, base)
     }
 

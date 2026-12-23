@@ -16,12 +16,7 @@ impl Sample {
         }
     }
 
-    pub(crate) fn commit(
-        &mut self,
-        subject: &str,
-        seconds: i64,
-        parents: &[CommitId],
-    ) -> CommitId {
+    pub(crate) fn commit(&mut self, subject: &str, seconds: i64, parents: &[CommitId]) -> CommitId {
         let number = u32::try_from(self.telling.commits.len() + 1).unwrap_or(u32::MAX);
         let id = CommitId::numbered(number);
         self.telling.commits.push(Commit {

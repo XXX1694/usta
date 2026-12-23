@@ -92,10 +92,10 @@ impl Element for Grove {
         let view = window.content_mask().bounds;
         let (from, by) = self.shifted;
         let late = if from < usize::MAX { by } else { Pixels::ZERO };
-        let seen = self
-            .look
-            .shape
-            .seen(view.top() - bounds.top(), view.bottom() - bounds.top() + late);
+        let seen = self.look.shape.seen(
+            view.top() - bounds.top(),
+            view.bottom() - bounds.top() + late,
+        );
         let mut rows = (self.build)(seen.clone(), window, cx);
         let planted = self.rows(seen.clone(), bounds);
         for (at, row) in seen.clone().zip(&mut rows) {

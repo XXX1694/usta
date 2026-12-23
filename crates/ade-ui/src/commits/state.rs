@@ -1,7 +1,7 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, div};
 
@@ -60,7 +60,7 @@ fn without_git(chronicle: &Entity<Chronicle>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub(super) fn distance(chronicle: &Entity<Chronicle>, cx: &App) -> Option<AnyElement> {
+pub(crate) fn distance(chronicle: &Entity<Chronicle>, cx: &App) -> Option<AnyElement> {
     let history = chronicle.read(cx).history()?;
     let apart = history.distance()?;
     let told = words::distance(apart)?;

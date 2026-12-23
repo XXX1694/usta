@@ -8,7 +8,7 @@ use gpui_kit::{App, Hsla, Pixels, px, rgb};
 use super::shape::Shape;
 use crate::fill;
 use crate::theme::drawn;
-use crate::tokens::{commits as token, mix, size};
+use crate::tokens::{commits as token, mix};
 
 const HUES: [usize; 3] = [1, 3, 2];
 const LIVE: usize = HUES.len();
@@ -169,10 +169,6 @@ pub(super) fn live_lines(history: &History, tips: &[usize]) -> Vec<Live> {
         .collect()
 }
 
-pub(super) fn names_room() -> Pixels {
-    size::CAPTION_LINE
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +203,10 @@ mod tests {
         let live = live_lines(&history, &[0]);
         assert_eq!(live.len(), 1);
         assert_eq!(live[0].lane, 1);
-        assert_eq!(live[0].rows, 0..3, "it joins the line of main at its first commit");
+        assert_eq!(
+            live[0].rows,
+            0..3,
+            "it joins the line of main at its first commit"
+        );
     }
 }

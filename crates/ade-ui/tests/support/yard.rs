@@ -29,6 +29,7 @@ impl Desk {
                     project: self.project,
                     choices: Choices::default().of(AgentKind::Shell),
                     branch: branch.to_owned(),
+                    from: None,
                     setup: false,
                 };
                 cockpit.start_in_slot(wanted, window, cx)

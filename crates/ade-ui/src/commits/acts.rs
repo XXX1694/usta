@@ -30,10 +30,12 @@ pub(super) fn menu(
 ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
     let chronicle = chronicle.clone();
     move |menu, _, cx| {
-        let entry = |label: &'static str, run: fn(&Entity<Chronicle>, CommitId, &mut Window, &mut App)| {
-            let chronicle = chronicle.clone();
-            PopupMenuItem::new(label).on_click(move |_, window, cx| run(&chronicle, id, window, cx))
-        };
+        let entry =
+            |label: &'static str, run: fn(&Entity<Chronicle>, CommitId, &mut Window, &mut App)| {
+                let chronicle = chronicle.clone();
+                PopupMenuItem::new(label)
+                    .on_click(move |_, window, cx| run(&chronicle, id, window, cx))
+            };
         let menu = menu.item(entry(COPY, copy_hash));
         let menu = if is_on_the_server(&chronicle, id, cx) {
             menu.item(entry(ON_GITHUB, open_page))
@@ -70,22 +72,12 @@ fn say(text: &'static str, failed: bool, window: &mut Window, cx: &mut App) {
     toasts::push(toast.key(NOTE), window, cx);
 }
 
-pub(super) fn copy_hash(
-    _: &Entity<Chronicle>,
-    id: CommitId,
-    window: &mut Window,
-    cx: &mut App,
-) {
+pub(super) fn copy_hash(_: &Entity<Chronicle>, id: CommitId, window: &mut Window, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(id.to_string()));
     say(COPIED, false, window, cx);
 }
 
-pub(super) fn open_page(
-    chronicle: &Entity<Chronicle>,
-    id: CommitId,
-    _: &mut Window,
-    cx: &mut App,
-) {
+pub(super) fn open_page(chronicle: &Entity<Chronicle>, id: CommitId, _: &mut Window, cx: &mut App) {
     let Some(root) = chronicle.read(cx).root(cx) else {
         return;
     };

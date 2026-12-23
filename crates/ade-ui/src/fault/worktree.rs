@@ -104,6 +104,12 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
                 short(name)
             ),
         ),
+        GitError::BranchExists(name) => Fault::new(
+            "branch-taken",
+            IconName::GitBranch,
+            "This branch exists already",
+            format!("Give the new one another name than “{}”.", short(name)),
+        ),
         GitError::MainNotReady(reason) => about_the_project_folder(reason, doing.root.clone()),
         GitError::SlotTaken(_) => Fault::new(
             "worktree-taken",
@@ -164,6 +170,7 @@ mod tests {
         for error in [
             GitError::PoolFull,
             GitError::InvalidName(long.clone()),
+            GitError::BranchExists(long.clone()),
             GitError::SlotTaken(1),
             GitError::NoSuchSlot(1),
             GitError::SlotDirty,
