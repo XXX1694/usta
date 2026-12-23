@@ -204,6 +204,10 @@ impl Terminal {
         screen::foot(&self.term.lock(), count)
     }
 
+    pub fn whole_text(&self) -> String {
+        screen::whole_text(&self.term.lock())
+    }
+
     pub fn modes(&self) -> InputModes {
         screen::modes(&self.term.lock())
     }

@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{Brought, CommitId, FileDiff, GitError, Reverted};
+use ade_git::{Brought, CommitId, Committed, FileDiff, GitError, Reverted};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::outlived::Mark;
-use super::{Change, Cockpit, PanelTab};
+use super::{Change, Cockpit, GitView, PanelTab};
 use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
 use crate::terminals::PUSH_TAB;
 
@@ -127,7 +127,7 @@ pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
         .to_string()
 }
 
-fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done, Box<Fault>> {
+fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box<Fault>> {
     let doing = &Doing {
         action: Some(action.clone()),
         ..doing.clone()
@@ -149,9 +149,9 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
         GitAction::Discard(file) => ade_git::discard_file(root, &file)
             .map(|reverted| kept(FILE_DISCARDED, reverted))
             .map_err(stopped),
-        GitAction::Commit(message) => ade_git::commit(root, &message)
-            .map(|commit| Done {
-                note: Some(format!("Committed as {commit}")),
+        GitAction::Commit(message) => ade_git::commit_seen(root, &message, seen.as_listed())
+            .map(|done| Done {
+                note: Some(told_of(&done)),
                 committed: true,
                 made: ade_git::find_commit(root, HEAD).ok(),
                 ..Done::default()
@@ -162,7 +162,8 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             .map_err(stopped),
         GitAction::OpenPr => {
             ade_git::push(root).map_err(stopped)?;
-            let url = ade_git::compare_url(root, base.unwrap_or(FALLBACK_BASE)).map_err(stopped)?;
+            let url = ade_git::compare_url(root, seen.base.as_deref().unwrap_or(FALLBACK_BASE))
+                .map_err(stopped)?;
             Ok(Done {
                 open: url.clone(),
                 ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
@@ -173,15 +174,15 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             "",
             *then,
             doing,
-            base,
+            seen,
         ),
         GitAction::JoinIn(then) => {
             let brought = ade_git::bring_in_a_stranger(root).map_err(stopped)?;
-            go_on(brought, OF_ITS_OWN, *then, doing, base)
+            go_on(brought, OF_ITS_OWN, *then, doing, seen)
         }
         GitAction::SetServer(address) => {
             let before = ade_git::set_origin(root, &address).map_err(stopped)?;
-            perform(doing, GitAction::Push, base).map_err(|fault| match doing.session {
+            perform(doing, GitAction::Push, seen).map_err(|fault| match doing.session {
                 Some(session) if leads_nowhere(&fault) => {
                     if let Err(error) = ade_git::restore_origin(root, before.as_deref()) {
                         tracing::warn!(%error, "a wrong address of the server stays");
@@ -194,10 +195,22 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
         GitAction::Introduce { name, email, then } => {
             ade_git::introduce(root, &name, &email).map_err(stopped)?;
             match then {
-                Some(then) => perform(doing, *then, base),
+                Some(then) => perform(doing, *then, seen),
                 None => Ok(Done::default()),
             }
         }
+    }
+}
+
+fn told_of(done: &Committed) -> String {
+    let made = format!("Committed as {}", done.commit);
+    match done.left_out.as_slice() {
+        [] => made,
+        [one] => format!("{made} without {one}, it changed since you looked"),
+        many => format!(
+            "{made} without {} files, they changed since you looked",
+            many.len()
+        ),
     }
 }
 
@@ -208,10 +221,10 @@ fn go_on(
     remark: &str,
     then: GitAction,
     doing: &Doing,
-    base: Option<&str>,
+    seen: &GitView,
 ) -> Result<Done, Box<Fault>> {
     let Brought::Conflicts(files) = brought else {
-        return perform(doing, then, base);
+        return perform(doing, then, seen);
     };
     let here = ade_git::snapshot(&doing.root).ok();
     let branch = here.and_then(|seen| seen.branch).unwrap_or_default();
@@ -252,23 +265,20 @@ impl Cockpit {
         action: GitAction,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(root) = self.git_root_of(session) else {
+        let known = self.state.session(session);
+        let seen = known.and_then(|session| self.git_of(session)).cloned();
+        let (Some(root), Some(seen)) = (self.git_root_of(session), seen) else {
             return false;
         };
         if !self.reviews.begin(&root) {
             return false;
         }
-        let base = self
-            .state
-            .session(session)
-            .and_then(|session| self.git_of(session))
-            .and_then(|view| view.base.clone());
         let doing = Doing {
             root: root.clone(),
             session: Some(session),
             action: None,
         };
-        let job = cx.background_spawn(async move { perform(&doing, action, base.as_deref()) });
+        let job = cx.background_spawn(async move { perform(&doing, action, &seen) });
         cx.spawn(async move |this, cx| {
             let done = job.await;
             this.update(cx, |this, cx| this.git_done(session, &root, done, cx))

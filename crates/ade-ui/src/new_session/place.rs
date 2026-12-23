@@ -25,8 +25,12 @@ pub(super) fn remember_the_place(project: ProjectId, place: Place, cx: &mut App)
 }
 
 impl NewSessionForm {
+    pub(super) fn written_branch(&self, cx: &App) -> String {
+        self.branch.read(cx).value().trim().to_owned()
+    }
+
     pub(super) fn branch_name(&self, cx: &App) -> String {
-        let written = self.branch.read(cx).value().trim().to_owned();
+        let written = self.written_branch(cx);
         let free = || self.worktrees(cx)?.free_branch.clone();
         match written.is_empty() {
             true => free().unwrap_or_default(),
@@ -51,7 +55,7 @@ impl NewSessionForm {
         let looks = self
             .project
             .is_some_and(|project| view.is_surveying(project));
-        let is_named = !self.branch.read(cx).value().trim().is_empty();
+        let is_named = !self.written_branch(cx).is_empty();
         looks && (self.worktrees(cx).is_none() || !is_named)
     }
 

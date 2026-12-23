@@ -133,6 +133,16 @@ pub fn free_branch(root: &Path, wanted: &str) -> Result<String, GitError> {
         let is_known = repo.try_find_reference(on_the_server.as_str())?.is_some();
         Ok(is_known || has_branch(&repo, name)?)
     };
+    let has_some_below = |name: &str| -> Result<bool, GitError> {
+        let all = repo.references()?;
+        for place in ["refs/heads", "refs/remotes/origin"] {
+            let below = format!("{place}/{name}/");
+            if all.prefixed(below.as_str())?.next().is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
     let folder_is_a_branch = match wanted.rsplit_once('/') {
         Some((folder, _)) => is_taken(folder)?,
         None => false,
@@ -143,7 +153,7 @@ pub fn free_branch(root: &Path, wanted: &str) -> Result<String, GitError> {
     };
     let mut name = stem.clone();
     let mut next = 2;
-    while is_taken(&name)? {
+    while is_taken(&name)? || has_some_below(&name)? {
         name = format!("{stem}-{next}");
         next += 1;
     }

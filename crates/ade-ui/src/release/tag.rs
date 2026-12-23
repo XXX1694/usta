@@ -2,27 +2,45 @@ use serde_json::Value;
 
 type Number = (u32, u32, u32);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Beta(u64),
+    Final,
+    Unknown,
+}
+
+impl Step {
+    fn of(build: Option<&str>) -> Option<Self> {
+        build?.parse().ok().map(Self::Beta)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Release {
     number: Number,
-    build: Option<u64>,
+    step: Step,
 }
 
 impl Release {
     pub(crate) fn installed(version: &str, build: Option<&str>) -> Option<Self> {
         Some(Self {
             number: number(version)?,
-            build: build.and_then(|build| build.parse().ok()),
+            step: Step::of(build).unwrap_or(Step::Final),
         })
     }
 
     pub(crate) fn tagged(tag: &str) -> Option<Self> {
         let bare = tag.strip_prefix('v').unwrap_or(tag);
-        let (version, rest) = bare.split_once('-').unwrap_or((bare, ""));
-        let build = rest.rsplit('.').next();
+        let (version, step) = match bare.split_once('-') {
+            Some((version, rest)) => {
+                let step = Step::of(rest.rsplit('.').next());
+                (version, step.unwrap_or(Step::Unknown))
+            }
+            None => (bare, Step::Final),
+        };
         Some(Self {
             number: number(version)?,
-            build: build.and_then(|build| build.parse().ok()),
+            step,
         })
     }
 
@@ -30,16 +48,18 @@ impl Release {
         if self.number != here.number {
             return self.number > here.number;
         }
-        self.build
-            .zip(here.build)
-            .is_some_and(|(theirs, ours)| theirs > ours)
+        match (self.step, here.step) {
+            (Step::Beta(theirs), Step::Beta(ours)) => theirs > ours,
+            (Step::Final, Step::Beta(_)) => true,
+            _ => false,
+        }
     }
 
     pub(crate) fn name(&self) -> String {
         let (major, minor, patch) = self.number;
-        match self.build {
-            Some(build) => format!("{major}.{minor}.{patch} ({build})"),
-            None => format!("{major}.{minor}.{patch}"),
+        match self.step {
+            Step::Beta(build) => format!("{major}.{minor}.{patch} ({build})"),
+            Step::Final | Step::Unknown => format!("{major}.{minor}.{patch}"),
         }
     }
 }
@@ -75,6 +95,10 @@ mod tests {
             ("v0.10.0", "0.9.3", None, true),
             ("v0.1.0-beta.90", "0.2.0", Some("31"), false),
             ("v0.2.0-beta.41", "0.2.0", Some("0.2.0"), false),
+            ("v0.2.0", "0.2.0", Some("31"), true),
+            ("v0.2.0", "0.2.0", Some("0.2.0"), false),
+            ("v0.2.0-rc", "0.2.0", Some("31"), false),
+            ("v0.1.0", "0.2.0", Some("31"), false),
             ("nightly", "0.2.0", Some("31"), false),
             ("v1.2", "0.2.0", Some("31"), false),
         ] {

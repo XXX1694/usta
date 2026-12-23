@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use ade_core::DiffStat;
-use ade_git::{FileDiff, GitError, Halfway, Snapshot};
+use ade_git::{ChangeKind, FileDiff, GitError, Halfway, Seen, Snapshot};
 
 const DETACHED: &str = "detached";
 
@@ -61,6 +61,22 @@ impl GitView {
             .clone()
             .or_else(|| self.snapshot.head.clone())
             .unwrap_or_else(|| DETACHED.to_owned())
+    }
+
+    pub(in crate::cockpit) fn as_listed(&self) -> Seen<'_> {
+        Seen {
+            files: &self.files,
+            statuses: &self.snapshot.files,
+        }
+    }
+
+    pub fn private_file(&self) -> Option<&str> {
+        let mut paths = self
+            .files
+            .iter()
+            .filter(|file| file.kind != ChangeKind::Deleted)
+            .map(|file| file.path.as_str());
+        paths.find(|path| ade_git::is_private(path))
     }
 
     pub fn on_base(&self) -> bool {

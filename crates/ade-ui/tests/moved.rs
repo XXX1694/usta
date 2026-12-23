@@ -212,6 +212,32 @@ fn who_still_works_in_the_old_folder_stays_there(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn who_ended_yesterday_goes_along(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    let (here, there) = (stand.folder("shop"), stand.folder("other"));
+    let shop = stand.add(&here, cx);
+    let known = stand.cockpit.read_with(cx, |cockpit, _| {
+        Project::clone(cockpit.state().project(shop).unwrap())
+    });
+    let ended = session(&known, "Cart", AgentStatus::Done);
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(ended.clone()))]);
+    stand.cockpit.update(cx, |cockpit, cx| {
+        cockpit.restore_left_open(vec![ended.id], cx);
+    });
+
+    tries(&stand, shop, &there, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    frame(cx);
+
+    let root = stand.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.state().session(ended.id).unwrap();
+        known.project_root.clone()
+    });
+    assert_eq!(root, there, "nobody works in the old folder");
+    assert!(!settings_file(&here).exists(), "nobody is heard there");
+}
+
+#[gpui_kit::test]
 fn a_project_that_left_a_dead_disk_is_looked_at_again(cx: &mut TestAppContext) {
     let (stand, _shell, cx) = stand(cx);
     let (dead, there) = (stand.folder("dead"), stand.folder("there"));

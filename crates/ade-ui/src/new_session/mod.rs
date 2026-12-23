@@ -36,7 +36,7 @@ pub struct NewSessionForm {
     from: Option<CommitId>,
     setup: bool,
     waiting: bool,
-    hurried: bool,
+    hurried: Option<String>,
     every_choice: bool,
     mend_focus: FocusHandle,
     start_focus: FocusHandle,
@@ -139,7 +139,7 @@ impl NewSessionForm {
             from: None,
             setup: false,
             waiting: false,
-            hurried: false,
+            hurried: None,
             every_choice: layout_memory::current(cx).every_choice,
             mend_focus: cx.focus_handle(),
             start_focus: cx.focus_handle(),
@@ -173,6 +173,7 @@ impl NewSessionForm {
             self.from = None;
         }
         self.project = Some(project);
+        self.hurried = None;
         self.place = usual_place(self.project, cx);
         self.learn_worktrees(cx);
         cx.notify();
@@ -185,6 +186,7 @@ impl NewSessionForm {
 
     pub fn set_place(&mut self, place: Place, cx: &mut Context<Self>) {
         self.place = place;
+        self.hurried = None;
         cx.notify();
     }
 
@@ -286,7 +288,7 @@ impl NewSessionForm {
         };
         let choices = self.choices;
         if self.place == Place::Worktree && self.is_looking(cx) {
-            self.hurried = true;
+            self.hurried = Some(self.written_branch(cx));
             return;
         }
         let place = self.place(cx);
@@ -303,7 +305,7 @@ impl NewSessionForm {
         let wanted = SlotStart {
             project,
             choices,
-            branch: self.branch_name(cx),
+            branch: self.written_branch(cx),
             from: self.from,
             setup: self.setup && self.setup_command(cx).is_some(),
         };
@@ -329,8 +331,9 @@ impl NewSessionForm {
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.name_the_branch(window, cx);
-        if self.hurried && !self.is_looking(cx) {
-            self.hurried = false;
+        let is_ready = self.hurried.is_some() && !self.is_looking(cx);
+        let hurried = self.hurried.take_if(|_| is_ready);
+        if hurried.is_some_and(|branch| branch == self.written_branch(cx)) {
             self.start(window, cx);
         }
         let view = self.cockpit.read(cx);

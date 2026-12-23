@@ -7,6 +7,7 @@ mod git;
 mod head;
 mod lines;
 mod shelf;
+mod takes;
 mod timeline;
 mod walk;
 

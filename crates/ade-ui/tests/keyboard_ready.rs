@@ -98,7 +98,10 @@ fn a_second_session_in_a_worktree_is_two_keys(cx: &mut TestAppContext) {
     press(cx, "cmd-n");
     press(cx, "enter");
     let (_, next) = desk.started(Some(first), cx);
-    assert_eq!(branch_of(&next), format!("{branch}-2"));
+    let next = branch_of(&next);
+    let day = |branch: &str| branch.rsplit_once('-').map(|(day, _)| day.to_owned());
+    assert_eq!(day(&next), day(&branch));
+    assert_ne!(next, branch, "each session has letters of its own");
 }
 
 #[gpui_kit::test]

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use crate::backup;
 use crate::error::GitError;
-use crate::pool::Pool;
+use crate::pool::{Ground, Pool};
 use crate::repo;
 use crate::revert::PATCH_FORMAT;
 use crate::run::{Git, args};
@@ -11,7 +11,12 @@ use crate::snapshot;
 
 const FETCH_LIMIT: Duration = Duration::from_secs(30);
 
-pub(crate) fn recycle(pool: &Pool, path: &Path, branch: &str, base: &str) -> Result<(), GitError> {
+pub(crate) fn recycle(pool: &Pool, path: &Path, ground: &Ground<'_>) -> Result<(), GitError> {
+    let Ground {
+        branch,
+        start,
+        is_new,
+    } = *ground;
     let repo = pool
         .linked(path)
         .ok_or_else(|| GitError::OutsidePool(path.to_path_buf()))?;
@@ -27,10 +32,12 @@ pub(crate) fn recycle(pool: &Pool, path: &Path, branch: &str, base: &str) -> Res
     }
     slot.run(&["reset", "--hard", "--quiet"])?;
     slot.run(&["clean", "-fd", "--quiet"])?;
-    if has_own_commits(&repo, branch, base)? {
+    if is_new {
+        slot.run(&["switch", "--quiet", "-c", branch, start])?;
+    } else if has_own_commits(&repo, branch, start)? {
         slot.run(&["switch", "--quiet", branch])?;
     } else {
-        slot.run(&["switch", "--quiet", "-C", branch, base])?;
+        slot.run(&["switch", "--quiet", "-C", branch, start])?;
     }
     Ok(())
 }

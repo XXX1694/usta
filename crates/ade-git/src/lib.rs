@@ -18,6 +18,7 @@ mod merge;
 mod passing;
 mod patch;
 mod pool;
+mod private;
 mod pull;
 mod quiet;
 mod recycle;
@@ -28,6 +29,7 @@ mod repo;
 mod revert;
 mod run;
 mod seed;
+mod seen;
 mod snag;
 mod snapshot;
 mod undo;
@@ -38,7 +40,7 @@ pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
 pub use checkpoint::Checkpoints;
 pub use collect::Collected;
-pub use diff::{FileDiff, changes};
+pub use diff::{FileDiff, Stamp, changes};
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
@@ -52,6 +54,7 @@ pub use lease::Holders;
 pub use merge::MergeOutcome;
 pub use passing::{Passing, passing};
 pub use pool::{Pool, Slot};
+pub use private::is_private;
 pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_within};
 pub use rehouse::rehouse;
 pub use remote::{
@@ -61,6 +64,7 @@ pub use remote::{
 pub use revert::{Reverted, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
+pub use seen::{Committed, Seen, commit_seen};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,

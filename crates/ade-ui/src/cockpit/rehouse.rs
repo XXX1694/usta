@@ -50,8 +50,9 @@ impl Cockpit {
     }
 
     fn who_works_in(&self, project: ProjectId, root: &Path) -> Vec<SessionId> {
-        let sessions = self.state.sessions_in(project);
+        let sessions = self.state.active_sessions();
         sessions
+            .filter(|session| session.project_id == Some(project))
             .filter(|session| session.project_root == root)
             .map(|session| session.id)
             .collect()

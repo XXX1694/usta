@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 
 use super::drafts::MESSAGE;
+use super::takes::what_goes_in;
 use crate::cockpit::{GitAction, GitView, Review};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
@@ -218,7 +219,8 @@ fn actions(
 ) -> impl IntoElement {
     let id = session.id;
     let ink = cx.theme().foreground;
-    let rests = busy || view.files.is_empty() || panel.commit_message(cx).is_none();
+    let is_named = panel.commit_message(cx).is_some();
+    let rests = busy || view.files.is_empty() || !is_named;
     let leads = panel.review.writes || panel.written_message(cx).is_some();
     let mergeable = panel.cockpit.read(cx).can_merge_slot(id);
     let nothing_new = !panel.cockpit.read(cx).has_new_commits(session);
@@ -247,6 +249,7 @@ fn actions(
                     true => button.commit(rests, cx),
                     false => button.offered(ink, cx),
                 })
+                .tooltip(what_goes_in(view, is_named))
                 .on_click(cx.listener(move |this, _, _, cx| this.commit(id, cx))),
         )
 }

@@ -13,13 +13,14 @@
 
 ### Changed
 
-- A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there.
-- A session in a new worktree gets a free branch name by itself, and a project whose last session ran in a worktree offers one again: `⌘N` and Enter.
+- A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there. Usta asks for a message when the task holds a key, an address or a path, when two sessions worked in the folder, and when a file such as `.env` is in the list.
+- A commit takes the files you see, as you see them. What came or changed after that stays out, and the note says so.
+- A session in a new worktree gets a branch name of its own by itself, one that nobody else in your team gets, and a project whose last session ran in a worktree offers one again: `⌘N` and Enter.
 - Write to a session that has ended and it goes on: Enter resumes it and sends the message.
 - After a restart the sessions that were open stand where they stood, in the sidebar and on Home, with the last words of the agent, for three days or until you archive them.
 - "Committed as", "Pushed" and "Merged" go by themselves after ten seconds. A note with Undo stays.
 - An allowed command stands once in the chat, and Open PR rests until the branch has a commit of its own.
-- Preview goes to the address the server printed. A second session whose server got another port no longer opens the page of the first one.
+- Preview stays at the address you set while one of your servers stands there, and follows to the port the server printed when it got another. A second session no longer opens the page of the first one.
 
 ### Fixed
 
