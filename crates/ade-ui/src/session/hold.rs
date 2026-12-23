@@ -2,14 +2,16 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ade_core::{EventId, TimelineItem};
+use ade_core::{EventId, TaskSession, TimelineItem};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Pixels, canvas, div, px};
 
 use super::SessionView;
-use crate::tokens::{size, space};
+use super::items::Shape;
+use crate::tokens::{sheet, space};
 
 const MOST_BETWEEN: usize = 200;
+const SHOWN_AGAIN_AMONG: usize = 4;
 
 #[derive(Clone, Copy)]
 struct Stand {
@@ -17,7 +19,7 @@ struct Stand {
     top: Pixels,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Foot {
     #[default]
     Open,
@@ -29,7 +31,7 @@ pub(super) enum Foot {
 struct Measured {
     heights: HashMap<EventId, Pixels>,
     seen: Option<Stand>,
-    feet: HashMap<Foot, Pixels>,
+    bottom: Pixels,
     foot: Option<Pixels>,
 }
 
@@ -37,7 +39,6 @@ struct Measured {
 struct Frame {
     entries: usize,
     at_the_end: bool,
-    bottom: Pixels,
 }
 
 #[derive(Default)]
@@ -47,24 +48,21 @@ pub(super) struct Hold {
     anchor: Option<Stand>,
     measured: Rc<RefCell<Measured>>,
     last: Cell<Option<(EventId, Pixels)>>,
-}
-
-impl Hold {
-    fn foot_grows_by(&self) -> Pixels {
-        let measured = self.measured.borrow();
-        let known = measured.feet.get(&self.stands).copied();
-        let next = match self.stands {
-            Foot::Folded => known.or(Some(size::HEAD + space::S4)),
-            Foot::Open | Foot::Noticed => known,
-        };
-        next.zip(measured.foot)
-            .map_or(px(0.), |(next, was)| next - was)
-    }
+    is_under: Cell<bool>,
 }
 
 impl SessionView {
     pub fn foot_height(&self) -> Pixels {
         self.hold.measured.borrow().foot.unwrap_or_default()
+    }
+
+    pub(super) fn scrolled_under(&self, session: &TaskSession) -> bool {
+        let top = self.list.logical_scroll_top();
+        if top.item_ix < self.list.item_count() {
+            let is_under = top.item_ix > 0 || top.offset_in_item > space::S1;
+            self.hold.is_under.set(is_under);
+        }
+        session.tasks.is_empty() && self.hold.is_under.get()
     }
 
     pub(super) fn hold_the_text(&mut self) {
@@ -84,8 +82,17 @@ impl SessionView {
         self.hold.frame = Frame {
             entries: self.list.item_count(),
             at_the_end: self.list.is_following_tail(),
-            bottom: self.list.viewport_bounds().bottom(),
         };
+    }
+
+    pub(super) fn expect_a_line(&mut self, key: EventId, cx: &App) {
+        let last = self.list.item_count().saturating_sub(SHOWN_AGAIN_AMONG);
+        let mut rows = (last..self.list.item_count()).filter_map(|ix| self.item_at(ix, cx));
+        let Some((item, place)) = rows.find(|(item, _)| item.key() == key) else {
+            return;
+        };
+        let height = Shape::of(&item).gap_after(place.before) + sheet::ENTRY;
+        self.hold.measured.borrow_mut().heights.insert(key, height);
     }
 
     fn least_height(&self, ix: usize, key: EventId, cx: &App) -> Option<Pixels> {
@@ -94,8 +101,7 @@ impl SessionView {
             return last.map(|(_, height)| height);
         }
         let anchor = self.hold.anchor?;
-        let bottom = self.hold.frame.bottom - self.hold.foot_grows_by();
-        let free = bottom - anchor.top;
+        let free = self.hold.measured.borrow().bottom - anchor.top;
         let mut above = px(0.);
         let mut at = (ix, key);
         while at.1 != anchor.key {
@@ -137,6 +143,12 @@ impl SessionView {
             .child(own)
     }
 
+    pub(super) fn foot_of(&self, ix: usize, key: EventId) -> Option<(Pixels, Pixels)> {
+        let row = self.list.bounds_for_item(ix)?;
+        let height = self.hold.measured.borrow().heights.get(&key).copied()?;
+        Some((row.top() + height, height))
+    }
+
     pub(super) fn remember_the_top(&self, cx: &App) {
         let ix = self.list.logical_scroll_top().item_ix;
         let seen =
@@ -150,15 +162,20 @@ impl SessionView {
         self.hold.measured.borrow_mut().seen = seen;
     }
 
-    pub(super) fn measured_foot(&self) -> impl IntoElement + use<> {
-        let (measured, foot) = (self.hold.measured.clone(), self.hold.stands);
+    pub(super) fn measured_feed(&self) -> impl IntoElement + use<> {
+        let measured = self.hold.measured.clone();
         canvas(
-            move |bounds, _, _| {
-                let height = bounds.size.height;
-                let mut measured = measured.borrow_mut();
-                measured.foot = Some(height);
-                measured.feet.insert(foot, height);
-            },
+            move |bounds, _, _| measured.borrow_mut().bottom = bounds.bottom(),
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0()
+    }
+
+    pub(super) fn measured_foot(&self) -> impl IntoElement + use<> {
+        let measured = self.hold.measured.clone();
+        canvas(
+            move |bounds, _, _| measured.borrow_mut().foot = Some(bounds.size.height),
             |_, (), _, _| {},
         )
         .absolute()

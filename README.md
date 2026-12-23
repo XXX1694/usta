@@ -19,21 +19,31 @@
 
 *Usta* is Kazakh for a master craftsman. It does not replace your agent. The brain is your real, interactive Claude Code CLI running in an embedded terminal; Usta surrounds it with what you need to steer several agents at once: an overview across projects, a chat that says in plain words what was done, git review, live devices you can use, and deterministic checks. It watches the agent through Claude Code hooks, the status line, the transcript and git, and never types into an agent session on its own.
 
+**New here?** [Download](#download) it, open it, and press *See a demo*: sample projects in a window of their own, without an account.
+
 ## What you get
 
+- **A first start that ends in an answer.** Usta finds Claude Code and your account. What is missing it installs or opens with one click, in a terminal you can watch. Choose a folder, and the chat is open with three first tasks.
 - **Home.** One sentence says how many sessions need you. Under it is every session across your projects in the order of attention: *Needs you*, *Working*, *Ready for review*, *Idle*.
 - **Session.** A page to read: what you said, what the agent answered, and between them quiet lines of what it did. A subagent is one entry with its role, task and report. Permission, question and plan cards show the whole request and are answered right there.
-- **Changes.** Git status and per-file diffs, unified or side by side. Stage, commit, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
+- **Team.** When an agent starts others, one list shows who started whom, who works, who waits and why one stopped, with a bar of time under every name. Replay plays the whole work again.
+- **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, and an eagle sits on the newest commit of an agent at work.
+- **Changes.** Git status and per-file diffs, unified or side by side. Commit in one click under the name of the task, stage, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
 - **Preview.** The iOS Simulator, the Android emulator and web pages as live screens inside Usta. Touch, scroll and type in them. The agent's cursor shows what it does there; touch the screen or press Take over, and the agent waits.
 - **Device board.** What the agent checked once becomes a scenario, a readable file in your project. It runs without a model on several devices at once, in light and dark, with large text or in another language, and the report shows where they part.
 - **Checks.** Project checks run after every agent turn, and only commands you approved.
 - **Terminal.** Real terminals per session, with your Claude Code in the first one.
 - **Tools for the agent.** A built-in MCP server for devices, web pages, checks and scenarios. The agent reads screens as text; screenshots are rationed.
+- **Trouble in plain words.** No network, a used up plan, a lost sign-in, a damaged file: Usta says what happened and offers the next step on a button. A merge that would touch your unsaved changes is refused before git starts.
 - **Quiet.** A black, flat window with few words. Turquoise is the agent, amber is what waits for you. A window where nothing happens draws no frames, and Reduce motion stills the rest.
 
 Usta is open source and needs no paid service of its own. What a model is not needed for runs without one.
 
+![A team at work: who called whom, how long, who is done](docs/screens/team.png)
+
 ![A session at work, with a live phone in Preview](docs/screens/session.png)
+
+<p align="center"><img src="docs/screens/commits.png" width="264" alt="The tree of commits: my branch on top, an eagle where an agent works"></p>
 
 ## Download
 
@@ -45,7 +55,7 @@ Usta is open source and needs no paid service of its own. What a model is not ne
 
 **To remove Usta**, open Settings → Projects in it and press Remove: its lines leave the Claude settings of all your projects. Then drag the app to the Trash. What stays until you delete it yourself: the history in `~/Library/Application Support/Usta` and the worktrees of agents in `~/.ade/worktrees`, which may hold work nobody merged. Lines that were not removed do nothing without Usta.
 
-GitHub builds the file from the code of `beta` after every change; all of them are in [Releases](https://github.com/XXX1694/usta/releases).
+The file is built from the code of `beta` by `scripts/bundle-macos.sh`, as a rule on GitHub after every change; all of them are in [Releases](https://github.com/XXX1694/usta/releases), with what changed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requirements
 
@@ -82,6 +92,8 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 | ``⌃` `` / ``⌃⇧` `` | Terminal / new terminal tab |
 | `⌘⇧D` | Device board |
 | `⌘⇧A` | The next session that needs you |
+| `⌘⇧G` | Commit |
+| `⌘⇧T` | The team |
 | `⌘⇧.` | Stop the agent |
 | `⌘,` | Settings, with every shortcut |
 
@@ -98,6 +110,7 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 | `ade-mcp` | Built-in MCP server and screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web page: live picture, touch, reading the screen |
 | `ade-board` | Scenarios, the runner of the device board, reports |
+| `ade-bench` | Tasks that compare bare Claude Code with Usta; not part of the app |
 | `ade-draw` | Drawings in the chat without GPUI: the model, Mermaid, SVG cleaning, the layout, charts |
 
 ## Development
@@ -110,7 +123,7 @@ cargo test --workspace
 cargo run -p ade-ui -- --smoke    # opens the window, draws one frame, prints SMOKE_OK
 ```
 
-The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and its look are described in [`docs/VISION.md`](docs/VISION.md), the phases in [`docs/ROADMAP.md`](docs/ROADMAP.md), and the live state, decisions and measurements in [`docs/PROGRESS.md`](docs/PROGRESS.md). Changes per version are in [`CHANGELOG.md`](CHANGELOG.md).
+The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and its look are described in [`docs/VISION.md`](docs/VISION.md), the phases in [`docs/ROADMAP.md`](docs/ROADMAP.md), and the live state, decisions and measurements in [`docs/PROGRESS.md`](docs/PROGRESS.md). [`docs/SCENARIOS.md`](docs/SCENARIOS.md) lists what can go wrong and what a person sees then, [`docs/HARNESS.md`](docs/HARNESS.md) what Usta costs and gains beside bare Claude Code. Changes per version are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Known limits
 

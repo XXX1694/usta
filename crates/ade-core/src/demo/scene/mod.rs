@@ -2,6 +2,7 @@ mod beat;
 mod board;
 mod cast;
 mod crew;
+mod crowd;
 mod drawings;
 mod invoices;
 mod long;
@@ -11,9 +12,15 @@ mod others;
 mod pair;
 mod phones;
 mod player;
+mod receipts;
+mod receipts_crew;
+mod receipts_long;
+mod receipts_steps;
+mod receipts_talk;
 mod sign_in;
 mod splits;
 mod splits_crew;
+mod squad;
 mod teller;
 
 use std::time::Duration;
@@ -47,6 +54,11 @@ pub enum Scene {
     BoardReport,
     Drawings,
     Phones,
+    Team,
+    TeamOne,
+    TeamNamed,
+    TeamLong,
+    TeamCrowd,
 }
 
 pub struct Staged {
@@ -58,7 +70,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 15] = [
+    pub const ALL: [Scene; 20] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -74,6 +86,11 @@ impl Scene {
         Scene::BoardReport,
         Scene::Drawings,
         Scene::Phones,
+        Scene::Team,
+        Scene::TeamOne,
+        Scene::TeamNamed,
+        Scene::TeamLong,
+        Scene::TeamCrowd,
     ];
 
     pub fn name(self) -> &'static str {
@@ -93,6 +110,11 @@ impl Scene {
             Scene::BoardReport => "board-report",
             Scene::Drawings => "drawings",
             Scene::Phones => "phones",
+            Scene::Team => "team",
+            Scene::TeamOne => "team-one",
+            Scene::TeamNamed => "team-named",
+            Scene::TeamLong => "team-long",
+            Scene::TeamCrowd => "team-crowd",
         }
     }
 
@@ -102,6 +124,13 @@ impl Scene {
 
     pub fn has_a_phone(self) -> bool {
         matches!(self, Scene::Preview | Scene::PreviewPair | Scene::Phones)
+    }
+
+    pub fn has_a_team(self) -> bool {
+        matches!(
+            self,
+            Scene::Team | Scene::TeamOne | Scene::TeamNamed | Scene::TeamLong | Scene::TeamCrowd
+        )
     }
 
     pub fn has_a_board(self) -> bool {
@@ -129,6 +158,11 @@ impl Scene {
             Scene::BoardReport => &board::OVER,
             Scene::Drawings => &drawings::ROLE,
             Scene::Phones => &phones::ROLE,
+            Scene::Team => &receipts::ROLE,
+            Scene::TeamOne => &crowd::ALONE,
+            Scene::TeamNamed => &receipts::NAMED,
+            Scene::TeamLong => &receipts::LONG,
+            Scene::TeamCrowd => &crowd::ROLE,
         }
     }
 

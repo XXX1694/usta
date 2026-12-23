@@ -31,11 +31,7 @@ struct House {
 }
 
 fn common_divisor(a: i128, b: i128) -> i128 {
-    if b == 0 {
-        a
-    } else {
-        common_divisor(b, a % b)
-    }
+    if b == 0 { a } else { common_divisor(b, a % b) }
 }
 
 impl House {

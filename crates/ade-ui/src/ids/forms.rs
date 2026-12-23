@@ -2,6 +2,10 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const REFUSAL_QUIT: &str = "refusal-quit";
+pub const REFUSAL_MARK: &str = "refusal-mark";
+pub const SIDEBAR_RELEASE: &str = "sidebar-release";
+pub const QUESTION_TOLD: &str = "question-told";
 pub const QUESTION_ANSWER: &str = "question-answer";
 pub const QUESTION_CANCEL: &str = "question-cancel";
 pub const QUESTION_OTHER: &str = "question-other";
@@ -45,6 +49,9 @@ pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
 pub const SETTINGS_MAC_NOTES: &str = "settings-mac-notes";
 pub const SETTINGS_FAULT: &str = "settings";
+pub const SETTINGS_VERSION: &str = "settings-version";
+pub const SETTINGS_RELEASE: &str = "settings-release";
+pub const SETTINGS_RELEASES: &str = "settings-releases";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";

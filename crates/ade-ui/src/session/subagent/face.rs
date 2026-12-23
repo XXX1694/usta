@@ -1,7 +1,8 @@
+use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_core::{AgentKind, AgentStatus, RowLabel, Subagent, SubagentState, TimelineItem};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -18,7 +19,7 @@ use crate::cockpit::rests;
 use crate::craft::clock;
 use crate::emblem::emblem;
 use crate::fill;
-use crate::format::counted;
+use crate::format::{counted, without_the_machine};
 use crate::ids;
 use crate::role::Role;
 use crate::theme::layout;
@@ -28,6 +29,7 @@ use crate::widgets::{ROW_GROUP, inline_icon, mono, still_mark};
 pub(super) const STARTING: &str = "Starting";
 const WAITS: &str = "Needs you";
 const DONE: &str = "Done";
+const STOPPED: &str = "Stopped";
 const NO_REPORT: &str = "Ended without a report";
 const NO_REASON: &str = "Stopped without saying why";
 const SHORT_REPORT: usize = 280;
@@ -43,6 +45,8 @@ pub(crate) struct Glance<'a> {
     pub keeps_its_height: bool,
     pub room: Room,
     pub now: DateTime<Utc>,
+    pub worked: Option<TimeDelta>,
+    pub root: PathBuf,
     pub sign: Option<Sign>,
 }
 
@@ -73,6 +77,7 @@ fn word(state: SubagentState) -> &'static str {
         SubagentState::Waiting => "Needs you",
         SubagentState::Done => "Done",
         SubagentState::Failed => "Failed",
+        SubagentState::Stopped => STOPPED,
         SubagentState::Left => NO_REPORT,
     }
 }
@@ -108,7 +113,8 @@ fn spent(glance: &Glance<'_>, cx: &App) -> Option<String> {
         (_, None) if cx.reduce_motion() => return None,
         (_, None) => glance.now,
     };
-    let spent = (until - subagent.started_at()).to_std().unwrap_or_default();
+    let whole = until - subagent.started_at();
+    let spent = glance.worked.unwrap_or(whole).to_std().unwrap_or_default();
     Some(clock(Duration::from_secs(spent.as_secs())))
 }
 
@@ -129,7 +135,10 @@ fn plain(text: impl Into<SharedString>) -> Div {
 
 fn second_line(glance: &Glance<'_>, cx: &App) -> Div {
     let subagent = glance.subagent;
-    let said = || subagent.report().map(|(_, text)| first_words(text));
+    let said = || {
+        let report = subagent.report().map(|(_, text)| first_words(text));
+        report.map(|told| without_the_machine(&told, &glance.root))
+    };
     match glance.state {
         SubagentState::Waiting => plain(WAITS),
         SubagentState::Working => match subagent.doing() {
@@ -148,6 +157,7 @@ fn second_line(glance: &Glance<'_>, cx: &App) -> Div {
                 })
                 .unwrap_or_else(|| NO_REASON.to_owned())
         })),
+        SubagentState::Stopped => plain(STOPPED),
         SubagentState::Left => plain(NO_REPORT),
     }
 }
@@ -188,7 +198,7 @@ pub(crate) fn who(subagent: &Subagent, sign: Option<Sign>, line: Pixels, cx: &Ap
         .children(sign.map(|sign| sign.mark(entry::SIGN)))
         .child(emblem(
             ids::emblem(subagent.key()),
-            Role::of(kind).icon(),
+            Role::of_agent(kind, subagent.task().unwrap_or_default()).icon(),
             kind.to_owned(),
             line,
             ink,
@@ -244,7 +254,12 @@ pub(crate) fn header(id: ElementId, glance: &Glance<'_>, cx: &App) -> Stateful<D
                 .gap(space::S2)
                 .children(steps(glance))
                 .children(mark(glance.state, ids::subagent_mark(subagent.key()), cx))
-                .children(spent(glance, cx).map(|spent| lane(width::SPENT, spent))),
+                .children(spent(glance, cx).map(|spent| {
+                    lane(width::SPENT, spent.clone())
+                        .id(ids::subagent_spent(subagent.key()))
+                        .aria_label(spent)
+                        .test_support()
+                })),
         );
     let now = (folded < 1.0).then(|| {
         h_flex()

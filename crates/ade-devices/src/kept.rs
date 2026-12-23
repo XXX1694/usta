@@ -4,6 +4,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
 use std::time::Duration;
 
+use ade_core::takes_nothing_along;
+
 use crate::error::DeviceError;
 
 pub(crate) struct Kept {
@@ -14,11 +16,11 @@ pub(crate) struct Kept {
 
 impl Kept {
     pub(crate) fn start(mut command: Command) -> Result<Self, DeviceError> {
-        let mut child = command
+        command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
+        let mut child = takes_nothing_along(&mut command).spawn()?;
         let (Some(asks), Some(answers)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(DeviceError::Io(ErrorKind::BrokenPipe.into()));
         };

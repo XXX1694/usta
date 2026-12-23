@@ -256,6 +256,23 @@ fn a_subagent_may_launch_its_own_subagent() {
 }
 
 #[test]
+fn a_nested_subagent_is_not_taken_for_the_one_that_launched_it() {
+    let mut turn = Turn::new();
+    let outer = turn.apart("Refactor");
+    let outer_id = outer.id;
+    turn.push(outer);
+    let mut inner = by(outer_id, turn.launch("Check", ToolStatus::Running, None));
+    inner.agent_id = Some("a-outer".to_owned());
+    let inner_id = inner.id;
+    turn.push(inner);
+    assert_eq!(turn.subagent(1).agent_id(), None);
+    let mut step = by(inner_id, turn.read("a.rs"));
+    step.agent_id = Some("a-inner".to_owned());
+    turn.push(step);
+    assert_eq!(turn.subagent(1).agent_id(), Some("a-inner"));
+}
+
+#[test]
 fn trimming_keeps_a_working_subagent_and_all_its_edits() {
     let mut turn = Turn::new();
     let (open, over) = (turn.apart("Open"), turn.apart("Over"));

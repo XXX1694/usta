@@ -5,17 +5,22 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::report::is_a_note;
 use crate::status::Usage;
 
 const PIECE: usize = 256 * 1024;
 const LONGEST_LINE: usize = 4 * 1024 * 1024;
 const AT_ONCE: u64 = 8 * 1024 * 1024;
+const QUEUED: &str = "queue-operation";
+const ENQUEUED: &str = "enqueue";
+const WANTED: [&[u8]; 3] = [b"\"assistant\"", b"\"ai-title\"", b"<task-notification>"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Entry {
     Title(String),
     Text(String),
     Usage { used_tokens: u64 },
+    Note(String),
 }
 
 #[derive(Debug)]
@@ -39,6 +44,10 @@ struct Line {
     failure: Option<bool>,
     #[serde(default)]
     message: Option<Message>,
+    #[serde(default)]
+    operation: Option<String>,
+    #[serde(default)]
+    content: Value,
 }
 
 #[derive(Deserialize)]
@@ -122,7 +131,8 @@ fn mentions(line: &[u8], word: &[u8]) -> bool {
 }
 
 fn entries(line: &[u8]) -> Vec<Entry> {
-    if !mentions(line, b"\"assistant\"") && !mentions(line, b"\"ai-title\"") {
+    let is_wanted = |word: &&[u8]| mentions(line, word);
+    if !WANTED.iter().any(is_wanted) {
         return Vec::new();
     }
     let Ok(line) = serde_json::from_slice::<Line>(line) else {
@@ -137,6 +147,12 @@ fn entries(line: &[u8]) -> Vec<Entry> {
             .collect(),
         "assistant" if line.sidechain != Some(true) && line.failure != Some(true) => {
             line.message.map(spoken).unwrap_or_default()
+        }
+        QUEUED if line.operation.as_deref() == Some(ENQUEUED) => {
+            let note = line.content.as_str().filter(|text| is_a_note(text));
+            note.map(|text| Entry::Note(text.to_owned()))
+                .into_iter()
+                .collect()
         }
         _ => Vec::new(),
     }

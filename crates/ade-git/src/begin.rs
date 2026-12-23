@@ -2,10 +2,10 @@ use std::fs;
 use std::path::Path;
 
 use crate::error::GitError;
+use crate::private::SECRETS;
 use crate::repo;
 use crate::run::Git;
 
-const SECRETS: [&str; 3] = [".env", ".env.*", "!.env.example"];
 const BUILD_OUTPUT: [&str; 11] = [
     ".DS_Store",
     "node_modules/",

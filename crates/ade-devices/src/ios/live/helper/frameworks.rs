@@ -1,5 +1,5 @@
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use objc2::runtime::{AnyClass, AnyProtocol, Bool, Sel};
 use objc2::sel;
@@ -134,7 +134,8 @@ fn developer_folder() -> Result<String, Fault> {
     if let Ok(chosen) = std::env::var("DEVELOPER_DIR") {
         return Ok(chosen);
     }
-    let said = Command::new("/usr/bin/xcode-select").arg("-p").output()?;
+    let mut asked = Command::new("/usr/bin/xcode-select");
+    let said = ade_core::output_of(asked.arg("-p").stdin(Stdio::null()))?;
     let folder = String::from_utf8_lossy(&said.stdout).trim().to_owned();
     if folder.is_empty() {
         return Err(Fault::Missing("developer folder".to_owned()));

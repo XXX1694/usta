@@ -51,6 +51,12 @@ pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> AnyEleme
     let entity = cx.entity();
     canvas(
         move |_, window, cx| {
+            if entity.read(cx).cards_moved(cx) {
+                let entity = entity.clone();
+                window.defer(cx, move |_, cx| {
+                    entity.update(cx, |view, cx| view.tell_of_the_cards(cx));
+                });
+            }
             if settled && list.is_following_tail() != following {
                 window.defer(cx, move |_, cx| entity.update(cx, |_, cx| cx.notify()));
             }

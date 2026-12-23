@@ -292,3 +292,21 @@ fn a_full_screen_program_gets_its_own_screen_and_gives_the_old_one_back() {
     emulator.feed("\x1b[?1049l");
     assert_eq!(emulator.snapshot().text(), "shell prompt");
 }
+
+#[test]
+fn a_word_that_goes_on_in_the_next_row_is_read_whole() {
+    let mut emulator = screen(20, 6);
+    emulator.feed("at http://localhost:5173/shop\r\nready\r\n");
+    assert_eq!(
+        emulator.whole_text(),
+        "at http://localhost:5173/shop\nready"
+    );
+}
+
+#[test]
+fn a_word_cut_at_the_edge_is_left_out() {
+    let mut emulator = screen(20, 6);
+    emulator.feed("\u{1b}[?7lat http://localhost:5173/shop\r\nready\r\n");
+    assert_eq!(emulator.snapshot().row_text(0).chars().count(), 20);
+    assert_eq!(emulator.whole_text(), "at\nready");
+}

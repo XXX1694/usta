@@ -28,6 +28,7 @@ pub fn tool_icon(kind: RowKind) -> IconName {
         RowKind::Device => IconName::Smartphone,
         RowKind::Board => IconName::Columns3,
         RowKind::Redrawn => IconName::Shapes,
+        RowKind::Letter => IconName::Mail,
         RowKind::Tool => IconName::Wrench,
         RowKind::Work => IconName::Layers,
     }
@@ -81,6 +82,7 @@ mod tests {
             RowKind::Device,
             RowKind::Board,
             RowKind::Redrawn,
+            RowKind::Letter,
             RowKind::Tool,
             RowKind::Work,
         ];

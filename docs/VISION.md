@@ -60,7 +60,7 @@ The chat is a view, not a different agent. Two backends feed the same timeline:
 
 ## Daily flow
 
-1. **First run per project:** Add project → pick a folder → Usta detects the stack, installs its hooks and status line into `.claude/settings.local.json` and gives the agents it starts its own tools. The project stays in the sidebar.
+1. **First run per project:** Add project → pick a folder → Usta detects the stack, installs its hooks into `.claude/settings.local.json` and gives the agents it starts its status line and its own tools. The project stays in the sidebar.
 2. **Morning:** Usta opens on Home. Its first line says how many sessions need you; under it is every session in the order of attention, then the quiet projects. Yesterday's sessions go on with one click.
 3. **Start:** New session → Claude Code, Codex or a shell, in the repository itself or in a free worktree. A new session runs the latest Opus with high effort as an orchestrator: it plans, delegates to subagents and checks their work.
 4. **Work:** the person writes in the message box. The chat shows what is said and, in quiet lines, what is done; every subagent has one entry with its role, its task and what it does now. Several sessions in several projects run in parallel.

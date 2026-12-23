@@ -42,6 +42,10 @@ pub fn stand_here(cx: &mut App) {
     cx.default_global::<Demo>().here = true;
 }
 
+pub(crate) fn is_here(cx: &App) -> bool {
+    known(cx).here
+}
+
 pub fn open_through(door: impl Fn() -> io::Result<()> + Send + Sync + 'static, cx: &mut App) {
     cx.default_global::<Demo>().door = Some(Arc::new(door));
 }
@@ -73,7 +77,8 @@ fn command_for(program: &Path) -> Command {
 }
 
 pub(crate) fn another_usta() -> io::Result<()> {
-    let mut child = command_for(&std::env::current_exe()?)
+    let mut command = command_for(&std::env::current_exe()?);
+    let mut child = ade_core::takes_nothing_along(&mut command)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

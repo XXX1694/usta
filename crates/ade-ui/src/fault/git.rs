@@ -10,7 +10,7 @@ use gpui_kit::assets::IconName;
 
 use self::around::Around;
 use self::asks::*;
-use self::names::name_of;
+use self::names::{name_of, names_nobody};
 use super::{Errand, Fault, Mend, Pane};
 use crate::cockpit::GitAction;
 
@@ -57,13 +57,9 @@ pub(crate) fn about_git(error: &GitError, doing: &Doing) -> Fault {
     let fault = about_snag(snag, doing, around)
         .said(raw(error))
         .passing(ade_git::passing(error, &doing.root));
-    match snag {
-        Snag::CommitCheck
-        | Snag::PushCheck
-        | Snag::MergeStands
-        | Snag::PrivateInTheWay
-        | Snag::Unknown => fault.shows_the_work(),
-        _ => fault,
+    match names_nobody(snag) {
+        true => fault,
+        false => fault.shows_the_work(),
     }
 }
 
@@ -227,13 +223,25 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
             "The merge stands, but it is not finished",
             "A check stopped it while somebody worked here. Nothing was thrown away.",
         )
-        .maybe(doing.asks(FINISH_OURS.to_owned())),
+        .maybe(doing.asks(there(FINISH_OURS, &doing.root))),
         Snag::Disturbed => fault(
             IconName::UsersRound,
             "Somebody else worked here meanwhile",
             "Usta stepped back and left everything as they made it. Try again when they are done.",
         )
         .maybe(doing.again()),
+        Snag::WentOn => fault(
+            IconName::UsersRound,
+            "The merge is made, and somebody went on here",
+            "Nothing was pushed. Look at Changes first, files of the merge may be missing there.",
+        )
+        .maybe(doing.asks(there(TELL_WHAT_IS_LEFT, &doing.root))),
+        Snag::MergePartlyThere => fault(
+            IconName::GitMerge,
+            "A part of a stopped merge is still here",
+            "Nothing was thrown away. Look at Changes, the next commit would take that part in.",
+        )
+        .maybe(doing.asks(there(TELL_WHAT_IS_LEFT, &doing.root))),
         Snag::PrivateInTheWay => fault(
             IconName::FileLock,
             "The server brings a file you keep to yourself",

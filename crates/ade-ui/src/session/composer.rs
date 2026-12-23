@@ -25,6 +25,7 @@ use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
 const SEND: &str = "Send";
+const RESUMES: &str = "Resumes the session";
 const AT_ONCE: &str = "⌘Enter sends it at once";
 const START_GOAL: &str = "Start goal";
 const START_HINT: &str = "Work until this is done: /goal";
@@ -220,6 +221,9 @@ fn later(
     can_send: bool,
     cx: &Context<SessionView>,
 ) -> Option<SharedString> {
+    if view.comes_back(session.id, cx) {
+        return Some(RESUMES.into());
+    }
     let when = view.goes_later(session.id, cx)?;
     Some(match can_send {
         true => format!("It {when}. {AT_ONCE}").into(),

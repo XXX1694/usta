@@ -31,7 +31,7 @@ struct Samples {
 
 impl Global for Samples {}
 
-fn samples() -> [Sample; 7] {
+fn samples() -> [Sample; 8] {
     [
         (
             "Starting",
@@ -52,6 +52,15 @@ fn samples() -> [Sample; 7] {
             State::Lost {
                 why: "The simulator was shut down.".to_owned(),
                 retrying: false,
+            },
+        ),
+        (
+            "Went away",
+            "android",
+            (1280, 2856),
+            State::Lost {
+                why: "It does not answer. It may have been closed.".to_owned(),
+                retrying: true,
             },
         ),
         ("A home button", "ios", (750, 1334), State::Live),

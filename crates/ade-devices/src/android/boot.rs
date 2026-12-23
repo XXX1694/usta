@@ -128,7 +128,7 @@ fn started(emulator: &Program, avd: &str, port: u16) -> Result<Child, DeviceErro
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .process_group(0);
-    Ok(command.spawn()?)
+    Ok(ade_core::takes_nothing_along(&mut command).spawn()?)
 }
 
 fn reaped_later(mut emulator: Child, heart: Heart) -> Arc<AtomicBool> {

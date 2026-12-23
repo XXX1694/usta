@@ -4,6 +4,7 @@
 mod support;
 
 mod beside;
+mod commits;
 #[cfg(target_os = "macos")]
 mod emulator;
 mod idle;
@@ -12,6 +13,7 @@ mod overview;
 mod review;
 #[cfg(target_os = "macos")]
 mod simulator;
+mod team;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

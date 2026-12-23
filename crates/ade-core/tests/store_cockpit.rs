@@ -89,7 +89,7 @@ fn a_version_1_database_is_upgraded_in_place_and_keeps_its_rows() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 8);
+    assert_eq!(store.schema_version().unwrap(), 9);
     let session = store.session(session_id).unwrap().unwrap();
     assert_eq!(session.title, "Legacy");
     assert_eq!(session.agent_status, AgentStatus::NeedsYou);
@@ -164,8 +164,8 @@ fn sessions_keep_their_cockpit_fields_and_are_listed_per_project() {
         window_tokens: 200_000,
     });
     rich.plan = Some(PlanUsage {
-        five_hour_percent: 41,
-        weekly_percent: 18,
+        five_hour_percent: Some(41),
+        weekly_percent: Some(18),
         five_hour_resets_at: Some(at(7_200)),
         weekly_resets_at: Some(at(360_000)),
     });

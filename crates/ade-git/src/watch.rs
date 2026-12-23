@@ -34,6 +34,25 @@ pub fn watch(root: &Path, on_change: impl Fn() + Send + 'static) -> Result<Watch
     let root = repo::root(&repo)?;
     let git_dir = repo::git_dir(&repo)?;
     let filter = Filter::new(root.clone(), git_dir.clone());
+    let mut folders = vec![root.as_path()];
+    if !git_dir.starts_with(&root) {
+        folders.push(&git_dir);
+    }
+    begin(&folders, RecursiveMode::Recursive, filter, on_change)
+}
+
+pub(crate) trait Judge: Send + 'static {
+    fn judge(&self, event: &notify::Result<notify::Event>) -> Relevance;
+
+    fn relearn(&mut self) {}
+}
+
+pub(crate) fn begin(
+    folders: &[&Path],
+    depth: RecursiveMode,
+    judge: impl Judge,
+    on_change: impl Fn() + Send + 'static,
+) -> Result<Watch, GitError> {
     let (signals, inbox) = mpsc::channel();
     let events = signals.clone();
     let mut watcher = RecommendedWatcher::new(
@@ -42,13 +61,12 @@ pub fn watch(root: &Path, on_change: impl Fn() + Send + 'static) -> Result<Watch
         },
         Config::default().with_event_kinds(EventKindMask::CORE),
     )?;
-    watcher.watch(&root, RecursiveMode::Recursive)?;
-    if !git_dir.starts_with(&root) {
-        watcher.watch(&git_dir, RecursiveMode::Recursive)?;
+    for folder in folders {
+        watcher.watch(folder, depth)?;
     }
     let thread = thread::Builder::new()
         .name("usta-git-watch".to_owned())
-        .spawn(move || debounce(&inbox, filter, on_change))?;
+        .spawn(move || debounce(&inbox, judge, on_change))?;
     Ok(Watch {
         watcher: Some(watcher),
         signals,
@@ -74,7 +92,7 @@ impl Burst {
     }
 }
 
-fn debounce(inbox: &Receiver<Signal>, mut filter: Filter, on_change: impl Fn()) {
+fn debounce(inbox: &Receiver<Signal>, mut filter: impl Judge, on_change: impl Fn()) {
     let mut burst: Option<Burst> = None;
     loop {
         let wait = burst

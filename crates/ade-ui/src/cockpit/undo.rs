@@ -46,7 +46,7 @@ impl Cockpit {
                         None
                     }
                 };
-                this.finish_review(&root, note);
+                this.finish_review(&root, note, cx);
                 this.refresh_git(&root, cx);
                 cx.notify();
             })

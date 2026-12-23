@@ -1,3 +1,5 @@
+mod stays_here;
+mod subject;
 mod view;
 
 use std::collections::{HashMap, HashSet};

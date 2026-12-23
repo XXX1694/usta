@@ -8,9 +8,11 @@ use crate::outcome::Outcome;
 use crate::runner::RESULT;
 
 const HEAD: &str = "| Task | Variant | Solved | False done | Cost of a run, $ | Time, s | Turns | \
-Tokens: input / output / cache write / cache read, thousands |\n|-|-|-|-|-|-|-|-|";
+Tokens: input / output / cache write / cache read, thousands | Cases right |\n|-|-|-|-|-|-|-|-|-|";
 const SUMS: &str = "| Variant | Runs | Solved | False done | Cost in all, $ | Cost of a solved \
-task, $ | Median time, s | First request, tokens |\n|-|-|-|-|-|-|-|-|";
+task, $ | Median time, s | First request, tokens | Cases right |\n|-|-|-|-|-|-|-|-|-|";
+
+const NOT_COUNTED: &str = "–";
 
 #[derive(Default)]
 struct Pile<'a>(Vec<&'a Outcome>);
@@ -58,6 +60,35 @@ impl Pile<'_> {
         self.0.iter().map(|it| of(it)).sum::<u64>() / count
     }
 
+    fn scores(&self) -> String {
+        let scores: Vec<String> = self
+            .0
+            .iter()
+            .filter_map(|it| it.score)
+            .map(|score| format!("{}/{}", score.right, score.of))
+            .collect();
+        if scores.is_empty() {
+            NOT_COUNTED.to_owned()
+        } else {
+            scores.join(" · ")
+        }
+    }
+
+    fn share_right(&self) -> String {
+        let shares: Vec<f64> = self
+            .0
+            .iter()
+            .filter_map(|it| it.score)
+            .filter(|score| score.of > 0)
+            .map(|score| f64::from(score.right) / f64::from(score.of))
+            .collect();
+        let Some(count) = u32::try_from(shares.len()).ok().filter(|it| *it > 0) else {
+            return NOT_COUNTED.to_owned();
+        };
+        let mean = shares.iter().sum::<f64>() / f64::from(count);
+        format!("{:.0} %", mean * 100.0)
+    }
+
     fn median_seconds(&self) -> u64 {
         let mut seconds: Vec<u64> = self.0.iter().map(|it| it.seconds).collect();
         seconds.sort_unstable();
@@ -98,7 +129,7 @@ pub fn table(outcomes: &[Outcome]) -> String {
         let runs = pile.0.len();
         let thousands = |of: fn(&Outcome) -> u64| pile.mean(of).div_ceil(1000);
         text.push_str(&format!(
-            "| {task}{} | {variant} | {}/{runs} | {} | {} | {} | {} | {} / {} / {} / {} |\n",
+            "| {task}{} | {variant} | {}/{runs} | {} | {} | {} | {} | {} / {} / {} / {} | {} |\n",
             if *closed { " (closed)" } else { "" },
             pile.solved(),
             pile.false_done(),
@@ -109,6 +140,7 @@ pub fn table(outcomes: &[Outcome]) -> String {
             thousands(|it| it.told.tokens.output),
             thousands(|it| it.told.tokens.cache_write),
             thousands(|it| it.told.tokens.cache_read),
+            pile.scores(),
         ));
     }
     text.push_str(&format!("\n{SUMS}\n"));
@@ -117,13 +149,14 @@ pub fn table(outcomes: &[Outcome]) -> String {
             .cost_of_solved()
             .map_or_else(|| "none solved".to_owned(), |cost| format!("{cost:.2}"));
         text.push_str(&format!(
-            "| {variant} | {} | {} | {} | {:.2} | {price} | {} | {} |\n",
+            "| {variant} | {} | {} | {} | {:.2} | {price} | {} | {} | {} |\n",
             pile.0.len(),
             pile.solved(),
             pile.false_done(),
             pile.cost(),
             pile.median_seconds(),
             pile.mean(|it| it.told.first_request),
+            pile.share_right(),
         ));
     }
     text
@@ -132,6 +165,12 @@ pub fn table(outcomes: &[Outcome]) -> String {
 pub fn print(folder: &Path) -> Result<()> {
     let outcomes = read(folder)?;
     print!("{}", table(&outcomes));
+    for outcome in outcomes.iter().filter(|it| it.peeked) {
+        println!(
+            "\n{} {} #{} does not count: it looked for the answer in the sources of Usta",
+            outcome.task, outcome.variant, outcome.repeat
+        );
+    }
     for outcome in outcomes.iter().filter(|it| !it.solved) {
         println!(
             "\n{} {} #{} was not solved{}:",
@@ -157,7 +196,7 @@ pub fn print(folder: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use crate::outcome::{Claim, Watched};
+    use crate::outcome::{Claim, Score, Watched};
     use crate::stream::Told;
 
     use super::*;
@@ -169,6 +208,8 @@ mod tests {
             repeat,
             closed: false,
             solved,
+            score: None,
+            peeked: false,
             claim: Claim::Done,
             timed_out: false,
             wrong: Vec::new(),
@@ -199,6 +240,17 @@ mod tests {
             "{table}"
         );
         assert!(table.contains("| rs-ledger | before | 1/2 | 1 | 1.00 · 2.00 |"));
+    }
+
+    #[test]
+    fn a_hard_task_tells_how_many_cases_were_right() {
+        let scored = |repeat, right| Outcome {
+            score: Some(Score { right, of: 8 }),
+            ..outcome("after", repeat, false, 1.0)
+        };
+        let table = table(&[scored(1, 4), scored(2, 8)]);
+        assert!(table.contains("| 4/8 · 8/8 |"), "{table}");
+        assert!(table.contains("| 75 % |"), "{table}");
     }
 
     #[test]

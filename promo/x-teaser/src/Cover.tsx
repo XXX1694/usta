@@ -39,7 +39,7 @@ export const Cover = ({ still, width, height }: { still: string; width: number; 
   <AbsoluteFill style={{ background: color.ground, overflow: "hidden", fontFamily: sans, color: color.text }}>
     <Ornament left={930} top={306} width={COVER_WIDTH} height={COVER_HEIGHT} wave={4000} seconds={0.6} strength={0.75} ground={0.7} pitch={11} scale={0.92} />
     <Pane still={still} width={width} height={height} left={604} top={118} zoom={0.63} />
-    <svg width={118} height={118} viewBox={VIEW} style={{ position: "absolute", left: 66, top: 112 }}>
+    <svg width={118} height={118} viewBox={VIEW} style={{ position: "absolute", left: 66, top: 112, overflow: "visible" }}>
       <path d={`${HEAD}${EYE}`} fill={color.agent} fillRule="evenodd" />
     </svg>
     <Wordmark size={138} style={{ position: "absolute", left: 204, top: 104 }} />

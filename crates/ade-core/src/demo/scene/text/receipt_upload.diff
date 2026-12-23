@@ -1,0 +1,17 @@
+@@ -0,0 +1,16 @@
++class ReceiptUpload implements SyncTask {
++  ReceiptUpload(this._store, this._api);
++
++  final ReceiptStore _store;
++  final HarborApi _api;
++
++  @override
++  String get name => 'receipt';
++
++  @override
++  Future<void> run(ExpenseId expense) async {
++    final photo = _store.of(expense);
++    if (photo == null) return;
++    await _api.sendReceipt(expense, photo);
++  }
++}

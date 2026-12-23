@@ -2,7 +2,7 @@ mod face;
 
 pub(crate) use face::{Glance, header, nested, report, state_of, who};
 
-use ade_core::{RowKind, Subagent, TimelineItem, time};
+use ade_core::{Subagent, time};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -17,35 +17,17 @@ use crate::agent_look::{Sign, sign_of};
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
-use crate::role::Role;
 use crate::tokens::{Type, entry, inner_ring, size, space};
 use face::STARTING;
 
 const NO_STEPS: &str = "No steps seen";
 
 impl SessionView {
-    fn sign_of_a_twin(&self, subagent: &Subagent, cx: &App) -> Option<Sign> {
-        let own = subagent.agent_id().filter(|_| subagent.is_open())?;
-        let timeline = self.cockpit.read(cx).state().timeline(self.shown?)?;
-        let role = Role::of(subagent.kind());
-        let touches = drives_a_device(subagent);
-        let twin = timeline.items().iter().any(|item| match item {
-            TimelineItem::Subagent(other) => {
-                other.is_open()
-                    && other.key() != subagent.key()
-                    && (Role::of(other.kind()) == role || (touches && drives_a_device(other)))
-            }
-            _ => false,
-        });
-        twin.then(|| sign_of(Some(own)))
+    fn sign_where_needed(&self, subagent: &Subagent, cx: &App) -> Option<Sign> {
+        let is_needed = self.cockpit.read(cx).needs_a_sign(subagent.key());
+        let own = subagent.agent_id().filter(|_| is_needed)?;
+        Some(sign_of(Some(own)))
     }
-}
-
-fn drives_a_device(subagent: &Subagent) -> bool {
-    subagent
-        .items()
-        .iter()
-        .any(|item| matches!(item, TimelineItem::Row(row) if row.kind() == RowKind::Device))
 }
 
 pub(super) fn block(
@@ -68,7 +50,14 @@ pub(super) fn block(
         keeps_its_height: in_its_turn(view.shown_status(cx)),
         room: composer::room(view.composer_width.get()),
         now: time::now(),
-        sign: view.sign_of_a_twin(subagent, cx),
+        worked: view.cockpit.read(cx).worked(key, time::now()),
+        root: view
+            .cockpit
+            .read(cx)
+            .selected_session()
+            .map(|session| session.project_root.clone())
+            .unwrap_or_default(),
+        sign: view.sign_where_needed(subagent, cx),
     };
     let hover = fill::hover(cx);
     let ring = inner_ring(cx.theme().ring);

@@ -9,22 +9,56 @@ pub enum PanelTab {
     Changes,
     Preview,
     Terminal,
+    Team,
 }
 
 impl PanelTab {
-    pub const ALL: [PanelTab; 3] = [PanelTab::Changes, PanelTab::Preview, PanelTab::Terminal];
+    pub const ALL: [PanelTab; 4] = [
+        PanelTab::Changes,
+        PanelTab::Preview,
+        PanelTab::Terminal,
+        PanelTab::Team,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             PanelTab::Changes => "Changes",
             PanelTab::Preview => "Preview",
             PanelTab::Terminal => "Terminal",
+            PanelTab::Team => "Team",
         }
     }
 }
 
 impl Cockpit {
+    pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.show_panel(PanelTab::Changes, cx);
+        self.open_session(id, cx);
+    }
+
+    pub fn set_pending_only(&mut self, pending_only: bool, cx: &mut Context<Self>) {
+        if self.pending_only != pending_only {
+            self.pending_only = pending_only;
+            cx.notify();
+        }
+    }
+
+    pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
+        let has_a_team = self.team().is_some();
+        let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;
+        PanelTab::ALL.into_iter().filter(is_there)
+    }
+
+    pub fn show_team(&mut self, cx: &mut Context<Self>) -> bool {
+        let has_a_team = self.shown_session().is_some() && self.team().is_some();
+        if has_a_team {
+            self.show_panel(PanelTab::Team, cx);
+        }
+        has_a_team
+    }
+
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        self.leave_commit(cx);
         if self.view != CenterView::Home {
             self.view = CenterView::Home;
             self.keep_looking(cx);
@@ -40,6 +74,7 @@ impl Cockpit {
         if self.selected.replace(id) != Some(id) {
             self.terminal_maximized = false;
         }
+        self.turn_from_commit();
         self.view = CenterView::Session;
         self.load_history(id, cx);
         self.look_at_the_ground(cx);
@@ -50,6 +85,7 @@ impl Cockpit {
     }
 
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
+        self.leave_commit(cx);
         if self.view != CenterView::Settings {
             self.view = CenterView::Settings;
             cx.notify();

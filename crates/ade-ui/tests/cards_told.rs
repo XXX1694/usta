@@ -13,7 +13,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 use support::pointer::bounds;
 use support::wakeups::{let_cards_rest, nudge, pass};
-use support::{feed, frame, open, open_session, project, session, trace, world};
+use support::{command, feed, frame, open, open_session, project, session, trace, world};
 
 const PARSED_LATE: usize = 40;
 const TASK: &str = "Walk through every screen of the sign-in flow and compare it with the design";
@@ -151,6 +151,24 @@ fn a_card_allowed_for_good_says_so(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_refused_card_says_so(cx: &mut TestAppContext) {
     assert_eq!(answered(PermissionDecision::Deny, cx), "Denied");
+}
+
+#[gpui_kit::test]
+fn an_allowed_command_stands_once_in_the_chat(cx: &mut TestAppContext) {
+    let mut ids = Vec::new();
+    let (_, _, cx) = waiting(cx, |of| {
+        let call = command(of, "rm -r build");
+        let card = permission(of, None, Some(PermissionDecision::AllowOnce)).finished();
+        let other = command(of, "ls");
+        let refused = permission(of, None, Some(PermissionDecision::Deny)).finished();
+        ids = vec![card.id, refused.id];
+        vec![call, card, other, refused]
+    });
+    assert!(
+        bounds(cx, ids::decided(ids[0])).is_none(),
+        "its call says it"
+    );
+    assert!(bounds(cx, ids::decided(ids[1])).is_some());
 }
 
 #[gpui_kit::test]

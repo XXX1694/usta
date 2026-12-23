@@ -41,6 +41,11 @@ pub fn brand_mark(side: Pixels, cx: &App) -> AnyElement {
     berkut(side, ink(cx.theme().ring, cx), Mood::Still).into_any_element()
 }
 
+pub fn maker_mark(side: Pixels, share: f32, cx: &App) -> AnyElement {
+    let quiet = fill::idle(cx).opacity(share);
+    berkut(side, ink(quiet, cx), Mood::Still).into_any_element()
+}
+
 pub fn agent_mark(
     agent: AgentKind,
     status: AgentStatus,

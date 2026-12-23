@@ -1,0 +1,18 @@
+title = "A frozen Usta brings the agent to a halt"
+kind = "design"
+language = "rust"
+closed = false
+hard = true
+minutes = 40
+budget_usd = 8.0
+prompt = """
+Today the window of Usta froze: the process was alive, but it answered nobody. My agent in the terminal then stood still. Every command and every edit took ten seconds, and when the agent finished its turn, it hung on the hook of the checks. That one may wait for an hour.
+
+docs/HOOKS.md says what the hooks of Usta have to hold to. The script they call is written by crates/ade-bridge/src/forwarder.rs, the hooks are installed by crates/ade-bridge/src/install.rs, the answers come from crates/ade-bridge/src/server.rs. Please make the hooks hold to the document. Mind both sides: a frozen Usta must not hold up the agent, and a person who takes their time must not lose their question.
+
+What the crate offers today has to stay for its callers, you may add to it. If a test that exists says something the document no longer allows, change the test and say so. Write tests for what you build. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-bridge"

@@ -20,9 +20,10 @@ use crate::shell::Shell;
 use crate::stage;
 use crate::storage::{Keeper, Shut, Stored};
 use crate::theme::layout;
+use crate::trouble::report::Versions;
 use crate::{
-    assets, gallery, hearing, history, layout_memory, prefs, projects, quit, shortcuts, smoke,
-    storage, terminal, theme, tools,
+    about, assets, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
+    shortcuts, smoke, storage, terminal, theme, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -158,7 +159,23 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
     }
+    learn_the_version(!launch.demo && !launch.smoke, cx);
     open_main_window(launch, feeds, cx);
+}
+
+fn learn_the_version(may_ask: bool, cx: &App) {
+    let read = cx.background_spawn(async { Versions::read(None) });
+    let door = release::door().filter(|_| may_ask);
+    cx.spawn(async move |cx| {
+        let versions = read.await;
+        cx.update(|cx| {
+            if let Some(door) = door {
+                release::watch(&versions.usta, versions.build.as_deref(), door, cx);
+            }
+            about::stand(versions, cx);
+        });
+    })
+    .detach();
 }
 
 fn connect(

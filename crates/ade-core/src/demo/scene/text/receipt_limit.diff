@@ -1,0 +1,10 @@
+@@ -11,4 +11,8 @@ class ReceiptUpload implements SyncTask {
+   Future<void> run(ExpenseId expense) async {
+     final photo = _store.of(expense);
+     if (photo == null) return;
+-    await _api.sendReceipt(expense, photo);
++    final small = await shrink(photo, to: _limit);
++    if (small == null) {
++      throw SyncTask.never('The photo is too large to send');
++    }
++    await _api.sendReceipt(expense, small);

@@ -298,3 +298,70 @@ fn what_a_device_needs_is_told_only_where_it_is_needed(cx: &mut TestAppContext) 
     assert_eq!(ios.headline(), "Xcode is not on this Mac");
     assert_eq!(ios.answer(), Some("Get Xcode"));
 }
+
+#[gpui_kit::test]
+fn the_page_is_where_the_server_says_and_not_where_it_was_planned(cx: &mut TestAppContext) {
+    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let planned = format!(
+        "http://localhost:{}/shop",
+        taken.local_addr().unwrap().port()
+    );
+    let run = Run {
+        dev: Some("echo 'Local: http://localhost:5174/'; sleep 30".to_owned()),
+        preview: Some(planned.clone()),
+        ..Run::default()
+    };
+    let (desk, cx) = desk(run.clone(), SCRIPT, cx);
+    let at = |cx: &mut VisualTestContext| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.preview_address(desk.session).map(str::to_owned)
+        })
+    };
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.approve_run(desk.project, run, cx));
+    wait_until(cx, "the command to be approved", |cx| {
+        matches!(desk.state(cx), RunState::Idle(_))
+    });
+    assert_eq!(at(cx).as_deref(), Some(planned.as_str()));
+    click(ids::SESSION_RUN, cx);
+    wait_until(cx, "the address to be read", |cx| {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        at(cx).as_deref() == Some("http://localhost:5174/shop")
+    });
+}
+
+#[gpui_kit::test]
+fn a_page_somebody_serves_later_is_still_the_planned_one(cx: &mut TestAppContext) {
+    let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let planned = format!("http://localhost:{port}/shop");
+    let docs = "echo 'docs: Local: http://localhost:3001/'";
+    let web = format!("echo 'web: Local: http://localhost:{port}/'");
+    let run = Run {
+        dev: Some(format!(
+            "{docs}; until [ -f go ]; do sleep 0.1; done; {web}; sleep 30"
+        )),
+        preview: Some(planned.clone()),
+        ..Run::default()
+    };
+    let (desk, cx) = desk(run.clone(), SCRIPT, cx);
+    let at = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.preview_address(desk.session).map(str::to_owned)
+        })
+    };
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.approve_run(desk.project, run, cx));
+    wait_until(cx, "the command to be approved", |cx| {
+        matches!(desk.state(cx), RunState::Idle(_))
+    });
+    click(ids::SESSION_RUN, cx);
+    wait_until(cx, "the first address to be read", |cx| {
+        at(cx).as_deref() == Some("http://localhost:3001/shop")
+    });
+    std::fs::write(desk.folder.path().join("go"), "").unwrap();
+    wait_until(cx, "the planned address to come back", |cx| {
+        at(cx) == Some(planned.clone())
+    });
+}

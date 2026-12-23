@@ -61,6 +61,28 @@ pub fn first_words(text: &str) -> String {
     heading.unwrap_or_else(|| text.lines().next().unwrap_or_default().trim().to_owned())
 }
 
+pub fn first_sentences(text: &str) -> String {
+    let mut fenced = false;
+    let mut told: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim) {
+        let is_a_fence = FENCES.iter().any(|fence| line.starts_with(fence));
+        fenced ^= is_a_fence;
+        let is_plain = line.chars().any(char::is_alphanumeric) && !line.starts_with('#');
+        if fenced || is_a_fence || !is_plain {
+            continue;
+        }
+        let is_marked = MARKS.iter().any(|mark| line.starts_with(mark));
+        if is_marked && !told.is_empty() {
+            break;
+        }
+        told.push(unmarked(line));
+    }
+    match told.is_empty() {
+        true => first_words(text),
+        false => told.join(" "),
+    }
+}
+
 fn unmarked(line: &str) -> String {
     let line = MARKS
         .iter()
@@ -71,7 +93,17 @@ fn unmarked(line: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::first_words;
+    use super::{first_sentences, first_words};
+
+    #[test]
+    fn the_first_sentences_leave_out_headings_code_and_lists() {
+        let told =
+            "# Done\n\nAll `8` tests pass.\n\n```\nok\n```\nOne gap is left:\n- negative\n\nBye.";
+        assert_eq!(first_sentences(told), "All 8 tests pass. One gap is left:");
+        assert_eq!(first_sentences("- one\n- two"), "one");
+        assert_eq!(first_sentences("## Only a title"), "Only a title");
+        assert_eq!(first_sentences(""), "");
+    }
 
     #[test]
     fn a_report_is_summed_up_by_its_first_sentence() {

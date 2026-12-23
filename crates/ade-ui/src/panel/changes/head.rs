@@ -5,7 +5,8 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, Pixels, SharedString, TestSupportExt, div, relative,
+    AnyElement, App, Context, Div, ElementId, Pixels, SharedString, Stateful, TestSupportExt, div,
+    relative,
 };
 
 use super::walk::Stop;
@@ -84,7 +85,7 @@ pub(super) fn pinned_head(
         .into_any_element()
 }
 
-pub(super) fn sunk(cx: &App) -> Div {
+pub(crate) fn sunk(cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
         .w_full()
@@ -145,12 +146,27 @@ fn head(
 }
 
 fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
+    let id = file.id(ids::changed_file_name(file.path));
+    file_place(id, file.path, viewed, cx)
+        .when(file.staged, |row| {
+            row.child(
+                div()
+                    .flex_none()
+                    .type_meta()
+                    .text_color(cx.theme().muted_foreground)
+                    .child("staged"),
+            )
+        })
+        .test_support()
+}
+
+pub(crate) fn file_place(id: ElementId, path: &str, quiet: bool, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    let (folder, name) = split_path(file.path);
+    let (folder, name) = split_path(path);
     let folder = folder.trim_end_matches('/');
-    let path = SharedString::from(file.path.to_owned());
+    let path = SharedString::from(path.to_owned());
     h_flex()
-        .id(file.id(ids::changed_file_name(file.path)))
+        .id(id)
         .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
         .flex_1()
         .min_w_0()
@@ -164,7 +180,7 @@ fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
                 .text_ellipsis_middle()
                 .type_body()
                 .font_medium()
-                .when(viewed, |name| name.text_color(theme.muted_foreground))
+                .when(quiet, |name| name.text_color(theme.muted_foreground))
                 .child(SharedString::from(name.to_owned()))
                 .test_text(name.to_owned()),
         )
@@ -179,14 +195,4 @@ fn place(file: &Listed<'_>, viewed: bool, cx: &App) -> impl IntoElement {
                     .child(SharedString::from(folder.to_owned())),
             )
         })
-        .when(file.staged, |row| {
-            row.child(
-                div()
-                    .flex_none()
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child("staged"),
-            )
-        })
-        .test_support()
 }

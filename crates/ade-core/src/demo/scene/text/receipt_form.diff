@@ -1,0 +1,12 @@
+@@ -58,5 +58,11 @@ class _ExpenseFormState
+         AmountField(controller: _amount),
+         PeopleField(people: _people),
++        ReceiptField(
++          photo: _receipt,
++          onTake: _take,
++          onPick: _pick,
++          onRemove: () => setState(() => _receipt = null),
++        ),
+         const SizedBox(height: 24),
+-        SaveButton(onPressed: _save),
++        SaveButton(onPressed: _canSave ? _save : null),

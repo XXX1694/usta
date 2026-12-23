@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::safe::leads_outside;
 
 const SETTINGS: &str = ".claude/settings.local.json";
+const SHARED_SETTINGS: &str = ".claude/settings.json";
 const DISKS: &str = "/Volumes";
 const HOOKS: &str = "hooks";
 const NOT_AN_OBJECT: &str = "it is not a JSON object";
@@ -54,17 +55,40 @@ pub fn settings_file(root: &Path) -> PathBuf {
     root.join(SETTINGS)
 }
 
-pub fn has_our_status_line(root: &Path, ours: &str) -> bool {
-    let text = fs::read_to_string(settings_file(root)).unwrap_or_default();
-    let settings: Value = serde_json::from_str(&text).unwrap_or_default();
-    settings
-        .pointer("/statusLine/command")
-        .and_then(Value::as_str)
-        .is_some_and(|command| command.contains(ours))
+pub fn has_its_own_status_line(root: &Path, ours: &str) -> bool {
+    let line = |file: PathBuf| {
+        let text = fs::read_to_string(file).unwrap_or_default();
+        let settings: Value = serde_json::from_str(&text).unwrap_or_default();
+        let command = settings.pointer("/statusLine/command")?.as_str()?;
+        Some(command.to_owned())
+    };
+    let main = main_checkout(root).map(|main| settings_file(&main));
+    let shared = root.join(SHARED_SETTINGS);
+    let mut files = main.into_iter().chain([settings_file(root), shared]);
+    let in_force = files.find_map(line);
+    in_force.is_some_and(|command| !command.contains(ours))
 }
 
-pub fn carries_our_hooks(root: &Path, ours: &str) -> bool {
-    fs::read_to_string(settings_file(root)).is_ok_and(|text| text.contains(ours))
+fn main_checkout(root: &Path) -> Option<PathBuf> {
+    let top = root
+        .ancestors()
+        .find(|folder| folder.join(".git").exists())?;
+    let Ok(link) = fs::read_to_string(top.join(".git")) else {
+        return Some(top.to_path_buf());
+    };
+    let kept = top.join(link.trim().strip_prefix("gitdir:")?.trim());
+    let worktrees = kept.parent()?;
+    match worktrees.file_name()?.to_str()? {
+        "worktrees" => worktrees.parent()?.parent().map(Path::to_path_buf),
+        _ => Some(top.to_path_buf()),
+    }
+}
+
+pub fn identity(root: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+
+    let found = fs::metadata(root).ok()?;
+    Some((found.dev(), found.ino()))
 }
 
 fn look_through(

@@ -4,6 +4,7 @@ pub mod agent;
 pub mod board;
 pub mod device;
 pub mod failing;
+pub mod history;
 pub mod kept;
 pub mod keys;
 pub mod mac;
@@ -15,6 +16,7 @@ pub mod scripted;
 pub mod server;
 pub mod settings;
 pub mod stand;
+pub mod stored;
 pub mod wakeups;
 pub mod yard;
 

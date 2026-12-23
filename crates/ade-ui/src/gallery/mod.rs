@@ -1,5 +1,6 @@
 mod asking;
 mod board;
+mod commits;
 mod components;
 mod composer;
 mod controls;
@@ -32,7 +33,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 38] = [
+const SECTIONS: [(&str, Sample); 40] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -50,6 +51,7 @@ const SECTIONS: [(&str, Sample); 38] = [
     ("Goal", composer::goal),
     ("Task steps", steps::steps),
     ("Subagents", subagents::subagents),
+    ("Team", crate::team::sample::members),
     ("Toasts", composer::toasts),
     ("Cards", components::cards),
     ("Asking", asking::asking),
@@ -61,6 +63,7 @@ const SECTIONS: [(&str, Sample); 38] = [
     ("Answers", pages::answers),
     ("Rows", components::rows),
     ("Past sessions", sessions::past),
+    ("Commits", commits::commits),
     ("Status", components::statuses),
     ("Agent marks", components::agents),
     ("Stacks", components::stacks),

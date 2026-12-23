@@ -7,6 +7,7 @@ mod git;
 mod head;
 mod lines;
 mod shelf;
+mod takes;
 mod timeline;
 mod walk;
 
@@ -18,10 +19,14 @@ use ade_git::{ChangeKind, FileDiff};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, FocusHandle, TestSupportExt, Window, div, list};
+use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
+
+pub(crate) use self::file::{hidden_lines, story};
+pub(crate) use self::head::{file_place, sunk};
+pub(crate) use self::lines::side_of;
 
 use self::columns::Columns;
-use self::drafts::Draft;
+use self::drafts::{Draft, MESSAGE};
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
@@ -46,7 +51,8 @@ pub(super) struct ReviewState {
     pub(super) target: Option<Target>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
-    pub(super) field: FocusHandle,
+    proposed: Option<String>,
+    writes: bool,
     pub(super) shelf: Shelf,
     pub(super) wanted: Option<ShowFile>,
     walk: Walk<Stop>,
@@ -59,7 +65,7 @@ pub(super) struct ReviewState {
 impl ReviewState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Panel>) -> Self {
         let comment = cx.new(|cx| InputState::new(window, cx).placeholder("Comment"));
-        let message = cx.new(|cx| InputState::new(window, cx).placeholder("Commit message"));
+        let message = cx.new(|cx| InputState::new(window, cx).placeholder(MESSAGE));
         cx.subscribe_in(
             &comment,
             window,
@@ -70,10 +76,10 @@ impl ReviewState {
             },
         )
         .detach();
-        cx.subscribe(&message, |_, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
+        cx.subscribe(&message, |this, _, event: &InputEvent, cx| match event {
+            InputEvent::PressEnter { .. } => this.commit_shown(cx),
+            InputEvent::Change => cx.notify(),
+            _ => {}
         })
         .detach();
         for field in [&comment, &message] {
@@ -84,7 +90,8 @@ impl ReviewState {
             target: None,
             comment,
             message,
-            field: cx.focus_handle(),
+            proposed: None,
+            writes: false,
             shelf: Shelf::new(),
             wanted: None,
             walk: Walk::new(cx),

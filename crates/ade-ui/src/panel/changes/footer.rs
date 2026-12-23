@@ -1,13 +1,18 @@
 use ade_core::{DiffStat, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Focusable as _, Hsla, SharedString, TestSupportExt, Window, div,
+};
 
+use super::drafts::MESSAGE;
+use super::takes::what_goes_in;
 use crate::cockpit::{GitAction, GitView, Review};
 use crate::panel::Panel;
+use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, diff_stat, dot, inline_icon};
 use crate::words::Words as _;
@@ -160,6 +165,9 @@ impl Publishing {
             return stands(PUSH_SOMEWHERE, NO_SERVER, Some(Step::AddServer));
         }
         if view.base.is_some() && !view.on_base() {
+            if view.unmerged == 0 {
+                return stands(OPEN_PR, NEEDS_A_COMMIT, None);
+            }
             return stands(OPEN_PR, PUSHES, Some(Step::OpenPr));
         }
         let is_there = view.snapshot.upstream.is_some() && view.snapshot.ahead == 0;
@@ -211,7 +219,9 @@ fn actions(
 ) -> impl IntoElement {
     let id = session.id;
     let ink = cx.theme().foreground;
-    let written = !panel.review.message.read(cx).value().trim().is_empty();
+    let is_named = panel.commit_message(cx).is_some();
+    let rests = busy || view.files.is_empty() || !is_named;
+    let leads = panel.review.writes || panel.written_message(cx).is_some();
     let mergeable = panel.cockpit.read(cx).can_merge_slot(id);
     let nothing_new = !panel.cockpit.read(cx).has_new_commits(session);
     let base = view.base.clone().unwrap_or_default();
@@ -235,15 +245,23 @@ fn actions(
         .child(
             Button::new(ids::CHANGES_COMMIT)
                 .label("Commit")
-                .commit(busy || view.files.is_empty() || !written, cx)
+                .map(|button| match leads || rests {
+                    true => button.commit(rests, cx),
+                    false => button.offered(ink, cx),
+                })
+                .tooltip(what_goes_in(view, is_named))
                 .on_click(cx.listener(move |this, _, _, cx| this.commit(id, cx))),
         )
 }
 
 impl Panel {
     pub(super) fn commits_next(&self, view: &GitView, cx: &App) -> bool {
-        let written = !self.review.message.read(cx).value().trim().is_empty();
-        written && !view.files.is_empty()
+        self.written_message(cx).is_some() && !view.files.is_empty()
+    }
+
+    pub(in crate::panel) fn see_who_writes(&mut self, window: &Window, cx: &App) {
+        let field = self.review.message.focus_handle(cx);
+        self.review.writes = field.is_focused(window);
     }
 }
 
@@ -256,7 +274,10 @@ pub(super) fn footer(
 ) -> impl IntoElement {
     let stat = view.stat();
     let shown = !view.files.is_empty();
-    let ring = cx.theme().ring;
+    let line = match panel.review.writes {
+        true => cx.theme().ring,
+        false => cx.theme().input,
+    };
     frame(cx)
         .pb(space::S3)
         .child(
@@ -274,12 +295,14 @@ pub(super) fn footer(
                 .id(ids::CHANGES_MESSAGE)
                 .w_full()
                 .border_b_1()
-                .border_color(cx.theme().input)
-                .track_focus(&panel.review.field)
-                .in_focus(move |line| line.border_color(ring))
+                .border_color(line)
+                .on_action(|_: &Escape, window, cx| {
+                    window.dispatch_action(Box::new(FocusComposer), cx);
+                })
                 .child(
                     div().ml(-size::FIELD_INSET).child(
                         Input::new(&panel.review.message)
+                            .aria_label(MESSAGE)
                             .appearance(false)
                             .type_body(),
                     ),

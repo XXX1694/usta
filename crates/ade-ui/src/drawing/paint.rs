@@ -315,7 +315,7 @@ fn grown(area: Area, end: ade_draw::Side, share: f32) -> Area {
     }
 }
 
-fn trimmed(points: &[Spot], share: f32) -> Vec<Spot> {
+pub(crate) fn trimmed(points: &[Spot], share: f32) -> Vec<Spot> {
     if share >= 1.0 {
         return points.to_vec();
     }

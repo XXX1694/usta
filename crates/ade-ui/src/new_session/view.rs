@@ -5,6 +5,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
+use super::place::usual_place;
 use super::{NewSessionForm, Place, TITLE};
 use crate::cockpit::Choices;
 use crate::fault::Notice;
@@ -119,8 +120,7 @@ impl NewSessionForm {
     }
 
     fn base(&self, cx: &App) -> String {
-        self.project
-            .and_then(|project| self.cockpit.read(cx).worktrees(project))
+        self.worktrees(cx)
             .and_then(|known| known.base.clone())
             .unwrap_or_else(|| "the current branch".to_owned())
     }
@@ -129,7 +129,9 @@ impl NewSessionForm {
         let name = blank(ids::NEW_SESSION_BRANCH, &self.branch)
             .named("Branch")
             .code();
-        let base = hint(format!("from {}", self.base(cx)), cx);
+        let from = self.from.map(|from| from.short());
+        let from = from.unwrap_or_else(|| self.base(cx).to_string());
+        let base = hint(format!("from {from}"), cx);
         let branch = h_flex()
             .w_full()
             .gap(space::S3)
@@ -172,7 +174,10 @@ impl NewSessionForm {
             return Vec::new();
         }
         let copy = match place {
-            Place::Worktree => Some(hint(A_COPY, cx)),
+            Place::Worktree => {
+                let is_new = usual_place(self.project, cx) != Place::Worktree;
+                is_new.then(|| hint(A_COPY, cx))
+            }
             Place::Folder => self.neighbour(cx).map(|told| hint(told, cx)),
         };
         let tabs = v_flex()

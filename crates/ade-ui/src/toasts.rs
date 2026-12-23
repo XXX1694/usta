@@ -21,7 +21,7 @@ use crate::widgets::row_icon;
 const SHOWN: usize = 3;
 const KEPT: usize = 12;
 const PASSING: Duration = Duration::from_secs(6);
-const SESSION_NOTE: Duration = Duration::from_secs(10);
+pub(crate) const SESSION_NOTE: Duration = Duration::from_secs(10);
 const CLOSE_HINT: &str = "Dismiss";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

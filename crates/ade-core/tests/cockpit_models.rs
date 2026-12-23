@@ -120,8 +120,8 @@ fn session_carries_what_a_home_card_and_the_status_strip_show() {
         window_tokens: 200_000,
     });
     session.plan = Some(PlanUsage {
-        five_hour_percent: 41,
-        weekly_percent: 18,
+        five_hour_percent: Some(41),
+        weekly_percent: Some(18),
         ..PlanUsage::default()
     });
 

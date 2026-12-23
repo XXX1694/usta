@@ -6,11 +6,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusRecv, Store, TaskSession, TimelineItem, TraceEvent, TraceKind, TracePayload, time,
+    AgentStatus, BusEvent, BusRecv, Store, TaskSession, TimelineItem, ToolStatus, TraceEvent,
+    TraceKind, TracePayload, time,
 };
 use ade_ui::Shell;
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
+use chrono::SubsecRound as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -144,4 +146,67 @@ fn what_was_missed_is_put_where_it_happened(cx: &mut TestAppContext) {
     assert_eq!(stage.told(cx), names(0..32));
     pass(ARRIVED, cx);
     cx.update(|window, _| assert!(window.find(id).visible()));
+}
+
+fn a_team_after_an_earlier_turn(session: &TaskSession) -> Vec<TraceEvent> {
+    let edit = |path: &str| TracePayload::FileEdit {
+        path: path.to_owned(),
+        added: 1,
+        removed: 0,
+        diff: String::new(),
+    };
+    let launch = TracePayload::Tool {
+        tool: "Agent".to_owned(),
+        input: serde_json::json!({ "description": "Add sub" }),
+        output: Some(r#"{"status":"async_launched","agentId":"a1"}"#.to_owned()),
+        status: ToolStatus::Completed,
+    };
+    let text = |text: &str| TracePayload::Text {
+        text: text.to_owned(),
+    };
+    let told = [
+        (180, TraceKind::Prompt, text("Tidy up")),
+        (179, TraceKind::FileEdit, edit("calc.rs")),
+        (1, TraceKind::Prompt, text("Add sub")),
+        (1, TraceKind::Subagent, launch),
+        (1, TraceKind::FileEdit, edit("calc.rs")),
+    ];
+    let mut events: Vec<TraceEvent> = Vec::new();
+    for (at, (ago, kind, payload)) in told.into_iter().enumerate() {
+        let mut event = trace(session, kind, "Add sub").with_payload(payload);
+        let after = chrono::Duration::seconds(at as i64);
+        event.started_at = time::now() - chrono::Duration::minutes(ago) + after;
+        event.finished_at = Some(event.started_at);
+        if at == 4 {
+            event.parent_id = Some(events[3].id);
+        }
+        events.push(event);
+    }
+    events
+}
+
+#[gpui_kit::test]
+fn a_team_is_the_same_after_a_lag(cx: &mut TestAppContext) {
+    let (_, mut session, _, _) = world();
+    session.agent_status = AgentStatus::Working;
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let events = a_team_after_an_earlier_turn(&session);
+    let missed = notes(&session, 1);
+    for event in events.iter().chain(&missed) {
+        store.upsert_trace_event(event).unwrap();
+    }
+    let (stage, cx) = stage(cx, session, &store, &events);
+    let told = |stage: &Stage, cx: &VisualTestContext| {
+        stage.cockpit.read_with(cx, |cockpit, _| {
+            let team = cockpit.state().team(stage.session.id).unwrap();
+            let picture = team.picture(time::now());
+            let shared = picture.shared_files().count();
+            (picture.began, picture.main.is_open(), shared)
+        })
+    };
+    let before = told(&stage, cx);
+    assert_eq!(before.0, events[2].started_at.trunc_subsecs(3));
+    assert_eq!((before.1, before.2), (true, 0));
+    stage.lags(cx);
+    assert_eq!(told(&stage, cx), before);
 }

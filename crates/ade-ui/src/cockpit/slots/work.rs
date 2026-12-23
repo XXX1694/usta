@@ -2,8 +2,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ade_bridge::Installer;
-use ade_core::SessionId;
-use ade_git::{GitError, Holders, MergeOutcome, Pool, Slot};
+use ade_core::{SessionId, time};
+use ade_git::{CommitId, GitError, Holders, MergeOutcome, Pool, Slot};
+use chrono::Local;
 use gpui_kit::Context;
 
 use super::{SlotRow, Worktrees};
@@ -12,6 +13,8 @@ use crate::cockpit::{Cockpit, Trouble};
 use crate::fault::{Doing, Fault, about_conflict, about_worktree};
 
 const STALE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+const BRANCH_OF_A_DAY: &str = "task/%b-%d";
+const LETTERS_OF_A_SESSION: usize = 4;
 const HOOK_SETTINGS: &str = ".claude/settings.local.json";
 const UNHOOKED: &str = "Claude Code hooks are missing in the worktree";
 
@@ -81,17 +84,31 @@ fn equip(slot: Slot, hooks: Option<&Installer>) -> Equipped {
     }
 }
 
-pub(super) fn survey(yard: &Yard, in_use: &Holders, measure: bool) -> Result<Worktrees, GitError> {
+fn branch_of_a_session(session: SessionId) -> String {
+    let today = time::now().with_timezone(&Local).format(BRANCH_OF_A_DAY);
+    let own = session.as_uuid().simple().to_string();
+    let letters = &own[own.len() - LETTERS_OF_A_SESSION..];
+    format!("{today}-{letters}").to_lowercase()
+}
+
+pub(super) fn survey(
+    yard: &Yard,
+    coming: SessionId,
+    in_use: &Holders,
+    measure: bool,
+) -> Result<Worktrees, GitError> {
     if !ade_git::is_repository(&yard.root) {
         return Ok(Worktrees::default());
     }
     let base = base_of(&yard.root).ok();
     let has_commits = ade_git::has_commits(&yard.root);
+    let free_branch = ade_git::free_branch(&yard.root, &branch_of_a_session(coming)).ok();
     let Some(pool) = Pool::find(&yard.root, &yard.home, yard.limit)? else {
         return Ok(Worktrees {
             repository: true,
             has_commits,
             base,
+            free_branch,
             slots: Vec::new(),
         });
     };
@@ -109,14 +126,15 @@ pub(super) fn survey(yard: &Yard, in_use: &Holders, measure: bool) -> Result<Wor
         repository: true,
         has_commits,
         base,
+        free_branch,
         slots,
     })
 }
 
 pub(super) fn prepare(
     yard: &Yard,
-    holder: &str,
-    branch: &str,
+    session: SessionId,
+    (written, from): (&str, Option<CommitId>),
     in_use: &Holders,
     hooks: Option<&Installer>,
 ) -> Result<Equipped, GitError> {
@@ -124,7 +142,14 @@ pub(super) fn prepare(
     pool.settle(in_use)?;
     let base = base_of(&yard.root)?;
     let seed = ade_git::ignored_directories(&yard.root)?;
-    let slot = pool.acquire(holder, branch, &base, &seed)?;
+    let holder = session.to_string();
+    let slot = match written.is_empty() {
+        true => {
+            let wanted = branch_of_a_session(session);
+            pool.acquire_new(&holder, &wanted, (&base, from), &seed)?
+        }
+        false => pool.acquire_from(&holder, written, (&base, from), &seed)?,
+    };
     Ok(equip(slot, hooks))
 }
 

@@ -79,6 +79,11 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn give_the_keyboard_to(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.links.begun = Some(id);
+        cx.notify();
+    }
+
     pub fn hands_back_the_keyboard(&mut self, window: &Window, cx: &App) -> bool {
         let begun = self.links.begun.take_if(|id| self.selected == Some(*id));
         let answered = self

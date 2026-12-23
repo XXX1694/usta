@@ -37,12 +37,21 @@ impl SessionView {
         let next = here.map_or(waiting.len().saturating_sub(1), |here| {
             (here + 1) % waiting.len()
         });
-        let Some((row, item)) = waiting.get(next) else {
-            return;
-        };
+        if let Some((row, item)) = waiting.get(next) {
+            self.reach(*row, item, window, cx);
+        }
+    }
+
+    pub(in super::super) fn reach(
+        &mut self,
+        row: usize,
+        item: &TimelineItem,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.hold(item, window, cx);
         if let Some(first) = self.first_stop(item.key()) {
-            self.list.scroll_to_reveal_item(*row);
+            self.list.scroll_to_reveal_item(row);
             window.focus(&first, cx);
             cx.notify();
         }

@@ -122,7 +122,17 @@ impl Live {
                 self.stop_failed(&by, &failure, bus);
             }
             HookKind::SubagentStart => self.subagent_started(&by),
-            HookKind::SubagentStop { .. } => self.subagent_stopped(&by, bus),
+            HookKind::SubagentStop {
+                last_assistant_message,
+                ..
+            } => {
+                let worked = matches!(&by, Agent::Sub(id) if self.crew.is_on_duty(id));
+                self.subagent_stopped(&by, bus);
+                self.hands_in(&by, last_assistant_message.as_deref(), worked, bus);
+            }
+            HookKind::TeammateIdle { teammate_name } => {
+                self.teammate_rests(&by, &teammate_name, bus);
+            }
             HookKind::TaskCreated {
                 task_id,
                 task_subject,
@@ -159,6 +169,7 @@ impl Live {
         if let Agent::Sub(id) = by {
             let launches = self.tools.launches(self.crew.signature(id).0);
             self.crew.launched_by_one_of(id, &launches);
+            self.roster.begins(id, None);
             self.crew.works(id);
             self.show_crew();
         }
@@ -171,22 +182,30 @@ impl Live {
             self.session.turn_started_at = Some(ade_core::time::now());
         }
         for report in reports {
-            let by = if self.crew.knows(&report.task) {
-                Agent::Sub(report.task.clone())
-            } else {
-                Agent::Main
-            };
+            let known = self.roster.found(&report.task).map(str::to_owned);
+            let known = known.or_else(|| {
+                let is_known = self.crew.knows(&report.task);
+                is_known.then(|| report.task.clone())
+            });
+            let by = known.map_or(Agent::Main, Agent::Sub);
             if let (Some(used), Agent::Sub(id)) = (report.used, &by) {
                 self.agent_spent(id, None, used, bus);
             }
-            if report.is_final() {
+            let late = matches!(&by, Agent::Sub(id) if report.handed_back
+                && self.crew.is_on_duty(id)
+                && self.roster.owes_the_words_of_a_past_round(id));
+            let went_on = self
+                .roster
+                .went_on_since(&report.task, report.call.as_deref());
+            if report.is_final() && !went_on && !late {
                 self.subagent_stopped(&by, bus);
             }
-            let text = report.result.unwrap_or_else(|| report.summary.clone());
-            let row = self
-                .trace_by(&by, TraceKind::Subagent, shorten(&report.summary, SUMMARY))
-                .with_payload(TracePayload::Text { text });
-            bus.publish_trace(row.finished());
+            let sender = report.task.clone();
+            let mut row = self.report_row(&by, report, late);
+            if by.is_main() {
+                row.agent = sender;
+            }
+            bus.publish_trace(row);
         }
         self.announce_turn();
     }

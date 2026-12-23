@@ -21,7 +21,7 @@ const PLAN_TITLE: &str = "Plan ready for review";
 const WIDER_PLAN: &str = "Approve and accept edits";
 const ALWAYS: &str = "Allow always";
 
-fn wish(tool: &str) -> String {
+pub(crate) fn wish(tool: &str) -> String {
     match tool {
         "Bash" => "wants to run a command".to_owned(),
         "Edit" | "MultiEdit" | "NotebookEdit" => "wants to edit a file".to_owned(),

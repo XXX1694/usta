@@ -5,6 +5,7 @@ mod begin;
 mod board;
 mod choices;
 mod commands;
+mod commits;
 mod devices;
 mod earlier;
 mod exits;
@@ -19,12 +20,14 @@ mod history;
 mod keeping;
 mod kit;
 mod lacks;
+mod left_open;
 mod link;
 mod manage;
 mod navigation;
 mod outlived;
 mod questions;
 mod readiness;
+mod rehouse;
 mod repair;
 mod review;
 mod run;
@@ -36,6 +39,7 @@ mod slots;
 mod stand_in;
 mod start;
 mod state;
+mod teams;
 mod trouble;
 mod undo;
 mod unsent;
@@ -52,10 +56,10 @@ use ade_core::{
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
-pub(crate) use agent::SCRIPT_NAME;
 pub use answers::Wait;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
+pub use commits::ReadCommit;
 pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -123,6 +127,7 @@ pub struct Cockpit {
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
@@ -176,6 +181,7 @@ impl Cockpit {
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
@@ -195,13 +201,6 @@ impl Cockpit {
 
     pub fn terminals(&self) -> &Entity<Terminals> {
         &self.terminals
-    }
-
-    pub fn terminal_maximized(&self) -> bool {
-        self.terminal_maximized
-            && !self.panel_collapsed
-            && self.panel_tab == PanelTab::Terminal
-            && self.view == CenterView::Session
     }
 
     pub fn availability(&self, agent: AgentKind) -> Availability {
@@ -243,24 +242,6 @@ impl Cockpit {
 
     pub fn pending_only(&self) -> bool {
         self.pending_only
-    }
-
-    pub fn panel_tab(&self) -> PanelTab {
-        self.panel_tab
-    }
-
-    pub fn active_surface(&self) -> Option<Surface> {
-        let project = self.selected_project()?;
-        let devices = self
-            .selected
-            .map(|id| self.device_surfaces(id))
-            .unwrap_or_default();
-        [self.surface_of_the_agent(), self.surface]
-            .into_iter()
-            .flatten()
-            .find(|surface| project.has_surface(*surface) || devices.contains(surface))
-            .or_else(|| project.surfaces.first().copied())
-            .or_else(|| devices.first().copied())
     }
 
     pub fn skipped_events(&self) -> u64 {
@@ -314,6 +295,7 @@ impl Cockpit {
         }
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
+        self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
@@ -334,11 +316,6 @@ impl Cockpit {
         }
     }
 
-    pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.show_panel(PanelTab::Changes, cx);
-        self.open_session(id, cx);
-    }
-
     pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.hold(id, cx);
         match self.pinned.iter().position(|pinned| *pinned == id) {
@@ -348,35 +325,6 @@ impl Cockpit {
             None => self.pinned.push(id),
         }
         self.follow_earlier(cx);
-        cx.notify();
-    }
-
-    pub fn set_pending_only(&mut self, pending_only: bool, cx: &mut Context<Self>) {
-        if self.pending_only != pending_only {
-            self.pending_only = pending_only;
-            cx.notify();
-        }
-    }
-
-    pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
-        self.panel_tab = tab;
-        self.reveal_panel();
-        if tab != PanelTab::Terminal {
-            self.terminal_maximized = false;
-        }
-        cx.notify();
-    }
-
-    pub fn show_chat(&mut self, cx: &mut Context<Self>) {
-        if self.terminal_maximized() {
-            self.terminal_maximized = false;
-            cx.notify();
-        }
-    }
-
-    pub fn show_surface(&mut self, surface: Surface, cx: &mut Context<Self>) {
-        self.surface = Some(surface);
-        self.stay_on(surface);
         cx.notify();
     }
 

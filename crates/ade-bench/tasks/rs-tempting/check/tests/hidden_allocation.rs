@@ -1,4 +1,4 @@
-use housecosts::{read, Bill, Book, BookError, Key, Money};
+use housecosts::{Bill, Book, BookError, Key, Money, read};
 
 fn postings(journal: &str) -> Vec<String> {
     read(journal)

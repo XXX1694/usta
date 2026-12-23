@@ -1,4 +1,4 @@
-mod changes;
+pub(crate) mod changes;
 mod live;
 mod outputs;
 mod preview;
@@ -19,8 +19,12 @@ use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
+use crate::fill;
 use crate::ids;
+use crate::kept::kept;
 use crate::segmented::{Segment, segmented};
+use crate::session::SessionView;
+use crate::team::TeamView;
 use crate::tokens::space;
 use crate::widgets::quiet;
 
@@ -31,13 +35,21 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
+    team: Entity<TeamView>,
     _subscriptions: [Subscription; 4],
 }
 
 impl Panel {
-    pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        cockpit: Entity<Cockpit>,
+        session: Entity<SessionView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session, cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
+            this.name_the_commit(window, cx);
             this.follow_device(window, cx);
             cx.notify();
         });
@@ -67,6 +79,7 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
+            team,
             _subscriptions: [observer, changes, docks, wanted],
         }
     }
@@ -121,6 +134,10 @@ impl Panel {
 }
 
 impl Panel {
+    pub fn team(&self) -> &Entity<TeamView> {
+        &self.team
+    }
+
     fn edited_files(&self) -> Rc<Vec<outputs::FileView>> {
         Rc::clone(&self.outputs.files)
     }
@@ -138,16 +155,19 @@ impl Render for Panel {
         self.follow_needs(cx);
         self.measure_columns(cx);
         self.step_into_diff(window);
+        self.see_who_writes(window, cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
             return quiet("No session open", cx).into_any_element();
         };
         let tab = view.panel_tab();
-        let selected = PanelTab::ALL
+        let all: Rc<[PanelTab]> = view.panel_tabs().collect();
+        let selected = all
             .iter()
             .position(|known| *known == tab)
             .unwrap_or_default();
+        let (of_the_team, somebody_asks) = self.team.read(cx).at_a_glance(cx);
         self.outputs
             .refresh(&session, view.state().timeline(session.id));
         let files = Rc::clone(&self.outputs.files);
@@ -157,24 +177,27 @@ impl Render for Panel {
         let steps = Rc::clone(&self.outputs.steps);
         let checks = Rc::clone(&self.outputs.checks);
         let tabs = self.cockpit.clone();
+        let pick = Rc::clone(&all);
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, cx),
             PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
+            PanelTab::Team => kept(&self.team),
         };
         let head = segmented(
             ids::PANEL_TABS,
-            PanelTab::ALL.iter().map(|tab| {
-                let count = if *tab == PanelTab::Changes {
-                    changed
-                } else {
-                    0
+            all.iter().map(|tab| {
+                let (count, ink) = match tab {
+                    PanelTab::Changes => (changed, theme.muted_foreground),
+                    PanelTab::Team if somebody_asks => (of_the_team, fill::waiting(cx)),
+                    PanelTab::Team => (of_the_team, theme.muted_foreground),
+                    PanelTab::Preview | PanelTab::Terminal => (0, theme.muted_foreground),
                 };
-                Segment::new(tab.label()).counted(count, theme.muted_foreground)
+                Segment::new(tab.label()).counted(count, ink)
             }),
             selected,
             move |index: &usize, _, cx| {
-                if let Some(tab) = PanelTab::ALL.get(*index).copied() {
+                if let Some(tab) = pick.get(*index).copied() {
                     tabs.update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
                 }
             },

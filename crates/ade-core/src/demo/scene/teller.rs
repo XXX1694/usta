@@ -18,6 +18,7 @@ pub(super) const BETWEEN: i64 = 2;
 pub(super) struct Member {
     pub(super) launch: EventId,
     pub(super) agent: String,
+    pub(super) name: Option<&'static str>,
     pub(super) running: Option<(TraceEvent, &'static Step)>,
 }
 
@@ -96,6 +97,7 @@ impl Teller {
                 }
             }
             Beat::Crew(helpers) => self.send(helpers),
+            Beat::Acts(acts) => self.act(acts),
             Beat::Request(request) => {
                 let author = self.duty.clone();
                 self.request(request, author.as_ref());
@@ -352,8 +354,8 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
         window_tokens: CONTEXT_WINDOW,
     });
     session.plan = role.plan.map(|(five_hour, weekly)| PlanUsage {
-        five_hour_percent: five_hour,
-        weekly_percent: weekly,
+        five_hour_percent: Some(five_hour),
+        weekly_percent: Some(weekly),
         ..PlanUsage::default()
     });
     session

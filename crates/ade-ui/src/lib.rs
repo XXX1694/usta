@@ -1,3 +1,4 @@
+pub mod about;
 mod agent_look;
 mod ages;
 mod app;
@@ -11,6 +12,7 @@ pub mod cockpit;
 mod code;
 mod column_head;
 pub mod command_palette;
+pub mod commits;
 #[cfg(test)]
 mod contrast;
 pub mod craft;
@@ -55,6 +57,7 @@ mod publish;
 mod pulse;
 pub mod quit;
 mod readiness;
+pub mod release;
 mod role;
 mod segmented;
 mod session;
@@ -72,6 +75,7 @@ mod steps;
 pub mod storage;
 pub(crate) mod surface;
 pub mod syntax;
+pub mod team;
 pub mod terminal;
 pub mod terminals;
 mod theme;

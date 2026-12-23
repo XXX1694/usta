@@ -1,3 +1,5 @@
+mod acquire;
+
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -7,9 +9,10 @@ use crate::lease::{self, Holders, Lease};
 use crate::recycle;
 use crate::repo;
 use crate::run::Git;
-use crate::seed;
 use crate::snapshot;
 use crate::usage;
+
+pub(crate) use acquire::Ground;
 
 const FEWEST_SLOTS: u8 = 1;
 const MOST_SLOTS: u8 = 4;
@@ -86,40 +89,6 @@ impl Pool {
             .collect()
     }
 
-    pub fn acquire(
-        &self,
-        holder: &str,
-        branch: &str,
-        base: &str,
-        seed: &[String],
-    ) -> Result<Slot, GitError> {
-        let _guard = self.lock()?;
-        let branch = self.checked_branch(branch)?;
-        let base = repo::revision(base)?;
-        let indices = self.indices()?;
-        for &index in &indices {
-            let lease = lease::read(&self.lease_path(index))?;
-            if lease.is_some_and(|lease| lease.holder == holder) {
-                return self.describe(index, Some(base));
-            }
-        }
-        for &index in &indices {
-            let path = self.existing(index)?;
-            if self.can_recycle(index, &path, base)? {
-                recycle::recycle(self, &path, branch, base)?;
-                return self.lease_out(index, holder, branch, base);
-            }
-        }
-        let free = (FEWEST_SLOTS..=MOST_SLOTS)
-            .find(|index| fs::symlink_metadata(self.slot_path(*index)).is_err())
-            .filter(|_| indices.len() < usize::from(self.max_slots));
-        let Some(index) = free else {
-            return Err(GitError::PoolFull);
-        };
-        self.create(index, branch, base, seed)?;
-        self.lease_out(index, holder, branch, base)
-    }
-
     pub fn reacquire(
         &self,
         index: u8,
@@ -138,7 +107,12 @@ impl Pool {
         if !self.can_recycle(index, &path, base)? {
             return Err(GitError::SlotTaken(index));
         }
-        recycle::recycle(self, &path, branch, base)?;
+        let ground = Ground {
+            branch,
+            start: base,
+            is_new: false,
+        };
+        recycle::recycle(self, &path, &ground)?;
         self.lease_out(index, holder, branch, base)
     }
 
@@ -299,20 +273,6 @@ impl Pool {
             .any(|file| !file.is_untracked());
         Ok(!has_tracked_changes
             && (snapshot::ahead(&repo, base)? == 0 || snapshot::published(&repo)?))
-    }
-
-    fn create(&self, index: u8, branch: &str, base: &str, seed: &[String]) -> Result<(), GitError> {
-        let path = self.slot_path(index);
-        let target = repo::utf8(&path)?;
-        let main = Git::at(&self.repo);
-        main.run(&["worktree", "prune"])?;
-        if snapshot::has_branch(&repo::open(&self.repo)?, branch)? {
-            main.run(&["worktree", "add", "--quiet", target, branch])?;
-        } else {
-            main.run(&["worktree", "add", "--quiet", "-b", branch, target, base])?;
-        }
-        seed::seed(&self.repo, &path, seed);
-        Ok(())
     }
 
     fn lease_out(

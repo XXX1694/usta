@@ -6,7 +6,8 @@ use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window
 
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
-use crate::{command_palette, new_session, projects, quit};
+use crate::toasts::{self, Toast};
+use crate::{about, command_palette, new_session, projects, quit};
 
 mod ide;
 mod menu;
@@ -26,9 +27,12 @@ actions!(
         AddProject,
         TogglePanel,
         ToggleSidebar,
+        ToggleCommits,
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        ShowAbout,
+        ShowTeam,
         NextSession,
         PreviousSession,
         NextNeedsYou,
@@ -39,6 +43,8 @@ actions!(
         StopAgent
     ]
 );
+
+const NO_TEAM: &str = "No agents work together in this session";
 
 pub struct Command {
     pub label: &'static str,
@@ -125,8 +131,14 @@ pub fn commands() -> Vec<Command> {
         command(
             "Device board",
             IconName::Columns3,
-            &["run", "several", "scenario", "devices", "report", "test"],
+            &["run", "several", "scenario", "devices", "test"],
             || Box::new(ShowBoard),
+        ),
+        command(
+            "Team",
+            IconName::Users,
+            &["show", "agents", "subagents", "who", "replay"],
+            || Box::new(ShowTeam),
         ),
         command(
             "Terminal",
@@ -146,6 +158,14 @@ pub fn commands() -> Vec<Command> {
             &["show", "hide", "toggle", "collapse", "navigation"],
             || Box::new(ToggleSidebar),
         ),
+        command(
+            "Commits",
+            IconName::GitCommitVertical,
+            &[
+                "show", "hide", "toggle", "history", "tree", "log", "branches", "git",
+            ],
+            || Box::new(ToggleCommits),
+        ),
         command("Home", IconName::House, &["overview", "inbox"], || {
             Box::new(GoHome)
         }),
@@ -160,6 +180,12 @@ pub fn commands() -> Vec<Command> {
             IconName::Settings,
             &["preferences", "options", "shortcuts"],
             || Box::new(OpenSettings),
+        ),
+        command(
+            "Report a problem",
+            IconName::Bug,
+            &["about", "version", "details", "copy", "issue", "github"],
+            || Box::new(ShowAbout),
         ),
         command("Quit Usta", IconName::X, &["exit", "close"], || {
             Box::new(Quit)
@@ -184,6 +210,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
         KeyBinding::new("cmd-shift-d", ShowBoard, None),
+        KeyBinding::new("cmd-shift-t", ShowTeam, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
         KeyBinding::new("cmd-shift-a", NextNeedsYou, None),
@@ -285,6 +312,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         let cockpit = shell.read(cx).cockpit().clone();
         projects::pick_to_begin(&cockpit, window, cx);
     });
+    on::<ShowAbout>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        about::open(&cockpit, window, cx);
+    });
     on::<FocusComposer>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.focus_composer(window, cx));
@@ -318,13 +349,39 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     in_cockpit::<ToggleSidebar>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.toggle_sidebar(cx);
     });
-    in_cockpit::<ShowChanges>(shell, handle, cx, |cockpit, _, cx| {
-        cockpit.show_panel(PanelTab::Changes, cx);
+    on::<ToggleCommits>(shell, handle, cx, |shell, window, cx| {
+        let (cockpit, sidebar) = {
+            let shell = shell.read(cx);
+            (shell.cockpit().clone(), shell.sidebar().clone())
+        };
+        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown(cx);
+        cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+        sidebar.update(cx, |sidebar, cx| match hides {
+            true => sidebar.show_commits(false, cx),
+            false => sidebar.focus_commits(window, cx),
+        });
+    });
+    on::<ShowChanges>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+        if cockpit.read(cx).can_commit() {
+            let panel = shell.read(cx).panel().clone();
+            panel.update(cx, |panel, cx| panel.write_the_commit(window, cx));
+        }
     });
     in_cockpit::<ShowPreview>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
     in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
+    on::<ShowTeam>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {
+            toasts::push(Toast::info(NO_TEAM).key(NO_TEAM), window, cx);
+            return;
+        }
+        let team = shell.read(cx).panel().read(cx).team().clone();
+        team.update(cx, |team, cx| team.take_the_keyboard(window, cx));
+    });
     in_cockpit::<NextSession>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.step_session(1, cx);
     });

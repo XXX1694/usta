@@ -7,7 +7,7 @@ mod version;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
 use ade_terminal::{Command, SpawnOptions, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
@@ -80,6 +80,8 @@ pub struct Terminals {
     tools: Option<ToolServer>,
     claude: Option<CliVersion>,
     claude_program: String,
+    status_line: Option<String>,
+    with_its_own_line: HashSet<ProjectId>,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -100,6 +102,8 @@ impl Terminals {
             tools: None,
             claude: None,
             claude_program: self::preset::CLAUDE.to_owned(),
+            status_line: None,
+            with_its_own_line: HashSet::new(),
         }
     }
 

@@ -15,7 +15,7 @@ use crate::panel::Panel;
 use crate::syntax::Lang;
 use crate::tokens::{inner_ring, size};
 
-fn side_of(kind: LineKind) -> Side {
+pub(crate) fn side_of(kind: LineKind) -> Side {
     match kind {
         LineKind::Context => Side::Same,
         LineKind::Added => Side::Added,

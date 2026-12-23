@@ -1,5 +1,6 @@
 mod actions;
 mod arrivals;
+pub(crate) mod beside;
 mod blank;
 mod board_line;
 pub(crate) mod cards;
@@ -50,13 +51,14 @@ use items::{Place, Shape};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
+pub(crate) use said::{first_sentences, first_words, said};
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, TimelineItem};
+use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TimelineItem};
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
@@ -263,11 +265,6 @@ impl SessionView {
         )
     }
 
-    fn scrolled_under(&self, session: &TaskSession) -> bool {
-        let top = self.list.logical_scroll_top();
-        session.tasks.is_empty() && (top.item_ix > 0 || top.offset_in_item > Pixels::ZERO)
-    }
-
     fn render_item(
         &mut self,
         ix: usize,
@@ -288,7 +285,8 @@ impl SessionView {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);
         }
-        if self.is_silent(&item, cx) || self.is_told_below(&item, cx) {
+        let is_twice = self.is_told_below(&item, cx) || self.is_told_by_its_call(ix, &item, cx);
+        if self.is_silent(&item, cx) || is_twice {
             let nothing = div().into_any_element();
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
@@ -356,6 +354,7 @@ impl Render for SessionView {
                     .flex_1()
                     .min_h_0()
                     .child(self.feed_keys(cx))
+                    .child(self.measured_feed())
                     .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
                     .child(sheet::measured(
                         self.feed.clone(),

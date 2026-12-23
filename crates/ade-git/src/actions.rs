@@ -6,8 +6,10 @@ use std::time::Duration;
 use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
+use crate::seen::{Seen, commit_seen_within};
+use crate::{diff, snapshot};
 
-const COMMIT_LIMIT: Duration = Duration::from_secs(10 * 60);
+pub(crate) const COMMIT_LIMIT: Duration = Duration::from_secs(10 * 60);
 
 pub fn stage(root: &Path, path: &str) -> Result<(), GitError> {
     let root = repo::worktree(root)?;
@@ -35,22 +37,21 @@ pub fn commit(root: &Path, message: &str) -> Result<String, GitError> {
 }
 
 pub fn commit_within(root: &Path, message: &str, limit: Duration) -> Result<String, GitError> {
-    if message.trim().is_empty() {
-        return Err(GitError::EmptyMessage);
-    }
-    let root = repo::worktree(root)?;
-    let git = Git::at(&root);
-    if !has_staged_changes(&git)? {
-        git.run(&["add", "-A"])?;
-        if !has_staged_changes(&git)? {
-            return Err(GitError::NothingToCommit);
-        }
-    }
+    let files = diff::changes(root)?;
+    let statuses = snapshot::statuses(&repo::open(root)?)?;
+    let seen = Seen {
+        files: &files,
+        statuses: &statuses,
+    };
+    Ok(commit_seen_within(root, message, seen, limit)?.commit)
+}
+
+pub(crate) fn make(git: &Git<'_>, message: &str, limit: Duration) -> Result<String, GitError> {
     let message = format!("--message={message}");
-    let before = tip(&git)?;
+    let before = tip(git)?;
     match git.runs_within(&["commit", "--quiet", &message], limit) {
         Ok(()) => {}
-        Err(GitError::TimedOut(_)) if tip(&git)? != before => {}
+        Err(GitError::TimedOut(_)) if tip(git)? != before => {}
         Err(GitError::TimedOut(_)) => return Err(GitError::CommitStopped(limit)),
         Err(GitError::Command { stderr, .. }) => {
             return Err(GitError::Command {
@@ -60,7 +61,7 @@ pub fn commit_within(root: &Path, message: &str, limit: Duration) -> Result<Stri
         }
         Err(other) => return Err(other),
     }
-    short_head(&git)
+    short_head(git)
 }
 
 fn tip(git: &Git<'_>) -> Result<Option<Vec<u8>>, GitError> {
@@ -103,6 +104,6 @@ pub(crate) fn short_head(git: &Git<'_>) -> Result<String, GitError> {
     git.text(&["rev-parse", "--short=7", "HEAD"])
 }
 
-fn has_staged_changes(git: &Git<'_>) -> Result<bool, GitError> {
+pub(crate) fn has_staged_changes(git: &Git<'_>) -> Result<bool, GitError> {
     Ok(!git.succeeds(&["diff", "--no-ext-diff", "--cached", "--quiet"])?)
 }

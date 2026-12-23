@@ -3,12 +3,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Timeline,
+    AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Team, Timeline,
     TimelineChange, TraceEvent, time,
 };
 use chrono::TimeDelta;
 
 use super::groups::HomeKey;
+use super::left_open::LeftOpen;
+use super::teams::TeamsOf;
 
 const ENDED_LIMIT: usize = 8;
 const TIMELINE_LIMIT: usize = 1_500;
@@ -36,8 +38,10 @@ pub struct CockpitState {
     projects: Vec<Arc<Project>>,
     sessions: Vec<Arc<TaskSession>>,
     timelines: HashMap<SessionId, Timeline>,
+    pub(super) teams: TeamsOf,
     protected: HashSet<SessionId>,
     deleted: HashSet<SessionId>,
+    pub(super) left_open: LeftOpen,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -77,13 +81,21 @@ impl CockpitState {
         self.sessions.iter().filter(|session| session.is_active())
     }
 
+    pub fn is_open(&self, session: &TaskSession) -> bool {
+        session.is_active() || self.left_open.has(session)
+    }
+
+    fn open_sessions(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
+        self.sessions.iter().filter(|session| self.is_open(session))
+    }
+
     pub fn sessions_in(&self, project: ProjectId) -> impl Iterator<Item = &Arc<TaskSession>> {
-        self.active_sessions()
+        self.open_sessions()
             .filter(move |session| session.project_id == Some(project))
     }
 
     pub fn unassigned_sessions(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
-        self.active_sessions()
+        self.open_sessions()
             .filter(|session| self.project_of(session).is_none())
     }
 
@@ -103,7 +115,7 @@ impl CockpitState {
 
     pub fn on_home(&self) -> Vec<&Arc<TaskSession>> {
         let mut shown = self.by_project();
-        shown.extend(self.cut_off());
+        shown.extend(self.cut_off().filter(|session| !self.is_open(session)));
         shown
     }
 
@@ -170,6 +182,10 @@ impl CockpitState {
         self.timelines.get(&session)
     }
 
+    pub fn team(&self, session: SessionId) -> Option<&Team> {
+        self.teams.of(session)
+    }
+
     pub fn apply(&mut self, event: &BusEvent, changes: &mut Vec<Change>) {
         match event {
             BusEvent::Project(project) => {
@@ -193,6 +209,7 @@ impl CockpitState {
                 if self.session(session).is_none() {
                     return;
                 }
+                self.teams.hear(trace);
                 let timeline = self.timelines.entry(session).or_default();
                 let Some(change) = timeline.apply(Arc::clone(trace)) else {
                     return;
@@ -219,9 +236,11 @@ impl CockpitState {
         if !stored.iter().any(|event| timeline.lacks(event)) {
             return false;
         }
+        self.teams.retell(id, &stored, timeline);
         timeline.retell(stored);
         if rests(status) {
             timeline.subagents_left();
+            self.teams.rests(id);
         }
         if timeline.len() > TIMELINE_LIMIT {
             timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
@@ -238,6 +257,7 @@ impl CockpitState {
         self.sessions = kept;
         for session in gone {
             self.timelines.remove(&session.id);
+            self.teams.forget(session.id);
             changes.push(Change::SessionRemoved(session.id));
         }
         if self.projects.len() != before {
@@ -254,6 +274,7 @@ impl CockpitState {
     fn delete_session(&mut self, id: SessionId, changes: &mut Vec<Change>) {
         self.deleted.insert(id);
         self.timelines.remove(&id);
+        self.teams.forget(id);
         let before = self.sessions.len();
         self.sessions.retain(|session| session.id != id);
         if self.sessions.len() != before {
@@ -265,6 +286,7 @@ impl CockpitState {
         if self.deleted.contains(&session.id) {
             return;
         }
+        self.left_open.hear(session);
         let mut rested = rests(session.agent_status);
         match self
             .sessions
@@ -282,6 +304,9 @@ impl CockpitState {
             None => self.sessions.push(Arc::clone(session)),
         }
         changes.push(Change::Session(session.id));
+        if rested {
+            self.teams.rests(session.id);
+        }
         if rested
             && self
                 .timelines
@@ -296,6 +321,7 @@ impl CockpitState {
             };
             let removed = self.sessions.remove(oldest);
             self.timelines.remove(&removed.id);
+            self.teams.forget(removed.id);
             changes.push(Change::SessionRemoved(removed.id));
         }
     }
@@ -309,7 +335,7 @@ impl CockpitState {
 
     fn oldest_replaceable(&self) -> Option<usize> {
         self.sessions.iter().position(|session| {
-            !session.is_active()
+            !self.is_open(session)
                 && !self.protected.contains(&session.id)
                 && session
                     .project_id

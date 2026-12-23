@@ -76,6 +76,7 @@ pub(crate) fn launch(program: &Path, loans: &Loans) -> Result<Launched, DeviceEr
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    ade_core::takes_nothing_along(&mut command);
     unsafe {
         command.pre_exec(move || hand_over(reads, writes));
     }

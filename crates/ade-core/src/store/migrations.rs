@@ -123,6 +123,12 @@ const MIGRATIONS: &[&str] = &[
     CREATE TRIGGER deleted_session_unsent BEFORE INSERT ON unsent
         WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
         BEGIN SELECT RAISE(IGNORE); END;",
+    "CREATE TABLE session_commits (hash TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL);
+    CREATE TRIGGER deleted_session_commit BEFORE INSERT ON session_commits
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE INDEX trace_events_git ON trace_events (session_id, started_at)
+        WHERE kind = 'command' AND instr(payload, 'git ') > 0;",
 ];
 
 pub(super) fn supported_version() -> u32 {
