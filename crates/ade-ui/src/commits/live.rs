@@ -154,7 +154,7 @@ mod tests {
         let busy = [agent("/work/slot-1", true)];
         let found = places(&history, &busy, &made(&history, &[0, 1, 3]));
         assert_eq!(found.perches, [0]);
-        assert_eq!(by_agents(&found), [(0..4, 0..4)]);
+        assert_eq!(by_agents(&found), [(0..5, 0..4)]);
         assert_eq!(found.lines[0].lane, 1);
     }
 

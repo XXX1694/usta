@@ -182,3 +182,21 @@ fn a_screen_reader_hears_the_row_under_the_ring(cx: &mut TestAppContext) {
     let said = rows(cx);
     assert_eq!((said[0].1, said[1].1), (Some(false), Some(true)));
 }
+
+#[gpui_kit::test]
+fn a_branch_that_is_only_here_says_so(cx: &mut TestAppContext) {
+    let (shell, told, cx) = desk(Repo::new(), cx);
+    wait_for_commits(&shell, 1, cx);
+    frame(cx);
+    let says = |cx: &mut VisualTestContext| bounds(cx, ids::COMMITS_ONLY_HERE).is_some();
+    assert!(!says(cx), "without a server there is nothing to say");
+    let server = told.repo.base.join("server.git");
+    let there = server.to_str().unwrap();
+    git(&told.repo.base, &["init", "--quiet", "--bare", there]);
+    told.repo.git(&["remote", "add", "origin", there]);
+    told.repo.git(&["push", "--quiet", "origin", "main"]);
+    told.repo.git(&["checkout", "--quiet", "-b", "mine"]);
+    wait_until(cx, "my branch is only here", says);
+    told.repo.git(&["push", "--quiet", "origin", "mine"]);
+    wait_until(cx, "it is on the server", |cx| !says(cx));
+}

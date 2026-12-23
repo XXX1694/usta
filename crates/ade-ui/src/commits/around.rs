@@ -1,6 +1,6 @@
-use ade_git::History;
+use ade_git::{History, Name, NameKind};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, Icon, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Div, Pixels, SharedString, Stateful, TestSupportExt, div, linear_color_stop,
@@ -32,20 +32,17 @@ fn quiet_row(id: &'static str, cx: &App) -> Stateful<Div> {
         .hover(move |row| row.bg(hover))
 }
 
-fn ring(cx: &App) -> Div {
-    let ink = cx.theme().foreground;
-    let circle = h_flex()
-        .size(token::HERE)
-        .justify_center()
-        .rounded_full()
-        .border(token::LINE)
-        .border_color(ink)
-        .child(div().size(token::DOT).rounded_full().bg(ink));
-    h_flex()
-        .flex_none()
-        .size(size::ICON)
-        .justify_center()
-        .child(circle)
+fn only_here(history: &History, name: &Name, cx: &App) -> Option<Stateful<Div>> {
+    let is_alone = name.kind == NameKind::Branch && name.copy.is_none();
+    (is_alone && history.has_server()).then(|| {
+        div()
+            .id(ids::COMMITS_ONLY_HERE)
+            .flex_none()
+            .type_note()
+            .text_color(fill::idle(cx))
+            .child(words::ALONE)
+            .told_as(Some(words::ALONE_TOLD.to_owned()))
+    })
 }
 
 pub(super) fn where_i_am(history: &History, cx: &App) -> Option<Stateful<Div>> {
@@ -63,13 +60,20 @@ pub(super) fn where_i_am(history: &History, cx: &App) -> Option<Stateful<Div>> {
         .child(said.clone())
         .told_as(Some(words::here(history)))
         .test_support();
+    let waits =
+        name.and_then(|name| arrows(history, name, cx).or_else(|| only_here(history, name, cx)));
     let row = quiet_row(ids::COMMITS_HERE, cx)
         .pl(token::LEAD - size::ICON / 2.)
         .gap(space::S2)
         .aria_label(said)
-        .child(ring(cx))
+        .child(
+            Icon::new(IconName::GitBranch)
+                .size(size::ICON)
+                .flex_none()
+                .text_color(cx.theme().foreground),
+        )
         .child(branch)
-        .children(name.and_then(|name| Some(arrows(history, name, cx)?.test_support())));
+        .children(waits.map(TestSupportExt::test_support));
     Some(row)
 }
 
