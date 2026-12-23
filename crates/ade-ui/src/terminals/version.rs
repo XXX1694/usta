@@ -1,23 +1,11 @@
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct CliVersion([u32; 3]);
+use ade_bridge::readiness::CliVersion;
 
-const ALIASES_ARE_LATEST: CliVersion = CliVersion([2, 1, 354]);
+const ALIASES_ARE_LATEST: CliVersion = CliVersion::new(2, 1, 354);
 
 const LATEST: [(&str, &str); 2] = [
     ("ANTHROPIC_DEFAULT_OPUS_MODEL", "claude-opus-5-6"),
     ("ANTHROPIC_DEFAULT_SONNET_MODEL", "claude-sonnet-5-6"),
 ];
-
-impl CliVersion {
-    pub fn parse(told: &str) -> Option<Self> {
-        let mut parts = told
-            .split_whitespace()
-            .find(|word| word.starts_with(|first: char| first.is_ascii_digit()))?
-            .split(|part: char| !part.is_ascii_digit())
-            .map(|part| part.parse().ok());
-        Some(Self([parts.next()??, parts.next()??, parts.next()??]))
-    }
-}
 
 pub fn pinned_models(version: Option<CliVersion>) -> &'static [(&'static str, &'static str)] {
     if version.is_none_or(|version| version < ALIASES_ARE_LATEST) {
@@ -68,18 +56,6 @@ mod tests {
         for unknown in ["", "claude: not found", "2.1", "two.one.three"] {
             assert_eq!(CliVersion::parse(unknown), None, "{unknown}");
             assert_eq!(pinned(unknown), ["claude-opus-5-6", "claude-sonnet-5-6"]);
-        }
-    }
-
-    #[test]
-    fn a_version_is_read_around_the_words_beside_it() {
-        let known = CliVersion([2, 1, 353]);
-        for told in [
-            "2.1.353 (Claude Code)",
-            "Claude Code 2.1.353",
-            "2.1.353-rc1",
-        ] {
-            assert_eq!(CliVersion::parse(told), Some(known), "{told}");
         }
     }
 }

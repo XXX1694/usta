@@ -201,7 +201,9 @@ version = "0.1.0"
 dependencies = [
  "ade-core",
  "ade-project",
+ "ade-terminal",
  "axum",
+ "chrono",
  "serde",
  "serde_json",
  "similar 3.3.0",

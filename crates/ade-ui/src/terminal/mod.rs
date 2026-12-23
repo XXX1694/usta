@@ -28,6 +28,7 @@ pub const KEY_CONTEXT: &str = "Terminal";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("enter", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("tab", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", NoAction, Some(KEY_CONTEXT)),
         #[cfg(target_os = "macos")]

@@ -7,6 +7,7 @@ use gpui_kit::{App, Context, Task};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::git::{GitView, Tracked};
+use super::readiness::Watch;
 use super::{Availability, Cockpit};
 
 #[derive(Default)]
@@ -26,7 +27,7 @@ impl Cockpit {
             sessions: sessions.into_iter().collect(),
             ear: Some(ear),
         };
-        self.claude = Availability::Found;
+        self.watch = Watch::stand_in();
         self.codex = Availability::Found;
         cx.notify();
     }

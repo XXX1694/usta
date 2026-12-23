@@ -13,11 +13,14 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
-pub use self::preset::{Offer, Preset, ToolServer, agent_command, agent_program, resume_command};
+pub use self::preset::{
+    Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
+};
 pub use self::run::{RUN_TAB, SETUP_TAB};
-pub use self::version::{CliVersion, pinned_models};
+pub use self::version::pinned_models;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
+pub use ade_bridge::readiness::CliVersion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TabId(u64);
@@ -74,6 +77,7 @@ pub struct Terminals {
     shell: String,
     tools: Option<ToolServer>,
     claude: Option<CliVersion>,
+    claude_program: String,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -93,6 +97,7 @@ impl Terminals {
             shell: shell.into(),
             tools: None,
             claude: None,
+            claude_program: self::preset::CLAUDE.to_owned(),
         }
     }
 
