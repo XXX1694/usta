@@ -59,7 +59,8 @@ impl Lanes {
     }
 
     fn text_after(&self, lane: u16) -> Pixels {
-        self.x(lane) + token::APART + token::DOT / 2.
+        let after = self.x(lane) + token::APART + token::DOT / 2.;
+        after.max(token::LABEL)
     }
 }
 
@@ -285,6 +286,12 @@ mod tests {
         let few = Lanes::fit(2, px(264.));
         assert_eq!(few.pitch, token::APART_LANES);
         assert_eq!((few.most, few.edge), (1, Some(1)), "one left edge");
+        let one = Lanes::fit(1, px(264.));
+        assert_eq!(
+            one.text_after(0),
+            token::LABEL,
+            "in line with the names above"
+        );
         let four = Lanes::few(9);
         assert_eq!(
             (four.most, four.edge),
