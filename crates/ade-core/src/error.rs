@@ -77,6 +77,16 @@ impl StoreError {
         }
     }
 
+    pub fn is_damage_of_the_file(&self) -> bool {
+        use rusqlite::ErrorCode;
+
+        matches!(
+            self,
+            StoreError::Sqlite(rusqlite::Error::SqliteFailure(failure, _))
+                if matches!(failure.code, ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
+        )
+    }
+
     pub(crate) fn is_about_the_data(&self) -> bool {
         use rusqlite::ErrorCode;
 

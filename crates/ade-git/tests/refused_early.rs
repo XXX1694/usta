@@ -130,3 +130,34 @@ fn what_is_in_nobodys_way_holds_nothing_up() {
     assert_eq!(bring_in(&repo.root).unwrap(), Brought::Commits(1));
     assert_eq!(repo.git(&["status", "--porcelain"]), "M  notes.txt");
 }
+
+#[test]
+fn a_staged_file_whose_name_meets_a_folder_is_not_deleted() {
+    for (mine, theirs) in [("fresh", "fresh/n.txt"), ("fresh/n.txt", "fresh")] {
+        for both in [false, true] {
+            let repo = shared();
+            a_colleague_pushes(&repo, &[(theirs, "theirs\n")]);
+            if both {
+                repo.write("mine.txt", "mine\n");
+                repo.commit_all("mine");
+            }
+            repo.write(mine, "an hour of work\n");
+            repo.git(&["add", mine]);
+            is_refused_untouched(&repo, mine);
+            assert_eq!(repo.read(mine), "an hour of work\n");
+
+            fs::remove_file(repo.path(mine)).unwrap();
+            is_refused_untouched_index(&repo, mine);
+        }
+    }
+}
+
+fn is_refused_untouched_index(repo: &Repo, mine: &str) {
+    let refused = bring_in(&repo.root).unwrap_err();
+    assert_eq!(snag(&refused, &repo.root), Snag::EditsInTheWay);
+    assert_eq!(
+        repo.git(&["show", &format!(":{mine}")]),
+        "an hour of work",
+        "it lives only in the index"
+    );
+}

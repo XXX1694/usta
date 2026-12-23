@@ -63,8 +63,11 @@ pub fn has_our_status_line(root: &Path, ours: &str) -> bool {
         .is_some_and(|command| command.contains(ours))
 }
 
-pub fn carries_our_hooks(root: &Path, ours: &str) -> bool {
-    fs::read_to_string(settings_file(root)).is_ok_and(|text| text.contains(ours))
+pub fn identity(root: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+
+    let found = fs::metadata(root).ok()?;
+    Some((found.dev(), found.ino()))
 }
 
 fn look_through(

@@ -53,9 +53,17 @@ impl Store {
         let mut connection = self.lock()?;
         prepare(file, &held)?;
         *connection = Connection::open_in_memory()?;
+        self.is_not_open(file)?;
         let changed = change_over(file, now);
-        *connection = Self::ready(Connection::open(file)?)?;
+        drop(connection);
+        self.lock().map(drop)?;
         Ok(changed?)
+    }
+
+    fn is_not_open(&self, file: &Path) -> Result<(), StoreError> {
+        let mut not_open = self.not_open.lock().map_err(|_| StoreError::Poisoned)?;
+        *not_open = Some(file.to_owned());
+        Ok(())
     }
 
     fn closes(self) -> Result<(), StoreError> {
@@ -130,5 +138,28 @@ fn remove(file: &Path) -> io::Result<()> {
     match fs::remove_file(file) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::project::Project;
+
+    #[test]
+    fn a_file_that_does_not_open_at_once_is_opened_later() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::open(&folder.path().join("usta.db")).unwrap();
+        let place = folder.path().join("later");
+        let file = place.join("usta.db");
+        store.is_not_open(&file).unwrap();
+        let shop = Project::new("shop", "/work/shop");
+        assert!(
+            store.upsert_project(&shop).is_err(),
+            "nothing is lost silently"
+        );
+        fs::create_dir(&place).unwrap();
+        store.upsert_project(&shop).unwrap();
+        assert_eq!(Store::open(&file).unwrap().projects().unwrap(), [shop]);
     }
 }

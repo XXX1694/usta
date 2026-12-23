@@ -19,7 +19,8 @@ const SKIPPED: char = 'S';
 
 pub(crate) fn refuse_early(root: &Path, comes: &str, forwards: bool) -> Result<(), GitError> {
     let git = Git::at(root);
-    let standing = what_stands(root, &changed(&git, "A", "HEAD", comes)?);
+    let added = changed(&git, "A", "HEAD", comes)?;
+    let standing = what_stands(root, &added);
     let private = listed(root, &HIDDEN, &standing)?;
     if !private.is_empty() {
         return Err(GitError::InTheWay(private));
@@ -30,7 +31,9 @@ pub(crate) fn refuse_early(root: &Path, comes: &str, forwards: bool) -> Result<(
     let unstaged = names_in(&git.run(&["diff-files", "--name-only", "-z"])?);
     edits.extend(unstaged.into_iter().filter(|path| brought.contains(path)));
     edits.extend(unseen_edits(&git, root, &brought)?);
-    if !forwards {
+    if forwards {
+        edits.extend(staged_where_they_come(&git, &added)?);
+    } else {
         let staged = ["diff-index", "--cached", "--name-only", "-z", "HEAD"];
         edits.extend(names_in(&git.run(&staged)?));
     }
@@ -39,6 +42,31 @@ pub(crate) fn refuse_early(root: &Path, comes: &str, forwards: bool) -> Result<(
     } else {
         Err(GitError::EditsInTheWay(edits))
     }
+}
+
+fn staged_where_they_come(git: &Git<'_>, added: &[String]) -> Result<Vec<String>, GitError> {
+    let list = [
+        "diff-index",
+        "--cached",
+        "--name-only",
+        "--diff-filter=A",
+        "-z",
+        "HEAD",
+    ];
+    let staged = names_in(&git.run(&list)?);
+    let come: HashSet<String> = added.iter().map(|path| path.to_lowercase()).collect();
+    let above: HashSet<&str> = come.iter().flat_map(|path| folders_of(path)).collect();
+    let meets = |path: &String| {
+        let path = path.to_lowercase();
+        come.contains(&path)
+            || above.contains(path.as_str())
+            || folders_of(&path).any(|folder| come.contains(folder))
+    };
+    Ok(staged.into_iter().filter(meets).collect())
+}
+
+fn folders_of(path: &str) -> impl Iterator<Item = &str> {
+    path.match_indices('/').map(|(at, _)| &path[..at])
 }
 
 fn listed(root: &Path, list: &[&str], paths: &[String]) -> Result<Vec<String>, GitError> {

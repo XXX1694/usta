@@ -46,13 +46,23 @@ fn while_a_check_runs(
     limit: Duration,
     work: impl FnOnce(&Repo),
 ) -> Result<Brought, GitError> {
+    while_a_check_decides(repo, hook, limit, "echo refused >&2\nexit 1", work)
+}
+
+fn while_a_check_decides(
+    repo: &Repo,
+    hook: &str,
+    limit: Duration,
+    verdict: &str,
+    work: impl FnOnce(&Repo),
+) -> Result<Brought, GitError> {
     let gate = repo.base.join("gate");
     fs::create_dir(&gate).unwrap();
     let place = gate.display();
     repo.hook(
         hook,
         &format!(
-            "[ -n \"$ONLY_LOOKED_AT\" ] && exit 0\ntouch '{place}/started'\nwhile [ ! -f '{place}/go' ]; do sleep 0.05; done\necho refused >&2\nexit 1"
+            "[ -n \"$ONLY_LOOKED_AT\" ] && exit 0\ntouch '{place}/started'\nwhile [ ! -f '{place}/go' ]; do sleep 0.05; done\n{verdict}"
         ),
     );
     let looked_at = Command::new(repo.path(".git/hooks").join(hook))
@@ -255,5 +265,54 @@ fn nobody_there_means_nothing_is_left_behind() {
         assert!(!repo.path(".git/MERGE_HEAD").exists(), "{hook}");
         assert_eq!(repo.read("old.txt"), "old\n");
         assert!(!repo.path("theirs.txt").exists(), "{hook}");
+    }
+}
+
+#[test]
+fn a_merge_whose_changes_somebody_took_back_is_never_made() {
+    let ways: [&[&str]; 3] = [
+        &["reset", "--quiet", "--hard"],
+        &["stash", "--quiet"],
+        &[
+            "restore",
+            "--source=HEAD",
+            "--staged",
+            "--worktree",
+            "--",
+            ".",
+        ],
+    ];
+    for hook in ["pre-merge-commit", "commit-msg"] {
+        for way in ways {
+            let repo = both_worked();
+            let head = repo.git(&["rev-parse", "HEAD"]);
+            let ended = while_a_check_decides(&repo, hook, LONG, "exit 0", |repo| {
+                repo.git(way);
+                repo.write("agent.txt", "started anew\n");
+                repo.git(&["add", "agent.txt"]);
+            });
+            let what = format!("{hook} {}", way[0]);
+            assert!(ended.is_err(), "{what}: {ended:?}");
+            assert_eq!(
+                repo.git(&["rev-parse", "HEAD"]),
+                head,
+                "{what}: a merge without their changes would lose them"
+            );
+            assert_eq!(repo.read("agent.txt"), "started anew\n");
+            assert_eq!(repo.read("README.md"), "# Fixture\n", "{what}");
+            assert_eq!(under_way(&repo.root), None, "{what}");
+        }
+    }
+}
+
+#[test]
+fn a_check_that_repairs_files_itself_does_not_stop_the_merge() {
+    for hook in ["pre-merge-commit", "commit-msg"] {
+        let repo = both_worked();
+        let repairs = "echo repaired >> notes.txt\ngit add notes.txt\nexit 0";
+        let ended = while_a_check_decides(&repo, hook, LONG, repairs, |_| {});
+        assert_eq!(ended.unwrap(), Brought::Commits(1), "{hook}");
+        assert_eq!(repo.read("README.md"), "# Theirs\n");
+        assert_eq!(repo.read("notes.txt"), "one\nrepaired\n");
     }
 }
