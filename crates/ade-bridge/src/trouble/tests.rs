@@ -185,7 +185,7 @@ fn every_message_of_claude_code_leads_to_its_own_cause() {
 fn the_time_of_the_status_line_comes_before_the_time_in_the_words() {
     let exact = now() + TimeDelta::minutes(97);
     let plan = |at| PlanUsage {
-        five_hour_percent: 100,
+        five_hour_percent: Some(100),
         five_hour_resets_at: Some(at),
         ..PlanUsage::default()
     };

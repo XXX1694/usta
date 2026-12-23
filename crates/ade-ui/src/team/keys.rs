@@ -23,7 +23,8 @@ impl TeamView {
             }
             return true;
         }
-        if self.film.is_some() && self.film_key(key, cx) {
+        let holds = self.walk.is_focused(window);
+        if self.film.is_some() && self.film_key(key, holds, cx) {
             return true;
         }
         match key {
@@ -33,7 +34,7 @@ impl TeamView {
                 Some(fold) => self.open_fold(fold, cx),
                 None => return false,
             },
-            "enter" | "space" if !event.is_held => match self.walk.here() {
+            "enter" | "space" if holds && !event.is_held => match self.walk.here() {
                 Some(Place::Member(member)) => self.press_member(member, window, cx),
                 Some(Place::Talk) | None => return false,
                 Some(fold) => self.open_fold(fold, cx),
@@ -41,16 +42,17 @@ impl TeamView {
             "up" | "down" | "home" | "end" => {
                 self.walk.step(key);
                 self.walked = true;
+                window.focus(self.walk.focus(), cx);
             }
             _ => return false,
         }
         true
     }
 
-    fn film_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+    fn film_key(&mut self, key: &str, holds: bool, cx: &mut Context<Self>) -> bool {
         let at = now(cx);
         match (key, &mut self.film) {
-            ("space", _) => self.toggle_film(cx),
+            ("space", _) if holds => self.toggle_film(cx),
             ("left" | "right", Some(film)) => {
                 film.step(key == "right", at);
                 self.stepping = None;

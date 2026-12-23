@@ -14,7 +14,7 @@ const NOTHING_HEARD: &str = "The agent went quiet";
 const COMPACTING: &str = "Compacting context";
 const COMPACTED: &str = "Context compacted";
 const CONTINUING: &str = "Continuing after compacting";
-const INTERRUPTED: &str = "Interrupted";
+const INTERRUPTED: &str = ade_core::STOPPED_BY_THE_PERSON;
 const UNFINISHED: &str = "Did not finish";
 const ON_COMMAND: &str = "manual";
 const LONGEST_COMMAND: Duration = Duration::from_secs(15 * 60);
@@ -175,6 +175,7 @@ impl Live {
             .collect();
         for gone in self.crew.listed(tasks, &asking) {
             self.forget_tools_of(&gone, bus);
+            self.left_without_a_word(&gone, bus);
         }
     }
 

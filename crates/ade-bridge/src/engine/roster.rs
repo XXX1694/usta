@@ -82,6 +82,22 @@ impl Roster {
         &mut rounds[at]
     }
 
+    pub(super) fn told_of(&mut self, id: &str, call: Option<&str>, late: bool) -> &mut Round {
+        let rounds = self.listed(id).rounds.len();
+        match rounds.checked_sub(2).filter(|_| late) {
+            Some(before) => &mut self.listed(id).rounds[before],
+            None => self.round(id, call),
+        }
+    }
+
+    pub(super) fn owes_the_words_of_a_past_round(&self, id: &str) -> bool {
+        let rounds = self.listed.get(id).map(|listed| listed.rounds.as_slice());
+        let Some([.., before, last]) = rounds else {
+            return false;
+        };
+        last.handed_in.is_none() && before.handed_in.is_some() && !before.in_its_own_words
+    }
+
     pub(super) fn went_on_since(&self, id: &str, call: Option<&str>) -> bool {
         let Some(listed) = self.listed.get(id) else {
             return false;

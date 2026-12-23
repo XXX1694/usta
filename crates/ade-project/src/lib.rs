@@ -28,7 +28,7 @@ pub use ended::{Ended, why_it_ended};
 pub use error::ProjectError;
 pub use first_tasks::{first_tasks, is_empty, is_first_task};
 pub use frontmatter::{Document, choose_model, model_in};
-pub use ground::{Ground, has_our_status_line, identity, look, settings_file};
+pub use ground::{Ground, has_its_own_status_line, identity, look, settings_file};
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};

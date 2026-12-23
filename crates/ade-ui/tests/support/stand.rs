@@ -71,7 +71,7 @@ pub fn stand(cx: &mut TestAppContext) -> (Stand, Entity<Shell>, &mut VisualTestC
     let home = place.join("usta-data");
     let (shell, cx) = open(cx, None);
     let cockpit = cockpit(&shell, cx);
-    let installer = Installer::new(Forwarder::at(&home)).respecting(home.join("no-settings"));
+    let installer = Installer::new(Forwarder::at(&home));
     cockpit.update(cx, |cockpit, cx| cockpit.use_hooks(installer, cx));
     let stand = Stand {
         _base: base,

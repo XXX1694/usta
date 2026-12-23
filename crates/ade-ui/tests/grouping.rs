@@ -124,15 +124,18 @@ fn plan_usage_comes_from_the_session_heard_last() {
         let mut told = session(&harbor, "Biometric unlock", AgentStatus::Working);
         told.updated_at += TimeDelta::minutes(minutes);
         told.plan = Some(PlanUsage {
-            five_hour_percent: percent,
-            weekly_percent: 18,
+            five_hour_percent: Some(percent),
+            weekly_percent: Some(18),
             ..PlanUsage::default()
         });
         told
     };
     assert_eq!(state_of(&harbor, &[]).plan(), None);
     let state = state_of(&harbor, &[told(9, 41), told(2, 12)]);
-    assert_eq!(state.plan().map(|plan| plan.five_hour_percent), Some(41));
+    assert_eq!(
+        state.plan().and_then(|plan| plan.five_hour_percent),
+        Some(41)
+    );
 }
 
 #[gpui_kit::test]

@@ -4,7 +4,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use ade_project::{Ground, has_our_status_line, look, settings_file};
+use ade_project::{Ground, has_its_own_status_line, look, settings_file};
 
 fn allow(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
@@ -70,25 +70,25 @@ fn broken_settings_name_their_line() {
     assert_eq!(look(folder.path()), None);
 }
 
+fn tell(folder: &std::path::Path, file: &str, command: &str) {
+    let file = folder.join(".claude").join(file);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let told = serde_json::json!({ "statusLine": { "command": command } });
+    fs::write(file, told.to_string()).unwrap();
+}
+
 #[test]
 fn a_status_line_of_the_person_is_told_apart_from_ours() {
-    let folder = tempfile::tempdir().unwrap();
-    let file = settings_file(folder.path());
-    fs::create_dir_all(file.parent().unwrap()).unwrap();
-    for (text, ours) in [
-        ("{}", false),
-        (r#"{"statusLine":{"command":"my-line"}}"#, false),
-        (
-            r#"{"statusLine":{"command":"/data/bin/usta-hook status"}}"#,
-            true,
-        ),
+    for (file, command, theirs) in [
+        ("settings.local.json", "my-line", true),
+        ("settings.json", "the-line-of-the-team", true),
+        ("settings.local.json", "/data/bin/usta-hook status", false),
     ] {
-        fs::write(&file, text).unwrap();
-        assert_eq!(
-            has_our_status_line(folder.path(), "usta-hook"),
-            ours,
-            "{text}"
-        );
+        let folder = tempfile::tempdir().unwrap();
+        assert!(!has_its_own_status_line(folder.path(), "usta-hook"));
+        tell(folder.path(), file, command);
+        let found = has_its_own_status_line(folder.path(), "usta-hook");
+        assert_eq!(found, theirs, "{file}: {command}");
     }
 }
 
@@ -98,23 +98,24 @@ fn a_line_kept_in_the_main_checkout_counts_for_its_worktrees_and_folders() {
     let (main, aside) = (place.path().join("shop"), place.path().join("aside"));
     let inside = main.join("apps/site");
     let kept = main.join(".git/worktrees/aside");
-    fs::create_dir_all(&kept).unwrap();
-    let tell = |folder: &std::path::Path, command: &str| {
-        let file = settings_file(folder);
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        let told = format!(r#"{{"statusLine":{{"command":"{command}"}}}}"#);
-        fs::write(file, told).unwrap();
-    };
-    for folder in [&aside, &inside] {
-        tell(folder, "/data/bin/usta-hook status");
+    for folder in [&kept, &aside, &inside] {
+        fs::create_dir_all(folder).unwrap();
     }
     fs::write(aside.join(".git"), format!("gitdir: {}\n", kept.display())).unwrap();
-    let ours = || [&aside, &inside].map(|folder| has_our_status_line(folder, "usta-hook"));
-    assert_eq!(ours(), [true, true], "nothing stands in the main checkout");
-    tell(&main, "my-line");
-    assert_eq!(ours(), [false, false]);
-    tell(&main, "/another/bin/usta-hook status");
-    assert_eq!(ours(), [true, true]);
+    let theirs = || [&aside, &inside].map(|folder| has_its_own_status_line(folder, "usta-hook"));
+    assert_eq!(
+        theirs(),
+        [false, false],
+        "nothing stands in the main checkout"
+    );
+    tell(&main, "settings.local.json", "my-line");
+    assert_eq!(theirs(), [true, true]);
+    tell(
+        &main,
+        "settings.local.json",
+        "/another/bin/usta-hook status",
+    );
+    assert_eq!(theirs(), [false, false]);
 }
 
 #[test]

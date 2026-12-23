@@ -247,3 +247,24 @@ fn whoever_went_on_to_speak_no_longer_does_its_last_step() {
         .unwrap();
     assert_eq!(label.code.as_deref(), Some("b.rs"));
 }
+
+#[test]
+fn the_waiting_of_the_main_agent_is_still_seen_when_all_is_done() {
+    let mut crew = Crew::asked("Split the work");
+    crew.pass(10);
+    let one = child(&mut crew, "Add sub");
+    crew.pass(40);
+    crew.reports(one, "Added.", None);
+    crew.pass(1);
+    crew.reads(None, "a.rs");
+    let open = kinds(&crew.picture().main);
+    let over = crew.picture().at_rest();
+    assert!(over.is_over());
+    assert_eq!(kinds(&over.main), open);
+    let waits = |kind: &&SpanKind| **kind == SpanKind::Waits;
+    assert_eq!(open.iter().filter(waits).count(), 1);
+    crew.prompt("And now the docs");
+    let left = crew.picture();
+    assert!(!left.main.is_open());
+    assert_eq!(kinds(&left.main), open, "the next task changes nothing");
+}

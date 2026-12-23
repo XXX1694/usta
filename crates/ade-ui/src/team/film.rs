@@ -107,7 +107,7 @@ impl TeamView {
             since(picture, picture.at),
             since(picture, ended)
         );
-        let (icon, word) = match film.plays() {
+        let (icon, word) = match self.film_goes_on() {
             true => (IconName::Pause, PAUSE),
             false => (IconName::Play, PLAY),
         };

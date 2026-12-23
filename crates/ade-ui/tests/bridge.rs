@@ -22,7 +22,7 @@ use support::{
 };
 
 fn installer(home: &Path) -> Installer {
-    Installer::new(Forwarder::at(home)).respecting(home.join("no-user-settings.json"))
+    Installer::new(Forwarder::at(home))
 }
 
 fn start(

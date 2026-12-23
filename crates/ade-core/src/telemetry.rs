@@ -51,8 +51,8 @@ impl ContextUsage {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanUsage {
-    pub five_hour_percent: u8,
-    pub weekly_percent: u8,
+    pub five_hour_percent: Option<u8>,
+    pub weekly_percent: Option<u8>,
     #[serde(default)]
     pub five_hour_resets_at: Option<DateTime<Utc>>,
     #[serde(default)]

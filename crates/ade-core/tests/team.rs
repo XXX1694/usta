@@ -78,7 +78,6 @@ fn a_member_is_at_work_until_it_reports_and_says_what_it_does_now() {
     assert_eq!(done.report().unwrap().1, "Added sub.");
     assert_eq!(done.toll().unwrap().tokens, 31_000);
     assert_eq!(done.worked(crew.now()), TimeDelta::seconds(23));
-    assert_eq!(picture.tokens(), Some(31_000));
     let rested = picture.at_rest();
     assert!(rested.is_over());
     assert_eq!(rested.took(), TimeDelta::seconds(24), "from the prompt");
@@ -116,7 +115,8 @@ fn a_message_that_wakes_an_agent_begins_a_new_round() {
     crew.reports(one, "Second", Some(20));
     let picture = crew.picture();
     assert_eq!(member(&picture, one).report().unwrap().1, "Second");
-    assert_eq!(picture.tokens(), Some(20), "the latest figure, not a sum");
+    let toll = member(&picture, one).toll().unwrap();
+    assert_eq!(toll.tokens, 20, "the latest figure, not a sum");
     assert_eq!(
         words(&picture),
         [

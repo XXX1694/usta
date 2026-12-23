@@ -18,7 +18,7 @@ impl Cockpit {
     }
 
     pub fn keeps_its_own_status_line(&self, project: ProjectId) -> bool {
-        self.grounds.without_our_line(project)
+        self.grounds.has_its_own_line(project)
             && self.hook_health(project) == Some(Health::Installed)
     }
 

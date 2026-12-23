@@ -26,7 +26,7 @@ pub type Look = Rc<dyn Fn(PathBuf) -> Looked>;
 pub(super) struct Grounds {
     known: HashMap<ProjectId, Ground>,
     owed: HashSet<ProjectId>,
-    without_our_line: HashSet<ProjectId>,
+    with_its_own_line: HashSet<ProjectId>,
     look: Look,
     looking: HashSet<ProjectId>,
     stuck: HashSet<(ProjectId, PathBuf)>,
@@ -41,7 +41,7 @@ impl Default for Grounds {
         Self {
             known: HashMap::new(),
             owed: HashSet::new(),
-            without_our_line: HashSet::new(),
+            with_its_own_line: HashSet::new(),
             look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
             looking: HashSet::new(),
             stuck: HashSet::new(),
@@ -54,8 +54,8 @@ impl Default for Grounds {
 }
 
 impl Grounds {
-    pub(super) fn without_our_line(&self, project: ProjectId) -> bool {
-        self.without_our_line.contains(&project)
+    pub(super) fn has_its_own_line(&self, project: ProjectId) -> bool {
+        self.with_its_own_line.contains(&project)
     }
 
     pub(super) fn owes_nothing(&mut self, project: ProjectId) {
@@ -66,10 +66,10 @@ impl Grounds {
         self.known.remove(&project);
     }
 
-    pub(super) fn note_our_line(&mut self, project: ProjectId, is_ours: bool) {
-        match is_ours {
-            true => self.without_our_line.remove(&project),
-            false => self.without_our_line.insert(project),
+    pub(super) fn note_the_line(&mut self, project: ProjectId, is_its_own: bool) {
+        match is_its_own {
+            true => self.with_its_own_line.insert(project),
+            false => self.with_its_own_line.remove(&project),
         };
     }
 }

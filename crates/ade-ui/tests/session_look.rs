@@ -51,8 +51,8 @@ fn desk<'a>(cx: &'a mut TestAppContext, title: &str, status: AgentStatus) -> Des
         window_tokens: 200_000,
     });
     session.plan = Some(PlanUsage {
-        five_hour_percent: 41,
-        weekly_percent: 18,
+        five_hour_percent: Some(41),
+        weekly_percent: Some(18),
         ..PlanUsage::default()
     });
     resize(cx, 1440., 900.);

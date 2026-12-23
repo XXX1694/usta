@@ -43,6 +43,10 @@ pub fn team_spent(key: Option<EventId>) -> ElementId {
     scoped("team-spent", of(key))
 }
 
+pub fn team_runs(key: Option<EventId>) -> ElementId {
+    scoped("team-runs", of(key))
+}
+
 pub fn team_state(key: Option<EventId>) -> ElementId {
     scoped("team-state", of(key))
 }

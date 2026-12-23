@@ -1,4 +1,4 @@
-use ade_core::{EventBus, Toll, TraceEvent, TraceKind, TracePayload};
+use ade_core::{EventBus, SUBAGENT_LEFT, Toll, TraceEvent, TraceKind, TracePayload};
 use serde_json::Value;
 
 use super::Live;
@@ -57,7 +57,26 @@ impl Live {
         own.any(|child| self.crew.is_on_duty(child))
     }
 
-    pub(super) fn hands_in(&mut self, by: &Agent, last: Option<&str>, bus: &EventBus) {
+    pub(super) fn left_without_a_word(&mut self, by: &Agent, bus: &EventBus) {
+        let Agent::Sub(id) = by else {
+            return;
+        };
+        if !self.crew.has_a_kind(id) || self.roster.round(id, None).handed_in.is_some() {
+            return;
+        }
+        let mut row = self.row_of_a_report(id, String::new(), None);
+        SUBAGENT_LEFT.clone_into(&mut row.summary);
+        self.roster.round(id, None).handed_in = Some(row.clone());
+        bus.publish_trace(row);
+    }
+
+    pub(super) fn hands_in(
+        &mut self,
+        by: &Agent,
+        last: Option<&str>,
+        worked: bool,
+        bus: &EventBus,
+    ) {
         let Agent::Sub(id) = by else {
             return;
         };
@@ -65,8 +84,17 @@ impl Live {
         if said.is_empty() || !self.crew.has_a_kind(id) || self.waits_for_its_own(id) {
             return;
         }
-        let row = self.row_of_a_report(id, said.to_owned(), None);
-        self.roster.begins(id, None);
+        let known = self.roster.round(id, None).handed_in.clone();
+        let known = known.filter(|_| !worked);
+        let (before, toll) = known.as_ref().map(told).unwrap_or_default();
+        if known.is_some() && before == said {
+            return;
+        }
+        let mut row = self.row_of_a_report(id, said.to_owned(), toll);
+        match known {
+            Some(known) => row = row.with_id(known.id),
+            None => self.roster.begins(id, None),
+        }
         self.roster.round(id, None).handed_in = Some(row.clone());
         bus.publish_trace(row);
     }
@@ -112,24 +140,24 @@ impl Live {
             }
             let round = self.roster.round(&id, report.call.as_deref());
             if round.handed_in.is_some() {
-                let row = self.report_row(&Agent::Sub(id), report);
+                let row = self.report_row(&Agent::Sub(id), report, false);
                 bus.publish_trace(row);
             }
         }
     }
 
-    pub(super) fn report_row(&mut self, by: &Agent, report: Report) -> TraceEvent {
+    pub(super) fn report_row(&mut self, by: &Agent, report: Report, late: bool) -> TraceEvent {
         let summary = shorten(&report.summary, SUMMARY);
         let is_final = report.is_final();
         let call = report.call.as_deref();
         let toll = report.used.map(Toll::from);
         let known = match by {
-            Agent::Sub(id) if is_final => self.roster.round(id, call).handed_in.clone(),
+            Agent::Sub(id) if is_final => self.roster.told_of(id, call, late).handed_in.clone(),
             _ => None,
         };
         let said = known.as_ref().map(told);
         let keeps_its_words = match by {
-            Agent::Sub(id) if is_final => self.roster.round(id, call).in_its_own_words,
+            Agent::Sub(id) if is_final => self.roster.told_of(id, call, late).in_its_own_words,
             _ => false,
         };
         let text = match (&said, report.result) {
@@ -163,7 +191,7 @@ impl Live {
         if let Agent::Sub(id) = by
             && is_final
         {
-            let round = self.roster.round(id, call);
+            let round = self.roster.told_of(id, call, late);
             round.handed_in = Some(row.clone());
             round.in_its_own_words |= report.handed_back;
         }

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
-use ade_project::{Ground, has_our_status_line};
+use ade_project::{Ground, has_its_own_status_line};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
@@ -32,7 +32,7 @@ pub(super) fn lines_stay(project: ProjectId) -> Trouble {
 
 struct Hooks {
     health: Health,
-    has_our_line: bool,
+    has_its_own_line: bool,
     ground: Option<Ground>,
     failed: Option<String>,
 }
@@ -41,7 +41,7 @@ impl Hooks {
     fn rest(health: Health, root: &Path) -> Self {
         Self {
             health,
-            has_our_line: has_our_status_line(root, SCRIPT_NAME),
+            has_its_own_line: has_its_own_status_line(root, SCRIPT_NAME),
             ground: None,
             failed: None,
         }
@@ -109,7 +109,7 @@ impl Cockpit {
             });
             Hooks {
                 health: installer.health(&root),
-                has_our_line: has_our_status_line(&root, SCRIPT_NAME),
+                has_its_own_line: has_its_own_status_line(&root, SCRIPT_NAME),
                 ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
                 failed,
             }
@@ -127,9 +127,9 @@ impl Cockpit {
             return;
         }
         self.health.insert(project, hooks.health);
-        self.grounds.note_our_line(project, hooks.has_our_line);
+        self.grounds.note_the_line(project, hooks.has_its_own_line);
         self.terminals.update(cx, |terminals, _| {
-            terminals.note_the_status_line(project, hooks.has_our_line);
+            terminals.note_the_status_line(project, hooks.has_its_own_line);
         });
         self.owe_hooks(project, hooks.health);
         if let Some(said) = hooks.failed {

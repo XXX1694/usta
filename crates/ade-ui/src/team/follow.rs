@@ -7,7 +7,7 @@ use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 
 use super::film::Film;
 use super::plan::{Place, Room};
-use super::words::{count, is_at_work, who_asks};
+use super::words::who_asks;
 use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
@@ -41,11 +41,16 @@ impl TeamView {
             self.stepping = None;
             self.end.set(End::default());
             self.seen.forget();
-            self.rests.clear();
             self.lit = None;
             self.kept_open.clear();
             self.places.borrow_mut().clear();
             self.tell_the_chat(cx);
+        }
+        let team = self.live(cx).map(|picture| picture.began);
+        if self.of_team != team {
+            self.of_team = team;
+            self.only = Only::default();
+            self.member = None;
         }
         cx.notify();
     }
@@ -60,7 +65,7 @@ impl TeamView {
         };
         let asks = who_asks(&picture);
         match asks {
-            0 => (count(&picture, is_at_work), false),
+            0 => (picture.busy(), false),
             _ => (asks, true),
         }
     }
@@ -153,7 +158,7 @@ impl TeamView {
         }));
     }
 
-    pub fn open_film(&mut self, cx: &mut Context<Self>) {
+    pub fn open_film(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(team) = self.cockpit.read(cx).team() else {
             return;
         };
@@ -163,6 +168,7 @@ impl TeamView {
         self.end.set(End::default());
         self.tell_the_chat(cx);
         self.start(cx);
+        self.take_the_keyboard(window, cx);
     }
 
     pub fn close_film(&mut self, cx: &mut Context<Self>) {
@@ -184,10 +190,15 @@ impl TeamView {
         self.film.is_some()
     }
 
+    pub(super) fn film_goes_on(&self) -> bool {
+        self.stepping.is_some() || self.film.as_ref().is_some_and(Film::plays)
+    }
+
     pub(super) fn toggle_film(&mut self, cx: &mut Context<Self>) {
         let at = now(cx);
+        let goes_on = self.film_goes_on();
         match &mut self.film {
-            Some(film) if film.plays() => {
+            Some(film) if goes_on => {
                 film.stand(at);
                 self.stepping = None;
                 cx.notify();
@@ -219,12 +230,15 @@ impl TeamView {
                 cx.background_executor().timer(team::STILL_STEP).await;
                 let goes_on = this.update(cx, |view, cx| {
                     let at = now(cx);
-                    let Some(film) = view.film.as_mut().filter(|film| !film.is_over(at)) else {
-                        return false;
-                    };
-                    film.step(true, at);
+                    let goes_on = view.film.as_mut().is_some_and(|film| {
+                        film.step(true, at);
+                        !film.is_over(at)
+                    });
+                    if !goes_on {
+                        view.stepping = None;
+                    }
                     cx.notify();
-                    true
+                    goes_on
                 });
                 if !goes_on.unwrap_or(false) {
                     return;

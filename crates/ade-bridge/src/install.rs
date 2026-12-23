@@ -49,20 +49,11 @@ pub enum Health {
 #[derive(Clone, Debug)]
 pub struct Installer {
     forwarder: Forwarder,
-    user_settings: Option<PathBuf>,
 }
 
 impl Installer {
     pub fn new(forwarder: Forwarder) -> Self {
-        Self {
-            forwarder,
-            user_settings: None,
-        }
-    }
-
-    pub fn respecting(mut self, user_settings: impl Into<PathBuf>) -> Self {
-        self.user_settings = Some(user_settings.into());
-        self
+        Self { forwarder }
     }
 
     pub fn settings_path(root: &Path) -> PathBuf {
@@ -72,7 +63,7 @@ impl Installer {
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
         let path = Self::settings_path(root);
         let mut settings = read(&path)?.unwrap_or_default();
-        strip(&mut settings);
+        self.strip(&mut settings);
         let hooks = settings
             .entry("hooks")
             .or_insert_with(|| Value::Object(Map::new()));
@@ -86,15 +77,6 @@ impl Installer {
             };
             groups.push(group);
         }
-        let shared = root.join(".claude").join("settings.json");
-        let taken = settings.contains_key("statusLine")
-            || [Some(&shared), self.user_settings.as_ref()]
-                .into_iter()
-                .flatten()
-                .any(|path| has_status_line(path));
-        if !taken {
-            settings.insert("statusLine".to_owned(), self.status_line());
-        }
         write(root, &path, &settings)?;
         keep_out_of_git(root)?;
         Ok(())
@@ -105,7 +87,7 @@ impl Installer {
         let Some(mut settings) = read(&path)? else {
             return Ok(());
         };
-        strip(&mut settings);
+        self.strip(&mut settings);
         if settings.is_empty() {
             fs::remove_file(&path)?;
             return Ok(());
@@ -131,7 +113,8 @@ impl Installer {
             ours += usize::from(groups.iter().any(is_ours));
             current += usize::from(groups.contains(group));
         }
-        match (ours, current == wanted.len()) {
+        let is_current = current == wanted.len() && !self.has_our_line(&settings);
+        match (ours, is_current) {
             (_, true) => Health::Installed,
             (0, false) => Health::Missing,
             (_, false) => Health::Outdated,
@@ -199,14 +182,20 @@ impl Installer {
         json!({ "statusLine": self.status_line() }).to_string()
     }
 
+    fn strip(&self, settings: &mut Map<String, Value>) {
+        strip_hooks(settings);
+        if self.has_our_line(settings) {
+            settings.remove("statusLine");
+        }
+    }
+
+    fn has_our_line(&self, settings: &Map<String, Value>) -> bool {
+        settings.get("statusLine") == Some(&self.status_line())
+    }
+
     fn status_line(&self) -> Value {
         json!({ "type": "command", "command": self.forwarder.command("status", "") })
     }
-}
-
-fn has_status_line(path: &Path) -> bool {
-    read(path)
-        .is_ok_and(|settings| settings.is_some_and(|settings| settings.contains_key("statusLine")))
 }
 
 fn is_ours(group: &Value) -> bool {
@@ -223,7 +212,7 @@ fn is_our_command(handler: &Value) -> bool {
         .is_some_and(|command| command.contains(SCRIPT_NAME))
 }
 
-fn strip(settings: &mut Map<String, Value>) {
+fn strip_hooks(settings: &mut Map<String, Value>) {
     if let Some(hooks) = settings.get_mut("hooks").and_then(Value::as_object_mut) {
         for groups in hooks.values_mut().filter_map(Value::as_array_mut) {
             for group in groups.iter_mut() {
@@ -242,9 +231,6 @@ fn strip(settings: &mut Map<String, Value>) {
         if hooks.is_empty() {
             settings.remove("hooks");
         }
-    }
-    if settings.get("statusLine").is_some_and(is_our_command) {
-        settings.remove("statusLine");
     }
 }
 

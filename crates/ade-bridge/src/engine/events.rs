@@ -126,8 +126,9 @@ impl Live {
                 last_assistant_message,
                 ..
             } => {
+                let worked = matches!(&by, Agent::Sub(id) if self.crew.is_on_duty(id));
                 self.subagent_stopped(&by, bus);
-                self.hands_in(&by, last_assistant_message.as_deref(), bus);
+                self.hands_in(&by, last_assistant_message.as_deref(), worked, bus);
             }
             HookKind::TeammateIdle { teammate_name } => {
                 self.teammate_rests(&by, &teammate_name, bus);
@@ -181,21 +182,30 @@ impl Live {
             self.session.turn_started_at = Some(ade_core::time::now());
         }
         for report in reports {
-            let by = if self.crew.knows(&report.task) {
-                Agent::Sub(report.task.clone())
-            } else {
-                Agent::Main
-            };
+            let known = self.roster.found(&report.task).map(str::to_owned);
+            let known = known.or_else(|| {
+                let is_known = self.crew.knows(&report.task);
+                is_known.then(|| report.task.clone())
+            });
+            let by = known.map_or(Agent::Main, Agent::Sub);
             if let (Some(used), Agent::Sub(id)) = (report.used, &by) {
                 self.agent_spent(id, None, used, bus);
             }
+            let late = matches!(&by, Agent::Sub(id) if report.handed_back
+                && self.crew.is_on_duty(id)
+                && self.roster.owes_the_words_of_a_past_round(id));
             let went_on = self
                 .roster
                 .went_on_since(&report.task, report.call.as_deref());
-            if report.is_final() && !went_on {
+            if report.is_final() && !went_on && !late {
                 self.subagent_stopped(&by, bus);
             }
-            bus.publish_trace(self.report_row(&by, report));
+            let sender = report.task.clone();
+            let mut row = self.report_row(&by, report, late);
+            if by.is_main() {
+                row.agent = sender;
+            }
+            bus.publish_trace(row);
         }
         self.announce_turn();
     }
