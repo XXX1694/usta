@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- The team: when Claude gives work to several agents, a tab of the side panel (`⌘⇧T`) shows them as one list: who called whom, what each does, how long and beside whom it worked, who waits for you and which file two of them changed. A click on an agent opens its task, steps, report and files, with one step to its place in the chat or to its changes. When the question of an agent is out of sight in the chat, it can be answered there. Replay shows in a few seconds how the work went.
+- The chat and the team tell the same time, name and number of agents. An agent called by another agent has its own sign, not the one of its caller.
+- The chat names whom an agent wrote to, and says when a message did not arrive.
+
 ### Fixed
 
+- The limits of the plan, the price and the exact context come in a worktree too, when another settings file of the repository has a status line of another Usta. A status line of your own there stays, and the project's page says so.
 - A folder that carries the hooks of Usta is no longer taken for a moved project by that alone. Usta knows the folder itself, or asks. Who still works in the old folder stays there, and Usta takes its lines out of a folder it leaves.
 - A part of the history that cannot be read no longer says that nothing is saved. A new history also takes the open conversations along.
 - Copied details name no files and no accounts, and a key inside the address of a server is not shown.
@@ -13,9 +20,6 @@
 
 ### Added
 
-- The team: when Claude gives work to several agents, a tab of the side panel (`⌘⇧T`) shows them as one list: who called whom, what each does, how long and beside whom it worked, who waits for you and which file two of them changed. A click on an agent opens its task, steps, report and files, with one step to its place in the chat or to its changes. When the question of an agent is out of sight in the chat, it can be answered there. Replay shows in a few seconds how the work went.
-- The chat and the team tell the same time, name and number of agents. An agent called by another agent has its own sign, not the one of its caller.
-- The chat names whom an agent wrote to, and says when a message did not arrive.
 - The first start leads to the first answer: Usta finds Claude Code and your account by itself, installs or signs in with one click in a terminal you can watch, and after you choose a folder the chat is open with three first tasks to try. What you install or change later is noticed without a restart.
 - New session says what is missing, with the same button. The rarely used choices are one line that unfolds.
 - See a demo, a button on the first screen: a second window with sample projects, without an account.

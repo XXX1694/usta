@@ -58,6 +58,8 @@ Names that exist in the binary but were not triggered: `PostToolUseFailure` (`er
 
 `"statusLine": {"type": "command", "command": "..."}`; the command gets JSON on stdin and its stdout is the line. Runs at start and after each assistant message, debounced 300 ms (documented). Fields seen: `session_id`, `session_name` (the AI title once it exists), `transcript_path`, `cwd`, `version`, `model {id, display_name}`, `workspace {current_dir, project_dir, added_dirs, repo}`, `cost {total_cost_usd, total_duration_ms, total_api_duration_ms, total_lines_added, total_lines_removed}`, `context_window {total_input_tokens, total_output_tokens, context_window_size, used_percentage, remaining_percentage, current_usage{…}}`, `exceeds_200k_tokens`, `prompt_cache{…}`, `fast_mode`, `effort.level`, `thinking.enabled`, `rate_limits {five_hour?, seven_day? {used_percentage, resets_at}}`. There is no permission mode in it.
 
+In a git repository `.claude/settings.local.json` belongs to the main checkout, also for a session in a worktree or a folder inside. Claude Code still reads the file in the starting folder: lists such as `hooks` of both add up, but of a single value such as `statusLine` the main checkout's wins (documented on the settings page since 2.1.211; seen 2026-12-24 on 2.1.357: with a status line of another Usta in the main checkout ours stayed blank twice). `--settings` stands above both, so Usta passes its status line there at every start and resume.
+
 ## CLI
 
 `claude --permission-mode <default|acceptEdits|plan|auto|dontAsk|bypassPermissions|manual>`, `--resume <id>`, `--continue`, `--session-id <uuid>`, `--fork-session`, `--settings <file-or-json>`, `--name <name>`, `--model <model>`.
