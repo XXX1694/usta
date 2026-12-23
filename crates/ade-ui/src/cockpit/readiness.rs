@@ -9,7 +9,7 @@ use ade_core::time;
 use ade_terminal::Answer;
 use gpui_kit::{App, AsyncApp, Context, Entity, Subscription, Task, WeakEntity, Window};
 
-use super::{Availability, CenterView, Cockpit};
+use super::{Availability, Cockpit};
 use crate::readiness::step::{self, StepView};
 
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -156,7 +156,9 @@ impl Cockpit {
         let watching = Watching {
             _eye: Rc::clone(&self.watch.eyes),
         };
-        self.keep_looking(cx);
+        if self.watch.looked_at.is_some() {
+            self.look(cx);
+        }
         watching
     }
 
@@ -223,10 +225,9 @@ impl Cockpit {
     }
 
     fn is_awaited(&self) -> bool {
-        let welcomes = self.view == CenterView::Home && self.is_arriving();
         !self.watch.hidden
             && !self.watch.known.is_settled()
-            && (welcomes || Rc::strong_count(&self.watch.eyes) > 1)
+            && (self.shows_the_arrival() || Rc::strong_count(&self.watch.eyes) > 1)
     }
 
     fn look(&mut self, cx: &mut Context<Self>) {

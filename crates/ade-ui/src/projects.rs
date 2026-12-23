@@ -50,6 +50,34 @@ pub fn pick(
         .detach();
 }
 
+fn begins(cockpit: &Entity<Cockpit>, project: ProjectId, window: &mut Window, cx: &mut App) {
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.choose_first_project(project, cx);
+        cockpit.begin_when_ready(window, cx);
+    });
+}
+
+pub fn pick_to_begin(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
+    let arriving = cockpit.read(cx).is_arriving();
+    let chooser = cockpit.clone();
+    pick(cockpit, window, cx, move |project, window, cx| {
+        if arriving {
+            begins(&chooser, project, window, cx);
+        }
+    });
+}
+
+pub fn begin(cockpit: &Entity<Cockpit>, root: PathBuf, window: &mut Window, cx: &mut App) {
+    if demo::refuses(window, cx) {
+        return;
+    }
+    let chooser = cockpit.clone();
+    add(cockpit, root, window, cx, move |project, window, cx| {
+        begins(&chooser, project, window, cx);
+    })
+    .detach();
+}
+
 pub fn add(
     cockpit: &Entity<Cockpit>,
     root: PathBuf,

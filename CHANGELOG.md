@@ -4,6 +4,9 @@
 
 ### Added
 
+- The first start leads to the first answer: Usta finds Claude Code and your account by itself, installs or signs in with one click in a terminal you can watch, and after you choose a folder the chat is open with three first tasks to try. What you install or change later is noticed without a restart.
+- New session says what is missing, with the same button. The rarely used choices are one line that unfolds.
+- See a demo, a button on the first screen: a second window with sample projects, without an account.
 - A new mark, the head of an eagle: the app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a new link preview image for the repository (`assets/social`). In the window it shows what an agent does: it reads, writes or thinks, turns amber when it waits for you, and its eye lights up when the work is ready.
 - `Usta.dmg` to download, without Rust: GitHub builds it from `beta` after every change and puts it into Releases (`.github/workflows/dmg.yml`). Its window shows the eagle, written in the code of Usta, with the app in its beak. `scripts/bundle-macos.sh` builds the same on your Mac. macOS notifications work from there.
 - The license: MIT or Apache-2.0, at your option.

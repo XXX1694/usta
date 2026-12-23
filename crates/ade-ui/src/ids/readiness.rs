@@ -8,15 +8,17 @@ pub const STEP_STATE: &str = "readiness-step-state";
 pub const STEP_AGAIN: &str = "readiness-step-again";
 pub const STEP_CANCEL: &str = "readiness-step-cancel";
 
-pub const WELCOME_CLAUDE: &str = "welcome-claude";
-pub const WELCOME_ACCOUNT: &str = "welcome-account";
-pub const WELCOME_PROJECT: &str = "welcome-project";
+pub const WELCOME_TITLE: &str = "welcome-title";
+pub const WELCOME_PATH: &str = "welcome-path";
 pub const WELCOME_INSTALL: &str = "welcome-install";
 pub const WELCOME_SIGN_IN: &str = "welcome-sign-in";
 pub const WELCOME_CONSOLE: &str = "welcome-console";
 pub const WELCOME_DEMO: &str = "welcome-demo";
-pub const WELCOME_MESSAGE: &str = "welcome-message";
-pub const WELCOME_SEND: &str = "welcome-send";
+pub const MEND_COPY: &str = "mend-copy";
+
+pub fn welcome_place(name: &str) -> ElementId {
+    scoped("welcome-place", name.to_owned())
+}
 
 pub const FIRST_TASKS: &str = "first-tasks";
 

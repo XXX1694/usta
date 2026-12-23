@@ -5,18 +5,21 @@ mod support;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, SessionId};
 use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::{Shell, demo, ids, new_session};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use support::agent::written;
 use support::keys::{bind, has_focus, press};
 use support::mac::{API_KEY, Mac, SIGNED_IN, until};
+use support::pointer::drop_on;
+use support::wakeups::pass;
 use support::{agent_screen, feed, frame, open, project, session};
 
 const VERSION: &str = "2.1.357 (Claude Code)";
@@ -70,6 +73,23 @@ fn opened(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Option<Sessi
     })
 }
 
+fn headline(cx: &mut VisualTestContext) -> String {
+    cx.update(|window, _| {
+        let title = window.find(ids::WELCOME_TITLE);
+        title.label().unwrap_or_default().to_owned()
+    })
+}
+
+fn heights(cx: &mut VisualTestContext, button: &'static str) -> [Pixels; 4] {
+    let ids = [
+        ids::WELCOME_TITLE,
+        button,
+        ids::WELCOME_PATH,
+        ids::WELCOME_DEMO,
+    ];
+    cx.update(|window, _| ids.map(|id| window.find(id).bounds().origin.y))
+}
+
 fn web_shop() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
     let manifest = r#"{"dependencies":{"react":"19.0.0"}}"#;
@@ -82,11 +102,14 @@ fn each_missing_thing_shows_its_own_button_and_goes_when_it_is_there(cx: &mut Te
     let mac = Mac::new();
     let (_, _, cx) = arrive(&mac, cx);
     assert!(shows(cx, ids::HOME_WELCOME));
+    assert_eq!(headline(cx), "Install Claude Code");
     assert!(shows(cx, ids::WELCOME_INSTALL));
     assert!(!shows(cx, ids::WELCOME_SIGN_IN));
 
     mac.install("bin", VERSION);
     until(cx, "the sign-in", |cx| shows(cx, ids::WELCOME_SIGN_IN));
+    assert_eq!(headline(cx), "Sign in to Claude");
+    assert!(shows(cx, ids::welcome_place("Claude Code 2.1.357")));
     assert!(!shows(cx, ids::WELCOME_INSTALL));
     assert!(shows(cx, ids::WELCOME_CONSOLE));
 
@@ -96,20 +119,74 @@ fn each_missing_thing_shows_its_own_button_and_goes_when_it_is_there(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn nothing_jumps_when_a_step_is_done(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    cx.update(|cx| demo::open_through(|| Ok(()), cx));
+    let (_, _, cx) = arrive(&mac, cx);
+    let first = heights(cx, ids::WELCOME_INSTALL);
+    mac.install("bin", VERSION);
+    until(cx, "the sign-in", |cx| shows(cx, ids::WELCOME_SIGN_IN));
+    assert_eq!(heights(cx, ids::WELCOME_SIGN_IN), first);
+    mac.account("bin", SIGNED_IN);
+    until(cx, "the project", |cx| shows(cx, ids::HOME_START));
+    assert_eq!(heights(cx, ids::HOME_START), first);
+}
+
+#[gpui_kit::test]
+fn the_first_screen_stands_alone_until_the_chat_opens(cx: &mut TestAppContext) {
+    let mac = ready_mac();
+    let folder = web_shop();
+    let (_, cockpit, cx) = arrive(&mac, cx);
+    for id in [ids::SIDEBAR_HOME, ids::SIDEBAR_TOGGLE, ids::FIELD] {
+        assert!(!shows(cx, id), "{id}");
+    }
+    choose(folder.path(), cx);
+    until(cx, "the first session", |cx| opened(&cockpit, cx).is_some());
+    frame(cx);
+    assert!(shows(cx, ids::SIDEBAR_HOME));
+    assert!(cockpit.read_with(cx, |cockpit, _| !cockpit.sidebar_hidden()));
+}
+
+#[gpui_kit::test]
+fn a_folder_dropped_on_the_window_is_chosen(cx: &mut TestAppContext) {
+    let mac = ready_mac();
+    let folder = web_shop();
+    let (_, cockpit, cx) = arrive(&mac, cx);
+    drop_on(cx, ids::HOME_WELCOME, vec![folder.path().to_path_buf()]);
+    until(cx, "the first session", |cx| opened(&cockpit, cx).is_some());
+}
+
+#[gpui_kit::test]
+fn the_first_look_says_nothing_unless_it_takes_long(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, None);
+    frame(cx);
+    assert!(shows(cx, ids::WELCOME_PATH));
+    assert!(!shows(cx, ids::WELCOME_TITLE));
+    cx.executor().advance_clock(Duration::from_secs(1));
+    frame(cx);
+    assert_eq!(headline(cx), "Looking for Claude Code");
+}
+
+#[gpui_kit::test]
+fn a_first_screen_at_rest_asks_for_no_frames(cx: &mut TestAppContext) {
+    let mac = ready_mac();
+    let (_, _, cx) = arrive(&mac, cx);
+    pass(90, cx);
+    assert_eq!(pass(60, cx), 0);
+}
+
+#[gpui_kit::test]
 fn who_has_everything_sees_only_the_choice_of_a_project(cx: &mut TestAppContext) {
     for account in [SIGNED_IN, API_KEY] {
         let mac = ready_mac();
         mac.account("bin", account);
         let (_, _, cx) = arrive(&mac, cx);
         assert!(shows(cx, ids::HOME_START));
-        for id in [
-            ids::WELCOME_CLAUDE,
-            ids::WELCOME_ACCOUNT,
-            ids::WELCOME_INSTALL,
-            ids::WELCOME_SIGN_IN,
-        ] {
+        assert_eq!(headline(cx), "Choose a project");
+        for id in [ids::WELCOME_INSTALL, ids::WELCOME_SIGN_IN] {
             assert!(!shows(cx, id), "{id}");
         }
+        assert!(shows(cx, ids::welcome_place("Claude Code 2.1.357")));
     }
 }
 
@@ -134,7 +211,7 @@ fn a_folder_chosen_too_early_waits_for_the_account(cx: &mut TestAppContext) {
     mac.install("bin", VERSION);
     let folder = web_shop();
     let (_, cockpit, cx) = arrive(&mac, cx);
-    choose(folder.path(), cx);
+    drop_on(cx, ids::HOME_WELCOME, vec![folder.path().to_path_buf()]);
     until(cx, "the project", |cx| {
         cockpit.read_with(cx, |cockpit, _| cockpit.first_project().is_some())
     });
@@ -165,7 +242,10 @@ fn an_example_lands_in_the_message_box_and_is_not_sent(cx: &mut TestAppContext) 
     assert!(site.contains("Open the site"), "{site}");
     click(cx, ids::first_task(0));
     let explain = written(&shell, cx);
-    assert!(explain.starts_with("Explain this project"), "{explain}");
+    assert!(
+        explain.starts_with("Explain what this project does"),
+        "{explain}"
+    );
     assert!(!explain.contains("Open the site"), "one example at a time");
 
     cockpit.read_with(cx, |cockpit, _| {
@@ -282,6 +362,6 @@ fn the_demo_opens_beside_and_its_window_says_how_to_leave(cx: &mut TestAppContex
     cx.update(|window, cx| new_session::open(&cockpit, None, window, cx));
     frame(cx);
     assert!(cx.update(|window, cx| !window.has_active_dialog(cx)));
-    click(cx, ids::HOME_START);
+    press(cx, "cmd-o");
     assert!(!cx.did_prompt_for_paths());
 }

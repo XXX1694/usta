@@ -1,31 +1,41 @@
 use ade_bridge::readiness::{Readiness, Step};
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, v_flex};
+use gpui_kit::component::clipboard::Clipboard;
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, Entity, SharedString, div};
 
 use super::words::{self, Stands, Told};
 use crate::cockpit::Cockpit;
-use crate::fill;
-use crate::tokens::{Type, radius, space};
+use crate::ids;
+use crate::tokens::{Type, face, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
+const RUNS: &str = "Runs in a terminal inside Usta:";
+const COPY: &str = "Copy the command";
+
 pub(crate) fn command(told: &Told, readiness: &Readiness, cx: &App) -> Option<Div> {
-    let step = told.step?;
-    let line = mono(SharedString::from(step.line(readiness)), cx).text_color(fill::soft(cx));
-    let inset = div()
-        .w_full()
-        .px(space::S3)
-        .py(space::S2)
-        .rounded(radius::LG)
-        .bg(fill::inset(cx))
-        .child(line);
-    let caption = div()
-        .type_note()
-        .text_color(fill::idle(cx))
-        .child(words::caption(step));
-    Some(v_flex().w_full().gap(space::S1).child(inset).child(caption))
+    let line = SharedString::from(told.step?.line(readiness));
+    let quiet = cx.theme().muted_foreground;
+    let copy = Clipboard::new(ids::MEND_COPY)
+        .value(line.clone())
+        .tooltip(COPY)
+        .accessibility_label(COPY);
+    Some(
+        h_flex()
+            .flex_wrap()
+            .gap_x(space::S2)
+            .text_color(quiet)
+            .child(div().type_meta().child(RUNS))
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .gap(space::S1)
+                    .child(mono(line, cx).min_w_0().text_size(face::NOTE))
+                    .child(copy),
+            ),
+    )
 }
 
 fn taking(id: impl Into<ElementId>, step: Step, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
@@ -57,7 +67,8 @@ pub(crate) fn other_way(
     };
     let line = step.line(cockpit.read(cx).readiness());
     let ink = cx.theme().muted_foreground;
-    Some(taking(id, step, cockpit, cx).tooltip(line).word(ink, cx))
+    let hint = format!("With an Anthropic Console account: {line}");
+    Some(taking(id, step, cockpit, cx).tooltip(hint).word(ink, cx))
 }
 
 pub(crate) fn in_the_way(readiness: &Readiness) -> Option<Told> {
@@ -69,7 +80,7 @@ pub(crate) fn in_the_way(readiness: &Readiness) -> Option<Told> {
         })
 }
 
-pub(crate) fn explained(told: &Told, readiness: &Readiness, cx: &App) -> Div {
+pub(crate) fn explained(told: &Told, cx: &App) -> Div {
     let note = told.note.clone().map(|note| {
         div()
             .type_meta()
@@ -80,5 +91,4 @@ pub(crate) fn explained(told: &Told, readiness: &Readiness, cx: &App) -> Div {
         .w_full()
         .child(div().type_body().font_medium().child(told.title.clone()))
         .children(note)
-        .children(command(told, readiness, cx).map(|command| div().pt(space::S2).child(command)))
 }

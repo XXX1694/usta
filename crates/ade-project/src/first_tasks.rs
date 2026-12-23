@@ -1,8 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-const EXPLAIN: &str =
-    "Explain this project: what it does, how it is built and where to start reading.";
+const EXPLAIN: &str = "Explain what this project does and where to start reading.";
 const FIX: &str = "Find one small bug, fix it and show me the change.";
 const RUN_THE_APP: &str = "Run the app and tell me what its first screen shows.";
 const OPEN_THE_SITE: &str = "Open the site in the browser and tell me what does not work.";

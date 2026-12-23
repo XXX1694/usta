@@ -58,8 +58,12 @@ fn title(step: Step) -> &'static str {
 
 fn under_way(step: Step) -> &'static str {
     match step {
-        Step::Install | Step::Update => "It downloads quietly, for a minute or two",
-        Step::SignIn | Step::SignInToConsole => "Go on in the browser, Usta notices by itself",
+        Step::Install | Step::Update => {
+            "It shows no progress while it downloads, then closes by itself"
+        }
+        Step::SignIn | Step::SignInToConsole => {
+            "Go on in your browser. This closes by itself when you are signed in"
+        }
     }
 }
 
