@@ -5,6 +5,7 @@ use crate::cockpit::{GroupKey, HomeKey};
 
 mod board;
 mod changes;
+mod commits;
 mod composer;
 mod drawing;
 mod fault;
@@ -19,6 +20,7 @@ mod worktrees;
 
 pub use board::*;
 pub use changes::*;
+pub use commits::*;
 pub use composer::*;
 pub use drawing::*;
 pub use fault::*;

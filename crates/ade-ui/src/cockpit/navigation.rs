@@ -25,6 +25,7 @@ impl PanelTab {
 
 impl Cockpit {
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
+        self.leave_commit(cx);
         if self.view != CenterView::Home {
             self.view = CenterView::Home;
             self.keep_looking(cx);
@@ -40,6 +41,7 @@ impl Cockpit {
         if self.selected.replace(id) != Some(id) {
             self.terminal_maximized = false;
         }
+        self.turn_from_commit();
         self.view = CenterView::Session;
         self.load_history(id, cx);
         self.look_at_the_ground(cx);
@@ -49,6 +51,7 @@ impl Cockpit {
     }
 
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
+        self.leave_commit(cx);
         if self.view != CenterView::Settings {
             self.view = CenterView::Settings;
             cx.notify();
