@@ -149,3 +149,18 @@ fn without_a_session_nobody_is_asked() {
         None
     );
 }
+
+#[test]
+fn the_folder_git_names_is_trusted_not_the_one_inside_it() {
+    let error = GitError::Command {
+        args: vec!["commit".to_owned()],
+        stderr: "fatal: detected dubious ownership in repository at '/Volumes/Work'".to_owned(),
+    };
+    let fault = about_git(&error, &doing());
+    let top = Errand::TrustFolder("/Volumes/Work".into());
+    assert_eq!(fault.main, Some(Mend::Run(top)));
+    assert_eq!(
+        fault.command(),
+        Some("git config --global --add safe.directory '/Volumes/Work'")
+    );
+}

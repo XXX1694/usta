@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_bridge::Health;
-use ade_core::{AgentStatus, BusEvent, Project, ProjectId};
+use ade_core::{AgentKind, AgentStatus, BusEvent, Project, ProjectId};
 use ade_project::settings_file;
 use ade_ui::cockpit::{CenterView, Choices};
 use ade_ui::{Shell, ids, new_session, sight, toasts};
@@ -361,4 +361,32 @@ fn a_session_opened_without_its_disk_finds_its_repository_again(cx: &mut TestApp
         })
     });
     assert!(!lacks_git(cx));
+}
+
+#[gpui_kit::test]
+fn setting_git_up_does_not_bring_back_what_was_taken_out(cx: &mut TestAppContext) {
+    ade_git::isolate();
+    let (stand, shell, cx) = stand(cx);
+    use_plain_shell(&shell, cx);
+    let root = stand.folder("shop");
+    let shop = stand.add(&root, cx);
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
+    frame(cx);
+    assert_eq!(stand.health(shop, cx), Some(Health::Missing));
+    let session = cx.update(|window, cx| {
+        stand.cockpit.update(cx, |cockpit, cx| {
+            let choices = Choices::default().of(AgentKind::Shell);
+            cockpit.start_session(shop, choices, window, cx).unwrap()
+        })
+    });
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.begin_git(session, cx));
+    wait_until(cx, "git to begin", |_| ade_git::is_repository(&root));
+    frame(cx);
+
+    assert_eq!(stand.health(shop, cx), Some(Health::Missing));
+    assert!(!settings_file(&root).exists());
 }
