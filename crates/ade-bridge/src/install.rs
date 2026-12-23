@@ -148,17 +148,17 @@ impl Installer {
                 ((*event).to_owned(), json!({ "hooks": [handler] }))
             })
             .collect();
-        let within = |seconds: u32, event: &str, message: &str| {
+        let within = |mode: &str, seconds: u32, event: &str, message: &str| {
             json!({
                 "type": "command",
-                "command": self.forwarder.command("ask", event),
+                "command": self.forwarder.command(mode, event),
                 "timeout": seconds,
                 "statusMessage": message,
             })
         };
-        let ask = |event: &str, message: &str| within(ask_timeout_seconds(), event, message);
+        let ask = |event: &str, message: &str| within("ask", ask_timeout_seconds(), event, message);
         let guard = |tools: &str, message: &str| {
-            let handler = within(GUARD_SECONDS, "PreToolUse", message);
+            let handler = within("guard", GUARD_SECONDS, "PreToolUse", message);
             (
                 "PreToolUse".to_owned(),
                 json!({ "matcher": tools, "hooks": [handler] }),

@@ -228,6 +228,12 @@ impl Engine {
             | Incoming::Abandoned { session, .. }
             | Incoming::Status { session, .. }
             | Incoming::Checked { session, .. } => *session,
+            Incoming::AreYouThere(_) => {
+                if let Incoming::AreYouThere(asked) = message {
+                    let _ = asked.send(());
+                }
+                return;
+            }
         };
         let Some(live) = self.sessions.get_mut(&session) else {
             tracing::debug!(%session, "a hook named a session Usta does not know");
@@ -290,6 +296,7 @@ impl Engine {
                 live.status(&status);
                 let _ = line.send(status.line());
             }
+            Incoming::AreYouThere(_) => {}
         }
         live.settle(&before, &self.bus);
     }
