@@ -99,6 +99,17 @@ impl SessionView {
             self.composer.focus_handle(cx).focus(window, cx);
         }
         self.take_back_unsent(window, cx);
+        self.forget_what_went_on(cx);
+    }
+
+    fn forget_what_went_on(&mut self, cx: &mut Context<Self>) {
+        for (id, queued) in self.queued_first(GO_ON) {
+            let state = self.cockpit.read(cx).state();
+            let trouble = state.session(id).and_then(|known| known.trouble.as_ref());
+            if trouble.is_some_and(|trouble| trouble.cause == Cause::ConversationGone) {
+                self.unqueue(id, queued, cx);
+            }
+        }
     }
 
     fn go_on(&mut self, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
