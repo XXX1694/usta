@@ -2,6 +2,7 @@ mod activity;
 mod aside;
 mod codec;
 mod handoff;
+mod made;
 mod manage;
 mod migrations;
 mod project;

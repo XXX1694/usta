@@ -31,12 +31,12 @@ fn migrations_apply_once_and_survive_reopen() {
     let session = TaskSession::new("Persisted", "prompt", "/tmp/project");
     {
         let store = Store::open(&path).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 8);
+        assert_eq!(store.schema_version().unwrap(), 9);
         store.upsert_session(&session).unwrap();
     }
 
     let reopened = Store::open(&path).unwrap();
-    assert_eq!(reopened.schema_version().unwrap(), 8);
+    assert_eq!(reopened.schema_version().unwrap(), 9);
     assert_eq!(reopened.session(session.id).unwrap(), Some(session));
 }
 

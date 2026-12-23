@@ -143,7 +143,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 8);
+    assert_eq!(store.schema_version().unwrap(), 9);
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept, session);
     assert_eq!(kept.effort, None);

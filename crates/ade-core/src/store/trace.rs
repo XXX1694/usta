@@ -3,7 +3,8 @@ use rusqlite::{Connection, Row, params};
 use super::Store;
 use super::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 use crate::error::StoreError;
-use crate::ids::{ActivityId, SessionId};
+use crate::ids::{ActivityId, ProjectId, SessionId};
+use crate::made::GitCommand;
 use crate::trace::TraceEvent;
 
 struct TraceRow {
@@ -110,6 +111,23 @@ impl Store {
             .query_map(params![session_id.to_string()], TraceRow::read)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter().map(TraceRow::decode).collect()
+    }
+
+    pub fn git_commands(&self, project: ProjectId) -> Result<Vec<GitCommand>, StoreError> {
+        let connection = self.lock()?;
+        let mut statement = connection.prepare(&format!(
+            "SELECT {COLUMNS} FROM trace_events INDEXED BY trace_events_git \
+             WHERE kind = 'command' AND instr(payload, 'git ') > 0 \
+             AND session_id IN (SELECT id FROM sessions WHERE project_id = ?1) \
+             ORDER BY started_at, id"
+        ))?;
+        let rows = statement
+            .query_map(params![project.to_string()], TraceRow::read)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let events = rows.into_iter().map(TraceRow::decode);
+        events
+            .filter_map(|event| event.map(|event| GitCommand::of(&event)).transpose())
+            .collect()
     }
 
     pub fn activity_trace_events(
