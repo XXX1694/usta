@@ -2,7 +2,7 @@ use super::super::rules;
 use super::*;
 use ade_git::Halfway;
 
-const EVERY: [Snag; 36] = [
+const EVERY: [Snag; 39] = [
     Snag::NoGit,
     Snag::LicenceWaits,
     Snag::Behind,
@@ -21,6 +21,9 @@ const EVERY: [Snag; 36] = [
     Snag::PushCheck,
     Snag::CheckTooLong,
     Snag::MergeTooLong,
+    Snag::MergeStands,
+    Snag::Disturbed,
+    Snag::PrivateInTheWay,
     Snag::Unfinished(Halfway::CherryPick),
     Snag::NoIdentity,
     Snag::Signing,
@@ -163,4 +166,18 @@ fn the_folder_git_names_is_trusted_not_the_one_inside_it() {
         fault.command(),
         Some("git config --global --add safe.directory '/Volumes/Work'")
     );
+}
+
+#[test]
+fn a_private_file_in_the_way_is_shown_in_finder() {
+    let error = GitError::InTheWay(vec![".env.development".to_owned()]);
+    let fault = about_git(&error, &doing());
+    let file = PathBuf::from("/work/shop/.env.development");
+    assert_eq!(fault.main, Some(Mend::Reveal(file)));
+    assert!(
+        fault
+            .details()
+            .is_some_and(|raw| raw.contains(".env.development"))
+    );
+    assert!(fault.is_private, "a name of a file is not copied");
 }

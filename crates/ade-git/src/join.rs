@@ -1,16 +1,27 @@
 use std::path::Path;
-use std::process::Output;
 use std::time::Duration;
 
 use crate::error::GitError;
+use crate::foresight::{Foresight, foresee};
 use crate::halfway::halfway;
+use crate::hidden;
+use crate::limit::Ended;
+use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
+use crate::undo::Before;
 
 pub(crate) const LIMIT: Duration = Duration::from_secs(10 * 60);
-const BEGAN_AND_CONFLICTS: i32 = 1;
-const BEGAN_AND_UNSIGNED: &str = "failed to write commit object";
+const MERGE: [&str; 6] = [
+    "merge",
+    "--commit",
+    "--no-squash",
+    "--no-autostash",
+    "--no-edit",
+    "--quiet",
+];
 
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Joined {
     Whole,
     Conflicts(Vec<String>),
@@ -25,63 +36,39 @@ pub(crate) fn join(
     if let Some(begun) = halfway(&repo::open(root)?) {
         return Err(GitError::Unfinished(begun));
     }
-    let git = Git::at(root);
-    let nothing_is_staged = git.succeeds(&["diff", "--cached", "--quiet"])?;
-    let merge = args(&[&["merge", "--no-edit", "--quiet"], options, &[theirs]]);
-    let output = match git.output_within(&merge, limit) {
-        Err(GitError::TimedOut(_)) => {
-            return after_the_limit(&git, theirs, nothing_is_staged, limit);
-        }
-        other => other?,
-    };
-    if output.status.success() {
-        return Ok(Joined::Whole);
-    }
-    if !began(&output) {
-        return Err(failure(&merge, &output));
-    }
-    let conflicts = conflicts_of(&git)?;
-    if is_merging(&git)? {
-        git.run(&["merge", "--abort"])?;
-    }
-    if conflicts.is_empty() {
-        Err(failure(&merge, &output))
-    } else {
-        Ok(Joined::Conflicts(conflicts))
-    }
+    let foresight = foresee(&Git::at(root), theirs)?;
+    join_foreseen(root, options, theirs, limit, foresight)
 }
 
-fn began(output: &Output) -> bool {
-    let said = String::from_utf8_lossy(&output.stderr);
-    output.status.code() == Some(BEGAN_AND_CONFLICTS) || said.contains(BEGAN_AND_UNSIGNED)
-}
-
-fn after_the_limit(
-    git: &Git<'_>,
+fn join_foreseen(
+    root: &Path,
+    options: &[&str],
     theirs: &str,
-    nothing_was_staged: bool,
     limit: Duration,
+    foresight: Foresight,
 ) -> Result<Joined, GitError> {
-    if git.succeeds(&["merge-base", "--is-ancestor", theirs, "HEAD"])? {
-        return Ok(Joined::Whole);
+    let git = Git::at(root);
+    let comes = foresight.tree().unwrap_or(theirs);
+    let private = hidden::in_the_way(root, comes)?;
+    if !private.is_empty() {
+        return Err(GitError::InTheWay(private));
     }
-    if is_merging(git)? {
-        git.run(&["merge", "--abort"])?;
-    } else if nothing_was_staged {
-        git.run(&["reset", "--quiet", "--merge", "HEAD"])?;
-    }
-    Err(GitError::MergeStopped(limit))
+    let merged = match foresight {
+        Foresight::Conflicts { files, .. } => return Ok(Joined::Conflicts(files)),
+        Foresight::Whole(tree) => Some(tree),
+        Foresight::Unknown => None,
+    };
+    let before = Before::seen(&git, theirs, merged)?;
+    let merge = args(&[&MERGE, options, &[theirs]]);
+    let mut quiet = Quiet::around(root, before.theirs())?;
+    let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git))? {
+        Ended::Itself(output) if output.status.success() => return Ok(Joined::Whole),
+        Ended::Itself(output) => failure(&merge, &output),
+        Ended::TooLate => GitError::MergeStopped(limit),
+        Ended::Disturbed => GitError::Disturbed,
+    };
+    before.restore(root, stopped)
 }
 
-fn conflicts_of(git: &Git<'_>) -> Result<Vec<String>, GitError> {
-    let listing = git.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
-    Ok(listing
-        .split(|byte| *byte == 0)
-        .filter(|path| !path.is_empty())
-        .map(|path| String::from_utf8_lossy(path).into_owned())
-        .collect())
-}
-
-fn is_merging(git: &Git<'_>) -> Result<bool, GitError> {
-    git.succeeds(&["rev-parse", "--quiet", "--verify", "MERGE_HEAD"])
-}
+#[cfg(test)]
+mod tests;

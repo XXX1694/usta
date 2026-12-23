@@ -1,5 +1,6 @@
 mod around;
 mod asks;
+mod names;
 
 use std::path::PathBuf;
 
@@ -9,6 +10,7 @@ use gpui_kit::assets::IconName;
 
 use self::around::Around;
 use self::asks::*;
+use self::names::name_of;
 use super::{Errand, Fault, Mend, Pane};
 use crate::cockpit::GitAction;
 
@@ -56,7 +58,11 @@ pub(crate) fn about_git(error: &GitError, doing: &Doing) -> Fault {
         .said(raw(error))
         .passing(ade_git::passing(error, &doing.root));
     match snag {
-        Snag::CommitCheck | Snag::PushCheck | Snag::Unknown => fault.shows_the_work(),
+        Snag::CommitCheck
+        | Snag::PushCheck
+        | Snag::MergeStands
+        | Snag::PrivateInTheWay
+        | Snag::Unknown => fault.shows_the_work(),
         _ => fault,
     }
 }
@@ -216,6 +222,27 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         )
         .maybe(doing.asks(FIND_WHAT_HANGS.to_owned()))
         .maybe_also(doing.again()),
+        Snag::MergeStands => fault(
+            IconName::GitMerge,
+            "The merge stands, but it is not finished",
+            "A check stopped it while somebody worked here. Nothing was thrown away.",
+        )
+        .maybe(doing.asks(FINISH_OURS.to_owned())),
+        Snag::Disturbed => fault(
+            IconName::UsersRound,
+            "Somebody else worked here meanwhile",
+            "Usta stepped back and left everything as they made it. Try again when they are done.",
+        )
+        .maybe(doing.again()),
+        Snag::PrivateInTheWay => fault(
+            IconName::FileLock,
+            "The server brings a file you keep to yourself",
+            "Yours is only on this Mac and stays as it is. Rename it, then try again.",
+        )
+        .mended_by(Mend::Reveal(
+            around.private.unwrap_or_else(|| doing.root.clone()),
+        ))
+        .maybe_also(doing.again()),
         Snag::Unfinished(begun) => fault(
             IconName::GitMerge,
             &format!("A {begun} is not finished here"),
@@ -334,47 +361,6 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         )
         .maybe(doing.asks(EXPLAIN_GIT.to_owned()))
         .maybe_also(doing.again()),
-    }
-}
-
-fn name_of(snag: Snag) -> &'static str {
-    match snag {
-        Snag::NoGit => "git-missing",
-        Snag::LicenceWaits => "licence-waits",
-        Snag::Behind => "push-behind",
-        Snag::SignIn => "server-sign-in",
-        Snag::NoAccess => "server-no-access",
-        Snag::NoSuchRepository => "server-no-repository",
-        Snag::Offline => "server-offline",
-        Snag::PushTooLong => "push-too-long",
-        Snag::FetchTooLong => "fetch-too-long",
-        Snag::StrangeServer => "server-unknown-host",
-        Snag::Protected => "branch-protected",
-        Snag::ServerRefused => "server-refused",
-        Snag::TooLarge => "file-too-large",
-        Snag::Secret => "secret-in-commits",
-        Snag::CommitCheck => "commit-hook",
-        Snag::PushCheck => "push-hook",
-        Snag::CheckTooLong => "commit-hook-too-long",
-        Snag::MergeTooLong => "merge-too-long",
-        Snag::Unfinished(_) => "git-unfinished",
-        Snag::NoIdentity => "git-identity",
-        Snag::Signing => "commit-signing",
-        Snag::DiskFull => "disk-full",
-        Snag::Busy => "git-lock",
-        Snag::MayNotWrite => "git-may-not-write",
-        Snag::ForeignOwner => "git-foreign-owner",
-        Snag::EditsInTheWay => "edits-in-the-way",
-        Snag::Unrelated => "unrelated-histories",
-        Snag::FirstCommit => "server-first-commit",
-        Snag::Changed => "file-changed",
-        Snag::Conflicted => "file-conflicted",
-        Snag::NoRemote => "no-remote",
-        Snag::NoBranch => "detached",
-        Snag::NothingToCommit => "nothing-to-commit",
-        Snag::NoMessage => "no-message",
-        Snag::NoRepository => "no-repository",
-        Snag::Unknown => "git-unknown",
     }
 }
 
