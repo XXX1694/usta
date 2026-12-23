@@ -83,7 +83,7 @@ pub(crate) mod rules {
 
     const LONGEST_HEADLINE: usize = 48;
     const LONGEST_ADVICE: usize = 90;
-    const MACHINERY: [&str; 9] = [
+    const MACHINERY: [&str; 8] = [
         "error",
         "failed",
         "hook",
@@ -91,7 +91,6 @@ pub(crate) mod rules {
         "sqlite",
         "os error",
         "exit code",
-        "json",
         "fatal",
     ];
 
