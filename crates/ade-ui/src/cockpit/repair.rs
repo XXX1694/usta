@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::readiness::{Account, ClaudeCode, Method};
+use ade_bridge::readiness::{Account, ClaudeCode, Method, Step};
 use ade_core::{AgentKind, BusEvent, Cause, ModelChoice, SessionId, TaskSession, Trouble, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
@@ -39,6 +39,7 @@ pub(super) struct Repairs {
     waits_for_a_step: bool,
     waits_for_claude: bool,
     was_out: bool,
+    signed_in_here: bool,
     pub(super) gateways: Gateways,
     signed_out: HashSet<SessionId>,
     missing: HashSet<SessionId>,
@@ -186,6 +187,10 @@ impl Cockpit {
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }
 
+    pub(crate) fn step_is_done(&mut self, step: Step) {
+        self.repairs.signed_in_here = matches!(step, Step::SignIn | Step::SignInToConsole);
+    }
+
     pub(super) fn follow_troubles(&mut self, cx: &mut Context<Self>) {
         self.note_the_looks(cx);
         self.look_for_gateways(cx);
@@ -227,6 +232,7 @@ impl Cockpit {
         self.repairs.waits_for_a_step = waits;
         if !waits {
             self.repairs.was_out = false;
+            self.repairs.signed_in_here = false;
             return;
         }
         if self.readiness().account.needs_sign_in() {
@@ -235,18 +241,19 @@ impl Cockpit {
             return;
         }
         let signed_in = matches!(self.readiness().account, Account::SignedIn(_));
-        let is_proven = self.repairs.was_out || self.has_just_signed_in(cx);
+        let is_proven = self.repairs.was_out || self.repairs.signed_in_here;
         if !signed_in || !is_proven || self.open_step(cx).is_some() {
             return;
         }
         self.repairs.was_out = false;
+        let signed_in_here = std::mem::take(&mut self.repairs.signed_in_here);
         let mut waited = std::mem::take(&mut self.repairs.signed_out);
         waited.extend(waiting);
         for id in waited {
             let Some(session) = self.state.session(id) else {
                 continue;
             };
-            let signed_in_there = self.sees_the_agent(id, cx) && !self.has_just_signed_in(cx);
+            let signed_in_there = !signed_in_here && self.sees_the_agent(id, cx);
             if session.prompt.is_empty() && self.is_running(id, cx) {
                 if !signed_in_there {
                     self.repairs.to_restart.insert(id);
