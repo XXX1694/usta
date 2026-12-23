@@ -106,11 +106,20 @@ fn a_runner_that_runs_nothing_proves_nothing() {
         "go test -list=. ./...",
         "npx eslint -v",
         "npx jest -v",
+        "npx vitest -v",
     ] {
         let reading = read(command, Some(true));
         assert!(reading.checks.is_empty(), "{command}");
     }
-    for command in ["pytest -v", "go test -v ./...", "python3 -m unittest -v"] {
+    for command in [
+        "pytest -v",
+        "go test -v ./...",
+        "python3 -m unittest -v",
+        "flutter test -v",
+        "swift test -v",
+        "mypy -v src",
+        "ruff check -v",
+    ] {
         assert_eq!(read(command, Some(true)).checks.len(), 1, "{command}");
     }
 }

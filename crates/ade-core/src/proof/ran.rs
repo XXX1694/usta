@@ -57,7 +57,9 @@ const RUNS_NOTHING: [&str; 12] = [
     "-V",
     "-list",
 ];
-const VERBOSE_WITH_V: [&str; 5] = ["pytest", "unittest", "go", "cargo", "dart"];
+const VERBOSE_WITH_V: [&str; 9] = [
+    "pytest", "unittest", "go", "cargo", "dart", "flutter", "swift", "mypy", "ruff",
+];
 const REWRITES: [&str; 6] = [
     "--fix",
     "--write",
