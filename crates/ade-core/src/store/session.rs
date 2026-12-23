@@ -20,6 +20,18 @@ const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, age
      trouble, plan_five_hour_resets, plan_weekly_resets";
 const MARKS: &str = "given_title, archived";
 
+const LEADS_NOBODY: u8 = 0;
+const LEADS_WORKERS: u8 = 1;
+const LEADS_BY_SIZE: u8 = 2;
+
+fn leads(session: &TaskSession) -> u8 {
+    match (session.orchestrates, session.team_by_size) {
+        (false, _) => LEADS_NOBODY,
+        (true, false) => LEADS_WORKERS,
+        (true, true) => LEADS_BY_SIZE,
+    }
+}
+
 struct SessionRow {
     id: String,
     title: String,
@@ -45,7 +57,7 @@ struct SessionRow {
     agent_session: Option<String>,
     transcript: Option<String>,
     effort: Option<String>,
-    orchestrates: bool,
+    leads: u8,
     trouble: Option<String>,
     plan_resets: (Option<i64>, Option<i64>),
     given_title: Option<String>,
@@ -87,7 +99,7 @@ impl SessionRow {
             agent_session: row.get(25)?,
             transcript: row.get(26)?,
             effort: row.get(27)?,
-            orchestrates: row.get(28)?,
+            leads: row.get(28)?,
             trouble: row.get(29)?,
             plan_resets: (row.get(30)?, row.get(31)?),
             given_title: row.get(32)?,
@@ -115,7 +127,8 @@ impl SessionRow {
         session.slot = self.slot;
         session.model = self.model;
         session.effort = self.effort.as_deref().and_then(Effort::from_level);
-        session.orchestrates = self.orchestrates;
+        session.orchestrates = self.leads != LEADS_NOBODY;
+        session.team_by_size = self.leads == LEADS_BY_SIZE;
         session.activity = self.activity;
         session.attention = self.attention;
         session.context = self.context.map(|(used, window)| ContextUsage {
@@ -199,7 +212,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
                 .as_ref()
                 .map(|path| path.to_string_lossy().into_owned()),
             session.effort.map(Effort::level),
-            session.orchestrates,
+            leads(session),
             session
                 .trouble
                 .as_ref()

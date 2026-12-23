@@ -25,6 +25,7 @@ const EXAMPLES: f32 = 3.;
 pub(super) struct Blank {
     room: Rc<Cell<Pixels>>,
     question: Rc<Cell<Pixels>>,
+    measured_at: Cell<Pixels>,
 }
 
 impl Default for Blank {
@@ -32,6 +33,7 @@ impl Default for Blank {
         Self {
             room: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             question: Rc::default(),
+            measured_at: Cell::default(),
         }
     }
 }
@@ -62,11 +64,19 @@ fn first_question(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let Blank { room, question } = &view.blank;
+    let Blank {
+        room,
+        question,
+        measured_at,
+    } = &view.blank;
+    let wide = view.room.get();
+    if measured_at.replace(wide) != wide {
+        question.set(Pixels::ZERO);
+    }
     let top = place_of_the_question(window.viewport_size().height);
     let fits = room.get() >= top + question.get();
     let sheet = view.sheet();
-    let is_roomy = view.room.get() >= width::COMPOSER_ROOMY;
+    let is_roomy = wide >= width::COMPOSER_ROOMY;
     let asked = fits.then(|| {
         v_flex()
             .relative()

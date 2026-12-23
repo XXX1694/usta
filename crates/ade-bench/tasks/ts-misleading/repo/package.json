@@ -1,0 +1,10 @@
+{
+  "name": "tool-rental",
+  "version": "2.3.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts 8080",
+    "test": "node --test"
+  }
+}

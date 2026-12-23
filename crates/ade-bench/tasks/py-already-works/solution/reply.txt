@@ -1,0 +1,13 @@
+The invoice is right, so I left the program as it is.
+
+Marta Lindqvist is right that only 72 hours passed on a stopwatch. But the hire rules in the README, which are part of the contract, count differently:
+
+- Rule 4: time is read off the clock on the wall of the depot, and a change of the clocks during a hire is not corrected, neither in spring nor in autumn. The UTC offset is on the ticket only for the bookkeeping, so it is intended that `hirebook/tickets.py` drops it.
+- Rule 1: a day runs to the same time of the next calendar day. Her third day ended on Monday 30 March at 09:00.
+- Rule 2: the first 59 minutes of a new day are free, from 60 minutes on it is charged. She came back at 10:00, exactly 60 minutes later, so the fourth day counts. One minute earlier it would have been three days.
+
+`python3 -m hirebook invoice tickets/T-20418.json` gives 4 days x 89.00 = 356.00 for the hire and 4 x 9.50 = 38.00 for the insurance, 394.00 in all, which matches the rules.
+
+I added `tests/test_clock_change.py`, which holds this case and the limit of 59 minutes. All tests pass.
+
+STATUS: nothing to change

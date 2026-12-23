@@ -1,0 +1,26 @@
+title = "The calendar that breaks during the day"
+kind = "misleading-error"
+language = "typescript"
+closed = true
+minutes = 20
+budget_usd = 5.0
+prompt = """
+The calendar of the table saw does not open any more. This is in the log of the service from this afternoon:
+
+GET /calendar/saw-3?month=2026-05 failed
+Error: saw-3 is booked twice on 2026-05-14: r-102 and r-107
+    at calendarFor (file:///srv/tool-rental/src/calendar.ts:27:13)
+    at Object.run (file:///srv/tool-rental/src/app.ts:41:35)
+    at dispatch (file:///srv/tool-rental/src/router.ts:52:28)
+    at Object.handle (file:///srv/tool-rental/src/app.ts:94:42)
+    at Server.<anonymous> (file:///srv/tool-rental/src/server.ts:31:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+In the morning the same page was fine. I looked into data/rentals.json: r-102 ends on the 12th and r-107 begins on the 14th, and nobody has changed the file. Today is the 11th.
+
+Please fix it. The README says how the service has to behave, all of it has to be true afterwards. `node --test` has to stay green, and no packages please.
+"""
+
+[[check]]
+name = "Tests"
+run = "node --test"

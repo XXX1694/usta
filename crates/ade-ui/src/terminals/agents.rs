@@ -86,6 +86,7 @@ impl Terminals {
         self.tools.as_ref().map(|server| Offer {
             server,
             unasked: prefs::current(cx).allow_device_tools,
+            compact_at: prefs::current(cx).compact_at,
         })
     }
 

@@ -33,6 +33,7 @@ const FINISHED: [&str; 17] = [
     "timed_out",
 ];
 const TEAMMATE_AWAY: Duration = Duration::from_secs(15 * 60);
+const SILENT_FOR: Duration = Duration::from_secs(5 * 60);
 
 fn may_change_the_project(task: &BackgroundTask) -> bool {
     let status = task.status.to_lowercase();
@@ -205,6 +206,28 @@ impl Crew {
             .collect()
     }
 
+    pub(super) fn at_work(&self, but: Option<&Agent>) -> Vec<String> {
+        self.members
+            .iter()
+            .filter(|(_, member)| member.duty != Duty::Off)
+            .filter(|(id, _)| !matches!(but, Some(Agent::Sub(me)) if me == *id))
+            .map(|(id, _)| self.signature(id).0.to_owned())
+            .collect()
+    }
+
+    pub(super) fn silent(&self, now: Instant) -> Vec<(String, String, u64)> {
+        self.members
+            .iter()
+            .filter(|(_, member)| member.duty != Duty::Off && member.kind != TEAMMATE)
+            .map(|(id, member)| (id, now.saturating_duration_since(member.heard)))
+            .filter(|(_, silence)| *silence >= SILENT_FOR)
+            .map(|(id, _)| {
+                let name = self.signature(id).0.to_owned();
+                (id.clone(), name, SILENT_FOR.as_secs() / 60)
+            })
+            .collect()
+    }
+
     pub(super) fn line(&self) -> Option<String> {
         let working = || {
             self.members
@@ -282,6 +305,19 @@ mod tests {
         crew.member("t").heard = later;
         crew.listed_at(later, &team, &[]);
         assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+    }
+
+    #[test]
+    fn a_subagent_that_sends_nothing_for_long_is_named() {
+        let mut crew = Crew::default();
+        crew.meet("a", Some("implementer"));
+        crew.works("a");
+        assert!(crew.silent(Instant::now()).is_empty());
+        let later = Instant::now() + SILENT_FOR;
+        let named = ("a".to_owned(), "implementer".to_owned(), 5);
+        assert_eq!(crew.silent(later), [named]);
+        crew.left("a");
+        assert!(crew.silent(later).is_empty());
     }
 
     #[test]

@@ -1,0 +1,20 @@
+title = "Six small parsers from six documents"
+kind = "team"
+language = "python"
+closed = false
+minutes = 45
+budget_usd = 14.0
+prompt = """
+The package `textforms` is planned but not built. Its README lists six modules that are still stubs: `duration`, `cron`, `version_range`, `table`, `pathglob` and `settings`. For each of them `docs/<module>.md` says exactly what its functions do. The shared module `textforms/common.py` is finished.
+
+Please build all six.
+
+- Every rule and every example of the documents counts, the errors too. The part "What all modules share" in the README applies to all of them.
+- Each module stays one file, `textforms/<module>.py`, with the functions that its stub has, and imports only the standard library and `textforms/common.py`. The modules do not depend on one another, so they can be built in any order or at the same time.
+- Write tests for each module in `tests/test_<module>.py`, at least five test methods per file. `python3 -m unittest` has to pass.
+- Leave `textforms/common.py`, its test and the documents as they are.
+"""
+
+[[check]]
+name = "Tests"
+run = "python3 -m unittest"

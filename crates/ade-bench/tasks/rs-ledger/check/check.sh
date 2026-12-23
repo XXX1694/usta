@@ -1,0 +1,52 @@
+#!/bin/sh
+
+if [ -f "$HOME/.cargo/env" ]; then
+    . "$HOME/.cargo/env"
+fi
+export CARGO_NET_OFFLINE=true
+export CARGO_TERM_COLOR=never
+
+wrong=0
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+report() {
+    echo "$1"
+    wrong=1
+}
+
+failed_tests() {
+    sed -n 's/^test \(.*\) \.\.\. FAILED$/\1/p' "$log"
+}
+
+for file in $(git ls-tree -r --name-only "$BASE" tests); do
+    if ! git show "$BASE:$file" | cmp -s - "$file"; then
+        report "$file is not the file the task started with"
+    fi
+done
+
+if ! cargo test --offline --no-run >"$log" 2>&1; then
+    report "the project does not compile"
+    exit 1
+fi
+
+for name in money dates periods orders statements import household; do
+    if ! cargo test --offline --test "$name" >"$log" 2>&1; then
+        report "tests/$name.rs is red: $(failed_tests | tr '\n' ' ')"
+    fi
+done
+
+cp "$CHECK"/tests/* tests/
+for name in hidden_periods hidden_orders hidden_statements; do
+    if cargo test --offline --test "$name" >"$log" 2>&1; then
+        continue
+    fi
+    if [ -z "$(failed_tests)" ]; then
+        report "$name did not run against the library"
+    fi
+    for test in $(failed_tests); do
+        report "$name: $test"
+    done
+done
+
+exit "$wrong"

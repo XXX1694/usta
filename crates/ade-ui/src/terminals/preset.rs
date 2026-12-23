@@ -110,11 +110,16 @@ impl ToolServer {
 pub struct Offer<'a> {
     pub server: &'a ToolServer,
     pub unasked: bool,
+    pub compact_at: Option<u32>,
 }
 
 impl Offer<'_> {
     pub(super) fn flags(self, session: SessionId) -> String {
-        self.server.flags(session, self.unasked)
+        let mut flags = self.server.flags(session, self.unasked);
+        if let Some(tokens) = self.compact_at {
+            flags.push_str(&format!(" --autocompact {tokens}"));
+        }
+        flags
     }
 }
 
@@ -245,6 +250,7 @@ mod tests {
         let asked = Offer {
             server: &tools,
             unasked: false,
+            compact_at: None,
         };
         let started = agent_command("/bin/zsh", &asking, Some(asked));
         let resumed = resume_command("/bin/zsh", &asking, id, Some(asked)).unwrap();
@@ -288,6 +294,7 @@ mod tests {
         let offer = |unasked| Offer {
             server: &tools,
             unasked,
+            compact_at: None,
         };
 
         let asked = agent_command("/bin/zsh", &asking, Some(offer(false)));

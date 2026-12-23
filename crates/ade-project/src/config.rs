@@ -128,6 +128,14 @@ impl Gates {
         }
     }
 
+    pub fn starting_with(&self, first: &[String]) -> Self {
+        let mut ordered = self.clone();
+        ordered
+            .checks
+            .sort_by_key(|check| !first.contains(&check.name));
+        ordered
+    }
+
     pub fn is_untouched(&self) -> bool {
         *self == Self::default()
     }

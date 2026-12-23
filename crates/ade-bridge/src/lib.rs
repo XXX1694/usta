@@ -10,12 +10,14 @@ mod event;
 mod forwarder;
 mod greeting;
 mod install;
+mod mended;
 mod orchestrator_guard;
 mod overwrite;
 mod paste;
 mod patch;
 mod patience;
 mod private;
+mod proofs;
 mod reach;
 pub mod readiness;
 mod report;
@@ -103,6 +105,8 @@ impl Bridge {
         let token = new_token()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let subscription = bus.subscribe();
+        let watched = bus.subscribe();
+        let proofs = tokio::spawn(proofs::collect(home.to_path_buf(), bus.clone(), watched));
         let checks = engine::Checks {
             approvals: Approvals::at(home),
             shell: shell.to_owned(),
@@ -115,7 +119,7 @@ impl Bridge {
             port,
             token,
             forwarder,
-            tasks: vec![server, engine],
+            tasks: vec![server, engine, proofs],
         })
     }
 

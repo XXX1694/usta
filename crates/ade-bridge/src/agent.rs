@@ -1,6 +1,6 @@
 use crate::event::Common;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Agent {
     Main,
     Sub(String),

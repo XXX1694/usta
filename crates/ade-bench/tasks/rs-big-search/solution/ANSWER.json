@@ -1,0 +1,10 @@
+{
+  "teammate_silent_minutes": 15,
+  "permission_wait_seconds": 3570,
+  "plain_hook_limit_seconds": 5,
+  "status_without_session_header": 204,
+  "check_output_bytes": 12288,
+  "checks_run_while_subagent_works": false,
+  "reverted_patches": { "days": 30, "count": 200 },
+  "board": { "simulators": 3, "pages_beside_an_emulator": 11 }
+}

@@ -38,9 +38,26 @@ fn keep_project(connection: &Connection, project: &Project) -> Result<(), StoreE
     }
 }
 
+fn naming(path: &Path, error: StoreError) -> StoreError {
+    let StoreError::Sqlite(rusqlite::Error::SqliteFailure(code, said)) = error else {
+        return error;
+    };
+    let path = path.display().to_string();
+    let said = said.unwrap_or_else(|| code.to_string());
+    let said = if said.contains(&path) {
+        said
+    } else {
+        format!("{path}: {said}")
+    };
+    StoreError::Sqlite(rusqlite::Error::SqliteFailure(code, Some(said)))
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        Self::prepare(Connection::open(path)?)
+        Connection::open(path)
+            .map_err(StoreError::from)
+            .and_then(Self::prepare)
+            .map_err(|error| naming(path, error))
     }
 
     pub fn open_in_memory() -> Result<Self, StoreError> {
@@ -64,7 +81,11 @@ impl Store {
                 BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
                 BusEvent::SessionDeleted(id) => manage::delete(&transaction, *id)?,
-                BusEvent::Reply(_) => {}
+                BusEvent::Reply(_)
+                | BusEvent::Checkpoint(..)
+                | BusEvent::GoBack(_)
+                | BusEvent::Proof(_)
+                | BusEvent::AgentSpent(..) => {}
             }
         }
         transaction.commit()?;

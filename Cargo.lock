@@ -172,6 +172,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-bench"
+version = "0.2.0"
+dependencies = [
+ "ade-bridge",
+ "ade-core",
+ "ade-mcp",
+ "ade-project",
+ "anyhow",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "ade-board"
 version = "0.2.0"
 dependencies = [
@@ -200,6 +217,7 @@ name = "ade-bridge"
 version = "0.2.0"
 dependencies = [
  "ade-core",
+ "ade-git",
  "ade-project",
  "ade-terminal",
  "axum",
@@ -267,6 +285,7 @@ dependencies = [
 name = "ade-git"
 version = "0.2.0"
 dependencies = [
+ "ade-core",
  "chrono",
  "gix",
  "libc",

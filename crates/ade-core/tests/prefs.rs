@@ -30,6 +30,8 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         default_model: ModelChoice::Haiku,
         default_effort: Effort::Xhigh,
         orchestrator: false,
+        team_by_size: true,
+        compact_at: Some(200_000),
         reduce_motion: Some(true),
     };
 
@@ -117,4 +119,25 @@ fn a_saved_default_mode_is_kept_and_a_file_without_one_starts_in_auto() {
         Prefs::load(&file).unwrap().default_mode,
         PermissionMode::Auto
     );
+}
+
+#[test]
+fn how_the_agent_is_led_is_remembered_and_a_broken_value_costs_only_itself() {
+    let usual = Prefs::default();
+    assert!(!usual.team_by_size);
+    assert_eq!(usual.compact_at, None);
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("prefs.json");
+    let chosen = Prefs {
+        team_by_size: true,
+        compact_at: Some(300_000),
+        ..Prefs::default()
+    };
+    chosen.save(&path).unwrap();
+    assert_eq!(Prefs::load(&path).unwrap(), chosen);
+    let text = r#"{ "team_by_size": "yes", "compact_at": 5000, "orchestrator": false }"#;
+    std::fs::write(&path, text).unwrap();
+    let read = Prefs::load(&path).unwrap();
+    assert!(!read.team_by_size && !read.orchestrator);
+    assert_eq!(read.compact_at, Some(100_000));
 }
