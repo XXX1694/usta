@@ -6,7 +6,7 @@ mod support;
 
 use std::path::PathBuf;
 
-use ade_git::{End, GitError, History, NameKind, Standing, View, read_log};
+use ade_git::{Distance, End, GitError, History, NameKind, Standing, View, read_log};
 use log::{Reading, Script, assert_same, assert_told_of_its_branches, look, read};
 use support::{Repo, git};
 
@@ -73,6 +73,42 @@ fn an_old_branch_i_stand_on_is_in_the_first_part() {
     let at = part.place_of(part.head().unwrap()).unwrap();
     assert_eq!(part.commit(at).unwrap().subject.as_ref(), "step 9");
     assert_eq!(part.end(), End::Reading);
+}
+
+#[test]
+fn nothing_is_counted_across_a_gap() {
+    let theirs = Repo::with_origin();
+    let mut script = Script::new();
+    let mut tip = script.commit("main", "step 0", &[]);
+    for at in 1..=1_000 {
+        tip = script.commit("main", &format!("step {at}"), &[tip]);
+    }
+    script.put_into(&theirs.root);
+    theirs.git(&["push", "--quiet", "--force", "origin", "main"]);
+    let place = theirs.base.join("copy");
+    let from = theirs.base.join("origin.git");
+    let to = place.to_str().unwrap();
+    git(
+        &theirs.base,
+        &["clone", "--quiet", from.to_str().unwrap(), to],
+    );
+    git(&place, &["reset", "--quiet", "--hard", "HEAD~600"]);
+    let mut first = None;
+    let whole = read_log(&place, |part| first = Some(part)).unwrap();
+    let part = Reading::of(first.unwrap(), View::default(), None);
+    let mine = part.place_of(part.head().unwrap()).unwrap();
+    assert_eq!(part.commit(mine).unwrap().subject.as_ref(), "step 400");
+    assert_eq!(part.distance(), None, "the way between is not read yet");
+    assert_eq!(part.standing(mine), Standing::Untold);
+    assert_eq!(part.standing(0), Standing::OnlyThere);
+    let whole = Reading::of(whole, View::default(), Some(&part));
+    let behind = Distance {
+        ahead: 0,
+        behind: 600,
+    };
+    assert_eq!(whole.distance(), Some(behind));
+    let mine = whole.place_of(whole.head().unwrap()).unwrap();
+    assert_eq!(whole.standing(mine), Standing::Shared);
 }
 
 #[test]

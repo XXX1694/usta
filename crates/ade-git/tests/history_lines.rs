@@ -6,7 +6,7 @@ mod support;
 
 use ade_git::{History, Part, View};
 use log::{Reading, Script, assert_told_of_its_branches, look, read};
-use support::Repo;
+use support::{Repo, git};
 
 fn row(history: &History, subject: &str) -> usize {
     let mut commits = history.commits().iter();
