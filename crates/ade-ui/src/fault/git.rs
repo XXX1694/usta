@@ -223,7 +223,7 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
             "The merge stands, but it is not finished",
             "A check stopped it while somebody worked here. Nothing was thrown away.",
         )
-        .maybe(doing.asks(FINISH_OURS.to_owned())),
+        .maybe(doing.asks(there(FINISH_OURS, &doing.root))),
         Snag::Disturbed => fault(
             IconName::UsersRound,
             "Somebody else worked here meanwhile",
@@ -233,15 +233,15 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         Snag::WentOn => fault(
             IconName::UsersRound,
             "The merge is made, and somebody went on here",
-            "Look at Changes before the next commit, files of the merge may be missing there.",
+            "Nothing was pushed. Look at Changes first, files of the merge may be missing there.",
         )
-        .maybe(doing.asks(TELL_WHAT_IS_LEFT.to_owned())),
+        .maybe(doing.asks(there(TELL_WHAT_IS_LEFT, &doing.root))),
         Snag::MergePartlyThere => fault(
             IconName::GitMerge,
             "A part of a stopped merge is still here",
             "Nothing was thrown away. Look at Changes, the next commit would take that part in.",
         )
-        .maybe(doing.asks(TELL_WHAT_IS_LEFT.to_owned())),
+        .maybe(doing.asks(there(TELL_WHAT_IS_LEFT, &doing.root))),
         Snag::PrivateInTheWay => fault(
             IconName::FileLock,
             "The server brings a file you keep to yourself",
