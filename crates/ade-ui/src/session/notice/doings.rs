@@ -62,12 +62,13 @@ impl SessionView {
             Act::OpenPage(page) => cx.open_url(page),
             Act::Repair(_) => {
                 let view = cockpit.read(cx);
-                let fault = view
-                    .state()
-                    .session(id)
-                    .and_then(|session| view.fault_of_project(session.project_id?));
-                if let Some(mend) = fault.and_then(|fault| fault.main) {
-                    mend.run(&cockpit, window, cx);
+                let session = view.state().session(id);
+                let Some(project) = session.and_then(|session| session.project_id) else {
+                    return;
+                };
+                match view.fault_of_project(project).and_then(|fault| fault.main) {
+                    Some(mend) => mend.run(&cockpit, window, cx),
+                    None => cockpit.update(cx, |cockpit, cx| cockpit.open_project(project, cx)),
                 }
             }
         }

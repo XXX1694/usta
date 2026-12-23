@@ -133,6 +133,7 @@ impl Cockpit {
         if !is_claude {
             return self.settle(id, AgentStatus::Failed, NOT_STARTED.to_owned(), cx);
         }
+        self.look_at_the_ground(cx);
         let cause = if reason.starts_with(NO_FOLDER) {
             Cause::FolderMissing
         } else {
