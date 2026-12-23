@@ -4,6 +4,7 @@ mod moment;
 mod naming;
 mod picture;
 mod reel;
+mod span;
 mod word;
 
 use std::collections::{HashMap, HashSet};
@@ -16,6 +17,7 @@ pub use member::{Member, Standing};
 pub use moment::{Moment, Part};
 pub use picture::{Picture, Touched};
 pub use reel::{Reel, Stop};
+pub use span::{Span, SpanKind};
 pub use word::{Party, Word, WordKind};
 
 pub(crate) use entry::launched_agent;
@@ -64,6 +66,24 @@ impl Team {
         moment::moments(&self.entries)
     }
 
+    pub fn steps_of(&self, key: Option<EventId>, at: DateTime<Utc>) -> Vec<Arc<Entry>> {
+        let owners = self.owners();
+        let whose = |by: EventId| owners.get(&by).copied().unwrap_or(by);
+        let own = self.entries.iter().filter(|entry| {
+            let is_a_step = matches!(entry.what, What::Step(_) | What::Letter(_));
+            is_a_step && entry.from <= at && entry.by.map(whose) == key
+        });
+        own.cloned().collect()
+    }
+
+    pub fn launch_of(&self, key: EventId) -> Option<&Launch> {
+        let entry = self.entries.iter().find(|entry| entry.id == key)?;
+        match &entry.what {
+            What::Launch(launch) => Some(launch),
+            _ => None,
+        }
+    }
+
     fn owners(&self) -> HashMap<EventId, EventId> {
         let known = self.entries.iter().filter_map(|entry| match &entry.what {
             What::Report(report) => report.under.zip(entry.by),
@@ -93,7 +113,9 @@ impl Team {
         let entry = Arc::new(entry);
         let known = |other: &Arc<Entry>| other.id == entry.id;
         match self.entries.iter().rposition(known) {
-            Some(at) if self.entries[at] == entry => return false,
+            Some(at) if self.entries[at] == entry || self.entries[at].is_undone_by(&entry) => {
+                return false;
+            }
             Some(at) => self.entries[at] = entry,
             None => {
                 let after = |other: &Arc<Entry>| (other.from, other.id) > (entry.from, entry.id);
@@ -193,10 +215,10 @@ impl Teams {
     fn prompted(&mut self, event: &TraceEvent) {
         let at = whole(event.started_at);
         self.goal = Some(event.summary.clone()).filter(|goal| !goal.is_empty());
-        self.parted = self
-            .teams
-            .last()
-            .is_none_or(|team| !team.has_somebody_at_work(at));
+        self.parted = self.teams.last().is_none_or(|team| {
+            let was_there = team.began().is_some_and(|began| began <= at);
+            was_there && !team.has_somebody_at_work(at)
+        });
     }
 
     fn home_of(&self, member: EventId) -> Option<usize> {

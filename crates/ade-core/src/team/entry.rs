@@ -41,6 +41,7 @@ pub struct Launch {
     pub kind: String,
     pub name: Option<String>,
     pub task: String,
+    pub prompt: Option<String>,
     pub agent: Option<String>,
     pub back: Back,
 }
@@ -121,6 +122,10 @@ impl Entry {
 
     pub fn is_step(&self) -> bool {
         matches!(self.what, What::Step(_))
+    }
+
+    pub(super) fn is_undone_by(&self, later: &Self) -> bool {
+        self.until.is_some() && later.until.is_none()
     }
 
     pub(super) fn is_at_once(&self) -> bool {
@@ -207,6 +212,10 @@ fn launch(event: &TraceEvent) -> Launch {
             .to_owned(),
         name,
         task,
+        prompt: input
+            .get("prompt")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         agent: went_apart.then(|| launched_agent(said)).flatten(),
         back,
     }

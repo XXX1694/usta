@@ -3,6 +3,7 @@ use std::sync::Arc;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::entry::{Entry, Launch, What};
+use super::span::{Span, SpanKind, Spans};
 use crate::ids::EventId;
 use crate::timeline::RowLabel;
 use crate::toll::Toll;
@@ -55,11 +56,14 @@ pub struct Member {
     said: Option<String>,
     toll: Option<Toll>,
     ending: Option<Ending>,
+    spans: Spans,
     pub(super) waits_for: Vec<EventId>,
 }
 
 impl Member {
     pub(super) fn met(key: Option<EventId>, kind: &str, at: DateTime<Utc>) -> Self {
+        let mut spans = Spans::default();
+        spans.turn(SpanKind::Work, at);
         Self {
             key,
             by: None,
@@ -82,6 +86,7 @@ impl Member {
             said: None,
             toll: None,
             ending: None,
+            spans,
             waits_for: Vec::new(),
         }
     }
@@ -138,6 +143,10 @@ impl Member {
 
     pub fn ended(&self) -> Option<DateTime<Utc>> {
         self.ending.map(|ending| ending.at)
+    }
+
+    pub fn spans(&self) -> &[Span] {
+        self.spans.all()
     }
 
     pub fn rounds(&self) -> usize {
@@ -244,6 +253,7 @@ impl Member {
             self.round_from = at;
             self.rounds += 1;
             self.fault = None;
+            self.spans.turn(SpanKind::Work, at);
         }
     }
 
@@ -265,12 +275,16 @@ impl Member {
     pub(super) fn asks_you(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
         self.hear(at);
         self.asks.push(Arc::clone(entry));
+        self.spans.turn(SpanKind::Asks, at);
     }
 
     pub(super) fn was_answered(&mut self, ask: EventId, refused: bool, at: DateTime<Utc>) {
         self.asks.retain(|open| open.id != ask);
         self.denied += usize::from(refused);
         self.heard = self.heard.max(at);
+        if self.asks.is_empty() && self.is_open() {
+            self.spans.turn(SpanKind::Work, at);
+        }
     }
 
     pub(super) fn says(&mut self, line: &str, at: DateTime<Utc>) {
@@ -290,6 +304,7 @@ impl Member {
         self.heard = self.heard.max(at);
         self.running.clear();
         self.asks.clear();
+        self.spans.close(at);
         self.ending = Some(Ending { standing, at });
     }
 

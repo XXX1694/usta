@@ -4,7 +4,7 @@ mod common;
 
 use std::time::Duration;
 
-use ade_core::team::What;
+use ade_core::team::{SpanKind, What};
 use ade_core::{Delivery, Party, Reel, Standing, Store, Teams, TraceKind, TracePayload, WordKind};
 use chrono::TimeDelta;
 use serde_json::json;
@@ -127,6 +127,65 @@ fn whoever_never_reported_has_left_when_the_session_rests() {
     teams.hear(crew.told.last().unwrap());
     let picture = teams.latest().unwrap().picture(crew.now());
     assert!(picture.member(one).unwrap().is_open(), "it was only quiet");
+}
+
+#[test]
+fn an_older_copy_from_the_store_does_not_undo_what_was_seen() {
+    let mut crew = Crew::asked("Split the work");
+    let one = crew.launch(json!({ "description": "Add sub" }));
+    let running = crew.runs(Some(one), "make");
+    let mut done = running.clone();
+    crew.pass(4);
+    done.finished_at = Some(crew.now());
+    crew.tell(done);
+    let mut teams = crew.teams();
+    for event in &crew.told {
+        teams.hear(event);
+    }
+    assert!(!teams.hear(&running), "the store was a step behind");
+    assert_eq!(teams.latest().unwrap(), &crew.team());
+    crew.launch(json!({ "description": "Add tests" }));
+    teams.hear(crew.told.last().unwrap());
+    assert_eq!(
+        teams.all().len(),
+        1,
+        "the prompt that was read twice parts nobody"
+    );
+}
+
+#[test]
+fn a_member_knows_when_it_worked_when_it_asked_and_when_it_slept() {
+    let mut crew = Crew::asked("Split the work");
+    let one = crew.launch(json!({ "description": "Add sub", "name": "maker" }));
+    let began = crew.now();
+    let card = crew.asks(one, None);
+    crew.pass(10);
+    let answered = card.settled().with_timestamps(began, Some(crew.now()));
+    let (asked, given) = (began, crew.now());
+    crew.tell(answered);
+    crew.pass(5);
+    crew.reports(one, "First", None);
+    let slept = crew.now();
+    crew.pass(30);
+    crew.writes(None, ("maker", Some(one)), Delivery::Woke);
+    let woke = crew.now();
+    let spans: Vec<_> = crew.picture().members[0]
+        .spans()
+        .iter()
+        .map(|span| (span.kind, span.from, span.until))
+        .collect();
+    use SpanKind::{Asks, Work};
+    assert_eq!(
+        spans,
+        [
+            (Work, began, Some(asked)),
+            (Asks, asked, Some(given)),
+            (Work, given, Some(slept)),
+            (Work, woke, None),
+        ]
+    );
+    let rested = crew.picture().at_rest();
+    assert_eq!(rested.members[0].standing(), Standing::Left);
 }
 
 #[test]

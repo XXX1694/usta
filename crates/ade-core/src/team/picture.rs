@@ -294,6 +294,12 @@ impl Picture {
         }
     }
 
+    pub fn at_rest(mut self) -> Self {
+        self.lets_go(self.at);
+        self.settles();
+        self
+    }
+
     pub(super) fn lets_go(&mut self, at: DateTime<Utc>) {
         for member in &mut self.members {
             if member.is_open() && member.heard() <= at {
