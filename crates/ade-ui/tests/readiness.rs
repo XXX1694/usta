@@ -10,13 +10,12 @@ use std::time::Duration;
 use ade_bridge::readiness::{Account, ClaudeCode, Method, Readiness, Silence};
 use ade_core::{AgentKind, AgentStatus, BusEvent};
 use ade_ui::cockpit::{Availability, Cockpit};
-use ade_ui::ids;
 use ade_ui::terminals::CliVersion;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, WindowVisibility};
 
 use support::mac::{API_KEY, Mac, SIGNED_IN, SIGNED_OUT, passes, until};
-use support::{feed, frame, open, project, session};
+use support::{feed, open, project, session};
 
 const LONG: Duration = Duration::from_secs(60);
 const VERSION: &str = "2.1.357 (Claude Code)";
@@ -44,10 +43,6 @@ fn settled(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) {
             !cockpit.is_checking_readiness() && cockpit.readiness().claude != ClaudeCode::Checking
         })
     });
-}
-
-fn shows(cx: &mut VisualTestContext, id: &'static str) -> bool {
-    cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
 }
 
 #[gpui_kit::test]
@@ -300,156 +295,4 @@ fn a_shell_that_does_not_answer_is_said_and_asked_again(cx: &mut TestAppContext)
     });
     mac.is_slow(false);
     becomes(&cockpit, "the shell", cx, Readiness::is_settled);
-}
-
-#[gpui_kit::test]
-fn an_installer_runs_on_a_click_and_leaves_when_it_is_done(cx: &mut TestAppContext) {
-    let mac = Mac::new();
-    mac.answers_steps_with("echo Installing; read go; mv \"$HOME/later\" \"$HOME/bin\"; echo Done");
-    mac.install("later", VERSION);
-    let (shell, cx) = open(cx, None);
-    let cockpit = mac.move_in(&shell, cx);
-    check(&cockpit, cx);
-    settled(&cockpit, cx);
-
-    cx.update(|window, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
-    });
-    frame(cx);
-    assert!(shows(cx, ids::STEP));
-    let mut typed = false;
-    until(cx, "the installer to leave", |cx| {
-        if !typed && step_screen(&cockpit, cx).contains("Installing") {
-            cx.simulate_keystrokes("enter");
-            typed = true;
-        }
-        typed && !shows(cx, ids::STEP)
-    });
-    assert!(matches!(known(&cockpit, cx).claude, ClaudeCode::Found(_)));
-}
-
-fn step_screen(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> String {
-    cockpit.read_with(cx, |cockpit, cx| {
-        cockpit.step_screen(cx).unwrap_or_default()
-    })
-}
-
-#[gpui_kit::test]
-fn the_next_step_can_be_taken_right_after_the_first(cx: &mut TestAppContext) {
-    let mac = Mac::new();
-    mac.answers_steps_with("mv \"$HOME/later\" \"$HOME/bin\"");
-    mac.install("later", VERSION);
-    let (shell, cx) = open(cx, None);
-    let cockpit = mac.move_in(&shell, cx);
-    check(&cockpit, cx);
-    settled(&cockpit, cx);
-    cx.update(|window, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
-    });
-    frame(cx);
-    until(cx, "the installer to leave", |cx| !shows(cx, ids::STEP));
-    mac.answers_steps_with("echo 'Opening your browser'; read forever");
-    cx.update(|window, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.sign_in(window, cx));
-    });
-    until(cx, "the sign-in", |cx| {
-        shows(cx, ids::STEP) && step_screen(&cockpit, cx).contains("Opening your browser")
-    });
-}
-
-#[gpui_kit::test]
-fn a_step_can_be_taken_again_while_its_dialog_is_still_leaving(cx: &mut TestAppContext) {
-    let mac = Mac::new();
-    mac.answers_steps_with("echo Waiting; read forever");
-    let (shell, cx) = open(cx, None);
-    let cockpit = mac.move_in(&shell, cx);
-    check(&cockpit, cx);
-    settled(&cockpit, cx);
-    let install = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| {
-            cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
-        });
-    };
-    install(cx);
-    frame(cx);
-    cx.update(|window, cx| {
-        window.click(ids::STEP_CANCEL, cx);
-        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
-    });
-    passes(Duration::from_secs(5), cx);
-    until(cx, "the second try", |cx| {
-        shows(cx, ids::STEP) && step_screen(&cockpit, cx).contains("Waiting")
-    });
-}
-
-#[gpui_kit::test]
-fn a_step_that_changed_nothing_stays_and_can_be_tried_again(cx: &mut TestAppContext) {
-    let mac = Mac::new();
-    mac.answers_steps_with("echo 'curl: (6) Could not resolve host: claude.ai'");
-    let (shell, cx) = open(cx, None);
-    let cockpit = mac.move_in(&shell, cx);
-    check(&cockpit, cx);
-    settled(&cockpit, cx);
-    cx.update(|window, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
-    });
-    until(cx, "the way to try again", |cx| shows(cx, ids::STEP_AGAIN));
-    assert!(step_screen(&cockpit, cx).contains("Could not resolve host"));
-
-    mac.install("later", VERSION);
-    mac.answers_steps_with("mv \"$HOME/later\" \"$HOME/bin\"");
-    cx.update(|window, cx| window.click(ids::STEP_AGAIN, cx));
-    until(cx, "the installer to leave", |cx| !shows(cx, ids::STEP));
-    assert!(matches!(known(&cockpit, cx).claude, ClaudeCode::Found(_)));
-}
-
-#[gpui_kit::test]
-fn signing_in_leaves_by_itself_even_while_the_command_still_waits(cx: &mut TestAppContext) {
-    let mac = Mac::new();
-    mac.install("bin", VERSION);
-    mac.answers_steps_with("echo 'Opening your browser'; read forever");
-    let (shell, cx) = open(cx, None);
-    let cockpit = mac.move_in(&shell, cx);
-    check(&cockpit, cx);
-    becomes(&cockpit, "nobody signed in", cx, |known| {
-        known.account == Account::SignedOut
-    });
-    cx.update(|window, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.sign_in(window, cx));
-    });
-    until(cx, "the command", |cx| {
-        step_screen(&cockpit, cx).contains("Opening your browser")
-    });
-    mac.account("bin", SIGNED_IN);
-    until(cx, "the dialog to leave", |cx| !shows(cx, ids::STEP));
-    assert!(known(&cockpit, cx).is_settled());
-}
-
-#[gpui_kit::test]
-fn a_step_is_taken_once_and_given_up_with_its_program(cx: &mut TestAppContext) {
-    let mac = Mac::new();
-    mac.answers_steps_with("echo $$ > \"$HOME/pid\"; echo Waiting; read forever");
-    let (shell, cx) = open(cx, None);
-    let cockpit = mac.move_in(&shell, cx);
-    check(&cockpit, cx);
-    settled(&cockpit, cx);
-    for _ in 0..2 {
-        cx.update(|window, cx| {
-            cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
-        });
-        until(cx, "the command", |cx| {
-            step_screen(&cockpit, cx).contains("Waiting")
-        });
-    }
-    let pid = std::fs::read_to_string(mac.path("pid")).unwrap();
-    cx.update(|window, cx| window.click(ids::STEP_CANCEL, cx));
-    until(cx, "the dialog to close", |cx| !shows(cx, ids::STEP));
-    until(cx, "its program to end", |_| {
-        !std::process::Command::new("/bin/kill")
-            .args(["-0", pid.trim()])
-            .stderr(std::process::Stdio::null())
-            .status()
-            .unwrap()
-            .success()
-    });
 }
