@@ -236,11 +236,14 @@ impl Engine {
             return;
         };
         let before = live.session.clone();
-        if !matches!(&message, Incoming::Checked { .. }) {
-            live.heard(matches!(
-                &message,
-                Incoming::Event { event, .. } if matches!(event.kind, HookKind::SessionStart { .. })
-            ));
+        let kind = match &message {
+            Incoming::Event { event, .. } => Some(&event.kind),
+            _ => None,
+        };
+        let says_nothing_of_life = matches!(&message, Incoming::Checked { .. })
+            || matches!(kind, Some(HookKind::SessionEnd { .. }));
+        if !says_nothing_of_life {
+            live.heard(matches!(kind, Some(HookKind::SessionStart { .. })));
         }
         if matches!(&message, Incoming::Event { .. } | Incoming::Ask { .. }) {
             live.stirred = Instant::now();

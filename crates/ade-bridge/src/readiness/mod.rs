@@ -4,7 +4,7 @@ mod places;
 mod step;
 mod version;
 
-pub use account::{Account, Method, Untold, account_question, read_account};
+pub use account::{Account, Method, Untold, account_question, names_a_gateway, read_account};
 pub use claude::{ClaudeCode, Installed, Programs, Silence, programs_question, read_programs};
 pub use places::Places;
 pub use step::Step;

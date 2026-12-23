@@ -29,7 +29,7 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let stands = stands(self.cockpit.read(cx), session, cx)?;
-        self.keep_the_minutes(session, &stands, cx);
+        self.keep_the_minutes(session, cx);
         let trouble = session.trouble.as_ref();
         let opens_itself = trouble.is_some_and(|trouble| trouble.cause == Cause::NotStarted);
         let is_turned = trouble.is_some_and(|trouble| self.notice.turned == Some(trouble.since));

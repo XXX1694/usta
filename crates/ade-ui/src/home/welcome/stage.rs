@@ -17,6 +17,8 @@ const NAME: &str = "Usta";
 const CHOOSE: &str = "Choose a folder";
 const DROP: &str = "Or drop it on this window";
 const DEMO: &str = "See a demo";
+const GO_ON: &str = "Go on anyway";
+const WHY_GO_ON: &str = "If your company signs you in another way";
 
 fn brand(cx: &App) -> Div {
     h_flex()
@@ -45,6 +47,17 @@ impl Welcome {
             .on_click(move |_, window, cx| projects::pick_to_begin(&cockpit, window, cx))
     }
 
+    fn past(&self, cx: &App) -> Button {
+        let cockpit = self.cockpit.clone();
+        Button::new(ids::WELCOME_GO_ON)
+            .label(GO_ON)
+            .tooltip(WHY_GO_ON)
+            .word(cx.theme().muted_foreground, cx)
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.go_on_without_an_account(cx));
+            })
+    }
+
     fn acts(&self, now: Now, told: &Told, cx: &App) -> Div {
         let id = match now {
             Now::Claude => ids::WELCOME_INSTALL,
@@ -54,7 +67,12 @@ impl Welcome {
         let act = mend::act(id, told, &self.cockpit, cx)
             .map(|act| act.commit(false, cx).track_focus(&self.first));
         let other = mend::other_way(ids::WELCOME_CONSOLE, told, &self.cockpit, cx);
-        h_flex().gap(space::S2).children(act).children(other)
+        let past = (now == Now::Account && told.step.is_some()).then(|| self.past(cx));
+        h_flex()
+            .gap(space::S2)
+            .children(act)
+            .children(other)
+            .children(past)
     }
 
     fn below(&self, now: Now, told: &Told, cx: &App) -> Option<Div> {

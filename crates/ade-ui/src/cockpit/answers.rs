@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use ade_core::{Cause, SessionId, TaskSession, time};
+use ade_core::{AgentKind, Cause, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context, Task};
 
@@ -13,7 +13,8 @@ const NEVER_ANNOUNCED: [char; 3] = ['/', '!', '#'];
 pub enum Wait {
     Start,
     Return,
-    Account,
+    Question,
+    Look,
     SignIn,
     Reset,
     Answer,
@@ -21,7 +22,10 @@ pub enum Wait {
 
 impl Wait {
     pub fn is_firm(self) -> bool {
-        matches!(self, Wait::Start | Wait::Return | Wait::Account)
+        matches!(
+            self,
+            Wait::Start | Wait::Return | Wait::Question | Wait::Look
+        )
     }
 }
 
@@ -29,6 +33,7 @@ pub(super) struct Sent {
     text: String,
     at: DateTime<Utc>,
     is_late: bool,
+    is_seen: bool,
     _clock: Task<()>,
 }
 
@@ -41,7 +46,9 @@ fn is_answered(session: &TaskSession, sent: &Sent) -> bool {
 impl Cockpit {
     pub(super) fn expect_an_answer(&mut self, id: SessionId, text: &str, cx: &mut Context<Self>) {
         let is_told = self.state.session(id).is_some_and(|session| {
-            !session.main_agent_works() && !text.starts_with(NEVER_ANNOUNCED)
+            session.agent == AgentKind::Claude
+                && !session.main_agent_works()
+                && !text.starts_with(NEVER_ANNOUNCED)
         });
         if !is_told {
             return;
@@ -60,6 +67,7 @@ impl Cockpit {
             text: text.to_owned(),
             at: time::now(),
             is_late: false,
+            is_seen: false,
             _clock: clock,
         };
         self.links.sent.insert(id, sent);
@@ -87,11 +95,41 @@ impl Cockpit {
         Some(&sent.text)
     }
 
+    pub(super) fn lies_unseen(&self, id: SessionId) -> bool {
+        self.links
+            .sent
+            .get(&id)
+            .is_some_and(|sent| sent.is_late && !sent.is_seen)
+    }
+
+    pub fn can_send_again(&self, id: SessionId) -> bool {
+        self.unanswered(id).is_some() && !self.lies_unseen(id)
+    }
+
+    pub(super) fn note_the_looks(&mut self, cx: &mut Context<Self>) {
+        let seen: Vec<SessionId> = self
+            .links
+            .sent
+            .iter()
+            .filter(|(id, sent)| sent.is_late && !sent.is_seen && self.sees_the_agent(**id, cx))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in seen {
+            if let Some(sent) = self.links.sent.get_mut(&id) {
+                sent.is_seen = true;
+                cx.notify();
+            }
+        }
+    }
+
     pub fn is_being_heard(&self, id: SessionId) -> bool {
         self.links.sent.get(&id).is_some_and(|sent| !sent.is_late)
     }
 
     pub fn send_again(&mut self, id: SessionId, cx: &mut Context<Self>) -> bool {
+        if !self.can_send_again(id) {
+            return false;
+        }
         let Some(sent) = self.links.sent.remove(&id) else {
             return false;
         };
@@ -113,13 +151,12 @@ impl Cockpit {
                 let runs_again = begins_anew || self.can_resume(id, cx);
                 return runs_again.then_some(Wait::Return);
             }
+            Some(SendBlock::Asks) if self.lies_unseen(id) => return Some(Wait::Look),
+            Some(SendBlock::Asks) => return Some(Wait::Question),
             Some(SendBlock::CardOpen) | None => {}
         }
         if self.is_signed_out(session) {
-            return Some(match self.readiness().account.needs_sign_in() {
-                true => Wait::Account,
-                false => Wait::SignIn,
-            });
+            return Some(Wait::SignIn);
         }
         if self.unanswered(id).is_some() {
             return Some(Wait::Answer);

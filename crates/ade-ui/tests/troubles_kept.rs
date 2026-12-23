@@ -256,3 +256,55 @@ fn a_limit_near_its_end_says_when_it_resets(cx: &mut TestAppContext) {
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(session))]);
     assert!(!shows(ids::PLAN_NEAR, cx) && shows(ids::PLAN_USAGE, cx));
 }
+
+#[gpui_kit::test]
+fn a_full_conversation_that_does_not_run_leads_on(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    for (cause, headline_is, main) in [
+        (
+            Cause::ContextFull,
+            "This conversation got too long for Claude",
+            "Resume",
+        ),
+        (
+            Cause::Refused,
+            "Claude did not accept this request",
+            "Edit message",
+        ),
+    ] {
+        let mut session = support::session(&harbor, "Fix the total", AgentStatus::NeedsYou);
+        session.agent_session = Some("6020c294-1a2b-4c3d-8e9f-001122334455".to_owned());
+        session.trouble = Some(Trouble::new(cause).cutting_short(true));
+        let session = rested(session);
+        listed(&shell, cx, harbor.clone(), &session);
+        assert_eq!(headline(cx), headline_is);
+        assert_eq!(offers(cx), main, "{headline_is}");
+        assert!(
+            main == "Resume" || shows(ids::SESSION_NOTICE_ALSO, cx),
+            "there is a way to run it again"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn the_limit_of_one_model_counts_down_too(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let mut session = limited(&harbor, 90);
+    if let Some(trouble) = &mut session.trouble {
+        trouble.cause = Cause::Limit(Limit::Model("Opus".to_owned()));
+    }
+    listed(&shell, cx, harbor, &session);
+    assert_eq!(headline(cx), "Your Opus limit is used up");
+    let woken = Rc::new(Cell::new(0));
+    let counted = woken.clone();
+    let view = shell.read_with(cx, |shell, _| shell.session().clone());
+    let _watching =
+        cx.update(|_, cx| cx.observe(&view, move |_, _| counted.set(counted.get() + 1)));
+    for _ in 0..180 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        frame(cx);
+    }
+    assert!((1..=4).contains(&woken.get()), "{} times", woken.get());
+}

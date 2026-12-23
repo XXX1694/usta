@@ -7,6 +7,7 @@ use ade_core::{AgentKind, BusEvent, Cause, ModelChoice, SessionId, TaskSession, 
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
+use super::gateways::Gateways;
 use super::{Change, Cockpit, Link, PanelTab, Watching, nothing_was_said};
 use crate::trouble::GO_ON;
 
@@ -19,7 +20,6 @@ const LOOKS_AFTER: [Duration; 4] = [
 const LOOKS_EVERY: Duration = Duration::from_secs(30);
 const JUST_AFTER: Duration = Duration::from_millis(50);
 const LOOKS_AT_THE_CLOCK: Duration = Duration::from_secs(60);
-const MIDDLEMEN: [&str; 2] = ["proxy", "certificate"];
 
 pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
 
@@ -38,6 +38,8 @@ pub(super) struct Repairs {
     eyes: Option<Watching>,
     waits_for_a_step: bool,
     waits_for_claude: bool,
+    was_out: bool,
+    pub(super) gateways: Gateways,
     signed_out: HashSet<SessionId>,
     missing: HashSet<SessionId>,
     to_restart: HashSet<SessionId>,
@@ -52,10 +54,7 @@ impl Repairs {
 }
 
 fn is_offline(trouble: &Trouble) -> bool {
-    let words = trouble.said.as_deref().unwrap_or_default().to_lowercase();
-    trouble.cause == Cause::Offline
-        && !trouble.is_over
-        && !MIDDLEMEN.iter().any(|middleman| words.contains(middleman))
+    trouble.cause == Cause::Offline && !trouble.is_over && !trouble.is_behind_a_middleman()
 }
 
 fn wants_an_account(session: &TaskSession) -> bool {
@@ -63,6 +62,13 @@ fn wants_an_account(session: &TaskSession) -> bool {
         .trouble
         .as_ref()
         .is_some_and(|trouble| trouble.cause.needs_an_account() && !trouble.is_over)
+}
+
+fn is_gone(session: &TaskSession) -> bool {
+    session
+        .trouble
+        .as_ref()
+        .is_some_and(|trouble| trouble.cause == Cause::ConversationGone)
 }
 
 fn wants_claude(session: &TaskSession) -> bool {
@@ -82,6 +88,7 @@ impl Cockpit {
             session.agent == AgentKind::Claude
                 && session.agent_session.is_some()
                 && !nothing_was_said(session)
+                && !is_gone(session)
                 && self.can_return_to_its_worktree(session)
         })
     }
@@ -94,9 +101,11 @@ impl Cockpit {
     }
 
     pub fn is_signed_out(&self, session: &TaskSession) -> bool {
+        let seems_out = self.readiness().account.needs_sign_in()
+            && !self.goes_on_without_an_account()
+            && !self.repairs.gateways.has(&session.project_root);
         session.agent == AgentKind::Claude
-            && (wants_an_account(session)
-                || session.prompt.is_empty() && self.readiness().account.needs_sign_in())
+            && (wants_an_account(session) || session.prompt.is_empty() && seems_out)
     }
 
     pub fn go_on(&mut self, id: SessionId, window: &mut Window, cx: &mut Context<Self>) -> Going {
@@ -105,7 +114,7 @@ impl Cockpit {
             .state
             .session(id)
             .and_then(|session| session.trouble.as_ref())
-            .is_some_and(|trouble| trouble.cause.needs_an_account());
+            .is_some_and(|trouble| trouble.cause.is_read_at_the_start());
         if runs && !has_an_old_sign_in {
             return match self.send_prompt_to(id, GO_ON, cx) {
                 true => Going::Sent,
@@ -178,6 +187,8 @@ impl Cockpit {
     }
 
     pub(super) fn follow_troubles(&mut self, cx: &mut Context<Self>) {
+        self.note_the_looks(cx);
+        self.look_for_gateways(cx);
         self.follow_the_account(cx);
         self.follow_the_install(cx);
         self.follow_the_connection(cx);
@@ -206,25 +217,40 @@ impl Cockpit {
             .filter(|session| wants_an_account(session) || self.starts_signed_out(session, cx))
             .map(|session| session.id)
             .collect();
-        let was_out = !self.repairs.signed_out.is_empty();
-        self.repairs.waits_for_a_step = !waiting.is_empty() || was_out;
-        if !self.repairs.waits_for_a_step {
+        let state = &self.state;
+        self.repairs.signed_out.retain(|id| {
+            state
+                .session(*id)
+                .is_some_and(|session| wants_an_account(session) || session.prompt.is_empty())
+        });
+        let waits = !waiting.is_empty() || !self.repairs.signed_out.is_empty();
+        self.repairs.waits_for_a_step = waits;
+        if !waits {
+            self.repairs.was_out = false;
             return;
         }
         if self.readiness().account.needs_sign_in() {
+            self.repairs.was_out = true;
             self.repairs.signed_out.extend(waiting);
             return;
         }
         let signed_in = matches!(self.readiness().account, Account::SignedIn(_));
-        if !signed_in || !was_out || self.open_step(cx).is_some() {
+        let is_proven = self.repairs.was_out || self.has_just_signed_in(cx);
+        if !signed_in || !is_proven || self.open_step(cx).is_some() {
             return;
         }
-        for id in std::mem::take(&mut self.repairs.signed_out) {
+        self.repairs.was_out = false;
+        let mut waited = std::mem::take(&mut self.repairs.signed_out);
+        waited.extend(waiting);
+        for id in waited {
             let Some(session) = self.state.session(id) else {
                 continue;
             };
+            let signed_in_there = self.sees_the_agent(id, cx) && !self.has_just_signed_in(cx);
             if session.prompt.is_empty() && self.is_running(id, cx) {
-                self.repairs.to_restart.insert(id);
+                if !signed_in_there {
+                    self.repairs.to_restart.insert(id);
+                }
                 cx.notify();
             } else {
                 self.ease(id, cx);
@@ -283,12 +309,15 @@ impl Cockpit {
             let pauses = LOOKS_AFTER
                 .into_iter()
                 .chain(std::iter::repeat(LOOKS_EVERY));
+            let mut was_away = false;
             for pause in pauses {
                 cx.background_executor().timer(pause).await;
                 let probe = probe.clone();
-                if cx.background_spawn(async move { probe() }).await {
+                let is_there = cx.background_spawn(async move { probe() }).await;
+                if is_there && was_away {
                     break;
                 }
+                was_away |= !is_there;
             }
             this.update(cx, |this, cx| this.connection_is_back(cx)).ok();
         }));
@@ -299,8 +328,10 @@ impl Cockpit {
         let next = self
             .state
             .active_sessions()
-            .filter(|session| session.waits_for_time(now))
-            .filter_map(|session| session.trouble.as_ref()?.resets_at)
+            .filter_map(|session| {
+                let trouble = session.trouble.as_ref()?;
+                trouble.left(now).and(trouble.resets_at)
+            })
             .min();
         let Some(next) = next else {
             self.repairs.reset = None;

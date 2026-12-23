@@ -93,6 +93,7 @@ pub const SESSION_RESUME: &str = "session-resume";
 pub const SESSION_ENDED: &str = "session-ended";
 pub const SESSION_STARTING: &str = "session-starting";
 pub const SESSION_NOTICE: &str = "session-notice";
+pub const SESSION_NOTICE_COMMAND: &str = "session-notice-command";
 pub const SESSION_NOTICE_SIGN: &str = "session-notice-sign";
 pub const SESSION_NOTICE_MAIN: &str = "session-notice-main";
 pub const SESSION_NOTICE_ALSO: &str = "session-notice-also";
