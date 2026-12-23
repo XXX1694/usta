@@ -2,7 +2,7 @@
 
 mod common;
 
-use ade_core::{Delivery, EventId, Standing, TraceKind, WordKind};
+use ade_core::{Delivery, EventId, Standing, ToolStatus, TraceKind, WordKind};
 use chrono::TimeDelta;
 use serde_json::json;
 
@@ -138,4 +138,41 @@ fn an_agent_with_a_long_command_stays_in_its_team() {
     let picture = crew.picture();
     let told: Vec<&str> = picture.members.iter().map(|it| it.task()).collect();
     assert_eq!(told, ["Build all", "Write the docs"]);
+}
+
+#[test]
+fn agents_the_person_stopped_are_nobody_twice_either() {
+    let mut crew = Crew::asked("Three at once");
+    let launches = ["Add sub", "Add mul", "Add div"].map(|task| crew.waited_for(task));
+    crew.pass(2);
+    let working = ["a.rs", "b.rs", "c.rs"].map(|path| nameless(&mut crew, path));
+    crew.pass(2);
+    let left = crew.picture().at_rest();
+    assert_eq!(left.members.len(), 3, "nobody told how they ended");
+    assert!(
+        left.members
+            .iter()
+            .all(|it| it.standing() == Standing::Left)
+    );
+
+    crew.reports(working[0], "Added.", None);
+    for launch in launches {
+        let stopped = crew
+            .turn
+            .launch(&launch.summary, ToolStatus::Failed, Some("Interrupted"));
+        let mut over = launch.with_payload(stopped.payload);
+        over.finished_at = Some(crew.now());
+        crew.tell(over);
+    }
+    let picture = crew.picture().at_rest();
+    let count = |wanted: Standing| {
+        let all = picture.members.iter().map(|it| it.standing());
+        all.filter(|it| *it == wanted).count()
+    };
+    assert_eq!(
+        count(Standing::Left),
+        0,
+        "whoever worked is among the stopped"
+    );
+    assert_eq!((count(Standing::Done), picture.stopped()), (1, 2));
 }

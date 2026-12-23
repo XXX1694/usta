@@ -38,6 +38,7 @@ pub struct Picture {
     pub files: Vec<Touched>,
     pub(super) unplaced: Vec<Member>,
     pub(super) doubles: usize,
+    pub(super) doubles_over: usize,
     pub(super) slept: TimeDelta,
 }
 
@@ -52,6 +53,7 @@ impl Picture {
             files: Vec::new(),
             unplaced: Vec::new(),
             doubles: 0,
+            doubles_over: 0,
             slept: TimeDelta::zero(),
         }
     }
@@ -87,6 +89,12 @@ impl Picture {
         let all = self.members.iter().map(Member::standing);
         let busy = all.filter(|it| matches!(it, Standing::Starts | Standing::Works));
         busy.count().saturating_sub(self.doubles)
+    }
+
+    pub fn stopped(&self) -> usize {
+        let all = self.members.iter().map(Member::standing);
+        let stopped = all.filter(|it| *it == Standing::Stopped);
+        stopped.count().saturating_sub(self.doubles_over)
     }
 
     pub fn busy(&self) -> usize {

@@ -6,11 +6,12 @@ use ade_core::{
 };
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::team::TeamView;
-use ade_ui::{Shell, stage};
+use ade_ui::{Shell, ids, stage};
 use chrono::TimeDelta;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{
-    App, ElementId, Entity, Subscription, TestAppContext, VisualTestContext, Window, px, size,
+    App, ElementId, Entity, Pixels, Subscription, TestAppContext, VisualTestContext, Window, px,
+    size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -222,6 +223,19 @@ impl Set<'_> {
             BusEvent::Trace(Arc::new(event.with_timestamps(at, Some(at))))
         });
         feed(&self.shell, self.cx, told.collect());
+        self.rest();
+    }
+
+    pub fn narrows_unrested(&mut self, panel: Pixels) {
+        self.cockpit
+            .update(self.cx, |cockpit, cx| cockpit.size_panel(panel, cx));
+        frame(self.cx);
+        let is_as_wide = |window: &mut Window| window.find(ids::TEAM).bounds().size.width == panel;
+        assert!(self.cx.update(|window, _| is_as_wide(window)), "it moved");
+    }
+
+    pub fn widens_to(&mut self, panel: Pixels) {
+        self.narrows_unrested(panel);
         self.rest();
     }
 

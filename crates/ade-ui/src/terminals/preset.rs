@@ -74,15 +74,14 @@ impl Preset {
     }
 
     pub fn command<'a>(self, host: impl Into<Host<'a>>, session: &TaskSession) -> Command {
-        let host = host.into();
-        let tab = |conversation| tab_line(host.claude, session, conversation) + &host.flags();
+        let Host { shell, claude, .. } = host.into();
         let line = match self {
-            Preset::Shell => return Command::login_shell(host.shell),
-            Preset::Claude => tab(Conversation::New),
-            Preset::ClaudeContinue => tab(Conversation::Last),
+            Preset::Shell => return Command::login_shell(shell),
+            Preset::Claude => tab_line(claude, session, Conversation::New),
+            Preset::ClaudeContinue => tab_line(claude, session, Conversation::Last),
             Preset::Codex => CODEX.to_owned(),
         };
-        Command::in_login_shell(host.shell, line)
+        Command::in_login_shell(shell, line)
     }
 }
 
@@ -307,10 +306,15 @@ mod tests {
         for command in [
             agent_command(host, &asking, None),
             resume_command(host, &asking, id, None).unwrap(),
-            Preset::Claude.command(host, &asking),
-            Preset::ClaudeContinue.command(host, &asking),
         ] {
             assert!(command.args[3].ends_with(given), "{}", command.display());
+        }
+        for tab in [Preset::Claude, Preset::ClaudeContinue] {
+            let line = &tab.command(host, &asking).args[3];
+            assert!(
+                !line.contains("--settings"),
+                "nobody listens to a tab: {line}"
+            );
         }
         let codex = session(AgentKind::Codex, PermissionMode::Default);
         assert_eq!(agent_command(host, &codex, None).args[3], CODEX);
