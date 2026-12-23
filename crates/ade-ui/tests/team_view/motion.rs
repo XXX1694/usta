@@ -1,5 +1,5 @@
 use crate::stage::{BEATS, Set, WIDE, set};
-use crate::support::wakeups::{live_for, watch};
+use crate::support::wakeups::{let_the_toolkit_rest, live_for, watch};
 use ade_core::{AgentStatus, Scene};
 use ade_ui::team::TeamView;
 use ade_ui::{ids, prefs, stage};
@@ -95,6 +95,7 @@ fn with_reduced_motion_a_team_at_work_wakes_nothing(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_open_team_asks_for_no_more_frames_than_the_chat_beside_it(cx: &mut TestAppContext) {
     let set = set(Scene::TeamCrowd, WIDE, cx);
+    let_the_toolkit_rest(set.cx);
     let woke = watch(&set.shell, set.cx);
     live_for(Duration::from_secs(2), set.cx);
     assert!(woke.frames() <= 2 * BEATS + 2, "{} frames", woke.frames());
