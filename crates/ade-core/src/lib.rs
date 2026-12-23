@@ -7,6 +7,7 @@ pub mod error;
 pub mod handoff;
 pub mod ids;
 pub mod layout;
+pub mod letter;
 pub mod model;
 pub mod prefs;
 pub mod project;
@@ -14,10 +15,12 @@ pub mod recorder;
 pub mod reply;
 pub mod session;
 pub mod store;
+pub mod team;
 pub mod telemetry;
 pub mod time;
 pub mod timeline;
 pub mod toil;
+pub mod toll;
 pub mod trace;
 pub mod trouble;
 pub mod unsent;
@@ -30,6 +33,7 @@ pub use error::{StoreError, StoreTrouble};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
+pub use letter::{Delivery, Letter};
 pub use model::{Effort, ModelChoice};
 pub use prefs::{PREFS_FILE, Prefs, PrefsError};
 pub use project::{Project, Surface, reordered};
@@ -39,12 +43,14 @@ pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
 pub use store::{EarlierCount, EarlierTitle, Store, projects_left_in, set_aside};
+pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{
     FileChange, RowKind, RowLabel, Subagent, SubagentState, Timeline, TimelineChange, TimelineItem,
     ToolRow,
 };
 pub use toil::Toil;
+pub use toll::Toll;
 pub use trace::{
     BOARD, PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
     TracePayload, board_platform, refused_by_claude,

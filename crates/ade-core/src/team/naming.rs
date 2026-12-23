@@ -62,10 +62,7 @@ mod tests {
             read(json!({}), "@fix-1 Repair the header"),
             named("fix-1", "Repair the header")
         );
-        assert_eq!(
-            read(json!({}), "@docs — README"),
-            named("docs", "README")
-        );
+        assert_eq!(read(json!({}), "@docs — README"), named("docs", "README"));
         assert_eq!(read(json!({}), "@docs"), named("docs", "@docs"));
     }
 

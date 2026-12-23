@@ -1,0 +1,239 @@
+mod entry;
+mod member;
+mod moment;
+mod naming;
+mod picture;
+mod reel;
+mod word;
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use chrono::{DateTime, TimeDelta, Utc};
+
+pub use entry::{Answer, Ask, Back, Edit, Entry, Launch, Report, Step, What};
+pub use member::{Member, Standing};
+pub use moment::{Moment, Part};
+pub use picture::{Picture, Touched};
+pub use reel::{Reel, Stop};
+pub use word::{Party, Word, WordKind};
+
+pub(crate) use entry::launched_agent;
+
+use crate::ids::EventId;
+use crate::letter::Delivery;
+use crate::trace::{TraceEvent, TraceKind};
+use entry::whole;
+
+const MOST_ENTRIES: usize = 3_000;
+const MOST_TEAMS: usize = 4;
+const STILL_HERE: TimeDelta = TimeDelta::minutes(15);
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Team {
+    goal: Option<String>,
+    entries: Vec<Arc<Entry>>,
+    members: HashSet<EventId>,
+    let_go: Option<DateTime<Utc>>,
+    revision: u64,
+}
+
+impl Team {
+    pub fn goal(&self) -> Option<&str> {
+        self.goal.as_deref()
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.members.is_empty()
+    }
+
+    pub fn began(&self) -> Option<DateTime<Utc>> {
+        self.entries.iter().map(|entry| entry.from).min()
+    }
+
+    pub fn heard(&self) -> Option<DateTime<Utc>> {
+        let last = |entry: &Arc<Entry>| entry.until.unwrap_or(entry.from);
+        self.entries.iter().map(last).max()
+    }
+
+    pub fn moments(&self) -> Vec<Moment> {
+        moment::moments(&self.entries)
+    }
+
+    fn owners(&self) -> HashMap<EventId, EventId> {
+        let known = self.entries.iter().filter_map(|entry| match &entry.what {
+            What::Report(report) => report.under.zip(entry.by),
+            _ => None,
+        });
+        known.filter(|(under, by)| under != by).collect()
+    }
+
+    pub fn picture(&self, at: DateTime<Utc>) -> Picture {
+        self.pictured(&self.moments(), at)
+    }
+
+    pub(super) fn pictured(&self, moments: &[Moment], at: DateTime<Utc>) -> Picture {
+        let owners = self.owners();
+        let mut picture = Picture::blank(self.began().unwrap_or(at), at);
+        for moment in moments.iter().take_while(|moment| moment.at <= at) {
+            picture.see(moment, &owners);
+        }
+        if let Some(let_go) = self.let_go.filter(|let_go| *let_go <= at) {
+            picture.lets_go(let_go);
+        }
+        picture.settles();
+        picture
+    }
+
+    fn put(&mut self, entry: Entry) -> bool {
+        let entry = Arc::new(entry);
+        let known = |other: &Arc<Entry>| other.id == entry.id;
+        match self.entries.iter().rposition(known) {
+            Some(at) if self.entries[at] == entry => return false,
+            Some(at) => self.entries[at] = entry,
+            None => {
+                let after = |other: &Arc<Entry>| (other.from, other.id) > (entry.from, entry.id);
+                let at = self.entries.iter().rposition(|other| !after(other));
+                self.entries.insert(at.map_or(0, |at| at + 1), entry);
+                self.forget_old_steps();
+            }
+        }
+        self.revision += 1;
+        true
+    }
+
+    fn forget_old_steps(&mut self) {
+        if self.entries.len() <= MOST_ENTRIES {
+            return;
+        }
+        if let Some(oldest) = self.entries.iter().position(|entry| entry.is_step()) {
+            self.entries.remove(oldest);
+        }
+    }
+
+    fn welcome(&mut self, member: Option<EventId>) {
+        self.members.extend(member);
+    }
+
+    fn has_somebody_at_work(&self, at: DateTime<Utc>) -> bool {
+        let picture = self.picture(at);
+        let mut open = picture.members.iter().filter(|member| member.is_open());
+        open.any(|member| at - member.heard() < STILL_HERE)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Teams {
+    teams: Vec<Team>,
+    goal: Option<String>,
+    parted: bool,
+}
+
+impl Teams {
+    pub fn from_events<'a>(events: impl IntoIterator<Item = &'a TraceEvent>) -> Self {
+        let mut teams = Self::default();
+        for event in events {
+            teams.hear(event);
+        }
+        teams
+    }
+
+    pub fn all(&self) -> &[Team] {
+        &self.teams
+    }
+
+    pub fn latest(&self) -> Option<&Team> {
+        self.teams.last()
+    }
+
+    pub fn let_go(&mut self, at: DateTime<Utc>) -> bool {
+        let Some(team) = self.teams.last_mut() else {
+            return false;
+        };
+        let at = whole(at);
+        if team.let_go.is_some_and(|known| known >= at) {
+            return false;
+        }
+        team.let_go = Some(at);
+        team.revision += 1;
+        true
+    }
+
+    pub fn hear(&mut self, event: &TraceEvent) -> bool {
+        if event.kind == TraceKind::Prompt {
+            self.prompted(event);
+            return false;
+        }
+        let Some(entry) = Entry::of(event) else {
+            return false;
+        };
+        let Some(place) = self.place_of(&entry) else {
+            return false;
+        };
+        let team = &mut self.teams[place];
+        match &entry.what {
+            What::Launch(_) => team.welcome(Some(entry.id)),
+            _ => team.welcome(entry.by),
+        }
+        let wakes =
+            matches!(&entry.what, What::Letter(letter) if letter.delivery == Delivery::Woke);
+        let is_news = team.put(entry);
+        if is_news && wakes {
+            let stirred = self.teams.remove(place);
+            self.teams.push(stirred);
+            self.parted = false;
+        }
+        is_news
+    }
+
+    fn prompted(&mut self, event: &TraceEvent) {
+        let at = whole(event.started_at);
+        self.goal = Some(event.summary.clone()).filter(|goal| !goal.is_empty());
+        self.parted = self
+            .teams
+            .last()
+            .is_none_or(|team| !team.has_somebody_at_work(at));
+    }
+
+    fn home_of(&self, member: EventId) -> Option<usize> {
+        let knows = |team: &Team| team.members.contains(&member);
+        self.teams.iter().rposition(knows)
+    }
+
+    fn place_of(&mut self, entry: &Entry) -> Option<usize> {
+        let known = |team: &Team| team.entries.iter().any(|other| other.id == entry.id);
+        if let Some(place) = self.teams.iter().rposition(known) {
+            return Some(place);
+        }
+        if let Some(place) = entry.by.and_then(|by| self.home_of(by)) {
+            return Some(place);
+        }
+        if let What::Letter(letter) = &entry.what
+            && letter.delivery == Delivery::Woke
+            && let Some(place) = letter.member.and_then(|member| self.home_of(member))
+        {
+            return Some(place);
+        }
+        let joins = matches!(entry.what, What::Launch(_)) || entry.by.is_some();
+        if joins && (self.parted || self.teams.is_empty()) {
+            self.open_a_team();
+        }
+        let last = self.teams.len().checked_sub(1)?;
+        (joins || !self.parted).then_some(last)
+    }
+
+    fn open_a_team(&mut self) {
+        self.teams.push(Team {
+            goal: self.goal.clone(),
+            ..Team::default()
+        });
+        self.parted = false;
+        if self.teams.len() > MOST_TEAMS {
+            self.teams.remove(0);
+        }
+    }
+}

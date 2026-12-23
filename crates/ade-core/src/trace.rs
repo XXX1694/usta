@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 use crate::activity::DetailLevel;
 use crate::asked::Asked;
 use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
+use crate::letter::Delivery;
 use crate::session::{GateStatus, Stage};
 use crate::time;
+use crate::toll::Toll;
 
 pub const SUBAGENT_WROTE: &str = "Message from a subagent";
 const REFUSED_BY_CLAUDE: &str = "denied-";
@@ -33,6 +35,7 @@ pub enum TraceKind {
     Question,
     Subagent,
     Drawing,
+    Letter,
 }
 
 impl TraceKind {
@@ -47,7 +50,8 @@ impl TraceKind {
             | TraceKind::Error
             | TraceKind::Question
             | TraceKind::Subagent
-            | TraceKind::Drawing => DetailLevel::Activity,
+            | TraceKind::Drawing
+            | TraceKind::Letter => DetailLevel::Activity,
             TraceKind::Thought
             | TraceKind::ToolCall
             | TraceKind::FileEdit
@@ -75,6 +79,7 @@ impl TraceKind {
             TraceKind::Question => "Question",
             TraceKind::Subagent => "Subagent",
             TraceKind::Drawing => "Drawing",
+            TraceKind::Letter => "Letter",
         }
     }
 }
@@ -178,6 +183,23 @@ pub enum TracePayload {
     },
     Redrawn {
         drawing: EventId,
+    },
+    Letter {
+        to: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        member: Option<EventId>,
+        text: String,
+        #[serde(default)]
+        delivery: Delivery,
+    },
+    Report {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        under: Option<EventId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        toll: Option<Toll>,
     },
 }
 

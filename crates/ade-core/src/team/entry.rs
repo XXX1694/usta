@@ -124,7 +124,8 @@ impl Entry {
     }
 
     pub(super) fn is_at_once(&self) -> bool {
-        self.until.is_some_and(|until| until <= self.from)
+        let has_no_length = matches!(self.what, What::Report(_) | What::Fault(_) | What::Said(_));
+        has_no_length || self.until.is_some_and(|until| until <= self.from)
     }
 }
 
@@ -137,9 +138,7 @@ fn what_of(event: &TraceEvent) -> Option<What> {
     }
     match (event.kind, &event.payload) {
         (TraceKind::Subagent, _) => event.parent_id.map(|_| What::Report(report(event))),
-        (TraceKind::Permission, TracePayload::Permission { decision, .. })
-            if event.was_asked() =>
-        {
+        (TraceKind::Permission, TracePayload::Permission { decision, .. }) if event.was_asked() => {
             Some(What::Ask(Ask {
                 what: event.summary.clone(),
                 is_question: false,

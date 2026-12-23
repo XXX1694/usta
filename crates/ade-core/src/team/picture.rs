@@ -110,29 +110,21 @@ impl Picture {
             return &mut self.main;
         };
         let known = |member: &Member| member.key() == Some(key);
-        let at = self
-            .members
-            .iter()
-            .position(known)
-            .unwrap_or_else(|| {
-                let met = Member::met(Some(key), &entry.agent, entry.from);
-                self.members.push(met);
-                self.members.len() - 1
-            });
+        let at = self.members.iter().position(known).unwrap_or_else(|| {
+            let met = Member::met(Some(key), &entry.agent, entry.from);
+            self.members.push(met);
+            self.members.len() - 1
+        });
         &mut self.members[at]
     }
 
-    fn say(&mut self, kind: WordKind, from: Party, to: Party, entry: &Arc<Entry>) {
-        let at = match kind {
-            WordKind::Report => entry.until.unwrap_or(entry.from),
-            _ => entry.from,
-        };
+    fn say(&mut self, kind: WordKind, (from, to): (Party, Party), said: &Moment) {
         self.words.push(Word {
             kind,
             from,
             to,
-            at,
-            entry: Arc::clone(entry),
+            at: said.at,
+            entry: Arc::clone(&said.entry),
         });
     }
 
@@ -162,34 +154,25 @@ impl Picture {
     }
 
     pub(super) fn see(&mut self, moment: &Moment, owners: &HashMap<EventId, EventId>) {
-        let entry = &moment.entry;
-        let by = entry.by.map(|by| owners.get(&by).copied().unwrap_or(by));
-        let (opens, closes) = match moment.part {
-            Part::Opens => (true, false),
-            Part::Closes => (false, true),
-            Part::Whole => (true, true),
-        };
-        let at = moment.at;
-        if opens {
-            self.opens(entry, by, at, closes);
+        let by = moment.entry.by;
+        let by = by.map(|by| owners.get(&by).copied().unwrap_or(by));
+        if moment.part != Part::Closes {
+            self.opens(moment, by);
         }
-        if closes {
-            self.closes(entry, by, at);
+        if moment.part != Part::Opens {
+            self.closes(moment, by);
         }
     }
 
-    fn opens(
-        &mut self,
-        entry: &Arc<Entry>,
-        by: Option<EventId>,
-        at: DateTime<Utc>,
-        at_once: bool,
-    ) {
+    fn opens(&mut self, moment: &Moment, by: Option<EventId>) {
+        let Moment { entry, at, .. } = moment;
+        let at = *at;
         match &entry.what {
             What::Launch(launch) => {
                 self.whoever(by, entry).begins(entry, at);
                 self.whoever(Some(entry.id), entry).launched(launch, by);
-                self.say(WordKind::Task, Party::of(by), Party::Member(entry.id), entry);
+                let parties = (Party::of(by), Party::Member(entry.id));
+                self.say(WordKind::Task, parties, moment);
             }
             What::Step(_) => {
                 let member = self.whoever(by, entry);
@@ -201,32 +184,29 @@ impl Picture {
                 let member = self.whoever(by, entry);
                 member.counts_a_step();
                 member.begins(entry, at);
-                self.say(WordKind::Message, Party::of(by), to, entry);
+                self.say(WordKind::Message, (Party::of(by), to), moment);
             }
             What::Ask(_) => {
                 self.whoever(by, entry).asks_you(entry, at);
-                self.say(WordKind::Ask, Party::of(by), Party::You, entry);
+                self.say(WordKind::Ask, (Party::of(by), Party::You), moment);
             }
             What::Said(line) => self.whoever(by, entry).says(line, at),
-            What::Report(_) | What::Fault(_) if !at_once => self.closes(entry, by, at),
             What::Report(_) | What::Fault(_) => {}
         }
     }
 
-    fn closes(&mut self, entry: &Arc<Entry>, by: Option<EventId>, at: DateTime<Utc>) {
+    fn closes(&mut self, moment: &Moment, by: Option<EventId>) {
+        let Moment { entry, at, .. } = moment;
+        let at = *at;
         match &entry.what {
             What::Launch(launch) => {
                 self.whoever(by, entry).finishes(entry, at);
                 match &launch.back {
-                    Back::With(_) => self.comes_back(entry, at),
+                    Back::With(_) => self.comes_back(moment),
                     Back::Failed(why) => {
                         self.whoever(Some(entry.id), entry).fails(why, at);
-                        self.say(
-                            WordKind::Fault,
-                            Party::Member(entry.id),
-                            Party::of(by),
-                            entry,
-                        );
+                        let parties = (Party::Member(entry.id), Party::of(by));
+                        self.say(WordKind::Fault, parties, moment);
                     }
                     Back::NotYet | Back::Apart => {}
                 }
@@ -260,7 +240,7 @@ impl Picture {
                 } else {
                     member.ends(Standing::Done, at);
                 }
-                self.say(WordKind::Report, Party::of(by), to, entry);
+                self.say(WordKind::Report, (Party::of(by), to), moment);
             }
             What::Fault(why) => {
                 let to = self.launcher(by);
@@ -270,21 +250,22 @@ impl Picture {
                 } else {
                     member.fails(why, at);
                 }
-                self.say(WordKind::Fault, Party::of(by), to, entry);
+                self.say(WordKind::Fault, (Party::of(by), to), moment);
             }
             What::Said(_) => {}
         }
     }
 
-    fn comes_back(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
+    fn comes_back(&mut self, moment: &Moment) {
+        let entry = &moment.entry;
         let member = self.whoever(Some(entry.id), entry);
         if !member.is_open() {
             return;
         }
         member.reports(entry, None);
-        member.ends(Standing::Done, at);
-        let to = self.launcher(Some(entry.id));
-        self.say(WordKind::Report, Party::Member(entry.id), to, entry);
+        member.ends(Standing::Done, moment.at);
+        let parties = (Party::Member(entry.id), self.launcher(Some(entry.id)));
+        self.say(WordKind::Report, parties, moment);
     }
 
     fn touch(

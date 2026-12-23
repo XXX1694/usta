@@ -254,7 +254,7 @@ impl Member {
 
     pub(super) fn finishes(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
         self.running.retain(|running| running.id != entry.id);
-        self.hear(at);
+        self.heard = self.heard.max(at);
         self.latest = Some(Arc::clone(entry));
     }
 
