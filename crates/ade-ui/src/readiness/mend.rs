@@ -1,7 +1,7 @@
 use ade_bridge::readiness::{Readiness, Step};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::clipboard::Clipboard;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Placement, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, Entity, SharedString, div};
 
@@ -14,6 +14,7 @@ use crate::words::Words as _;
 
 const RUNS: &str = "Runs in a terminal inside Usta:";
 const COPY: &str = "Copy the command";
+const CONSOLE: &str = "With an Anthropic Console account";
 
 pub(crate) fn command(told: &Told, readiness: &Readiness, cx: &App) -> Option<Div> {
     let line = SharedString::from(told.step?.line(readiness));
@@ -65,10 +66,11 @@ pub(crate) fn other_way(
         Step::SignIn => Step::SignInToConsole,
         _ => return None,
     };
-    let line = step.line(cockpit.read(cx).readiness());
     let ink = cx.theme().muted_foreground;
-    let hint = format!("With an Anthropic Console account: {line}");
-    Some(taking(id, step, cockpit, cx).tooltip(hint).word(ink, cx))
+    let button = taking(id, step, cockpit, cx)
+        .tooltip(CONSOLE)
+        .tooltip_placement(Placement::Right);
+    Some(button.word(ink, cx))
 }
 
 pub(crate) fn in_the_way(readiness: &Readiness) -> Option<Told> {

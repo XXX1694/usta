@@ -3,6 +3,8 @@ use gpui_kit::ElementId;
 use super::scoped;
 
 pub const STEP: &str = "readiness-step";
+pub const STEP_TITLE: &str = "readiness-step-title";
+pub const STEP_TERMINAL: &str = "readiness-step-terminal";
 pub const STEP_COMMAND: &str = "readiness-step-command";
 pub const STEP_STATE: &str = "readiness-step-state";
 pub const STEP_AGAIN: &str = "readiness-step-again";
