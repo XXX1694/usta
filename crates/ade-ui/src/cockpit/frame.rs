@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use gpui_kit::{Context, Pixels};
 
+use super::side::Lent;
 use super::{CenterView, Cockpit};
 use crate::theme::layout;
 
@@ -75,7 +76,9 @@ pub fn fit(want: Want, widths: Widths) -> Fit {
 pub(super) struct Frame {
     widths: Widths,
     sidebar_hidden: bool,
-    lead: Lead,
+    pub(super) lead: Lead,
+    pub(super) panel_waits: bool,
+    pub(super) lent: Option<Lent>,
 }
 
 impl Cockpit {
@@ -94,6 +97,19 @@ impl Cockpit {
 
     pub fn fit_widths(&self) -> Widths {
         self.frame.widths
+    }
+
+    pub(super) fn has_room_for_the_panel(&self) -> bool {
+        let Widths {
+            window,
+            sidebar,
+            panel,
+        } = self.frame.widths;
+        let beside = match self.sidebar_shown() {
+            true => sidebar,
+            false => Pixels::ZERO,
+        };
+        window >= beside + layout::CENTER_MIN + panel
     }
 
     pub fn widest_panel(&self) -> Pixels {
@@ -172,11 +188,18 @@ impl Cockpit {
     pub(super) fn hide_panel(&mut self) {
         self.panel_collapsed = true;
         self.terminal_maximized = false;
+        self.panel_was_moved();
     }
 
     pub(super) fn reveal_panel(&mut self) {
         self.panel_collapsed = false;
         self.frame.lead = Lead::Panel;
+        self.panel_was_moved();
+    }
+
+    fn panel_was_moved(&mut self) {
+        self.frame.panel_waits = false;
+        self.frame.lent = None;
     }
 
     pub fn set_window_width(&mut self, window: Pixels, cx: &mut Context<Self>) {

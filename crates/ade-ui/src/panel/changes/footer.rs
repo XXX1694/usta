@@ -170,12 +170,22 @@ impl Publishing {
     }
 }
 
-fn publish_button(session: SessionId, view: &GitView, busy: bool, cx: &Context<Panel>) -> Button {
+fn publish_button(
+    session: SessionId,
+    view: &GitView,
+    busy: bool,
+    nothing_new: bool,
+    cx: &Context<Panel>,
+) -> Button {
     let Publishing { label, hint, step } = Publishing::of(view);
     let branch = view.branch_label();
+    let rests = nothing_new && step == Some(Step::AddServer);
     Button::new(ids::CHANGES_OPEN_PR)
         .label(label)
-        .word(cx.theme().foreground, cx)
+        .map(|button| match rests {
+            true => button.at_rest(cx),
+            false => button.word(cx.theme().foreground, cx),
+        })
         .tooltip(hint)
         .idle(cx, busy || step.is_none())
         .on_click(cx.listener(move |this, _, window, cx| {
@@ -203,6 +213,7 @@ fn actions(
     let ink = cx.theme().foreground;
     let written = !panel.review.message.read(cx).value().trim().is_empty();
     let mergeable = panel.cockpit.read(cx).can_merge_slot(id);
+    let nothing_new = !panel.cockpit.read(cx).has_new_commits(session);
     let base = view.base.clone().unwrap_or_default();
     let question = format!("Merge {} into {base}?", view.branch_label());
     h_flex()
@@ -220,7 +231,7 @@ fn actions(
                     })),
             )
         })
-        .child(publish_button(id, view, busy, cx))
+        .child(publish_button(id, view, busy, nothing_new, cx))
         .child(
             Button::new(ids::CHANGES_COMMIT)
                 .label("Commit")

@@ -123,6 +123,12 @@ fn background_rows_are_stable_and_stay_in_their_gutter() {
             );
             assert!(first.iter().all(|glyph| glyph.column < CELLS));
             assert!(first.windows(2).all(|pair| pair[0].column < pair[1].column));
+            for glyph in &first {
+                let (from, to) = glyph.word;
+                assert!((from..to).contains(&glyph.column) && to <= CELLS);
+                let letters = first.iter().filter(|other| other.word == glyph.word);
+                assert_eq!(letters.count(), to - from, "a word is drawn whole");
+            }
             filled += usize::from(!first.is_empty());
         }
     }

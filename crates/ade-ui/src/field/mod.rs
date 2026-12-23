@@ -247,7 +247,7 @@ impl Scene {
 
     fn look(&self, glyph: &Glyph, at: &Row, frame: &Frame) -> (char, Hsla) {
         let left = at.zone.from + glyph.column as f32 * frame.cell;
-        let fade = at.zone.ink(left + frame.cell * HALF);
+        let fade = at.zone.ink_of_a_word(glyph.word, frame.cell);
         let center = point(
             frame.origin.x + px(left + frame.cell * HALF),
             frame.origin.y + px(at.top + f32::from(field::LINE) * HALF),

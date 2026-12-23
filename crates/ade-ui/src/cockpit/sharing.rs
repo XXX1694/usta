@@ -10,14 +10,24 @@ use crate::fault::{Fault, about_neighbour};
 #[derive(Default)]
 pub(super) struct Sharing {
     edits: HashMap<SessionId, HashSet<String>>,
+    changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
 }
 
 impl Sharing {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.edits.remove(&id);
+        self.changed.remove(&id);
         self.dismissed
             .retain(|(viewer, other)| *viewer != id && *other != id);
+    }
+
+    pub(super) fn note_changed_files(&mut self, id: SessionId) {
+        self.changed.insert(id);
+    }
+
+    pub(super) fn has_changed_files(&self, id: SessionId) -> bool {
+        self.changed.contains(&id)
     }
 }
 
@@ -32,6 +42,7 @@ impl Cockpit {
                 continue;
             };
             if let TracePayload::FileEdit { path, .. } = &event.payload {
+                self.sharing.note_changed_files(event.session_id);
                 let edits = self.sharing.edits.entry(event.session_id).or_default();
                 if !edits.contains(path) {
                     edits.insert(path.clone());

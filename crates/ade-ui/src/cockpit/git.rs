@@ -106,6 +106,7 @@ pub(super) struct Tracked {
     pub(super) stale: bool,
     pub(super) missing: bool,
     pub(super) fault: Option<Fault>,
+    pub(super) first_head: Option<Option<String>>,
     pub(super) _listener: Task<()>,
 }
 
@@ -276,6 +277,7 @@ impl Cockpit {
                 stale: false,
                 missing: false,
                 fault: None,
+                first_head: None,
                 _listener: listener,
             },
         );
@@ -315,9 +317,18 @@ impl Cockpit {
         match read {
             Ok(view) => {
                 tracked.fault = None;
+                let files = view.files.len();
+                let grew = tracked
+                    .view
+                    .as_ref()
+                    .is_some_and(|known| files > known.files.len());
                 if tracked.view.as_deref() != Some(&view) {
+                    tracked.first_head.get_or_insert(view.snapshot.head.clone());
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
+                }
+                if grew {
+                    self.files_were_added(root, cx);
                 }
             }
             Err(error) => {
@@ -335,6 +346,14 @@ impl Cockpit {
         if again {
             self.refresh_git(root, cx);
         }
+    }
+
+    pub fn has_new_commits(&self, session: &TaskSession) -> bool {
+        let tracked = self.gits.roots.get(&session.project_root);
+        tracked.is_some_and(|tracked| {
+            let now = tracked.view.as_ref().map(|view| &view.snapshot.head);
+            now.is_some() && now != tracked.first_head.as_ref()
+        })
     }
 
     fn publish_git(&mut self, root: &Path, cx: &mut Context<Self>) {

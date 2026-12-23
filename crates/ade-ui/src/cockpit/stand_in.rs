@@ -55,6 +55,7 @@ impl Cockpit {
                 stale: false,
                 missing: false,
                 fault: None,
+                first_head: None,
                 _listener: Task::ready(()),
             },
         );

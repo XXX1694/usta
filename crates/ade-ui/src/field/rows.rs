@@ -37,6 +37,7 @@ pub enum Side {
 
 pub struct Glyph {
     pub column: usize,
+    pub word: (usize, usize),
     pub ch: char,
     pub base: f32,
     pub phase: f32,
@@ -78,9 +79,11 @@ fn written(seed: u64, indent: usize, end: usize, cells: usize) -> Vec<Glyph> {
             break;
         }
         let phase = unit(hash((seed, 4, word))) * TAU;
+        let whole = (at, at + token.chars().count());
         for ch in token.chars() {
             glyphs.push(Glyph {
                 column: at,
+                word: whole,
                 ch,
                 base: BASE_MIN + (1.0 - BASE_MIN) * unit(hash((seed, 5, at))),
                 phase: phase + (unit(hash((seed, 6, at))) - HALF) * PHASE_JITTER,
