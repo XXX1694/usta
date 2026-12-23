@@ -3,6 +3,7 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const SESSION_TEAM: &str = "session-team";
 pub const TEAM: &str = "team";
 pub const TEAM_KEYS: &str = "team-keys";
 pub const TEAM_ROWS: &str = "team-rows";

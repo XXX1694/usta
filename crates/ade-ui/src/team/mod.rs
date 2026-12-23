@@ -8,6 +8,7 @@ mod keys;
 mod lanes;
 mod page;
 mod paint;
+pub(crate) mod sample;
 mod scale;
 mod score;
 mod thread;

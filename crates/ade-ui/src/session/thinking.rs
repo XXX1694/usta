@@ -46,6 +46,7 @@ impl SessionView {
 pub(super) fn thinking_bar(
     session: &TaskSession,
     since: Option<Instant>,
+    way: Option<AnyElement>,
     sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -101,6 +102,7 @@ pub(super) fn thinking_bar(
                 .type_meta()
                 .child(SharedString::from(doing))
         }))
+        .children(way)
         .test_support();
     Some(sheet.row(beside, line).into_any_element())
 }

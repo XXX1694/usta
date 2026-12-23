@@ -1,0 +1,74 @@
+use ade_core::team::Member;
+use ade_core::{BusEvent, Picture, Scene, Standing, Teams, time};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, SharedString, div};
+
+use super::tree::{doing, title_of};
+use super::who::{Cast, mark};
+use crate::tokens::{Type, size, space, team, width};
+
+const TO_THE_QUESTION: usize = 2;
+const TO_THE_FAILURE: usize = 4;
+
+fn after(scene: Scene, cues: usize) -> Option<Picture> {
+    let mut staged = scene.set();
+    let mut events = std::mem::take(&mut staged.events);
+    for _ in 0..cues {
+        events.extend(staged.player.play()?.events);
+    }
+    let own = events.iter().filter_map(|event| match event {
+        BusEvent::Trace(trace) if Some(trace.session_id) == staged.shown => Some(trace.as_ref()),
+        _ => None,
+    });
+    let teams = Teams::from_events(own);
+    let team = teams.latest()?;
+    Some(team.picture(team.heard().unwrap_or_else(time::now)))
+}
+
+fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
+    h_flex()
+        .w(width::SAMPLE)
+        .h(team::ROW)
+        .items_start()
+        .gap(space::S2)
+        .child(mark(member, false, size::TITLE_LINE, cx))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .type_body()
+                        .font_medium()
+                        .text_color(cx.theme().foreground)
+                        .child(SharedString::from(title_of(member, cast))),
+                )
+                .child(doing(member, cast, cx)),
+        )
+        .into_any_element()
+}
+
+pub(crate) fn members(cx: &App) -> AnyElement {
+    let scenes = [
+        (Scene::Team, TO_THE_QUESTION),
+        (Scene::Team, TO_THE_FAILURE),
+        (Scene::TeamCrowd, 0),
+    ];
+    let mut met: Vec<Standing> = Vec::new();
+    let mut rows = Vec::new();
+    for picture in scenes
+        .into_iter()
+        .filter_map(|(scene, cues)| after(scene, cues))
+    {
+        let cast = Cast::of(&picture);
+        for member in &picture.members {
+            if !met.contains(&member.standing()) {
+                met.push(member.standing());
+                rows.push(row(member, &cast, cx));
+            }
+        }
+    }
+    v_flex().gap(space::S2).children(rows).into_any_element()
+}

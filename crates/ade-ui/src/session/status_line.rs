@@ -40,7 +40,8 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> Div {
         let sheet = self.sheet();
-        let at_work = thinking::thinking_bar(session, since, sheet, cx);
+        let way = self.way_to_the_team(cx);
+        let at_work = thinking::thinking_bar(session, since, way, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let quiet = match (&at_work, &notice) {
             (None, None) => line(self.cockpit.read(cx), session, cx),

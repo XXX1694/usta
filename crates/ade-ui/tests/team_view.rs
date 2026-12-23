@@ -167,6 +167,20 @@ fn a_member_opens_with_its_report_and_leads_to_the_chat(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn the_chat_leads_to_the_team_while_it_is_out_of_sight(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    assert!(!set.sees(ids::SESSION_TEAM), "it is beside the chat");
+    set.press("cmd-shift-g");
+    assert_eq!(set.tab(), PanelTab::Changes);
+    assert!(set.sees(ids::SESSION_TEAM));
+    set.click(ids::SESSION_TEAM);
+    assert_eq!(set.tab(), PanelTab::Team);
+    set.press("cmd-shift-g");
+    set.press("cmd-shift-t");
+    assert_eq!(set.tab(), PanelTab::Team);
+}
+
+#[gpui_kit::test]
 fn the_team_is_walked_without_a_mouse(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     let (storage, form) = (set.key(0), set.key(1));
