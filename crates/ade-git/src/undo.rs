@@ -21,6 +21,7 @@ pub(crate) struct Before {
     named: String,
     staged: Option<String>,
     merged: Option<String>,
+    brought: HashSet<String>,
 }
 
 impl Before {
@@ -29,13 +30,19 @@ impl Before {
         theirs: &str,
         merged: Option<String>,
     ) -> Result<Self, GitError> {
+        let head = commit(git, "HEAD")?;
+        let brought = match merged.as_deref() {
+            Some(merged) => changed(git, "ACDMT", &head, merged)?,
+            None => Vec::new(),
+        };
         Ok(Self {
             branch: branch(git)?,
-            head: commit(git, "HEAD")?,
+            head,
             theirs: commit(git, theirs)?,
             named: theirs.to_owned(),
             staged: staged(git)?,
             merged,
+            brought: brought.into_iter().collect(),
         })
     }
 
@@ -43,8 +50,12 @@ impl Before {
         &self.theirs
     }
 
+    pub(crate) fn foretold(&self) -> Option<&str> {
+        self.merged.as_deref()
+    }
+
     pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
-        self.is_not_there(git).map_or(true, |is_gone| !is_gone)
+        self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
@@ -70,13 +81,8 @@ impl Before {
     }
 
     fn is_kept_whole(&self, git: &Git<'_>) -> Result<bool, GitError> {
-        let Some(merged) = self.merged.as_deref() else {
-            return Ok(true);
-        };
-        let brought = changed(git, "ACDMT", &self.head, merged)?;
-        let list = ["diff-index", "--cached", "--name-only", "-z", &self.head];
-        let differs: HashSet<String> = names_in(&git.run(&list)?).into_iter().collect();
-        Ok(brought.iter().all(|path| differs.contains(path)))
+        let differs = differs_from(git, &self.head)?;
+        Ok(self.brought.iter().all(|path| differs.contains(path)))
     }
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
@@ -177,12 +183,7 @@ impl Before {
     }
 
     fn stands_as_in(&self, git: &Git<'_>, tree: &str) -> Result<bool, GitError> {
-        let merged = self.merged.as_deref().unwrap_or(&self.theirs);
-        let brought: HashSet<String> = changed(git, "ACDMT", &self.head, merged)?
-            .into_iter()
-            .collect();
-        let differs = git.run(&["diff-index", "--cached", "--name-only", "-z", tree])?;
-        Ok(!names_in(&differs).iter().any(|path| brought.contains(path)))
+        Ok(self.brought.is_disjoint(&differs_from(git, tree)?))
     }
 
     fn mark(&self, root: &Path) -> Result<(), GitError> {
@@ -205,6 +206,11 @@ impl Before {
         }
         Ok(())
     }
+}
+
+fn differs_from(git: &Git<'_>, tree: &str) -> Result<HashSet<String>, GitError> {
+    let list = ["diff-index", "--cached", "--name-only", "-z", tree];
+    Ok(names_in(&git.run(&list)?).into_iter().collect())
 }
 
 fn commit(git: &Git<'_>, name: &str) -> Result<String, GitError> {

@@ -268,36 +268,60 @@ fn nobody_there_means_nothing_is_left_behind() {
     }
 }
 
+const WAYS_BACK: [&[&str]; 3] = [
+    &["reset", "--quiet", "--hard"],
+    &["stash", "--quiet"],
+    &[
+        "restore",
+        "--source=HEAD",
+        "--staged",
+        "--worktree",
+        "--",
+        ".",
+    ],
+];
+
+fn takes_the_changes_back(repo: &Repo, way: &[&str]) {
+    repo.git(way);
+    repo.write("agent.txt", "started anew\n");
+    repo.git(&["add", "agent.txt"]);
+}
+
 #[test]
-fn a_merge_whose_changes_somebody_took_back_is_never_silent() {
-    let ways: [&[&str]; 3] = [
-        &["reset", "--quiet", "--hard"],
-        &["stash", "--quiet"],
-        &[
-            "restore",
-            "--source=HEAD",
-            "--staged",
-            "--worktree",
-            "--",
-            ".",
-        ],
-    ];
+fn a_merge_whose_changes_somebody_took_back_is_never_made() {
     for hook in ["pre-merge-commit", "commit-msg"] {
-        for way in ways {
+        for way in WAYS_BACK {
             let repo = both_worked();
             let head = repo.git(&["rev-parse", "HEAD"]);
-            let ended = while_a_check_decides(&repo, hook, LONG, "exit 0", |repo| {
-                repo.git(way);
-                repo.write("agent.txt", "started anew\n");
-                repo.git(&["add", "agent.txt"]);
+            let ended = while_a_check_decides(&repo, hook, LONG, "sleep 5\nexit 0", |repo| {
+                takes_the_changes_back(repo, way);
             });
             let what = format!("{hook} {}", way[0]);
             assert!(ended.is_err(), "{what}: {ended:?}");
-            let is_made = repo.git(&["rev-parse", "HEAD"]) != head;
-            assert!(
-                !is_made || way[0] == "restore",
-                "{what}: it was seen in time"
+            assert_eq!(
+                repo.git(&["rev-parse", "HEAD"]),
+                head,
+                "{what}: a merge without their changes would lose them"
             );
+            assert_eq!(repo.read("agent.txt"), "started anew\n");
+            assert_eq!(repo.read("README.md"), "# Fixture\n", "{what}");
+            assert_eq!(under_way(&repo.root), None, "{what}");
+        }
+    }
+}
+
+#[test]
+fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
+    for hook in ["pre-merge-commit", "commit-msg"] {
+        for way in WAYS_BACK {
+            let repo = both_worked();
+            let head = repo.git(&["rev-parse", "HEAD"]);
+            let ended = while_a_check_decides(&repo, hook, LONG, "exit 0", |repo| {
+                takes_the_changes_back(repo, way);
+            });
+            let what = format!("{hook} {}", way[0]);
+            let is_made = repo.git(&["rev-parse", "HEAD"]) != head;
+            assert!(ended.is_err(), "{what}: {ended:?}");
             assert!(
                 !is_made || matches!(ended, Err(GitError::WentOn)),
                 "{what}: {ended:?}"
@@ -319,6 +343,20 @@ fn one_file_put_back_does_not_take_the_merge_back() {
     let parents = repo.git(&["log", "-1", "--format=%P"]);
     assert_eq!(parents.split(' ').count(), 2, "{parents}");
     assert_eq!(repo.git(&["status", "--porcelain"]), "M  README.md");
+}
+
+#[test]
+fn a_merge_that_brings_no_file_is_not_taken_for_one_taken_back() {
+    let repo = Repo::with_origin();
+    a_colleague_pushes(&repo, |other| write(other, "README.md", b"# Both\n"));
+    repo.write("README.md", "# Both\n");
+    repo.commit_all("the same");
+    let ended = while_a_check_decides(&repo, "commit-msg", LONG, "sleep 1", |repo| {
+        repo.write("agent.txt", "an hour of work\n");
+        repo.git(&["add", "agent.txt"]);
+    });
+    assert_eq!(ended.unwrap(), Brought::Commits(1));
+    assert_eq!(repo.git(&["status", "--porcelain"]), "A  agent.txt");
 }
 
 #[test]
