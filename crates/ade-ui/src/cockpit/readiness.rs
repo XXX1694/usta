@@ -140,13 +140,6 @@ impl Cockpit {
         (!step.read(cx).is_gone()).then_some(step)
     }
 
-    pub(super) fn has_just_signed_in(&self, cx: &App) -> bool {
-        self.watch.step.upgrade().is_some_and(|step| {
-            let step = step.read(cx);
-            step.is_finished() && step.signs_in()
-        })
-    }
-
     pub fn step_screen(&self, cx: &App) -> Option<String> {
         self.watch.step.upgrade()?.read(cx).screen(cx)
     }
