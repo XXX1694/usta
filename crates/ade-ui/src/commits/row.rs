@@ -48,7 +48,7 @@ pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App
         .pl(look.text(told.at))
         .pr(space::S2)
         .child(subject(look, told, cx))
-        .children(names(look, told.at, cx))
+        .children(names(look, told, cx))
         .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
 }
 
@@ -129,7 +129,8 @@ fn sign(name: &Name) -> IconName {
     }
 }
 
-fn names(look: &Look, at: usize, cx: &App) -> Option<Div> {
+fn names(look: &Look, told: &Row<'_>, cx: &App) -> Option<Div> {
+    let at = told.at;
     let names = words::shown_names(look.history.names(at));
     let first = names.first()?;
     let theme = cx.theme();
@@ -145,7 +146,7 @@ fn names(look: &Look, at: usize, cx: &App) -> Option<Div> {
         .take(MOST_NAMES)
         .map(|name| name.text.as_str())
         .collect();
-    let id = ids::commit_names(look.history.commit(at)?.id);
+    let id = ids::commit_names(told.commit.id);
     let line = h_flex()
         .id(id)
         .h(size::CAPTION_LINE)
@@ -181,5 +182,10 @@ fn names(look: &Look, at: usize, cx: &App) -> Option<Div> {
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(apart))
         }));
-    Some(div().mt(-space::S1).child(line.test_support()))
+    Some(
+        div()
+            .mt(-space::S1)
+            .opacity(told.ink)
+            .child(line.test_support()),
+    )
 }
