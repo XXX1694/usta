@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ade_core::{Project, ProjectId};
+use ade_project::Ground;
 use ade_ui::cockpit::Cockpit;
 use ade_ui::{Shell, ids, layout_memory, new_session};
 use gpui_kit::component::WindowExt as _;
@@ -179,6 +180,62 @@ fn the_rare_choices_are_folded_into_one_line_and_stay_as_left(cx: &mut TestAppCo
     cx.update(|window, cx| window.click(ids::NEW_SESSION_FEWER, cx));
     frame(cx);
     assert!(!shows(cx, ids::NEW_SESSION_MODEL));
+}
+
+fn told(cx: &mut VisualTestContext) -> bool {
+    let id = ids::fault(ids::NEW_SESSION_FAULT);
+    cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
+}
+
+fn stands_on(
+    cockpit: &Entity<Cockpit>,
+    ground: Option<Ground>,
+    cx: &mut VisualTestContext,
+) -> ProjectId {
+    let project = cockpit.update(cx, |cockpit, cx| {
+        let project = cockpit.state().projects()[0].id;
+        cockpit.learn_ground(project, ground, cx);
+        project
+    });
+    frame(cx);
+    project
+}
+
+#[gpui_kit::test]
+fn a_folder_that_is_gone_is_told_here_and_start_waits_for_it(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    mac.account("bin", SIGNED_IN);
+    let folder = tempfile::tempdir().unwrap();
+    let (_shell, cockpit, cx) = looked(&mac, folder.path(), cx);
+    assert!(start_works(cx) && !told(cx));
+
+    stands_on(&cockpit, Some(Ground::Gone), cx);
+    assert!(told(cx));
+    assert!(!start_works(cx));
+
+    stands_on(&cockpit, Some(Ground::InTheCloud), cx);
+    assert!(start_works(cx) && !told(cx), "it only slows an agent down");
+    stands_on(&cockpit, None, cx);
+    assert!(start_works(cx) && !told(cx));
+}
+
+#[gpui_kit::test]
+fn a_missing_account_is_told_before_the_folder_and_never_both(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    let folder = tempfile::tempdir().unwrap();
+    let (_shell, cockpit, cx) = looked(&mac, folder.path(), cx);
+    stands_on(&cockpit, Some(Ground::ReadOnly), cx);
+    assert!(shows(cx, ids::NEW_SESSION_IN_THE_WAY));
+    assert!(!told(cx));
+    assert!(!start_works(cx));
+
+    mac.account("bin", SIGNED_IN);
+    until(cx, "the folder to be told next", |cx| {
+        frame(cx);
+        told(cx) && !shows(cx, ids::NEW_SESSION_IN_THE_WAY)
+    });
 }
 
 #[gpui_kit::test]

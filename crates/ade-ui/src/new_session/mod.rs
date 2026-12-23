@@ -196,8 +196,22 @@ impl NewSessionForm {
     fn fault(&self, cx: &App) -> Option<Fault> {
         let project = self.project.filter(|_| !self.misses_a_step(cx))?;
         let view = self.cockpit.read(cx);
-        let of_the_worktree = view.slot_fault(project).cloned();
-        of_the_worktree.filter(|_| self.place(cx) == Place::Worktree)
+        let of_the_worktree = || {
+            let fault = view.slot_fault(project).cloned();
+            fault.filter(|_| self.place(cx) == Place::Worktree)
+        };
+        view.fault_of_project(project)
+            .filter(|_| self.is_held_by_the_project(cx))
+            .or_else(of_the_worktree)
+    }
+
+    fn is_held_by_the_project(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let ground = self.project.and_then(|project| view.ground_of(project));
+        ground.is_some_and(|ground| match self.choices.agent {
+            AgentKind::Claude => ground.keeps_usta_deaf(),
+            AgentKind::Codex | AgentKind::Shell => ground.is_out_of_reach(),
+        })
     }
 
     fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -252,7 +266,8 @@ impl NewSessionForm {
             .project
             .is_some_and(|project| view.state().project(project).is_some());
         let unnamed = self.place(cx) == Place::Worktree && self.branch_name(cx).is_empty();
-        known && !self.agent_missing(cx) && !unnamed && !self.waiting
+        let held = self.is_held_by_the_project(cx);
+        known && !held && !self.agent_missing(cx) && !unnamed && !self.waiting
     }
 
     fn agent_missing(&self, cx: &App) -> bool {
