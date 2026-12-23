@@ -1,3 +1,4 @@
+mod again;
 mod arguments;
 mod claude;
 mod files;
@@ -26,6 +27,7 @@ fn main() -> Result<()> {
         Command::Report { folder } => report::print(&folder),
         Command::Hooks { guard } => probe::hooks(&guard),
         Command::Soak { seconds, agents } => probe::soak(seconds, agents),
+        Command::Again { folder } => again::judge_again(&folder),
         Command::Told { folder, command } => told::told(&folder, &command),
         Command::Host(hosted) => host::host(&hosted),
         Command::Tools { home, session } => host::serve_tools(&home, &session),

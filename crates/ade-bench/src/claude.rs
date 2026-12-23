@@ -5,6 +5,7 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 
 const KEPT: [&str; 7] = ["HOME", "USER", "LOGNAME", "PATH", "SHELL", "LANG", "TMPDIR"];
+const PATIENT: (&str, &str) = ("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS", "0");
 const QUIET: [(&str, &str); 4] = [
     ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"),
     ("ENABLE_CLAUDEAI_MCP_SERVERS", "false"),
@@ -51,7 +52,7 @@ impl Agent<'_> {
                 .arg("--strict-mcp-config")
                 .envs(QUIET);
         }
-        command.args(&launch.args).envs(&launch.env);
+        command.args(&launch.args).envs(&launch.env).envs([PATIENT]);
         command
     }
 }
@@ -100,5 +101,14 @@ mod tests {
                 .any(|it| it == ["--max-budget-usd", "4.00"])
         );
         assert!(words.contains(&"--no-session-persistence".to_owned()));
+    }
+
+    #[test]
+    fn a_worker_in_the_background_may_take_longer_than_ten_minutes() {
+        let command = agent(false).command(Path::new("/work"), "x", &Launch::default());
+        let told = command.get_envs().any(|(name, value)| {
+            name == PATIENT.0 && value.is_some_and(|value| value == PATIENT.1)
+        });
+        assert!(told);
     }
 }

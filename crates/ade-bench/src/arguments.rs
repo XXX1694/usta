@@ -11,11 +11,12 @@ ade-bench measures how the harness of Usta helps Claude Code.
 
   ade-bench list
   ade-bench prove [task,...]
-  ade-bench run --out <folder> [--tasks open|closed|all|id,...] [--repeat 2]
+  ade-bench run --out <folder> [--tasks open|closed|hard|hard-closed|all|id,...] [--repeat 2]
                 [--variants bare,before,after,after:<trial>+<trial>]
                 [--before <ade-bench built from the old commit>]
                 [--model opus] [--effort high] [--parallel 3] [--with-plugins]
   ade-bench report <folder>
+  ade-bench again <folder>            judge finished runs again after a check was put right
   ade-bench hooks [guard]           how long a hook holds the agent
   ade-bench told <folder> <check>   what the agent hears of a check that fails
   ade-bench soak [seconds] [agents] whether memory, files or threads grow
@@ -40,6 +41,7 @@ pub enum Command {
     Report { folder: PathBuf },
     Hooks { guard: String },
     Soak { seconds: u64, agents: usize },
+    Again { folder: PathBuf },
     Told { folder: PathBuf, command: String },
     Host(Hosted),
     Tools { home: PathBuf, session: String },
@@ -80,6 +82,9 @@ pub fn parse(words: impl Iterator<Item = String>) -> Result<Command> {
         "soak" => Ok(Command::Soak {
             seconds: words.number(SOAK_SECONDS)?,
             agents: usize::try_from(words.number(SOAK_AGENTS)?)?,
+        }),
+        "again" => Ok(Command::Again {
+            folder: words.value("again")?.into(),
         }),
         "told" => Ok(Command::Told {
             folder: words.value("told")?.into(),

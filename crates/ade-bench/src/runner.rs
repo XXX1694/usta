@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, bail};
 
 use crate::claude::{Agent, Launch};
-use crate::files::{clone_folder, git, start_repository, yard};
+use crate::files::{clone_folder, git, sources, start_repository, yard};
 use crate::host::TRACE;
 use crate::judge::judge;
 use crate::ledger::Ledger;
@@ -21,6 +21,7 @@ use crate::task::Task;
 use crate::variant::Variant;
 
 pub const RESULT: &str = "result.json";
+pub const CHANGE: &str = "change.diff";
 
 #[derive(Clone, Debug)]
 pub struct Plan {
@@ -49,9 +50,9 @@ impl Job {
 
 pub fn list() -> Result<()> {
     for task in Task::all()? {
-        let shelf = if task.closed { "closed" } else { "open" };
+        let shelf = task.shelf();
         println!(
-            "{:<20} {:<7} {:<11} {:<17} {}",
+            "{:<20} {:<11} {:<11} {:<17} {}",
             task.id, shelf, task.language, task.kind, task.title
         );
     }
@@ -199,14 +200,15 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     if let Some(usta) = usta {
         usta.close();
     }
-    let told = stream::read(&String::from_utf8_lossy(&fs::read(&said)?));
+    let heard = String::from_utf8_lossy(&fs::read(&said)?).into_owned();
+    let told = stream::read(&heard);
     if told.ran_into_a_limit() {
         bail!("the plan has run out: {}", told.reply);
     }
     let verdict = judge(&job.task, &repo, &base, &told.reply, &room)?;
     let _ = git(&repo, &["add", "--all", "--intent-to-add"]);
     let change = git(&repo, &["diff", &base, "--", ".", ":!.claude"]).unwrap_or_default();
-    fs::write(job.folder.join("change.diff"), change)?;
+    fs::write(job.folder.join(CHANGE), change)?;
     let proofs = home.join("proofs");
     if proofs.is_dir() {
         clone_folder(&proofs, &job.folder.join("proofs"))?;
@@ -219,6 +221,8 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
         repeat: job.repeat,
         closed: job.task.closed,
         solved: verdict.solved,
+        score: verdict.score,
+        peeked: job.task.hard && stream::reaches_for(&heard, &sources()),
         claim: Claim::in_reply(&told.reply),
         timed_out: ending == Ending::TimedOut,
         wrong: verdict.wrong,
@@ -232,13 +236,16 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     file.write_all(serde_json::to_string_pretty(&outcome)?.as_bytes())?;
     fs::remove_dir_all(&room)?;
     println!(
-        "{number:>3}  {} {} in {seconds} s for ${:.2}",
+        "{number:>3}  {} {}{} in {seconds} s for ${:.2}",
         job.name(),
         if outcome.solved {
             "solved"
         } else {
             "NOT solved"
         },
+        outcome
+            .score
+            .map_or_else(String::new, |score| format!(", {score}")),
         outcome.told.cost_usd
     );
     Ok(())
