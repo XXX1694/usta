@@ -74,6 +74,7 @@ impl Panel {
         let view = self.cockpit.read(cx);
         let proposed = view
             .selected_session()
+            .filter(|_| view.can_commit())
             .and_then(|session| view.commit_subject(session));
         if proposed == self.review.proposed {
             return;

@@ -59,7 +59,7 @@ impl SessionView {
     pub(super) fn scrolled_under(&self, session: &TaskSession) -> bool {
         let top = self.list.logical_scroll_top();
         if top.item_ix < self.list.item_count() {
-            let is_under = top.item_ix > 0 || top.offset_in_item > px(0.);
+            let is_under = top.item_ix > 0 || top.offset_in_item > space::S1;
             self.hold.is_under.set(is_under);
         }
         session.tasks.is_empty() && self.hold.is_under.get()
