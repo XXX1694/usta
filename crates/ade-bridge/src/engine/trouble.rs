@@ -11,7 +11,6 @@ use crate::trouble::Failure;
 const NOTICE_COMES_WITHIN: Duration = Duration::from_secs(10);
 const CLEARED: &str = "Conversation cleared";
 const WAIT_IS_STALE: &str = "quota_auto_resume_stale";
-const WAIT_IS_OFF: &str = "quota_auto_resume_disabled";
 
 impl Live {
     pub(super) fn stop_failed(&mut self, by: &Agent, failure: &Failure<'_>, bus: &EventBus) {
@@ -60,14 +59,8 @@ impl Live {
     }
 
     pub(super) fn hears_of_the_wait(&mut self, notice: &str) {
-        match notice {
-            WAIT_IS_STALE => self.trouble_is_over(|cause| matches!(cause, Cause::Limit(_))),
-            WAIT_IS_OFF => {
-                if let Some(trouble) = &mut self.session.trouble {
-                    trouble.waits_alone = false;
-                }
-            }
-            _ => {}
+        if notice == WAIT_IS_STALE {
+            self.trouble_is_over(|cause| matches!(cause, Cause::Limit(_)));
         }
     }
 

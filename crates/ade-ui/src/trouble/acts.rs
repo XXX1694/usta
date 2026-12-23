@@ -95,9 +95,8 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, returns: bool, pays_by_key: b
         Cause::CloudAccess => Acts::only(Act::OpenShell).and(Act::GoOn),
         Cause::Unknown => Acts::only(Act::GoOn).and(Act::ShowTerminal),
         Cause::NotInstalled => Acts::only(Act::Install),
-        Cause::NotStarted | Cause::FolderMissing | Cause::FolderRefused => {
-            Acts::only(Act::StartAgain)
-        }
+        Cause::NotStarted => Acts::only(Act::StartAgain).and(Act::ShowTerminal),
+        Cause::FolderMissing | Cause::FolderRefused => Acts::only(Act::StartAgain),
         Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => Acts::only(going_on),
     }
 }

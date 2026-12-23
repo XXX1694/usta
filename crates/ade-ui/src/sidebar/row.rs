@@ -59,8 +59,10 @@ fn caption(session: &TaskSession, place: Option<String>, cx: &App) -> AnyElement
         .text_color(theme.muted_foreground);
     let id = session.id;
     let place = place.map(SharedString::from);
-    if Flag::of(session) == Some(Flag::NeedsYou) {
-        let asked = trouble::line(session, time::now())
+    let now = time::now();
+    let asks = Flag::of(session) == Some(Flag::NeedsYou);
+    if asks || session.waits_for_time(now) {
+        let told = trouble::line(session, now)
             .or_else(|| session.attention.clone())
             .unwrap_or_else(|| Flag::NeedsYou.word().to_owned());
         return line
@@ -69,8 +71,8 @@ fn caption(session: &TaskSession, place: Option<String>, cx: &App) -> AnyElement
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_color(fill::waiting(cx))
-                    .child(SharedString::from(asked)),
+                    .when(asks, |told| told.text_color(fill::waiting(cx)))
+                    .child(SharedString::from(told)),
             )
             .test_support()
             .into_any_element();

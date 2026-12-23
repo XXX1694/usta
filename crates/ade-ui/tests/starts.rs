@@ -5,11 +5,11 @@ mod support;
 use std::time::Duration;
 
 use ade_bridge::Greeting;
-use ade_core::{AgentStatus, Cause};
-use ade_ui::cockpit::Link;
+use ade_core::{AgentKind, AgentStatus, Cause};
+use ade_ui::cockpit::{Choices, Link, PanelTab};
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::agent::write;
 use support::failing::{CONVERSATION, Stage, headline, offers, presses, shows};
@@ -238,6 +238,57 @@ fn a_folder_that_is_gone_is_named_in_the_chat(cx: &mut TestAppContext) {
     presses(ids::SESSION_NOTICE_MAIN, cx);
     desk.is_ready(id, cx);
     assert!(!shows(ids::SESSION_NOTICE, cx));
+}
+
+#[gpui_kit::test]
+fn a_new_session_leaves_the_side_panel_as_the_person_had_it(cx: &mut TestAppContext) {
+    let stage = Stage::new(ANSWERS);
+    let (desk, cx) = stage.opens(cx);
+    let panel = |cx: &mut VisualTestContext| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            (!cockpit.panel_collapsed(), cockpit.panel_tab())
+        })
+    };
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Preview, cx));
+    let open = panel(cx);
+    assert_eq!(open, (true, PanelTab::Preview));
+    let first = desk.begins(stage.folder.path(), cx);
+    assert_eq!(panel(cx), open, "an open tab stays");
+
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
+    let hidden = panel(cx);
+    assert!(!hidden.0);
+    desk.begins(stage.folder.path(), cx);
+    assert_eq!(panel(cx), hidden, "a hidden panel stays hidden");
+
+    desk.is_ready(first, cx);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.end_session(first, cx));
+    frame(cx);
+    cx.update(|window, cx| {
+        desk.cockpit.update(cx, |cockpit, cx| {
+            assert!(cockpit.resume_session(first, window, cx));
+        });
+    });
+    frame(cx);
+    assert_eq!(
+        panel(cx),
+        hidden,
+        "and a session that runs again leaves it too"
+    );
+
+    let shell = cx.update(|window, cx| {
+        desk.cockpit.update(cx, |cockpit, cx| {
+            let project = cockpit.state().projects()[0].id;
+            let choices = Choices::default().of(AgentKind::Shell);
+            cockpit.start_session(project, choices, window, cx)
+        })
+    });
+    frame(cx);
+    assert!(shell.is_some());
+    assert_eq!(panel(cx), (true, PanelTab::Terminal), "a shell lives there");
 }
 
 #[gpui_kit::test]

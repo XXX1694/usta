@@ -232,7 +232,7 @@ impl Terminals {
         let id = TabId(self.next);
         self.next += 1;
         let (view, events) = self.start(session, id, &launch, window, cx);
-        if front {
+        if front && !launch.origin.is_told_in_the_chat() {
             view.focus_handle(cx).focus(window, cx);
         }
         let dock = self.docks.entry(session).or_default();

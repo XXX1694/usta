@@ -350,6 +350,14 @@ impl TaskSession {
         self.agent_status == AgentStatus::Working && !self.waits_for_subagents
     }
 
+    pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {
+        self.agent_status == AgentStatus::NeedsYou
+            && self
+                .trouble
+                .as_ref()
+                .is_some_and(|trouble| trouble.only_time_helps(now))
+    }
+
     pub fn is_active(&self) -> bool {
         !self.agent_status.is_ended()
     }

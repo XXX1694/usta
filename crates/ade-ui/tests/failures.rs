@@ -9,7 +9,7 @@ use std::time::Duration;
 use ade_core::{AgentStatus, Cause, Limit};
 use ade_ui::cockpit::Wait;
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::agent::written;
 use support::failing::{Stage, headline, offers, presses, probe, shows};
@@ -36,7 +36,16 @@ fn a_limit_counts_down_and_continue_lights_up_when_it_is_over(cx: &mut TestAppCo
 
     let trouble = desk.is_in_trouble(id, cx);
     assert_eq!(trouble.cause, Cause::Limit(Limit::FiveHour));
-    assert!(trouble.waits_alone && trouble.resets_at.is_some());
+    assert!(trouble.resets_at.is_some());
+    let need_you = |cx: &mut VisualTestContext| {
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.state().needs_you_count())
+    };
+    assert_eq!(need_you(cx), 0, "nobody can help it before the reset");
+    assert!(
+        shows(ids::sidebar_waiting(id), cx),
+        "the list says it quietly"
+    );
     assert_eq!(headline(cx), "Your 5-hour limit is used up");
     assert_eq!(offers(cx), "Continue");
     desk.says("then add tests", cx);
@@ -53,6 +62,7 @@ fn a_limit_counts_down_and_continue_lights_up_when_it_is_over(cx: &mut TestAppCo
     until(cx, "the limit to be over", |cx| {
         headline(cx) == "Your limit has reset"
     });
+    until(cx, "the person to be asked", |cx| need_you(cx) == 1);
     presses(ids::SESSION_NOTICE_MAIN, cx);
     until(cx, "the agent to go on", |cx| {
         desk.trouble(id, cx).is_none()
@@ -290,4 +300,29 @@ fn a_draft_stays_in_the_box_when_the_agent_fails(cx: &mut TestAppContext) {
     assert_eq!(written(&desk.shell, cx), "half a thought");
     presses(ids::SESSION_NOTICE_MAIN, cx);
     assert_eq!(written(&desk.shell, cx), "half a thought");
+}
+
+#[gpui_kit::test]
+fn the_notice_is_answered_without_a_mouse(cx: &mut TestAppContext) {
+    let stage = Stage::new(&failing("unknown", "Something new"));
+    let (desk, cx) = stage.opens(cx);
+    support::keys::bind(&desk.shell, cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    desk.is_in_trouble(id, cx);
+    support::keys::press(cx, "shift-tab");
+    support::keys::press(cx, "enter");
+    assert!(
+        shows(ids::SESSION_NOTICE_RAW, cx),
+        "Details is the last answer"
+    );
+    for _ in 0..2 {
+        support::keys::press(cx, "shift-tab");
+    }
+    support::keys::press(cx, "enter");
+    until(cx, "the agent to go on", |cx| {
+        desk.trouble(id, cx).is_none()
+    });
+    assert_eq!(stage.typed(), ["fix the total", "continue"]);
 }

@@ -89,7 +89,7 @@ pub(super) fn beside(section: Option<(&'static str, Hsla)>, place: Option<&str>,
 fn doing(session: &TaskSession) -> Option<(String, bool)> {
     let waiting = session.agent_status == AgentStatus::NeedsYou;
     if let Some(told) = trouble::line(session, time::now()) {
-        return Some((told, true));
+        return Some((told, !session.waits_for_time(time::now())));
     }
     if let Some(asked) = session.attention.as_deref().filter(|_| waiting) {
         return Some((asked.to_owned(), true));

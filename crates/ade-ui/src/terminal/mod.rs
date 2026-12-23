@@ -3,6 +3,7 @@ mod keys;
 mod mouse;
 mod paint;
 pub mod palette;
+mod told;
 
 use std::rc::Rc;
 
@@ -146,36 +147,6 @@ impl TerminalView {
         }
     }
 
-    pub fn title(&self) -> Option<&str> {
-        self.title.as_deref()
-    }
-
-    pub fn exit(&self) -> Option<Option<i32>> {
-        self.exit
-    }
-
-    pub fn signal(&self) -> Option<i32> {
-        self.signal
-    }
-
-    pub fn last_lines(&self, count: usize) -> Option<String> {
-        let screen = self.screen_text()?;
-        let lines: Vec<&str> = screen
-            .lines()
-            .map(str::trim_end)
-            .filter(|line| !line.trim().is_empty())
-            .collect();
-        let last = lines.get(lines.len().saturating_sub(count)..)?;
-        (!last.is_empty()).then(|| last.join("\n"))
-    }
-
-    pub fn failure(&self) -> Option<&str> {
-        match &self.link {
-            Link::Failed(reason) => Some(reason),
-            _ => None,
-        }
-    }
-
     pub fn is_running(&self) -> bool {
         matches!(self.link, Link::Live(_)) && self.exit.is_none()
     }
@@ -187,13 +158,6 @@ impl TerminalView {
     pub fn grid(&self) -> Option<GridSize> {
         match &self.link {
             Link::Live(terminal) => Some(terminal.size()),
-            _ => None,
-        }
-    }
-
-    pub fn screen_text(&self) -> Option<String> {
-        match &self.link {
-            Link::Live(terminal) => Some(terminal.screen_text()),
             _ => None,
         }
     }

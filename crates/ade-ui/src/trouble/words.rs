@@ -153,8 +153,7 @@ where
     let next = match limit {
         Limit::Model(_) => "Another model may still have room.",
         Limit::Spend => "Raise it in the settings or ask your admin.",
-        _ if trouble.waits_alone => "Claude Code then goes on by itself, keep Usta open.",
-        _ if time.is_some() => "Continue then.",
+        _ if time.is_some() => "Your messages wait until then.",
         _ => "Claude Code did not say when it resets.",
     };
     Told::new(
@@ -203,10 +202,12 @@ where
     if trouble.is_over_at(now) {
         return Some(over(trouble, now).headline);
     }
-    let brief = trouble.cause.brief();
-    Some(match trouble.resets_at {
-        Some(at) => format!("{brief}, resets {}", until(at, now, zone)),
-        None => brief.to_owned(),
+    Some(match (&trouble.cause, trouble.resets_at) {
+        (Cause::Limit(Limit::Model(model)), Some(at)) => {
+            format!("{model} limit, resets {}", until(at, now, zone))
+        }
+        (Cause::Limit(_), Some(at)) => format!("Limit, resets {}", until(at, now, zone)),
+        (cause, _) => cause.brief().to_owned(),
     })
 }
 

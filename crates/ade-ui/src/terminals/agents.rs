@@ -34,6 +34,16 @@ impl Origin {
         }
     }
 
+    pub(super) fn is_told_in_the_chat(&self) -> bool {
+        matches!(
+            self,
+            Origin::Agent {
+                kind: AgentKind::Claude,
+                ..
+            }
+        )
+    }
+
     pub(super) fn is_agent(&self) -> bool {
         matches!(self, Origin::Agent { .. })
     }

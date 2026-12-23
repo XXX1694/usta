@@ -70,17 +70,17 @@ fn no_two_causes_share_their_words_and_none_shows_a_code() {
 }
 
 #[test]
-fn a_limit_says_when_it_resets_and_who_goes_on() {
+fn a_limit_says_when_it_resets_and_promises_nothing() {
     let soon =
         trouble(Cause::Limit(Limit::FiveHour)).resetting(Some(now() + TimeDelta::minutes(155)));
     assert_eq!(
         told_in(&soon, now(), &zone()).advice,
-        "It resets at 15:45, in 2 h 35 min. Claude Code then goes on by itself, keep Usta open."
+        "It resets at 15:45, in 2 h 35 min. Your messages wait until then."
     );
     let far = trouble(Cause::Limit(Limit::Weekly)).resetting(Some(now() + TimeDelta::days(5)));
     assert_eq!(
         told_in(&far, now(), &zone()).advice,
-        "It resets at 13:10 on Monday, in 5 days. Continue then."
+        "It resets at 13:10 on Monday, in 5 days. Your messages wait until then."
     );
     let untold = trouble(Cause::Limit(Limit::FiveHour));
     assert_eq!(
@@ -130,7 +130,7 @@ fn a_list_says_the_trouble_in_one_short_line() {
         trouble(Cause::Limit(Limit::FiveHour)).resetting(Some(now() + TimeDelta::minutes(155))),
     );
     let said = line_in(&session, now(), &zone());
-    assert_eq!(said.as_deref(), Some("Plan limit used up, resets 15:45"));
+    assert_eq!(said.as_deref(), Some("Limit, resets 15:45"));
     session.agent_status = AgentStatus::Working;
     assert_eq!(line_in(&session, now(), &zone()), None);
 }

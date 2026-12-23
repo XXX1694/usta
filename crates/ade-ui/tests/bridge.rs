@@ -246,7 +246,7 @@ fn an_ended_conversation_is_resumed_by_its_claude_code_id(cx: &mut TestAppContex
     cockpit.read_with(cx, |cockpit, cx| {
         let known = cockpit.state().session(ended.id).unwrap();
         assert_eq!(known.agent_status, AgentStatus::Idle);
-        assert_eq!(cockpit.panel_tab(), PanelTab::Terminal);
+        assert_eq!(cockpit.panel_tab(), PanelTab::Changes, "it stays as it was");
         assert!(!cockpit.can_resume(ended.id, cx));
         assert_eq!(cockpit.terminals().read(cx).tabs(ended.id).len(), 1);
     });

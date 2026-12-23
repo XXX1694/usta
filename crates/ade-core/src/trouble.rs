@@ -3,8 +3,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::time;
 
-const WAITED_OUT_WITHIN: TimeDelta = TimeDelta::hours(24);
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Limit {
@@ -113,8 +111,6 @@ pub struct Trouble {
     #[serde(default)]
     pub resets_at: Option<DateTime<Utc>>,
     #[serde(default)]
-    pub waits_alone: bool,
-    #[serde(default)]
     pub cut_short: bool,
     #[serde(default)]
     pub is_over: bool,
@@ -129,7 +125,6 @@ impl Trouble {
             said: None,
             model: None,
             resets_at: None,
-            waits_alone: false,
             cut_short: false,
             is_over: false,
         }
@@ -157,13 +152,19 @@ impl Trouble {
 
     pub fn resetting(mut self, at: Option<DateTime<Utc>>) -> Self {
         self.resets_at = at;
-        let plan = matches!(self.cause, Cause::Limit(Limit::FiveHour | Limit::Weekly));
-        self.waits_alone = plan && at.is_some_and(|at| at - self.since <= WAITED_OUT_WITHIN);
         self
     }
 
     pub fn is_over_at(&self, now: DateTime<Utc>) -> bool {
         self.is_over || self.resets_at.is_some_and(|at| at <= now)
+    }
+
+    pub fn only_time_helps(&self, now: DateTime<Utc>) -> bool {
+        let is_shared = matches!(
+            self.cause,
+            Cause::Limit(Limit::FiveHour | Limit::Weekly | Limit::Unnamed)
+        );
+        is_shared && self.left(now).is_some()
     }
 
     pub fn left(&self, now: DateTime<Utc>) -> Option<TimeDelta> {
@@ -205,12 +206,16 @@ mod tests {
     }
 
     #[test]
-    fn claude_code_waits_alone_only_for_a_plan_window_that_ends_within_a_day() {
-        assert!(limit(Limit::FiveHour, 130).waits_alone);
-        assert!(limit(Limit::Weekly, 23 * 60).waits_alone);
-        assert!(!limit(Limit::Weekly, 49 * 60).waits_alone);
-        assert!(!limit(Limit::Model("Opus".to_owned()), 130).waits_alone);
-        assert!(!limit(Limit::Spend, 130).waits_alone);
+    fn only_a_limit_of_the_whole_plan_leaves_nothing_to_do() {
+        for kind in [Limit::FiveHour, Limit::Weekly, Limit::Unnamed] {
+            let limit = limit(kind, 130);
+            assert!(limit.only_time_helps(at(129)), "{limit:?}");
+            assert!(!limit.only_time_helps(at(130)), "{limit:?}");
+        }
+        assert!(!limit(Limit::Model("Opus".to_owned()), 130).only_time_helps(at(0)));
+        assert!(!limit(Limit::Spend, 130).only_time_helps(at(0)));
+        assert!(!Trouble::new(Cause::Limit(Limit::FiveHour)).only_time_helps(at(0)));
+        assert!(!Trouble::new(Cause::Offline).only_time_helps(at(0)));
     }
 
     #[test]

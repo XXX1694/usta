@@ -36,6 +36,7 @@
 
 ### Changed
 
+- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there.
 - A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.
 - Home starts with a sentence that says how many sessions need you, then lists every session in the order of attention. The line under a row fills as its tasks get done.
 - Roles of subagents, actions and states are icons; the word is in the tooltip.

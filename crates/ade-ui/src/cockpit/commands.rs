@@ -116,7 +116,8 @@ impl Cockpit {
             }
             terminals.open_agent(&session, front, window, cx);
         });
-        if front && session.agent == AgentKind::Claude {
+        let lives_in_a_terminal = session.agent != AgentKind::Claude;
+        if front && !lives_in_a_terminal {
             self.links.begun = Some(id);
         }
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
@@ -124,8 +125,10 @@ impl Cockpit {
             self.selected = Some(id);
             self.terminal_maximized = false;
             self.view = CenterView::Session;
-            self.panel_tab = PanelTab::Terminal;
-            self.reveal_panel();
+            if lives_in_a_terminal {
+                self.panel_tab = PanelTab::Terminal;
+                self.reveal_panel();
+            }
         }
         self.follow_git(&[], cx);
         cx.notify();

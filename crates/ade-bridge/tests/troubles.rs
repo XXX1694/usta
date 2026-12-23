@@ -56,7 +56,6 @@ async fn a_used_up_limit_is_told_in_words_with_its_time() {
     let trouble = session.trouble.unwrap();
     assert_eq!(trouble.cause, Cause::Limit(Limit::FiveHour));
     assert_eq!(trouble.resets_at.unwrap().timestamp(), resets);
-    assert!(trouble.waits_alone);
     assert_eq!(trouble.said.as_deref(), Some(SESSION_LIMIT));
     assert_eq!(trouble.code.as_deref(), Some("rate_limit"));
     assert_eq!(session.agent_status, AgentStatus::NeedsYou);
@@ -159,22 +158,6 @@ async fn a_mac_that_slept_through_the_reset_hears_that_the_limit_is_over() {
         "notification_type": "quota_auto_resume_stale" });
     let after = rig.told("Notification", stale).await;
     assert!(after.trouble.unwrap().is_over);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_wait_that_claude_code_gave_up_is_the_persons_again() {
-    let mut rig = rig().await;
-    let resets = ade_core::time::now().timestamp() + 600;
-    status_line(
-        &mut rig,
-        json!({ "rate_limits": { "five_hour": { "used_percentage": 100, "resets_at": resets } } }),
-    )
-    .await;
-    assert!(failed(&mut rig, limit()).await.trouble.unwrap().waits_alone);
-    let gave_up = json!({ "message": "Automatic continue stopped",
-        "notification_type": "quota_auto_resume_disabled" });
-    let after = rig.told("Notification", gave_up).await;
-    assert!(!after.trouble.unwrap().waits_alone);
 }
 
 #[tokio::test(flavor = "multi_thread")]

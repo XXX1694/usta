@@ -6,7 +6,7 @@ use ade_bridge::{Health, Installer};
 use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
-use super::{CenterView, Cockpit, PanelTab, Trouble, nothing_was_said};
+use super::{CenterView, Cockpit, Trouble, nothing_was_said};
 use crate::terminal::TerminalView;
 
 const SUBMIT_DELAY: Duration = Duration::from_millis(150);
@@ -243,8 +243,7 @@ impl Cockpit {
         }
         if front {
             self.view = CenterView::Session;
-            self.panel_tab = PanelTab::Terminal;
-            self.reveal_panel();
+            self.links.begun = Some(id);
         }
         cx.notify();
         true

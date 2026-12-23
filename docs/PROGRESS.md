@@ -292,10 +292,12 @@ Not measured: frames as the display shows them (that needs the real window in fr
 ## Decisions
 
 - 2026-12-23. **What went wrong with an agent is a typed trouble** (`ade_core::Trouble` on `TaskSession`, store version 8). The bridge names the cause of a `StopFailure` from its code and its words (`ade-bridge/src/trouble.rs`), the window names how a process ended (`cockpit/exits.rs`). The engine knows the turn, the window knows the process: `engine/trouble.rs::known_to_both` decides who is right. A turn's trouble ends with the next good event; `is_over` says that the cause has passed while the cut turn still waits for Continue.
-  - Continue is the person's own click and sends the word "continue". Usta sends nothing by itself, also after a reset: Claude Code does that itself.
+  - Continue is the person's own click and sends the word "continue". Usta sends nothing by itself, also after a reset. Claude Code documents that it goes on by itself after a plan limit (interactive mode page, "Wait for a usage limit to reset"), but not when the setting is off, after Esc or after three times, and no hook tells which. So the chat promises nothing; when it does go on, its next event takes the notice away.
+  - Before its reset a limit of the plan is not "needs you": `TaskSession::waits_for_time` is the one rule for the sign, the lists, the counter and the notices. The reset itself is one timer in the cockpit.
   - After a new sign-in the agent runs again with `--resume` before it goes on. Whether a running Claude Code picks up a sign-in made elsewhere was not proven.
   - Usta reads `.claude.json` for two facts, whether Claude Code was set up and whether the folder is trusted, only while an agent starts, and never writes it.
   - Unsent words live in the table `unsent`, written 0.4 s after the last key and at quit. They come back held by the session they were written for; a queue goes only once its agent runs again.
+  - A Claude Code session no longer opens the Terminal panel, new or resumed, and the keyboard is in the message box.
   - A turn that was open when Usta closed is Failed with "Usta closed while it worked", never Done.
 
 - 2026-12-23. **Tools speak like a person.** From the first full live run on two phones (`fixes-4.md`, points 1, 3 and 4). `ade_core::deeds` is the one table of words: 24 tools of Usta in three tenses, a few of Claude's own, and rules for the names of servers, devices and apps; `ade-mcp/tests/words.rs` walks the catalog, so a new tool without words fails. The bridge asks the toolbox for the names before a call (`Tools::names`), so the words are known while the tool still runs; typed text is never part of them.

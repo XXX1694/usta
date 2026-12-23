@@ -3,10 +3,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::readiness::{Account, ClaudeCode, Method};
-use ade_core::{AgentKind, BusEvent, Cause, ModelChoice, SessionId, TaskSession, Trouble};
+use ade_core::{AgentKind, BusEvent, Cause, ModelChoice, SessionId, TaskSession, Trouble, time};
+use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
-use super::{Cockpit, Link, PanelTab, Watching, nothing_was_said};
+use super::{Change, Cockpit, Link, PanelTab, Watching, nothing_was_said};
 use crate::trouble::GO_ON;
 
 const LOOKS_AFTER: [Duration; 4] = [
@@ -16,6 +17,7 @@ const LOOKS_AFTER: [Duration; 4] = [
     Duration::from_secs(20),
 ];
 const LOOKS_EVERY: Duration = Duration::from_secs(30);
+const JUST_AFTER: Duration = Duration::from_millis(50);
 const MIDDLEMEN: [&str; 2] = ["proxy", "certificate"];
 
 pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -31,6 +33,7 @@ pub enum Going {
 pub(super) struct Repairs {
     probe: Option<Probe>,
     connection: Option<Task<()>>,
+    reset: Option<(DateTime<Utc>, Task<()>)>,
     eyes: Option<Watching>,
     waits_for_a_step: bool,
     waits_for_claude: bool,
@@ -177,6 +180,7 @@ impl Cockpit {
         self.follow_the_account(cx);
         self.follow_the_install(cx);
         self.follow_the_connection(cx);
+        self.follow_the_resets(cx);
         let waits = self.repairs.waits_for_a_step || self.repairs.waits_for_claude;
         match (waits, self.repairs.eyes.is_some()) {
             (true, false) => {
@@ -287,6 +291,52 @@ impl Cockpit {
             }
             this.update(cx, |this, cx| this.connection_is_back(cx)).ok();
         }));
+    }
+
+    fn follow_the_resets(&mut self, cx: &mut Context<Self>) {
+        let now = time::now();
+        let next = self
+            .state
+            .active_sessions()
+            .filter(|session| session.waits_for_time(now))
+            .filter_map(|session| session.trouble.as_ref()?.resets_at)
+            .min();
+        let Some(next) = next else {
+            self.repairs.reset = None;
+            return;
+        };
+        if self
+            .repairs
+            .reset
+            .as_ref()
+            .is_some_and(|(at, _)| *at == next)
+        {
+            return;
+        }
+        let pause = (next - now).to_std().unwrap_or_default() + JUST_AFTER;
+        let timer = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(pause).await;
+            this.update(cx, |this, cx| this.limits_are_over(next, cx))
+                .ok();
+        });
+        self.repairs.reset = Some((next, timer));
+    }
+
+    fn limits_are_over(&mut self, at: DateTime<Utc>, cx: &mut Context<Self>) {
+        let over: Vec<SessionId> = self
+            .state
+            .active_sessions()
+            .filter(|session| {
+                let trouble = session.trouble.as_ref();
+                trouble.and_then(|trouble| trouble.resets_at) == Some(at)
+            })
+            .map(|session| session.id)
+            .collect();
+        self.repairs.reset = None;
+        for id in over {
+            cx.emit(Change::Session(id));
+        }
+        cx.notify();
     }
 
     fn connection_is_back(&mut self, cx: &mut Context<Self>) {

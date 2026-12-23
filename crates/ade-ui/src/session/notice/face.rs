@@ -21,6 +21,7 @@ use crate::words::Words as _;
 const DETAILS: &str = "Details";
 const HIDE: &str = "Hide details";
 const COPY: &str = "Copy details";
+const UNNAMED: &str = "unknown";
 const TRY_NOW: &str = "Try before the reset";
 
 pub(crate) struct Face {
@@ -105,7 +106,7 @@ fn spelled(raw: String, cx: &App) -> AnyElement {
 
 fn raw_words(trouble: &Trouble) -> Option<String> {
     let mut lines: Vec<String> = trouble.said.iter().cloned().collect();
-    lines.extend(trouble.code.iter().cloned());
+    lines.extend(trouble.code.iter().filter(|code| *code != UNNAMED).cloned());
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 

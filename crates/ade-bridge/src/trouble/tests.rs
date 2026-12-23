@@ -186,7 +186,7 @@ fn the_time_of_the_status_line_comes_before_the_time_in_the_words() {
 #[test]
 fn a_time_nobody_told_stays_unknown() {
     let bare = failed("rate_limit", "You've hit your session limit");
-    assert_eq!((bare.resets_at, bare.waits_alone), (None, false));
+    assert_eq!(bare.resets_at, None);
 }
 
 #[test]
