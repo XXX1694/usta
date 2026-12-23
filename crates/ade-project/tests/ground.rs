@@ -93,6 +93,31 @@ fn a_status_line_of_the_person_is_told_apart_from_ours() {
 }
 
 #[test]
+fn a_line_kept_in_the_main_checkout_counts_for_its_worktrees_and_folders() {
+    let place = tempfile::tempdir().unwrap();
+    let (main, aside) = (place.path().join("shop"), place.path().join("aside"));
+    let inside = main.join("apps/site");
+    let kept = main.join(".git/worktrees/aside");
+    fs::create_dir_all(&kept).unwrap();
+    let tell = |folder: &std::path::Path, command: &str| {
+        let file = settings_file(folder);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let told = format!(r#"{{"statusLine":{{"command":"{command}"}}}}"#);
+        fs::write(file, told).unwrap();
+    };
+    for folder in [&aside, &inside] {
+        tell(folder, "/data/bin/usta-hook status");
+    }
+    fs::write(aside.join(".git"), format!("gitdir: {}\n", kept.display())).unwrap();
+    let ours = || [&aside, &inside].map(|folder| has_our_status_line(folder, "usta-hook"));
+    assert_eq!(ours(), [true, true], "nothing stands in the main checkout");
+    tell(&main, "my-line");
+    assert_eq!(ours(), [false, false]);
+    tell(&main, "/another/bin/usta-hook status");
+    assert_eq!(ours(), [true, true]);
+}
+
+#[test]
 fn settings_that_lead_out_of_the_project_are_named() {
     let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     std::os::unix::fs::symlink(other.path(), folder.path().join(".claude")).unwrap();
