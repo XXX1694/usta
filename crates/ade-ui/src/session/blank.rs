@@ -5,13 +5,14 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, div};
 
 use crate::cockpit::{Cockpit, nothing_was_said};
+use crate::first_tasks;
 use crate::ids;
 use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
 
 const IN_TERMINAL: &str = "Runs in the terminal";
 const OPEN_TERMINAL: &str = "Open terminal";
-const ASK: &str = "Say below what to do, in your own words";
+const ASK: &str = "What should Claude do first?";
 const NOTHING_LEFT: &str = "No messages";
 
 fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static str>, bool) {
@@ -28,6 +29,9 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static
 
 pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> AnyElement {
     let (sentence, opens) = state(cockpit.read(cx), session, cx);
+    let examples = (sentence == Some(ASK))
+        .then(|| first_tasks::examples(cockpit, session, cx))
+        .flatten();
     let cockpit = cockpit.clone();
     v_flex()
         .id(ids::SESSION_BLANK)
@@ -39,6 +43,7 @@ pub(super) fn blank(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) 
         .type_prose()
         .text_color(cx.theme().muted_foreground)
         .children(sentence.map(|said| div().max_w(width::SAMPLE).text_center().child(said)))
+        .children(examples)
         .children(opens.then(|| {
             Button::new(ids::SESSION_OPEN_TERMINAL)
                 .label(OPEN_TERMINAL)

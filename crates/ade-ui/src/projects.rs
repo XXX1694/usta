@@ -4,6 +4,7 @@ use ade_core::ProjectId;
 use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
 
 use crate::cockpit::Cockpit;
+use crate::demo;
 use crate::dialogs::{Question, Weight, ask};
 use crate::toasts::{self, Toast};
 
@@ -25,6 +26,9 @@ pub fn pick(
     cx: &mut App,
     then: impl FnOnce(ProjectId, &mut Window, &mut App) + 'static,
 ) {
+    if demo::refuses(window, cx) {
+        return;
+    }
     let chosen = cx.prompt_for_paths(PathPromptOptions {
         files: false,
         directories: true,

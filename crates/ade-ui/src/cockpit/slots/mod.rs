@@ -27,6 +27,7 @@ pub struct SlotRow {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worktrees {
     pub repository: bool,
+    pub has_commits: bool,
     pub base: Option<String>,
     pub slots: Vec<SlotRow>,
 }

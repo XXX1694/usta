@@ -35,6 +35,7 @@ pub use revert::{Reverted, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use snapshot::{
-    ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, is_repository, snapshot,
+    ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, has_commits, is_repository,
+    snapshot,
 };
 pub use watch::{Watch, watch};

@@ -36,10 +36,11 @@ struct Entry {
 }
 
 pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
-    if cockpit.read(cx).state().projects().is_empty()
-        && cockpit.read(cx).state().active_sessions().next().is_none()
-    {
-        return welcome::welcome(cockpit, cx);
+    if cockpit.read(cx).is_reading_the_store() {
+        return div().into_any_element();
+    }
+    if cockpit.read(cx).is_arriving() {
+        return welcome::welcome(cockpit, window, cx);
     }
     let now = time::now();
     let leaf = Leaf::of(center_width(cockpit, cx));

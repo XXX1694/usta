@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::readiness::{Account, ClaudeCode, Method, Readiness, Silence};
-use ade_core::{AgentKind, BusEvent};
+use ade_core::{AgentKind, AgentStatus, BusEvent};
 use ade_ui::cockpit::{Availability, Cockpit};
 use ade_ui::ids;
 use ade_ui::terminals::CliVersion;
@@ -16,7 +16,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, WindowVisibility};
 
 use support::mac::{API_KEY, Mac, SIGNED_IN, SIGNED_OUT, passes, until};
-use support::{feed, frame, open, project};
+use support::{feed, frame, open, project, session};
 
 const LONG: Duration = Duration::from_secs(60);
 const VERSION: &str = "2.1.357 (Claude Code)";
@@ -213,12 +213,21 @@ fn what_is_missing_is_looked_for_only_while_somebody_waits_for_it(cx: &mut TestA
     until(cx, "the window to look again", |_| mac.questions() > hidden);
 
     let harbor = project("harbor_app");
-    feed(&shell, cx, vec![BusEvent::Project(Arc::new(harbor))]);
+    let resting = session(&harbor, "Currency picker", AgentStatus::Idle);
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(resting)),
+    ];
+    feed(&shell, cx, events);
     passes(LONG, cx);
     settled(&cockpit, cx);
     let at_rest = mac.questions();
     passes(LONG, cx);
-    assert_eq!(mac.questions(), at_rest, "a project page waits for nothing");
+    assert_eq!(
+        mac.questions(),
+        at_rest,
+        "a person with sessions waits for nothing"
+    );
 
     let watching = cockpit.update(cx, |cockpit, cx| cockpit.watch_readiness(cx));
     passes(LONG, cx);
@@ -323,6 +332,54 @@ fn step_screen(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> String 
     cockpit.read_with(cx, |cockpit, cx| {
         cockpit.step_screen(cx).unwrap_or_default()
     })
+}
+
+#[gpui_kit::test]
+fn the_next_step_can_be_taken_right_after_the_first(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.answers_steps_with("mv \"$HOME/later\" \"$HOME/bin\"");
+    mac.install("later", VERSION);
+    let (shell, cx) = open(cx, None);
+    let cockpit = mac.move_in(&shell, cx);
+    check(&cockpit, cx);
+    settled(&cockpit, cx);
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
+    });
+    frame(cx);
+    until(cx, "the installer to leave", |cx| !shows(cx, ids::STEP));
+    mac.answers_steps_with("echo 'Opening your browser'; read forever");
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.sign_in(window, cx));
+    });
+    until(cx, "the sign-in", |cx| {
+        shows(cx, ids::STEP) && step_screen(&cockpit, cx).contains("Opening your browser")
+    });
+}
+
+#[gpui_kit::test]
+fn a_step_can_be_taken_again_while_its_dialog_is_still_leaving(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.answers_steps_with("echo Waiting; read forever");
+    let (shell, cx) = open(cx, None);
+    let cockpit = mac.move_in(&shell, cx);
+    check(&cockpit, cx);
+    settled(&cockpit, cx);
+    let install = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
+        });
+    };
+    install(cx);
+    frame(cx);
+    cx.update(|window, cx| {
+        window.click(ids::STEP_CANCEL, cx);
+        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
+    });
+    passes(Duration::from_secs(5), cx);
+    until(cx, "the second try", |cx| {
+        shows(cx, ids::STEP) && step_screen(&cockpit, cx).contains("Waiting")
+    });
 }
 
 #[gpui_kit::test]

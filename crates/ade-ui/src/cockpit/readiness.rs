@@ -7,7 +7,7 @@ use ade_bridge::readiness::{
 };
 use ade_core::time;
 use ade_terminal::Answer;
-use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity, Window};
+use gpui_kit::{App, AsyncApp, Context, Entity, Subscription, Task, WeakEntity, Window};
 
 use super::{Availability, CenterView, Cockpit};
 use crate::readiness::step::{self, StepView};
@@ -41,6 +41,7 @@ pub(super) struct Watch {
     looked_at: Option<Instant>,
     took: Duration,
     eyes: Rc<()>,
+    window: Option<[Subscription; 2]>,
     _look: Task<()>,
     _next: Task<()>,
 }
@@ -63,6 +64,7 @@ impl Default for Watch {
             looked_at: None,
             took: Duration::ZERO,
             eyes: Rc::default(),
+            window: None,
             _look: Task::ready(()),
             _next: Task::ready(()),
         }
@@ -70,13 +72,13 @@ impl Default for Watch {
 }
 
 impl Watch {
-    pub(super) fn stand_in() -> Self {
+    pub(super) fn stand_in(self) -> Self {
         Self {
             known: Readiness {
                 claude: ClaudeCode::Found(Default::default()),
                 account: Account::SignedIn(Method::Subscription(None)),
             },
-            ..Self::default()
+            ..self
         }
     }
 
@@ -133,6 +135,11 @@ impl Cockpit {
         self.watch.usual_patience = patience;
     }
 
+    pub(super) fn open_step(&self, cx: &App) -> Option<Entity<StepView>> {
+        let step = self.watch.step.upgrade()?;
+        (!step.read(cx).is_gone()).then_some(step)
+    }
+
     pub fn step_screen(&self, cx: &App) -> Option<String> {
         self.watch.step.upgrade()?.read(cx).screen(cx)
     }
@@ -166,7 +173,7 @@ impl Cockpit {
     }
 
     pub fn take_step(&mut self, wanted: Step, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(open) = self.watch.step.upgrade() {
+        if let Some(open) = self.open_step(cx) {
             open.update(cx, |open, cx| open.come_forward(window, cx));
             return;
         }
@@ -180,7 +187,21 @@ impl Cockpit {
         self.watch.step = step::open(&cx.entity(), start, window, cx).downgrade();
     }
 
-    pub fn window_came_back(&mut self, cx: &mut Context<Self>) {
+    pub fn follow_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.watch.window = Some([
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.window_came_back(cx);
+                }
+            }),
+            cx.observe_window_visibility(window, |this, shows, _, cx| {
+                this.watch.hidden = !shows.is_visible();
+                this.keep_looking(cx);
+            }),
+        ]);
+    }
+
+    fn window_came_back(&mut self, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
         let Some(looked) = self.watch.looked_at else {
             return;
@@ -190,11 +211,6 @@ impl Cockpit {
         if stale || !self.watch.known.is_settled() {
             self.look(cx);
         }
-    }
-
-    pub fn window_shows(&mut self, shows: bool, cx: &mut Context<Self>) {
-        self.watch.hidden = !shows;
-        self.keep_looking(cx);
     }
 
     pub(super) fn keep_looking(&mut self, cx: &mut Context<Self>) {
@@ -207,9 +223,7 @@ impl Cockpit {
     }
 
     fn is_awaited(&self) -> bool {
-        let welcomes = self.view == CenterView::Home
-            && self.state.projects().is_empty()
-            && self.state.active_sessions().next().is_none();
+        let welcomes = self.view == CenterView::Home && self.is_arriving();
         !self.watch.hidden
             && !self.watch.known.is_settled()
             && (welcomes || Rc::strong_count(&self.watch.eyes) > 1)

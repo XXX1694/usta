@@ -31,6 +31,8 @@ pub struct Layout {
     pub sidebar_hidden: bool,
     #[serde(deserialize_with = "readable")]
     pub panel_hidden: bool,
+    #[serde(deserialize_with = "readable")]
+    pub every_choice: bool,
     #[serde(deserialize_with = "each_readable")]
     pub pinned: Vec<SessionId>,
     #[serde(deserialize_with = "each_readable")]

@@ -14,12 +14,14 @@ pub mod command_palette;
 #[cfg(test)]
 mod contrast;
 pub mod craft;
+pub mod demo;
 pub mod detail;
 mod dialogs;
 mod drawing;
 mod emblem;
 pub mod field;
 mod fill;
+pub(crate) mod first_tasks;
 mod focus;
 mod folio;
 mod format;

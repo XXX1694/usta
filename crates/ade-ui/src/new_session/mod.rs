@@ -7,8 +7,10 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
-use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart};
-use crate::{dialogs, prefs};
+use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching};
+use crate::readiness::mend;
+use crate::readiness::words::Told;
+use crate::{demo, dialogs, layout_memory, prefs};
 
 const TITLE: &str = "New session";
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
@@ -28,8 +30,11 @@ pub struct NewSessionForm {
     branch: Entity<InputState>,
     setup: bool,
     waiting: bool,
+    every_choice: bool,
+    mend_focus: FocusHandle,
     start_focus: FocusHandle,
     cancel_focus: FocusHandle,
+    _watching: Watching,
     _subscriptions: [Subscription; 2],
 }
 
@@ -39,6 +44,9 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if demo::refuses(window, cx) {
+        return;
+    }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
@@ -51,8 +59,8 @@ pub fn open(
             .on_cancel(move |_, _, cx| !dismissed.read(cx).waiting)
             .child(form.clone())
     });
-    if opened.read(cx).can_start(cx) {
-        opened.read(cx).start_focus.clone().focus(window, cx);
+    if let Some(first) = opened.read(cx).first_focus(cx) {
+        first.focus(window, cx);
     }
 }
 
@@ -74,6 +82,7 @@ impl NewSessionForm {
                 }
             }),
         ];
+        let watching = cockpit.update(cx, |cockpit, cx| cockpit.watch_readiness(cx));
         let view = cockpit.read(cx);
         let opened = match view.view() {
             CenterView::Project(project) => Some(project),
@@ -91,8 +100,11 @@ impl NewSessionForm {
             branch,
             setup: false,
             waiting: false,
+            every_choice: layout_memory::current(cx).every_choice,
+            mend_focus: cx.focus_handle(),
             start_focus: cx.focus_handle(),
             cancel_focus: cx.focus_handle(),
+            _watching: watching,
             _subscriptions: subscriptions,
         };
         form.learn_worktrees(cx);
@@ -156,9 +168,38 @@ impl NewSessionForm {
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.cancel_focus.is_focused(window) {
             self.cancel(window, cx);
+        } else if self.mend_focus.is_focused(window) {
+            self.mend(window, cx);
         } else {
             self.start(window, cx);
         }
+    }
+
+    fn first_focus(&self, cx: &App) -> Option<FocusHandle> {
+        let mends = self.in_the_way(cx).is_some_and(|told| told.step.is_some());
+        if mends {
+            return Some(self.mend_focus.clone());
+        }
+        self.can_start(cx).then(|| self.start_focus.clone())
+    }
+
+    fn in_the_way(&self, cx: &App) -> Option<Told> {
+        (self.choices.agent == AgentKind::Claude)
+            .then(|| mend::in_the_way(self.cockpit.read(cx).readiness()))
+            .flatten()
+    }
+
+    fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
+        }
+    }
+
+    fn show_every_choice(&mut self, every: bool, cx: &mut Context<Self>) {
+        self.every_choice = every;
+        layout_memory::change(cx, |kept| kept.every_choice = every);
+        cx.notify();
     }
 
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -235,7 +276,7 @@ impl NewSessionForm {
             self.cockpit
                 .read(cx)
                 .worktrees(project)
-                .is_some_and(|known| known.repository)
+                .is_some_and(|known| known.repository && known.has_commits)
         })
     }
 

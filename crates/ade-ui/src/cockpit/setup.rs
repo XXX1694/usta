@@ -26,6 +26,7 @@ pub struct ProjectSetup {
     pub suggestion: Suggestion,
     pub kit: Vec<KitItem>,
     pub library: Vec<KitItem>,
+    pub empty: bool,
     pub problem: Option<String>,
 }
 
@@ -80,7 +81,10 @@ impl Place {
     }
 
     fn load(&self) -> ProjectSetup {
-        let mut setup = ProjectSetup::default();
+        let mut setup = ProjectSetup {
+            empty: ade_project::is_empty(&self.root),
+            ..ProjectSetup::default()
+        };
         let mut problems = Vec::new();
         match Config::load(&self.root) {
             Ok(config) => setup.config = config.unwrap_or_default(),

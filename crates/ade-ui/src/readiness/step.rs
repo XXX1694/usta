@@ -12,7 +12,6 @@ use gpui_kit::{
 };
 
 use crate::cockpit::{Cockpit, Watching};
-use crate::folio::parted;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 use crate::theme::layout;
@@ -39,7 +38,8 @@ pub(crate) struct StepView {
     shell: String,
     was_done: bool,
     ended: Option<Option<i32>>,
-    leaving: bool,
+    done: bool,
+    gone: bool,
     terminal: Entity<TerminalView>,
     dialog: Option<DialogId>,
     _watching: Watching,
@@ -79,7 +79,7 @@ pub(crate) fn open(
 ) -> Entity<StepView> {
     let named = title(start.step);
     let view = cx.new(|cx| StepView::new(cockpit.clone(), start, window, cx));
-    let shown = view.clone();
+    let (shown, escaped) = (view.clone(), view.downgrade());
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         dialog
             .rounded(radius::LG)
@@ -91,6 +91,13 @@ pub(crate) fn open(
             .overlay_closable(false)
             .title(div().type_title().child(named))
             .on_ok(|_, _, _| false)
+            .on_cancel({
+                let escaped = escaped.clone();
+                move |_, _, cx| {
+                    escaped.update(cx, |step, _| step.gone = true).ok();
+                    true
+                }
+            })
             .child(shown.clone())
     });
     view.update(cx, |view, cx| {
@@ -128,7 +135,8 @@ impl StepView {
             shell: start.shell,
             was_done: start.done,
             ended: None,
-            leaving: false,
+            done: false,
+            gone: false,
             terminal,
             dialog: None,
             _watching: start.watching,
@@ -138,6 +146,10 @@ impl StepView {
 
     pub(crate) fn come_forward(&self, window: &mut Window, cx: &mut App) {
         self.terminal.focus_handle(cx).focus(window, cx);
+    }
+
+    pub(crate) fn is_gone(&self) -> bool {
+        self.gone
     }
 
     pub(crate) fn screen(&self, cx: &App) -> Option<String> {
@@ -167,8 +179,8 @@ impl StepView {
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let done = self.step.is_done(self.cockpit.read(cx).readiness());
         let confirmed = !self.was_done || self.ended == Some(Some(0));
-        if done && confirmed && !self.leaving {
-            self.leaving = true;
+        if done && confirmed && !self.done {
+            self.done = true;
             let grace = match self.ended {
                 Some(_) => Duration::ZERO,
                 None => GRACE,
@@ -182,14 +194,23 @@ impl StepView {
     }
 
     fn leave(this: &WeakEntity<Self>, cx: &mut AsyncWindowContext) {
-        let Ok(Some(dialog)) = this.update(cx, |this, _| this.dialog) else {
+        let left = this.update(cx, |this, _| {
+            this.gone = true;
+            this.dialog
+        });
+        let Ok(Some(dialog)) = left else {
             return;
         };
         cx.update(|window, cx| window.close_dialog_by_id(dialog, cx))
             .ok();
+        this.update(cx, |this, cx| {
+            this.cockpit.update(cx, |_, cx| cx.notify());
+        })
+        .ok();
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.gone = true;
         if let Some(dialog) = self.dialog {
             window.defer(cx, move |window, cx| window.close_dialog_by_id(dialog, cx));
         }
@@ -205,7 +226,7 @@ impl StepView {
 
     fn state(&self, cx: &App) -> &'static str {
         match self.ended {
-            _ if self.leaving => "Done",
+            _ if self.done => "Done",
             None => under_way(self.step),
             Some(_) if self.cockpit.read(cx).is_checking_readiness() => "Checking…",
             Some(_) => unfinished(self.step),
@@ -217,7 +238,7 @@ impl Render for StepView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let quiet = cx.theme().muted_foreground;
         let stopped =
-            self.ended.is_some() && !self.leaving && !self.cockpit.read(cx).is_checking_readiness();
+            self.ended.is_some() && !self.done && !self.cockpit.read(cx).is_checking_readiness();
         let command = div()
             .id(ids::STEP_COMMAND)
             .w_full()
@@ -258,15 +279,14 @@ impl Render for StepView {
                     .bg(fill::inset(cx))
                     .child(self.terminal.clone()),
             )
-            .child(parted(
+            .child(
                 h_flex()
-                    .flex_1()
-                    .min_w_0()
+                    .w_full()
                     .gap(space::S3)
                     .children(again)
-                    .child(state),
-                Some(cancel.into_any_element()),
-            ))
+                    .child(state)
+                    .child(cancel),
+            )
             .test_support()
     }
 }

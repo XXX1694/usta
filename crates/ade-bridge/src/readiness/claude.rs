@@ -24,12 +24,18 @@ fn program(aside: Option<&Path>) -> String {
     let Some(path) = aside else {
         return "claude".to_owned();
     };
-    let path = path.to_string_lossy();
+    written(path, std::env::home_dir().as_deref())
+}
+
+fn written(path: &Path, home: Option<&Path>) -> String {
+    let whole = path.to_string_lossy();
     let plain = |letter: char| letter.is_ascii_alphanumeric() || "/._-".contains(letter);
-    if path.chars().all(plain) {
-        path.into_owned()
-    } else {
-        quote(&path)
+    if !whole.chars().all(plain) {
+        return quote(&whole);
+    }
+    match home.and_then(|home| path.strip_prefix(home).ok()) {
+        Some(inside) => format!("~/{}", inside.display()),
+        None => whole.into_owned(),
     }
 }
 
@@ -172,6 +178,19 @@ mod tests {
         assert_eq!(known.installed().unwrap().program(), ASIDE);
         let spaced = installed([2, 1, 357], Some("/Volumes/My disk/claude"));
         assert_eq!(spaced.program(), "'/Volumes/My disk/claude'");
+    }
+
+    #[test]
+    fn a_place_in_the_home_folder_is_written_short_unless_it_needs_quotes() {
+        let home = Some(Path::new("/Users/someone"));
+        assert_eq!(written(Path::new(ASIDE), home), "~/.local/bin/claude");
+        let brewed = Path::new("/opt/homebrew/bin/claude");
+        assert_eq!(written(brewed, home), "/opt/homebrew/bin/claude");
+        let spaced = Path::new("/Users/some one/.local/bin/claude");
+        assert_eq!(
+            written(spaced, Some(Path::new("/Users/some one"))),
+            "'/Users/some one/.local/bin/claude'"
+        );
     }
 
     #[test]

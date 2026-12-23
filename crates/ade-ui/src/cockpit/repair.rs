@@ -211,7 +211,7 @@ impl Cockpit {
             return;
         }
         let signed_in = matches!(self.readiness().account, Account::SignedIn(_));
-        if !signed_in || !was_out || self.step_screen(cx).is_some() {
+        if !signed_in || !was_out || self.open_step(cx).is_some() {
             return;
         }
         for id in std::mem::take(&mut self.repairs.signed_out) {
@@ -236,7 +236,7 @@ impl Cockpit {
         self.repairs.waits_for_claude = !waiting.is_empty();
         match self.readiness().claude {
             ClaudeCode::Missing | ClaudeCode::Broken => self.repairs.missing.extend(waiting),
-            ClaudeCode::Found(_) if self.step_screen(cx).is_none() => {
+            ClaudeCode::Found(_) if self.open_step(cx).is_none() => {
                 for id in std::mem::take(&mut self.repairs.missing) {
                     self.ease(id, cx);
                 }
