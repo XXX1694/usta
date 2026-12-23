@@ -152,7 +152,7 @@ pub(super) fn state(member: &Member, cx: &App) -> AnyElement {
         Standing::AsksYou => dot(fill::waiting(cx)).into_any_element(),
         Standing::Done => icon(IconName::Check, theme.muted_foreground),
         Standing::Failed => icon(IconName::X, theme.danger),
-        Standing::Left => icon(IconName::Minus, fill::idle(cx)),
+        Standing::Stopped | Standing::Left => icon(IconName::Minus, fill::idle(cx)),
     };
     let told = SharedString::from(words::standing(member));
     h_flex()

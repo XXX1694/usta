@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Hsla, Pixels};
 
-use super::words::MAIN;
+use super::words::{AN_AGENT, MAIN};
 use crate::agent_look::{Sign, sign_of};
 use crate::emblem::emblem;
 use crate::fill;
@@ -77,8 +77,11 @@ impl Cast {
     }
 
     pub(super) fn name(&self, key: Option<EventId>) -> String {
-        let known = key.and_then(|key| self.names.get(&key));
-        known.cloned().unwrap_or_else(|| MAIN.to_owned())
+        let Some(key) = key else {
+            return MAIN.to_owned();
+        };
+        let known = self.names.get(&key).cloned();
+        known.unwrap_or_else(|| AN_AGENT.to_owned())
     }
 
     pub(super) fn within(&self, key: Option<EventId>) -> String {
@@ -106,7 +109,7 @@ pub(super) fn ink(standing: Standing, cx: &App) -> Hsla {
         Standing::Failed => theme.danger,
         Standing::Waits => fill::control(),
         Standing::Done => theme.muted_foreground,
-        Standing::Left => fill::idle(cx),
+        Standing::Stopped | Standing::Left => fill::idle(cx),
     }
 }
 

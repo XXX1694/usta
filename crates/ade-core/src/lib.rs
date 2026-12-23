@@ -62,8 +62,9 @@ pub use timeline::{
 pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
-    BOARD, PermissionDecision, QuestionAnswer, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind,
-    TracePayload, board_platform, refused_by_claude,
+    BOARD, PermissionDecision, QuestionAnswer, STOPPED_BY_THE_PERSON, SUBAGENT_LEFT,
+    SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload, board_platform,
+    refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::Unsent;

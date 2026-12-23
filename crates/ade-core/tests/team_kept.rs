@@ -195,7 +195,7 @@ fn steps_under_a_made_up_id_go_to_the_launch_the_report_names() {
     let launch = crew.waited_for("Look around");
     let unknown = ade_core::EventId::new();
     crew.reads(Some(unknown), "a.rs");
-    assert_eq!(crew.picture().members.len(), 2);
+    assert_eq!(crew.picture().members.len(), 1, "nobody is there twice");
     let report = crew
         .turn
         .event(TraceKind::Subagent, "Subagent reported back")

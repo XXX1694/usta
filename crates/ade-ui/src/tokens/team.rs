@@ -32,6 +32,7 @@ pub const SAID: f32 = 4.;
 pub const SAID_LIT: f32 = 8.;
 pub const REACH: Pixels = px(14.);
 pub const WAITS_SHARE: f32 = 0.33;
+pub const WAITED_SHARE: f32 = 0.5;
 pub const SHIMMERS: f32 = 0.55;
 pub const FROM_SHARE: f32 = 0.6;
 
@@ -46,6 +47,7 @@ pub const ASKED_LINES: usize = 8;
 pub const URGENT_LINES: usize = 4;
 pub const TASK_LINES: usize = 6;
 pub const FOUND_LINES: usize = 3;
+pub const RESULT_LINES: usize = 6;
 
 pub fn opened(passed: Duration) -> f32 {
     if passed >= OPENS {

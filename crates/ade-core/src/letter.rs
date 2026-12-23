@@ -9,6 +9,7 @@ pub const SEND_MESSAGE: &str = "SendMessage";
 const MAIN: [&str; 2] = ["main", "team-lead"];
 const THE_MAIN_AGENT: &str = "the main agent";
 const SOMEBODY: &str = "an agent";
+const CLAUDE: &str = "claude";
 const NOT_SENT: &str = "It was not sent";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +30,7 @@ pub struct Letter {
     pub to: String,
     pub member: Option<EventId>,
     pub reached: Option<String>,
+    pub stranger: Option<String>,
     pub line: String,
     pub text: String,
     pub delivery: Delivery,
@@ -95,6 +97,13 @@ pub fn addressee(to: &str) -> &str {
     }
 }
 
+fn sender_of(event: &TraceEvent) -> String {
+    match event.agent.as_str() {
+        CLAUDE => String::new(),
+        sender => sender.to_owned(),
+    }
+}
+
 impl Letter {
     pub fn of(event: &TraceEvent) -> Option<Self> {
         match &event.payload {
@@ -107,6 +116,7 @@ impl Letter {
                 to: to.clone(),
                 member: *member,
                 reached: None,
+                stranger: None,
                 line: event.summary.clone(),
                 text: text.clone(),
                 delivery: delivery.clone(),
@@ -124,6 +134,7 @@ impl Letter {
                     to: MAIN[0].to_owned(),
                     member: None,
                     reached: None,
+                    stranger: event.parent_id.is_none().then(|| sender_of(event)),
                     line: first_line(text).to_owned(),
                     text: text.clone(),
                     delivery: Delivery::Arrived,
@@ -140,6 +151,7 @@ impl Letter {
             to: text(input, "to").unwrap_or_default().to_owned(),
             member: None,
             reached: agent_reached(&response).map(str::to_owned),
+            stranger: None,
             line: line_of(input).to_owned(),
             text: text(input, "message").unwrap_or_default().to_owned(),
             delivery: match status {

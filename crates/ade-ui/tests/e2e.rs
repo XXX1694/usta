@@ -182,8 +182,7 @@ fn asked_before_the_edit(
         .unwrap();
     use_plain_shell(shell, cx);
     let cockpit = cockpit(shell, cx);
-    let installer = Installer::new(Forwarder::at(places.home.path()))
-        .respecting(places.home.path().join("no-user-settings.json"));
+    let installer = Installer::new(Forwarder::at(places.home.path()));
     let (project, session) = cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| {
             cockpit.use_store(Arc::clone(&stored.store), cx);

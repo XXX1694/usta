@@ -354,8 +354,8 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
         window_tokens: CONTEXT_WINDOW,
     });
     session.plan = role.plan.map(|(five_hour, weekly)| PlanUsage {
-        five_hour_percent: five_hour,
-        weekly_percent: weekly,
+        five_hour_percent: Some(five_hour),
+        weekly_percent: Some(weekly),
         ..PlanUsage::default()
     });
     session

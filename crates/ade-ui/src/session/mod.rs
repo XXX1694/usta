@@ -51,7 +51,7 @@ use items::{Place, Shape};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
-pub(crate) use said::{first_words, said};
+pub(crate) use said::{first_sentences, first_words, said};
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};

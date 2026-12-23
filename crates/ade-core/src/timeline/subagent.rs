@@ -10,7 +10,8 @@ use super::rows::Rows;
 use crate::ids::EventId;
 use crate::team::launched_agent;
 use crate::trace::{
-    PermissionDecision, SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload,
+    PermissionDecision, STOPPED_BY_THE_PERSON, SUBAGENT_LEFT, SUBAGENT_WROTE, ToolStatus,
+    TraceEvent, TraceKind, TracePayload,
 };
 
 const ROWS_KEPT: usize = 40;
@@ -24,6 +25,7 @@ pub enum SubagentState {
     Waiting,
     Done,
     Failed,
+    Stopped,
     Left,
 }
 
@@ -168,6 +170,9 @@ impl Subagent {
     }
 
     pub fn report(&self) -> Option<(EventId, &str)> {
+        if self.state() == SubagentState::Stopped {
+            return None;
+        }
         let (event, said) = match &self.report {
             Some(report) => (report, text_of(report)),
             None => {
@@ -300,6 +305,9 @@ fn launch_ending(launch: &TraceEvent) -> Option<Ending> {
         return None;
     };
     let state = match status {
+        ToolStatus::Failed if output_of(launch) == Some(STOPPED_BY_THE_PERSON) => {
+            SubagentState::Stopped
+        }
         ToolStatus::Failed => SubagentState::Failed,
         _ if went_apart(launch) => return None,
         _ => SubagentState::Done,
@@ -361,7 +369,9 @@ fn agent_of(event: &TraceEvent) -> Option<String> {
 }
 
 fn verdict(summary: &str) -> SubagentState {
-    if failed_by_its_report(summary) {
+    if summary == SUBAGENT_LEFT {
+        SubagentState::Left
+    } else if failed_by_its_report(summary) {
         SubagentState::Failed
     } else {
         SubagentState::Done

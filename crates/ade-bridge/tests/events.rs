@@ -108,7 +108,8 @@ fn a_status_line_without_numbers_yet_gives_no_usage() {
         (62_800, 200_000)
     );
     let plan = later.plan().unwrap();
-    assert_eq!((plan.five_hour_percent, plan.weekly_percent), (0, 46));
+    let told = (plan.five_hour_percent, plan.weekly_percent);
+    assert_eq!(told, (None, Some(46)), "nothing was said of five hours");
     assert_eq!(later.line(), "claude-opus-5-5 · 31% context");
 }
 

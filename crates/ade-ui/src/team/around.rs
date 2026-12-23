@@ -12,7 +12,7 @@ pub(super) struct Around<'a> {
     pub(super) cast: &'a Cast,
     pub(super) marked: &'a HashSet<EventId>,
     pub(super) beside: &'a HashSet<EventId>,
-    pub(super) found: Option<EventId>,
+    pub(super) found: Option<Option<EventId>>,
     pub(super) plan: &'a Plan<'a>,
     pub(super) scale: Scale,
     pub(super) eye: &'a Eye<'a>,

@@ -12,9 +12,11 @@ use crate::tokens::team;
 use crate::trouble::told as told_as;
 
 pub(super) const STARTING: &str = "Starting";
+pub(super) const WORKING: &str = "Working";
 pub(super) const THINKING: &str = "Thinking";
 pub(super) const DONE: &str = "Done";
 pub(super) const NO_REPORT: &str = "Ended without a report";
+pub(super) const STOPPED: &str = "Stopped";
 pub(super) const NO_REASON: &str = "Stopped without saying why";
 pub(super) const MAIN: &str = "Main agent";
 pub(super) const LEAD_WORKS: &str = "Main agent at work";
@@ -73,11 +75,12 @@ impl Said {
 
 pub(super) fn standing(member: &Member) -> &'static str {
     match member.standing() {
-        Standing::Starts | Standing::Works => "Working",
+        Standing::Starts | Standing::Works => WORKING,
         Standing::AsksYou => NEEDS_YOU,
         Standing::Waits => "Waiting",
         Standing::Done => DONE,
         Standing::Failed => "Failed",
+        Standing::Stopped => STOPPED,
         Standing::Left => NO_REPORT,
     }
 }
@@ -98,6 +101,14 @@ pub(super) fn last_act(member: &Member, cast: &Cast) -> Option<Said> {
     Some(Said::step(label).near(cast))
 }
 
+pub(super) fn spoken(member: &Member, cast: &Cast) -> String {
+    let (word, act) = (standing(member), now(member, cast).whole());
+    match member.standing() {
+        Standing::Done | Standing::Failed if act != word => format!("{word}: {act}"),
+        _ => act,
+    }
+}
+
 fn does(member: &Member, cast: &Cast) -> Said {
     let report = || {
         let report = member.report().map(|(_, text)| text);
@@ -105,9 +116,10 @@ fn does(member: &Member, cast: &Cast) -> Said {
     };
     match member.standing() {
         Standing::Starts => Said::plain(STARTING),
+        Standing::Works if member.is_one_of_several() => Said::plain(WORKING),
         Standing::Works => match (member.doing(), member.said()) {
             (Some((label, _)), _) => Said::step(label),
-            (None, Some(said)) => Said::plain(said),
+            (None, Some(said)) => Said::plain(first_words(said)),
             (None, None) => Said::plain(THINKING),
         },
         Standing::AsksYou => match member.asks().first().map(|ask| &ask.what) {
@@ -123,6 +135,7 @@ fn does(member: &Member, cast: &Cast) -> Said {
             let why = member.fault().map(first_words).or_else(report);
             Said::plain(why.unwrap_or_else(|| NO_REASON.to_owned()))
         }
+        Standing::Stopped => Said::plain(STOPPED),
         Standing::Left => Said::plain(NO_REPORT),
     }
 }
@@ -130,6 +143,11 @@ fn does(member: &Member, cast: &Cast) -> Said {
 pub(super) fn span(length: TimeDelta) -> String {
     let seconds = length.num_seconds().max(0).unsigned_abs();
     clock(Duration::from_secs(seconds))
+}
+
+pub(super) fn runs(member: &Member) -> Option<String> {
+    let rounds = member.rounds();
+    (rounds > 1 && !member.is_open()).then(|| counted(rounds, "run"))
 }
 
 pub(super) fn stamp(length: TimeDelta) -> String {
@@ -146,7 +164,7 @@ pub(super) fn since(picture: &Picture, at: DateTime<Utc>) -> String {
 }
 
 pub(super) fn cost(count: u64) -> String {
-    format!("{} tokens", tokens(count))
+    format!("{} context", tokens(count))
 }
 
 pub(super) fn price(dollars: f64) -> String {
@@ -165,10 +183,6 @@ pub(super) fn count(picture: &Picture, wanted: fn(Standing) -> bool) -> usize {
     all.filter(|standing| wanted(*standing)).count()
 }
 
-pub(super) fn is_at_work(standing: Standing) -> bool {
-    matches!(standing, Standing::Starts | Standing::Works)
-}
-
 pub(super) fn who_asks(picture: &Picture) -> usize {
     let lead = picture.main.standing() == Standing::AsksYou;
     count(picture, |it| it == Standing::AsksYou) + usize::from(lead)
@@ -183,28 +197,36 @@ pub(super) fn headline(picture: &Picture) -> Headline {
         count(picture, |it| it == Standing::Left),
         "without a report",
     );
+    let stopped = part(count(picture, |it| it == Standing::Stopped), "stopped");
     let failed = part(count(picture, |it| it == Standing::Failed), "failed");
     let joined = |parts: Vec<Option<String>>| -> String {
         let told: Vec<String> = parts.into_iter().flatten().collect();
         told.join(", ")
     };
     if picture.is_over() {
-        let is_whole = failed.is_none() && left.is_none();
-        let word = if is_whole { "All done" } else { "Ended" };
+        let lead = picture.main.standing();
+        let is_broken = failed.is_some() || left.is_some() || lead == Standing::Failed;
+        let was_stopped = stopped.is_some() || lead == Standing::Stopped;
+        let is_whole = !is_broken && !was_stopped;
+        let word = match (is_broken, was_stopped) {
+            (true, _) => "Ended in",
+            (false, true) => "Stopped after",
+            (false, false) => "All done in",
+        };
         return Headline {
-            bright: format!("{word} in {}", span(picture.took())),
-            quiet: joined(vec![done.filter(|_| !is_whole), left]),
+            bright: format!("{word} {}", span(picture.took())),
+            quiet: joined(vec![done.filter(|_| !is_whole), stopped, left]),
             failed,
             waits_for_you: false,
         };
     }
     let mut open = vec![
         part(asks, verb),
-        part(count(picture, is_at_work), "at work"),
+        part(picture.busy(), "at work"),
         part(count(picture, |it| it == Standing::Waits), "waiting"),
     ];
     let first = open.iter_mut().find_map(Option::take);
-    open.extend([done, left]);
+    open.extend([done, stopped, left]);
     Headline {
         bright: first.unwrap_or_else(|| LEAD_WORKS.to_owned()),
         quiet: joined(open),
@@ -279,7 +301,9 @@ pub(super) fn parties(word: &Word, cast: &Cast) -> (String, Option<String>) {
         Party::You => YOU.to_owned(),
         Party::Main => MAIN.to_owned(),
         Party::Member(key) => cast.name(Some(*key)),
-        Party::Stranger(name) if ade_core::deeds::is_an_id(name) => AN_AGENT.to_owned(),
+        Party::Stranger(name) if name.is_empty() || ade_core::deeds::is_an_id(name) => {
+            AN_AGENT.to_owned()
+        }
         Party::Stranger(name) => name.clone(),
     };
     let to = match word.kind {

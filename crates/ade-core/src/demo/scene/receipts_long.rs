@@ -1,7 +1,6 @@
 use super::beat::{Act, Cue, Hire, Move, Request, Who};
 use super::receipts_steps::{STORE, TESTS_THE_FORM, read};
 use crate::asked::AskedKind;
-use crate::demo::script::Step;
 use crate::session::AgentStatus;
 
 const MAIN: Who = Who::Main;
@@ -117,7 +116,6 @@ pub(super) const CUES: &[Cue] = &[
         after: 1_400,
         moves: &[
             Move::HandsIn(3, LONG_CHECK, 52_300),
-            Move::Does(MAIN, &Step::Say("Чеки готовы, все тесты зелёные.")),
             Move::Turns {
                 status: AgentStatus::ReadyForReview,
                 activity: "Ready for review",

@@ -181,7 +181,7 @@ async fn a_recorded_session_becomes_a_timeline_with_cards_and_edits() {
     assert!(last.prompt.starts_with("Do exactly these steps"));
     assert_eq!(last.model.as_deref(), Some("Opus 5.5"));
     assert_eq!(last.context.unwrap().window_tokens, 1_000_000);
-    assert_eq!(last.plan.unwrap().weekly_percent, 30);
+    assert_eq!(last.plan.unwrap().weekly_percent, Some(30));
     assert_eq!(last.attention, None);
     let cleared = "6020c294";
     assert!(last.agent_session.unwrap().starts_with(cleared));

@@ -8,6 +8,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, Entity, Subscription, VisualTestContext};
 
 const UNTIL_CARDS_REST: usize = 40;
+const LONGEST_FADE: Duration = Duration::from_secs(5);
 pub const TICK: Duration = Duration::from_micros(16_667);
 
 type Heard = Rc<RefCell<Vec<Instant>>>;
@@ -87,6 +88,15 @@ pub fn pass(ticks: usize, cx: &mut VisualTestContext) -> usize {
         cx.update(|window, cx| window.render_frame(cx));
     }
     requested
+}
+
+pub fn let_the_toolkit_rest(cx: &mut VisualTestContext) {
+    let began = Instant::now();
+    while began.elapsed() < LONGEST_FADE && nudge(cx) > 0 {
+        std::thread::sleep(TICK);
+        cx.run_until_parked();
+        cx.update(|window, cx| window.render_frame(cx));
+    }
 }
 
 pub fn let_cards_rest(cx: &mut VisualTestContext) {
