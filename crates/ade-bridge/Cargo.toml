@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 ade-core.workspace = true
+ade-git.workspace = true
 ade-project.workspace = true
 axum.workspace = true
 chrono.workspace = true
@@ -19,7 +20,7 @@ serde.workspace = true
 serde_json.workspace = true
 similar.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["net", "io-util"] }
+tokio = { workspace = true, features = ["net", "io-util", "process"] }
 tracing.workspace = true
 
 [dev-dependencies]

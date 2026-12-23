@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
+use crate::spent::Spent;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
 use crate::trouble::Trouble;
@@ -182,6 +183,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub orchestrates: bool,
     #[serde(default)]
+    pub team_by_size: bool,
+    #[serde(default)]
     pub activity: Option<String>,
     #[serde(default)]
     pub attention: Option<String>,
@@ -193,6 +196,8 @@ pub struct TaskSession {
     pub context: Option<ContextUsage>,
     #[serde(default)]
     pub plan: Option<PlanUsage>,
+    #[serde(default)]
+    pub spent: Option<Spent>,
     #[serde(default)]
     pub agent_session: Option<String>,
     #[serde(default)]
@@ -239,12 +244,14 @@ impl TaskSession {
             model: None,
             effort: None,
             orchestrates: false,
+            team_by_size: false,
             activity: None,
             attention: None,
             trouble: None,
             tasks: Vec::new(),
             context: None,
             plan: None,
+            spent: None,
             agent_session: None,
             transcript: None,
             agent_mode: None,
@@ -286,6 +293,11 @@ impl TaskSession {
 
     pub fn orchestrating(mut self, orchestrates: bool) -> Self {
         self.orchestrates = orchestrates;
+        self
+    }
+
+    pub fn choosing_the_team_by_size(mut self, by_size: bool) -> Self {
+        self.team_by_size = by_size;
         self
     }
 

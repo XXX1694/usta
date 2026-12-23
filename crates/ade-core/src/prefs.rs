@@ -14,6 +14,7 @@ use crate::session::PermissionMode;
 
 pub const PREFS_FILE: &str = "settings.json";
 pub const SMALLEST_FONT: f32 = 10.0;
+const SMALLEST_WINDOW: u32 = 100_000;
 pub const LARGEST_FONT: f32 = 20.0;
 const USUAL_FONT: f32 = 12.0;
 
@@ -46,6 +47,10 @@ pub struct Prefs {
     pub default_effort: Effort,
     #[serde(deserialize_with = "on_unless_told")]
     pub orchestrator: bool,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub team_by_size: bool,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub compact_at: Option<u32>,
     pub reduce_motion: Option<bool>,
 }
 
@@ -60,6 +65,8 @@ impl Default for Prefs {
             default_model: ModelChoice::Opus,
             default_effort: Effort::High,
             orchestrator: true,
+            team_by_size: false,
+            compact_at: None,
             reduce_motion: None,
         }
     }
@@ -99,6 +106,7 @@ impl Prefs {
         } else {
             USUAL_FONT
         };
+        self.compact_at = self.compact_at.map(|tokens| tokens.max(SMALLEST_WINDOW));
         self
     }
 }

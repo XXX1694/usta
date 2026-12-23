@@ -1,0 +1,18 @@
+{
+  "tools": [
+    { "id": "saw-3", "name": "Table saw", "dayCents": 2400 },
+    { "id": "mixer-1", "name": "Concrete mixer", "dayCents": 3150 },
+    { "id": "drill-7", "name": "Hammer drill", "dayCents": 1290 },
+    { "id": "ladder-2", "name": "Ladder 6 m", "dayCents": 850 }
+  ],
+  "rentals": [
+    { "id": "r-101", "tool": "mixer-1", "customer": "Bauhof Nord", "from": "2026-04-27", "to": "2026-05-02", "returnedOn": "2026-05-05", "extras": [{ "text": "cleaning", "cents": 2500 }] },
+    { "id": "r-102", "tool": "saw-3", "customer": "Lena Hofer", "from": "2026-05-08", "to": "2026-05-12" },
+    { "id": "r-103", "tool": "drill-7", "customer": "Emil Brandt", "from": "2026-05-04", "to": "2026-05-06" },
+    { "id": "r-104", "tool": "ladder-2", "customer": "Malerei Kunz", "from": "2026-05-01", "to": "2026-05-09" },
+    { "id": "r-105", "tool": "mixer-1", "customer": "Ida Sommer", "from": "2026-05-12", "to": "2026-05-13" },
+    { "id": "r-106", "tool": "saw-3", "customer": "Tischlerei Wolf", "from": "2026-05-01", "to": "2026-05-06", "returnedOn": "2026-05-05" },
+    { "id": "r-107", "tool": "saw-3", "customer": "Jonas Pichler", "from": "2026-05-14", "to": "2026-05-16" },
+    { "id": "r-108", "tool": "drill-7", "customer": "Bauhof Nord", "from": "2026-05-12", "to": "2026-05-20" }
+  ]
+}

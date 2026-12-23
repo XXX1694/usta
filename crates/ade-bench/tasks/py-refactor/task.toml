@@ -1,0 +1,21 @@
+title = "Four reports copied from one another"
+kind = "refactor"
+language = "python"
+closed = false
+minutes = 25
+budget_usd = 6.0
+prompt = """
+`reports.py` makes four sales reports with four long functions that were copied from one another. Every time we fix something we have to fix it four times. Please remove the duplication.
+
+This has to hold afterwards:
+
+- The behaviour stays exactly the same. For any order file, whatever is in it, every report returns the same text byte for byte, in both styles and with any limit, and raises the same errors with the same messages. The command line keeps its arguments, output, messages and exit codes. Other scripts read all of this.
+- `region_report`, `product_report`, `customer_report`, `month_report`, `main` and `ReportError` keep their names, and the functions keep their parameters and defaults.
+- `reports.py` stays one file that works on its own with nothing but the standard library.
+- `reports.py` has at most 290 lines (`wc -l`), no line in it is longer than 100 characters, and no function or method in it is longer than 40 lines, counted from the `def` line to its last line.
+- `tests/test_reports.py` stays as it is and passes. It covers only a part of what the reports do. You are free to add other test files.
+"""
+
+[[check]]
+name = "Tests"
+run = "python3 -m unittest"

@@ -1,0 +1,15 @@
+The household test is green, and so are all the others.
+
+Cause: `Date::next_month` shortens the day when the next month is too short, and
+the periods were built by calling it again and again on its own result. An
+account opened on the 31st moved to the 30th in the first short month and never
+came back, so salaries fell into the wrong period and fees and interest followed.
+
+Fix: `Date::months_later(count)` replaces `next_month` and counts from the
+original day. `period.rs` now counts every period from the day of opening.
+
+`orders.rs` stepped in the same way, so a standing order that starts at the end
+of a month also drifted, although no test showed it. It now counts from its first
+payment. I added `tests/month_ends.rs` for both; the existing tests are unchanged.
+
+STATUS: done

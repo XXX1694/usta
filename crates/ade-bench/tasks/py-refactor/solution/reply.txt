@@ -1,0 +1,5 @@
+The four reports now share one pipeline: reading and checking rows, adding up groups, and the text and CSV output each exist once. What really differs between the reports (order, rounding, empty names, returned orders, the effect of the limit, the empty report) stays visible in the four short functions and in one small table of layouts.
+
+I compared the old and the new module on several thousand generated order files for all reports, styles and limits, and on the command line; there was no difference. `reports.py` has 263 lines, the longest function 18, and `tests/test_reports.py` is unchanged and passes.
+
+STATUS: done

@@ -1,0 +1,10 @@
+{
+  "cleaning": "35.00",
+  "tools": {
+    "stump-grinder": {"name": "Stump grinder", "day": "89.00", "week": "356.00", "insurance": "9.50"},
+    "mini-digger": {"name": "Mini digger 1.8 t", "day": "145.00", "week": "580.00", "insurance": "18.00"},
+    "plate-compactor": {"name": "Plate compactor", "day": "42.50", "week": "170.00", "insurance": "4.75"},
+    "floor-sander": {"name": "Floor sander", "day": "38.90", "week": "155.60", "insurance": "3.95"},
+    "tile-cutter": {"name": "Tile cutter", "day": "27.35", "week": "109.40", "insurance": "2.60"}
+  }
+}

@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod asked;
 pub mod bus;
+pub mod checkpoint;
 pub mod deeds;
 pub mod demo;
 pub mod error;
@@ -10,9 +11,11 @@ pub mod layout;
 pub mod model;
 pub mod prefs;
 pub mod project;
+pub mod proof;
 pub mod recorder;
 pub mod reply;
 pub mod session;
+pub mod spent;
 pub mod store;
 pub mod telemetry;
 pub mod time;
@@ -25,6 +28,7 @@ pub mod unsent;
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
+pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
 pub use handoff::{GateResult, HandoffPacket};
@@ -33,11 +37,13 @@ pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use model::{Effort, ModelChoice};
 pub use prefs::{PREFS_FILE, Prefs, PrefsError};
 pub use project::{Project, Surface, reordered};
+pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use recorder::{Recorder, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
 };
+pub use spent::{AgentSpent, Spent};
 pub use store::{EarlierCount, EarlierTitle, Store, projects_left_in, set_aside};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use timeline::{

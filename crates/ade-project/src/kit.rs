@@ -19,7 +19,15 @@ const ROLES: [(&str, &str); 4] = [
     ("qa", include_str!("../library/agents/qa.md")),
 ];
 
-const BEFORE: [(&str, &str); 1] = [("qa", include_str!("../library/before/qa.md"))];
+const BEFORE: [(&str, &str); 4] = [
+    ("planner", include_str!("../library/before/planner.md")),
+    (
+        "implementer",
+        include_str!("../library/before/implementer.md"),
+    ),
+    ("reviewer", include_str!("../library/before/reviewer.md")),
+    ("qa", include_str!("../library/before/qa.md")),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum KitKind {

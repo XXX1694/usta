@@ -9,7 +9,7 @@ use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
@@ -29,6 +29,7 @@ const NO_PLAN: &str = "Usta could not read the steps of this scenario";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
+const LONGEST_SILENCE_OF_THE_ENGINE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Looked {
@@ -65,6 +66,7 @@ pub(crate) enum Incoming {
         ask: u64,
         step: Step,
     },
+    AreYouThere(oneshot::Sender<()>),
 }
 
 #[derive(Clone)]
@@ -97,6 +99,7 @@ pub(crate) async fn serve(
         .route("/status/", post(status))
         .route("/status", post(status))
         .route("/call/{tool}", post(call))
+        .route("/alive", get(alive))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(shared);
     let task = tokio::spawn(async move {
@@ -235,6 +238,8 @@ async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Opti
     Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
 }
 
+type Decided = oneshot::Receiver<Option<Value>>;
+
 struct Waiting {
     shared: Shared,
     session: SessionId,
@@ -244,7 +249,7 @@ struct Waiting {
 }
 
 impl Waiting {
-    async fn decision(&mut self, mut decided: oneshot::Receiver<Option<Value>>) -> Option<Value> {
+    async fn decision(&mut self, mut decided: Decided) -> Option<Value> {
         loop {
             let left = self.patience.left();
             if left.is_zero() {
@@ -320,6 +325,15 @@ async fn ask(
         )
             .into_response(),
         None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+async fn alive(State(shared): State<Shared>) -> StatusCode {
+    let (answer, heard) = oneshot::channel();
+    let _ = shared.incoming.send(Incoming::AreYouThere(answer));
+    match tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
 

@@ -14,6 +14,7 @@ mod node;
 mod requests;
 pub mod safe;
 mod suggest;
+mod weight;
 
 pub use approved::{Approvals, Standing, standing};
 pub use concern::{Concern, concern};
@@ -31,3 +32,4 @@ pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, plain_name, slug, valid_name};
 pub use requests::{Request, requests};
 pub use suggest::{Suggestion, suggest};
+pub use weight::{ContextPart, LoadedBy, context_parts};

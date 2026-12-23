@@ -1,0 +1,7 @@
+The outage was caused by a stock recount that ran as one single transaction.
+
+At 07:14 revision rev-7719 set `recount.batch_rows` to 0, which turns batching off. Worker wrk-3 restarted at 07:32 and read that value. The change was taken back at 07:58 with rev-7722, but wrk-3 was running a job at that moment and at every later reload, so it kept the old settings all day. At 13:26:41 it started the recount job-4211 of warehouse W1 and locked all rows in transaction tx-882715 for 26 minutes. A delivery job on wrk-1 (tx-882727) got stuck behind it, and most checkouts queued behind that delivery. From 13:27:14 on checkouts were cancelled after 5 seconds, then the 64 database sessions ran out. When the recount committed at 13:53:12 everything worked again.
+
+The release of `orders` at 13:19, the acquirer timeouts, the long read-only report and the search errors had nothing to do with it. The findings are in `ANSWER.json`; the check of its form passes.
+
+STATUS: done

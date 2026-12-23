@@ -36,6 +36,15 @@ impl ModelChoice {
         }
     }
 
+    pub fn stands_in(self) -> Option<ModelChoice> {
+        match self {
+            ModelChoice::Fable => Some(ModelChoice::Opus),
+            ModelChoice::Opus => Some(ModelChoice::Sonnet),
+            ModelChoice::Sonnet => Some(ModelChoice::Haiku),
+            ModelChoice::Haiku => None,
+        }
+    }
+
     pub fn named(reported: &str) -> Option<ModelChoice> {
         let reported = reported.to_lowercase();
         ModelChoice::ALL
