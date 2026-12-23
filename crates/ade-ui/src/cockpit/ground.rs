@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Health;
-use ade_core::{BusEvent, Project, ProjectId, TaskSession};
+use ade_core::{Project, ProjectId};
 use ade_project::Ground;
 use gpui_kit::{AppContext as _, Context, Task};
 
@@ -29,7 +29,8 @@ pub(super) struct Grounds {
     without_our_line: HashSet<ProjectId>,
     look: Look,
     looking: HashSet<ProjectId>,
-    stuck: HashSet<ProjectId>,
+    stuck: HashSet<(ProjectId, PathBuf)>,
+    seen_as: HashMap<ProjectId, HashSet<(u64, u64)>>,
     again: bool,
     looks: usize,
     _next: Task<()>,
@@ -44,6 +45,7 @@ impl Default for Grounds {
             look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
             looking: HashSet::new(),
             stuck: HashSet::new(),
+            seen_as: HashMap::new(),
             again: false,
             looks: 0,
             _next: Task::ready(()),
@@ -58,6 +60,10 @@ impl Grounds {
 
     pub(super) fn owes_nothing(&mut self, project: ProjectId) {
         self.owed.remove(&project);
+    }
+
+    pub(super) fn begins_anew(&mut self, project: ProjectId) {
+        self.known.remove(&project);
     }
 
     pub(super) fn note_our_line(&mut self, project: ProjectId, is_ours: bool) {
@@ -123,12 +129,13 @@ impl Cockpit {
             .collect();
         let is_known = |known: &ProjectId| projects.iter().any(|(project, _)| project == known);
         self.grounds.known.retain(|known, _| is_known(known));
-        self.grounds.stuck.retain(is_known);
+        self.grounds.stuck.retain(|(known, _)| is_known(known));
+        self.grounds.seen_as.retain(|known, _| is_known(known));
         self.grounds._next = Task::ready(());
         let stuck = self.grounds.stuck.clone();
         let asked: Vec<(ProjectId, PathBuf)> = projects
             .into_iter()
-            .filter(|(project, _)| !stuck.contains(project))
+            .filter(|asked| !stuck.contains(asked))
             .collect();
         self.grounds.looking = asked.iter().map(|(project, _)| *project).collect();
         if asked.is_empty() {
@@ -140,34 +147,56 @@ impl Cockpit {
     }
 
     fn look_at_one(&mut self, project: ProjectId, root: PathBuf, cx: &mut Context<Self>) {
-        let mut looked = cx.background_spawn((self.grounds.look)(root.clone()));
+        let (look, place) = ((self.grounds.look)(root.clone()), root.clone());
+        let mut looked = cx.background_spawn(async move {
+            let ground = look.await;
+            let is_there = !ground.as_ref().is_some_and(Ground::is_out_of_reach);
+            let identity = is_there.then(|| ade_project::identity(&place)).flatten();
+            (ground, identity)
+        });
         cx.spawn(async move |this, cx| {
             let limit = cx.background_executor().timer(PATIENCE);
             let in_time = tokio::select! {
-                ground = &mut looked => Some(ground),
+                seen = &mut looked => Some(seen),
                 () = limit => None,
             };
-            if let Some(ground) = in_time {
-                this.update(cx, |this, cx| this.has_looked(project, &root, ground, cx))
-                    .ok();
+            if let Some((ground, identity)) = in_time {
+                this.update(cx, |this, cx| {
+                    this.remember(project, identity);
+                    this.has_looked(project, &root, ground, cx);
+                })
+                .ok();
                 return;
             }
             let went_on = this.update(cx, |this, cx| {
-                this.grounds.stuck.insert(project);
+                this.grounds.stuck.insert((project, root.clone()));
                 let silent = Ground::Silent(NO_ANSWER.to_owned());
                 this.has_looked(project, &root, Some(silent), cx);
             });
             if went_on.is_err() {
                 return;
             }
-            let ground = looked.await;
+            let (ground, identity) = looked.await;
             this.update(cx, |this, cx| {
-                this.grounds.stuck.remove(&project);
+                this.grounds.stuck.remove(&(project, root.clone()));
+                this.remember(project, identity);
                 this.has_looked(project, &root, ground, cx);
             })
             .ok();
         })
         .detach();
+    }
+
+    fn remember(&mut self, project: ProjectId, identity: Option<(u64, u64)>) {
+        if let Some(identity) = identity {
+            let seen_as = self.grounds.seen_as.entry(project).or_default();
+            seen_as.insert(identity);
+        }
+    }
+
+    pub(crate) fn was_seen_as(&self, project: ProjectId, identity: Option<(u64, u64)>) -> bool {
+        let seen_as = self.grounds.seen_as.get(&project);
+        identity.is_some_and(|found| seen_as.is_some_and(|known| known.contains(&found)))
     }
 
     fn has_looked(
@@ -239,73 +268,4 @@ impl Cockpit {
         self.refresh_setup(project, cx);
         self.follow_git(&[], cx);
     }
-
-    pub fn rehouse(&mut self, moved: ProjectId, found: Project, cx: &mut Context<Self>) -> bool {
-        let Some(known) = self.state.project(moved).cloned() else {
-            return false;
-        };
-        let taken = self.state.project_at(&found.root);
-        if taken.is_some_and(|other| other.id != moved) {
-            return false;
-        }
-        let (old, new) = (known.root.clone(), found.root.clone());
-        let mut project = Project::clone(&known);
-        if named_after(&project, &old) {
-            project.name = found.name;
-        }
-        project.root = found.root;
-        project.stack = found.stack;
-        project.surfaces = found.surfaces;
-        project.touch();
-        self.dispatch(BusEvent::Project(Arc::new(project)), cx);
-        self.take_sessions_along(moved, &old, &new, cx);
-        self.grounds.known.remove(&moved);
-        self.reviewed.insert(moved);
-        self.install_hooks(moved, cx);
-        self.refresh_setup(moved, cx);
-        self.follow_git(&[], cx);
-        cx.notify();
-        true
-    }
-
-    fn take_sessions_along(
-        &mut self,
-        project: ProjectId,
-        old: &Path,
-        new: &Path,
-        cx: &mut Context<Self>,
-    ) {
-        let along: Vec<TaskSession> = self
-            .state
-            .sessions()
-            .iter()
-            .filter(|session| session.project_id == Some(project) && session.project_root == old)
-            .map(|session| TaskSession::clone(session))
-            .collect();
-        for mut session in along {
-            session.project_root = new.to_owned();
-            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-        }
-        let store = self.store.clone();
-        let pool = self.worktrees_home();
-        let (old, new) = (old.to_owned(), new.to_owned());
-        cx.background_spawn(async move {
-            if let Some(store) = store
-                && let Err(error) = store.rehouse_sessions(project, &old, &new)
-            {
-                tracing::warn!(%error, "older sessions still name the old folder");
-            }
-            if let Some(pool) = pool
-                && let Err(error) = ade_git::rehouse(&new, &pool)
-            {
-                tracing::warn!(%error, "the worktrees did not find the moved project");
-            }
-        })
-        .detach();
-    }
-}
-
-fn named_after(project: &Project, root: &Path) -> bool {
-    root.file_name()
-        .is_some_and(|name| name.to_string_lossy() == project.name)
 }

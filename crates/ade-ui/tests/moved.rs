@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use ade_bridge::Health;
 use ade_core::{AgentStatus, BusEvent, Project, ProjectId, Store};
+use ade_project::settings_file;
 use ade_ui::cockpit::Look;
 use ade_ui::{ids, projects};
 use gpui_kit::test::TestWindowExt;
@@ -109,8 +110,103 @@ fn a_folder_that_proves_nothing_is_asked_about_and_can_be_changed_again(cx: &mut
     assert_eq!(place(&stand, shop, cx), cart);
 
     tries(&stand, shop, &there, cx);
-    assert!(!asked(cx), "the hooks of Usta in it prove it");
+    assert!(!asked(cx), "it is the very folder Usta knew");
     assert_eq!(place(&stand, shop, cx), there);
+}
+
+#[gpui_kit::test]
+fn hooks_alone_prove_nothing(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (here, copy) = (stand.folder("shop"), stand.folder("copy"));
+    let shop = stand.add(&here, cx);
+    let hooks = settings_file(&here);
+    fs::create_dir_all(settings_file(&copy).parent().unwrap()).unwrap();
+    fs::copy(&hooks, settings_file(&copy)).unwrap();
+    assert!(fs::read_to_string(&hooks).unwrap().contains("usta-hook"));
+
+    tries(&stand, shop, &copy, cx);
+    assert!(
+        asked(cx),
+        "a copy, a worktree or another project has them too"
+    );
+    click(ids::QUESTION_ANSWER, cx);
+
+    assert_eq!(place(&stand, shop, cx), copy);
+    assert!(
+        !hooks.exists(),
+        "Usta takes its lines out of what it leaves"
+    );
+    assert_eq!(stand.health(shop, cx), Some(Health::Installed));
+}
+
+#[gpui_kit::test]
+fn who_still_works_in_the_old_folder_stays_there(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    let (here, there) = (stand.folder("shop"), stand.folder("other"));
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let shop = stand.add(&here, cx);
+    let known = stand.cockpit.read_with(cx, |cockpit, _| {
+        Project::clone(cockpit.state().project(shop).unwrap())
+    });
+    let works = session(&known, "Cart", AgentStatus::Working);
+    let done = session(&known, "Old one", AgentStatus::Done);
+    store.upsert_project(&known).unwrap();
+    for session in [&works, &done] {
+        store.upsert_session(session).unwrap();
+        let event = BusEvent::Session(Arc::new(session.clone()));
+        feed(&shell, cx, vec![event]);
+    }
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.use_store(Arc::clone(&store), cx));
+
+    tries(&stand, shop, &there, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    frame(cx);
+
+    for (session, root) in [(&works, &here), (&done, &there)] {
+        let shown = stand.cockpit.read_with(cx, |cockpit, _| {
+            let known = cockpit.state().session(session.id).unwrap();
+            known.project_root.clone()
+        });
+        assert_eq!(&shown, root, "{}", session.title);
+        let kept = store.session(session.id).unwrap().unwrap();
+        assert_eq!(&kept.project_root, root, "{}", session.title);
+    }
+    let hooks = fs::read_to_string(settings_file(&here)).unwrap();
+    assert!(hooks.contains("usta-hook"), "he is still heard");
+}
+
+#[gpui_kit::test]
+fn a_project_that_left_a_dead_disk_is_looked_at_again(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (dead, there) = (stand.folder("dead"), stand.folder("there"));
+    let shop = stand.add(&dead, cx);
+    let hangs = dead.clone();
+    stand.cockpit.update(cx, |cockpit, cx| {
+        cockpit.look_with(Rc::new(move |root| {
+            if root == hangs {
+                return Box::pin(std::future::pending());
+            }
+            Box::pin(async move { ade_project::look(&root) })
+        }));
+        cockpit.look_at_the_ground(cx);
+    });
+    later(cx);
+    later(cx);
+    assert!(stand.said(shop, cx).is_some());
+    tries(&stand, shop, &there, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    assert_eq!(stand.said(shop, cx), None);
+
+    let away = stand.base.join("away");
+    fs::rename(&there, &away).unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.look_at_the_ground(cx));
+    frame(cx);
+    let (headline, _) = stand.said(shop, cx).unwrap();
+    assert_eq!(headline, "The project folder is not there");
 }
 
 #[gpui_kit::test]

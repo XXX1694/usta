@@ -90,6 +90,17 @@ pub(crate) fn about_outage(trouble: StoreTrouble) -> Fault {
     }
 }
 
+pub(crate) fn about_a_hurt_history() -> Fault {
+    Fault::new(
+        "history-hurt",
+        IconName::FileExclamationPoint,
+        "A part of your session history is damaged",
+        "New messages are saved. A new one takes over what is open, the old file stays.",
+    )
+    .mended_by(Mend::OpenHistory(Opening::Anew))
+    .quiet()
+}
+
 pub(crate) fn about_deafness(said: &str) -> Fault {
     Fault::new(
         "bridge",
@@ -198,6 +209,7 @@ mod tests {
             about_outage(StoreTrouble::Full),
             about_outage(StoreTrouble::Closed),
             about_outage(StoreTrouble::Damaged),
+            about_a_hurt_history(),
         ]);
     }
 

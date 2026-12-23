@@ -92,6 +92,10 @@ impl Timeline {
         self.steps.iter()
     }
 
+    pub fn told_events(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
+        self.events().chain(&self.steps)
+    }
+
     fn events(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
         self.items().iter().flat_map(|item| {
             let ids = item.event_ids().into_iter();
@@ -120,7 +124,7 @@ impl Timeline {
             .into_iter()
             .map(|event| (place(&event), Arc::new(event)))
             .collect();
-        for known in self.events().chain(&self.steps) {
+        for known in self.told_events() {
             let stored = events.get(&place(known));
             if stored.is_none_or(|stored| known.is_settled() || !stored.is_settled()) {
                 events.insert(place(known), Arc::clone(known));
