@@ -19,6 +19,7 @@ use crate::files::{git, yard};
 const CALLS: usize = 60;
 const SAMPLES: u32 = 10;
 const FILES: usize = 400;
+const REST: Duration = Duration::from_secs(15);
 const SLOWEST: Duration = Duration::from_secs(60);
 
 struct Yard {
@@ -310,6 +311,15 @@ pub fn soak(seconds: u64, agents: usize) -> Result<()> {
     for agent in working {
         turns += runtime.block_on(agent)??;
     }
+    std::thread::sleep(REST);
+    let weight = weight()?;
+    println!(
+        "| at rest | {} | {:.0} | {} | {} |",
+        sent.load(Ordering::Relaxed),
+        weight.megabytes,
+        weight.files,
+        weight.threads
+    );
     println!("\n{agents} agents, {turns} turns, nobody was left without an answer");
     Ok(())
 }

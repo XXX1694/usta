@@ -11,6 +11,7 @@ pub(crate) const ASK_SECONDS: u32 = 3_600;
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
+const KEEP_SECONDS: u32 = 7;
 const STALLED_SECONDS: u32 = 30;
 const CURL_TIMED_OUT: u8 = 28;
 
@@ -147,6 +148,7 @@ route="$1"
 limit=5
 case "$1" in
 guard) route=ask limit={GUARD_SECONDS} ;;
+keep) route=ask limit={KEEP_SECONDS} ;;
 status) limit=2 ;;
 esac
 if [ -e "$stalled" ] && [ "$1" != notify ]; then
@@ -156,7 +158,9 @@ if [ -e "$stalled" ] && [ "$1" != notify ]; then
 fi
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
-[ $code != {CURL_TIMED_OUT} ] || date +%s > "$stalled"
+if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -f -m 1 "$usta/alive"; then
+  date +%s > "$stalled"
+fi
 [ $code = 0 ] || exit 0
 [ ! -e "$stalled" ] || rm -f "$stalled"
 [ "$1" = notify ] || printf '%s' "$answer"

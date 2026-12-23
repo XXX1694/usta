@@ -10,6 +10,8 @@ pub struct Checkpoint {
     pub taken_at: DateTime<Utc>,
     #[serde(default)]
     pub left_out: Vec<String>,
+    #[serde(default)]
+    pub late: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +21,8 @@ pub struct WentBack {
     pub written: Vec<String>,
     pub removed: Vec<String>,
     pub kept: Vec<String>,
+    #[serde(default)]
+    pub failed: Vec<String>,
     pub commits_stay: bool,
 }
 

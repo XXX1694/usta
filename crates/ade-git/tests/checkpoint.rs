@@ -135,7 +135,11 @@ fn the_changes_since_a_message_are_counted_whoever_made_them() {
         .map(|change| (change.path, change.added, change.removed))
         .collect();
     changes.sort();
-    let wanted = [("new file.txt", 3, 0), ("src/cart.rs", 1, 0), ("src/old.rs", 0, 1)];
+    let wanted = [
+        ("new file.txt", 3, 0),
+        ("src/cart.rs", 1, 0),
+        ("src/old.rs", 0, 1),
+    ];
     assert_eq!(changes, wanted.map(|(path, a, r)| (path.to_owned(), a, r)));
     assert_eq!(kept(&repo.root).list().unwrap().len(), 1);
 }

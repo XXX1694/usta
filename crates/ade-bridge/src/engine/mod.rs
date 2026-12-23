@@ -2,6 +2,7 @@ mod asks;
 mod brief;
 mod crew;
 mod events;
+mod folders;
 mod forget;
 mod gates;
 mod handover;
@@ -15,7 +16,8 @@ mod tools;
 mod transcript;
 mod turn;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use ade_core::{
@@ -31,7 +33,7 @@ use crate::transcript::Tail;
 use asks::Ask;
 use crew::Crew;
 use gates::{GateMemory, GateRun};
-use keeper::Returned;
+use keeper::Teller;
 use loops::Loops;
 use messages::Streaming;
 use running::Tools;
@@ -69,6 +71,7 @@ pub(crate) struct Live {
     loops: Loops,
     asked: Option<String>,
     brought_back: Option<String>,
+    not_kept: Option<String>,
 }
 
 impl Live {
@@ -98,6 +101,7 @@ impl Live {
             loops: Loops::default(),
             asked: None,
             brought_back: None,
+            not_kept: None,
         }
     }
 
@@ -161,7 +165,8 @@ pub(crate) struct Engine {
     bus: EventBus,
     sessions: HashMap<SessionId, Live>,
     checks: Checks,
-    returned: Option<Returned>,
+    teller: Option<Teller>,
+    swept: HashSet<PathBuf>,
 }
 
 impl Engine {
@@ -170,7 +175,8 @@ impl Engine {
             bus,
             sessions: HashMap::new(),
             checks,
-            returned: None,
+            teller: None,
+            swept: HashSet::new(),
         }
     }
 
@@ -179,8 +185,8 @@ impl Engine {
         mut subscription: BusSubscription,
         mut incoming: UnboundedReceiver<Incoming>,
     ) {
-        let (returned, mut came_back) = tokio::sync::mpsc::unbounded_channel();
-        self.returned = Some(returned);
+        let (teller, mut told) = tokio::sync::mpsc::unbounded_channel();
+        self.teller = Some(teller);
         let mut rounds = tokio::time::interval(ROUND);
         rounds.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
@@ -198,11 +204,7 @@ impl Engine {
                     }
                     self.take(message).await;
                 }
-                Some((session, fact)) = came_back.recv() => {
-                    if let Some(live) = self.sessions.get_mut(&session) {
-                        live.brought_back = Some(fact);
-                    }
-                }
+                Some(told) = told.recv() => self.learn_of_files(told),
                 _ = rounds.tick() => {
                     let now = Instant::now();
                     for live in self.sessions.values_mut() {
@@ -222,10 +224,7 @@ impl Engine {
                         live.learn(&session, &self.bus);
                         live.leave_if_ended(&self.bus);
                     }
-                    None => {
-                        self.sessions
-                            .insert(session.id, Live::new(TaskSession::clone(&session)));
-                    }
+                    None => self.meet(&session),
                 }
             }
             BusRecv::Event(BusEvent::Reply(reply)) => {
@@ -235,19 +234,9 @@ impl Engine {
                     live.settle(&before, &self.bus);
                 }
             }
-            BusRecv::Event(BusEvent::GoBack(wanted)) => {
-                if let Some(live) = self.sessions.get_mut(&wanted.session_id)
-                    && let Some(returned) = self.returned.clone()
-                {
-                    live.go_back(&wanted, &self.bus, returned);
-                }
-            }
+            BusRecv::Event(BusEvent::GoBack(wanted)) => self.go_back(&wanted),
             BusRecv::Event(event @ (BusEvent::ProjectRemoved(_) | BusEvent::SessionDeleted(_))) => {
-                if let BusEvent::SessionDeleted(id) = &event
-                    && let Some(live) = self.sessions.get(id)
-                {
-                    keeper::forget(*id, live.session.project_root.clone());
-                }
+                self.forget_files(&event);
                 self.forget(&event);
             }
             BusRecv::Closed => return false,
@@ -305,9 +294,18 @@ impl Engine {
                 }
             }
             Incoming::Ask { event, answer, .. }
+                if matches!(event.kind, HookKind::UserPromptSubmit { .. }) =>
+            {
+                live.absorb(&event.common);
+                if let HookKind::UserPromptSubmit { prompt } = event.kind {
+                    live.keep_files(&prompt, answer, &self.bus, self.teller.clone());
+                }
+            }
+            Incoming::Ask { event, answer, .. }
                 if matches!(event.kind, HookKind::SessionStart { .. }) =>
             {
                 live.absorb(&event.common);
+                keeper::warm_up(live.session.id, live.session.project_root.clone());
                 let plan = match live.session.project_id {
                     Some(project) => self.checks.approved(project).await,
                     None => None,

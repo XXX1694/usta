@@ -58,20 +58,21 @@ Taken on the owner's Mac (14 cores, 48 GB) on 2026-12-23.
 | Before a message, the files are kept (400 files) | 118 | 289 |
 | At the start of a session or a subagent | 15 | 17 |
 
-**A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 2 s and rests for 30 s, and a long question ends after 30 s without a sign of life (`crates/ade-bridge/tests/stalled.rs`).
+**A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 3 s and then rests for 30 s. A long question looks every 10 s whether Usta is alive and goes back to the terminal after three looks without an answer; a person may still take an hour to answer (`crates/ade-bridge/tests/stalled.rs`).
 
 **What Usta puts into the context.** The first request of a bare agent is about 20,800 tokens, with the old harness 22,400. The descriptions of the 24 tools are 20,500 characters, about 5,100 tokens, and Claude Code loads them only when a tool is looked for; the server instructions are 2,046 characters.
 
-**When to compact.** Computed, not run: the growth of the context in the owner's six long sessions of this repository (4,164 requests of the main agent, read from the transcripts) was replayed with the list prices of Opus 5.6 (5 / 25 / 0.50 / 6.25 dollars for a million tokens of input, output, cache read and cache write). A compaction costs one reading of the context, a summary of 6,000 tokens and 20,000 tokens read anew.
+**When to compact.** Computed, not run: the growth of the context in the owner's six long sessions of this repository (4,164 requests of the main agent, read from the transcripts) was replayed with the prices Claude Code itself counts with for Opus 5.6 (4 / 20 / 0.20 / 8 dollars for a million tokens of input, output, cache read and cache write; they give the bill of the runs on the bench to the cent). A compaction costs one reading of the context, a summary of 6,000 tokens and 20,000 tokens read anew.
 
 | Compaction at | Cost of the context, $ | Compactions |
 | - | - | - |
-| 967,000 (usual) | 1,167 | 11 |
-| 600,000 | 746 | 20 |
-| 400,000 | 557 | 32 |
-| 300,000 | 451 | 47 |
-| 200,000 | 365 | 81 |
-| 100,000 | 326 | 263 |
+| 967,000 (usual) | 538 | 11 |
+| 600,000 | 371 | 20 |
+| 400,000 | 298 | 32 |
+| 300,000 | 259 | 47 |
+| 200,000 | 231 | 81 |
+| 150,000 | 226 | 124 |
+| 100,000 | 252 | 263 |
 
 What it does to the quality of the work was not measured: the tasks of the bench end below 100,000 tokens, the least `--autocompact` takes. So the usual threshold stays, and `compact_at` in the settings file sets another one.
 

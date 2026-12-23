@@ -1,22 +1,24 @@
+mod files;
+mod going;
+mod points;
 mod shadow;
 
-use std::collections::BTreeSet;
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ade_core::{Checkpoint, ProvenChange, WentBack};
-use chrono::{TimeDelta, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::error::GitError;
 use crate::repo;
+use files::{ignored_by_git, seen_by_git};
+use going::Going;
+use points::About;
 use shadow::Shadow;
 
 const KEPT_DAYS: i64 = 7;
 const KEPT_IN_A_SESSION: usize = 50;
-const LARGEST_FILE: u64 = 32 * 1024 * 1024;
-const MOST_NEW_BYTES: u64 = 512 * 1024 * 1024;
-const MOST_NEW_FILES: usize = 20_000;
 const LONGEST_NOTE: usize = 120;
 const BEFORE_GOING_BACK: &str = "Before going back";
 
@@ -43,97 +45,117 @@ impl Checkpoints {
         })
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn warm_up(&self) -> Result<(), GitError> {
+        self.take_up(&self.open()?).map(drop)
+    }
+
     pub fn take(&self, note: &str) -> Result<Checkpoint, GitError> {
-        let shadow = Shadow::open(&self.root, &self.git_dir, &self.common)?;
-        let taken = self.take_in(&shadow, note)?;
-        self.sweep(&shadow)?;
+        self.take_while(note, &AtomicBool::new(false))
+    }
+
+    pub fn take_while(&self, note: &str, begun: &AtomicBool) -> Result<Checkpoint, GitError> {
+        let shadow = self.open()?;
+        let taken = self.take_in(&shadow, note, begun)?;
+        shadow.sweep(Some((&self.session, KEPT_IN_A_SESSION)), oldest())?;
         Ok(taken)
     }
 
     pub fn list(&self) -> Result<Vec<Checkpoint>, GitError> {
-        let Some(shadow) = Shadow::existing(&self.root, &self.git_dir)? else {
-            return Ok(Vec::new());
-        };
-        shadow.kept(&self.session)
+        self.existing()?
+            .map_or_else(|| Ok(Vec::new()), |shadow| shadow.kept(&self.session))
     }
 
     pub fn go_back(&self, id: &str) -> Result<WentBack, GitError> {
-        let shadow = Shadow::open(&self.root, &self.git_dir, &self.common)?;
+        let shadow = self.open()?;
         let wanted = shadow.commit(&self.session, id)?;
-        let saved = self.take_in(&shadow, BEFORE_GOING_BACK)?;
+        let then = shadow.about(&wanted)?;
+        let saved = self.take_in(&shadow, BEFORE_GOING_BACK, &AtomicBool::new(false))?;
         let now = shadow.commit(&self.session, &saved.id)?;
-        let untouchable: BTreeSet<&str> = saved.left_out.iter().map(String::as_str).collect();
-        let (mut written, mut removed, mut kept) = (Vec::new(), Vec::new(), Vec::new());
-        for change in shadow.differences(&now, &wanted)? {
-            if untouchable.contains(change.path.as_str()) {
-                kept.push(change.path);
-            } else if change.is_gone {
-                removed.push(change.path);
-            } else {
-                written.push(change.path);
-            }
-        }
-        for path in &removed {
-            self.remove(path)?;
-        }
-        shadow.write_files(&wanted, &written)?;
-        let commits_stay = shadow.head_of(&wanted)? != shadow.head_of(&now)?;
+        let may_remove = then.ignored.is_some();
+        let unknown_then = [then.left_out, then.ignored.unwrap_or_default()].concat();
+        let going = Going {
+            root: &self.root,
+            shadow: &shadow,
+            now: shadow.known()?.into_iter().collect(),
+            unknown_now: &saved.left_out,
+            unknown_then: &unknown_then,
+            may_remove,
+        };
+        let way = going.plan(&now, &wanted)?;
+        let way = going.go(&wanted, way)?;
         Ok(WentBack {
             to: id.to_owned(),
+            commits_stay: then.head != shadow.head(),
             saved,
-            written,
-            removed,
-            kept,
-            commits_stay,
+            written: way.written,
+            removed: way.removed,
+            kept: way.kept,
+            failed: way.failed,
         })
     }
 
     pub fn changes_since(&self, id: &str) -> Result<Vec<ProvenChange>, GitError> {
-        let shadow = Shadow::open(&self.root, &self.git_dir, &self.common)?;
+        let shadow = self.open()?;
         let then = shadow.commit(&self.session, id)?;
         self.take_up(&shadow)?;
         shadow.counted(&then)
     }
 
     pub fn forget(&self) -> Result<(), GitError> {
-        match Shadow::existing(&self.root, &self.git_dir)? {
-            Some(shadow) => shadow.drop_all(&self.session),
-            None => Ok(()),
-        }
+        self.existing()?
+            .map_or(Ok(()), |shadow| shadow.drop_all_of(&self.session))
+    }
+
+    pub fn forget_everybody(folder: &Path) -> Result<(), GitError> {
+        let any = Self::of(folder, "any")?;
+        any.existing()?.map_or(Ok(()), Shadow::vanish)
+    }
+
+    pub fn sweep_the_old(folder: &Path) -> Result<(), GitError> {
+        let any = Self::of(folder, "any")?;
+        any.existing()?
+            .map_or(Ok(()), |shadow| shadow.sweep(None, oldest()))
+    }
+
+    fn open(&self) -> Result<Shadow, GitError> {
+        Shadow::open(&self.root, &self.git_dir, &self.common)
+    }
+
+    fn existing(&self) -> Result<Option<Shadow>, GitError> {
+        Shadow::existing(&self.root, &self.git_dir, &self.common)
     }
 
     fn take_up(&self, shadow: &Shadow) -> Result<Vec<String>, GitError> {
-        let changed = shadow.changed()?;
-        let mut left_out = Vec::new();
-        let mut taken = Vec::new();
-        let mut gone = Vec::new();
-        let mut bytes = 0_u64;
-        for path in changed {
-            let there = fs::symlink_metadata(self.root.join(&path));
-            let Some(about) = there.ok().filter(|_| !self.lies_beyond_a_link(&path)) else {
-                gone.push(path);
-                continue;
-            };
-            let size = about.len();
-            if size > LARGEST_FILE {
-                left_out.push(path);
-            } else {
-                bytes = bytes.saturating_add(size);
-                taken.push(path);
-            }
+        let seen = seen_by_git(&self.root)?;
+        let stay: std::collections::HashSet<&str> = seen.taken.iter().map(String::as_str).collect();
+        let known = shadow.known()?;
+        let gone = |stay: &std::collections::HashSet<&str>| -> Vec<String> {
+            known
+                .iter()
+                .filter(|path| !stay.contains(path.as_str()))
+                .cloned()
+                .collect()
+        };
+        if shadow.take_up(&seen.taken, &gone(&stay)).is_ok() {
+            return Ok(seen.left_out);
         }
-        if bytes > MOST_NEW_BYTES || taken.len() > MOST_NEW_FILES {
-            return Err(GitError::TooMuchToKeep {
-                files: taken.len(),
-                megabytes: bytes / (1024 * 1024),
-            });
-        }
-        shadow.take_up(&taken, &[gone, left_out.clone()].concat())?;
-        Ok(left_out)
+        drop(stay);
+        let seen = seen.without_the_unreadable(&self.root);
+        shadow.start_anew()?;
+        shadow.take_up(&seen.taken, &[])?;
+        Ok(seen.left_out)
     }
 
-    fn take_in(&self, shadow: &Shadow, note: &str) -> Result<Checkpoint, GitError> {
-        let left_out = self.take_up(shadow)?;
+    fn take_in(
+        &self,
+        shadow: &Shadow,
+        note: &str,
+        begun: &AtomicBool,
+    ) -> Result<Checkpoint, GitError> {
         let note: String = note
             .lines()
             .next()
@@ -141,45 +163,24 @@ impl Checkpoints {
             .chars()
             .take(LONGEST_NOTE)
             .collect();
-        let id = shadow.free_id(&self.session, milliseconds())?;
-        shadow.keep(&self.session, &id, &note, &left_out)
+        let keep = || {
+            let about = About {
+                left_out: self.take_up(shadow)?,
+                ignored: ignored_by_git(&self.root)?,
+                head: shadow.head(),
+                late: begun.load(Ordering::SeqCst),
+            };
+            shadow.keep(&self.session, milliseconds(), &note, &about)
+        };
+        keep().or_else(|_| {
+            shadow.start_anew()?;
+            keep()
+        })
     }
+}
 
-    fn lies_beyond_a_link(&self, path: &str) -> bool {
-        let mut folder = Path::new(path).parent();
-        while let Some(inside) = folder.filter(|inside| !inside.as_os_str().is_empty()) {
-            let about = fs::symlink_metadata(self.root.join(inside));
-            if about.is_ok_and(|about| about.is_symlink()) {
-                return true;
-            }
-            folder = inside.parent();
-        }
-        false
-    }
-
-    fn remove(&self, path: &str) -> Result<(), GitError> {
-        if self.lies_beyond_a_link(repo::relative(path)?) {
-            return Ok(());
-        }
-        let file = self.root.join(path);
-        match fs::remove_file(&file) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
-        }
-        let mut folder = file.parent();
-        while let Some(empty) = folder.filter(|folder| *folder != self.root) {
-            if fs::remove_dir(empty).is_err() {
-                break;
-            }
-            folder = empty.parent();
-        }
-        Ok(())
-    }
-
-    fn sweep(&self, shadow: &Shadow) -> Result<(), GitError> {
-        let oldest = Utc::now() - TimeDelta::days(KEPT_DAYS);
-        shadow.sweep(&self.session, KEPT_IN_A_SESSION, oldest)
-    }
+fn oldest() -> DateTime<Utc> {
+    Utc::now() - TimeDelta::days(KEPT_DAYS)
 }
 
 fn milliseconds() -> u64 {

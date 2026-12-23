@@ -182,7 +182,7 @@ impl Installer {
         ));
         groups.push((
             "UserPromptSubmit".to_owned(),
-            json!({ "hooks": [within("guard", GUARD_SECONDS, "UserPromptSubmit", KEEPING)] }),
+            json!({ "hooks": [within("keep", GUARD_SECONDS, "UserPromptSubmit", KEEPING)] }),
         ));
         groups.push((
             "SubagentStart".to_owned(),

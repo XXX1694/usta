@@ -171,3 +171,68 @@ async fn when_the_task_is_over_its_proof_is_written_beside_the_data_of_the_sessi
     assert_eq!(pages, 2);
     assert!(!folder.path().join("proofs").exists());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_do_not_go_back_under_another_session_at_work_in_the_same_folder() {
+    let mut rig = rig().await;
+    let folder = repository();
+    works_in(&mut rig, folder.path()).await;
+    asks(&rig, "Add coupons").await;
+    let point = taken(&mut rig).await;
+    let mine = rig.session.clone();
+    let other = TaskSession::new("Other", "", folder.path());
+    rig.bus.publish_session(other.clone());
+    rig.quiet().await;
+    rig.session = other;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Write the draft" }))
+        .await;
+    std::fs::write(folder.path().join("cart.rs"), "by the other\n").unwrap();
+    rig.session = mine.clone();
+    wants(&rig, &point.id);
+    let refused = news(&mut rig).await;
+    assert!(
+        matches!(&refused, CheckpointNews::Refused { reason } if reason.contains("Another session")),
+        "{refused:?}"
+    );
+    let text = std::fs::read_to_string(folder.path().join("cart.rs")).unwrap();
+    assert_eq!(text, "by the other\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn that_the_files_are_not_kept_is_said_in_the_chat_once() {
+    let mut rig = rig().await;
+    let folder = tempfile::tempdir().unwrap();
+    works_in(&mut rig, folder.path()).await;
+    for prompt in ["Add coupons", "And tests"] {
+        asks(&rig, prompt).await;
+        news(&mut rig).await;
+    }
+    rig.quiet().await;
+    let said: Vec<_> = rig
+        .rows()
+        .into_iter()
+        .filter(|row| row.summary.starts_with("The files are not remembered"))
+        .collect();
+    assert_eq!(said.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_taken_out_of_usta_leaves_no_stored_files_behind() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let project = ade_core::ProjectId::new();
+    rig.session.project_id = Some(project);
+    works_in(&mut rig, folder.path()).await;
+    asks(&rig, "Add coupons").await;
+    taken(&mut rig).await;
+    let own = folder.path().join(".git/usta/checkpoints");
+    assert!(own.exists());
+    rig.bus.publish_project_removed(project);
+    for _ in 0..100 {
+        if !own.exists() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the points are still there");
+}

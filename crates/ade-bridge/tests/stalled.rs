@@ -54,11 +54,17 @@ async fn an_usta_that_accepts_and_says_nothing(home: &Path) -> Forwarder {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_usta_that_hangs_costs_the_agent_two_seconds_once_and_then_nothing() {
+async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing() {
     let home = tempfile::tempdir().unwrap();
     let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
     let script = &forwarder.script;
     let guard = ["guard", "PreToolUse"];
+    let mut unseen = Command::new(script);
+    unseen
+        .args(guard)
+        .env_remove("USTA_SESSION")
+        .stdin(Stdio::null());
+    assert!(unseen.status().unwrap().success());
     let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
     assert_eq!(said, "");
     assert!(first < Duration::from_secs(4), "{first:?}");

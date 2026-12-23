@@ -1,7 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use ade_core::{CheckpointNews, EventBus, GoBack, SessionId, WentBack};
+use ade_core::{CheckpointNews, EventBus, GoBack, SessionId, TraceKind, TracePayload, WentBack};
 use ade_git::{Checkpoints, GitError};
 
 use super::asks::Answer;
@@ -9,11 +11,21 @@ use super::turn::Turn;
 use super::{Live, brief};
 use crate::report::reports_in;
 
-const LONGEST_WAIT: Duration = Duration::from_millis(1_500);
+const LONGEST_WAIT: Duration = Duration::from_secs(5);
 const AT_WORK: &str = "The agent is still at work. Stop it first, then bring the files back.";
+const OTHERS_AT_WORK: &str = "Another session is at work in this folder. Stop it first, then bring \
+the files back.";
 const NO_REPOSITORY: &str =
     "This folder has no git repository, so its files cannot be brought back.";
+const NOT_KEPT: &str = "The files are not remembered before this message";
 const SHOWN: usize = 8;
+
+pub(super) enum Told {
+    WentBack(SessionId, String),
+    NotKept(SessionId, String),
+}
+
+pub(super) type Teller = tokio::sync::mpsc::UnboundedSender<Told>;
 
 fn reason(error: &GitError) -> String {
     match error {
@@ -23,33 +35,73 @@ fn reason(error: &GitError) -> String {
 }
 
 impl Live {
-    pub(super) fn keep_files(&mut self, prompt: &str, answer: Answer, bus: &EventBus) {
-        let told = self.brought_back.take();
-        let told = told.map(|fact| brief::context("UserPromptSubmit", &fact));
+    pub(super) fn is_at_work(&self) -> bool {
+        self.turn != Turn::Over || self.crew.line().is_some()
+    }
+
+    pub(super) fn keep_files(
+        &mut self,
+        prompt: &str,
+        answer: Answer,
+        bus: &EventBus,
+        teller: Option<Teller>,
+    ) {
+        let fact = self.brought_back.take();
+        let fact = fact.map(|fact| brief::context("UserPromptSubmit", &fact));
         if reports_in(prompt).is_some() {
-            let _ = answer.send(told);
+            let _ = answer.send(fact);
             return;
         }
         let (session, folder) = (self.session.id, self.session.project_root.clone());
         let (note, bus) = (prompt.to_owned(), bus.clone());
         tokio::spawn(async move {
-            let mut taking = tokio::task::spawn_blocking(move || taken(session, &folder, &note));
+            let begun = Arc::new(AtomicBool::new(false));
+            let seen = Arc::clone(&begun);
+            let mut taking =
+                tokio::task::spawn_blocking(move || taken(session, &folder, &note, &seen));
             let quick = tokio::time::timeout(LONGEST_WAIT, &mut taking).await;
-            let _ = answer.send(told);
+            begun.store(quick.is_err(), Ordering::SeqCst);
+            let _ = answer.send(fact);
             let news = match quick {
                 Ok(news) => news,
                 Err(_) => taking.await,
             };
-            if let Ok(news) = news {
-                bus.publish_checkpoint(session, news);
+            let Ok(news) = news else { return };
+            if let (CheckpointNews::NotTaken { reason }, Some(teller)) = (&news, teller) {
+                let _ = teller.send(Told::NotKept(session, reason.clone()));
             }
+            bus.publish_checkpoint(session, news);
         });
     }
 
-    pub(super) fn go_back(&mut self, wanted: &GoBack, bus: &EventBus, done: Returned) {
+    pub(super) fn files_are_not_kept(&mut self, reason: String, bus: &EventBus) {
+        if self.not_kept.as_ref() == Some(&reason) {
+            return;
+        }
+        let row = self
+            .trace(TraceKind::Error, NOT_KEPT)
+            .with_payload(TracePayload::Text {
+                text: reason.clone(),
+            });
+        bus.publish_trace(row.finished());
+        self.not_kept = Some(reason);
+    }
+
+    pub(super) fn go_back(
+        &mut self,
+        wanted: &GoBack,
+        others_at_work: bool,
+        bus: &EventBus,
+        teller: Option<Teller>,
+    ) {
         let session = self.session.id;
-        if self.turn != Turn::Over || self.crew.line().is_some() {
-            let reason = AT_WORK.to_owned();
+        let refusal = match (self.is_at_work(), others_at_work) {
+            (true, _) => Some(AT_WORK),
+            (false, true) => Some(OTHERS_AT_WORK),
+            (false, false) => None,
+        };
+        if let Some(refusal) = refusal {
+            let reason = refusal.to_owned();
             bus.publish_checkpoint(session, CheckpointNews::Refused { reason });
             return;
         }
@@ -61,7 +113,9 @@ impl Live {
             });
             let news = match going.await {
                 Ok(Ok(went)) => {
-                    let _ = done.send((session, fact(&went)));
+                    if let Some(teller) = teller {
+                        let _ = teller.send(Told::WentBack(session, fact(&went)));
+                    }
                     CheckpointNews::WentBack(went)
                 }
                 Ok(Err(error)) => CheckpointNews::Refused {
@@ -76,20 +130,38 @@ impl Live {
     }
 }
 
-pub(super) type Returned = tokio::sync::mpsc::UnboundedSender<(SessionId, String)>;
-
-pub(super) fn forget(session: SessionId, folder: PathBuf) {
-    tokio::task::spawn_blocking(move || {
-        let kept = Checkpoints::of(&folder, &session.to_string());
-        if let Err(error) = kept.and_then(|kept| kept.forget()) {
-            tracing::debug!(%error, "the checkpoints of a deleted session stay");
-        }
+fn quietly(what: &'static str, work: impl FnOnce() -> Result<(), GitError> + Send + 'static) {
+    tokio::task::spawn_blocking(move || match work() {
+        Err(GitError::NotARepository(_)) | Ok(()) => {}
+        Err(error) => tracing::debug!(%error, what, "a point to go back to was not looked after"),
     });
 }
 
-fn taken(session: SessionId, folder: &std::path::Path, note: &str) -> CheckpointNews {
-    let taking = Checkpoints::of(folder, &session.to_string()).and_then(|kept| kept.take(note));
-    match taking {
+pub(super) fn warm_up(session: SessionId, folder: PathBuf) {
+    quietly("warm up", move || {
+        Checkpoints::of(&folder, &session.to_string())?.warm_up()
+    });
+}
+
+pub(super) fn sweep(folder: PathBuf) {
+    quietly("sweep", move || Checkpoints::sweep_the_old(&folder));
+}
+
+pub(super) fn forget(session: SessionId, folder: PathBuf) {
+    quietly("forget", move || {
+        Checkpoints::of(&folder, &session.to_string())?.forget()
+    });
+}
+
+pub(super) fn forget_everybody(folder: PathBuf) {
+    quietly("forget a project", move || {
+        Checkpoints::forget_everybody(&folder)
+    });
+}
+
+fn taken(session: SessionId, folder: &Path, note: &str, begun: &AtomicBool) -> CheckpointNews {
+    let kept = Checkpoints::of(folder, &session.to_string());
+    match kept.and_then(|kept| kept.take_while(note, begun)) {
         Ok(checkpoint) => CheckpointNews::Taken(checkpoint),
         Err(error) => CheckpointNews::NotTaken {
             reason: reason(&error),
@@ -109,8 +181,12 @@ fn fact(went: &WentBack) -> String {
         0 => String::new(),
         more => format!(" and {more} more"),
     };
+    let failed = match went.failed.len() {
+        0 => String::new(),
+        failed => format!(" {failed} files could not be brought back."),
+    };
     format!(
         "The person brought the files of this folder back to an earlier state through Usta. \
-         Changed on disk since you last looked: {shown}{more}."
+         Changed on disk since you last looked: {shown}{more}.{failed}"
     )
 }

@@ -237,7 +237,6 @@ impl Live {
                 }
                 let _ = answer.send(refusal.or_else(|| self.fact_for(&by)));
             }
-            HookKind::UserPromptSubmit { prompt } => self.keep_files(&prompt, answer, bus),
             HookKind::SubagentStart => {
                 let _ = answer.send(self.brief_for_a_subagent(&by));
             }
