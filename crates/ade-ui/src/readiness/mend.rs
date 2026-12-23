@@ -8,7 +8,7 @@ use gpui_kit::{App, Div, ElementId, Entity, SharedString, div};
 use super::words::{self, Stands, Told};
 use crate::cockpit::Cockpit;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, face, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
@@ -28,8 +28,13 @@ pub(crate) fn command(told: &Told, readiness: &Readiness, cx: &App) -> Option<Di
             .gap_x(space::S2)
             .text_color(quiet)
             .child(div().type_meta().child(RUNS))
-            .child(mono(line, cx).min_w_0())
-            .child(copy),
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .gap(space::S1)
+                    .child(mono(line, cx).min_w_0().text_size(face::NOTE))
+                    .child(copy),
+            ),
     )
 }
 

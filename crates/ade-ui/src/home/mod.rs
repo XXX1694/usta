@@ -4,7 +4,7 @@ pub(crate) mod leaf;
 mod opening;
 mod quiet;
 mod rows;
-mod welcome;
+pub(crate) mod welcome;
 
 use std::sync::Arc;
 

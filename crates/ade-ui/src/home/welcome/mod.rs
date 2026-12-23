@@ -1,4 +1,4 @@
-mod path;
+pub(crate) mod path;
 mod stage;
 
 use std::time::Duration;

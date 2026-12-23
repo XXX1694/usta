@@ -3,8 +3,8 @@ use std::time::Instant;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Hsla, PathBuilder, Pixels, Role, SharedString, TestSupportExt, Window, canvas, div,
-    point,
+    AnyElement, App, Div, Hsla, PathBuilder, Pixels, Role, SharedString, TestSupportExt, Window,
+    canvas, div, point,
 };
 
 use super::Now;
@@ -52,12 +52,20 @@ impl Path {
         }
     }
 
-    pub(super) fn draw(&self, now: Now, window: &Window, cx: &App) -> impl IntoElement + use<> {
+    pub(super) fn draw(&self, now: Now, window: &Window, cx: &App) -> AnyElement {
+        let drawn = self.0.each_ref().map(|place| {
+            crate::motion::progress(place.done, place.since, motion::ROOM, window, cx)
+        });
+        self.drawn(now, drawn, cx)
+    }
+
+    fn drawn(&self, now: Now, drawn: [f32; 3], cx: &App) -> AnyElement {
         let lanes = self
             .0
             .iter()
             .zip(PLACES)
-            .map(|(place, at)| lane(place, at == now, window, cx));
+            .zip(drawn)
+            .map(|((place, at), drawn)| lane(place, at == now, drawn, cx));
         h_flex()
             .id(ids::WELCOME_PATH)
             .role(Role::List)
@@ -65,12 +73,50 @@ impl Path {
             .gap(space::S2)
             .children(lanes)
             .test_support()
+            .into_any_element()
     }
 }
 
-fn lane(place: &Place, now: bool, window: &Window, cx: &App) -> impl IntoElement + use<> {
+pub(crate) fn samples(cx: &App) -> Vec<AnyElement> {
+    let place = |name: &'static str, done| Place {
+        name: name.into(),
+        done,
+        since: None,
+    };
+    let claude = place("Claude Code 2.1.357", true);
+    let steps = [
+        (
+            Now::Claude,
+            [
+                place("Claude Code", false),
+                place("Account", false),
+                place("Project", false),
+            ],
+        ),
+        (
+            Now::Account,
+            [
+                claude.clone(),
+                place("Account", false),
+                place("Project", false),
+            ],
+        ),
+        (
+            Now::Project,
+            [claude, place("Claude Pro", true), place("Project", false)],
+        ),
+    ];
+    steps
+        .into_iter()
+        .map(|(now, places)| {
+            let drawn = places.each_ref().map(|place| f32::from(place.done));
+            Path(places).drawn(now, drawn, cx)
+        })
+        .collect()
+}
+
+fn lane(place: &Place, now: bool, drawn: f32, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme();
-    let drawn = crate::motion::progress(place.done, place.since, motion::ROOM, window, cx);
     let ink = match (now, place.done) {
         (true, _) => theme.foreground,
         (false, true) => theme.muted_foreground,
