@@ -266,3 +266,20 @@ fn a_free_branch_is_one_nobody_has_here_or_on_the_server() {
         "a branch called task leaves no room below it"
     );
 }
+
+#[test]
+fn a_name_with_branches_below_it_is_not_free() {
+    let repo = Repo::new();
+    let free = || free_branch(&repo.root, "task/dec-24").unwrap();
+    repo.git(&["branch", "task/dec-24/cart"]);
+    assert_eq!(free(), "task/dec-24-2");
+    repo.git(&["branch", "task/dec-24-20"]);
+    assert_eq!(free(), "task/dec-24-2", "it only begins like this");
+    repo.git(&[
+        "update-ref",
+        "refs/remotes/origin/task/dec-24-2/tax",
+        "HEAD",
+    ]);
+    assert_eq!(free(), "task/dec-24-3");
+    repo.git(&["branch", &free()]);
+}

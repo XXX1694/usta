@@ -303,7 +303,7 @@ impl NewSessionForm {
         let wanted = SlotStart {
             project,
             choices,
-            branch: self.branch_name(cx),
+            branch: self.written_branch(cx),
             from: self.from,
             setup: self.setup && self.setup_command(cx).is_some(),
         };

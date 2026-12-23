@@ -41,6 +41,7 @@ pub(super) struct Slots {
     home: Option<PathBuf>,
     known: HashMap<ProjectId, Arc<Worktrees>>,
     surveys: Surveys,
+    coming: HashMap<ProjectId, SessionId>,
     preparing: Option<ProjectId>,
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, Problem>,
@@ -146,12 +147,13 @@ impl Cockpit {
             return;
         }
         let in_use = self.holders(cx);
+        let coming = *self.slots.coming.entry(project).or_default();
         let limit = yard.limit;
         let problem = self.slots.problems.get(&project);
         let passing = problem.and_then(Problem::passing);
         let job = cx.background_spawn(async move {
             let has_passed = passing.is_some_and(|passing| passing.is_over());
-            let found = work::survey(&yard, &in_use, measure);
+            let found = work::survey(&yard, coming, &in_use, measure);
             let found = found.map_err(|error| explain(&error, &yard, None));
             (found, has_passed)
         });
@@ -196,15 +198,15 @@ impl Cockpit {
         }
         self.slots.preparing = Some(wanted.project);
         self.slots.problems.remove(&wanted.project);
-        let session = SessionId::new();
+        let coming = self.slots.coming.remove(&wanted.project);
+        let session = coming.unwrap_or_default();
         self.slots.arriving.insert(session);
-        let holder = session.to_string();
         let (branch, from) = (wanted.branch.trim().to_owned(), wanted.from);
         let in_use = self.holders(cx);
         let hooks = self.hooks.clone();
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
-            work::prepare(&yard, &holder, (&branch, from), &in_use, hooks.as_ref())
+            work::prepare(&yard, session, (&branch, from), &in_use, hooks.as_ref())
                 .map_err(|error| explain(&error, &yard, None))
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -247,11 +249,11 @@ impl Cockpit {
             cx.notify();
             return;
         }
-        let mut session = TaskSession::new(super::commands::NEW_SESSION_TITLE, "", slot.path)
+        let mut session = TaskSession::new(super::commands::NEW_SESSION_TITLE, "", &slot.path)
             .with_id(id)
             .with_project(wanted.project)
             .with_slot(slot.index);
-        session.branch = slot.branch;
+        session.branch.clone_from(&slot.branch);
         let front = self.has_not_moved(vantage, window, cx);
         self.launch(wanted.choices.apply(session), front, window, cx);
         self.slots.arriving.remove(&id);
@@ -261,7 +263,8 @@ impl Cockpit {
         if front {
             self.focus_after_dialogs(id, window, cx);
         } else {
-            self.say_it_started(id, wanted.branch, window, cx);
+            let branch = slot.branch.unwrap_or(wanted.branch);
+            self.say_it_started(id, branch, window, cx);
         }
         self.review_worktrees(wanted.project, false, cx);
     }
