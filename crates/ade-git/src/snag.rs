@@ -15,7 +15,8 @@ pub enum Snag {
     NoAccess,
     NoSuchRepository,
     Offline,
-    NoAnswer,
+    PushTooLong,
+    FetchTooLong,
     StrangeServer,
     Protected,
     ServerRefused,
@@ -34,6 +35,7 @@ pub enum Snag {
     ForeignOwner,
     EditsInTheWay,
     Unrelated,
+    FirstCommit,
     Changed,
     Conflicted,
     NoRemote,
@@ -43,6 +45,15 @@ pub enum Snag {
     NoRepository,
     Unknown,
 }
+
+const STARTERS: [&str; 6] = [
+    "readme",
+    "license",
+    "licence",
+    "copying",
+    ".gitignore",
+    ".gitattributes",
+];
 
 type Signs = (&'static [&'static str], Snag);
 
@@ -172,7 +183,12 @@ const FROM_THE_SERVER: [Signs; 10] = [
 pub fn snag(error: &GitError, root: &Path) -> Snag {
     match error {
         GitError::Command { args, stderr } => refused(args, stderr, root),
-        GitError::TimedOut(_) => Snag::NoAnswer,
+        GitError::TimedOut(act) if act.starts_with("push") => Snag::PushTooLong,
+        GitError::TimedOut(act) if act.starts_with("fetch") => Snag::FetchTooLong,
+        GitError::Strangers(files) if files.iter().all(|name| is_a_starter(name)) => {
+            Snag::FirstCommit
+        }
+        GitError::Strangers(_) => Snag::Unrelated,
         GitError::CommitStopped(_) => Snag::CheckTooLong,
         GitError::MergeStopped(_) => Snag::MergeTooLong,
         GitError::Unfinished(begun) => Snag::Unfinished(*begun),
@@ -194,7 +210,16 @@ pub fn snag(error: &GitError, root: &Path) -> Snag {
 }
 
 fn refused(args: &[String], stderr: &str, root: &Path) -> Snag {
+    let act = args.first().map(String::as_str).unwrap_or_default();
+    let is_checked = act == "push" && has_hook(root, &["pre-push"]);
     let said = stderr.to_lowercase();
+    if is_checked && ended_before_the_server(&said) {
+        return Snag::PushCheck;
+    }
+    let said = match act {
+        "push" => words_of_the_server(&said),
+        _ => said,
+    };
     let known = |signs: &[Signs]| {
         signs
             .iter()
@@ -204,7 +229,6 @@ fn refused(args: &[String], stderr: &str, root: &Path) -> Snag {
     if let Some(found) = known(&ANYWHERE) {
         return found;
     }
-    let act = args.first().map(String::as_str).unwrap_or_default();
     let talks = matches!(act, "push" | "fetch");
     if let Some(found) = known(&FROM_THE_SERVER).filter(|_| talks) {
         return found;
@@ -212,13 +236,44 @@ fn refused(args: &[String], stderr: &str, root: &Path) -> Snag {
     let file_closed =
         said.contains("permission denied") || said.contains("operation not permitted");
     match act {
-        "push" if has_hook(root, &["pre-push"]) => Snag::PushCheck,
         "commit" if has_hook(root, &["pre-commit", "commit-msg", "prepare-commit-msg"]) => {
             Snag::CommitCheck
         }
         _ if file_closed => Snag::MayNotWrite,
         _ => Snag::Unknown,
     }
+}
+
+fn is_a_verdict(line: &str) -> bool {
+    line.trim_start().starts_with("! [")
+}
+
+fn ended_before_the_server(said: &str) -> bool {
+    said.contains("failed to push some refs") && !said.lines().any(is_a_verdict)
+}
+
+fn words_of_the_server(said: &str) -> String {
+    if !said.lines().any(is_a_verdict) {
+        return said.to_owned();
+    }
+    let lines = said
+        .lines()
+        .filter(|line| is_a_verdict(line) || line.starts_with("remote:"));
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+fn is_a_starter(name: &str) -> bool {
+    let name = name.to_lowercase();
+    STARTERS.iter().any(|starter| name.starts_with(starter))
+}
+
+pub fn untrusted_folder(error: &GitError) -> Option<PathBuf> {
+    let GitError::Command { stderr, .. } = error else {
+        return None;
+    };
+    let (_, rest) = stderr.split_once("dubious ownership in repository at '")?;
+    let folder = rest.lines().next()?.trim_end().strip_suffix('\'')?;
+    Some(PathBuf::from(folder))
 }
 
 fn has_hook(root: &Path, names: &[&str]) -> bool {
@@ -323,6 +378,27 @@ mod tests {
         ] {
             assert_eq!(told("push", stderr), cause, "{stderr}");
         }
+    }
+
+    #[test]
+    fn what_took_too_long_is_not_said_to_be_the_server() {
+        let told = |act: &str| snag(&GitError::TimedOut(act.to_owned()), Path::new("/nowhere"));
+        assert_eq!(told("push --quiet origin"), Snag::PushTooLong);
+        assert_eq!(told("fetch --quiet origin"), Snag::FetchTooLong);
+        assert_eq!(told("status"), Snag::Unknown);
+    }
+
+    #[test]
+    fn git_names_the_folder_it_does_not_trust() {
+        let refused = |stderr: &str| {
+            untrusted_folder(&GitError::Command {
+                args: vec!["status".to_owned()],
+                stderr: stderr.to_owned(),
+            })
+        };
+        let said = "fatal: detected dubious ownership in repository at '/Volumes/Work/it's mine'\nTo add an exception for this directory, call:\n\n\tgit config --global --add safe.directory '/Volumes/Work/it'\\''s mine'";
+        assert_eq!(refused(said), Some("/Volumes/Work/it's mine".into()));
+        assert_eq!(refused("fatal: something else"), None);
     }
 
     #[test]

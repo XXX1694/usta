@@ -32,6 +32,8 @@ pub enum GitError {
     Conflicted(String),
     #[error("the repository has no remote named origin")]
     NoRemote,
+    #[error("origin has a history of its own, with {}", .0.join(", "))]
+    Strangers(Vec<String>),
     #[error("HEAD is detached, check out a branch first")]
     Detached,
     #[error("every slot of the pool is in use")]

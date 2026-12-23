@@ -5,11 +5,9 @@ use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
 
-const LEFT_OUT: [&str; 14] = [
+const SECRETS: [&str; 3] = [".env", ".env.*", "!.env.example"];
+const BUILD_OUTPUT: [&str; 11] = [
     ".DS_Store",
-    ".env",
-    ".env.*",
-    "!.env.example",
     "node_modules/",
     "target/",
     "build/",
@@ -23,9 +21,13 @@ const LEFT_OUT: [&str; 14] = [
 ];
 
 pub fn begin(root: &Path) -> Result<(), GitError> {
-    Git::at(root).run(&["init", "--quiet", "--initial-branch=main"])?;
-    if root.join(".gitignore").exists() {
+    if repo::open(root).is_ok() {
         return Ok(());
+    }
+    Git::at(root).run(&["init", "--quiet", "--initial-branch=main"])?;
+    let mut left_out = SECRETS.to_vec();
+    if !root.join(".gitignore").exists() {
+        left_out.extend(BUILD_OUTPUT);
     }
     let info = repo::common_dir(&repo::open(root)?)?.join("info");
     fs::create_dir_all(&info)?;
@@ -34,7 +36,7 @@ pub fn begin(root: &Path) -> Result<(), GitError> {
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
-    for pattern in LEFT_OUT {
+    for pattern in left_out {
         text.push_str(pattern);
         text.push('\n');
     }
@@ -44,7 +46,19 @@ pub fn begin(root: &Path) -> Result<(), GitError> {
 
 pub fn introduce(root: &Path, name: &str, email: &str) -> Result<(), GitError> {
     let git = Git::at(root);
-    git.run(&["config", "--global", "user.name", name.trim()])?;
-    git.run(&["config", "--global", "user.email", email.trim()])?;
+    let scope = match introduces_everywhere(root) {
+        true => "--global",
+        false => "--local",
+    };
+    git.run(&["config", scope, "user.name", name.trim()])?;
+    git.run(&["config", scope, "user.email", email.trim()])?;
     Ok(())
+}
+
+pub fn introduces_everywhere(root: &Path) -> bool {
+    let asked = ["config", "--type=bool", "--get", "user.useConfigOnly"];
+    let forbids_a_default = Git::at(root)
+        .output(&asked)
+        .is_ok_and(|answer| answer.stdout.trim_ascii() == b"true");
+    !forbids_a_default
 }

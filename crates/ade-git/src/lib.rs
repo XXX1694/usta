@@ -28,7 +28,7 @@ mod usage;
 mod watch;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
-pub use begin::{begin, introduce};
+pub use begin::{begin, introduce, introduces_everywhere};
 pub use collect::Collected;
 pub use diff::{FileDiff, changes};
 pub use error::{GitError, NotReady};
@@ -38,13 +38,16 @@ pub use ignored::ignored_directories;
 pub use lease::Holders;
 pub use merge::MergeOutcome;
 pub use pool::{Pool, Slot};
-pub use pull::{Brought, bring_in, bring_in_within};
+pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_within};
 pub use rehouse::rehouse;
-pub use remote::{compare_url, forget_origin, has_origin, home_page, push, set_origin};
+pub use remote::{
+    compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
+    set_origin,
+};
 pub use revert::{Reverted, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
-pub use snag::{Snag, snag};
+pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, has_commits, is_repository,
     snapshot,
