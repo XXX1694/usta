@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
-use ade_core::StoreTrouble;
+use ade_core::{BusEvent, StoreTrouble};
 use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
@@ -21,6 +21,7 @@ pub(super) struct Keeping {
     shut: Option<Shut>,
     door: Option<Door>,
     opening: bool,
+    wants_anew: bool,
     outage: Option<StoreTrouble>,
     deaf: Option<String>,
     stray: Option<Stray>,
@@ -35,6 +36,7 @@ impl Default for Keeping {
             shut: None,
             door: None,
             opening: false,
+            wants_anew: false,
             outage: None,
             deaf: None,
             stray: None,
@@ -51,6 +53,11 @@ impl Cockpit {
         self.keeping.shut = Some(shut);
         self.keeping.door = Some(door);
         self.keeping.opening = false;
+        if std::mem::take(&mut self.keeping.wants_anew) {
+            self.open_history(Opening::Anew, cx);
+            cx.notify();
+            return;
+        }
         self.keeping._tries = if may_pass {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(TRIES_EVERY).await;
@@ -66,11 +73,13 @@ impl Cockpit {
     pub fn history_opens(
         &mut self,
         mut outage: watch::Receiver<Option<StoreTrouble>>,
+        door: Door,
         cx: &mut Context<Self>,
     ) {
         self.keeping.shut = None;
-        self.keeping.door = None;
+        self.keeping.door = Some(door);
         self.keeping.opening = false;
+        self.keeping.wants_anew = false;
         self.keeping._tries = Task::ready(());
         self.keeping._follows = cx.spawn(async move |this, cx| {
             while outage.changed().await.is_ok() {
@@ -91,11 +100,36 @@ impl Cockpit {
     }
 
     pub fn open_history(&mut self, opening: Opening, cx: &mut Context<Self>) {
-        let Some(door) = self.keeping.door.clone().filter(|_| !self.keeping.opening) else {
+        if self.keeping.opening {
+            self.keeping.wants_anew |= opening == Opening::Anew;
+            return;
+        }
+        let Some(door) = self.keeping.door.clone() else {
             return;
         };
         self.keeping.opening = true;
         cx.defer(move |cx| door(opening, cx));
+    }
+
+    pub(crate) fn all_held(&self) -> Vec<BusEvent> {
+        let projects = self.state.projects().iter().cloned();
+        let sessions = self.state.sessions().iter().cloned();
+        projects
+            .map(BusEvent::Project)
+            .chain(sessions.map(BusEvent::Session))
+            .collect()
+    }
+
+    pub(crate) fn history_was_changed(&mut self, cx: &mut Context<Self>) {
+        self.keeping.opening = false;
+        self.refresh_earlier(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn history_stays_as_it_is(&mut self, why: StoreTrouble, cx: &mut Context<Self>) {
+        self.keeping.opening = false;
+        self.keeping.outage = Some(why);
+        cx.notify();
     }
 
     pub fn fault_of_history(&self) -> Option<Fault> {

@@ -3,14 +3,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Recorder, Store, StoreError, StoreTrouble,
-    TaskSession, Trouble, projects_left_in, set_aside, spawn_recorder, time,
+    AgentKind, AgentStatus, BusEvent, Cause, EventBus, GateStatus, Recorder, Store, StoreError,
+    StoreTrouble, TaskSession, Trouble, left_aside, renew, spawn_recorder, time,
 };
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
 
 const FILE_NAME: &str = "usta.db";
+const KEEPING: &str = "keeping the old history";
 const RESTORED_SESSIONS: usize = 48;
 const ENDED_WITH_USTA: &str = "Ended when Usta quit";
 
@@ -35,6 +36,7 @@ fn data_directory(home: &Path) -> PathBuf {
 pub struct Stored {
     pub store: Arc<Store>,
     pub recorder: Recorder,
+    pub aside: Option<PathBuf>,
 }
 
 pub fn home_of(store: &Path) -> PathBuf {
@@ -51,7 +53,12 @@ pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Resul
         close_requests(&store);
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
-        Ok(Stored { store, recorder })
+        let aside = left_aside(&path);
+        Ok(Stored {
+            store,
+            recorder,
+            aside,
+        })
     })
 }
 
@@ -68,13 +75,9 @@ impl Shut {
             cause.downcast_ref::<StoreError>().map(StoreError::trouble)
         };
         let of_the_disk = |cause: &(dyn std::error::Error + 'static)| {
-            Some(match cause.downcast_ref::<io::Error>()?.kind() {
-                io::ErrorKind::StorageFull => StoreTrouble::Full,
-                io::ErrorKind::PermissionDenied
-                | io::ErrorKind::ReadOnlyFilesystem
-                | io::ErrorKind::NotFound => StoreTrouble::Closed,
-                _ => StoreTrouble::Unknown,
-            })
+            cause
+                .downcast_ref::<io::Error>()
+                .map(StoreTrouble::of_the_disk)
         };
         let trouble = error
             .chain()
@@ -118,22 +121,32 @@ impl Keeper {
         }
     }
 
-    pub fn begin_anew(&self) -> impl Future<Output = Result<(Stored, PathBuf), Shut>> + use<> {
+    pub fn begin_anew(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
         let keeper = self.clone();
         let file = self.file.clone();
-        let moved = self.runtime.spawn_blocking(move || {
-            let projects = projects_left_in(&file);
-            let kept = set_aside(&file, time::now()).context("keeping the old history")?;
-            let store = open(&file)?;
-            for project in &projects {
-                store.upsert_project(project)?;
-            }
-            Ok(kept)
+        let renewed = self
+            .runtime
+            .spawn_blocking(move || renew(&file, time::now()).context(KEEPING));
+        async move {
+            let renewed = renewed.await.unwrap_or_else(|error| Err(error.into()));
+            renewed.map_err(|error| Shut::new(&error, &keeper.file))?;
+            keeper.open().await
+        }
+    }
+
+    pub fn change_at_work(
+        &self,
+        store: Arc<Store>,
+        held: Vec<BusEvent>,
+    ) -> impl Future<Output = Result<Option<PathBuf>, Shut>> + use<> {
+        let (file, place) = (self.file.clone(), self.file.clone());
+        let renewed = self.runtime.spawn_blocking(move || {
+            store.renew(&file, &held, time::now()).context(KEEPING)?;
+            Ok(left_aside(&file))
         });
         async move {
-            let moved = moved.await.unwrap_or_else(|error| Err(error.into()));
-            let kept = moved.map_err(|error| Shut::new(&error, &keeper.file))?;
-            Ok((keeper.open().await?, kept))
+            let renewed = renewed.await.unwrap_or_else(|error| Err(error.into()));
+            renewed.map_err(|error| Shut::new(&error, &place))
         }
     }
 }
