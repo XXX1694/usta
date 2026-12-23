@@ -30,6 +30,8 @@ struct Line {
     title: Option<String>,
     #[serde(rename = "isSidechain", default)]
     sidechain: bool,
+    #[serde(rename = "isApiErrorMessage", default)]
+    failure: bool,
     #[serde(default)]
     message: Option<Message>,
 }
@@ -118,7 +120,9 @@ fn entries(line: &[u8]) -> Vec<Entry> {
             .map(Entry::Title)
             .into_iter()
             .collect(),
-        "assistant" if !line.sidechain => line.message.map(spoken).unwrap_or_default(),
+        "assistant" if !line.sidechain && !line.failure => {
+            line.message.map(spoken).unwrap_or_default()
+        }
         _ => Vec::new(),
     }
 }

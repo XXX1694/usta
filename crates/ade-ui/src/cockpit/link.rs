@@ -1,20 +1,20 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::{
-    AgentKind, BusEvent, Effort, PermissionMode, SessionId, TaskSession, UserReply, time,
-};
+use ade_core::{AgentKind, BusEvent, Effort, PermissionMode, SessionId, TaskSession, UserReply};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
 
+use super::answers::Sent;
+use super::start::{Link, Started};
 use super::{Change, Cockpit};
 use crate::motion;
 
 const SHIFT_TAB: &str = "\u{1b}[Z";
 const ESCAPE: &str = "\u{1b}";
 const STOP_PAUSE: Duration = Duration::from_secs(1);
-const STARTING: Duration = Duration::from_secs(8);
 const WITH_AUTO: [PermissionMode; 4] = [
     PermissionMode::Default,
     PermissionMode::AcceptEdits,
@@ -28,13 +28,6 @@ const WITHOUT_AUTO: [PermissionMode; 3] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Link {
-    Heard,
-    Starting,
-    Silent,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SendBlock {
     NotRunning,
     NotHeard,
@@ -42,7 +35,7 @@ pub enum SendBlock {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct ModeAsk {
+pub(super) struct ModeAsk {
     from: PermissionMode,
     to: PermissionMode,
     presses: usize,
@@ -50,18 +43,16 @@ struct ModeAsk {
     retried: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Started {
-    at: DateTime<Utc>,
-    waited: bool,
-}
-
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct AgentLinks {
-    asks: HashMap<SessionId, ModeAsk>,
-    started: HashMap<SessionId, Started>,
+    pub(super) config: Option<PathBuf>,
+    pub(super) asks: HashMap<SessionId, ModeAsk>,
+    pub(super) started: HashMap<SessionId, Started>,
+    pub(super) sent: HashMap<SessionId, Sent>,
     stopped: HashMap<SessionId, Instant>,
     queued: HashMap<SessionId, usize>,
+    pub(super) answering: Option<SessionId>,
+    pub(super) begun: Option<SessionId>,
     auto: Option<bool>,
 }
 
@@ -69,6 +60,7 @@ impl AgentLinks {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.asks.remove(&id);
         self.started.remove(&id);
+        self.sent.remove(&id);
         self.stopped.remove(&id);
         self.queued.remove(&id);
     }
@@ -112,18 +104,6 @@ impl Cockpit {
         self.state
             .timeline(id)
             .is_some_and(|timeline| timeline.awaiting_user().is_some())
-    }
-
-    pub fn agent_link(&self, session: &TaskSession) -> Link {
-        let started = self.links.started.get(&session.id);
-        let heard = session
-            .heard_at
-            .is_some_and(|heard| started.is_none_or(|started| heard >= started.at));
-        match started {
-            _ if heard => Link::Heard,
-            Some(started) if !started.waited => Link::Starting,
-            _ => Link::Silent,
-        }
     }
 
     pub fn send_block(&self, cx: &App) -> Option<SendBlock> {
@@ -265,26 +245,6 @@ impl Cockpit {
         session.effort = Some(effort);
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-    }
-
-    pub(super) fn agent_started(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        let at = time::now();
-        self.links.asks.remove(&id);
-        self.links.started.insert(id, Started { at, waited: false });
-        let pause = cx.background_executor().timer(STARTING);
-        cx.spawn(async move |this, cx| {
-            pause.await;
-            this.update(cx, |this, cx| {
-                if let Some(started) = this.links.started.get_mut(&id)
-                    && started.at == at
-                {
-                    started.waited = true;
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
     }
 
     pub(super) fn confirm_modes(&mut self, changes: &[Change], cx: &mut Context<Self>) {

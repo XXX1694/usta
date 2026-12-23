@@ -3,6 +3,7 @@ mod keys;
 mod mouse;
 mod paint;
 pub mod palette;
+mod told;
 
 use std::rc::Rc;
 
@@ -45,6 +46,7 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalViewEvent {
     Started,
+    Printed,
     TitleChanged,
     Exited(Option<i32>),
     Failed,
@@ -61,6 +63,8 @@ pub struct TerminalView {
     focus: FocusHandle,
     link: Link,
     exit: Option<Option<i32>>,
+    signal: Option<i32>,
+    has_printed: bool,
     title: Option<String>,
     snapshot: Option<Rc<Snapshot>>,
     stale: bool,
@@ -126,6 +130,8 @@ impl TerminalView {
             focus,
             link: Link::Starting,
             exit: None,
+            signal: None,
+            has_printed: false,
             title: None,
             snapshot: None,
             stale: true,
@@ -141,21 +147,6 @@ impl TerminalView {
         }
     }
 
-    pub fn title(&self) -> Option<&str> {
-        self.title.as_deref()
-    }
-
-    pub fn exit(&self) -> Option<Option<i32>> {
-        self.exit
-    }
-
-    pub fn failure(&self) -> Option<&str> {
-        match &self.link {
-            Link::Failed(reason) => Some(reason),
-            _ => None,
-        }
-    }
-
     pub fn is_running(&self) -> bool {
         matches!(self.link, Link::Live(_)) && self.exit.is_none()
     }
@@ -167,13 +158,6 @@ impl TerminalView {
     pub fn grid(&self) -> Option<GridSize> {
         match &self.link {
             Link::Live(terminal) => Some(terminal.size()),
-            _ => None,
-        }
-    }
-
-    pub fn screen_text(&self) -> Option<String> {
-        match &self.link {
-            Link::Live(terminal) => Some(terminal.screen_text()),
             _ => None,
         }
     }
@@ -222,7 +206,13 @@ impl TerminalView {
     fn receive(&mut self, batch: Vec<TerminalEvent>, cx: &mut Context<Self>) {
         for event in batch {
             match event {
-                TerminalEvent::Wakeup | TerminalEvent::Bell => {}
+                TerminalEvent::Wakeup => {
+                    if !std::mem::replace(&mut self.has_printed, true) {
+                        cx.emit(TerminalViewEvent::Printed);
+                    }
+                }
+                TerminalEvent::Bell => {}
+                TerminalEvent::Signalled(signal) => self.signal = Some(signal),
                 TerminalEvent::Title(title) => {
                     self.title = Some(title);
                     cx.emit(TerminalViewEvent::TitleChanged);

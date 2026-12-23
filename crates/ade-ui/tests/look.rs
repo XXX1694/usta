@@ -38,6 +38,7 @@ fn crowd(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Crowd {
     asking.plan = Some(PlanUsage {
         five_hour_percent: 92,
         weekly_percent: 64,
+        ..PlanUsage::default()
     });
     let ready = session(&project, LONG, AgentStatus::ReadyForReview);
     let idle = session(&project, LONG, AgentStatus::Idle);

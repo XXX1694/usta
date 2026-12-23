@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::process::ExitStatus;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -87,6 +88,16 @@ impl Shared {
     }
 }
 
+#[cfg(unix)]
+fn signal_of(status: ExitStatus) -> Option<i32> {
+    std::os::unix::process::ExitStatusExt::signal(&status)
+}
+
+#[cfg(not(unix))]
+fn signal_of(_: ExitStatus) -> Option<i32> {
+    None
+}
+
 #[derive(Clone)]
 pub(crate) struct Proxy(pub(crate) std::sync::Arc<Shared>);
 
@@ -99,7 +110,12 @@ impl EventListener for Proxy {
             Event::ResetTitle => shared.emit(TerminalEvent::TitleReset),
             Event::Bell => shared.emit(TerminalEvent::Bell),
             Event::ClipboardStore(_, text) => shared.emit(TerminalEvent::Copy(text)),
-            Event::ChildExit(status) => shared.exit(status.code()),
+            Event::ChildExit(status) => {
+                if let Some(signal) = signal_of(status) {
+                    shared.emit(TerminalEvent::Signalled(signal));
+                }
+                shared.exit(status.code());
+            }
             Event::Exit => shared.exit(None),
             Event::PtyWrite(text) => {
                 shared.write(text.into_bytes());

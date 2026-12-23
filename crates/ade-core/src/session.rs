@@ -7,6 +7,7 @@ use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
+use crate::trouble::Trouble;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -185,6 +186,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub attention: Option<String>,
     #[serde(default)]
+    pub trouble: Option<Trouble>,
+    #[serde(default)]
     pub tasks: Vec<SessionTask>,
     #[serde(default)]
     pub context: Option<ContextUsage>,
@@ -238,6 +241,7 @@ impl TaskSession {
             orchestrates: false,
             activity: None,
             attention: None,
+            trouble: None,
             tasks: Vec::new(),
             context: None,
             plan: None,
@@ -344,6 +348,14 @@ impl TaskSession {
 
     pub fn main_agent_works(&self) -> bool {
         self.agent_status == AgentStatus::Working && !self.waits_for_subagents
+    }
+
+    pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {
+        self.agent_status == AgentStatus::NeedsYou
+            && self
+                .trouble
+                .as_ref()
+                .is_some_and(|trouble| trouble.only_time_helps(now))
     }
 
     pub fn is_active(&self) -> bool {

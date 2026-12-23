@@ -53,6 +53,7 @@ fn desk<'a>(cx: &'a mut TestAppContext, title: &str, status: AgentStatus) -> Des
     session.plan = Some(PlanUsage {
         five_hour_percent: 41,
         weekly_percent: 18,
+        ..PlanUsage::default()
     });
     resize(cx, 1440., 900.);
     let mut desk = Desk {

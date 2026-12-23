@@ -12,6 +12,7 @@ mod pages;
 mod sessions;
 mod steps;
 mod subagents;
+mod troubles;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -51,6 +52,7 @@ const SECTIONS: [(&str, Sample); 36] = [
     ("Toasts", composer::toasts),
     ("Cards", components::cards),
     ("Asking", asking::asking),
+    ("Troubles", troubles::troubles),
     ("Grouped rows", look::inbox),
     ("Pages", pages::rows),
     ("First run", first_run::steps),

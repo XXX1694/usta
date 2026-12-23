@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use chrono::DateTime;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::Store;
@@ -15,7 +16,8 @@ use crate::telemetry::{ContextUsage, PlanUsage};
 const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, agent_status, \
      gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at, \
      project_id, agent, model, activity, attention, tasks, context_used, context_window, \
-     plan_five_hour, plan_weekly, agent_session, transcript, effort, orchestrates";
+     plan_five_hour, plan_weekly, agent_session, transcript, effort, orchestrates, \
+     trouble, plan_five_hour_resets, plan_weekly_resets";
 const MARKS: &str = "given_title, archived";
 
 struct SessionRow {
@@ -44,6 +46,8 @@ struct SessionRow {
     transcript: Option<String>,
     effort: Option<String>,
     orchestrates: bool,
+    trouble: Option<String>,
+    plan_resets: (Option<i64>, Option<i64>),
     given_title: Option<String>,
     archived: bool,
 }
@@ -84,8 +88,10 @@ impl SessionRow {
             transcript: row.get(26)?,
             effort: row.get(27)?,
             orchestrates: row.get(28)?,
-            given_title: row.get(29)?,
-            archived: row.get(30)?,
+            trouble: row.get(29)?,
+            plan_resets: (row.get(30)?, row.get(31)?),
+            given_title: row.get(32)?,
+            archived: row.get(33)?,
         })
     }
 
@@ -116,10 +122,16 @@ impl SessionRow {
             used_tokens: uncount(used),
             window_tokens: uncount(window),
         });
+        let (five_hour_resets, weekly_resets) = self.plan_resets;
         session.plan = self.plan.map(|(five_hour, weekly)| PlanUsage {
             five_hour_percent: five_hour,
             weekly_percent: weekly,
+            five_hour_resets_at: five_hour_resets.and_then(DateTime::from_timestamp_millis),
+            weekly_resets_at: weekly_resets.and_then(DateTime::from_timestamp_millis),
         });
+        session.trouble = self
+            .trouble
+            .and_then(|trouble| serde_json::from_str(&trouble).ok());
         session.agent_session = self.agent_session;
         session.transcript = self.transcript.map(PathBuf::from);
         if let Some(given) = self.given_title {
@@ -135,7 +147,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
         &format!(
             "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
              ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, \
-             ?26, ?27, ?28, ?29) \
+             ?26, ?27, ?28, ?29, ?30, ?31, ?32) \
              ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
              project_root = excluded.project_root, branch = excluded.branch, \
              slot = excluded.slot, stage = excluded.stage, \
@@ -149,6 +161,9 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
              plan_five_hour = excluded.plan_five_hour, plan_weekly = excluded.plan_weekly, \
              agent_session = excluded.agent_session, transcript = excluded.transcript, \
              effort = excluded.effort, orchestrates = excluded.orchestrates, \
+             trouble = excluded.trouble, \
+             plan_five_hour_resets = excluded.plan_five_hour_resets, \
+             plan_weekly_resets = excluded.plan_weekly_resets, \
              archived = CASE WHEN excluded.agent_status IN ('done', 'failed') \
              THEN sessions.archived ELSE 0 END"
         ),
@@ -185,6 +200,19 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
                 .map(|path| path.to_string_lossy().into_owned()),
             session.effort.map(Effort::level),
             session.orchestrates,
+            session
+                .trouble
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()?,
+            session
+                .plan
+                .and_then(|plan| plan.five_hour_resets_at)
+                .map(millis),
+            session
+                .plan
+                .and_then(|plan| plan.weekly_resets_at)
+                .map(millis),
         ],
     )?;
     Ok(())

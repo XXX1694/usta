@@ -12,6 +12,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use crate::cockpit::Wait;
 use crate::fill;
 use crate::ids;
 use crate::motion;
@@ -60,6 +61,17 @@ pub(super) struct QueueState {
     held: HashSet<SessionId>,
 }
 
+impl QueueState {
+    fn wrapped(&mut self, text: &str) -> Queued {
+        let id = self.next;
+        self.next += 1;
+        Queued {
+            id,
+            text: text.trim().to_owned(),
+        }
+    }
+}
+
 impl SessionView {
     pub(super) fn queue_or_submit(
         &mut self,
@@ -76,18 +88,17 @@ impl SessionView {
             .state()
             .session(session)
             .is_some_and(|session| session.main_agent_works());
-        if now || text.trim().is_empty() || !(working || self.queue_goes_first(session, cx)) {
+        let waits = self.cockpit.read(cx).waits_for(session, cx);
+        let cannot_go = waits.is_some_and(Wait::is_firm);
+        let goes_later = working || waits.is_some() || self.queue_goes_first(session, cx);
+        if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
             let sent = self.submit(text, cx);
             if sent && !self.queue.pending.contains_key(&session) {
                 self.queue.held.remove(&session);
             }
             return sent;
         }
-        let queued = Queued {
-            id: self.queue.next,
-            text: text.trim().to_owned(),
-        };
-        self.queue.next += 1;
+        let queued = self.queue.wrapped(text);
         self.queue
             .pending
             .entry(session)
@@ -97,6 +108,34 @@ impl SessionView {
         self.flush_queue(cx);
         cx.notify();
         true
+    }
+
+    pub(super) fn queue_first(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
+        let queued = self.queue.wrapped(text);
+        let pending = self.queue.pending.entry(session).or_default();
+        if pending
+            .front()
+            .is_none_or(|first| first.text != queued.text)
+        {
+            pending.push_front(queued);
+        }
+        self.queue.held.remove(&session);
+        self.count_queued(session, cx);
+        cx.notify();
+    }
+
+    pub(super) fn queue_again(
+        &mut self,
+        session: SessionId,
+        texts: &[String],
+        cx: &mut Context<Self>,
+    ) {
+        if texts.is_empty() || self.queue.pending.contains_key(&session) {
+            return;
+        }
+        let queued: VecDeque<Queued> = texts.iter().map(|text| self.queue.wrapped(text)).collect();
+        self.queue.pending.insert(session, queued);
+        self.count_queued(session, cx);
     }
 
     fn queue_goes_first(&self, session: SessionId, cx: &Context<Self>) -> bool {
@@ -145,7 +184,8 @@ impl SessionView {
         self.queue.held.remove(&session);
     }
 
-    fn count_queued(&self, session: SessionId, cx: &mut Context<Self>) {
+    fn count_queued(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.keep_unsent(session, cx);
         let count = self.queue.pending.get(&session).map_or(0, VecDeque::len);
         self.cockpit
             .update(cx, |cockpit, _| cockpit.note_queued(session, count));
@@ -216,7 +256,9 @@ impl SessionView {
             .awaiting
             .get(&session)
             .is_none_or(|sent| now.saturating_duration_since(*sent) >= SETTLE);
-        settled && cockpit.send_block_for(session, cx).is_none()
+        settled
+            && cockpit.waits_for(session, cx).is_none()
+            && cockpit.send_block_for(session, cx).is_none()
     }
 }
 
@@ -248,8 +290,19 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
         )
 }
 
+fn goes_when(wait: Wait) -> &'static str {
+    match wait {
+        Wait::Start => "goes when Claude Code is ready",
+        Wait::Return => "goes when the session runs again",
+        Wait::Account | Wait::SignIn => "goes after you sign in",
+        Wait::Reset => "goes after the limit resets",
+        Wait::Answer => "goes when Claude Code answers again",
+    }
+}
+
 pub fn queue_list(
     rows: impl IntoIterator<Item = AnyElement>,
+    waits: Option<Wait>,
     send_now: Option<Button>,
     cx: &App,
 ) -> Div {
@@ -272,6 +325,7 @@ pub fn queue_list(
                         .child(QUEUED)
                         .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
                 )
+                .children(waits.map(|wait| div().min_w_0().truncate().child(goes_when(wait))))
                 .child(div().flex_1())
                 .children(send_now),
         )
@@ -296,20 +350,23 @@ pub(super) fn queued_rows(
             .test_support()
             .into_any_element()
     });
+    let waits = view.cockpit.read(cx).waits_for(session, cx);
+    let cannot_go = waits.is_some_and(Wait::is_firm);
     let stuck = view
         .cockpit
         .read(cx)
         .state()
         .session(session)
         .is_some_and(|known| !known.main_agent_works() && !takes_messages(known));
-    let send_now = (stuck || view.queue.held.contains(&session)).then(|| {
+    let held = stuck || waits.is_some() || view.queue.held.contains(&session);
+    let send_now = (held && !cannot_go).then(|| {
         let blocked = view.cockpit.read(cx).send_block_for(session, cx).is_some();
         Button::new(ids::QUEUE_SEND)
             .idle(cx, blocked)
             .on_click(cx.listener(move |view, _, _, cx| view.send_queued_now(session, cx)))
     });
     Some(
-        queue_list(rows, send_now, cx)
+        queue_list(rows, waits, send_now, cx)
             .id(ids::QUEUE)
             .test_support()
             .into_any_element(),

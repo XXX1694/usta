@@ -116,6 +116,13 @@ const MIGRATIONS: &[&str] = &[
     CREATE TRIGGER deleted_session_handoff BEFORE INSERT ON handoff_packets
         WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
         BEGIN SELECT RAISE(IGNORE); END;",
+    "ALTER TABLE sessions ADD COLUMN trouble TEXT;
+    ALTER TABLE sessions ADD COLUMN plan_five_hour_resets INTEGER;
+    ALTER TABLE sessions ADD COLUMN plan_weekly_resets INTEGER;
+    CREATE TABLE unsent (session_id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL);
+    CREATE TRIGGER deleted_session_unsent BEFORE INSERT ON unsent
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;",
 ];
 
 pub(super) fn supported_version() -> u32 {

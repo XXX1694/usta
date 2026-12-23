@@ -1,5 +1,5 @@
 use crate::widgets::Idle as _;
-use ade_core::{ContextUsage, TaskSession};
+use ade_core::{Cause, ContextUsage, TaskSession};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -26,7 +26,11 @@ pub(super) fn context(
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
     let context = session.context?;
-    let compact = fills_up(context).then(|| {
+    let is_told_above = session
+        .trouble
+        .as_ref()
+        .is_some_and(|trouble| trouble.cause == Cause::ContextFull);
+    let compact = (fills_up(context) && !is_told_above).then(|| {
         compact_button(context, room, cx)
             .idle(cx, !enabled)
             .tooltip(COMPACT_HINT)

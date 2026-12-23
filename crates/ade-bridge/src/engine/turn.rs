@@ -68,6 +68,7 @@ impl Live {
             self.turn = Turn::Open;
         }
         self.compaction = None;
+        self.goes_well();
     }
 
     pub(super) fn announce_turn(&mut self) {
@@ -214,7 +215,7 @@ impl Live {
         let compacting = self.compaction.as_ref().is_some_and(|it| !it.done);
         if compacting {
             self.rest_as_before();
-        } else {
+        } else if self.turn != Turn::Over || self.session.trouble.is_none() {
             self.end_turn(INTERRUPTED);
         }
     }
@@ -262,6 +263,7 @@ impl Live {
     }
 
     pub(super) fn compacted(&mut self) {
+        self.has_room_again();
         if self.compaction.is_some() {
             self.rest_as_before();
         } else if self.turn != Turn::Over {

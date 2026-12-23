@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::Store;
 use super::codec::{millis, parse_id, timestamp};
+use super::manage::HISTORY;
 use crate::error::StoreError;
 use crate::ids::ProjectId;
 use crate::project::{Project, Surface};
@@ -96,7 +97,7 @@ pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), S
 
 pub(super) fn remove(connection: &Connection, id: ProjectId) -> Result<(), StoreError> {
     let id = id.to_string();
-    for table in ["trace_events", "activity_items", "handoff_packets"] {
+    for table in HISTORY {
         connection.execute(
             &format!("DELETE FROM {table} WHERE session_id IN ({OWNED_SESSIONS})"),
             params![id],

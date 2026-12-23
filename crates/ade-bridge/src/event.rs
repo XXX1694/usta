@@ -150,6 +150,8 @@ pub enum HookKind {
         error: Value,
         #[serde(default)]
         error_details: Value,
+        #[serde(default)]
+        last_assistant_message: Option<String>,
     },
     SubagentStart,
     SubagentStop {

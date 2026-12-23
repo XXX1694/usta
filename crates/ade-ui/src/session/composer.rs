@@ -16,7 +16,7 @@ use super::SessionView;
 use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
 use super::{composer_keys, effort, goal, slash_list, usage};
-use crate::cockpit::SendBlock;
+use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
@@ -33,7 +33,8 @@ const GOAL_MODE: &str = "Goal";
 const STOP_HINT: &str = "Stop agent (Esc)";
 const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
-const NOT_HEARD: &str = "Claude Code has not answered yet: look at the terminal";
+const GOES_LATER: &str = "Goes when Claude Code is ready";
+const GOES_AFTER: &str = "Goes when the session runs again";
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -84,12 +85,19 @@ pub(super) fn composer(
     let border = fill::ring(cx);
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
+    let takes = can_send
+        || view
+            .cockpit
+            .read(cx)
+            .waits_for(session.id, cx)
+            .is_some_and(Wait::is_firm);
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let folded = block == Some(SendBlock::CardOpen);
     let hint = |ready: &'static str| match block {
         None => ready,
+        Some(SendBlock::NotRunning) if takes => GOES_AFTER,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
-        Some(SendBlock::NotHeard) => NOT_HEARD,
+        Some(SendBlock::NotHeard) => GOES_LATER,
         Some(SendBlock::CardOpen) => CARD_OPEN,
     };
     let picks_mode = session.agent == AgentKind::Claude;
@@ -125,9 +133,9 @@ pub(super) fn composer(
     } else {
         Button::new(ids::COMPOSER_SEND)
             .label(SEND)
-            .map(|send| match can_send && empty {
+            .map(|send| match takes && empty {
                 true => send.at_rest(cx),
-                false => send.commit(!can_send, cx),
+                false => send.commit(!takes, cx),
             })
             .tooltip(hint(SEND_HINT))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))

@@ -53,7 +53,7 @@ impl Cockpit {
             .update(cx, |terminals, cx| terminals.forget(id, cx));
         self.links.forget(id);
         self.release_device(id, cx);
-        self.settle(id, AgentStatus::Done, ENDED_HERE.to_owned(), cx);
+        self.settle_with(id, AgentStatus::Done, ENDED_HERE.to_owned(), None, cx);
         cx.notify();
     }
 

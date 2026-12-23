@@ -211,7 +211,7 @@ async fn a_failed_turn_keeps_asking_for_the_user_while_subagents_come_and_go() {
     let failed = rig
         .told("StopFailure", json!({ "error": "rate_limit" }))
         .await;
-    let asked = Some("The turn stopped: rate_limit");
+    let asked = Some("Plan limit used up");
     assert_eq!(failed.attention.as_deref(), asked);
 
     rig.told("PreToolUse", by(A, bash("toolu_a", "ls"))).await;
