@@ -18,6 +18,7 @@ const LOOKS_AFTER: [Duration; 4] = [
 ];
 const LOOKS_EVERY: Duration = Duration::from_secs(30);
 const JUST_AFTER: Duration = Duration::from_millis(50);
+const LOOKS_AT_THE_CLOCK: Duration = Duration::from_secs(60);
 const MIDDLEMEN: [&str; 2] = ["proxy", "certificate"];
 
 pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -313,9 +314,11 @@ impl Cockpit {
         {
             return;
         }
-        let pause = (next - now).to_std().unwrap_or_default() + JUST_AFTER;
         let timer = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(pause).await;
+            while let Ok(left) = (next - time::now()).to_std() {
+                let pause = left.min(LOOKS_AT_THE_CLOCK) + JUST_AFTER;
+                cx.background_executor().timer(pause).await;
+            }
             this.update(cx, |this, cx| this.limits_are_over(next, cx))
                 .ok();
         });
