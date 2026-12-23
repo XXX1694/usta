@@ -20,14 +20,18 @@ use support::{feed, frame, open, trace};
 const TASK: &str = "Reword the notes of the harbor.";
 
 fn asked(shell: &Entity<Shell>, desk: &Desk, cx: &mut VisualTestContext) {
+    asked_for(shell, desk, TASK, cx);
+}
+
+fn asked_for(shell: &Entity<Shell>, desk: &Desk, task: &str, cx: &mut VisualTestContext) {
     let mut session = desk.cockpit.read_with(cx, |cockpit, _| {
         TaskSession::clone(cockpit.state().session(desk.session).unwrap())
     });
     session.title = "Reword the notes…".to_owned();
-    session.prompt = TASK.to_owned();
+    session.prompt = task.to_owned();
     session.touch();
-    let mut prompt = trace(&session, TraceKind::Prompt, TASK).with_payload(TracePayload::Text {
-        text: TASK.to_owned(),
+    let mut prompt = trace(&session, TraceKind::Prompt, task).with_payload(TracePayload::Text {
+        text: task.to_owned(),
     });
     prompt.started_at += TimeDelta::seconds(5);
     feed(
@@ -49,6 +53,32 @@ fn a_commit_nobody_named_is_named_after_the_task(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
     asked(&shell, &desk, cx);
+    desk.edit(cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert_eq!(subject(&desk), "Reword the notes of the harbor");
+}
+
+#[gpui_kit::test]
+fn a_key_in_the_task_never_names_a_commit(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let task = "Use sk-ant-api03-AbCdEf1234567890 as the key of the shop";
+    asked_for(&shell, &desk, task, cx);
+    desk.edit(cx);
+    cx.update(|window, _| {
+        assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
+    });
+}
+
+#[gpui_kit::test]
+fn a_name_the_person_gave_a_session_is_not_for_everybody(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        assert!(cockpit.rename_session(desk.session, "Do NOT show Peter", cx));
+    });
     desk.edit(cx);
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
