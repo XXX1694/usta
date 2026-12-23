@@ -2,7 +2,9 @@
 
 mod support;
 
+use std::net::TcpListener;
 use std::path::Path;
+use std::time::Duration;
 
 use ade_core::{AgentKind, Project, ProjectId, SessionId, Surface};
 use ade_devices::Lack;
@@ -221,6 +223,58 @@ fn an_app_that_ended_says_why_in_preview(cx: &mut TestAppContext) {
         assert!(window.find(ids::fault_main(ids::SERVER)).visible());
         assert!(window.try_find(ids::PREVIEW_OPEN).is_none());
     });
+}
+
+#[gpui_kit::test]
+fn a_door_held_by_a_stranger_is_told_until_it_is_free(cx: &mut TestAppContext) {
+    let stranger = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = stranger.local_addr().unwrap().port();
+    let (desk, cx) = desk(Run::default(), SCRIPT, cx);
+    let script = desk.folder.path().join("ends.sh");
+    let traces = "at node:net:2282:7\n".repeat(16);
+    let said = format!("Error: listen EADDRINUSE: address already in use 127.0.0.1:{port}");
+    let printed = format!("{said}\n{traces}  code: 'EADDRINUSE',\n  errno: -48\n");
+    std::fs::write(desk.folder.path().join("said.txt"), printed).unwrap();
+    std::fs::write(&script, "cat said.txt; exit 1").unwrap();
+    let run = Run {
+        dev: Some("sh ends.sh".to_owned()),
+        preview: Some(format!("http://localhost:{port}")),
+        ..Run::default()
+    };
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.save_run(desk.project, run.clone(), cx);
+        cockpit.approve_run(desk.project, run, cx);
+    });
+    wait_until(cx, "the command to be approved", |cx| {
+        matches!(desk.state(cx), RunState::Idle(_))
+    });
+    cx.update(|window, cx| {
+        desk.cockpit
+            .update(cx, |cockpit, cx| cockpit.run_dev(desk.session, window, cx))
+    });
+    let taken = format!("Port {port} is taken by another program");
+    let headline = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_secs(11));
+        frame(cx);
+        desk.told(cx).map(|(headline, _)| headline)
+    };
+    wait_until(cx, "the end to be told", |cx| {
+        headline(cx).as_deref() == Some(taken.as_str())
+    });
+    wait_until(cx, "somebody to answer at the door", |cx| {
+        headline(cx);
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.door_answers(desk.session))
+            == Some(true)
+    });
+    assert_eq!(headline(cx), Some(taken), "it is the stranger who answers");
+
+    drop(stranger);
+    wait_until(cx, "the door to be free", |cx| {
+        headline(cx).as_deref() == Some("The app is not running")
+    });
+    let _app = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    wait_until(cx, "the app to answer", |cx| headline(cx).is_none());
 }
 
 #[gpui_kit::test]

@@ -118,6 +118,7 @@ impl Cockpit {
         if !self.run_named(session, RUN_TAB, line, window, cx) {
             return false;
         }
+        self.starts_anew(session);
         self.show_panel(PanelTab::Preview, cx);
         true
     }

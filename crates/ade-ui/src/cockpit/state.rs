@@ -4,13 +4,15 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Timeline,
-    TimelineChange, TraceEvent,
+    TimelineChange, TraceEvent, time,
 };
+use chrono::TimeDelta;
 
 use super::groups::HomeKey;
 
 const ENDED_LIMIT: usize = 8;
 const TIMELINE_LIMIT: usize = 1_500;
+const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
@@ -40,10 +42,9 @@ pub struct CockpitState {
 fn was_cut_off(session: &TaskSession) -> bool {
     session.agent_status == AgentStatus::Failed
         && !session.archived
-        && session
-            .trouble
-            .as_ref()
-            .is_some_and(|trouble| trouble.cut_short)
+        && session.trouble.as_ref().is_some_and(|trouble| {
+            trouble.cut_short && time::now() - trouble.since < CUT_NEEDS_YOU_FOR
+        })
 }
 
 impl CockpitState {

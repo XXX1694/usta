@@ -5,6 +5,7 @@ const PORT_SIGNS: [&str; 5] = [
     "is in use",
     "port is already allocated",
 ];
+const PORT_FIELD: &str = "port:";
 const PACKAGE_SIGNS: [&str; 6] = [
     "cannot find module",
     "cannot find package",
@@ -30,8 +31,8 @@ pub enum Ended {
 pub fn why_it_ended(printed: &str) -> Ended {
     for line in printed.lines().rev() {
         let said = line.to_lowercase();
-        if PORT_SIGNS.iter().any(|sign| said.contains(sign)) {
-            return Ended::PortTaken(port_in(line));
+        if speaks_of_a_port(&said) {
+            return Ended::PortTaken(printed.lines().rev().find_map(named_port));
         }
         if PACKAGE_SIGNS.iter().any(|sign| said.contains(sign)) {
             return Ended::NoPackages;
@@ -65,6 +66,16 @@ fn missing_command(line: &str) -> Option<&str> {
     is_name.then_some(tool)
 }
 
+fn speaks_of_a_port(said: &str) -> bool {
+    PORT_SIGNS.iter().any(|sign| said.contains(sign))
+}
+
+fn named_port(line: &str) -> Option<u16> {
+    let said = line.to_lowercase();
+    let names_it = said.trim_start().starts_with(PORT_FIELD) || speaks_of_a_port(&said);
+    port_in(line).filter(|_| names_it)
+}
+
 fn port_in(line: &str) -> Option<u16> {
     line.split(|letter: char| !letter.is_ascii_digit())
         .filter(|digits| (2..=LONGEST_PORT).contains(&digits.len()))
@@ -86,6 +97,18 @@ mod tests {
             (
                 "Error: listen EADDRINUSE: address already in use :::3000",
                 Ended::PortTaken(Some(3000)),
+            ),
+            (
+                "Error: listen EADDRINUSE: address already in use 127.0.0.1:5173\n    at node:net:2282:7 {\n  code: 'EADDRINUSE',\n  errno: -48,\n  port: 5173\n}\n\nNode.js v25.6.1",
+                Ended::PortTaken(Some(5173)),
+            ),
+            (
+                "  code: 'EADDRINUSE',\n  errno: -48,\n  port: 5173\n}",
+                Ended::PortTaken(Some(5173)),
+            ),
+            (
+                "  code: 'EADDRINUSE',\n  errno: -48",
+                Ended::PortTaken(None),
             ),
             (
                 "> shop@ dev\n> vite\n\nsh: vite: command not found",

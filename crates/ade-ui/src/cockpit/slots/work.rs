@@ -25,9 +25,9 @@ pub(super) struct Yard {
 impl Cockpit {
     pub(super) fn settle_slot(
         &mut self,
-        equipped: Result<Equipped, Fault>,
+        equipped: Result<Equipped, Box<Fault>>,
         cx: &mut Context<Self>,
-    ) -> Result<Slot, Fault> {
+    ) -> Result<Slot, Box<Fault>> {
         equipped.map(|equipped| {
             if let Some(trouble) = equipped.without_hooks {
                 self.report(trouble, cx);
@@ -37,13 +37,13 @@ impl Cockpit {
     }
 }
 
-pub(super) fn explain(error: &GitError, yard: &Yard, session: Option<SessionId>) -> Fault {
+pub(super) fn explain(error: &GitError, yard: &Yard, session: Option<SessionId>) -> Box<Fault> {
     let doing = Doing {
         root: yard.root.clone(),
         session,
         action: None,
     };
-    about_worktree(error, &doing)
+    Box::new(about_worktree(error, &doing))
 }
 
 fn base_of(root: &Path) -> Result<String, GitError> {
@@ -142,7 +142,11 @@ pub(super) fn reclaim(
     Ok(equip(slot, hooks))
 }
 
-pub(super) fn merge(yard: &Yard, index: u8, session: Option<SessionId>) -> Result<GitNote, Fault> {
+pub(super) fn merge(
+    yard: &Yard,
+    index: u8,
+    session: Option<SessionId>,
+) -> Result<GitNote, Box<Fault>> {
     let stopped = |error: GitError| explain(&error, yard, session);
     let pool = Pool::new(&yard.root, &yard.home, yard.limit).map_err(stopped)?;
     let base = base_of(&yard.root).map_err(stopped)?;
@@ -159,7 +163,7 @@ pub(super) fn merge(yard: &Yard, index: u8, session: Option<SessionId>) -> Resul
                 session,
                 action: None,
             };
-            Err(about_conflict(&files, &base, &doing))
+            Err(Box::new(about_conflict(&files, &base, &doing)))
         }
     }
 }

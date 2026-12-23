@@ -152,7 +152,7 @@ impl Cockpit {
                         this.slots.known.insert(project, Arc::new(found));
                     }
                     Err(fault) => {
-                        this.slots.problems.insert(project, fault.into());
+                        this.slots.problems.insert(project, (*fault).into());
                     }
                 }
                 this.follow_git(&[], cx);
@@ -208,7 +208,7 @@ impl Cockpit {
         &mut self,
         id: SessionId,
         wanted: SlotStart,
-        slot: Result<Slot, Fault>,
+        slot: Result<Slot, Box<Fault>>,
         vantage: &Vantage,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -221,7 +221,7 @@ impl Cockpit {
                     toasts::push(told(&fault), window, cx);
                 }
                 self.slots.arriving.remove(&id);
-                self.slots.problems.insert(wanted.project, fault.into());
+                self.slots.problems.insert(wanted.project, (*fault).into());
                 cx.notify();
                 return;
             }
@@ -336,7 +336,7 @@ impl Cockpit {
                         this.slots.problems.remove(&project);
                     }
                     Err(fault) => {
-                        this.slots.problems.insert(project, fault.into());
+                        this.slots.problems.insert(project, (*fault).into());
                     }
                 }
                 this.review_worktrees(project, true, cx);
