@@ -164,6 +164,9 @@ impl Publishing {
             return stands(PUSH_SOMEWHERE, NO_SERVER, Some(Step::AddServer));
         }
         if view.base.is_some() && !view.on_base() {
+            if view.unmerged == 0 {
+                return stands(OPEN_PR, NEEDS_A_COMMIT, None);
+            }
             return stands(OPEN_PR, PUSHES, Some(Step::OpenPr));
         }
         let is_there = view.snapshot.upstream.is_some() && view.snapshot.ahead == 0;

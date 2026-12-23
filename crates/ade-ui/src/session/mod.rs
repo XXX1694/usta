@@ -288,7 +288,8 @@ impl SessionView {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);
         }
-        if self.is_silent(&item, cx) || self.is_told_below(&item, cx) {
+        let is_twice = self.is_told_below(&item, cx) || self.is_told_by_its_call(ix, &item, cx);
+        if self.is_silent(&item, cx) || is_twice {
             let nothing = div().into_any_element();
             return self.held(ix, &item, nothing, cx).into_any_element();
         }

@@ -9,6 +9,7 @@
 - Write to a session that has ended and it goes on: Enter resumes it and sends the message.
 - After a restart the sessions that were open stand where they stood, in the sidebar and on Home, with the last words of the agent, for three days or until you archive them.
 - "Committed as", "Pushed" and "Merged" go by themselves after ten seconds. A note with Undo stays.
+- An allowed command stands once in the chat, and Open PR rests until the branch has a commit of its own.
 
 ### Fixed
 

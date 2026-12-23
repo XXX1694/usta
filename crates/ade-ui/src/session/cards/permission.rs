@@ -1,13 +1,15 @@
 use std::sync::Arc;
 
-use ade_core::{AgentKind, EventId, PermissionDecision, TraceEvent, TracePayload, UserReply};
+use ade_core::{
+    AgentKind, EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply,
+};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria, TestSupportExt,
-    div,
+    AnyElement, App, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria,
+    TestSupportExt, div,
 };
 
 use super::super::SessionView;
@@ -197,7 +199,50 @@ pub(in super::super) fn permission(
     sheet.row(note, slip).into_any_element()
 }
 
+fn allowed_once(item: &TimelineItem) -> Option<&str> {
+    let TimelineItem::Permission(event) = item else {
+        return None;
+    };
+    match &event.payload {
+        TracePayload::Permission {
+            detail,
+            decision: Some(PermissionDecision::AllowOnce),
+            ..
+        } => Some(detail),
+        _ => None,
+    }
+}
+
+fn is_the_call(item: &TimelineItem, allowed: &str) -> bool {
+    let TimelineItem::Row(row) = item else {
+        return false;
+    };
+    let alone = row.events().first().filter(|_| !row.is_merged());
+    alone.is_some_and(|event| match &event.payload {
+        TracePayload::Command { command, .. } => command == allowed,
+        _ => false,
+    })
+}
+
 impl SessionView {
+    pub(in crate::session) fn is_told_by_its_call(
+        &self,
+        ix: usize,
+        item: &TimelineItem,
+        cx: &App,
+    ) -> bool {
+        let Some(allowed) = allowed_once(item) else {
+            return false;
+        };
+        let cockpit = self.cockpit.read(cx);
+        let timeline = self.shown.and_then(|id| cockpit.state().timeline(id));
+        let before = ix.checked_sub(1);
+        before
+            .zip(timeline)
+            .and_then(|(before, timeline)| timeline.items().get(before))
+            .is_some_and(|before| is_the_call(before, allowed))
+    }
+
     fn read_whole(&mut self, card: EventId, cx: &mut Context<Self>) {
         let whole = self.cards.show_whole(card);
         let row = (0..self.list.item_count()).rev().find(|ix| {
