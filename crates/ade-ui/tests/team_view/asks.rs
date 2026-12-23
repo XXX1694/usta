@@ -5,7 +5,7 @@ use ade_core::{PermissionDecision, Scene, Standing, UserReply};
 use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, px};
+use gpui_kit::{TestAppContext, px, size};
 use std::time::Duration;
 
 #[gpui_kit::test]
@@ -181,4 +181,36 @@ fn a_request_brings_the_chat_back_from_behind_a_replay(cx: &mut TestAppContext) 
     set.cue(2);
     set.rest();
     assert!(!is_dim(&mut set), "somebody waits for an answer");
+}
+
+#[gpui_kit::test]
+fn of_several_requests_one_card_stands_beside_and_none_out_of_sight(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, NARROW, cx);
+    set.cue(2);
+    let first = set.question();
+    let others = [
+        set.somebody_else_asks(first, 0),
+        set.somebody_else_asks(first, 2),
+    ];
+    set.leave_the_end();
+    set.rest();
+    assert!(set.sees(ids::team_ask(first, "Allow")));
+    for other in others {
+        assert!(!set.sees(ids::team_ask(other, "card")), "one at a time");
+        assert!(!set.sees(ids::team_ask(other, "Allow")));
+    }
+    let allow = ids::team_ask(first, "Allow");
+    let lowest = set
+        .cx
+        .update(|window, _| window.find(allow.clone()).bounds().bottom());
+    assert!(lowest <= px(NARROW.1), "{lowest:?}");
+
+    set.cx.simulate_resize(size(px(NARROW.0), px(150.)));
+    set.rest();
+    if set.sees(allow.clone()) {
+        let mut heard = set.bus.subscribe();
+        set.tab_to(allow);
+        set.press("enter");
+        assert!(heard.try_recv().is_none(), "the command is out of sight");
+    }
 }

@@ -172,7 +172,7 @@ impl TeamView {
         let urgent = urgent(member, around.picture).map(|told| told.near(around.cast));
         let is_urgent = urgent.is_some();
         let asks = member.asks().first().map(|ask| ask.id);
-        let is_beside = asks.is_some_and(|ask| around.beside.contains(&ask));
+        let is_beside = asks.is_some() && around.beside == asks;
         let (came, folded) = (around.eye.came(member), around.eye.folded(member));
         let line = match is_tight {
             true => px(TIGHT_LINE),

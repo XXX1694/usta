@@ -260,6 +260,25 @@ impl Set<'_> {
         feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
     }
 
+    pub fn somebody_else_asks(&mut self, card: EventId, whose: usize) -> EventId {
+        let (id, key) = (self.shown(), self.key(whose));
+        let mut event = self.cockpit.read_with(self.cx, |cockpit, _| {
+            let told = cockpit.state().timeline(id).unwrap();
+            TraceEvent::clone(told.event(card).unwrap())
+        });
+        event.id = EventId::new();
+        event.parent_id = Some(key);
+        event.agent_id = None;
+        event.started_at += TimeDelta::seconds(1);
+        let another = event.id;
+        let TracePayload::Permission { request_id, .. } = &mut event.payload else {
+            panic!("not a permission");
+        };
+        *request_id = another.to_string();
+        feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
+        another
+    }
+
     pub fn leave_the_chat_unrested(&mut self) {
         let id = self.shown();
         let first = self.cockpit.read_with(self.cx, |cockpit, _| {

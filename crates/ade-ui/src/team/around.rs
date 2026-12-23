@@ -11,7 +11,7 @@ pub(super) struct Around<'a> {
     pub(super) picture: &'a Picture,
     pub(super) cast: &'a Cast,
     pub(super) marked: &'a HashSet<EventId>,
-    pub(super) beside: &'a HashSet<EventId>,
+    pub(super) beside: Option<EventId>,
     pub(super) found: Option<Option<EventId>>,
     pub(super) plan: &'a Plan<'a>,
     pub(super) scale: Scale,

@@ -1,5 +1,4 @@
 use std::cell::Cell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use ade_core::team::Entry;
@@ -95,6 +94,7 @@ fn is_shown_whole(text: &str, width: Pixels, window: &Window, cx: &App) -> bool 
 struct Guard {
     rest: Rc<Rest>,
     width: Cell<Option<Pixels>>,
+    is_in_sight: Cell<bool>,
 }
 
 impl Guard {
@@ -105,7 +105,8 @@ impl Guard {
     }
 
     fn shows_whole(&self, text: &str, window: &Window, cx: &App) -> bool {
-        let room = self.width.get().map(|width| width - space::S3 * 2.);
+        let width = self.width.get().filter(|_| self.is_in_sight.get());
+        let room = width.map(|width| width - space::S3 * 2.);
         room.is_some_and(|room| is_shown_whole(text, room, window, cx))
     }
 
@@ -114,7 +115,10 @@ impl Guard {
         canvas(
             move |bounds, window, cx| {
                 let width = Some(bounds.size.width);
-                if guard.width.replace(width) != width {
+                let window_ends = window.viewport_size().height;
+                let is_in_sight = bounds.top() >= Pixels::ZERO && bounds.bottom() <= window_ends;
+                let was_in_sight = guard.is_in_sight.replace(is_in_sight);
+                if guard.width.replace(width) != width || was_in_sight != is_in_sight {
                     window.defer(cx, |window, _| window.refresh());
                 }
             },
@@ -151,32 +155,30 @@ impl TeamView {
         cx.notify();
     }
 
-    pub(super) fn shown_beside(&self, picture: &Picture, cx: &App) -> HashSet<EventId> {
+    pub(super) fn shown_beside(&self, picture: &Picture, cx: &App) -> Option<EventId> {
         let everyone = std::iter::once(&picture.main).chain(&picture.members);
-        let open = everyone.flat_map(|member| member.asks()).map(|ask| ask.id);
         let session = self.session.read(cx);
-        open.filter(|ask| !session.shows_card(*ask)).collect()
+        let open = everyone.flat_map(|member| member.asks());
+        let open = open.filter(|ask| !session.shows_card(ask.id));
+        open.min_by_key(|ask| ask.from).map(|ask| ask.id)
     }
 
     pub(super) fn asks(
         &mut self,
         (picture, cast): (&Picture, &Cast),
-        beside: &HashSet<EventId>,
+        beside: Option<EventId>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let everyone = std::iter::once(&picture.main).chain(&picture.members);
-        let open: Vec<_> = everyone
-            .flat_map(|member| member.asks().iter().map(move |ask| (member, ask)))
-            .filter(|(_, ask)| beside.contains(&ask.id))
-            .collect();
-        let mut cards = Vec::new();
-        for (member, ask) in open {
-            let sign = mark(member, size::TITLE_LINE, cx);
-            let name = cast.name(member.key());
-            cards.extend(self.ask_card(ask, sign, &name, window, cx));
-        }
-        cards
+    ) -> Option<AnyElement> {
+        let mut everyone = std::iter::once(&picture.main).chain(&picture.members);
+        let (member, ask) = everyone.find_map(|member| {
+            let mut asks = member.asks().iter();
+            let ask = asks.find(|ask| Some(ask.id) == beside)?;
+            Some((member, ask))
+        })?;
+        let sign = mark(member, size::TITLE_LINE, cx);
+        let name = cast.name(member.key());
+        self.ask_card(ask, sign, &name, window, cx)
     }
 
     fn ask_card(
@@ -304,6 +306,8 @@ mod tests {
             let guard = Guard::default();
             assert!(!guard.shows_whole("ls", window, cx), "nobody measured it");
             guard.width.set(Some(px(300.)));
+            assert!(!guard.shows_whole("ls", window, cx), "it is out of sight");
+            guard.is_in_sight.set(true);
             assert!(guard.shows_whole("ls", window, cx));
             assert!(!guard.shows_whole(&long, window, cx));
         });

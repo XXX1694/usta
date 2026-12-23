@@ -233,10 +233,10 @@ impl TeamView {
         let session = self.cockpit.read(cx).selected_session()?;
         let cast = Cast::of(&picture, &session.project_root);
         let beside = match self.film {
-            Some(_) => HashSet::new(),
+            Some(_) => None,
             None => self.shown_beside(&picture, cx),
         };
-        let cards = self.asks((&picture, &cast), &beside, window, cx);
+        let cards = self.asks((&picture, &cast), beside, window, cx);
         let room = self.room_now().unwrap_or(Self::roomy_guess(window));
         let plan = Plan::of(&picture, room, &self.kept_open);
         self.lay_the_walk(plan.order(), window, cx);
@@ -265,7 +265,7 @@ impl TeamView {
             picture: &picture,
             cast: &cast,
             marked: &marked,
-            beside: &beside,
+            beside,
             found: head::who_concludes(&picture),
             plan: &plan,
             scale: Scale::of(&picture, &eye),
