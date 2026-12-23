@@ -13,6 +13,7 @@ use gpui_kit::{
     px, size,
 };
 use support::keys::bind;
+use support::mac::{Mac, SIGNED_IN, until};
 use support::{cockpit, feed, frame, open, open_session, project, session};
 
 const HEAD: f32 = 52.;
@@ -101,8 +102,9 @@ fn drag_from(head: &'static str, inset: f32, cx: &mut VisualTestContext) {
 #[gpui_kit::test]
 #[should_panic(expected = "not implemented")]
 fn an_empty_part_of_the_sidebar_head_moves_the_window(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (shell, cx) = open(cx, None);
     resize(cx, 1440., 900.);
+    crowd(&shell, cx);
     drag_from(ids::SIDEBAR_HEAD, 60., cx);
 }
 
@@ -250,8 +252,15 @@ fn a_quiet_project_opens_its_page_from_the_sidebar(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn an_empty_store_welcomes_and_offers_the_first_project(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", "2.1.357 (Claude Code)");
+    mac.account("bin", SIGNED_IN);
     let (shell, cx) = open(cx, None);
-    frame(cx);
+    let cockpit = mac.move_in(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+    until(cx, "the look at Claude Code", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.readiness().is_settled())
+    });
     assert!(shows(cx, ids::HOME_WELCOME));
     assert!(shows(cx, ids::HOME_START));
     assert!(!shows(cx, ids::HOME_NEW_SESSION));
