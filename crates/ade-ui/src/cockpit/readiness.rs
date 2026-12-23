@@ -203,7 +203,12 @@ impl Cockpit {
         ]);
     }
 
+    pub(super) fn is_hidden(&self) -> bool {
+        self.watch.hidden
+    }
+
     fn window_came_back(&mut self, cx: &mut Context<Self>) {
+        self.look_at_the_ground(cx);
         let now = cx.background_executor().now();
         let Some(looked) = self.watch.looked_at else {
             return;

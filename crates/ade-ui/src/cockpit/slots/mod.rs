@@ -64,6 +64,10 @@ impl Cockpit {
         self.slots.home = home;
     }
 
+    pub(super) fn worktrees_home(&self) -> Option<PathBuf> {
+        self.slots.home.clone()
+    }
+
     pub fn worktrees(&self, project: ProjectId) -> Option<&Arc<Worktrees>> {
         self.slots.known.get(&project)
     }

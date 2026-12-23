@@ -23,6 +23,7 @@ const NO_COMMAND: &str = "Set a dev command first";
 const NOT_APPROVED: &str = "Approve the commands first";
 const RUNS: &str = "Run in the latest session";
 const STOPS: &str = "Stop the app";
+const AWAY: &str = "The folder is out of reach";
 
 fn latest(cockpit: &Cockpit, project: ProjectId) -> Option<&Arc<TaskSession>> {
     cockpit
@@ -94,10 +95,16 @@ pub(super) fn header(
         )
         .into_any_element();
     let (cockpit, id) = (view.cockpit.clone(), project.id);
+    let away = cockpit.read(cx).is_out_of_reach(id);
     let begin = Button::new(ids::PROJECT_NEW_SESSION)
         .label("New session")
         .map(|begin| {
-            if asked {
+            if away {
+                begin
+                    .word(cx.theme().foreground, cx)
+                    .tooltip(AWAY)
+                    .idle(cx, true)
+            } else if asked {
                 begin.word(cx.theme().foreground, cx)
             } else {
                 begin.commit(false, cx)
@@ -108,7 +115,7 @@ pub(super) fn header(
         });
     let actions = h_flex()
         .gap(space::S2)
-        .child(run_button(view, id, cx))
+        .when(!away, |actions| actions.child(run_button(view, id, cx)))
         .child(begin);
     page::opening(
         leaf,

@@ -19,10 +19,11 @@ use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window, div};
 
 use crate::board;
 use crate::cockpit::{CenterView, Cockpit, ProjectSetup};
+use crate::fault::{Fault, Notice, sign};
 use crate::ids;
-use crate::page;
+use crate::page::{self, Leaf};
 use crate::segmented::{Segment, segmented};
-use crate::tokens::space;
+use crate::tokens::{size, space};
 use crate::widgets::quiet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -179,6 +180,17 @@ impl ProjectView {
     }
 }
 
+fn on_the_page(fault: Fault, cockpit: &Entity<Cockpit>, leaf: Leaf, cx: &App) -> impl IntoElement {
+    let beside = leaf
+        .annotated()
+        .then(|| div().child(sign(ids::GROUND, &fault, size::LIVING_LINE, cx)));
+    let notice = Notice::new(ids::GROUND, fault, cockpit).map(|notice| match leaf.annotated() {
+        true => notice.beside_its_sign(),
+        false => notice,
+    });
+    leaf.row(beside, notice).pt(space::S6)
+}
+
 fn field(
     placeholder: &'static str,
     window: &mut Window,
@@ -242,18 +254,20 @@ impl Render for ProjectView {
             .problem
             .clone()
             .map(|problem| page::remark(leaf, ids::PROJECT_PROBLEM, problem, danger));
+        let view = self.cockpit.read(cx);
+        let fault = view.fault_of_project(id);
+        let reachable = !view.is_out_of_reach(id);
+        let asks = self.asks(&setup, cx) || fault.as_ref().is_some_and(|fault| fault.waits);
         let column = leaf
             .column()
-            .child(header::header(
-                self,
-                &project,
-                leaf,
-                self.asks(&setup, cx),
-                cx,
-            ))
-            .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
-            .children(problem)
-            .child(body);
+            .child(header::header(self, &project, leaf, asks, cx))
+            .children(fault.map(|fault| on_the_page(fault, &self.cockpit, leaf, cx)))
+            .when(reachable, |column| {
+                column
+                    .child(leaf.row(None, div().flex().child(tabs)).pt(space::S6))
+                    .children(problem)
+                    .child(body)
+            });
         page::scrolled(ids::PROJECT_SCROLL, &self.scroll, column, cx).into_any_element()
     }
 }

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -119,6 +119,18 @@ impl Store {
         remove(&transaction, id)?;
         transaction.commit()?;
         Ok(())
+    }
+
+    pub fn rehouse_sessions(
+        &self,
+        id: ProjectId,
+        old: &Path,
+        new: &Path,
+    ) -> Result<usize, StoreError> {
+        Ok(self.lock()?.execute(
+            "UPDATE sessions SET project_root = ?3 WHERE project_id = ?1 AND project_root = ?2",
+            params![id.to_string(), old.to_string_lossy(), new.to_string_lossy()],
+        )?)
     }
 
     pub fn project(&self, id: ProjectId) -> Result<Option<Project>, StoreError> {

@@ -25,7 +25,6 @@ pub enum Concern {
     Home,
     Shelf,
     Inside(PathBuf),
-    Around(PathBuf),
 }
 
 pub fn concern<'a>(
@@ -44,18 +43,11 @@ pub fn concern<'a>(
             return Some(Concern::Shelf);
         }
     }
-    let known: Vec<&Path> = known.into_iter().filter(|other| *other != root).collect();
-    let outer = known
-        .iter()
-        .filter(|other| root.starts_with(other))
-        .max_by_key(|other| other.components().count());
-    if let Some(outer) = outer {
-        return Some(Concern::Inside(outer.to_path_buf()));
-    }
     known
-        .iter()
-        .find(|other| other.starts_with(root))
-        .map(|inner| Concern::Around(inner.to_path_buf()))
+        .into_iter()
+        .filter(|other| *other != root && root.starts_with(other))
+        .max_by_key(|other| other.components().count())
+        .map(|outer| Concern::Inside(outer.to_path_buf()))
 }
 
 #[cfg(test)]
@@ -84,9 +76,6 @@ mod tests {
         );
         assert_eq!(about("/work/shop", &["/work/shop"]), None);
         assert_eq!(about("/work/shopper", &["/work/shop"]), None);
-        assert_eq!(
-            about("/work", &["/work/shop"]),
-            Some(Concern::Around("/work/shop".into()))
-        );
+        assert_eq!(about("/work", &["/work/shop"]), None);
     }
 }

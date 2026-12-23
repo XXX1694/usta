@@ -19,6 +19,7 @@ pub mod detail;
 mod dialogs;
 mod drawing;
 mod emblem;
+pub mod fault;
 pub mod field;
 mod fill;
 pub(crate) mod first_tasks;

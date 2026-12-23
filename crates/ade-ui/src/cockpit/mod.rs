@@ -10,6 +10,7 @@ mod exits;
 mod files;
 mod frame;
 mod git;
+mod ground;
 mod groups;
 mod history;
 mod kit;
@@ -107,6 +108,7 @@ pub struct Cockpit {
     kept: unsent::Kept,
     setups: setup::Setups,
     gits: git::Gits,
+    grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
     devices: devices::Devices,
@@ -155,6 +157,7 @@ impl Cockpit {
             kept: unsent::Kept::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             devices: devices::Devices::default(),
@@ -288,6 +291,7 @@ impl Cockpit {
         self.follow_devices(&batch, cx);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
+            self.look_at_the_ground(cx);
         }
         self.hear_answers(&changes);
         self.confirm_modes(&changes, cx);

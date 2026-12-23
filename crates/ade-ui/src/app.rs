@@ -341,7 +341,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             connect(&cockpit, bridge, stored, home, tooling, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
-                projects::add(&cockpit, folder, window, cx, |_, _, _| {}).detach();
+                projects::add(&cockpit, folder, window, cx).detach();
             }
         })
     })

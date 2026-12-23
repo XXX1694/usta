@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _};
+use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, Window, div};
 
@@ -37,8 +37,16 @@ struct Choice {
     answer: &'static str,
     weight: Weight,
     answered: Answered,
+    other: Option<Other>,
     yes: FocusHandle,
     no: FocusHandle,
+}
+
+#[derive(Clone)]
+struct Other {
+    label: &'static str,
+    taken: Answered,
+    focus: FocusHandle,
 }
 
 pub fn ask(
@@ -48,9 +56,29 @@ pub fn ask(
     answered: impl Fn(&mut Window, &mut App) + 'static,
 ) {
     let choice = Choice::new(question.answer, question.weight, answered, cx);
+    put(question.title, question.note, choice, window, cx);
+}
+
+pub fn ask_with_another_way(
+    question: Question,
+    label: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+    taken: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(question.answer, question.weight, answered, cx);
+    choice.other = Some(Other {
+        label,
+        taken: Rc::new(taken),
+        focus: cx.focus_handle(),
+    });
+    put(question.title, question.note, choice, window, cx);
+}
+
+fn put(title: SharedString, note: SharedString, choice: Choice, window: &mut Window, cx: &mut App) {
     let first = choice.yes.clone();
-    let note = question.note;
-    open(question.title, move || note.clone(), choice, window, cx);
+    open(title, move || note.clone(), choice, window, cx);
     first.focus(window, cx);
 }
 
@@ -102,6 +130,7 @@ impl Choice {
             answer,
             weight,
             answered: Rc::new(answered),
+            other: None,
             yes: cx.focus_handle(),
             no: cx.focus_handle(),
         }
@@ -117,6 +146,7 @@ fn open<B: IntoElement + 'static>(
 ) {
     window.open_alert_dialog(cx, move |alert, _, cx| {
         let (confirmed, refused) = (Rc::clone(&choice.answered), choice.no.clone());
+        let other = choice.other.clone();
         alert
             .rounded(radius::LG)
             .bg(cx.theme().popover)
@@ -127,8 +157,10 @@ fn open<B: IntoElement + 'static>(
             .description(body())
             .footer(buttons(&choice, cx))
             .on_ok(move |_, window, cx| {
-                if !refused.is_focused(window) {
-                    confirmed(window, cx);
+                match &other {
+                    _ if refused.is_focused(window) => {}
+                    Some(other) if other.focus.is_focused(window) => (other.taken)(window, cx),
+                    _ => confirmed(window, cx),
                 }
                 true
             })
@@ -158,13 +190,24 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
         Weight::Usual => answer.commit(false, cx),
         Weight::Destructive => answer.custom(grave(cx)).font_semibold(),
     };
+    let other = choice.other.clone().map(|other| {
+        Button::new(ids::QUESTION_OTHER)
+            .label(other.label)
+            .word(cx.theme().foreground, cx)
+            .track_focus(&other.focus)
+            .on_click(move |_, window, cx| {
+                window.close_dialog(cx);
+                (other.taken)(window, cx);
+            })
+    });
+    let answers = h_flex().gap(space::S1).child(answer).children(other);
     let cancel = Button::new(ids::QUESTION_CANCEL)
         .label("Cancel")
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .track_focus(&choice.no)
         .on_click(|_, window, cx| window.close_dialog(cx));
-    parted(answer, Some(cancel.into_any_element()))
+    parted(answers, Some(cancel.into_any_element()))
 }
 
 pub fn form(dialog: Dialog, title: &'static str, cx: &App) -> Dialog {
