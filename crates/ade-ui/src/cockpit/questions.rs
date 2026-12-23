@@ -102,12 +102,10 @@ impl Cockpit {
         true
     }
 
-    pub(super) fn sees_the_agent(&self, id: SessionId, cx: &App) -> bool {
-        let terminals = self.terminals.read(cx);
-        let is_the_agents = terminals.active(id).is_some_and(|tab| tab.agent);
+    pub fn sees_the_agent(&self, id: SessionId, cx: &App) -> bool {
         self.shown_session() == Some(id)
             && self.panel_in_view()
             && self.panel_tab() == PanelTab::Terminal
-            && is_the_agents
+            && self.agents_tab_is_open(id, cx)
     }
 }

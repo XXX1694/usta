@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_bridge::readiness::Step;
 use ade_terminal::{Command, SpawnOptions};
@@ -18,9 +18,10 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
-use crate::{fill, ids};
+use crate::{fill, ids, motion};
 
 const GRACE: Duration = Duration::from_secs(2);
+const LONG_LOOK: Duration = Duration::from_secs(4);
 const TERMINAL_KEY: u64 = 0;
 
 pub(crate) struct Start {
@@ -40,6 +41,8 @@ pub(crate) struct StepView {
     ended: Option<Option<i32>>,
     done: bool,
     gone: bool,
+    looks_since: Option<Instant>,
+    _long_look: Task<()>,
     terminal: Entity<TerminalView>,
     dialog: Option<DialogId>,
     _watching: Watching,
@@ -56,23 +59,57 @@ fn title(step: Step) -> &'static str {
     }
 }
 
+fn to_do(step: Step) -> &'static str {
+    match step {
+        Step::Install | Step::Update => title(step),
+        Step::SignIn | Step::SignInToConsole => "Go on in your browser",
+    }
+}
+
 fn under_way(step: Step) -> &'static str {
     match step {
         Step::Install | Step::Update => {
-            "It shows no progress while it downloads, then closes by itself"
+            "It shows no progress while it downloads, then closes by itself."
         }
         Step::SignIn | Step::SignInToConsole => {
-            "Go on in your browser. This closes by itself when you are signed in"
+            "Sign in to Claude there. This closes by itself when you are done."
         }
+    }
+}
+
+fn checking(step: Step) -> &'static str {
+    match step {
+        Step::Install => "Checking that it starts…",
+        Step::Update => "Checking the new version…",
+        Step::SignIn | Step::SignInToConsole => "Checking that you are signed in…",
     }
 }
 
 fn unfinished(step: Step) -> &'static str {
     match step {
-        Step::Install => "Claude Code is not installed yet, the reason is above",
-        Step::Update => "Claude Code was not updated, the reason is above",
-        Step::SignIn | Step::SignInToConsole => "You are not signed in yet, the reason is above",
+        Step::Install => "Claude Code is not installed yet. The reason is below.",
+        Step::Update => "Claude Code was not updated. The reason is below.",
+        Step::SignIn | Step::SignInToConsole => "You are not signed in yet. The reason is below.",
     }
+}
+
+fn way_out(has_ended: bool, is_done: bool, looks_for: Option<Duration>) -> Option<&'static str> {
+    match looks_for {
+        _ if is_done => None,
+        _ if !has_ended => Some("Cancel"),
+        Some(spent) if spent < LONG_LOOK => None,
+        _ => Some("Close"),
+    }
+}
+
+fn named(headline: &'static str) -> impl IntoElement {
+    div()
+        .id(ids::STEP_TITLE)
+        .role(Role::Heading)
+        .aria_label(headline)
+        .type_title()
+        .child(headline)
+        .test_support()
 }
 
 pub(crate) fn open(
@@ -81,7 +118,6 @@ pub(crate) fn open(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<StepView> {
-    let named = title(start.step);
     let view = cx.new(|cx| StepView::new(cockpit.clone(), start, window, cx));
     let (shown, escaped) = (view.clone(), view.downgrade());
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
@@ -93,7 +129,7 @@ pub(crate) fn open(
             .w(layout::PALETTE_WIDTH)
             .close_button(false)
             .overlay_closable(false)
-            .title(div().type_title().child(named))
+            .title(named(shown.read(cx).headline()))
             .on_ok(|_, _, _| false)
             .on_cancel({
                 let escaped = escaped.clone();
@@ -141,6 +177,8 @@ impl StepView {
             ended: None,
             done: false,
             gone: false,
+            looks_since: None,
+            _long_look: Task::ready(()),
             terminal,
             dialog: None,
             _watching: start.watching,
@@ -172,6 +210,7 @@ impl StepView {
             TerminalViewEvent::Failed => None,
             TerminalViewEvent::Started
             | TerminalViewEvent::Printed
+            | TerminalViewEvent::Typed
             | TerminalViewEvent::TitleChanged => return,
         };
         self.ended = Some(code);
@@ -180,7 +219,20 @@ impl StepView {
         self.follow(window, cx);
     }
 
+    fn time_the_look(&mut self, cx: &mut Context<Self>) {
+        if !self.is_checking(cx) {
+            self.looks_since = None;
+        } else if self.looks_since.is_none() {
+            self.looks_since = Some(motion::now(cx));
+            self._long_look = cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(LONG_LOOK).await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            });
+        }
+    }
+
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.time_the_look(cx);
         let done = self.step.is_done(self.cockpit.read(cx).readiness());
         let confirmed = !self.was_done || self.ended == Some(Some(0));
         if done && confirmed && !self.done {
@@ -230,11 +282,22 @@ impl StepView {
         cx.notify();
     }
 
+    fn is_checking(&self, cx: &App) -> bool {
+        self.ended.is_some() && !self.done && self.cockpit.read(cx).is_checking_readiness()
+    }
+
+    fn headline(&self) -> &'static str {
+        match self.ended {
+            None if !self.done => to_do(self.step),
+            _ => title(self.step),
+        }
+    }
+
     fn state(&self, cx: &App) -> &'static str {
         match self.ended {
             _ if self.done => "Done",
             None => under_way(self.step),
-            Some(_) if self.cockpit.read(cx).is_checking_readiness() => "Checking…",
+            Some(_) if self.is_checking(cx) => checking(self.step),
             Some(_) => unfinished(self.step),
         }
     }
@@ -243,19 +306,21 @@ impl StepView {
 impl Render for StepView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let quiet = cx.theme().muted_foreground;
-        let stopped =
-            self.ended.is_some() && !self.done && !self.cockpit.read(cx).is_checking_readiness();
+        let checks = self.is_checking(cx);
+        let stopped = self.ended.is_some() && !self.done && !checks;
         let command = div()
             .id(ids::STEP_COMMAND)
-            .w_full()
+            .flex_1()
+            .min_w_0()
+            .truncate()
             .child(mono(SharedString::from(self.line.clone()), cx).text_color(quiet))
             .test_support();
         let state = div()
             .id(ids::STEP_STATE)
-            .flex_1()
-            .min_w_0()
-            .type_meta()
-            .text_color(quiet)
+            .role(Role::Status)
+            .aria_label(self.state(cx))
+            .w_full()
+            .type_body()
             .child(self.state(cx))
             .test_support();
         let again = stopped.then(|| {
@@ -264,35 +329,60 @@ impl Render for StepView {
                 .commit(false, cx)
                 .on_click(cx.listener(|this, _, window, cx| this.again(window, cx)))
         });
-        let cancel = Button::new(ids::STEP_CANCEL)
-            .label(if stopped { "Close" } else { "Cancel" })
-            .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
-            .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
+        let looks_for = checks.then(|| {
+            let now = motion::now(cx);
+            self.looks_since
+                .map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
+        });
+        let cancel = way_out(self.ended.is_some(), self.done, looks_for).map(|label| {
+            Button::new(ids::STEP_CANCEL)
+                .label(label)
+                .word(cx.theme().foreground, cx)
+                .mr(-press::PAD)
+                .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
+        });
         v_flex()
             .id(ids::STEP)
             .role(Role::Group)
             .aria_label(title(self.step))
             .w_full()
             .gap(space::S3)
-            .child(command)
+            .child(state)
             .child(
                 div()
+                    .id(ids::STEP_TERMINAL)
                     .w_full()
                     .h(size::ASKED)
                     .rounded(radius::LG)
                     .overflow_hidden()
                     .bg(fill::inset(cx))
-                    .child(self.terminal.clone()),
+                    .child(self.terminal.clone())
+                    .test_support(),
             )
             .child(
                 h_flex()
                     .w_full()
+                    .h(size::ROW)
                     .gap(space::S3)
                     .children(again)
-                    .child(state)
-                    .child(cancel),
+                    .child(command)
+                    .children(cancel),
             )
             .test_support()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_look_has_no_way_out_and_a_long_one_can_be_closed() {
+        let long = LONG_LOOK + Duration::from_secs(1);
+        assert_eq!(way_out(false, false, None), Some("Cancel"));
+        assert_eq!(way_out(true, false, Some(Duration::ZERO)), None);
+        assert_eq!(way_out(true, false, Some(long)), Some("Close"));
+        assert_eq!(way_out(true, false, None), Some("Close"));
+        assert_eq!(way_out(true, true, None), None);
     }
 }

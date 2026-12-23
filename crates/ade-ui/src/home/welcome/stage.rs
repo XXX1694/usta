@@ -17,8 +17,8 @@ const NAME: &str = "Usta";
 const CHOOSE: &str = "Choose a folder";
 const DROP: &str = "Or drop it on this window";
 const DEMO: &str = "See a demo";
-const GO_ON: &str = "Go on anyway";
-const WHY_GO_ON: &str = "If your company signs you in another way";
+const GO_ON: &str = "My company signs me in";
+const WHY_GO_ON: &str = "Goes on without this step";
 
 fn brand(cx: &App) -> Div {
     h_flex()
@@ -52,7 +52,11 @@ impl Welcome {
         Button::new(ids::WELCOME_GO_ON)
             .label(GO_ON)
             .tooltip(WHY_GO_ON)
-            .word(cx.theme().muted_foreground, cx)
+            .word_once_moved(
+                self.stirred.since(Now::Account),
+                cx.theme().muted_foreground,
+                cx,
+            )
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.go_on_without_an_account(cx));
             })
@@ -66,7 +70,9 @@ impl Welcome {
         };
         let act = mend::act(id, told, &self.cockpit, cx)
             .map(|act| act.commit(false, cx).track_focus(&self.first));
-        let other = mend::other_way(ids::WELCOME_CONSOLE, told, &self.cockpit, cx);
+        let (ink, has_moved) = (cx.theme().muted_foreground, self.stirred.since(now));
+        let other = mend::other_way(ids::WELCOME_CONSOLE, told, &self.cockpit, cx)
+            .map(|other| other.word_once_moved(has_moved, ink, cx));
         let past = (now == Now::Account && told.step.is_some()).then(|| self.past(cx));
         h_flex()
             .gap(space::S2)

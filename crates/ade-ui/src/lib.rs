@@ -29,6 +29,7 @@ mod format;
 mod gallery;
 pub mod glass;
 pub mod hearing;
+mod hints;
 pub mod history;
 mod home;
 pub mod ids;

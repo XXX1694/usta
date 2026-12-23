@@ -78,11 +78,7 @@ pub(super) fn thinking_bar(
         .into_any_element()
     };
     let clock = SharedString::from(clock(elapsed));
-    let mark = h_flex()
-        .h(size::ROW)
-        .child(beside_mark(session, cx))
-        .into_any_element();
-    let (beside, inline) = sheet.placed(mark);
+    let (beside, inline) = sheet.placed(sign_of_life(session, cx));
     let line = h_flex()
         .id(ids::SESSION_THINKING)
         .w_full()
@@ -105,6 +101,13 @@ pub(super) fn thinking_bar(
         .children(way)
         .test_support();
     Some(sheet.row(beside, line).into_any_element())
+}
+
+pub(super) fn sign_of_life(session: &TaskSession, cx: &App) -> AnyElement {
+    h_flex()
+        .h(size::ROW)
+        .child(beside_mark(session, cx))
+        .into_any_element()
 }
 
 fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {

@@ -152,3 +152,40 @@ fn a_few_rows_open_and_many_are_simply_there(cx: &mut TestAppContext) {
     let there = desk.heights(&ids);
     assert!(there.iter().all(|height| *height > 10.), "{there:?}");
 }
+
+fn seen_of_the_rule(cx: &mut VisualTestContext) -> Option<f32> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let painted = window.painted_quads().into_iter();
+        let parts: Vec<_> = painted
+            .filter(|quad| {
+                let size = quad.bounds.size;
+                let is_thin = (size.width.0 - 2. * scale).abs() < 0.5;
+                is_thin && size.height.0 > 10. * scale && !quad.background.is_transparent()
+            })
+            .collect();
+        let whole = parts.first()?.bounds;
+        let bottoms = parts
+            .iter()
+            .map(|part| part.content_mask.bounds.bottom().0.min(whole.bottom().0));
+        let seen = bottoms.fold(whole.top().0, f32::max) - whole.top().0;
+        Some(seen / whole.size.height.0)
+    })
+}
+
+#[gpui_kit::test]
+fn what_the_person_said_is_never_seen_cut_in_half(cx: &mut TestAppContext) {
+    const THE_MOTION: usize = 18;
+    let mut desk = desk(cx);
+    let said = trace(&desk.session, TraceKind::Prompt, "Explain what this does").finished();
+    desk.tell(vec![said]);
+    for frame in 0..THE_MOTION {
+        pass(1, desk.cx);
+        let seen = seen_of_the_rule(desk.cx);
+        assert!(
+            seen.is_none_or(|seen| seen > 0.98),
+            "{seen:?} in frame {frame}"
+        );
+    }
+    assert_eq!(seen_of_the_rule(desk.cx), Some(1.0), "the motion is over");
+}

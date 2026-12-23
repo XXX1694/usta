@@ -66,6 +66,7 @@ impl Cockpit {
         self.look_at_the_ground(cx);
         self.follow_git(&[], cx);
         self.review_its_worktree(id, cx);
+        self.show_the_first_work(cx);
         cx.notify();
     }
 

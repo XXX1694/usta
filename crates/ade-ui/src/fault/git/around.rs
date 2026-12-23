@@ -12,6 +12,7 @@ pub(super) struct Around {
     pub(super) has_answered: bool,
     pub(super) is_for_one_project: bool,
     pub(super) untrusted: Option<PathBuf>,
+    pub(super) private: Option<PathBuf>,
 }
 
 impl Around {
@@ -36,6 +37,10 @@ impl Around {
             has_answered: is_about_the_server && ade_git::has_met_origin(root),
             is_for_one_project: snag == Snag::NoIdentity && !ade_git::introduces_everywhere(root),
             untrusted: ade_git::untrusted_folder(error),
+            private: match error {
+                GitError::InTheWay(files) => files.first().map(|file| root.join(file)),
+                _ => None,
+            },
         }
     }
 
