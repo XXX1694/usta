@@ -34,6 +34,9 @@ impl Exit {
     }
 
     fn cause(self) -> Option<Cause> {
+        if self.signal().is_none() && self.code == Some(0) {
+            return None;
+        }
         let is_fault = self.signal().is_some_and(|signal| FAULTS.contains(&signal));
         if self.at_once && (is_fault || self.signal().is_none() && self.code.is_some()) {
             return Some(match self.code {
@@ -50,7 +53,6 @@ impl Exit {
                 signal: Some(signal),
             }),
             (None, None) => Some(Cause::Killed { signal: None }),
-            (None, Some(0)) => None,
             (None, Some(code)) => Some(Cause::Crashed { code }),
         }
     }
@@ -189,7 +191,7 @@ mod tests {
     #[test]
     fn an_end_at_the_start_is_not_a_crash() {
         assert_eq!(at_once(127).cause(), Some(Cause::NotInstalled));
-        for code in [0, 1, 3, 126, 139] {
+        for code in [1, 3, 126, 139] {
             assert_eq!(at_once(code).cause(), Some(Cause::NotStarted), "{code}");
         }
         let declined = Exit {
@@ -200,8 +202,13 @@ mod tests {
     }
 
     #[test]
-    fn an_end_after_that_tells_a_crash_from_a_kill() {
+    fn who_leaves_at_once_without_an_error_has_simply_left() {
+        assert_eq!(at_once(0).cause(), None);
         assert_eq!(exit(0).cause(), None);
+    }
+
+    #[test]
+    fn an_end_after_that_tells_a_crash_from_a_kill() {
         for code in [3, 127, 139] {
             assert_eq!(exit(code).cause(), Some(Cause::Crashed { code }));
         }
