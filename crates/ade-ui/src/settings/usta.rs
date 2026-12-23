@@ -1,0 +1,49 @@
+use ade_core::Prefs;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Div, Entity, SharedString, div};
+
+use super::switch;
+use crate::cockpit::Cockpit;
+use crate::page::{self, Aside, Leaf};
+use crate::tokens::space;
+use crate::words::Words as _;
+use crate::{about, ids, release};
+
+const REPORT: &str = "Report a problem…";
+const ASKS: &str = "Asks GitHub once a day, sends nothing about you";
+
+pub(super) fn usta(leaf: Leaf, cockpit: &Entity<Cockpit>, chosen: &Prefs, cx: &App) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    let target = cockpit.clone();
+    let report = Button::new(ids::SETTINGS_VERSION)
+        .label(REPORT)
+        .word(quiet, cx)
+        .on_click(move |_, window, cx| about::open(&target, window, cx));
+    let version = h_flex()
+        .gap(space::S3)
+        .child(report)
+        .child(div().child(SharedString::from(about::version(cx))));
+    let newer = release::newer(cx).map(|there| {
+        Button::new(ids::SETTINGS_RELEASE)
+            .label(format!("Get {}", there.name()))
+            .word(cx.theme().foreground, cx)
+            .on_click(|_, _, cx| release::open_the_page(cx))
+    });
+    let looks = h_flex().gap(space::S2).children(newer).child(switch(
+        ids::SETTINGS_RELEASES,
+        "New versions",
+        chosen.look_for_releases,
+        |prefs, on| prefs.look_for_releases = on,
+    ));
+    page::section(
+        leaf,
+        "Usta",
+        [
+            page::setting("Version", Aside::default(), version, cx),
+            page::setting("Look for new versions", Aside::told(ASKS), looks, cx),
+        ],
+        cx,
+    )
+}

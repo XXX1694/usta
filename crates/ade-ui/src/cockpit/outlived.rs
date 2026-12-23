@@ -6,7 +6,9 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
 use super::git::GitView;
+use super::review::GitNote;
 use crate::sight;
+use crate::toasts::SESSION_NOTE;
 
 const ASKS_EVERY: Duration = Duration::from_secs(5);
 
@@ -34,6 +36,30 @@ impl Mark {
 }
 
 impl Cockpit {
+    pub(super) fn finish_review(
+        &mut self,
+        root: &Path,
+        note: Option<GitNote>,
+        cx: &mut Context<Self>,
+    ) {
+        self.reviews.passing.remove(root);
+        if note.as_ref().is_some_and(GitNote::only_tells) {
+            let (place, told) = (root.to_owned(), note.clone());
+            let passes = cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(SESSION_NOTE).await;
+                this.update(cx, |this, cx| {
+                    this.reviews
+                        .notes
+                        .retain(|(noted, note)| *noted != place || Some(note) != told.as_ref());
+                    cx.notify();
+                })
+                .ok();
+            });
+            self.reviews.passing.insert(root.to_owned(), passes);
+        }
+        self.reviews.finish(root, note);
+    }
+
     pub(super) fn weigh_the_note(&mut self, root: &Path, view: &GitView) {
         let mark = Mark::of(view);
         let notes = &mut self.reviews.notes;

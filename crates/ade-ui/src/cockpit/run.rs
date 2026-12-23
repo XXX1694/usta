@@ -48,6 +48,12 @@ impl Cockpit {
     }
 
     pub fn preview_address(&self, session: SessionId) -> Option<&str> {
+        self.servers
+            .stands_at(session)
+            .or_else(|| self.planned_address(session))
+    }
+
+    pub(super) fn planned_address(&self, session: SessionId) -> Option<&str> {
         self.setup_of(session)?.config.run.preview.as_deref()
     }
 

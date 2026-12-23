@@ -26,7 +26,7 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let begun = begun.await;
             this.update(cx, |this, cx| {
-                this.finish_review(&root, begun.err().map(GitNote::of));
+                this.finish_review(&root, begun.err().map(GitNote::of), cx);
                 this.track(root, cx);
                 if let Some(project) = project {
                     if this.hook_health(project) == Some(Health::Installed) {

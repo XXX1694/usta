@@ -23,6 +23,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
             root: session.project_root.clone(),
             branch: session.branch.clone(),
             head: Some(HEAD.to_owned()),
+            committed_at: None,
             upstream: None,
             ahead: 0,
             behind: 0,

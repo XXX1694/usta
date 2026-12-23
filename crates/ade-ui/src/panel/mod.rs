@@ -49,6 +49,7 @@ impl Panel {
         let team = cx.new(|cx| TeamView::new(cockpit.clone(), session, cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
+            this.name_the_commit(window, cx);
             this.follow_device(window, cx);
             cx.notify();
         });
@@ -154,6 +155,7 @@ impl Render for Panel {
         self.follow_needs(cx);
         self.measure_columns(cx);
         self.step_into_diff(window);
+        self.see_who_writes(window, cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {

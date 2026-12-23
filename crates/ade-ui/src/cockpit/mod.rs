@@ -20,6 +20,7 @@ mod history;
 mod keeping;
 mod kit;
 mod lacks;
+mod left_open;
 mod link;
 mod manage;
 mod navigation;
@@ -343,11 +344,6 @@ impl Cockpit {
         }
     }
 
-    pub fn review_session(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        self.show_panel(PanelTab::Changes, cx);
-        self.open_session(id, cx);
-    }
-
     pub fn toggle_pin(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.hold(id, cx);
         match self.pinned.iter().position(|pinned| *pinned == id) {
@@ -358,13 +354,6 @@ impl Cockpit {
         }
         self.follow_earlier(cx);
         cx.notify();
-    }
-
-    pub fn set_pending_only(&mut self, pending_only: bool, cx: &mut Context<Self>) {
-        if self.pending_only != pending_only {
-            self.pending_only = pending_only;
-            cx.notify();
-        }
     }
 
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
