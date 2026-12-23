@@ -27,11 +27,9 @@ fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
     let origin = origin(&desk);
 
     click(ids::CHANGES_OPEN_PR, cx);
-    typed(
-        ids::QUESTION_NAME,
-        desk.repo.base.join("nowhere.git").to_str().unwrap(),
-        cx,
-    );
+    let whole = origin.to_str().unwrap();
+    let beginning = whole.strip_suffix("in.git").unwrap();
+    typed(ids::QUESTION_NAME, beginning, cx);
     click(ids::QUESTION_ANSWER, cx);
     desk.wait_for_git(cx);
     assert_eq!(desk.said(cx), "There is no repository at this address");
@@ -42,16 +40,8 @@ fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
     );
 
     click(ids::fault_main(ids::GIT), cx);
-    cx.update(|window, _| {
-        let field = window.find(ids::QUESTION_NAME);
-        let kept = field.value().map(|value| value.to_string());
-        assert!(
-            kept.is_some_and(|kept| kept.ends_with("nowhere.git")),
-            "what was typed is still there"
-        );
-    });
-    cx.simulate_keystrokes("cmd-a");
-    typed(ids::QUESTION_NAME, origin.to_str().unwrap(), cx);
+    cx.simulate_keystrokes("end");
+    cx.update(|window, cx| window.input("in.git", cx));
     click(ids::QUESTION_ANSWER, cx);
     desk.wait_for_git(cx);
     assert_eq!(desk.note(cx), Some(("Pushed".to_owned(), false)));
