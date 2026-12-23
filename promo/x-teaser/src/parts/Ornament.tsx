@@ -69,9 +69,10 @@ type Props = {
   pitch?: number;
   scale?: number;
   hollow?: number;
+  clear?: { left: number; top: number; radius: number };
 };
 
-export const Ornament = ({ left, top, width, height, wave, seconds, strength = 1, ground = 1, pitch = 14, scale = 1, hollow = 0 }: Props) => {
+export const Ornament = ({ left, top, width, height, wave, seconds, strength = 1, ground = 1, pitch = 14, scale = 1, hollow = 0, clear }: Props) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const extent = 2 * Math.max(width, height);
   const dots = useMemo(() => field(pitch, extent, height * 1.6, scale), [pitch, extent, height, scale]);
@@ -83,6 +84,7 @@ export const Ornament = ({ left, top, width, height, wave, seconds, strength = 1
       const x = left + dot.x;
       const y = top + dot.y;
       if (x < -9 || y < -9 || x > width + 9 || y > height + 9 || dot.reach < hollow) continue;
+      if (clear && Math.hypot(x - clear.left, y - clear.top) < clear.radius) continue;
       const passed = Math.max(0, Math.min(1, (wave - dot.reach) / 150));
       if (passed === 0) continue;
       const crest = Math.sin(passed * Math.PI);
