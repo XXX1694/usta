@@ -16,7 +16,7 @@ use self::agents::Origin;
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
-pub use self::run::{RUN_TAB, SETUP_TAB};
+pub use self::run::{PUSH_TAB, RUN_TAB, SETUP_TAB};
 pub use self::version::pinned_models;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};

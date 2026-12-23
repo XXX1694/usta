@@ -7,8 +7,10 @@ use ade_git::{FileDiff, GitError, Snapshot, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+use super::review::GitNote;
 use super::slots::Standing;
 use super::{Change, Cockpit};
+use crate::fault::{Doing, about_git};
 
 const DETACHED: &str = "detached";
 
@@ -193,6 +195,39 @@ impl Cockpit {
                 self.publish_git(&root, cx);
             }
         }
+    }
+
+    pub fn begin_git(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let Some(known) = self.state.session(session) else {
+            return;
+        };
+        let (root, project) = (known.project_root.clone(), known.project_id);
+        if !self.begin_review(&root) {
+            return;
+        }
+        let doing = Doing {
+            root: root.clone(),
+            session: Some(session),
+            action: None,
+        };
+        let begun = cx.background_spawn(async move {
+            ade_git::begin(&doing.root).map_err(|error| about_git(&error, &doing))
+        });
+        cx.spawn(async move |this, cx| {
+            let begun = begun.await;
+            this.update(cx, |this, cx| {
+                this.finish_review(&root, begun.err().map(GitNote::of));
+                this.track(root, cx);
+                if let Some(project) = project {
+                    this.install_hooks(project, cx);
+                    this.review_worktrees(project, false, cx);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
     }
 
     fn is_missing(&self, root: &Path) -> bool {

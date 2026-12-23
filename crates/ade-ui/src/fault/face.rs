@@ -2,13 +2,14 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Entity, Hsla, IntoElement, Pixels, SharedString,
+    AnyElement, App, ClipboardItem, Div, Entity, Hsla, IntoElement, Pixels, SharedString,
     TestSupportExt, Window, div,
 };
 
 use super::{Fault, Mend, report};
 use crate::cockpit::Cockpit;
 use crate::emblem::emblem;
+use crate::page::Leaf;
 use crate::toasts::{self, Toast};
 use crate::tokens::{Type, press, radius, size, space};
 use crate::trouble::report::Versions;
@@ -22,7 +23,7 @@ const COPY: &str = "Copy details";
 const COPIED: &str = "Details copied, without paths and names";
 const COPIED_KEY: &str = "details-copied";
 
-pub(crate) fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
+fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
     let ink = match fault.waits {
         true => fill::waiting(cx),
         false => cx.theme().muted_foreground,
@@ -68,9 +69,19 @@ impl Notice {
         }
     }
 
-    pub(crate) fn beside_its_sign(mut self) -> Self {
-        self.sign_stands_beside = true;
-        self
+    pub(crate) fn on_a_page(
+        place: &'static str,
+        fault: Fault,
+        cockpit: &Entity<Cockpit>,
+        leaf: Leaf,
+        cx: &App,
+    ) -> Div {
+        let beside = leaf
+            .annotated()
+            .then(|| div().child(sign(place, &fault, size::LIVING_LINE, cx)));
+        let mut notice = Self::new(place, fault, cockpit);
+        notice.sign_stands_beside = beside.is_some();
+        leaf.row(beside, notice).pt(space::S6)
     }
 
     pub(crate) fn yields_to_another_button(mut self) -> Self {

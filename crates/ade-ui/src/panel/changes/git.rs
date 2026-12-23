@@ -9,6 +9,7 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div}
 use super::comment::without_its_file;
 use super::footer::footer;
 use crate::cockpit::{GitNote, GitView};
+use crate::fault::{Fault, Notice};
 use crate::format::{counted, home_path};
 use crate::ids;
 use crate::panel::Panel;
@@ -26,7 +27,6 @@ pub(super) fn review(
 ) -> AnyElement {
     let cockpit = panel.cockpit.read(cx);
     let busy = cockpit.git_busy(session.id);
-    let note = cockpit.git_note(session.id).cloned();
     let body = if view.files.is_empty() {
         clean(view, cx).into_any_element()
     } else {
@@ -36,7 +36,7 @@ pub(super) fn review(
         .size_full()
         .child(div().flex_1().min_h_0().child(body))
         .children(without_its_file(panel, session.id, &view.files, cx))
-        .children(note.map(|note| note_line(session.id, note, cx)))
+        .children(noted(panel, session.id, panel.commits_next(view, cx), cx))
         .child(footer(panel, session, view, busy, cx))
         .into_any_element()
 }
@@ -54,13 +54,59 @@ fn clean(view: &GitView, cx: &App) -> Div {
     empty_state(said, None, cx)
 }
 
+pub(super) fn noted(
+    panel: &Panel,
+    session: SessionId,
+    commits_next: bool,
+    cx: &Context<Panel>,
+) -> Option<AnyElement> {
+    let mut note = panel.cockpit.read(cx).git_note(session).cloned()?;
+    Some(match note.fault.take() {
+        Some(fault) => fault_block(session, fault, commits_next, panel, cx),
+        None => note_line(session, note, cx).into_any_element(),
+    })
+}
+
+fn dismissing(session: SessionId, cx: &Context<Panel>) -> Button {
+    Button::new(ids::CHANGES_NOTE_CLOSE)
+        .ghost()
+        .icon(IconName::X)
+        .text_color(cx.theme().muted_foreground)
+        .tooltip("Dismiss")
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.cockpit
+                .update(cx, |cockpit, cx| cockpit.dismiss_git_note(session, cx));
+        }))
+}
+
+fn fault_block(
+    session: SessionId,
+    fault: Fault,
+    written: bool,
+    panel: &Panel,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let notice = Notice::new(ids::GIT, fault, &panel.cockpit).closed_by(dismissing(session, cx));
+    let notice = match written {
+        true => notice.yields_to_another_button(),
+        false => notice,
+    };
+    div()
+        .id(ids::CHANGES_NOTE)
+        .flex_none()
+        .w_full()
+        .pl(space::S5)
+        .pr(space::S3)
+        .py(space::S3)
+        .border_t_1()
+        .border_color(cx.theme().border)
+        .child(notice)
+        .test_support()
+        .into_any_element()
+}
+
 fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl IntoElement {
     let theme = cx.theme();
-    let tone = if note.failed {
-        theme.danger
-    } else {
-        theme.muted_foreground
-    };
     let kept = note
         .undo
         .as_ref()
@@ -82,7 +128,7 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
                 .flex_1()
                 .min_w_0()
                 .py(space::S1)
-                .text_color(tone)
+                .text_color(theme.muted_foreground)
                 .child(SharedString::from(note.text))
                 .when_some(kept, |text, kept| {
                     text.tooltip(move |window, cx| Tooltip::new(kept.clone()).build(window, cx))
@@ -99,16 +145,6 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
                     })),
             )
         })
-        .child(
-            Button::new(ids::CHANGES_NOTE_CLOSE)
-                .ghost()
-                .icon(IconName::X)
-                .text_color(theme.muted_foreground)
-                .tooltip("Dismiss")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.cockpit
-                        .update(cx, |cockpit, cx| cockpit.dismiss_git_note(session, cx));
-                })),
-        )
+        .child(dismissing(session, cx))
         .test_support()
 }

@@ -2,7 +2,7 @@
 
 mod support;
 
-use ade_git::{GitError, compare_url, push, snapshot};
+use ade_git::{GitError, compare_url, has_origin, home_page, push, set_origin, snapshot};
 use support::Repo;
 
 fn with_origin_url(url: &str) -> Repo {
@@ -113,4 +113,19 @@ fn pushing_needs_a_remote_and_a_branch() {
         push(&unreachable.root),
         Err(GitError::Command { stderr, .. }) if !stderr.is_empty()
     ));
+}
+
+#[test]
+fn a_repository_without_a_remote_gets_one_and_its_page() {
+    let repo = Repo::new();
+    for address in ["", "  ", "--upload-pack=touch", "two words"] {
+        assert!(set_origin(&repo.root, address).is_err(), "{address}");
+    }
+    assert!(!has_origin(&repo.root).unwrap());
+    set_origin(&repo.root, " git@github.com:usta-dev/shop.git\n").unwrap();
+    assert!(has_origin(&repo.root).unwrap());
+    assert_eq!(
+        home_page(&repo.root).as_deref(),
+        Some("https://github.com/usta-dev/shop")
+    );
 }

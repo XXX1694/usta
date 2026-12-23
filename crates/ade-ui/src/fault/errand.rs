@@ -1,0 +1,234 @@
+use std::path::PathBuf;
+use std::process::{Command as Process, Stdio};
+use std::time::Duration;
+
+use ade_terminal::{Command, SpawnOptions};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::dialog::DialogId;
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, Context, Entity, Focusable as _, Role, SharedString, Task, TestSupportExt, Window, div,
+};
+
+use crate::cockpit::Cockpit;
+use crate::terminal::TerminalView;
+use crate::terminal::palette::palette;
+use crate::theme::layout;
+use crate::tokens::{Type, press, radius, size, space};
+use crate::widgets::mono;
+use crate::words::Words as _;
+use crate::{fill, ids};
+
+const LOOKS_EVERY: Duration = Duration::from_secs(2);
+const TERMINAL_KEY: u64 = 1;
+const DEVELOPER: &str = "/usr/bin/xcode-select";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Errand {
+    InstallGit,
+    AcceptLicence,
+    TrustFolder(PathBuf),
+}
+
+impl Errand {
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            Errand::InstallGit => "Install git…",
+            Errand::AcceptLicence => "Read and accept…",
+            Errand::TrustFolder(_) => "Trust the folder…",
+        }
+    }
+
+    fn title(&self) -> &'static str {
+        match self {
+            Errand::InstallGit => "Install git",
+            Errand::AcceptLicence => "Accept Apple's licence",
+            Errand::TrustFolder(_) => "Trust this folder",
+        }
+    }
+
+    pub(crate) fn line(&self) -> String {
+        match self {
+            Errand::InstallGit => "xcode-select --install".to_owned(),
+            Errand::AcceptLicence => "sudo xcodebuild -license".to_owned(),
+            Errand::TrustFolder(root) => {
+                let quoted = root.to_string_lossy().replace('\'', "'\\''");
+                format!("git config --global --add safe.directory '{quoted}'")
+            }
+        }
+    }
+
+    fn under_way(&self) -> &'static str {
+        match self {
+            Errand::InstallGit => {
+                "Go on in Apple's window. This closes by itself when git is there"
+            }
+            Errand::AcceptLicence => {
+                "Space turns the pages, then type agree. This closes by itself"
+            }
+            Errand::TrustFolder(_) => "Working…",
+        }
+    }
+
+    fn is_done(&self) -> bool {
+        let succeeds = |program: &str, args: &[&str]| {
+            Process::new(program)
+                .args(args)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+        };
+        match self {
+            Errand::InstallGit => succeeds(DEVELOPER, &["-p"]) && succeeds("git", &["--version"]),
+            Errand::AcceptLicence => succeeds("git", &["--version"]),
+            Errand::TrustFolder(root) => {
+                succeeds("git", &["-C", &root.to_string_lossy(), "rev-parse"])
+            }
+        }
+    }
+}
+
+struct ErrandView {
+    cockpit: Entity<Cockpit>,
+    errand: Errand,
+    terminal: Entity<TerminalView>,
+    dialog: Option<DialogId>,
+    _looks: Task<()>,
+}
+
+pub(super) fn open(cockpit: &Entity<Cockpit>, errand: Errand, window: &mut Window, cx: &mut App) {
+    let named = errand.title();
+    let view = cx.new(|cx| ErrandView::new(cockpit.clone(), errand, window, cx));
+    let shown = view.clone();
+    let dialog = window.open_dialog(cx, move |dialog, _, cx| {
+        dialog
+            .rounded(radius::LG)
+            .bg(cx.theme().popover)
+            .px(space::S6)
+            .py(space::S5)
+            .w(layout::PALETTE_WIDTH)
+            .close_button(false)
+            .overlay_closable(false)
+            .title(div().type_title().child(named))
+            .on_ok(|_, _, _| false)
+            .child(shown.clone())
+    });
+    view.update(cx, |view, cx| {
+        view.dialog = Some(dialog);
+        view.terminal.focus_handle(cx).focus(window, cx);
+    });
+}
+
+impl ErrandView {
+    fn new(
+        cockpit: Entity<Cockpit>,
+        errand: Errand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let shell = cockpit.read(cx).terminals().read(cx).shell().to_owned();
+        let command = Command::in_login_shell(shell, &errand.line());
+        let mut options = SpawnOptions::new(command).with_palette(palette(cx));
+        if let Some(home) = std::env::home_dir() {
+            options = options.in_directory(home);
+        }
+        let terminal = cx.new(|cx| TerminalView::new(TERMINAL_KEY, options, window, cx));
+        Self {
+            _looks: Self::look(errand.clone(), window, cx),
+            cockpit,
+            errand,
+            terminal,
+            dialog: None,
+        }
+    }
+
+    fn look(errand: Errand, window: &mut Window, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(LOOKS_EVERY).await;
+                let wanted = errand.clone();
+                let done = cx.background_spawn(async move { wanted.is_done() }).await;
+                if done {
+                    this.update_in(cx, |this, window, cx| this.leave(window, cx))
+                        .ok();
+                    return;
+                }
+                if this.update(cx, |_, _| ()).is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.errand_is_done(cx));
+        self.close(window, cx);
+    }
+
+    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(dialog) = self.dialog.take() {
+            window.defer(cx, move |window, cx| window.close_dialog_by_id(dialog, cx));
+        }
+    }
+}
+
+impl Render for ErrandView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let quiet = cx.theme().muted_foreground;
+        let line = SharedString::from(self.errand.line());
+        let close = Button::new(ids::ERRAND_CLOSE)
+            .label("Close")
+            .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
+            .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
+        v_flex()
+            .id(ids::ERRAND)
+            .role(Role::Group)
+            .aria_label(self.errand.title())
+            .w_full()
+            .gap(space::S3)
+            .child(mono(line, cx).text_color(quiet))
+            .child(
+                div()
+                    .w_full()
+                    .h(size::ASKED)
+                    .rounded(radius::LG)
+                    .overflow_hidden()
+                    .bg(fill::inset(cx))
+                    .child(self.terminal.clone()),
+            )
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap(space::S3)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .type_meta()
+                            .text_color(quiet)
+                            .child(self.errand.under_way()),
+                    )
+                    .child(close),
+            )
+            .test_support()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_with_quotes_and_spaces_is_trusted_as_it_is() {
+        let errand = Errand::TrustFolder(PathBuf::from("/Volumes/Work/it's mine"));
+        assert_eq!(
+            errand.line(),
+            "git config --global --add safe.directory '/Volumes/Work/it'\\''s mine'"
+        );
+    }
+}

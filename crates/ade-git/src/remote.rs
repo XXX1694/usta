@@ -24,6 +24,29 @@ pub fn has_origin(root: &Path) -> Result<bool, GitError> {
     Ok(origin(&repo::open(root)?).is_some())
 }
 
+pub fn set_origin(root: &Path, address: &str) -> Result<(), GitError> {
+    let address = address.trim();
+    let is_plain =
+        !address.is_empty() && !address.starts_with('-') && !address.contains(char::is_whitespace);
+    if !is_plain {
+        return Err(GitError::InvalidName(address.to_owned()));
+    }
+    let root = repo::worktree(root)?;
+    Git::at(&root).run(&["remote", "add", "origin", address])?;
+    Ok(())
+}
+
+pub fn forget_origin(root: &Path) -> Result<(), GitError> {
+    let root = repo::worktree(root)?;
+    Git::at(&root).run(&["remote", "remove", "origin"])?;
+    Ok(())
+}
+
+pub fn home_page(root: &Path) -> Option<String> {
+    let url = origin(&repo::open(root).ok()?)?;
+    github_project(&url).map(|project| format!("https://github.com/{project}"))
+}
+
 pub fn compare_url(root: &Path, base: &str) -> Result<Option<String>, GitError> {
     let repo = repo::open(root)?;
     let (Some(branch), Some(url)) = (repo::branch(&repo)?, origin(&repo)) else {

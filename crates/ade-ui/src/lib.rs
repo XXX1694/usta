@@ -47,6 +47,7 @@ mod panel;
 pub mod prefs;
 pub mod project;
 pub mod projects;
+mod publish;
 mod pulse;
 pub mod quit;
 mod readiness;

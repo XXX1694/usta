@@ -3,7 +3,11 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const ERRAND: &str = "errand";
+pub const ERRAND_CLOSE: &str = "errand-close";
 pub const GROUND: &str = "ground";
+pub const GIT: &str = "git";
+pub const WORKTREE: &str = "worktree";
 pub const GROUND_IN_LIST: &str = "ground-in-list";
 pub const GROUND_ON_HOME: &str = "ground-on-home";
 

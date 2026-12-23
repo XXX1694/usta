@@ -1,17 +1,23 @@
+mod errand;
 mod face;
+mod git;
 mod mend;
 mod project;
 mod report;
+mod worktree;
 
-pub(crate) use face::{Notice, sign, sign_in_a_list};
+pub(crate) use errand::Errand;
+pub(crate) use face::{Notice, sign_in_a_list};
+pub(crate) use git::{Doing, about_git};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use project::{about_concern, about_ground, about_place};
+pub(crate) use worktree::{about_conflict, about_worktree};
 
 use gpui_kit::assets::IconName;
 
 use crate::trouble::Told;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Fault {
     pub(crate) name: &'static str,
     pub(crate) told: Told,
@@ -47,6 +53,16 @@ impl Fault {
 
     pub(crate) fn or_by(mut self, also: Mend) -> Self {
         self.also = Some(also);
+        self
+    }
+
+    pub(crate) fn maybe(mut self, main: Option<Mend>) -> Self {
+        self.main = main;
+        self
+    }
+
+    pub(crate) fn maybe_also(mut self, also: Option<Mend>) -> Self {
+        self.also = also;
         self
     }
 

@@ -74,7 +74,19 @@ impl Desk {
         self.cockpit.read_with(cx, |cockpit, _| {
             cockpit
                 .git_note(self.session)
-                .map(|note| (note.text.clone(), note.failed))
+                .map(|note| (note.text.clone(), note.failed()))
+        })
+    }
+
+    pub fn details(&self, cx: &mut VisualTestContext) -> String {
+        self.cockpit.read_with(cx, |cockpit, _| {
+            let fault = cockpit
+                .git_note(self.session)
+                .and_then(|note| note.fault.as_ref());
+            fault
+                .and_then(|fault| fault.details())
+                .unwrap_or_default()
+                .to_owned()
         })
     }
 

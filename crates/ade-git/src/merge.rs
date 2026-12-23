@@ -1,5 +1,5 @@
 use crate::actions;
-use crate::error::GitError;
+use crate::error::{GitError, NotReady};
 use crate::pool::Pool;
 use crate::repo;
 use crate::run::{self, Git};
@@ -46,13 +46,16 @@ impl Pool {
     fn check_main(&self, main: &Git<'_>, into: &str) -> Result<(), GitError> {
         let repo = repo::open(&self.repo)?;
         let reason = match repo::branch(&repo)? {
-            None => Some("its HEAD is detached".to_owned()),
-            Some(current) if current != into => Some(format!("it is on {current}, not on {into}")),
-            Some(_) if is_merging(main)? => Some("a merge is already in progress".to_owned()),
+            None => Some(NotReady::Detached),
+            Some(current) if current != into => Some(NotReady::OnAnotherBranch {
+                current,
+                into: into.to_owned(),
+            }),
+            Some(_) if is_merging(main)? => Some(NotReady::Merging),
             Some(_) => snapshot::statuses(&repo)?
                 .iter()
                 .any(|file| !file.is_untracked())
-                .then(|| "it has uncommitted changes".to_owned()),
+                .then_some(NotReady::Uncommitted),
         };
         reason.map_or(Ok(()), |reason| Err(GitError::MainNotReady(reason)))
     }

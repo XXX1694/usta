@@ -1,4 +1,4 @@
-use ade_core::{DiffStat, TaskSession};
+use ade_core::{DiffStat, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
@@ -6,19 +6,24 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
 
-use crate::cockpit::{GitView, Review};
-use crate::ids;
+use crate::cockpit::{GitAction, GitView, Review};
 use crate::panel::Panel;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, diff_stat, dot, inline_icon};
 use crate::words::Words as _;
+use crate::{ids, publish};
 
-const NO_REMOTE_BRANCH: &str = "A pull request needs a branch";
-const ON_BASE: &str = "This is the base branch: a pull request needs its own";
+const PUSH: &str = "Push";
+const PUSH_SOMEWHERE: &str = "Push…";
+const OPEN_PR: &str = "Open PR";
 const PUSHES: &str = "Push and open a pull request";
-const NO_ORIGIN: &str = "No remote named origin";
-const NO_BASE: &str = "The base branch is not known";
-const NO_REPOSITORY: &str = "Not a git repository";
+const NEEDS_A_BRANCH: &str = "Switch to a branch first";
+const NEEDS_A_COMMIT: &str = "Commit something first";
+const NO_SERVER: &str = "This project has no server yet";
+const ALL_PUSHED: &str = "Every commit is pushed";
+const NO_REPOSITORY: &str = "Without git: only the agent's edits";
+const SET_UP: &str = "Set up git";
+const SETS_UP: &str = "Keeps a history here, sends nothing anywhere";
 
 fn frame(cx: &App) -> Div {
     v_flex()
@@ -50,15 +55,29 @@ fn summary(stat: DiffStat, seen: usize, cx: &App) -> Div {
         })
 }
 
-pub(super) fn without_git(stat: DiffStat, seen: usize, known: bool, cx: &App) -> AnyElement {
+pub(super) fn without_git(
+    session: SessionId,
+    stat: DiffStat,
+    seen: usize,
+    known: bool,
+    cx: &Context<Panel>,
+) -> AnyElement {
+    let set_up = || {
+        Button::new(ids::CHANGES_SET_UP_GIT)
+            .label(SET_UP)
+            .offered(cx.theme().foreground, cx)
+            .flex_none()
+            .tooltip(SETS_UP)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.cockpit
+                    .update(cx, |cockpit, cx| cockpit.begin_git(session, cx));
+            }))
+    };
     frame(cx)
-        .child(
-            summary(stat, seen, cx)
-                .child(div().flex_1())
-                .when(known, |row| {
-                    row.child(quiet(NO_REPOSITORY, cx).min_w_0().truncate())
-                }),
-        )
+        .child(summary(stat, seen, cx).when(known, |row| {
+            row.child(quiet(NO_REPOSITORY, cx).flex_1().min_w_0().truncate())
+                .child(set_up())
+        }))
         .into_any_element()
 }
 
@@ -111,14 +130,66 @@ fn branch(view: &GitView, cx: &App) -> impl IntoElement {
         .test_support()
 }
 
-fn open_pr_hint(view: &GitView) -> &'static str {
-    match &view.snapshot.branch {
-        None => NO_REMOTE_BRANCH,
-        Some(_) if !view.remote => NO_ORIGIN,
-        Some(_) if view.base.is_none() => NO_BASE,
-        Some(_) if view.on_base() => ON_BASE,
-        Some(_) => PUSHES,
+struct Publishing {
+    label: &'static str,
+    hint: String,
+    step: Option<Step>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Push,
+    OpenPr,
+    AddServer,
+}
+
+impl Publishing {
+    fn of(view: &GitView) -> Self {
+        let stands = |label, hint: &str, step| Self {
+            label,
+            hint: hint.to_owned(),
+            step,
+        };
+        let Some(branch) = &view.snapshot.branch else {
+            return stands(PUSH, NEEDS_A_BRANCH, None);
+        };
+        if view.snapshot.head.is_none() {
+            return stands(PUSH, NEEDS_A_COMMIT, None);
+        }
+        if !view.remote {
+            return stands(PUSH_SOMEWHERE, NO_SERVER, Some(Step::AddServer));
+        }
+        if view.base.is_some() && !view.on_base() {
+            return stands(OPEN_PR, PUSHES, Some(Step::OpenPr));
+        }
+        let is_there = view.snapshot.upstream.is_some() && view.snapshot.ahead == 0;
+        if is_there {
+            return stands(PUSH, ALL_PUSHED, None);
+        }
+        stands(PUSH, &format!("Push {branch} to origin"), Some(Step::Push))
     }
+}
+
+fn publish_button(session: SessionId, view: &GitView, busy: bool, cx: &Context<Panel>) -> Button {
+    let Publishing { label, hint, step } = Publishing::of(view);
+    let branch = view.branch_label();
+    Button::new(ids::CHANGES_OPEN_PR)
+        .label(label)
+        .word(cx.theme().foreground, cx)
+        .tooltip(hint)
+        .idle(cx, busy || step.is_none())
+        .on_click(cx.listener(move |this, _, window, cx| {
+            let cockpit = &this.cockpit;
+            let action = match step {
+                None => return,
+                Some(Step::AddServer) => {
+                    return publish::add_server(cockpit, session, window, cx);
+                }
+                Some(Step::Push) => GitAction::Push,
+                Some(Step::OpenPr) => GitAction::OpenPr,
+            };
+            publish::confirm(cockpit, session, &branch, action, window, cx);
+        }))
 }
 
 fn actions(
@@ -131,8 +202,6 @@ fn actions(
     let id = session.id;
     let ink = cx.theme().foreground;
     let written = !panel.review.message.read(cx).value().trim().is_empty();
-    let branch = view.snapshot.branch.clone();
-    let hint = open_pr_hint(view);
     let mergeable = panel.cockpit.read(cx).can_merge_slot(id);
     let base = view.base.clone().unwrap_or_default();
     let question = format!("Merge {} into {base}?", view.branch_label());
@@ -151,24 +220,20 @@ fn actions(
                     })),
             )
         })
-        .child(
-            Button::new(ids::CHANGES_OPEN_PR)
-                .label("Open PR")
-                .word(ink, cx)
-                .tooltip(hint)
-                .idle(cx, busy || hint != PUSHES)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if let Some(branch) = branch.clone() {
-                        this.confirm_open_pr(id, branch, window, cx);
-                    }
-                })),
-        )
+        .child(publish_button(id, view, busy, cx))
         .child(
             Button::new(ids::CHANGES_COMMIT)
                 .label("Commit")
                 .commit(busy || view.files.is_empty() || !written, cx)
                 .on_click(cx.listener(move |this, _, _, cx| this.commit(id, cx))),
         )
+}
+
+impl Panel {
+    pub(super) fn commits_next(&self, view: &GitView, cx: &App) -> bool {
+        let written = !self.review.message.read(cx).value().trim().is_empty();
+        written && !view.files.is_empty()
+    }
 }
 
 pub(super) fn footer(
