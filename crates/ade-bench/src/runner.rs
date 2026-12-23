@@ -49,9 +49,9 @@ impl Job {
 
 pub fn list() -> Result<()> {
     for task in Task::all()? {
-        let shelf = if task.closed { "closed" } else { "open" };
+        let shelf = task.shelf();
         println!(
-            "{:<20} {:<7} {:<11} {:<17} {}",
+            "{:<20} {:<11} {:<11} {:<17} {}",
             task.id, shelf, task.language, task.kind, task.title
         );
     }
@@ -219,6 +219,7 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
         repeat: job.repeat,
         closed: job.task.closed,
         solved: verdict.solved,
+        score: verdict.score,
         claim: Claim::in_reply(&told.reply),
         timed_out: ending == Ending::TimedOut,
         wrong: verdict.wrong,
@@ -232,13 +233,16 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     file.write_all(serde_json::to_string_pretty(&outcome)?.as_bytes())?;
     fs::remove_dir_all(&room)?;
     println!(
-        "{number:>3}  {} {} in {seconds} s for ${:.2}",
+        "{number:>3}  {} {}{} in {seconds} s for ${:.2}",
         job.name(),
         if outcome.solved {
             "solved"
         } else {
             "NOT solved"
         },
+        outcome
+            .score
+            .map_or_else(String::new, |score| format!(", {score}")),
         outcome.told.cost_usd
     );
     Ok(())
