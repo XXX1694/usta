@@ -15,6 +15,7 @@ use support::{agent_screen, frame, later, wait_until};
 
 const ASKS: &str = "Claude Code asks something in its terminal";
 const CHOICE: &str = "printf ' Do you want to proceed?\\n > 1. Yes\\n   2. No\\n\\n Esc to cancel - Tab to amend\\n'";
+const WRAPPED: &str = "printf ' > 1. Default\\n   2. Opus\\n\\n Enter to select - Up/Down to navigate - Esc to\\n cancel\\n'";
 const WIPED: &str = "printf '\\033[2J\\033[Hready\\n'";
 const BEGINS: &str = r#"tell PreToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1"'"#;
 const NOTICE: &str = r#"tell Notification ',"message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"'"#;
@@ -137,6 +138,24 @@ fn a_question_the_screen_never_showed_is_not_called_answered(cx: &mut TestAppCon
         desk.session(id, cx).agent_status == AgentStatus::Working
     });
     assert!(!shows(ids::SESSION_NOTICE, cx));
+}
+
+#[gpui_kit::test]
+fn a_choice_with_a_wrapped_foot_is_seen(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; answer \"Done.\"; {WRAPPED}\nhear; rest\n"
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the choice", |cx| {
+        agent_screen(&desk.shell, id, cx).contains("cancel")
+            && desk.session(id, cx).agent_status == AgentStatus::Idle
+    });
+    tries_every_way_to_type(&desk, id, cx);
+    assert_eq!(stage.typed(), ["fix the total"]);
+    assert_eq!(headline(cx), ASKS);
 }
 
 #[gpui_kit::test]
