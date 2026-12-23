@@ -255,6 +255,10 @@ With one event a frame the clock of the test stands still, so every row counts a
 
 What stays: at ten events a second a frame with a new row costs about 0.17 ms more at the median and the same at p95. That is the row that opens and the words that fade in. With Reduce motion the chat is 4 to 9 % faster than before.
 
+### First day, part 1: frame times (2026-12-23)
+
+Old (`798ee1d`) and new (`1712027`) in turns, three times each, on a quiet Mac (`tests/perf`, without the real simulator and emulator). Median of the three medians, in ms: overview with 48 sessions 6.07 and 6.11, under accessibility 12.92 and 12.44; the chat with one new event a frame 2.09 and 2.16, scrolling 1.86 and 1.96; review of 40 files 3.43 and 3.19; an idle window 0.38 and 0.36. No scenario moved by more than the spread between two runs of the same version. A window at rest is woken 0 times, one with a working agent 50 times in 2 s, as before. Memory after 6,300 events 49 and 50 MiB.
+
 ### The improvement built inside Usta
 
 The task came from the end-to-end tests: the bridge records the absolute path Claude Code reports for an edit, so the Changes tab of a folder without git listed files as `/Users/…/project/src/a.rs`.
