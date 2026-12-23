@@ -70,6 +70,7 @@ mod steps;
 pub mod storage;
 pub(crate) mod surface;
 pub mod syntax;
+pub mod team;
 pub mod terminal;
 pub mod terminals;
 mod theme;

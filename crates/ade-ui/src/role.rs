@@ -110,6 +110,63 @@ const WORDS: [(Role, &[&str]); 10] = [
     ),
 ];
 
+const DEEDS: [(Role, &[&str]); 7] = [
+    (Role::Reviewer, &["review", "critique", "ревью"]),
+    (
+        Role::Checker,
+        &["test", "verify", "check", "validate", "провер", "протест"],
+    ),
+    (
+        Role::Explorer,
+        &[
+            "find",
+            "explore",
+            "research",
+            "look",
+            "investigate",
+            "read",
+            "search",
+            "trace",
+            "locate",
+            "study",
+            "найд",
+            "изуч",
+            "посмотр",
+            "исслед",
+        ],
+    ),
+    (Role::Planner, &["plan", "спланир"]),
+    (
+        Role::Writer,
+        &["document", "describe", "опиш", "задокумент"],
+    ),
+    (Role::Designer, &["design", "нарис"]),
+    (
+        Role::Maker,
+        &[
+            "add",
+            "implement",
+            "fix",
+            "build",
+            "create",
+            "refactor",
+            "port",
+            "move",
+            "rename",
+            "update",
+            "make",
+            "remove",
+            "replace",
+            "добав",
+            "исправ",
+            "сдела",
+            "перенес",
+            "реализ",
+            "создай",
+        ],
+    ),
+];
+
 fn words(name: &str) -> Vec<String> {
     let mut words = vec![String::new()];
     let mut small = false;
@@ -134,6 +191,40 @@ impl Role {
             .iter()
             .find(|(_, known)| said.iter().any(|word| known.contains(&word.as_str())))
             .map_or(Role::Anyone, |(role, _)| *role)
+    }
+
+    pub fn of_agent(kind: &str, task: &str) -> Self {
+        let known = Self::of(kind);
+        if known != Role::Anyone {
+            return known;
+        }
+        let first = task.split_whitespace().next().unwrap_or_default();
+        let first = first.to_lowercase();
+        let is_russian = |deed: &str| deed.chars().any(|letter| !letter.is_ascii());
+        let says = |deed: &str| match is_russian(deed) {
+            true => first.starts_with(deed),
+            false => first == deed,
+        };
+        DEEDS
+            .iter()
+            .find(|(_, deeds)| deeds.iter().any(|deed| says(deed)))
+            .map_or(Role::Anyone, |(role, _)| *role)
+    }
+
+    pub fn noun(self) -> &'static str {
+        match self {
+            Role::Guard => "Security",
+            Role::Data => "Data",
+            Role::Release => "Release",
+            Role::Designer => "Designer",
+            Role::Checker => "Tester",
+            Role::Reviewer => "Reviewer",
+            Role::Explorer => "Explorer",
+            Role::Planner => "Planner",
+            Role::Writer => "Writer",
+            Role::Maker => "Builder",
+            Role::Anyone => "Agent",
+        }
     }
 
     pub fn icon(self) -> IconName {
@@ -183,6 +274,22 @@ mod tests {
             ("", Role::Anyone),
         ] {
             assert_eq!(Role::of(name), role, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_general_agent_is_known_by_the_first_word_of_its_task() {
+        for (kind, task, role) in [
+            ("general-purpose", "Add the sub function", Role::Maker),
+            ("general-purpose", "Find who calls add", Role::Explorer),
+            ("general-purpose", "Проверь сборку", Role::Checker),
+            ("general-purpose", "Добавь поле", Role::Maker),
+            ("general-purpose", "Parser reads calc.py", Role::Anyone),
+            ("general-purpose", "Readiness of the app", Role::Anyone),
+            ("reviewer", "Add notes", Role::Reviewer),
+            ("general-purpose", "", Role::Anyone),
+        ] {
+            assert_eq!(Role::of_agent(kind, task), role, "{task}");
         }
     }
 

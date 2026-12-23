@@ -1,0 +1,303 @@
+use ade_core::team::{Entry, Member, What};
+use ade_core::timeline::file_name;
+use ade_core::{EventId, Picture, RowLabel, Team, Word};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, div};
+
+use super::TeamView;
+use super::eye::Eye;
+use super::tree::{doing, state_ink, title_of};
+use super::who::{Cast, mark};
+use super::words::{self, cost, since};
+use crate::fill;
+use crate::format::counted;
+use crate::ids;
+use crate::marks::tool_icon;
+use crate::session::said;
+use crate::tokens::{Type, radius, sheet, size, space, team};
+use crate::widgets::{inline_icon, mono, section_label};
+use crate::words::Words as _;
+
+const BACK: &str = "Team";
+const IN_THE_CHAT: &str = "Show in the chat";
+const ITS_CHANGES: &str = "Show changes";
+const TASK: &str = "Task";
+const REPORT: &str = "Report";
+const STEPS: &str = "Steps";
+const FILES: &str = "Files";
+const MESSAGES: &str = "Messages";
+const MOST_STEPS: usize = 60;
+
+fn part(title: &'static str, cx: &App) -> Div {
+    v_flex()
+        .w_full()
+        .pt(space::S5)
+        .gap(space::S1)
+        .child(section_label(title, cx))
+}
+
+fn step_line(entry: &Entry, picture: &Picture, cx: &App) -> Option<AnyElement> {
+    let (icon, label, failed) = match &entry.what {
+        What::Step(step) => {
+            let label = match entry.until.is_none_or(|until| until > picture.at) {
+                true => step.now.clone(),
+                false => step.done.clone(),
+            };
+            (tool_icon(step.kind), label, step.failed)
+        }
+        What::Letter(letter) => (
+            IconName::Mail,
+            RowLabel {
+                text: letter.line.clone(),
+                ..RowLabel::default()
+            },
+            letter.delivery.is_lost(),
+        ),
+        _ => return None,
+    };
+    let tint: Hsla = match failed {
+        true => cx.theme().danger,
+        false => cx.theme().muted_foreground,
+    };
+    Some(
+        h_flex()
+            .w_full()
+            .h(sheet::ENTRY)
+            .gap(space::S2)
+            .type_meta()
+            .text_color(tint)
+            .child(inline_icon(icon).text_color(tint))
+            .child(match &label.code {
+                Some(_) => div().flex_none().child(SharedString::from(label.text)),
+                None => div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(SharedString::from(label.text)),
+            })
+            .children(
+                label
+                    .code
+                    .map(|code| mono(code, cx).flex_1().min_w_0().truncate()),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .type_note()
+                    .text_color(fill::idle(cx))
+                    .child(SharedString::from(since(picture, entry.from))),
+            )
+            .into_any_element(),
+    )
+}
+
+impl TeamView {
+    fn page_head(
+        &self,
+        member: &Member,
+        (picture, cast): (&Picture, &Cast),
+        eye: &Eye<'_>,
+        cx: &Context<Self>,
+    ) -> Div {
+        let theme = cx.theme();
+        let key = member.key();
+        let steps = (member.steps() > 0).then(|| counted(member.steps(), "step"));
+        let denied = (member.denied() > 0).then(|| format!("{} denied", member.denied()));
+        let spent = (!member.is_main()).then(|| words::span(member.worked(eye.at)));
+        let cost = member.toll().map(|toll| cost(toll.tokens));
+        let name = (!member.is_main()).then(|| cast.name(key));
+        let facts = [name, spent, steps, cost, denied];
+        let facts: Vec<String> = facts.into_iter().flatten().collect();
+        let is_alone = picture.members.len() < 2;
+        v_flex()
+            .w_full()
+            .gap(space::S1)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_start()
+                    .gap(space::S2)
+                    .child(mark(member, is_alone, size::TITLE_LINE, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .type_title()
+                            .child(SharedString::from(title_of(member, cast))),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap(space::S2)
+                    .type_meta()
+                    .text_color(theme.muted_foreground)
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(state_ink(member, cx))
+                            .child(words::standing(member)),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(SharedString::from(facts.join(" · "))),
+                    ),
+            )
+            .when(member.is_open(), |head| head.child(doing(member, cast, cx)))
+    }
+
+    fn files_of(
+        &self,
+        key: Option<EventId>,
+        picture: &Picture,
+        cast: &Cast,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let rows: Vec<AnyElement> = picture
+            .files_of(key)
+            .map(|file| {
+                let others = file.by.iter().filter(|by| **by != key);
+                let others: Vec<String> = others.map(|by| cast.within(*by)).collect();
+                let path = file.path.clone();
+                let hover = fill::hover(cx);
+                h_flex()
+                    .id(ids::team_file(&file.path))
+                    .w_full()
+                    .h(size::ROW_SM)
+                    .gap(space::S2)
+                    .rounded(radius::MD)
+                    .cursor_pointer()
+                    .hover(move |row| row.bg(hover))
+                    .child(
+                        mono(file_name(&file.path).to_owned(), cx)
+                            .min_w_0()
+                            .truncate(),
+                    )
+                    .when(!others.is_empty(), |row| {
+                        row.child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .type_meta()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(SharedString::from(format!("also {}", others.join(", ")))),
+                        )
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
+                    .test_support()
+                    .into_any_element()
+            })
+            .collect();
+        (!rows.is_empty()).then(|| part(FILES, cx).children(rows))
+    }
+
+    pub(super) fn page(
+        &self,
+        (team, key): (&Team, Option<EventId>),
+        (picture, cast): (&Picture, &Cast),
+        eye: &Eye<'_>,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let member = picture.who(key)?;
+        let theme = cx.theme();
+        let asked = key
+            .and_then(|key| team.launch_of(key))
+            .and_then(|launch| launch.prompt.clone());
+        let report = member.report().map(|(id, text)| {
+            part(REPORT, cx).child(div().w_full().type_body().child(said(id, text, cx)))
+        });
+        let task = asked.map(|asked| {
+            part(TASK, cx).child(
+                div()
+                    .id(ids::TEAM_TASK)
+                    .w_full()
+                    .type_body()
+                    .text_color(theme.muted_foreground)
+                    .line_clamp(team::TASK_LINES)
+                    .child(SharedString::from(asked)),
+            )
+        });
+        let taken = team.steps_of(key, eye.at);
+        let hidden = taken.len().saturating_sub(MOST_STEPS);
+        let steps: Vec<AnyElement> = taken[hidden..]
+            .iter()
+            .filter_map(|entry| step_line(entry, picture, cx))
+            .collect();
+        let steps = (!steps.is_empty()).then(|| {
+            part(STEPS, cx)
+                .when(hidden > 0, |list| {
+                    list.child(
+                        div()
+                            .type_meta()
+                            .text_color(fill::idle(cx))
+                            .child(SharedString::from(counted(hidden, "earlier step"))),
+                    )
+                })
+                .children(steps)
+        });
+        let own: Vec<&Word> = picture
+            .words
+            .iter()
+            .filter(|word| word.is_by_or_to(key))
+            .collect();
+        let talk = (!own.is_empty()).then(|| {
+            let rows = own.iter().enumerate();
+            let rows =
+                rows.map(|(place, word)| self.word_row(word, place, (picture, cast), eye, cx));
+            part(MESSAGES, cx).child(v_flex().w_full().mx(-space::S2).children(rows))
+        });
+        let has_files = picture.files_of(key).next().is_some();
+        let ink = theme.foreground;
+        let ways = h_flex()
+            .w_full()
+            .pt(space::S3)
+            .gap(space::S2)
+            .children(key.map(|key| {
+                Button::new(ids::TEAM_IN_CHAT)
+                    .label(IN_THE_CHAT)
+                    .offered(ink, cx)
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_in_chat(key, cx)))
+            }))
+            .when(has_files, |ways| {
+                ways.child(
+                    Button::new(ids::TEAM_CHANGES)
+                        .label(ITS_CHANGES)
+                        .offered(ink, cx)
+                        .on_click(cx.listener(move |this, _, _, cx| this.show_changes(key, cx))),
+                )
+            });
+        let back = Button::new(ids::TEAM_BACK)
+            .ghost()
+            .icon(IconName::ChevronLeft)
+            .label(BACK)
+            .ml(-space::S2)
+            .on_click(cx.listener(|this, _, _, cx| this.close_member(cx)));
+        let page = v_flex()
+            .id(ids::TEAM_PAGE)
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.page)
+            .child(
+                v_flex()
+                    .flex_none()
+                    .w_full()
+                    .px(space::S2)
+                    .pb(space::S6)
+                    .child(h_flex().h(size::SUBBAR).child(back))
+                    .child(self.page_head(member, (picture, cast), eye, cx))
+                    .child(ways)
+                    .children(report)
+                    .children(self.files_of(key, picture, cast, cx))
+                    .children(task)
+                    .children(steps)
+                    .children(talk),
+            )
+            .test_support();
+        Some(page.into_any_element())
+    }
+}

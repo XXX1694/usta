@@ -27,18 +27,22 @@ impl SessionView {
     fn sign_of_a_twin(&self, subagent: &Subagent, cx: &App) -> Option<Sign> {
         let own = subagent.agent_id().filter(|_| subagent.is_open())?;
         let timeline = self.cockpit.read(cx).state().timeline(self.shown?)?;
-        let role = Role::of(subagent.kind());
+        let role = role_of(subagent);
         let touches = drives_a_device(subagent);
         let twin = timeline.items().iter().any(|item| match item {
             TimelineItem::Subagent(other) => {
                 other.is_open()
                     && other.key() != subagent.key()
-                    && (Role::of(other.kind()) == role || (touches && drives_a_device(other)))
+                    && (role_of(other) == role || (touches && drives_a_device(other)))
             }
             _ => false,
         });
         twin.then(|| sign_of(Some(own)))
     }
+}
+
+fn role_of(subagent: &Subagent) -> Role {
+    Role::of_agent(subagent.kind(), subagent.task().unwrap_or_default())
 }
 
 fn drives_a_device(subagent: &Subagent) -> bool {

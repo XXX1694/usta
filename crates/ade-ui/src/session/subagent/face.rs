@@ -188,7 +188,7 @@ pub(crate) fn who(subagent: &Subagent, sign: Option<Sign>, line: Pixels, cx: &Ap
         .children(sign.map(|sign| sign.mark(entry::SIGN)))
         .child(emblem(
             ids::emblem(subagent.key()),
-            Role::of(kind).icon(),
+            Role::of_agent(kind, subagent.task().unwrap_or_default()).icon(),
             kind.to_owned(),
             line,
             ink,

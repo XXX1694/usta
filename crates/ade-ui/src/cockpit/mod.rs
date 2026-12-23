@@ -32,6 +32,7 @@ mod slots;
 mod stand_in;
 mod start;
 mod state;
+mod teams;
 mod trouble;
 mod undo;
 mod unsent;
@@ -239,7 +240,10 @@ impl Cockpit {
     }
 
     pub fn panel_tab(&self) -> PanelTab {
-        self.panel_tab
+        match self.panel_tab {
+            PanelTab::Team if self.team().is_none() => PanelTab::Changes,
+            tab => tab,
+        }
     }
 
     pub fn active_surface(&self) -> Option<Surface> {

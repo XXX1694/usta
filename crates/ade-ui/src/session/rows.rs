@@ -84,6 +84,7 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
         RowKind::Device => "Device",
         RowKind::Board => "Device board",
         RowKind::Redrawn => "Drawing",
+        RowKind::Letter => "Message",
         RowKind::Tool => "Tool",
         RowKind::Work => "Work",
     };
