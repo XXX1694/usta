@@ -28,7 +28,7 @@
 - **Session.** A page to read: what you said, what the agent answered, and between them quiet lines of what it did. A subagent is one entry with its role, task and report. Permission, question and plan cards show the whole request and are answered right there.
 - **Team.** When an agent starts others, one list shows who started whom, who works, who waits and why one stopped, with a bar of time under every name. Replay plays the whole work again.
 - **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, and an eagle sits on the newest commit of an agent at work.
-- **Changes.** Git status and per-file diffs, unified or side by side. Stage, commit, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
+- **Changes.** Git status and per-file diffs, unified or side by side. Commit in one click under the name of the task, stage, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
 - **Preview.** The iOS Simulator, the Android emulator and web pages as live screens inside Usta. Touch, scroll and type in them. The agent's cursor shows what it does there; touch the screen or press Take over, and the agent waits.
 - **Device board.** What the agent checked once becomes a scenario, a readable file in your project. It runs without a model on several devices at once, in light and dark, with large text or in another language, and the report shows where they part.
 - **Checks.** Project checks run after every agent turn, and only commands you approved.
@@ -39,7 +39,11 @@
 
 Usta is open source and needs no paid service of its own. What a model is not needed for runs without one.
 
+![A team at work: who called whom, how long, who is done](docs/screens/team.png)
+
 ![A session at work, with a live phone in Preview](docs/screens/session.png)
+
+<p align="center"><img src="docs/screens/commits.png" width="264" alt="The tree of commits: my branch on top, an eagle where an agent works"></p>
 
 ## Download
 
@@ -88,6 +92,8 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 | ``⌃` `` / ``⌃⇧` `` | Terminal / new terminal tab |
 | `⌘⇧D` | Device board |
 | `⌘⇧A` | The next session that needs you |
+| `⌘⇧G` | Commit |
+| `⌘⇧T` | The team |
 | `⌘⇧.` | Stop the agent |
 | `⌘,` | Settings, with every shortcut |
 
