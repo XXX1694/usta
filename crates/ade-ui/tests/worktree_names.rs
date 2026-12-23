@@ -2,14 +2,15 @@
 
 mod support;
 
-use ade_core::AgentKind;
+use ade_core::{AgentKind, Project, ProjectId};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
 use ade_ui::new_session::{NewSessionForm, Place};
 use gpui_kit::component::WindowExt;
 use gpui_kit::prelude::*;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Context, Entity, TestAppContext, VisualTestContext, Window};
 
+use support::repo::Repo;
 use support::settings::click;
 use support::yard::{Desk, branch_of, desk};
 use support::{frame, open, wait_until};
@@ -77,4 +78,45 @@ fn a_name_taken_after_the_look_gives_way_to_the_next(cx: &mut TestAppContext) {
     let (_, slot) = desk.started(None, cx);
     assert_eq!(branch_of(&slot), format!("{offered}-2"));
     assert!(!slot.join("somebody.txt").exists());
+}
+
+#[gpui_kit::test]
+fn a_hurried_enter_counts_only_for_what_was_chosen_before_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let other = Repo::new();
+    let beside = desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.register_project(Project::new("beside", &other.root), cx)
+    });
+    type Changes = fn(&mut NewSessionForm, ProjectId, &mut Window, &mut Context<NewSessionForm>);
+    let changes: [Changes; 3] = [
+        |form, beside, _, cx| form.set_project(beside, cx),
+        |form, _, _, cx| form.set_place(Place::Folder, cx),
+        |form, _, window, cx| form.set_branch("u", window, cx),
+    ];
+    for change in changes {
+        let form = cx.update(|window, cx| {
+            let cockpit = desk.cockpit.clone();
+            let form = cx.new(|cx| NewSessionForm::new(cockpit, Some(desk.project), window, cx));
+            form.update(cx, |form, cx| {
+                form.choose(|choices| choices.agent = AgentKind::Shell, cx);
+                form.set_place(Place::Worktree, cx);
+                form.start(window, cx);
+                change(form, beside, window, cx);
+            });
+            form
+        });
+        wait_until(cx, "both projects to be read", |cx| {
+            desk.cockpit.read_with(cx, |cockpit, _| {
+                let is_read = |project| !cockpit.is_surveying(project);
+                is_read(desk.project) && is_read(beside)
+            })
+        });
+        form.update(cx, |_, cx| cx.notify());
+        frame(cx);
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            assert!(cockpit.state().sessions().is_empty(), "nobody asked for it");
+            assert!(!cockpit.preparing_slot());
+        });
+    }
 }
