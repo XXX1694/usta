@@ -254,6 +254,12 @@ With one event a frame the clock of the test stands still, so every row counts a
 
 What stays: at ten events a second a frame with a new row costs about 0.17 ms more at the median and the same at p95. That is the row that opens and the words that fade in. With Reduce motion the chat is 4 to 9 % faster than before.
 
+### First day, part 2: frame times (2026-12-24)
+
+In turns on a quiet Mac, load 2 to 4: `798ee1d` (before all of it, twice), `1712027` (part 1, three times) and `c184091` (part 2, three times). Medians in ms, before → part 1 → part 2: overview with 48 sessions 5.30 → 5.46 → 5.36, under accessibility 10.40 → 10.76 → 10.77; the chat with one new event a frame 1.81 → 1.86 → 1.87, scrolling 1.72 → 1.74 → 1.78; review of 40 files 2.87 → 2.80 → 2.90; 300 changed files 1.56 → 1.58 → 1.61; an idle window 0.34 → 0.34 → 0.35. So the frame costs one to four percent more than at the start, at most 0.4 ms of 16.6. New: the tree with 50,000 commits scrolls in 2.04 (p95 2.14) and jumps in 2.12, fifteen agents at work take 2.59 (p95 3.46), their replay 1.21. A window at rest is woken 0 times. 50,000 commits take 25 MiB, a long session 52 instead of 50 MiB.
+
+On `c184091` all checks passed: fmt, clippy twice, 2,666 tests of the workspace, 0 failed, 26 ignored (real devices, live runs, measurements), `--smoke`. One live pass with the real `claude` on that build: a new project, a question, a repair, a commit by two keys.
+
 ### First day, part 1: frame times (2026-12-23)
 
 Old (`798ee1d`) and new (`1712027`) in turns, three times each, on a quiet Mac (`tests/perf`, without the real simulator and emulator). Median of the three medians, in ms: overview with 48 sessions 6.07 and 6.11, under accessibility 12.92 and 12.44; the chat with one new event a frame 2.09 and 2.16, scrolling 1.86 and 1.96; review of 40 files 3.43 and 3.19; an idle window 0.38 and 0.36. No scenario moved by more than the spread between two runs of the same version. A window at rest is woken 0 times, one with a working agent 50 times in 2 s, as before. Memory after 6,300 events 49 and 50 MiB.
