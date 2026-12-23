@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod board;
 pub mod device;
+pub mod failing;
 pub mod kept;
 pub mod keys;
 pub mod mac;

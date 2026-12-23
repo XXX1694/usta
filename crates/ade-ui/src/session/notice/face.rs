@@ -45,7 +45,8 @@ pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
         named.clone(),
         size::LIVING_LINE,
         ink,
-    );
+    )
+    .test_support();
     let (beside, inline) = sheet.placed(sign.into_any_element());
     let words = v_flex()
         .w_full()

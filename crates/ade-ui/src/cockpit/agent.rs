@@ -270,6 +270,7 @@ impl Cockpit {
             return false;
         }
         session.trouble = self.trouble_of_a_turn(id);
+        let was_running = self.is_running(id, cx);
         let started = self.terminals.update(cx, |terminals, cx| {
             if session.slot.is_some() {
                 terminals.share_caches(id);
@@ -278,6 +279,10 @@ impl Cockpit {
         });
         if started.is_none() {
             return false;
+        }
+        if was_running {
+            let note = RESUMING.to_owned();
+            self.settle_with(id, AgentStatus::Done, note, session.trouble.clone(), cx);
         }
         session.agent_status = AgentStatus::Idle;
         session.activity = Some(RESUMING.to_owned());
