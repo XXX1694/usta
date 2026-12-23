@@ -2,9 +2,10 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::time;
+use ade_core::{SessionId, time};
 use ade_git::{
-    ChangeKind, Commit, CommitDetail, DiffLine, FileDiff, Hunk, LineKind, Log, NameKind, View,
+    ChangeKind, Commit, CommitDetail, DiffLine, FileDiff, History, Hunk, LineKind, Log, NameKind,
+    View,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Pixels, TestSupportExt, Window, div};
@@ -13,6 +14,7 @@ use super::arriving::Arriving;
 use super::grove::grove;
 use super::live::{Agent, places};
 use super::look::{Lanes, Look};
+use super::makers::Makers;
 use super::row::{Row, row};
 use super::sample::Sample;
 use super::shape::Shape;
@@ -99,6 +101,16 @@ pub(super) fn told_in_the_demo(commit: &Commit) -> CommitDetail {
     }
 }
 
+fn made_by_agents(history: &History) -> Makers {
+    let agent = SessionId::new();
+    let is_theirs = |commit: &&Arc<Commit>| {
+        let kinds = ["feat(login)", "test(login)", "feat(theme)"];
+        kinds.iter().any(|kind| commit.subject.starts_with(kind))
+    };
+    let commits = history.commits().iter().filter(is_theirs);
+    commits.map(|commit| (commit.id, agent)).collect()
+}
+
 pub(crate) fn still(log: &Log, view: &View, width: Pixels, opened: usize) -> AnyElement {
     let history = log.seen(view, None);
     let agents: Vec<Agent> = view
@@ -114,7 +126,7 @@ pub(crate) fn still(log: &Log, view: &View, width: Pixels, opened: usize) -> Any
         chosen: Some(opened),
         lanes: Lanes::fit(history.width(), width),
         shape: Arc::new(Shape::of(&history)),
-        places: Arc::new(places(&history, &agents)),
+        places: Arc::new(places(&history, &agents, &made_by_agents(&history))),
         here: history.head().and_then(|head| history.place_of(head)),
         open: view.open.clone(),
         pointed: None,

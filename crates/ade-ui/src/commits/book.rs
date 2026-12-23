@@ -85,8 +85,8 @@ pub(super) async fn listen(
         if let Some(without_git) = failed {
             if without_git {
                 wait_for_git(&root, cx).await;
-            } else {
-                cx.background_executor().timer(LOOKS_AGAIN).await;
+            } else if !wait_to_be_looked_at(&this, project, cx).await {
+                return;
             }
             read_whole(&root, &tell, cx);
         }
@@ -125,6 +125,21 @@ async fn keep_watch(
         }
         Err(error) => {
             tracing::warn!(%error, root = %root.display(), "the history is not watched");
+        }
+    }
+}
+
+async fn wait_to_be_looked_at(
+    this: &WeakEntity<Chronicle>,
+    project: ProjectId,
+    cx: &AsyncApp,
+) -> bool {
+    loop {
+        cx.background_executor().timer(LOOKS_AGAIN).await;
+        match this.read_with(cx, |this, _| this.is_looked_at(project)) {
+            Ok(true) => return true,
+            Ok(false) => {}
+            Err(_) => return false,
         }
     }
 }

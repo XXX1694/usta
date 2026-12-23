@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -39,9 +40,14 @@ impl Chronicle {
     }
 
     pub(super) fn agents(&self, project: ProjectId, cx: &App) -> Vec<Agent> {
+        let state = self.cockpit.read(cx).state();
+        let mut sessions: Vec<_> = state
+            .sessions_in(project)
+            .map(|session| (is_moving(session), session))
+            .collect();
+        sessions.sort_by_key(|(busy, session)| Reverse((*busy, session.created_at)));
         let mut agents: Vec<Agent> = Vec::new();
-        for session in self.cockpit.read(cx).state().sessions_in(project) {
-            let busy = is_moving(session);
+        for (busy, session) in sessions {
             let folder = &session.project_root;
             match agents.iter_mut().find(|agent| agent.folder == *folder) {
                 Some(known) => known.busy |= busy,
@@ -51,25 +57,36 @@ impl Chronicle {
                 }),
             }
         }
-        agents.sort_unstable_by(|one, other| one.folder.cmp(&other.folder));
         agents
     }
 
-    fn view(&self, project: ProjectId, every: bool, cx: &App) -> View {
+    fn view(&self, project: ProjectId, cx: &App) -> Option<View> {
+        let book = self.book(project)?;
         let agents = self.agents(project, cx).into_iter();
-        View {
+        Some(View {
             open: self.open_folder(project, cx),
             at_work: agents.map(|agent| agent.folder).collect(),
+            named: book.named.clone(),
             since: 0,
-            every,
-        }
+            every: book.every,
+        })
     }
 
     pub(super) fn look_again(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(book) = self.book(project) else {
-            return;
-        };
-        if book.view != self.view(project, book.every, cx) {
+        let shown = self.book(project).map(|book| &book.view);
+        if shown != self.view(project, cx).as_ref() {
+            self.draw(project, cx);
+        }
+    }
+
+    pub(super) fn branch_was_made(
+        &mut self,
+        project: ProjectId,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(book) = self.book_mut(project) {
+            book.named.push(name);
             self.draw(project, cx);
         }
     }
@@ -97,7 +114,7 @@ impl Chronicle {
         project: ProjectId,
         cx: &App,
     ) -> Option<(u64, impl FnOnce() -> History + Send + use<>)> {
-        let view = self.view(project, self.book(project)?.every, cx);
+        let view = self.view(project, cx)?;
         let since = (time::now() - LATELY).timestamp();
         let book = self.book_mut(project)?;
         let log = book.log.clone()?;
@@ -136,7 +153,9 @@ impl Chronicle {
         book.arrived = match (&book.page, &page) {
             (Page::Written(before), Page::Written(after)) if before.is_whole() => {
                 let rows = arrived(before, after);
-                (rows > 0).then_some(Arrived { rows, at: now })
+                let is_the_same = before.commits() == after.commits();
+                let still = book.arrived.filter(|_| is_the_same);
+                (rows > 0).then_some(Arrived { rows, at: now }).or(still)
             }
             _ => None,
         };

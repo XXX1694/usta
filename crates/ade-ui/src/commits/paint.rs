@@ -206,7 +206,9 @@ impl Rows<'_> {
                 let side = side + token::LINE;
                 disc(middle, side, ground, Some(ink), window);
             }
-            Standing::Shared | Standing::OnlyThere => disc(middle, side, ink, None, window),
+            Standing::Shared | Standing::OnlyThere | Standing::Untold => {
+                disc(middle, side, ink, None, window)
+            }
         }
     }
 }

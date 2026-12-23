@@ -1,5 +1,5 @@
 use ade_core::SessionId;
-use ade_git::{CommitId, GitError, Standing};
+use ade_git::{CommitId, GitError};
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::*;
@@ -21,6 +21,7 @@ const CREATE: &str = "Create branch";
 const COPIED: &str = "Hash copied";
 const TAKEN: &str = "There is already a branch with this name";
 const NOT_A_NAME: &str = "Git does not take this name";
+const CREATED: &str = "created";
 const NOT_MADE: &str = "The branch was not created";
 const NOTE: &str = "commit-act";
 
@@ -60,7 +61,7 @@ pub(super) fn is_on_the_server(chronicle: &Entity<Chronicle>, id: CommitId, cx: 
     let Some(log) = chronicle.log().filter(|_| chronicle.is_on_github()) else {
         return false;
     };
-    log.place_of(id).is_some() && log.standing(id) != Standing::OnlyHere
+    log.is_on_origin(id)
 }
 
 fn say(text: &'static str, failed: bool, window: &mut Window, cx: &mut App) {
@@ -118,17 +119,28 @@ fn create_branch(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let Some(root) = chronicle.read(cx).root(cx) else {
+    let known = chronicle.read(cx);
+    let Some((project, root)) = known.project().zip(known.root(cx)) else {
         return;
     };
     let name = name.trim().to_owned();
     if name.is_empty() {
         return;
     }
-    let made = cx.background_spawn(async move { ade_git::create_branch(&root, &name, id) });
+    let chronicle = chronicle.clone();
+    let wanted = name.clone();
+    let made = cx.background_spawn(async move { ade_git::create_branch(&root, &wanted, id) });
     window
         .spawn(cx, async move |cx| {
             let Err(error) = made.await else {
+                cx.update(|window, cx| {
+                    let said = Toast::info(format!("{name} {CREATED}")).key(NOTE);
+                    toasts::push(said, window, cx);
+                    chronicle.update(cx, |chronicle, cx| {
+                        chronicle.branch_was_made(project, name, cx);
+                    });
+                })
+                .ok();
                 return;
             };
             let said = match &error {

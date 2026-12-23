@@ -135,7 +135,7 @@ impl Look {
     }
 
     fn live_ink(&self, live: &Live, inks: &Inks) -> Option<Hsla> {
-        match (live.at_work, self.is_strong(live)) {
+        match (live.by_agent, self.is_strong(live)) {
             (true, true) => Some(inks.live),
             (true, false) => Some(inks.live_aside),
             (false, _) if self.pointed.as_ref() == Some(&live.folder) => Some(inks.here),
@@ -145,7 +145,7 @@ impl Look {
 
     fn lit(&self, inks: &Inks, meets: impl Fn(&Live) -> bool) -> Option<Hsla> {
         let met = self.places.lines.iter().filter(|live| meets(live));
-        let strongest = met.max_by_key(|live| self.is_strong(live))?;
+        let strongest = met.max_by_key(|live| (live.by_agent, self.is_strong(live)))?;
         self.live_ink(strongest, inks)
     }
 
@@ -172,7 +172,7 @@ impl Look {
         let lane = self.history.lane(at);
         let mut lines = self.places.lines.iter();
         self.is_perch(at)
-            || lines.any(|live| live.at_work && live.lane == lane && live.dots.contains(&at))
+            || lines.any(|live| live.by_agent && live.lane == lane && live.dots.contains(&at))
     }
 
     pub(super) fn is_perch(&self, at: usize) -> bool {
@@ -230,6 +230,10 @@ impl Look {
     pub(super) fn text(&self, at: usize) -> Pixels {
         let edge = self.lanes.edge.unwrap_or_else(|| self.widest(at));
         self.lanes.text_after(edge)
+    }
+
+    pub(super) fn edge(&self) -> Pixels {
+        self.lanes.text_after(self.lanes.edge.unwrap_or_default())
     }
 
     pub(super) fn is_packed(&self, at: usize) -> bool {
