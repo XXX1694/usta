@@ -9,8 +9,8 @@ use gpui_kit::{
 };
 
 use super::drafts::MESSAGE;
+use super::takes::what_goes_in;
 use crate::cockpit::{GitAction, GitView, Review};
-use crate::format::counted;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, size, space};
@@ -26,8 +26,6 @@ const NEEDS_A_BRANCH: &str = "Switch to a branch first";
 const NEEDS_A_COMMIT: &str = "Commit something first";
 const NO_SERVER: &str = "This project has no server yet";
 const ALL_PUSHED: &str = "Every commit is pushed";
-const NOTHING_NEW: &str = "Every change is committed";
-const SAY_WHAT: &str = "Say in one line what changed";
 const NO_REPOSITORY: &str = "Without git: only the agent's edits";
 const SET_UP: &str = "Set up git";
 const SETS_UP: &str = "Keeps a history here, sends nothing anywhere";
@@ -210,18 +208,6 @@ fn publish_button(
             };
             publish::confirm(cockpit, session, &branch, action, window, cx);
         }))
-}
-
-fn what_goes_in(view: &GitView, is_named: bool) -> String {
-    match (view.files.len(), is_named, view.private_file()) {
-        (0, ..) => NOTHING_NEW.to_owned(),
-        (_, false, Some(private)) => format!("{private} looks private. {SAY_WHAT}"),
-        (_, false, None) => SAY_WHAT.to_owned(),
-        (files, true, Some(private)) => {
-            format!("The {} you see, {private} too", counted(files, "file"))
-        }
-        (files, true, None) => format!("The {} you see", counted(files, "file")),
-    }
 }
 
 fn actions(
