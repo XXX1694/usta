@@ -79,7 +79,7 @@ fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
     let copy = is_open.then(|| word("trouble-copy", COPY, cx));
     let shown = Face {
         told: told(trouble, now),
-        sign: sign(&trouble.cause),
+        sign: sign(trouble, now),
         waits: !acts.rests,
         starts_with_a_word: acts.rests,
         answers: [main, also, details, copy].into_iter().flatten().collect(),

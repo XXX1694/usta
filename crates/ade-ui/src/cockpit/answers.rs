@@ -4,7 +4,7 @@ use ade_core::{Cause, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context, Task};
 
-use super::{Change, Cockpit, SendBlock};
+use super::{Change, Cockpit, SendBlock, nothing_was_said};
 
 const ANSWER_DUE: Duration = Duration::from_secs(6);
 const NEVER_ANNOUNCED: [char; 3] = ['/', '!', '#'];
@@ -107,7 +107,12 @@ impl Cockpit {
         let session = self.state.session(id)?;
         match self.send_block_for(id, cx) {
             Some(SendBlock::NotHeard) => return Some(Wait::Start),
-            Some(SendBlock::NotRunning) => return self.can_resume(id, cx).then_some(Wait::Return),
+            Some(SendBlock::NotRunning) => {
+                let begins_anew =
+                    nothing_was_said(session) && self.can_return_to_its_worktree(session);
+                let runs_again = begins_anew || self.can_resume(id, cx);
+                return runs_again.then_some(Wait::Return);
+            }
             Some(SendBlock::CardOpen) | None => {}
         }
         if self.is_signed_out(session) {

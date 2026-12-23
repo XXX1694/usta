@@ -66,7 +66,7 @@ fn spent(plan: PlanUsage, now: DateTime<Utc>) -> [Spent; 2] {
 fn share(label: &str, percent: u8, cx: &App) -> impl IntoElement {
     div()
         .flex_none()
-        .when(percent >= NEARLY_SPENT.start, |share| {
+        .when(NEARLY_SPENT.contains(&percent), |share| {
             share.text_color(fill::waiting(cx))
         })
         .child(SharedString::from(format!("{label} {percent}%")))

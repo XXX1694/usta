@@ -135,12 +135,13 @@ fn what_did_not_start_says_its_last_words_and_starts_again(cx: &mut TestAppConte
     assert_eq!(headline(cx), "Claude Code did not start");
     assert!(shows(ids::SESSION_NOTICE_RAW, cx), "the reason is in sight");
 
+    desk.says("fix the total", cx);
+    assert!(shows(ids::queued(id, 0), cx), "it can be written already");
     stage.plays(ANSWERS);
     assert_eq!(offers(cx), "Start again");
     presses(ids::SESSION_NOTICE_MAIN, cx);
     desk.is_ready(id, cx);
     assert_eq!(desk.trouble(id, cx), None);
-    desk.says("fix the total", cx);
     until(cx, "the message to arrive", |_| stage.typed().len() == 1);
     assert!(!stage.runs()[1].contains("--resume"));
 }

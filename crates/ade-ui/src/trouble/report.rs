@@ -1,11 +1,12 @@
 use std::path::Path;
 
-use ade_core::Trouble;
+use ade_core::{Cause, Trouble};
 
 const SYSTEM: &str = "/System/Library/CoreServices/SystemVersion.plist";
 const PATH: &str = "<path>";
 const EMAIL: &str = "<email>";
 const KEY: &str = "<key>";
+const LEFT_OUT: &str = "The last lines of the terminal are left out, they may hold your work.";
 const KEYS: [&str; 5] = ["sk-", "ghp_", "gho_", "github_pat_", "AKIA"];
 const QUOTES: [char; 3] = ['"', '\'', '`'];
 const WRAPPING: [char; 9] = ['(', ')', '[', ']', '{', '}', ',', ';', '<'];
@@ -71,11 +72,19 @@ pub fn report(trouble: &Trouble, versions: &Versions) -> String {
         "Seen: {} UTC",
         trouble.since.format("%Y-%m-%d %H:%M")
     ));
-    if let Some(said) = &trouble.said {
-        lines.push("Claude Code said:".to_owned());
-        lines.extend(said.lines().map(|line| format!("> {}", scrubbed(line))));
+    match &trouble.said {
+        Some(_) if shows_the_work(&trouble.cause) => lines.push(LEFT_OUT.to_owned()),
+        Some(said) => {
+            lines.push("Claude Code said:".to_owned());
+            lines.extend(said.lines().map(|line| format!("> {}", scrubbed(line))));
+        }
+        None => {}
     }
     lines.join("\n")
+}
+
+fn shows_the_work(cause: &Cause) -> bool {
+    matches!(cause, Cause::Crashed { .. } | Cause::Killed { .. })
 }
 
 pub fn scrubbed(line: &str) -> String {
@@ -138,19 +147,16 @@ fn leads_somewhere(word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::Cause;
     use chrono::DateTime;
 
     use super::*;
 
     #[test]
     fn what_is_copied_names_no_person_no_path_and_no_key() {
-        let mut trouble = Trouble::new(Cause::Crashed { code: 1 })
-            .with_code("1")
-            .with_words(
-                "Error: cannot open '/Users/dev/work/secret shop/.env' for dev@example.com\n\
+        let mut trouble = Trouble::new(Cause::Unknown).with_code("1").with_words(
+            "Error: cannot open '/Users/dev/work/secret shop/.env' for dev@example.com\n\
              key sk-ant-api03-abc, see https://claude.ai/x?token=1, request req_01",
-            );
+        );
         trouble.since = DateTime::from_timestamp(1_798_000_000, 0).unwrap();
         let versions = Versions {
             usta: "0.2.0".to_owned(),
@@ -169,6 +175,19 @@ mod tests {
              > Error: cannot open '<path>' for <email>\n\
              > key <key>, see https://claude.ai/x, request req_01"
         );
+    }
+
+    #[test]
+    fn the_last_screen_of_a_working_agent_is_not_copied() {
+        for cause in [
+            Cause::Crashed { code: 1 },
+            Cause::Killed { signal: Some(9) },
+        ] {
+            let trouble = Trouble::new(cause).with_words("let secret_total = 42;");
+            let told = report(&trouble, &Versions::default());
+            assert!(!told.contains("secret_total"), "{told}");
+            assert!(told.ends_with(LEFT_OUT), "{told}");
+        }
     }
 
     #[test]

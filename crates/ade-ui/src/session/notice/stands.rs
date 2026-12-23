@@ -45,17 +45,16 @@ impl Stands {
             told: told(trouble, now),
             waits: !acts.rests,
             acts,
-            sign: if trouble.is_over_at(now) {
-                IconName::RotateCcw
-            } else {
-                sign(&trouble.cause)
-            },
+            sign: sign(trouble, now),
         }
     }
 }
 
-pub(crate) fn sign(cause: &Cause) -> IconName {
-    match cause {
+pub(crate) fn sign(trouble: &Trouble, now: DateTime<Utc>) -> IconName {
+    if trouble.is_over_at(now) {
+        return IconName::RotateCcw;
+    }
+    match &trouble.cause {
         Cause::Limit(Limit::Spend) | Cause::Billing => IconName::CreditCard,
         Cause::Limit(_) => IconName::Hourglass,
         Cause::Overloaded | Cause::ServerFault => IconName::ServerCrash,
