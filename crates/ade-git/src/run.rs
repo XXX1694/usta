@@ -132,7 +132,8 @@ impl<'a> Git<'a> {
         }
         command
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GIT_OPTIONAL_LOCKS", "0");
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .env("LANGUAGE", "en");
         if isolated() {
             command
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")

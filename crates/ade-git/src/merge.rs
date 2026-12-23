@@ -34,15 +34,8 @@ impl Pool {
                 commit: actions::short_head(&main)?,
             });
         }
-        let listing = main.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
-        let conflicts: Vec<String> = listing
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect();
-        if is_merging(&main)? {
-            main.run(&["merge", "--abort"])?;
-        }
+        let conflicts = conflicts_of(&main)?;
+        abandon(&main)?;
         if conflicts.is_empty() {
             Err(run::failure(&merge, &output))
         } else {
@@ -63,6 +56,22 @@ impl Pool {
         };
         reason.map_or(Ok(()), |reason| Err(GitError::MainNotReady(reason)))
     }
+}
+
+pub(crate) fn conflicts_of(git: &Git<'_>) -> Result<Vec<String>, GitError> {
+    let listing = git.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
+    Ok(listing
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| String::from_utf8_lossy(path).into_owned())
+        .collect())
+}
+
+pub(crate) fn abandon(git: &Git<'_>) -> Result<(), GitError> {
+    if is_merging(git)? {
+        git.run(&["merge", "--abort"])?;
+    }
+    Ok(())
 }
 
 fn is_merging(git: &Git<'_>) -> Result<bool, GitError> {
