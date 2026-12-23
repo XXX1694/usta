@@ -1,0 +1,186 @@
+use std::collections::HashSet;
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
+use std::path::Path;
+
+use crate::error::GitError;
+use crate::foresight::{changed, names_in};
+use crate::halfway::{Halfway, halfway};
+use crate::join::Joined;
+use crate::repo;
+use crate::run::Git;
+
+const MERGE_HEAD: &str = "MERGE_HEAD";
+const MERGE_MODE: &str = "MERGE_MODE";
+const MERGE_MSG: &str = "MERGE_MSG";
+
+pub(crate) struct Before {
+    head: String,
+    theirs: String,
+    named: String,
+    staged: Option<String>,
+    merged: Option<String>,
+}
+
+impl Before {
+    pub(crate) fn seen(
+        git: &Git<'_>,
+        theirs: &str,
+        merged: Option<String>,
+    ) -> Result<Self, GitError> {
+        Ok(Self {
+            head: commit(git, "HEAD")?,
+            theirs: commit(git, theirs)?,
+            named: theirs.to_owned(),
+            staged: staged(git)?,
+            merged,
+        })
+    }
+
+    pub(crate) fn theirs(&self) -> &str {
+        &self.theirs
+    }
+
+    pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
+        let git = Git::at(root);
+        if git.succeeds(&["merge-base", "--is-ancestor", &self.theirs, "HEAD"])? {
+            return Ok(Joined::Whole);
+        }
+        let merging = merging(&git)?;
+        let is_ours = merging.as_deref() == Some(self.theirs.as_str());
+        match halfway(&repo::open(root)?) {
+            Some(Halfway::Merge) if is_ours => {}
+            Some(begun) => return Err(GitError::Unfinished(begun)),
+            None => {}
+        }
+        let has_moved = commit(&git, "HEAD")? != self.head;
+        let staged = staged(&git)?;
+        if merging.is_none() && (has_moved || staged == self.staged) {
+            return Err(stopped);
+        }
+        let is_exact = !has_moved && staged.is_some() && staged == self.merged;
+        if is_exact && self.takes_back(&git, root, is_ours)? {
+            return Err(stopped);
+        }
+        if self.merged.is_none() && is_ours && !has_moved {
+            let conflicts = conflicts_of(&git)?;
+            if !conflicts.is_empty() {
+                git.run(&["merge", "--abort"])?;
+                return Ok(Joined::Conflicts(conflicts));
+            }
+        }
+        if self.is_not_there(&git)? {
+            if is_ours {
+                git.run(&["merge", "--quit"])?;
+            }
+            return Err(stopped);
+        }
+        if merging.is_none() && self.is_all_there(&git)? {
+            self.mark(root)?;
+        }
+        Err(GitError::LeftStanding(Box::new(stopped)))
+    }
+
+    fn takes_back(&self, git: &Git<'_>, root: &Path, is_ours: bool) -> Result<bool, GitError> {
+        let Some(merged) = self.merged.as_deref() else {
+            return Ok(false);
+        };
+        if self.has_a_file_again(git, root, merged)? {
+            return Ok(false);
+        }
+        git.output(&["update-index", "-q", "--refresh"])?;
+        let tries = ["read-tree", "-n", "-m", "-u", merged, &self.head];
+        if !git.output(&tries)?.status.success() {
+            return Ok(false);
+        }
+        if is_ours {
+            if merging(git)?.as_deref() != Some(self.theirs.as_str()) {
+                return Ok(false);
+            }
+            git.run(&["merge", "--quit"])?;
+        }
+        let takes = ["read-tree", "-m", "-u", merged, &self.head];
+        let is_back = git.output(&takes)?.status.success();
+        if !is_back && is_ours {
+            self.mark(root)?;
+        }
+        Ok(is_back)
+    }
+
+    fn has_a_file_again(&self, git: &Git<'_>, root: &Path, merged: &str) -> Result<bool, GitError> {
+        let came: HashSet<String> = changed(git, "A", &self.head, merged)?
+            .iter()
+            .map(|path| path.to_lowercase())
+            .collect();
+        let went = changed(git, "D", &self.head, merged)?;
+        Ok(went
+            .iter()
+            .filter(|path| !came.contains(&path.to_lowercase()))
+            .any(|path| fs::symlink_metadata(root.join(path)).is_ok()))
+    }
+
+    fn is_all_there(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        match self.merged.as_deref() {
+            Some(merged) => self.stands_as_in(git, merged),
+            None => Ok(false),
+        }
+    }
+
+    fn is_not_there(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        match self.merged {
+            Some(_) => self.stands_as_in(git, "HEAD"),
+            None => Ok(false),
+        }
+    }
+
+    fn stands_as_in(&self, git: &Git<'_>, tree: &str) -> Result<bool, GitError> {
+        let merged = self.merged.as_deref().unwrap_or(&self.theirs);
+        let brought: HashSet<String> = changed(git, "ACDMT", &self.head, merged)?
+            .into_iter()
+            .collect();
+        let differs = git.run(&["diff-index", "--cached", "--name-only", "-z", tree])?;
+        Ok(!names_in(&differs).iter().any(|path| brought.contains(path)))
+    }
+
+    fn mark(&self, root: &Path) -> Result<(), GitError> {
+        let folder = repo::git_dir(&repo::open(root)?)?;
+        let named = self.named.trim_start_matches("refs/remotes/");
+        for (file, text) in [
+            (MERGE_MSG, format!("Merge {named}\n")),
+            (MERGE_MODE, String::new()),
+            (MERGE_HEAD, format!("{}\n", self.theirs)),
+        ] {
+            let made = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(folder.join(file));
+            match made {
+                Ok(mut made) => made.write_all(text.as_bytes())?,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
+}
+
+fn commit(git: &Git<'_>, name: &str) -> Result<String, GitError> {
+    git.text(&["rev-parse", "--verify", &format!("{name}^{{commit}}")])
+}
+
+fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
+    let output = git.output(&["rev-parse", "--quiet", "--verify", MERGE_HEAD])?;
+    let found = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    Ok(Some(found).filter(|found| output.status.success() && !found.is_empty()))
+}
+
+fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
+    let output = git.output(&["write-tree"])?;
+    let tree = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    Ok(output.status.success().then_some(tree))
+}
+
+fn conflicts_of(git: &Git<'_>) -> Result<Vec<String>, GitError> {
+    let listing = git.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
+    Ok(names_in(&listing))
+}

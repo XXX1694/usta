@@ -18,6 +18,12 @@ pub enum GitError {
     CommitStopped(Duration),
     #[error("the merge did not finish in {}, so it was stopped and taken back", minutes(*.0))]
     MergeStopped(Duration),
+    #[error("the merge stands, somebody else worked here while it ran: {0}")]
+    LeftStanding(#[source] Box<GitError>),
+    #[error("somebody else worked in this folder while the merge ran, so it stepped back")]
+    Disturbed,
+    #[error("these files are only on this Mac, and the server brings its own: {}", .0.join(", "))]
+    InTheWay(Vec<String>),
     #[error("a {0} is not finished here")]
     Unfinished(Halfway),
     #[error("the commit message is empty")]
