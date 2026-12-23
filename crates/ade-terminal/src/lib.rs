@@ -18,7 +18,7 @@ pub use emulator::Emulator;
 pub use error::TerminalError;
 pub use event::TerminalEvent;
 pub use grid_size::GridSize;
-pub use probe::{installed, installed_within, version, version_within};
+pub use probe::{Answer, ask};
 pub use screen::{CellPoint, CellSide, Scroll, SelectionKind};
 pub use snapshot::{Cursor, CursorShape, RowRange, Snapshot, Span, Style};
 pub use terminal::{SpawnOptions, Terminal};

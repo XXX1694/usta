@@ -4,66 +4,28 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::command::quote;
+use crate::command::inherited_session_variables;
 
-const FOUND: &str = "usta-has:";
-const VERSION: &str = "usta-version:";
 const FINISHED: &str = "usta-probe-finished";
-const PATIENCE: Duration = Duration::from_secs(10);
 
-pub fn installed(shell: &str, programs: &[&str]) -> io::Result<Vec<bool>> {
-    installed_within(shell, programs, PATIENCE)
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answer {
+    pub lines: Vec<String>,
+    pub finished: bool,
 }
 
-pub fn installed_within(
-    shell: &str,
-    programs: &[&str],
-    patience: Duration,
-) -> io::Result<Vec<bool>> {
-    let checks = programs
-        .iter()
-        .map(|program| {
-            format!(
-                "command -v {} >/dev/null 2>&1 && echo {FOUND}{program}",
-                quote(program)
-            )
-        })
-        .collect::<Vec<_>>();
-    let said = ask(shell, &checks.join("; "), patience)?;
-    Ok(programs
-        .iter()
-        .map(|program| {
-            said.iter()
-                .any(|line| line.strip_prefix(FOUND) == Some(*program))
-        })
-        .collect())
-}
-
-pub fn version(shell: &str, program: &str) -> io::Result<Option<String>> {
-    version_within(shell, program, PATIENCE)
-}
-
-pub fn version_within(
-    shell: &str,
-    program: &str,
-    patience: Duration,
-) -> io::Result<Option<String>> {
-    let question = format!(
-        "command {} --version 2>/dev/null | sed 's/^/{VERSION}/'",
-        quote(program)
-    );
-    let said = ask(shell, &question, patience)?;
-    Ok(said
-        .iter()
-        .find_map(|line| line.strip_prefix(VERSION))
-        .map(str::trim)
-        .filter(|version| !version.is_empty())
-        .map(str::to_owned))
-}
-
-fn ask(shell: &str, question: &str, patience: Duration) -> io::Result<Vec<String>> {
-    let mut child = Command::new(shell)
-        .args(["-l", "-i", "-c", &format!("{question}; echo {FINISHED}")])
+pub fn ask(shell: &str, question: &str, patience: Duration) -> io::Result<Answer> {
+    let mut command = Command::new(shell);
+    for variable in inherited_session_variables() {
+        command.env_remove(variable);
+    }
+    let mut child = command
+        .args([
+            "-l",
+            "-i",
+            "-c",
+            &format!("{question}; echo; echo {FINISHED}"),
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -73,7 +35,8 @@ fn ask(shell: &str, question: &str, patience: Duration) -> io::Result<Vec<String
     };
     let (lines, printed) = mpsc::channel();
     thread::spawn(move || {
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+        for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+            let line = String::from_utf8_lossy(&line).trim().to_owned();
             if lines.send(line).is_err() {
                 break;
             }
@@ -81,25 +44,19 @@ fn ask(shell: &str, question: &str, patience: Duration) -> io::Result<Vec<String
     });
 
     let deadline = Instant::now() + patience;
-    let mut said = Vec::new();
-    let mut finished = false;
-    while !finished {
+    let mut answer = Answer::default();
+    while !answer.finished {
         let left = deadline.saturating_duration_since(Instant::now());
         let Ok(line) = printed.recv_timeout(left) else {
             break;
         };
-        let line = line.trim();
-        finished = line == FINISHED;
-        said.push(line.to_owned());
+        if line == FINISHED {
+            answer.finished = true;
+        } else if !line.is_empty() {
+            answer.lines.push(line);
+        }
     }
     let _ = child.kill();
     let _ = child.wait();
-    if finished {
-        Ok(said)
-    } else {
-        Err(io::Error::new(
-            io::ErrorKind::TimedOut,
-            "the shell did not finish answering in time",
-        ))
-    }
+    Ok(answer)
 }

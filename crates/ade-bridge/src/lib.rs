@@ -16,6 +16,7 @@ mod paste;
 mod patch;
 mod patience;
 mod private;
+pub mod readiness;
 mod report;
 mod reset;
 mod server;

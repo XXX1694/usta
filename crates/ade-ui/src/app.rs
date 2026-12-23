@@ -291,7 +291,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
         if !launch.smoke && launch.scene.is_none() {
-            cockpit.update(cx, |cockpit, cx| cockpit.probe_agents(cx));
+            cockpit.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
         }
         match (pretend, launch.scene) {
             (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),

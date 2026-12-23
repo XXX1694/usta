@@ -37,7 +37,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 6],
+    _subscriptions: [Subscription; 8],
 }
 
 const SIDEBAR_COLUMN: usize = 0;
@@ -109,6 +109,17 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.cockpit
+                        .update(cx, |cockpit, cx| cockpit.window_came_back(cx));
+                }
+            }),
+            cx.observe_window_visibility(window, |this, shows, _, cx| {
+                this.cockpit.update(cx, |cockpit, cx| {
+                    cockpit.window_shows(shows.is_visible(), cx);
+                });
+            }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
