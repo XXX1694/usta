@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use ade_core::takes_nothing_along;
 use objc2_core_foundation::CFRetained;
 use objc2_io_surface::IOSurfaceRef;
 
@@ -16,6 +17,7 @@ use super::wire::Told;
 use crate::error::DeviceError;
 use crate::ios::clipboard::Clipboard;
 use crate::live::{Act, Pace, Picture, Surface};
+use crate::parting::joined;
 use crate::program::Program;
 
 const THREAD: &str = "usta-simulator-screen";
@@ -45,13 +47,12 @@ impl Helper {
     pub(super) fn start(wanted: Wanted<'_>, pace: Pace, stage: Stage) -> Result<Self, Fault> {
         let name = port_name()?;
         let inbox = Inbox::open(&name)?;
-        let mut child = wanted
-            .program
-            .command(&[wanted.udid, &name])
+        let mut command = wanted.program.command(&[wanted.udid, &name]);
+        command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+            .stderr(Stdio::piped());
+        let mut child = takes_nothing_along(&mut command).spawn()?;
         let last_words = child.stderr.take().map(overheard);
         let (Some(pipe), Some(said)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(Fault::Broken("the helper has no pipes".to_owned()));
@@ -109,7 +110,7 @@ impl Running for Helper {
         drop(hand);
         see_out(&mut child);
         if let Some(reader) = reader {
-            let _ = reader.join();
+            joined(reader, LAST_WORDS);
         }
     }
 }
@@ -136,7 +137,7 @@ fn overheard(said: ChildStderr) -> JoinHandle<Option<String>> {
 }
 
 fn stopped(last_words: Option<JoinHandle<Option<String>>>) -> String {
-    match last_words.and_then(|words| words.join().ok().flatten()) {
+    match last_words.and_then(|words| joined(words, LAST_WORDS).flatten()) {
         Some(words) => format!("{STOPPED}, its last words were: {}", words.trim()),
         None => STOPPED.to_owned(),
     }

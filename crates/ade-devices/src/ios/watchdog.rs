@@ -19,9 +19,8 @@ pub(super) struct Watchdog {
 
 impl Watchdog {
     pub(super) fn over(simctl: &Program, udid: &str) -> Self {
-        let started = simctl
-            .through(Path::new(SHELL), WATCHES, &[])
-            .command(&[])
+        let mut command = simctl.through(Path::new(SHELL), WATCHES, &[]).command(&[]);
+        let started = ade_core::takes_nothing_along(&mut command)
             .env(SIMULATOR, udid)
             .process_group(0)
             .stdin(Stdio::piped())

@@ -10,6 +10,7 @@ mod lack;
 mod leash;
 pub mod live;
 mod loans;
+mod parting;
 mod program;
 mod setting;
 mod steady;

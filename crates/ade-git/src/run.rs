@@ -4,6 +4,8 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use ade_core::output_of;
+
 use crate::error::GitError;
 use crate::limit::{Ended, output_while, output_within};
 
@@ -56,7 +58,7 @@ impl<'a> Git<'a> {
     }
 
     pub(crate) fn output(&self, args: &[&str]) -> Result<Output, GitError> {
-        Ok(self.command(args).output()?)
+        Ok(output_of(&mut self.command(args))?)
     }
 
     pub(crate) fn run(&self, args: &[&str]) -> Result<Vec<u8>, GitError> {
@@ -171,4 +173,30 @@ pub(crate) fn failure(args: &[&str], output: &Output) -> GitError {
 
 pub(crate) fn args<'a>(parts: &[&[&'a str]]) -> Vec<&'a str> {
     parts.concat()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::*;
+
+    const LINGERS: &str = "alias.lingers=!printf said; printf wrong >&2; sleep 30 &";
+
+    #[test]
+    fn a_pipe_somebody_took_along_does_not_hold_git_for_ever() {
+        isolate();
+        let folder = tempfile::tempdir().unwrap();
+        let git = Git::at(folder.path());
+        git.run(&["init", "--quiet"]).unwrap();
+        let begun = Instant::now();
+        let output = git.output(&["-c", LINGERS, "lingers"]).unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"said");
+        assert_eq!(output.stderr, b"wrong");
+        assert!(
+            begun.elapsed() < Duration::from_secs(15),
+            "git had ended long ago"
+        );
+    }
 }

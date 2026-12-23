@@ -77,7 +77,8 @@ fn command_for(program: &Path) -> Command {
 }
 
 pub(crate) fn another_usta() -> io::Result<()> {
-    let mut child = command_for(&std::env::current_exe()?)
+    let mut command = command_for(&std::env::current_exe()?);
+    let mut child = ade_core::takes_nothing_along(&mut command)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
