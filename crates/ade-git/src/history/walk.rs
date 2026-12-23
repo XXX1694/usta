@@ -3,7 +3,6 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::Arc;
 
 use super::commit::{Commit, CommitId};
-use super::refs::Refs;
 use crate::error::GitError;
 use crate::repo;
 
@@ -19,61 +18,62 @@ pub(super) struct Walk<'a> {
     waiting: HashMap<u32, Arc<Commit>>,
     turn: u32,
     pub(super) found: Vec<Arc<Commit>>,
+    pub(super) broken: bool,
 }
 
 impl<'a> Walk<'a> {
     pub(super) fn from(
         repo: &'a gix::Repository,
-        refs: &Refs,
+        shallow: &[CommitId],
+        tips: impl Iterator<Item = CommitId>,
         known: Known<'a>,
-    ) -> Result<Self, GitError> {
+    ) -> Self {
         let mut walk = Self {
             repo,
             known,
-            cut: refs.shallow.iter().copied().collect(),
+            cut: shallow.iter().copied().collect(),
             authors: HashMap::new(),
             seen: HashSet::new(),
             queue: BinaryHeap::new(),
             waiting: HashMap::new(),
             turn: 0,
             found: Vec::new(),
+            broken: false,
         };
-        for tip in refs.tips() {
-            walk.enter(tip)?;
+        for tip in tips {
+            walk.enter(tip);
         }
-        Ok(walk)
+        walk
     }
 
-    pub(super) fn go_on(&mut self, limit: usize) -> Result<bool, GitError> {
+    pub(super) fn go_on(&mut self, limit: usize) -> bool {
         while self.found.len() < limit {
             let Some((_, Reverse(turn))) = self.queue.pop() else {
-                return Ok(false);
+                return false;
             };
             let Some(commit) = self.waiting.remove(&turn) else {
                 continue;
             };
             for parent in &commit.parents {
-                self.enter(*parent)?;
+                self.broken |= !self.enter(*parent);
             }
             self.found.push(commit);
         }
-        Ok(!self.queue.is_empty())
+        !self.queue.is_empty()
     }
 
-    fn enter(&mut self, id: CommitId) -> Result<(), GitError> {
+    fn enter(&mut self, id: CommitId) -> bool {
         if !self.seen.insert(id) {
-            return Ok(());
+            return true;
         }
-        let commit = match (self.known)(id) {
-            Some(commit) => Some(commit),
-            None => self.load(id)?,
+        let commit = (self.known)(id).or_else(|| self.load(id).ok().flatten());
+        let Some(commit) = commit else {
+            return false;
         };
-        if let Some(commit) = commit {
-            self.queue.push((commit.seconds, Reverse(self.turn)));
-            self.waiting.insert(self.turn, commit);
-            self.turn += 1;
-        }
-        Ok(())
+        self.queue.push((commit.seconds, Reverse(self.turn)));
+        self.waiting.insert(self.turn, commit);
+        self.turn += 1;
+        true
     }
 
     fn load(&mut self, id: CommitId) -> Result<Option<Arc<Commit>>, GitError> {

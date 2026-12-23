@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::commit::{Commit, CommitId};
 use super::graph::{BEYOND, Graph, place};
-use super::log::Log;
-use super::refs::{Name, NameKind};
+use super::log::{End, Log};
+use super::refs::{Name, NameKind, ORIGIN};
 use super::standing::Standing;
 use super::strands::leads_to;
 
@@ -16,6 +16,7 @@ pub const MOST_OPEN: usize = 4;
 pub struct View {
     pub open: Option<PathBuf>,
     pub at_work: Vec<PathBuf>,
+    pub named: Vec<String>,
     pub since: i64,
     pub every: bool,
 }
@@ -145,14 +146,29 @@ impl Log {
         for name in [here, checked_out] {
             first.extend([name, name.and_then(|name| self.refs.copy_of(name))]);
         }
+        let mine: Vec<usize> = first
+            .iter()
+            .filter_map(|name| self.index_of(*name))
+            .collect();
         first.extend(at_work.iter().map(|(_, name)| Some(*name)));
         for name in first.into_iter().filter_map(|name| self.index_of(name)) {
             reach.take(name);
         }
-        let firsts = reach.chosen.clone();
+        let mut firsts = reach.chosen.clone();
+        firsts.sort_by_key(|at| (!mine.contains(at), *at));
         for name in self.lately(view.since) {
             if !reach.holds(self.refs.names[name].at) {
                 reach.take(name);
+            }
+        }
+        for name in self.when_nothing_is_there() {
+            if reach.heads.is_empty() {
+                reach.take(name);
+            }
+        }
+        for (at, name) in self.refs.names.iter().enumerate() {
+            if name.kind == NameKind::Branch && view.named.contains(&name.text) {
+                reach.take(at);
             }
         }
         let folded = self.folded(&reach.chosen);
@@ -190,7 +206,7 @@ impl Log {
         let mut lately: Vec<(bool, Reverse<i64>, usize)> = names
             .filter(|(_, name)| match name.kind {
                 NameKind::Branch | NameKind::Detached => true,
-                NameKind::Server => !self.is_a_copy(name),
+                NameKind::Server => !self.refs.is_a_copy(name),
                 NameKind::Tag => false,
             })
             .filter_map(|(at, name)| {
@@ -201,9 +217,34 @@ impl Log {
         lately.into_iter().map(|(_, _, at)| at).collect()
     }
 
-    fn is_a_copy(&self, server: &Name) -> bool {
-        let mut names = self.refs.names.iter();
-        names.any(|name| name.copy.as_ref() == Some(&server.text))
+    fn when_nothing_is_there(&self) -> Vec<usize> {
+        let trunk = |name: &Name| {
+            let own = name.kind == NameKind::Branch && Some(&name.text) == self.refs.trunk.as_ref();
+            let theirs = self
+                .refs
+                .trunk
+                .as_ref()
+                .map(|trunk| format!("{ORIGIN}{trunk}"));
+            own || name.kind == NameKind::Server && Some(&name.text) == theirs.as_ref()
+        };
+        let names = self.refs.names.iter().enumerate();
+        let trunks = names.filter(|(_, name)| trunk(name)).map(|(at, _)| at);
+        trunks.chain(self.lately(i64::MIN)).collect()
+    }
+
+    pub(super) fn end_of(&self, graph: &Graph) -> End {
+        let is_cut = |at: u32| match self.end {
+            End::Shallow => {
+                let id = graph.commits[place(at)].id;
+                self.refs.shallow.contains(&id)
+            }
+            _ => graph.parents(at).contains(&BEYOND),
+        };
+        match self.end {
+            End::First | End::Reading => self.end,
+            _ if (0..super::graph::row(graph.len())).any(is_cut) => self.end,
+            _ => End::First,
+        }
     }
 
     fn folded(&self, chosen: &[usize]) -> usize {
@@ -212,7 +253,7 @@ impl Log {
             .filter(|(at, _)| !chosen.contains(at))
             .filter(|(_, name)| match name.kind {
                 NameKind::Branch | NameKind::Detached => true,
-                NameKind::Server => !self.is_a_copy(name),
+                NameKind::Server => !self.refs.is_a_copy(name),
                 NameKind::Tag => false,
             })
             .count()
