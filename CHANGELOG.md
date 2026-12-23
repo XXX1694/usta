@@ -32,8 +32,14 @@
 - Preview goes with the agent from phone to phone. A tab you pick stays until your next message, and the other tab shows the agent's sign while he works there.
 - What the agent does on a device reads like a person says it, in the chat, in the thinking line and under Verification: "Tapped Wait on Pixel 9 Pro", "Opened Settings". No ids, no names of tools.
 
+- When something goes wrong with an agent, the chat says what happened and what to do, in plain words, with one button that helps: a used-up limit with the time it resets, an overloaded server, no connection, an expired sign-in, a model you do not have, a conversation that got too long, a crash, a Claude Code that did not start or asks in its terminal. It goes away by itself when the cause is gone, and Continue picks the work up.
+- Write before the agent is ready: the message waits in sight and goes by itself. It is never typed into a question of Claude Code.
+- The draft and the queued messages come back with their session after a restart. A session that was cut off when Usta closed says so and continues with one press.
+- The sidebar says when a limit that is nearly spent resets.
+
 ### Changed
 
+- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there.
 - A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.
 - Home starts with a sentence that says how many sessions need you, then lists every session in the order of attention. The line under a row fills as its tasks get done.
 - Roles of subagents, actions and states are icons; the word is in the tooltip.
@@ -49,6 +55,7 @@
 
 ### Fixed
 
+- On a busy Mac a new agent could stay "starting" although it was ready, and the first message never went. Its first sign of life now counts from the moment it was launched.
 - Enter in the New session dialog starts the session; it used to close the dialog and start nothing.
 - The New session dialog stays open while a worktree is being prepared.
 - The effort chip keeps its level after a restart.

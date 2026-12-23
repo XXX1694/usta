@@ -23,7 +23,12 @@ pub struct EarlierTitle {
     pub updated_at: DateTime<Utc>,
 }
 
-const HISTORY: [&str; 3] = ["trace_events", "activity_items", "handoff_packets"];
+pub(super) const HISTORY: [&str; 4] = [
+    "trace_events",
+    "activity_items",
+    "handoff_packets",
+    "unsent",
+];
 const NOT_HELD: &str = "id NOT IN (SELECT value FROM json_each(?1))";
 
 pub(super) fn delete(connection: &Connection, id: SessionId) -> Result<(), StoreError> {

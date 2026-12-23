@@ -170,7 +170,9 @@ impl StepView {
         let code = match *event {
             TerminalViewEvent::Exited(code) => code,
             TerminalViewEvent::Failed => None,
-            TerminalViewEvent::Started | TerminalViewEvent::TitleChanged => return,
+            TerminalViewEvent::Started
+            | TerminalViewEvent::Printed
+            | TerminalViewEvent::TitleChanged => return,
         };
         self.ended = Some(code);
         self.cockpit

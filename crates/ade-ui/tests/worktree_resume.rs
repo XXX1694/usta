@@ -79,6 +79,7 @@ fn an_ended_session_resumes_in_its_worktree_until_another_session_takes_it(
         cockpit.state().session(first).unwrap().as_ref().clone()
     });
     known.agent_session = Some(conversation.to_owned());
+    known.prompt = "Do half of the work".to_owned();
     known.touch();
     support::feed(
         &shell,

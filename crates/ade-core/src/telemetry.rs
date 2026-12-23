@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -52,6 +53,10 @@ impl ContextUsage {
 pub struct PlanUsage {
     pub five_hour_percent: u8,
     pub weekly_percent: u8,
+    #[serde(default)]
+    pub five_hour_resets_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub weekly_resets_at: Option<DateTime<Utc>>,
 }
 
 fn percent(part: u64, whole: u64) -> u8 {

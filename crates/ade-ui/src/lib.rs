@@ -71,6 +71,7 @@ mod theme;
 pub mod toasts;
 mod tokens;
 mod tools;
+mod trouble;
 mod widgets;
 mod words;
 

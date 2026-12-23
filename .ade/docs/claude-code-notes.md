@@ -110,6 +110,18 @@ The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.j
 - Usta's `PreToolUse` hook is `async`, so it can arrive after the call. Usta never waits for it: the act is told at once as not proven, and the agent is named when the hook comes. A call without the id, or an id no hook ever names, belongs to the session's agent.
 - `_meta` is not documented by Claude Code. When the key is gone after an update, every act falls back to the session's agent; nothing breaks.
 
+## Starts and failures seen in a terminal (2026-12-23, 2.1.357, signed out, an empty `CLAUDE_CONFIG_DIR`, no cost)
+
+- **A Claude Code that was never set up** shows its choice of a look, then the ways to sign in. No hook fires until that is done. `.claude.json` has no `hasCompletedOnboarding: true` until then.
+- **The question about trust** comes next, with "No, exit" chosen: an Enter typed into it closes Claude Code with exit code 1. No hook fires before a Yes.
+- **What is trusted:** a plain folder with any folder above it that is trusted; a repository only by its own root, or for a worktree by its main repository. A trusted folder above a repository does not count.
+- **Signed out after the first setup** Claude Code starts as usual: `SessionStart` fires, the terminal says "Not logged in". A message fires `UserPromptSubmit`, then `StopFailure` with `authentication_failed` and `last_assistant_message: "Not logged in · Please run /login"`, and no `MessageDisplay`. The recording is `crates/ade-bridge/tests/fixtures/signed_out.jsonl`.
+- **The transcript** gets the same words as an `assistant` line with `isApiErrorMessage: true`, the model `<synthetic>` and a usage of zero. Usta skips such lines.
+- **`SessionStart` means it listens:** a message pasted 0 to 600 ms after it arrived was taken in 6 tries of 6, and in 3 of 3 after an Escape.
+- **A session without a message leaves no transcript.** `--resume` of its id says "No conversation found with session ID", exits with 1 and fires only `SessionEnd`. Usta starts such a session anew.
+- **At a plan limit** (documented, not seen) Claude Code waits in the open session and goes on by itself when the reset is within 24 hours; otherwise, and for an Opus or Sonnet limit, it opens a menu that takes the keyboard. After a sleep of more than about 30 minutes it waits for Enter (`quota_auto_resume_stale`).
+- **Reset times in words** (documented): `resets 3:45pm`, `resets Mon 12:00am`, for a gateway `resets Dec 1`, which is midnight UTC.
+
 ## Failures, sign-in and messages between agents (2026-12-23, 2.1.357)
 
 Documented (hooks, statusline, errors, agent-teams pages), unless a line says "seen".

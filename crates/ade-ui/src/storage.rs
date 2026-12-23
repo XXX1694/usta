@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, EventBus, GateStatus, Recorder, Store, TaskSession, spawn_recorder};
+use ade_core::{
+    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Recorder, Store, TaskSession, Trouble,
+    spawn_recorder,
+};
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
@@ -85,10 +88,33 @@ pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
     Ok(())
 }
 
+fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
+    let known = session.trouble.clone().filter(|known| known.cut_short);
+    let was_in_a_turn = session.agent == AgentKind::Claude
+        && !session.prompt.is_empty()
+        && matches!(
+            session.agent_status,
+            AgentStatus::Working | AgentStatus::NeedsYou
+        );
+    known.or(was_in_a_turn.then(|| {
+        let mut cut = Trouble::new(Cause::Cut).cutting_short(true);
+        cut.since = session.updated_at;
+        cut
+    }))
+}
+
 pub fn rested(mut session: TaskSession) -> TaskSession {
     if session.is_active() {
-        session.agent_status = AgentStatus::Done;
-        session.activity = Some(ENDED_WITH_USTA.to_owned());
+        let cut = cut_with_usta(&session);
+        session.agent_status = match cut {
+            Some(_) => AgentStatus::Failed,
+            None => AgentStatus::Done,
+        };
+        session.activity = Some(match &cut {
+            Some(trouble) => trouble.cause.brief().to_owned(),
+            None => ENDED_WITH_USTA.to_owned(),
+        });
+        session.trouble = cut;
         session.attention = None;
     }
     if session.gate_status == GateStatus::Running {

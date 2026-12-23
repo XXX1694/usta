@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, TaskSession};
+use ade_core::{AgentStatus, Project, ProjectId, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -12,7 +12,7 @@ use super::keys::{Keys, Spot};
 use super::leaf::{Leaf, progress_rule};
 use super::rows::{beside, entry_frame, headed, more_lane, quiet_text};
 use crate::brands::stack_mark;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::format::age;
 use crate::status::status_label;
 use crate::tokens::{Type, leaf as paper, size, space};
@@ -24,6 +24,7 @@ pub(super) const TITLE: &str = "Projects";
 const NOTHING_YET: &str = "No sessions yet";
 const BEGIN: &str = "New session";
 const RESUME: &str = "Resume";
+const NOT_STARTED: &str = "Not started";
 const PLACE: &str = "home-project";
 
 pub(super) fn listed(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<ProjectId> {
@@ -68,9 +69,23 @@ struct Quiet<'a> {
 }
 
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
-    match age(last.updated_at, now).as_str() {
-        "now" => format!("{} now", status_label(last.agent_status)),
-        age => format!("{} {age} ago", status_label(last.agent_status)),
+    let age = age(last.updated_at, now);
+    let is_now = age == "now";
+    match &last.trouble {
+        Some(trouble) if last.agent_status == AgentStatus::Failed => {
+            let brief = trouble.cause.brief();
+            return match is_now {
+                true => brief.to_owned(),
+                false => format!("{brief}, {age} ago"),
+            };
+        }
+        _ if nothing_was_said(last) => return NOT_STARTED.to_owned(),
+        _ => {}
+    }
+    let how = status_label(last.agent_status);
+    match is_now {
+        true => format!("{how} now"),
+        false => format!("{how} {age} ago"),
     }
 }
 
@@ -198,4 +213,34 @@ fn project_row(
             .child(frame)
             .child(progress_rule(None, false, cx)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{Cause, Trouble};
+    use chrono::TimeDelta;
+
+    use super::*;
+
+    #[test]
+    fn a_trouble_is_not_run_together_with_its_time() {
+        let mut last = TaskSession::new("Totals", "fix the total", "/work/shop");
+        last.agent_status = AgentStatus::Failed;
+        last.trouble = Some(Trouble::new(Cause::Cut));
+        let after = |minutes| last.updated_at + TimeDelta::minutes(minutes);
+        assert_eq!(ended(&last, after(0)), "Usta closed while it worked");
+        assert_eq!(
+            ended(&last, after(5)),
+            "Usta closed while it worked, 5m ago"
+        );
+    }
+
+    #[test]
+    fn a_plain_end_keeps_its_time_beside_it() {
+        let mut last = TaskSession::new("Totals", "fix the total", "/work/shop");
+        last.agent_status = AgentStatus::Failed;
+        let after = |minutes| last.updated_at + TimeDelta::minutes(minutes);
+        assert_eq!(ended(&last, after(0)), "Failed now");
+        assert_eq!(ended(&last, after(5)), "Failed 5m ago");
+    }
 }

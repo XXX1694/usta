@@ -3,11 +3,14 @@ mod keys;
 mod mouse;
 mod paint;
 pub mod palette;
+mod told;
 
 use std::rc::Rc;
 
+use ade_core::time;
 use ade_terminal::input::{Key, MouseButton as Reported};
 use ade_terminal::{GridSize, Scroll, Snapshot, SpawnOptions, Terminal, TerminalEvent};
+use chrono::{DateTime, Utc};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{Copy, Paste};
 use gpui_kit::prelude::*;
@@ -45,6 +48,7 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalViewEvent {
     Started,
+    Printed,
     TitleChanged,
     Exited(Option<i32>),
     Failed,
@@ -60,7 +64,10 @@ pub struct TerminalView {
     key: u64,
     focus: FocusHandle,
     link: Link,
+    launched_at: DateTime<Utc>,
     exit: Option<Option<i32>>,
+    signal: Option<i32>,
+    has_printed: bool,
     title: Option<String>,
     snapshot: Option<Rc<Snapshot>>,
     stale: bool,
@@ -91,6 +98,7 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = cx.focus_handle();
+        let launched_at = time::now();
         let spawn = cx.background_spawn(async move { Terminal::spawn(options) });
         let pump = cx.spawn(async move |this, cx| {
             let (terminal, mut events) = match spawn.await {
@@ -125,7 +133,10 @@ impl TerminalView {
             key,
             focus,
             link: Link::Starting,
+            launched_at,
             exit: None,
+            signal: None,
+            has_printed: false,
             title: None,
             snapshot: None,
             stale: true,
@@ -141,21 +152,6 @@ impl TerminalView {
         }
     }
 
-    pub fn title(&self) -> Option<&str> {
-        self.title.as_deref()
-    }
-
-    pub fn exit(&self) -> Option<Option<i32>> {
-        self.exit
-    }
-
-    pub fn failure(&self) -> Option<&str> {
-        match &self.link {
-            Link::Failed(reason) => Some(reason),
-            _ => None,
-        }
-    }
-
     pub fn is_running(&self) -> bool {
         matches!(self.link, Link::Live(_)) && self.exit.is_none()
     }
@@ -167,13 +163,6 @@ impl TerminalView {
     pub fn grid(&self) -> Option<GridSize> {
         match &self.link {
             Link::Live(terminal) => Some(terminal.size()),
-            _ => None,
-        }
-    }
-
-    pub fn screen_text(&self) -> Option<String> {
-        match &self.link {
-            Link::Live(terminal) => Some(terminal.screen_text()),
             _ => None,
         }
     }
@@ -222,7 +211,13 @@ impl TerminalView {
     fn receive(&mut self, batch: Vec<TerminalEvent>, cx: &mut Context<Self>) {
         for event in batch {
             match event {
-                TerminalEvent::Wakeup | TerminalEvent::Bell => {}
+                TerminalEvent::Wakeup => {
+                    if !std::mem::replace(&mut self.has_printed, true) {
+                        cx.emit(TerminalViewEvent::Printed);
+                    }
+                }
+                TerminalEvent::Bell => {}
+                TerminalEvent::Signalled(signal) => self.signal = Some(signal),
                 TerminalEvent::Title(title) => {
                     self.title = Some(title);
                     cx.emit(TerminalViewEvent::TitleChanged);

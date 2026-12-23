@@ -62,6 +62,7 @@ struct Dock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
+    AgentPrinted(SessionId),
     AgentExited {
         session: SessionId,
         code: Option<i32>,
@@ -231,7 +232,7 @@ impl Terminals {
         let id = TabId(self.next);
         self.next += 1;
         let (view, events) = self.start(session, id, &launch, window, cx);
-        if front {
+        if front && !launch.origin.is_told_in_the_chat() {
             view.focus_handle(cx).focus(window, cx);
         }
         let dock = self.docks.entry(session).or_default();
@@ -293,6 +294,7 @@ impl Terminals {
         if self.tab(session, tab).is_some_and(|tab| tab.agent) {
             match event {
                 TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
+                TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
                 TerminalViewEvent::Exited(code) => {
                     cx.emit(TerminalsEvent::AgentExited { session, code });
                 }

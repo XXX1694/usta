@@ -1,0 +1,163 @@
+use ade_core::{Cause, Limit, ModelChoice, SessionId};
+use gpui_kit::{AppContext as _, ClipboardItem, Context, Focusable as _, Window};
+
+use crate::cockpit::Going;
+use crate::session::SessionView;
+use crate::session::slash::{COMMANDS, model_command};
+use crate::toasts::{self, Toast};
+use crate::trouble::report::{Versions, report};
+use crate::trouble::{Act, GO_ON};
+
+const COPIED: &str = "Details copied, without paths and names";
+const COPIED_KEY: &str = "details-copied";
+
+impl SessionView {
+    pub(super) fn act(
+        &mut self,
+        id: SessionId,
+        act: Act,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let cockpit = self.cockpit.clone();
+        match act {
+            Act::GoOn => self.go_on(id, window, cx),
+            Act::Resume | Act::StartAgain => {
+                cockpit.update(cx, |cockpit, cx| cockpit.start_over(id, window, cx));
+                self.focus_composer(window, cx);
+            }
+            Act::SignIn => {
+                cockpit.update(cx, |cockpit, cx| cockpit.sign_in_for(id, window, cx));
+            }
+            Act::Install => {
+                cockpit.update(cx, |cockpit, cx| cockpit.install_for(id, window, cx));
+            }
+            Act::InstallHooks => {
+                let project = cockpit
+                    .read(cx)
+                    .state()
+                    .session(id)
+                    .and_then(|session| session.project_id);
+                if let Some(project) = project {
+                    cockpit.update(cx, |cockpit, cx| cockpit.install_hooks(project, cx));
+                }
+            }
+            Act::PickModel => {}
+            Act::Compact => {
+                self.run_command(COMMANDS[0].text, cx);
+            }
+            Act::EditMessage => {
+                self.recall_older(window, cx);
+                self.focus_composer(window, cx);
+            }
+            Act::SendAgain => {
+                cockpit.update(cx, |cockpit, cx| cockpit.send_again(id, cx));
+            }
+            Act::ShowTerminal | Act::AnswerThere => {
+                cockpit.update(cx, |cockpit, cx| cockpit.show_agent_terminal(window, cx));
+            }
+            Act::OpenShell => {
+                cockpit.update(cx, |cockpit, cx| cockpit.new_terminal(window, cx));
+            }
+            Act::OpenPage(page) => cx.open_url(page),
+        }
+        cx.notify();
+    }
+
+    pub(in crate::session) fn resume(
+        &mut self,
+        id: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.resume_session(id, window, cx) || cockpit.start_over(id, window, cx)
+        });
+    }
+
+    pub(in crate::session) fn follow_the_agent(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let gives_back = self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.restart_the_signed_in(window, cx);
+            cockpit.hands_back_the_keyboard()
+        });
+        if gives_back {
+            self.composer.focus_handle(cx).focus(window, cx);
+        }
+        self.take_back_unsent(window, cx);
+    }
+
+    fn go_on(&mut self, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        let cut_short = self.cockpit.read(cx).returns(id);
+        let going = self
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.go_on(id, window, cx));
+        match going {
+            Going::Sent => self.note_sent(id, GO_ON, cx),
+            Going::Returning if cut_short => self.queue_first(id, GO_ON, cx),
+            Going::Returning | Going::Nowhere => {}
+        }
+        self.focus_composer(window, cx);
+    }
+
+    pub(in crate::session) fn pick_model(&mut self, model: ModelChoice, cx: &mut Context<Self>) {
+        let Some(id) = self.shown else {
+            return;
+        };
+        let is_told = self.run_command(&model_command(model), cx);
+        self.cockpit.update(cx, |cockpit, cx| {
+            if !is_told {
+                cockpit.keep_model(id, model, cx);
+            }
+            let helps = cockpit
+                .state()
+                .session(id)
+                .and_then(|session| session.trouble.as_ref())
+                .is_some_and(|trouble| match &trouble.cause {
+                    Cause::Limit(Limit::Model(family)) => family != model.label(),
+                    Cause::ModelMissing => {
+                        trouble.model.as_deref().and_then(ModelChoice::named) != Some(model)
+                    }
+                    Cause::Overloaded => true,
+                    _ => false,
+                });
+            if helps {
+                cockpit.ease(id, cx);
+            }
+        });
+    }
+
+    pub(super) fn copy_details(
+        &mut self,
+        id: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let cockpit = self.cockpit.read(cx);
+        let trouble = cockpit
+            .state()
+            .session(id)
+            .and_then(|session| session.trouble.clone());
+        let Some(trouble) = trouble else {
+            return;
+        };
+        let claude = cockpit
+            .terminals()
+            .read(cx)
+            .claude_version()
+            .map(|version| version.to_string());
+        let read = cx.background_spawn(async move { report(&trouble, &Versions::read(claude)) });
+        cx.spawn_in(window, async move |_, cx| {
+            let told = read.await;
+            cx.update(|window, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(told));
+                toasts::push(Toast::info(COPIED).key(COPIED_KEY), window, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
