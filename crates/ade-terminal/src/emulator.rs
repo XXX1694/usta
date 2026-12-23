@@ -59,6 +59,10 @@ impl Emulator {
         screen::foot(&self.term, count)
     }
 
+    pub fn whole_text(&self) -> String {
+        screen::whole_text(&self.term)
+    }
+
     pub fn modes(&self) -> InputModes {
         screen::modes(&self.term)
     }

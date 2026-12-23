@@ -2,6 +2,7 @@ use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::{Dimensions, Scroll as GridScroll};
 use alacritty_terminal::index::{Column, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Term, TermMode, viewport_to_point};
 
 use crate::grid_size::GridSize;
@@ -68,6 +69,31 @@ pub(crate) fn foot<L>(term: &Term<L>, count: usize) -> Vec<String> {
         .collect();
     found.reverse();
     found
+}
+
+pub(crate) fn whole_text<L>(term: &Term<L>) -> String {
+    let grid = term.grid();
+    let edge = term.last_column();
+    let mut text = String::new();
+    for line in (0..term.screen_lines()).filter_map(|line| i32::try_from(line).ok()) {
+        let row = &grid[Line(line)];
+        let told: String = (0..term.columns())
+            .map(|column| row[Column(column)].c)
+            .collect();
+        if row[edge].flags.contains(Flags::WRAPLINE) {
+            text.push_str(&told);
+            continue;
+        }
+        let is_cut = !row[edge].c.is_whitespace();
+        let whole = match is_cut {
+            true => told.trim_end_matches(|letter: char| !letter.is_whitespace()),
+            false => told.as_str(),
+        };
+        text.push_str(whole.trim_end());
+        text.push('\n');
+    }
+    text.truncate(text.trim_end().len());
+    text
 }
 
 pub(crate) fn modes<L>(term: &Term<L>) -> InputModes {

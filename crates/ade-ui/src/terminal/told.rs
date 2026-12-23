@@ -72,6 +72,13 @@ impl TerminalView {
             _ => None,
         }
     }
+
+    pub fn whole_text(&self) -> Option<String> {
+        match &self.link {
+            Link::Live(terminal) => Some(terminal.whole_text()),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]

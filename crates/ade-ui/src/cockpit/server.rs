@@ -3,7 +3,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use ade_core::{SessionId, Surface};
-use ade_project::{Ended, ProjectError, Run, moved_to, served_at, why_it_ended};
+use ade_project::{Ended, ProjectError, Run, where_it_stands, why_it_ended};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, PanelTab, RunState, Saved};
@@ -165,22 +165,30 @@ impl Cockpit {
 
     fn has_not_said_where(&self, id: SessionId, cx: &App) -> bool {
         let is_running = matches!(self.run_state(id, cx), RunState::Running(_));
-        is_running && self.servers.stands_at(id).is_none()
+        is_running && !self.is_where_it_belongs(id)
+    }
+
+    fn is_where_it_belongs(&self, id: SessionId) -> bool {
+        let planned = self.planned_address(id);
+        let said = self.servers.stands_at(id);
+        said.is_some_and(|said| planned.is_none_or(|planned| planned == said))
     }
 
     fn read_where_it_stands(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        let is_running = matches!(self.run_state(id, cx), RunState::Running(_));
-        if !is_running || self.servers.stands_at(id).is_some() {
+        if !self.has_not_said_where(id, cx) {
             return;
         }
         let tab = self.terminals.read(cx).named(id, RUN_TAB);
-        let printed = tab.and_then(|tab| tab.view.read(cx).screen_text());
-        let Some(served) = printed.as_deref().and_then(served_at) else {
+        let printed = tab.and_then(|tab| tab.view.read(cx).whole_text());
+        let planned = self.planned_address(id);
+        let Some(address) = printed.and_then(|printed| where_it_stands(planned, &printed)) else {
             return;
         };
-        let address = moved_to(self.planned_address(id), &served);
-        self.servers.said.insert(id, address);
-        cx.notify();
+        let comes_back = planned == Some(address.as_str());
+        if comes_back || self.servers.stands_at(id).is_none() {
+            self.servers.said.insert(id, address);
+            cx.notify();
+        }
     }
 
     pub fn door_answers(&self, id: SessionId) -> Option<bool> {
