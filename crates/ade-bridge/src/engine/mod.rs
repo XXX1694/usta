@@ -3,10 +3,13 @@ mod crew;
 mod events;
 mod forget;
 mod gates;
+mod hand_in;
 mod handover;
 mod learn;
+mod letters;
 mod messages;
 mod questions;
+mod roster;
 mod running;
 mod tools;
 mod transcript;
@@ -30,6 +33,7 @@ use asks::Ask;
 use crew::Crew;
 use gates::GateRun;
 use messages::Streaming;
+use roster::Roster;
 use running::Tools;
 use turn::{Compaction, Turn};
 
@@ -43,6 +47,7 @@ const ROUND: Duration = Duration::from_secs(30);
 pub(crate) struct Live {
     session: TaskSession,
     crew: Crew,
+    roster: Roster,
     turn: Turn,
     compaction: Option<Compaction>,
     stirred: Instant,
@@ -69,6 +74,7 @@ impl Live {
         Self {
             session,
             crew: Crew::default(),
+            roster: Roster::default(),
             turn: Turn::default(),
             compaction: None,
             stirred: Instant::now(),

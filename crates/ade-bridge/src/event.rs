@@ -157,6 +157,12 @@ pub enum HookKind {
     SubagentStop {
         #[serde(default)]
         agent_transcript_path: Option<PathBuf>,
+        #[serde(default)]
+        last_assistant_message: Option<String>,
+    },
+    TeammateIdle {
+        #[serde(default)]
+        teammate_name: String,
     },
     TaskCreated {
         #[serde(default)]

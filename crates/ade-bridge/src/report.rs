@@ -16,6 +16,16 @@ pub(crate) struct Report {
     pub(crate) status: Option<String>,
     pub(crate) summary: String,
     pub(crate) result: Option<String>,
+    pub(crate) used: Option<Used>,
+    pub(crate) call: Option<String>,
+    pub(crate) handed_back: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Used {
+    pub(crate) tokens: u64,
+    pub(crate) tools: u32,
+    pub(crate) milliseconds: u64,
 }
 
 impl Report {
@@ -34,6 +44,19 @@ impl Report {
             status: field("status"),
             summary: field("summary")?,
             result: field("result"),
+            used: field("subagent_tokens").and_then(|tokens| {
+                Some(Used {
+                    tokens: tokens.parse().ok()?,
+                    tools: field("tool_uses")
+                        .and_then(|it| it.parse().ok())
+                        .unwrap_or(0),
+                    milliseconds: field("duration_ms")
+                        .and_then(|it| it.parse().ok())
+                        .unwrap_or(0),
+                })
+            }),
+            call: field("tool-use-id"),
+            handed_back: false,
         })
     }
 }
@@ -67,6 +90,9 @@ fn message(text: &str) -> Option<(Report, &str)> {
         status: handed_back.then(|| COMPLETED.to_owned()),
         summary: if handed_back { REPORTED } else { WROTE }.to_owned(),
         result: Some(said.trim().to_owned()),
+        used: None,
+        call: None,
+        handed_back,
     };
     Some((report, after))
 }

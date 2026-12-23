@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use ade_core::deeds::{self, Tense};
-use ade_core::{EventId, ToolStatus, TraceEvent, TracePayload};
+use ade_core::{Delivery, EventId, ToolStatus, TraceEvent, TracePayload};
 use serde_json::Value;
 
 use crate::agent::{Agent, Whose};
@@ -135,6 +135,14 @@ pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
             input,
             output: said,
             status: done,
+        },
+        TracePayload::Letter {
+            to, member, text, ..
+        } if done == ToolStatus::Failed => TracePayload::Letter {
+            to,
+            member,
+            text,
+            delivery: Delivery::lost(said.as_deref().unwrap_or_default()),
         },
         other => other,
     };
