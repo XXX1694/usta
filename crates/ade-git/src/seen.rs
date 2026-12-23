@@ -146,13 +146,8 @@ fn staged_unseen(
         .map(|file| (file.path.clone(), file))
         .collect();
     let is_seen = |file: &FileStatus, now: Option<FileDiff>| {
-        let known = seen.statuses.iter().find(|known| known.path == file.path);
-        let is_whole = |file: &FileStatus| file.unstaged.is_none();
-        known.is_some_and(|known| {
-            let compares = is_whole(known) && is_whole(file);
-            let shown = seen.files.iter().find(|shown| shown.path == file.path);
-            known.staged == file.staged && (!compares || now.as_ref() == shown)
-        })
+        let shown = seen.files.iter().find(|shown| shown.path == file.path);
+        seen.statuses.contains(file) && now.as_ref() == shown
     };
     let came = snapshot::statuses(repo)?.into_iter().filter(|file| {
         let is_staged = file.staged.is_some() && !file.is_conflicted();

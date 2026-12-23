@@ -24,6 +24,8 @@ const SECRETS: [&str; 10] = [
 const SHORT_SECRETS: [&str; 8] = [
     "pwd", "key", "keys", "apikey", "token", "tokens", "pin", "bearer",
 ];
+const LETTERS_OF_A_WORD: usize = 24;
+const PARTS_OF_A_HOST: usize = 3;
 const ENDS_OF_AN_ADDRESS: [&str; 17] = [
     "com", "net", "org", "io", "dev", "app", "ai", "co", "ru", "kz", "uk", "de", "eu", "local",
     "internal", "lan", "corp",
@@ -46,6 +48,8 @@ fn tells(word: &str) -> bool {
         || word.starts_with(PAGE)
         || word.contains(ABOVE)
         || word.contains(OTHER_SLASH)
+        || is_given_a_value(&word)
+        || is_too_long_for_a_word(&word)
         || is_an_address(&word)
         || word
             .split(|letter: char| !letter.is_alphanumeric())
@@ -57,12 +61,33 @@ fn is_secret(part: &str) -> bool {
     SHORT_SECRETS.contains(&part) || SECRETS.iter().any(|secret| part.starts_with(secret))
 }
 
+fn is_given_a_value(word: &str) -> bool {
+    word.split_once('=')
+        .is_some_and(|(name, value)| !name.is_empty() && !value.trim_matches('=').is_empty())
+}
+
+fn is_too_long_for_a_word(word: &str) -> bool {
+    word.split(|letter: char| !letter.is_alphanumeric())
+        .any(|part| part.chars().count() > LETTERS_OF_A_WORD)
+}
+
+fn is_a_host(host: &str) -> bool {
+    let parts = || host.split('.');
+    parts().count() >= PARTS_OF_A_HOST
+        && parts().all(|part| {
+            part.chars().any(char::is_alphabetic)
+                && part
+                    .chars()
+                    .all(|letter| letter.is_alphanumeric() || letter == '-')
+        })
+}
+
 fn is_an_address(word: &str) -> bool {
     let host = word.split([':', '/']).next().unwrap_or(word);
     let ends = host.rsplit_once('.').map(|(_, end)| end);
     let is_numbers =
         host.split('.').count() == 4 && host.split('.').all(|part| part.parse::<u8>().is_ok());
-    is_numbers || ends.is_some_and(|end| ENDS_OF_AN_ADDRESS.contains(&end))
+    is_numbers || is_a_host(host) || ends.is_some_and(|end| ENDS_OF_AN_ADDRESS.contains(&end))
 }
 
 fn is_mixed(word: &str) -> bool {

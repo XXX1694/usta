@@ -184,3 +184,38 @@ fn a_long_list_goes_in_whole() {
     assert_eq!(made(&repo).len(), 450);
     assert!(snapshot(&repo.root).unwrap().is_clean());
 }
+
+#[test]
+fn what_somebody_added_to_a_half_staged_file_is_shown_first() {
+    let repo = Repo::new();
+    repo.write("half.js", "one\n");
+    repo.commit_all("Start");
+    repo.write("half.js", "one\ntwo\n");
+    repo.git(&["add", "half.js"]);
+    repo.write("half.js", "one\ntwo\nthree\n");
+    let look = look(&repo);
+    repo.write("half.js", "one\ntwo\nSECRET=1\n");
+    repo.git(&["add", "half.js"]);
+    repo.write("half.js", "one\ntwo\nSECRET=1\nfour\n");
+    let before = repo.git(&["rev-parse", "HEAD"]);
+
+    assert_eq!(changed_meanwhile(&repo, commits(&repo, &look)), ["half.js"]);
+
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
+}
+
+#[test]
+fn a_half_staged_file_nobody_touched_goes_in_as_it_is_staged() {
+    let repo = Repo::new();
+    repo.write("half.js", "one\n");
+    repo.commit_all("Start");
+    repo.write("half.js", "one\ntwo\n");
+    repo.git(&["add", "half.js"]);
+    repo.write("half.js", "one\ntwo\nthree\n");
+    let look = look(&repo);
+
+    commits(&repo, &look).unwrap();
+
+    assert_eq!(repo.git(&["show", "HEAD:half.js"]), "one\ntwo");
+    assert_eq!(repo.read("half.js"), "one\ntwo\nthree\n");
+}

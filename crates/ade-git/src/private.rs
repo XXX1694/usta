@@ -1,7 +1,7 @@
 pub(crate) const SECRETS: [&str; 3] = [".env", ".env.*", "!.env.example"];
 const ENVIRONMENT: &str = ".env";
 const FOR_EVERYBODY: [&str; 5] = [".example", ".sample", ".template", ".dist", ".pub"];
-const WHOLE_NAMES: [&str; 7] = [
+const WHOLE_NAMES: [&str; 12] = [
     ".netrc",
     ".pgpass",
     ".pypirc",
@@ -9,9 +9,20 @@ const WHOLE_NAMES: [&str; 7] = [
     ".git-credentials",
     ".dockercfg",
     "service-account.json",
+    ".envrc",
+    ".npmrc",
+    "kubeconfig",
+    "token",
+    "token.txt",
 ];
-const KEPT_IN: [&str; 3] = [".ssh", ".aws", ".gnupg"];
-const ENDS: [&str; 10] = [
+const KEYS_OF_A_CLOUD: [&str; 4] = [
+    "firebase-adminsdk",
+    "serviceaccount",
+    "service-account",
+    "service_account",
+];
+const KEPT_IN: [&str; 4] = [".ssh", ".aws", ".gnupg", ".kube"];
+const ENDS: [&str; 14] = [
     ".env",
     ".pem",
     ".key",
@@ -22,6 +33,10 @@ const ENDS: [&str; 10] = [
     ".keystore",
     ".kdbx",
     ".ppk",
+    ".tfvars",
+    ".tfstate",
+    ".tfstate.backup",
+    ".ovpn",
 ];
 const KEYS_OF_SSH: [&str; 4] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
 const NAMED_SECRET: [&str; 4] = ["secret", "credential", "password", "client_secret"];
@@ -42,6 +57,11 @@ pub fn is_private(path: &str) -> bool {
         || KEYS_OF_SSH.iter().any(|key| name.starts_with(key))
         || folders.split('/').any(|folder| KEPT_IN.contains(&folder))
         || is_named_secret(name)
+        || is_key_of_a_cloud(name)
+}
+
+fn is_key_of_a_cloud(name: &str) -> bool {
+    name.ends_with(".json") && KEYS_OF_A_CLOUD.iter().any(|key| name.contains(key))
 }
 
 fn is_named_secret(name: &str) -> bool {
@@ -70,6 +90,15 @@ mod tests {
             "secrets.yaml",
             "config/credentials.json",
             "credentials",
+            "serviceAccountKey.json",
+            "shop-1a2b-firebase-adminsdk-x9.json",
+            ".envrc",
+            "web/.npmrc",
+            "infra/prod.tfvars",
+            "infra/terraform.tfstate",
+            "kubeconfig",
+            ".kube/config",
+            "token.txt",
         ] {
             assert!(is_private(path), "{path}");
         }
@@ -87,6 +116,10 @@ mod tests {
             "src/credentials_form.tsx",
             "docs/keys.md",
             "id_card.svg",
+            "src/token.rs",
+            "src/service_account.rs",
+            "infra/main.tf",
+            "infra/prod.tfvars.example",
             "README.md",
         ] {
             assert!(!is_private(path), "{path}");
