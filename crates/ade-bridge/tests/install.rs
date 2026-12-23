@@ -66,7 +66,7 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
     assert_eq!(guard["matcher"], "Bash");
     assert_eq!(
         guard["hooks"][0]["command"],
-        forwarder.command("ask", "PreToolUse")
+        forwarder.command("guard", "PreToolUse")
     );
     assert_eq!(guard["hooks"][0]["timeout"], 10);
     let edits = &written["hooks"]["PreToolUse"][3];
@@ -75,7 +75,7 @@ fn a_project_without_settings_gets_every_hook_and_the_status_line() {
     assert_eq!(edits["hooks"][0]["async"], Value::Null);
     assert_eq!(
         edits["hooks"][0]["command"],
-        forwarder.command("ask", "PreToolUse")
+        forwarder.command("guard", "PreToolUse")
     );
     assert_eq!(
         written["hooks"]["SessionStart"][0]["hooks"][0]["async"],

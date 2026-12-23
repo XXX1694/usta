@@ -1,6 +1,8 @@
 mod backlog;
+mod weight;
 
 use std::future::Future;
+use std::pin::pin;
 use std::sync::Arc;
 
 use tokio::sync::{mpsc, oneshot, watch};
@@ -47,7 +49,7 @@ pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> R
         let mut closed = false;
         while !closed {
             let mut waiting = Vec::new();
-            let retry_at = backlog.retry_at();
+            let due_at = backlog.due_at();
             tokio::select! {
                 biased;
                 heard = subscription.recv() => closed = take(heard, &mut backlog),
@@ -55,8 +57,8 @@ pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> R
                     Some(ask) => waiting.push(ask),
                     None => listening = false,
                 },
-                () = tokio::time::sleep_until(retry_at.unwrap_or_else(Instant::now)),
-                    if retry_at.is_some() => {}
+                () = tokio::time::sleep_until(due_at.unwrap_or_else(Instant::now)),
+                    if due_at.is_some() => {}
             }
             while let Ok(ask) = asked.try_recv() {
                 waiting.push(ask);
@@ -66,32 +68,45 @@ pub fn spawn_recorder(store: Arc<Store>, mut subscription: BusSubscription) -> R
                     Some(heard) => closed = take(heard, &mut backlog),
                     None => break,
                 }
-                if backlog.has_a_full_batch() {
-                    backlog.write(&store).await;
-                }
             }
-            let due = backlog.retry_at().is_none_or(|at| Instant::now() >= at);
+            let due = backlog.due_at().is_some_and(|at| Instant::now() >= at);
+            let mut late = Backlog::default();
             if due || closed || !waiting.is_empty() {
-                backlog.write(&store).await;
+                closed |= write(&store, &mut backlog, &mut subscription, &mut late).await;
             }
             for ask in waiting {
                 let _ = ask.send(backlog.is_empty());
             }
+            backlog.append(late);
         }
         finish(&store, backlog).await;
     });
     Recorder { task, asks, outage }
 }
 
+async fn write(
+    store: &Arc<Store>,
+    backlog: &mut Backlog,
+    subscription: &mut BusSubscription,
+    late: &mut Backlog,
+) -> bool {
+    let mut closed = false;
+    let mut writing = pin!(backlog.write(store));
+    loop {
+        tokio::select! {
+            biased;
+            () = &mut writing => return closed,
+            heard = subscription.recv(), if !closed => closed = take(heard, late),
+        }
+    }
+}
+
 async fn finish(store: &Arc<Store>, mut backlog: Backlog) {
     for _ in 0..ATTEMPTS_AT_CLOSE {
-        let Some(retry_at) = backlog.retry_at() else {
+        let Some(due_at) = backlog.due_at() else {
             break;
         };
-        if backlog.is_empty() {
-            break;
-        }
-        tokio::time::sleep_until(retry_at).await;
+        tokio::time::sleep_until(due_at).await;
         backlog.write(store).await;
     }
     if !backlog.is_empty() {

@@ -180,7 +180,9 @@ fn starting_again_and_a_claude_tab_follow_what_the_session_uses_now(cx: &mut Tes
         });
     });
     wait_until(cx, "the agent to start again", |_| {
-        agent.arguments().ends_with(" --model sonnet --effort low")
+        agent
+            .arguments()
+            .ends_with(" --model sonnet --effort low --fallback-model haiku")
     });
 
     changed.orchestrates = true;

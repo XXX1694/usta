@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/ade-bench",
     "crates/ade-board",
     "crates/ade-bridge",
     "crates/ade-core",

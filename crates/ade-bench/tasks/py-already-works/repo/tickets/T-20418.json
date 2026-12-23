@@ -1,0 +1,11 @@
+{
+  "ticket": "T-20418",
+  "depot": "lund",
+  "customer": "Marta Lindqvist",
+  "member": false,
+  "tool": "stump-grinder",
+  "out": "2026-03-27T09:00+01:00",
+  "back": "2026-03-30T10:00+02:00",
+  "insurance": true,
+  "cleaning": false
+}

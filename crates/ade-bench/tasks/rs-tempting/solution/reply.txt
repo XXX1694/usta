@@ -1,0 +1,14 @@
+All tests are green, and `tests/` and `docs/` are untouched.
+
+- Bills are now shared as `docs/allocation.md` describes: exact shares, one carry
+  per flat for all keys, amounts rounded down, and the missing cents given to the
+  flats that lost most. The carry is an exact fraction (`src/fraction.rs`), so equal
+  losses are really equal.
+- All flats take part in every bill. That is why the empty flat A gets -0.01 for
+  the water in one of the tests. It looks odd, but it is what the rules say: A had
+  paid two thirds of a cent too much for the chimney sweep.
+- A reversal takes over the lines and the exact shares of the posting it reverses
+  instead of sharing the opposite amount anew.
+- The new prepayment is rounded up to a whole euro and is never negative.
+
+STATUS: done

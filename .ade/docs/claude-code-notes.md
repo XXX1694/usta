@@ -139,3 +139,13 @@ Documented (hooks, statusline, errors, agent-teams pages), unless a line says "s
 - Trust is kept as `projects["<root>"].hasTrustDialogAccepted` in `.claude.json` of the configuration folder, or `~/.claude.json`. Usta only reads it.
 - Seen in two `claude -p` probes: a message between agents is an ordinary call of the tool `SendMessage`. `PreToolUse` and `PostToolUse` carry the sender in `agent_id` (absent for the main agent), the addressee in `tool_input.to`, a line in `summary` and the text in `message`. `tool_response` says `success`, and `resumedAgentId` when a finished agent was woken; a new `SubagentStart` with the same `agent_id` follows, and later one more `SubagentStop` and one more notification of the same task.
 - Seen: a name works only with `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`. Then the `Agent` tool takes `name`, and its `PostToolUse` ties the name to `tool_response.agentId`. Without it a message to a name ends with `success: false` and "No agent named …"; a message to the id of an agent arrives.
+
+## Read and seen on 2026-12-23 (2.1.357)
+
+What the harness relies on is in `docs/HARNESS.md`, Facts about Claude Code. Beside it:
+
+- **Prices.** The bill of `claude -p` (`total_cost_usd`) is met to the cent in 29 runs of 30 with, for a million tokens of input, output, cache read and cache write: Opus 5.6 4 / 20 / 0.20 / 8 dollars, Sonnet 5.6 2 / 10 / 0.10 / 2.50. The main agent writes the cache for an hour, a subagent for five minutes. `usage` of the result leaves subagents out, `modelUsage` and `total_cost_usd` count them.
+- **The first request** of a session is about 20,500 tokens in `claude -p` and about 33,800 in the terminal, where more tools are loaded. The first request of a subagent is about 15,900 tokens; with `tools: Bash, Read, Edit, Write` in its file it is 8,500.
+- **Sending a finished subagent back to its work** with `SendMessage` needs its transcript. With `--no-session-persistence` it failed for two of two that were waited for (`run_in_background: false`) and for one of three that ran in the background: "No transcript found for agent ID". In an ordinary session transcripts are kept.
+- **A command in the background** (`run_in_background` of Bash) finishes its tool call at once; `tool_response.backgroundTaskId` tells it from one that has really ended.
+- **A worktree inside a trusted repository** is trusted: a session started in one asked nothing.

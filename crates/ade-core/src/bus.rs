@@ -4,11 +4,14 @@ use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
 use crate::activity::ActivityItem;
+use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, SessionId};
 use crate::project::Project;
+use crate::proof::Proof;
 use crate::reply::UserReply;
 use crate::session::TaskSession;
+use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
 
 #[non_exhaustive]
@@ -22,6 +25,10 @@ pub enum BusEvent {
     SessionDeleted(SessionId),
     Activity(Arc<ActivityItem>),
     Reply(Arc<UserReply>),
+    Checkpoint(SessionId, Arc<CheckpointNews>),
+    GoBack(Arc<GoBack>),
+    Proof(Arc<Proof>),
+    AgentSpent(SessionId, Arc<AgentSpent>),
 }
 
 #[derive(Clone, Debug)]
@@ -67,6 +74,14 @@ impl EventBus {
 
     pub fn publish_reply(&self, reply: UserReply) -> usize {
         self.publish(BusEvent::Reply(Arc::new(reply)))
+    }
+
+    pub fn publish_checkpoint(&self, session: SessionId, news: CheckpointNews) -> usize {
+        self.publish(BusEvent::Checkpoint(session, Arc::new(news)))
+    }
+
+    pub fn go_back(&self, wanted: GoBack) -> usize {
+        self.publish(BusEvent::GoBack(Arc::new(wanted)))
     }
 
     pub fn subscribe(&self) -> BusSubscription {

@@ -149,3 +149,20 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
     assert_eq!(kept.effort, None);
     assert!(!kept.orchestrates);
 }
+
+#[test]
+fn how_a_session_leads_its_team_comes_back_from_the_store() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
+    for (orchestrates, by_size) in [(false, false), (true, false), (true, true)] {
+        let session = TaskSession::new("Cart", "", "/work/shop")
+            .orchestrating(orchestrates)
+            .choosing_the_team_by_size(by_size);
+        store.upsert_session(&session).unwrap();
+        let kept = store.session(session.id).unwrap().unwrap();
+        assert_eq!(
+            (kept.orchestrates, kept.team_by_size),
+            (orchestrates, by_size)
+        );
+    }
+}

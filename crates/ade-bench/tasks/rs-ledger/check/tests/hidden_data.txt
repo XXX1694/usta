@@ -1,0 +1,24 @@
+account | W-7 | 2022-12-31 | Workshop
+tariff  | W-7 | 6.90 | 400.00 | 13.25
+order   | W-7 | 2022-12-31 | monthly | -815.40 | Rent
+order   | W-7 | 2023-01-31 | quarterly | -129.99 | Insurance
+order   | W-7 | 2023-02-28 | yearly | -48.00 | Licence
+entry   | W-7 | 2022-12-31 | 2,100.00 | Opening deposit
+entry   | W-7 | 2023-01-30 | 730.25 | Repair of a table
+entry   | W-7 | 2023-02-27 | 655.10 | Six chairs
+entry   | W-7 | 2023-02-28 | -12.35 | Glue
+entry   | W-7 | 2023-03-28 | 940.00 | Cupboard
+entry   | W-7 | 2023-03-30 | -77.77 | Oak
+entry   | W-7 | 2023-04-29 | 1,015.00 | Staircase
+entry   | W-7 | 2023-05-30 | -350.00 | Saw blade
+entry   | W-7 | 2023-06-29 | 2,480.60 | Kitchen
+entry   | W-7 | 2023-07-30 | -640.00 | Varnish
+entry   | W-7 | 2023-08-30 | 799.99 | Two benches
+entry   | W-7 | 2023-09-29 | 1.01 | Correction
+entry   | W-7 | 2023-10-30 | 500.00 | Shelf
+entry   | W-7 | 2023-11-29 | 2,000.00 | Shop counter
+entry   | W-7 | 2023-12-30 | -20.00 | Donation
+entry   | W-7 | 2024-01-30 | 610.00 | Door
+entry   | W-7 | 2024-02-28 | 88.00 | Stool
+entry   | W-7 | 2024-02-29 | 415.00 | Frame
+entry   | W-7 | 2024-03-29 | 1,200.00 | Table

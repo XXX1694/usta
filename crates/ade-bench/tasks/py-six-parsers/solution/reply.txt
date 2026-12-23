@@ -1,0 +1,5 @@
+All six modules are built after their documents: `duration`, `cron`, `version_range`, `table`, `pathglob` and `settings`. Each one is a single file that uses only the standard library and `textforms/common.py`; `common.py` and the documents are unchanged.
+
+Every module has its tests in `tests/test_<module>.py`, with the examples of the documents, the errors and the line numbers of errors. `python3 -m unittest` passes.
+
+STATUS: done

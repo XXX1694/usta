@@ -3,6 +3,7 @@ use ade_core::{AgentKind, ModelChoice, PermissionMode, TaskSession};
 use super::preset::Offer;
 
 const ORCHESTRATOR: &str = include_str!("orchestrator.txt");
+const BY_SIZE: &str = include_str!("by-size.txt");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Conversation<'a> {
@@ -41,11 +42,27 @@ pub(super) fn launch_line(
     }
     if session.orchestrates {
         line.push_str(" --append-system-prompt ");
-        line.push_str(&ade_bridge::quote(ORCHESTRATOR.trim()));
+        line.push_str(&ade_bridge::quote(instructions(session).trim()));
+    }
+    if let Some(stand_in) = stand_in(session) {
+        line.push_str(" --fallback-model ");
+        line.push_str(stand_in.alias());
     }
     line.push_str(&conversation.flags());
     line.extend(tools.map(|tools| tools.flags(session.id)));
     line
+}
+
+fn stand_in(session: &TaskSession) -> Option<ModelChoice> {
+    ModelChoice::named(session.model.as_deref()?)?.stands_in()
+}
+
+fn instructions(session: &TaskSession) -> &'static str {
+    if session.team_by_size {
+        BY_SIZE
+    } else {
+        ORCHESTRATOR
+    }
 }
 
 pub(super) fn tab_line(
@@ -105,7 +122,7 @@ mod tests {
         let line = line(&session(), Conversation::New);
         assert_eq!(
             line,
-            "exec claude --permission-mode auto --model opus --effort high"
+            "exec claude --permission-mode auto --model opus --effort high --fallback-model sonnet"
         );
     }
 
@@ -126,12 +143,15 @@ mod tests {
             ]
         );
         assert_eq!(words[7], ORCHESTRATOR.trim());
-        assert_eq!(words[8..], ["--resume", ID]);
+        assert_eq!(words[8..], ["--fallback-model", "sonnet", "--resume", ID]);
     }
 
     #[test]
     fn the_last_conversation_is_continued_with_the_same_settings() {
-        assert!(line(&session(), Conversation::Last).ends_with(" --effort high --continue"));
+        assert!(
+            line(&session(), Conversation::Last)
+                .ends_with(" --effort high --fallback-model sonnet --continue")
+        );
     }
 
     #[test]
@@ -176,6 +196,22 @@ mod tests {
             line(&stored, Conversation::New),
             "exec claude --permission-mode auto"
         );
+    }
+
+    #[test]
+    fn a_busy_model_has_a_stand_in_and_the_smallest_has_none() {
+        let line = |model: &str| line(&session().with_model(model), Conversation::New);
+        assert!(line("Fable").ends_with(" --fallback-model opus"));
+        assert!(!line("Haiku").contains("--fallback-model"));
+    }
+
+    #[test]
+    fn a_session_that_chooses_its_team_by_size_is_told_so() {
+        let by_size = session()
+            .orchestrating(true)
+            .choosing_the_team_by_size(true);
+        let words = words(&line(&by_size, Conversation::New));
+        assert_eq!(words[7], BY_SIZE.trim());
     }
 
     #[test]

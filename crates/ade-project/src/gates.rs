@@ -1,6 +1,10 @@
+mod digest;
 mod running;
+#[cfg(unix)]
+mod state;
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -8,12 +12,15 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 use crate::config::{Check, Gates};
+use digest::digest;
 pub use running::stop_all;
 use running::{Group, stopped};
+#[cfg(unix)]
+pub use state::FilesState;
 
-const KEPT_OUTPUT: usize = 64 * 1024;
-const TOLD_PER_CHECK: usize = 12 * 1024;
-const TOLD_IN_ALL: usize = 30 * 1024;
+const KEPT_OUTPUT: usize = 128 * 1024;
+const TOLD_PER_CHECK: usize = 3 * 1024;
+const TOLD_IN_ALL: usize = 8 * 1024;
 const MARKER: &str = "usta-check-begins";
 const COMMAND_VARIABLE: &str = "USTA_CHECK";
 const DRAIN: Duration = Duration::from_millis(300);
@@ -54,6 +61,21 @@ pub struct Checked {
     pub took: Duration,
 }
 
+impl Checked {
+    fn keep(&self, logs: &Path) -> Option<PathBuf> {
+        let name: String = self
+            .check
+            .name
+            .chars()
+            .map(|sign| if sign.is_alphanumeric() { sign } else { '-' })
+            .collect();
+        let log = logs.join(format!("{name}.log"));
+        fs::create_dir_all(logs).ok()?;
+        fs::write(&log, &self.output).ok()?;
+        Some(log)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Progress {
     Started(Check),
@@ -77,6 +99,10 @@ impl Report {
     }
 
     pub fn for_agent(&self) -> Option<String> {
+        self.for_agent_keeping(None)
+    }
+
+    pub fn for_agent_keeping(&self, logs: Option<&Path>) -> Option<String> {
         let fixable =
             |checked: &Checked| matches!(checked.outcome, Outcome::Failed(_) | Outcome::TimedOut);
         if !self.failures().any(fixable) {
@@ -85,12 +111,18 @@ impl Report {
         let mut told = String::from(INTRODUCTION);
         for checked in self.failures() {
             let left = TOLD_IN_ALL.saturating_sub(told.len());
+            let output = digest(&checked.output, TOLD_PER_CHECK.min(left));
+            let kept = logs
+                .filter(|_| !output.is_whole)
+                .and_then(|logs| checked.keep(logs))
+                .map(|log| format!(", the whole output is in {}", log.display()))
+                .unwrap_or_default();
             told.push_str(&format!(
-                "\n\n$ {}\n{}\n",
+                "\n\n$ {}\n{}{kept}\n{}",
                 checked.check.run,
-                checked.outcome.label()
+                checked.outcome.label(),
+                output.text
             ));
-            told.push_str(ending(&checked.output, TOLD_PER_CHECK.min(left)));
         }
         Some(told.trim_end().to_owned())
     }
@@ -279,6 +311,14 @@ pub fn plain(text: &str) -> String {
         }
     }
     out
+}
+
+fn beginning(text: &str, limit: usize) -> &str {
+    let mut to = limit.min(text.len());
+    while !text.is_char_boundary(to) {
+        to -= 1;
+    }
+    &text[..to]
 }
 
 pub fn ending(text: &str, limit: usize) -> &str {
