@@ -15,6 +15,8 @@ pub struct Common {
     #[serde(default)]
     pub cwd: Option<PathBuf>,
     #[serde(default)]
+    pub scratchpad_dir: Option<PathBuf>,
+    #[serde(default)]
     pub permission_mode: Option<String>,
     #[serde(default)]
     pub model: Option<String>,

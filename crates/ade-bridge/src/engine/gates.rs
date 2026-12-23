@@ -1,11 +1,11 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ade_core::{
     AgentStatus, EventBus, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind, TracePayload,
 };
-use ade_project::Approvals;
-use ade_project::gates::{self, Checked, Outcome, Progress, Report};
+use ade_project::gates::{self, Checked, FilesState, Outcome, Progress, Report};
+use ade_project::{Approvals, Gates};
 use serde_json::json;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
@@ -22,12 +22,53 @@ const SUMMARY: usize = 120;
 const FINISHED: &str = "Finished";
 const FIXING: &str = "Fixing what the checks found";
 const STOPPED: &str = "Checks stopped";
+const TRIES_BEFORE_THINKING: u32 = 3;
+const LOGS: &str = "usta-checks";
+const THINK_AGAIN: &str = "This is the second fix in a row that did not make the same check pass. \
+Do not try a third variation. Write down what is known, what was tried and what each try showed. \
+Then find the cause anew from that list, with a fresh subagent where you can start one.";
 
 #[derive(Debug)]
 pub(crate) enum Step {
     Nothing,
+    Unchanged,
     Progress(Progress),
-    Done { report: Report, retries: u32 },
+    Done {
+        report: Report,
+        told: Option<String>,
+        passed: Option<Passed>,
+        retries: u32,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Passed {
+    plan: Gates,
+    files: FilesState,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct GateMemory {
+    passed: Option<Passed>,
+    failed: Vec<String>,
+    logs: Option<PathBuf>,
+}
+
+impl GateMemory {
+    pub(super) fn keeps_logs_in(&mut self, scratch: Option<&Path>) {
+        self.logs = scratch.map(|scratch| scratch.join(LOGS));
+    }
+
+    fn learn(&mut self, report: &Report, passed: Option<Passed>) -> bool {
+        let failed: Vec<String> = report
+            .failures()
+            .map(|checked| checked.check.name.clone())
+            .collect();
+        let again = failed.iter().any(|name| self.failed.contains(name));
+        self.failed = failed;
+        self.passed = passed;
+        again
+    }
 }
 
 #[derive(Clone)]
@@ -44,6 +85,7 @@ impl Checks {
         ask: u64,
         project: ProjectId,
         folder: PathBuf,
+        memory: GateMemory,
     ) -> JoinHandle<()> {
         let Checks {
             approvals,
@@ -63,12 +105,32 @@ impl Checks {
                 }
                 _ => return tell(Step::Nothing),
             };
-            let report = gates::run(&shell, &folder, &plan, |progress| {
+            let before = FilesState::of(&folder).await;
+            let known = before.map(|files| Passed {
+                plan: plan.clone(),
+                files,
+            });
+            if known.is_some() && known == memory.passed {
+                return tell(Step::Unchanged);
+            }
+            let ordered = plan.starting_with(&memory.failed);
+            let report = gates::run(&shell, &folder, &ordered, |progress| {
                 tell(Step::Progress(progress))
             })
             .await;
+            let is_still = report.passed() && FilesState::of(&folder).await == before;
+            let logs = memory.logs;
+            let written = tokio::task::spawn_blocking(move || {
+                let told = report.for_agent_keeping(logs.as_deref());
+                (report, told)
+            });
+            let Ok((report, told)) = written.await else {
+                return tell(Step::Nothing);
+            };
             tell(Step::Done {
                 report,
+                told,
+                passed: known.filter(|_| is_still),
                 retries: plan.retries,
             });
         })
@@ -117,7 +179,13 @@ impl Live {
         self.gate = Some(GateRun {
             ask,
             answer: Some(answer),
-            task: checks.start(self.session.id, ask, project, folder),
+            task: checks.start(
+                self.session.id,
+                ask,
+                project,
+                folder,
+                self.gate_memory.clone(),
+            ),
             rows: HashMap::new(),
             said,
         });
@@ -132,6 +200,14 @@ impl Live {
                 if let Some(mut run) = self.gate.take() {
                     release(&mut run, None);
                     self.session.gate_status = GateStatus::NotRun;
+                    self.end_turn(run.said);
+                }
+            }
+            Step::Unchanged => {
+                if let Some(mut run) = self.gate.take() {
+                    release(&mut run, None);
+                    self.gate_tries = 0;
+                    self.session.gate_status = GateStatus::Passed;
                     self.end_turn(run.said);
                 }
             }
@@ -159,11 +235,17 @@ impl Live {
                 let row = started.unwrap_or_else(|| self.trace(TraceKind::GateCheck, ""));
                 bus.publish_trace(settled(row, &checked));
             }
-            Step::Done { report, retries } => {
+            Step::Done {
+                report,
+                told,
+                passed,
+                retries,
+            } => {
                 let Some(mut run) = self.gate.take() else {
                     return;
                 };
-                let Some(failures) = report.for_agent() else {
+                let failed_before = self.gate_memory.learn(&report, passed);
+                let Some(mut failures) = told else {
                     release(&mut run, None);
                     self.gate_tries = 0;
                     if report.passed() {
@@ -181,6 +263,9 @@ impl Live {
                 self.session.gate_status = GateStatus::Failed;
                 if self.gate_tries < retries {
                     self.gate_tries += 1;
+                    if failed_before && self.gate_tries == TRIES_BEFORE_THINKING {
+                        failures = format!("{failures}\n\n{THINK_AGAIN}");
+                    }
                     release(
                         &mut run,
                         Some(json!({ "decision": "block", "reason": failures })),

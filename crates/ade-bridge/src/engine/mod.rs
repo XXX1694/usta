@@ -27,7 +27,7 @@ use crate::transcript::Tail;
 
 use asks::Ask;
 use crew::Crew;
-use gates::GateRun;
+use gates::{GateMemory, GateRun};
 use messages::Streaming;
 use running::Tools;
 use turn::{Compaction, Turn};
@@ -60,6 +60,7 @@ pub(crate) struct Live {
     asked_at: Option<Instant>,
     gate: Option<GateRun>,
     gate_tries: u32,
+    gate_memory: GateMemory,
 }
 
 impl Live {
@@ -85,6 +86,7 @@ impl Live {
             asked_at: None,
             gate: None,
             gate_tries: 0,
+            gate_memory: GateMemory::default(),
         }
     }
 
@@ -256,6 +258,8 @@ impl Engine {
                 {
                     live.count_the_crew(&background_tasks, &self.bus);
                     let last = last_assistant_message.as_deref();
+                    let scratch = event.common.scratchpad_dir.as_deref();
+                    live.gate_memory.keeps_logs_in(scratch);
                     live.stop_asked(ask, last, answer, &self.checks, &self.bus);
                 }
             }

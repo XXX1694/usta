@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use ade_core::ProjectId;
-use ade_project::gates::{Outcome, Progress, plain, run};
+use ade_project::gates::{FilesState, Outcome, Progress, plain, run};
 use ade_project::{Approvals, Check, Config, Gates, ProjectError, Standing, standing};
 
 const SHELL: &str = "/bin/sh";
@@ -318,4 +318,74 @@ fn a_check_runs_when_usta_itself_has_a_terminal() {
         .unwrap();
     let said = String::from_utf8_lossy(&output.stdout);
     assert!(said.contains(RAN), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_failure_is_told_in_short_and_kept_whole_in_a_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let logs = tempfile::tempdir().unwrap();
+    let noise = "i=0; while [ $i -lt 1500 ]; do echo \"   Compiling part-$i\"; i=$((i+1)); done";
+    let line = format!(
+        "{noise}; echo 'error[E0425]: cannot find value `total`'; echo '  --> src/cart.rs:7:5'; exit 1"
+    );
+    let plan = gates(&[("unit tests", line.as_str())]);
+    let report = run(SHELL, folder.path(), &plan, |_| {}).await;
+    let told = report.for_agent_keeping(Some(logs.path())).unwrap();
+    let answer = told.split("exit code 1").nth(1).unwrap();
+    assert!(answer.len() < 700, "{}: {answer}", answer.len());
+    assert!(answer.contains("error[E0425]: cannot find value `total`\n  --> src/cart.rs:7:5"));
+    let log = logs.path().join("unit-tests.log");
+    assert!(answer.contains(&log.display().to_string()), "{answer}");
+    let whole = std::fs::read_to_string(log).unwrap();
+    assert!(whole.contains("Compiling part-0\n") && whole.contains("Compiling part-1499"));
+}
+
+#[test]
+fn what_failed_last_time_is_checked_first() {
+    let plan = gates(&[("format", "a"), ("lint", "b"), ("tests", "c")]);
+    let names = |plan: &Gates| -> Vec<String> {
+        plan.checks.iter().map(|check| check.name.clone()).collect()
+    };
+    let ordered = plan.starting_with(&["tests".to_owned()]);
+    assert_eq!(names(&ordered), ["tests", "format", "lint"]);
+    assert_eq!(plan.starting_with(&[]), plan);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_state_of_the_files_tells_whether_anything_changed() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path();
+    assert_eq!(FilesState::of(root).await, None);
+    let git = |arguments: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"])
+            .args(arguments)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(done.status.success());
+    };
+    git(&["init", "--quiet"]);
+    std::fs::write(root.join(".gitignore"), "build/\n").unwrap();
+    std::fs::write(root.join("a b.txt"), "one").unwrap();
+    git(&["add", "--all"]);
+    git(&["commit", "--quiet", "--message=start"]);
+    let clean = FilesState::of(root).await.unwrap();
+    assert_eq!(FilesState::of(root).await, Some(clean));
+    std::fs::create_dir_all(root.join("build")).unwrap();
+    std::fs::write(root.join("build/out"), "x").unwrap();
+    assert_eq!(FilesState::of(root).await, Some(clean));
+    std::fs::write(root.join("a b.txt"), "two").unwrap();
+    let edited = FilesState::of(root).await.unwrap();
+    assert_ne!(edited, clean);
+    std::fs::write(root.join("a b.txt"), "three").unwrap();
+    assert_ne!(FilesState::of(root).await, Some(edited));
+    std::fs::write(root.join("a b.txt"), "one").unwrap();
+    git(&["add", "--all"]);
+    std::fs::write(root.join("new.txt"), "").unwrap();
+    let added = FilesState::of(root).await.unwrap();
+    assert_ne!(added, clean);
+    git(&["add", "--all"]);
+    git(&["commit", "--quiet", "--message=more"]);
+    assert_ne!(FilesState::of(root).await, Some(clean));
 }
