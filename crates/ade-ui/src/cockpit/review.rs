@@ -13,7 +13,6 @@ const HUNK_DISCARDED: &str = "Change discarded";
 const FILE_DISCARDED: &str = "Changes discarded";
 const PUSHED: &str = "Pushed";
 const PUSHED_ELSEWHERE: &str = "Pushed. Open the pull request on your git host.";
-const THEIR_BRANCH: &str = "the same branch of origin";
 const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
 const NO_REPOSITORY: &str = "server-no-repository";
 
@@ -157,7 +156,11 @@ fn perform(doing: &Doing, action: GitAction, base: Option<&str>) -> Result<Done,
             })
         }
         GitAction::BringIn(then) => match ade_git::bring_in(root).map_err(stopped)? {
-            Brought::Conflicts(files) => Err(about_conflict(&files, THEIR_BRANCH, doing)),
+            Brought::Conflicts(files) => {
+                let branch = ade_git::snapshot(root).ok().and_then(|seen| seen.branch);
+                let theirs = format!("origin/{}", branch.unwrap_or_default());
+                Err(about_conflict(&files, &theirs, doing))
+            }
             Brought::Nothing | Brought::Commits(_) => perform(doing, *then, base),
         },
         GitAction::SetServer(address) => {

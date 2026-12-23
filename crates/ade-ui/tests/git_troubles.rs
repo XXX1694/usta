@@ -110,6 +110,7 @@ fn a_conflict_changes_nothing_and_goes_to_the_agent_as_a_draft(cx: &mut TestAppC
     frame(cx);
     let draft = written(&shell, cx);
     assert!(draft.contains(FILE), "{draft}");
+    assert!(draft.contains("Merge origin/main"), "{draft}");
     assert_eq!(desk.note(cx), None, "the draft took its place");
 }
 
