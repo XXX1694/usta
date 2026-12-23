@@ -89,7 +89,9 @@ impl NewSessionForm {
 
     fn in_the_way_row(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let told = self.in_the_way(cx)?;
-        let explained = mend::explained(&told, self.cockpit.read(cx).readiness(), cx);
+        let explained = mend::explained(&told, cx);
+        let command = mend::command(&told, self.cockpit.read(cx).readiness(), cx)
+            .map(|command| command.pt(space::S2));
         let act = mend::act(ids::NEW_SESSION_MEND, &told, &self.cockpit, cx)
             .map(|act| act.commit(false, cx).track_focus(&self.mend_focus));
         let other = mend::other_way(ids::NEW_SESSION_CONSOLE, &told, &self.cockpit, cx);
@@ -105,7 +107,7 @@ impl NewSessionForm {
                 .id(ids::NEW_SESSION_IN_THE_WAY)
                 .w_full()
                 .pt(space::S2)
-                .child(labelled("", explained.children(acts), cx))
+                .child(labelled("", explained.children(acts).children(command), cx))
                 .test_support()
                 .into_any_element(),
         )

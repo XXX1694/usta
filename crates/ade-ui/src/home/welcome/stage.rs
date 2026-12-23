@@ -1,113 +1,140 @@
-use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, div};
+use gpui_kit::{AnyElement, App, Context, Div, ElementId, Role, TestSupportExt, Window, div};
 
-use super::{Next, PROJECT, PROJECT_NOTE, Welcome, sign};
-use crate::fill;
-use crate::ids;
-use crate::readiness::words::{Stands, Told};
-use crate::tokens::{Type, size, space, width};
-use crate::widgets::{brand_mark, inline_icon};
+use super::{Now, Welcome};
+use crate::motion::entering;
+use crate::readiness::mend;
+use crate::readiness::words::Told;
+use crate::shortcuts::AddProject;
+use crate::tokens::{Type, size, space, welcome};
+use crate::widgets::brand_mark;
+use crate::words::Words as _;
+use crate::{demo, ids, projects};
 
-const NAMES: [&str; 3] = ["Claude Code", "Account", "Project"];
+const NAME: &str = "Usta";
+const CHOOSE: &str = "Choose a folder";
+const DROP: &str = "Or drop it on this window";
+const DEMO: &str = "See a demo";
+
+fn brand(cx: &App) -> Div {
+    h_flex()
+        .gap(space::S3)
+        .child(brand_mark(size::TILE, cx))
+        .child(div().type_heading().child(NAME))
+}
+
+fn demo_word(cx: &App) -> Option<Button> {
+    demo::can_be_seen(cx).then(|| {
+        Button::new(ids::WELCOME_DEMO)
+            .label(DEMO)
+            .word(cx.theme().muted_foreground, cx)
+            .on_click(|_, window, cx| demo::enter(window, cx))
+    })
+}
 
 impl Welcome {
-    fn rail(&self, stands: [Stands; 3], now: usize, cx: &Context<Self>) -> Div {
-        let theme = cx.theme();
-        let parts = NAMES.iter().zip(stands).enumerate();
-        h_flex()
-            .gap(space::S3)
-            .children(parts.map(|(at, (name, stands))| {
-                let ready = stands == Stands::Ready;
-                let ink = match at == now {
-                    true => theme.foreground,
-                    false if ready => theme.muted_foreground,
-                    false => fill::off(),
-                };
-                h_flex()
-                    .gap(space::S2)
-                    .when(at > 0, |part| {
-                        part.child(
-                            inline_icon(IconName::ChevronRight)
-                                .text_color(fill::off())
-                                .mr(space::S1),
-                        )
-                    })
-                    .children(ready.then(|| sign(stands, cx)))
-                    .child(div().type_body().text_color(ink).child(*name))
-            }))
+    fn choose(&self, cx: &App) -> Button {
+        let cockpit = self.cockpit.clone();
+        Button::new(ids::HOME_START)
+            .label(CHOOSE)
+            .commit(false, cx)
+            .track_focus(&self.first)
+            .tooltip_with_action("Add project", &AddProject, None)
+            .on_click(move |_, window, cx| projects::pick_to_begin(&cockpit, window, cx))
     }
 
-    pub(super) fn stage(&self, cx: &Context<Self>) -> AnyElement {
-        let (claude, account, next) = self.told(cx);
-        let chosen = self.cockpit.read(cx).first_project().is_some();
-        let project = Told {
-            stands: if chosen { Stands::Ready } else { Stands::Later },
-            title: PROJECT.into(),
-            note: Some(PROJECT_NOTE.into()),
-            step: None,
+    fn acts(&self, now: Now, told: &Told, cx: &App) -> Div {
+        let id = match now {
+            Now::Claude => ids::WELCOME_INSTALL,
+            Now::Account => ids::WELCOME_SIGN_IN,
+            Now::Project => return h_flex().child(self.choose(cx)),
         };
-        let stands = [claude.stands, account.stands, project.stands];
-        let looking = [&claude, &account]
-            .into_iter()
-            .position(|told| told.stands == Stands::Looking);
-        let now = looking.unwrap_or(match next {
-            Next::Claude => 0,
-            Next::Account => 1,
-            Next::Project => 2,
-        });
-        let told = [claude, account, project][now].clone();
-        let act = match now {
-            0 => ids::WELCOME_INSTALL,
-            _ => ids::WELCOME_SIGN_IN,
-        };
-        let button = match now {
-            0 | 1 => self.act(act, &told, true, cx),
-            _ => Some(self.choose(true, cx)),
-        };
-        let begun = now < 2 || stands[..2] != [Stands::Ready; 2];
-        let note: Option<SharedString> = told.note.clone();
+        let act = mend::act(id, told, &self.cockpit, cx)
+            .map(|act| act.commit(false, cx).track_focus(&self.first));
+        let other = mend::other_way(ids::WELCOME_CONSOLE, told, &self.cockpit, cx);
+        h_flex().gap(space::S2).children(act).children(other)
+    }
+
+    fn below(&self, now: Now, told: &Told, cx: &App) -> Option<Div> {
+        match now {
+            Now::Project => Some(
+                div()
+                    .type_meta()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(DROP),
+            ),
+            _ => mend::command(told, self.cockpit.read(cx).readiness(), cx),
+        }
+    }
+
+    fn step(&self, now: Now, told: &Told, cx: &App) -> AnyElement {
+        let quiet = cx.theme().muted_foreground;
+        let title = div()
+            .id(ids::WELCOME_TITLE)
+            .role(Role::Heading)
+            .aria_label(told.title.clone())
+            .h(size::DISPLAY_LINE)
+            .type_display()
+            .child(told.title.clone())
+            .test_support();
+        let note = div()
+            .h(size::PROSE_LINE)
+            .type_prose()
+            .text_color(quiet)
+            .children(told.note.clone());
+        let step = v_flex()
+            .w_full()
+            .items_center()
+            .text_center()
+            .child(title)
+            .child(div().pt(space::S2).child(note))
+            .child(
+                div()
+                    .pt(space::S6)
+                    .h(space::S6 + size::ROW)
+                    .child(self.acts(now, told, cx)),
+            )
+            .child(
+                div()
+                    .pt(space::S4)
+                    .h(space::S4 + size::ROW_SM)
+                    .children(self.below(now, told, cx)),
+            );
+        let key = ElementId::from((ElementId::from(ids::WELCOME_TITLE), told.title.clone()));
+        entering(step, key, cx)
+    }
+
+    pub(super) fn stage(
+        &self,
+        now: Now,
+        told: Option<Told>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         v_flex()
             .w_full()
             .min_h_full()
             .items_center()
             .justify_center()
-            .px(space::S8)
+            .px(space::S6)
             .pb(size::HEAD)
-            .child(brand_mark(size::TILE, cx))
+            .child(brand(cx))
             .child(
                 div()
-                    .pt(space::S6)
-                    .type_display()
-                    .text_center()
-                    .child(told.title.clone()),
+                    .w_full()
+                    .h(welcome::STEP)
+                    .pt(space::S8)
+                    .children(told.map(|told| self.step(now, &told, cx))),
             )
-            .children(note.map(|note| {
-                div()
-                    .pt(space::S3)
-                    .max_w(width::SAMPLE)
-                    .text_center()
-                    .type_prose()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(note)
-            }))
-            .children(
-                self.command(&told, cx)
-                    .map(|command| div().pt(space::S5).text_center().child(command)),
+            .child(self.path.draw(now, window, cx))
+            .child(
+                h_flex()
+                    .h(space::S8 + size::ROW)
+                    .pt(space::S8)
+                    .children(demo_word(cx)),
             )
-            .children(button.map(|button| {
-                v_flex()
-                    .items_center()
-                    .pt(space::S6)
-                    .gap(space::S2)
-                    .child(button)
-                    .children(self.other_way(&told, cx))
-            }))
-            .when(begun, |stage| {
-                stage.child(div().pt(space::S10).child(self.rail(stands, now, cx)))
-            })
-            .child(div().pt(space::S6).children(self.demo(cx)))
             .into_any_element()
     }
 }

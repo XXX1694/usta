@@ -285,6 +285,15 @@ pub mod sheet {
     pub const LONG_WORD: Pixels = px(110.);
 }
 
+pub mod welcome {
+    use gpui_kit::{Pixels, px};
+
+    pub const STEP: Pixels = px(261.);
+    pub const LANE: Pixels = px(176.);
+    pub const TICK: Pixels = px(1.5);
+    pub const TICK_TURNS: f32 = 0.35;
+}
+
 pub mod leaf {
     use gpui_kit::{Pixels, px};
 

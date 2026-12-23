@@ -308,7 +308,9 @@ impl Render for Shell {
             panel,
         };
         let blank = self.panel.read(cx).is_blank(cx);
+        let arriving = view.shows_the_arrival();
         let zones = if maximized
+            || arriving
             || matches!(
                 shown,
                 CenterView::Project(_) | CenterView::Board | CenterView::Settings
@@ -316,7 +318,9 @@ impl Render for Shell {
             Vec::new()
         } else if in_session {
             match self.session.read(cx).row_count() {
-                0 => field::beside_nothing(columns, blank),
+                0 if !self.cockpit.read(cx).shows_first_tasks(cx) => {
+                    field::beside_nothing(columns, blank)
+                }
                 _ => field::beside_text(columns, blank),
             }
         } else {

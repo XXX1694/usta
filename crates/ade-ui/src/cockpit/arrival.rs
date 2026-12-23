@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId};
-use gpui_kit::{Context, Window};
+use ade_core::{AgentKind, Project, ProjectId};
+use gpui_kit::{App, Context, Window};
 
 use super::{CenterView, Cockpit};
 use crate::prefs;
@@ -11,7 +11,6 @@ use crate::shortcuts::FocusComposer;
 pub(super) struct Arrival {
     project: Option<ProjectId>,
     reading: bool,
-    alone: bool,
 }
 
 impl Cockpit {
@@ -30,14 +29,14 @@ impl Cockpit {
             && (self.state.projects().is_empty() || self.first_project().is_some())
     }
 
-    pub fn arrive_alone(&mut self, cx: &mut Context<Self>) {
-        if !std::mem::replace(&mut self.arrival.alone, true) {
-            cx.notify();
-        }
+    pub fn shows_the_arrival(&self) -> bool {
+        self.view == CenterView::Home && self.is_arriving()
     }
 
-    pub(super) fn arrives_alone(&self) -> bool {
-        self.arrival.alone && self.view == CenterView::Home && self.is_arriving()
+    pub fn shows_first_tasks(&self, cx: &App) -> bool {
+        self.selected_session().is_some_and(|session| {
+            session.agent == AgentKind::Claude && self.has_agent(session.id, cx)
+        })
     }
 
     pub fn first_project(&self) -> Option<&Arc<Project>> {

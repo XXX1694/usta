@@ -82,7 +82,7 @@ impl Cockpit {
     fn want(&self) -> Want {
         let in_session = self.view == CenterView::Session && self.selected_session().is_some();
         Want {
-            sidebar: !self.frame.sidebar_hidden && !self.arrives_alone(),
+            sidebar: !self.frame.sidebar_hidden && !self.shows_the_arrival(),
             panel: in_session && !self.panel_collapsed && !self.terminal_maximized(),
             lead: self.frame.lead,
         }

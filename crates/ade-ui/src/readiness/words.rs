@@ -8,7 +8,6 @@ pub(crate) enum Stands {
     Ready,
     Looking,
     Missing,
-    Later,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,6 +28,10 @@ impl Told {
         }
     }
 
+    pub(crate) fn missing(title: &'static str, note: impl Into<SharedString>) -> Self {
+        Self::new(Stands::Missing, title).noted(note)
+    }
+
     fn noted(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
@@ -46,52 +49,56 @@ pub(crate) fn label(step: Step, readiness: &Readiness) -> &'static str {
         Step::Install => "Install",
         Step::Update => "Update",
         Step::SignIn => "Sign in",
-        Step::SignInToConsole => "Use API billing",
+        Step::SignInToConsole => "Pay per use instead",
     }
 }
 
-pub(crate) fn caption(step: Step) -> &'static str {
-    match step {
-        Step::Install => "Anthropic's own installer, in a terminal here",
-        Step::Update => "Claude Code's own updater, in a terminal here",
-        Step::SignIn | Step::SignInToConsole => "Claude Code's own sign-in, in a terminal here",
-    }
-}
-
-fn named(installed: &Installed) -> String {
-    installed.version.map_or_else(
-        || "Claude Code".to_owned(),
-        |version| format!("Claude Code {version}"),
-    )
+fn version(installed: &Installed) -> Option<String> {
+    installed.version.map(|version| version.to_string())
 }
 
 pub(crate) fn claude(readiness: &Readiness) -> Told {
     match &readiness.claude {
         ClaudeCode::Checking => Told::new(Stands::Looking, "Looking for Claude Code"),
-        ClaudeCode::Found(installed) => Told::new(Stands::Ready, named(installed)),
-        ClaudeCode::Missing => Told::new(Stands::Missing, "Claude Code is not installed")
-            .noted("It is the agent that does the work in Usta.")
-            .mended_by(Step::Install),
-        ClaudeCode::Broken => Told::new(Stands::Missing, "Claude Code does not start")
-            .noted("It is on this Mac but gives no answer. Installing it again repairs it.")
-            .mended_by(Step::Install),
+        ClaudeCode::Found(_) => Told::new(Stands::Ready, "Claude Code"),
+        ClaudeCode::Missing => Told::missing(
+            "Install Claude Code",
+            "The agent Usta works with. Needs a paid Claude plan or an API key.",
+        )
+        .mended_by(Step::Install),
+        ClaudeCode::Broken => Told::missing(
+            "Install Claude Code again",
+            "It is on this Mac but does not start.",
+        )
+        .mended_by(Step::Install),
         ClaudeCode::Outdated(installed) => {
-            Told::new(Stands::Missing, format!("{} is too old", named(installed)))
-                .noted(format!(
-                    "The chat needs {} or newer.",
-                    CliVersion::TELLS_WHAT_IT_SAYS
-                ))
-                .mended_by(Step::Update)
+            let yours = version(installed).unwrap_or_default();
+            let needed = CliVersion::TELLS_WHAT_IT_SAYS;
+            Told::missing(
+                "Update Claude Code",
+                format!("You have {yours}. Usta needs {needed} or newer."),
+            )
+            .mended_by(Step::Update)
         }
         ClaudeCode::Silent(Silence::Shell) => {
-            Told::new(Stands::Looking, "Your shell takes long to start")
-                .noted("Usta asks it where Claude Code is and is still waiting.")
+            Told::new(Stands::Looking, "Still looking for Claude Code")
+                .noted("Your shell takes long to start. Usta keeps asking.")
         }
         ClaudeCode::Silent(Silence::Claude) => {
-            Told::new(Stands::Looking, "Claude Code takes long to answer")
+            Told::new(Stands::Looking, "Waiting for Claude Code")
                 .noted("Its first start can take a minute.")
         }
     }
+}
+
+pub(crate) fn claude_there(readiness: &Readiness) -> Option<SharedString> {
+    let ClaudeCode::Found(installed) = &readiness.claude else {
+        return None;
+    };
+    Some(version(installed).map_or_else(
+        || "Claude Code".into(),
+        |version| format!("Claude Code {version}").into(),
+    ))
 }
 
 fn plan(name: &str) -> String {
@@ -105,34 +112,44 @@ fn cloud(provider: &str) -> &str {
         "bedrock" => "Amazon Bedrock",
         "vertex" => "Google Cloud",
         "foundry" => "Microsoft Foundry",
-        _ => "your company's cloud",
+        _ => "Company cloud",
     }
 }
 
 fn signed_in(method: &Method) -> String {
     match method {
-        Method::Subscription(Some(name)) => format!("Signed in, {}", plan(name)),
+        Method::Subscription(Some(name)) => plan(name),
         Method::Subscription(None) | Method::Other => "Signed in".to_owned(),
-        Method::ApiKey => "Signed in with an API key".to_owned(),
-        Method::Cloud(provider) => format!("Signed in through {}", cloud(provider)),
-        Method::Gateway => "Signed in through your company's gateway".to_owned(),
+        Method::ApiKey => "API key".to_owned(),
+        Method::Cloud(provider) => cloud(provider).to_owned(),
+        Method::Gateway => "Company gateway".to_owned(),
+    }
+}
+
+pub(crate) fn account_there(readiness: &Readiness) -> Option<SharedString> {
+    if !matches!(readiness.claude, ClaudeCode::Found(_)) {
+        return None;
+    }
+    match &readiness.account {
+        Account::SignedIn(method) => Some(signed_in(method).into()),
+        Account::Unknown(_) => Some("Account not checked".into()),
+        Account::Checking | Account::SignedOut | Account::Expired => None,
     }
 }
 
 pub(crate) fn account(readiness: &Readiness) -> Told {
-    if readiness.claude.installed().is_none() {
-        return Told::new(Stands::Later, "Claude account").noted("after Claude Code");
-    }
     match &readiness.account {
         Account::Checking => Told::new(Stands::Looking, "Looking for your account"),
-        Account::SignedIn(method) => Told::new(Stands::Ready, signed_in(method)),
-        Account::SignedOut => Told::new(Stands::Missing, "You are not signed in to Claude")
-            .noted("Your browser opens. It takes a paid Claude plan, such as Pro.")
-            .mended_by(Step::SignIn),
-        Account::Expired => Told::new(Stands::Missing, "Your sign-in to Claude has ended")
-            .noted("Sign in again, nothing is lost.")
-            .mended_by(Step::SignIn),
-        Account::Unknown(_) => Told::new(Stands::Ready, "Claude account not checked")
-            .noted("If you are signed out, Claude Code asks in the terminal."),
+        Account::SignedIn(_) | Account::Unknown(_) => Told::new(Stands::Ready, "Account"),
+        Account::SignedOut => Told::missing(
+            "Sign in to Claude",
+            "Opens your browser. Needs a paid plan, such as Pro.",
+        )
+        .mended_by(Step::SignIn),
+        Account::Expired => Told::missing(
+            "Sign in to Claude again",
+            "Your sign-in has ended. Nothing is lost.",
+        )
+        .mended_by(Step::SignIn),
     }
 }

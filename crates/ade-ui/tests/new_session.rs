@@ -172,10 +172,13 @@ fn a_worktree_is_offered_only_after_the_first_commit(cx: &mut TestAppContext) {
         .unwrap();
     assert!(made.success());
     let repo = Repo::new();
+    let home = tempfile::tempdir().unwrap();
     for (root, offered) in [(bare.path(), false), (repo.root.as_path(), true)] {
         let (shell, cx) = open(cx, None);
         use_plain_shell(&shell, cx);
         let cockpit = cockpit(&shell, cx);
+        let kept = home.path().to_path_buf();
+        cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(Some(kept)));
         let project = add(&cockpit, root, cx);
         open_form(&cockpit, cx);
         wait_until(cx, "the look at the repository", |cx| {

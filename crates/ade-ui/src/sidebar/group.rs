@@ -60,7 +60,7 @@ impl Sidebar {
                     .text_color(cx.theme().muted_foreground)
                     .tooltip_with_action(ADD_PROJECT, &AddProject, None)
                     .on_click(move |_, window, cx| {
-                        projects::pick(&adder, window, cx, |_, _, _| {});
+                        projects::pick_to_begin(&adder, window, cx);
                     }),
             )
             .test_support()

@@ -1,18 +1,20 @@
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_project::first_tasks;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Role, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{sheet, size, space};
+use crate::widgets::row_icon;
 use crate::words::Words as _;
 
 const NAME: &str = "First tasks to try";
-const LEAD: &str = "For example";
+const PUTS: &str = "Put into the message";
 
 fn offered(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> [&'static str; 3] {
     let view = cockpit.read(cx);
@@ -26,7 +28,7 @@ fn offered(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> [&'sta
     first_tasks(stack, empty)
 }
 
-fn example(
+fn row(
     at: usize,
     task: &'static str,
     session: SessionId,
@@ -34,10 +36,33 @@ fn example(
     cx: &App,
 ) -> Button {
     let cockpit = cockpit.clone();
+    let line = h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(space::S3)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_left()
+                .whitespace_normal()
+                .child(task),
+        )
+        .child(
+            row_icon(IconName::Plus)
+                .flex_none()
+                .text_color(fill::idle(cx)),
+        );
     Button::new(ids::first_task(at))
-        .label(task)
+        .accessibility_label(task)
+        .tooltip(PUTS)
         .word(fill::control(), cx)
+        .w_full()
+        .h_auto()
+        .min_h(size::ROW_XL)
+        .py(space::S2)
         .font_normal()
+        .child(line)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.offer_draft(session, task.to_owned(), cx);
@@ -53,25 +78,24 @@ pub(crate) fn examples(
     if session.agent != AgentKind::Claude {
         return None;
     }
-    let tasks = offered(cockpit, session, cx);
-    let lead = div()
-        .type_note()
-        .text_color(cx.theme().muted_foreground)
-        .child(LEAD);
+    let line = cx.theme().border;
+    let tasks = offered(cockpit, session, cx).into_iter().enumerate();
+    let rows = tasks.map(|(at, task)| {
+        div()
+            .w_full()
+            .border_b_1()
+            .border_color(line)
+            .child(row(at, task, session.id, cockpit, cx))
+    });
     Some(
         v_flex()
             .id(ids::FIRST_TASKS)
             .role(Role::Group)
             .aria_label(NAME)
-            .items_center()
-            .gap(space::S1)
-            .child(lead)
-            .children(
-                tasks
-                    .into_iter()
-                    .enumerate()
-                    .map(|(at, task)| example(at, task, session.id, cockpit, cx)),
-            )
+            .w_full()
+            .max_w(sheet::MEASURE)
+            .px(space::S4)
+            .children(rows)
             .test_support()
             .into_any_element(),
     )
