@@ -67,13 +67,12 @@ pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
         .id(ids::SESSION_NOTICE)
         .w_full()
         .gap(space::S3)
-        .pt(space::S2)
         .pb(space::S3)
         .child(words)
         .children(face.raw.map(|raw| spelled(raw, cx)))
         .child(answers(face.answers, face.starts_with_a_word))
         .test_support();
-    sheet.row(beside, body).into_any_element()
+    sheet.row(beside, body).pt(space::S2).into_any_element()
 }
 
 fn answers(answers: Vec<AnyElement>, starts_with_a_word: bool) -> Div {

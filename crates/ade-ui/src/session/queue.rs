@@ -89,7 +89,7 @@ impl SessionView {
             .session(session)
             .is_some_and(|session| session.main_agent_works());
         let waits = self.cockpit.read(cx).waits_for(session, cx);
-        let cannot_go = matches!(waits, Some(Wait::Start | Wait::Return));
+        let cannot_go = waits.is_some_and(Wait::is_firm);
         let goes_later = working || waits.is_some() || self.queue_goes_first(session, cx);
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
             let sent = self.submit(text, cx);
@@ -294,7 +294,7 @@ fn goes_when(wait: Wait) -> &'static str {
     match wait {
         Wait::Start => "goes when Claude Code is ready",
         Wait::Return => "goes when the session runs again",
-        Wait::SignIn => "goes after you sign in",
+        Wait::Account | Wait::SignIn => "goes after you sign in",
         Wait::Reset => "goes after the limit resets",
         Wait::Answer => "goes when Claude Code answers again",
     }
@@ -351,7 +351,7 @@ pub(super) fn queued_rows(
             .into_any_element()
     });
     let waits = view.cockpit.read(cx).waits_for(session, cx);
-    let cannot_go = matches!(waits, Some(Wait::Start | Wait::Return));
+    let cannot_go = waits.is_some_and(Wait::is_firm);
     let stuck = view
         .cockpit
         .read(cx)

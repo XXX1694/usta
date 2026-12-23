@@ -13,9 +13,16 @@ const NEVER_ANNOUNCED: [char; 3] = ['/', '!', '#'];
 pub enum Wait {
     Start,
     Return,
+    Account,
     SignIn,
     Reset,
     Answer,
+}
+
+impl Wait {
+    pub fn is_firm(self) -> bool {
+        matches!(self, Wait::Start | Wait::Return | Wait::Account)
+    }
 }
 
 pub(super) struct Sent {
@@ -104,7 +111,10 @@ impl Cockpit {
             Some(SendBlock::CardOpen) | None => {}
         }
         if self.is_signed_out(session) {
-            return Some(Wait::SignIn);
+            return Some(match self.readiness().account.needs_sign_in() {
+                true => Wait::Account,
+                false => Wait::SignIn,
+            });
         }
         if self.unanswered(id).is_some() {
             return Some(Wait::Answer);

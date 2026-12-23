@@ -86,10 +86,11 @@ pub(super) fn composer(
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
     let takes = can_send
-        || matches!(
-            view.cockpit.read(cx).waits_for(session.id, cx),
-            Some(Wait::Start | Wait::Return)
-        );
+        || view
+            .cockpit
+            .read(cx)
+            .waits_for(session.id, cx)
+            .is_some_and(Wait::is_firm);
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let folded = block == Some(SendBlock::CardOpen);
     let hint = |ready: &'static str| match block {

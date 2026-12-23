@@ -21,7 +21,8 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static
         return (Some(IN_TERMINAL), true);
     }
     if runs {
-        return (Some(ASK), false);
+        let is_untouched = cockpit.queued_for(session.id) == 0;
+        return (is_untouched.then_some(ASK), false);
     }
     let is_told_below = session.trouble.is_some() || nothing_was_said(session);
     ((!is_told_below).then_some(NOTHING_LEFT), false)
