@@ -22,6 +22,8 @@ pub enum GitError {
     LeftStanding(#[source] Box<GitError>),
     #[error("somebody else worked in this folder while the merge ran, so it stepped back")]
     Disturbed,
+    #[error("these files have changes nobody committed: {}", .0.join(", "))]
+    EditsInTheWay(Vec<String>),
     #[error("these files are only on this Mac, and the server brings its own: {}", .0.join(", "))]
     InTheWay(Vec<String>),
     #[error("a {0} is not finished here")]

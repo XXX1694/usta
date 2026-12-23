@@ -49,10 +49,9 @@ fn join_foreseen(
 ) -> Result<Joined, GitError> {
     let git = Git::at(root);
     let comes = foresight.tree().unwrap_or(theirs);
-    let private = hidden::in_the_way(root, comes)?;
-    if !private.is_empty() {
-        return Err(GitError::InTheWay(private));
-    }
+    let forwards = !options.contains(&"--no-ff")
+        && git.succeeds(&["merge-base", "--is-ancestor", "HEAD", theirs])?;
+    hidden::refuse_early(root, comes, forwards)?;
     let merged = match foresight {
         Foresight::Conflicts { files, .. } => return Ok(Joined::Conflicts(files)),
         Foresight::Whole(tree) => Some(tree),
@@ -60,7 +59,7 @@ fn join_foreseen(
     };
     let before = Before::seen(&git, theirs, merged)?;
     let merge = args(&[&MERGE, options, &[theirs]]);
-    let mut quiet = Quiet::around(root, before.theirs())?;
+    let mut quiet = Quiet::around(root, before.theirs(), theirs)?;
     let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git))? {
         Ended::Itself(output) if output.status.success() => return Ok(Joined::Whole),
         Ended::Itself(output) => failure(&merge, &output),

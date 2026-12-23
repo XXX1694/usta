@@ -196,6 +196,7 @@ pub fn snag(error: &GitError, root: &Path) -> Snag {
         GitError::MergeStopped(_) => Snag::MergeTooLong,
         GitError::LeftStanding(_) => Snag::MergeStands,
         GitError::Disturbed => Snag::Disturbed,
+        GitError::EditsInTheWay(_) => Snag::EditsInTheWay,
         GitError::InTheWay(_) => Snag::PrivateInTheWay,
         GitError::Unfinished(begun) => Snag::Unfinished(*begun),
         GitError::NoRemote => Snag::NoRemote,
