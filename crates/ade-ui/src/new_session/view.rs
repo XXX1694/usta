@@ -19,6 +19,8 @@ use crate::words::Words as _;
 
 const CHOICES: &str = "Agent, model, effort and permissions";
 const FEWER: &str = "Fewer choices";
+const NEIGHBOUR: usize = 32;
+const APART: &str = "A new worktree keeps them apart.";
 const A_COPY: &str = "A separate copy of the project, on a branch of its own";
 
 impl NewSessionForm {
@@ -157,11 +159,20 @@ impl NewSessionForm {
         [branch].into_iter().chain(setup).collect()
     }
 
+    fn neighbour(&self, cx: &App) -> Option<String> {
+        let other = self.cockpit.read(cx).agent_in(self.project?)?;
+        let title: String = other.title.chars().take(NEIGHBOUR).collect();
+        Some(format!("“{title}” works here too. {APART}"))
+    }
+
     fn place_rows(&self, place: Place, cx: &Context<Self>) -> Vec<Div> {
         if !self.offers_worktree(cx) {
             return Vec::new();
         }
-        let copy = (place == Place::Worktree).then(|| hint(A_COPY, cx));
+        let copy = match place {
+            Place::Worktree => Some(hint(A_COPY, cx)),
+            Place::Folder => self.neighbour(cx).map(|told| hint(told, cx)),
+        };
         let tabs = v_flex()
             .w_full()
             .child(h_flex().w_full().child(self.place_field(place, cx)))
