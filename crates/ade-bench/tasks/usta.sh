@@ -13,3 +13,4 @@ libraries="${USTA_BENCH_LIBRARIES:-$HOME/.cache/usta-bench-libraries}"
 [ ! -d "$libraries/target" ] || cp -cpR "$libraries/target" target
 mkdir -p .cargo
 printf '[net]\noffline = true\n\n[build]\njobs = 6\nincremental = false\n\n[profile.dev]\ndebug = 0\nstrip = "symbols"\n' > .cargo/config.toml
+cargo metadata --offline --format-version 1 >/dev/null 2>&1 || true

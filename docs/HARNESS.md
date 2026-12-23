@@ -199,7 +199,7 @@ What it says, with one run each and other builds going on beside it:
 
 - **Handing the code to Sonnet costs no quality here.** The one case of difference is no win either.
 - **It costs time**: 126 minutes instead of 72. The lead waits for the worker, and a review sends it back.
-- **It does not pay on a small fix.** The lost line is a change of a few lines; the lead started a worker, a reviewer and a second worker for it, because data could be lost, and paid 3.58 instead of 1.31.
+- **It does not pay on a small fix.** The real fix of the lost line adds two lines. Bare Claude Code added 116 lines of code, Usta 404: because data could be lost, the lead started a worker, a reviewer and a second worker, and paid 3.58 instead of 1.31. On the three larger tasks both wrote about the same amount.
 - **It paid on the largest change**, the proof: 3.62 instead of 5.41.
 - Both said "done" on the proof and both were wrong: a runner that checks nothing still counted as a check. These are the first false "done" of the bench.
 - The bench itself was wrong twice and was put right: `claude -p` stops workers ten minutes after the last turn of the lead (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` lifts that, a session in a terminal has no such limit), and macOS looks at a new script for some seconds when it first runs. One run was lost to the first fault, it is not in the table.
