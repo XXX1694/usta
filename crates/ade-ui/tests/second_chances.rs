@@ -191,6 +191,39 @@ fn a_conversation_that_is_gone_can_be_begun_anew(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_new_conversation_does_not_begin_with_continue(cx: &mut TestAppContext) {
+    let stage = Stage::new(&failing(
+        "authentication_failed",
+        "Login expired · Please run /login",
+    ));
+    stage.mac.account("bin", SIGNED_OUT);
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    desk.is_in_trouble(id, cx);
+    until(cx, "the account to be looked at", |_| {
+        stage.mac.asked().contains("auth status")
+    });
+    desk.says("then add tests", cx);
+    stage.plays(GONE);
+    stage.mac.account("bin", SIGNED_IN);
+    until(cx, "the sign-in to be noticed", |cx| {
+        headline(cx) == "You are signed in"
+    });
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    until(cx, "the reason", |cx| {
+        headline(cx) == "Claude Code no longer has this conversation"
+    });
+    presses(ids::SESSION_NOTICE_MAIN, cx);
+    until(cx, "the queue to go", |cx| {
+        stage.typed().len() == 2 && desk.session(id, cx).agent_status == AgentStatus::Idle
+    });
+    support::mac::passes(std::time::Duration::from_secs(8), cx);
+    assert_eq!(stage.typed(), ["fix the total", "then add tests"]);
+}
+
+#[gpui_kit::test]
 fn what_a_button_runs_is_shown_before_it_is_pressed(cx: &mut TestAppContext) {
     let stage = Stage::new(&failing(
         "authentication_failed",

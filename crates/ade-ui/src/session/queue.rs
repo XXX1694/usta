@@ -161,7 +161,16 @@ impl SessionView {
             .unwrap_or_default()
     }
 
-    fn unqueue(&mut self, session: SessionId, id: u64, cx: &mut Context<Self>) {
+    pub(super) fn queued_first(&self, text: &str) -> Vec<(SessionId, u64)> {
+        let firsts = self.queue.pending.iter();
+        firsts
+            .filter_map(|(session, pending)| Some((*session, pending.front()?)))
+            .filter(|(_, first)| first.text == text)
+            .map(|(session, first)| (session, first.id))
+            .collect()
+    }
+
+    pub(super) fn unqueue(&mut self, session: SessionId, id: u64, cx: &mut Context<Self>) {
         if let Some(pending) = self.queue.pending.get_mut(&session) {
             pending.retain(|queued| queued.id != id);
         }
