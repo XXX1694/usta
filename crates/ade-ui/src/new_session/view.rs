@@ -97,7 +97,9 @@ impl NewSessionForm {
             .map(|command| command.pt(space::S2));
         let act = mend::act(ids::NEW_SESSION_MEND, &told, &self.cockpit, cx)
             .map(|act| act.commit(false, cx).track_focus(&self.mend_focus));
-        let other = mend::other_way(ids::NEW_SESSION_CONSOLE, &told, &self.cockpit, cx);
+        let ink = cx.theme().muted_foreground;
+        let other = mend::other_way(ids::NEW_SESSION_CONSOLE, &told, &self.cockpit, cx)
+            .map(|other| other.word(ink, cx));
         let acts = act.map(|act| {
             h_flex()
                 .pt(space::S3)

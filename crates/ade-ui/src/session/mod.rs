@@ -320,10 +320,8 @@ impl Render for SessionView {
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
-        self.stand_on(match folded {
-            true => hold::Foot::Folded,
-            false => self.foot_under(&session, cx),
-        });
+        let foot = self.foot_under(&session, folded, window, cx);
+        self.stand_on(foot);
         self.note_the_turn(session.agent_status, cx);
         self.hide_what_is_told_below(cx);
         self.begin_frame();

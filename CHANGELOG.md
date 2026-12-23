@@ -35,7 +35,7 @@
 - When something goes wrong with an agent, the chat says what happened and what to do, in plain words, with one button that helps: a used-up limit with the time it resets, an overloaded server, no connection, an expired sign-in, a model you do not have, a conversation that got too long, a crash, a Claude Code that did not start or asks in its terminal. It goes away by itself when the cause is gone, and Continue picks the work up.
 - Write before the agent is ready: the message waits in sight and goes by itself. It is never typed into a question of Claude Code.
 - A question that Claude Code asks only in its terminal cannot be answered by accident: messages, commands and the mode picker wait until you have answered it there.
-- `Go on anyway` on the first screen, if your company signs you in another way.
+- `My company signs me in` on the first screen goes on without an account of your own.
 - The draft and the queued messages come back with their session after a restart. A session that was cut off when Usta closed says so and continues with one press.
 - The sidebar says when a limit that is nearly spent resets.
 - A project says what stands in its way, with the button that repairs it: its folder was moved, its disk is not connected, macOS or the permissions keep Usta out, it is read-only, its Claude settings have a mistake (with the line). Usta notices the repair by itself. A moved project keeps its sessions and its worktrees.

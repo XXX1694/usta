@@ -75,7 +75,7 @@ impl Cockpit {
         })
     }
 
-    pub(super) fn give_the_panel_back(&mut self, session: SessionId, cx: &mut Context<Self>) {
+    pub fn give_the_panel_back(&mut self, session: SessionId, cx: &mut Context<Self>) {
         let lent = self.frame.lent.take_if(|lent| lent.session == session);
         let Some(lent) = lent.filter(|_| self.agents_tab_is_open(session, cx)) else {
             return;

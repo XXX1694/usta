@@ -2,96 +2,24 @@
 
 mod support;
 
-use std::path::PathBuf;
 use std::time::Duration;
 
-use ade_core::{Layout, SessionId};
+use ade_core::Layout;
 use ade_ui::cockpit::PanelTab;
 use ade_ui::{ids, layout_memory};
 use gpui_kit::base::test_support::snapshots;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Background, Pixels, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, point, px, size};
 
 use support::agent::{write, written};
-use support::failing::{Desk, Stage, headline, offers, presses, shows};
+use support::failing::{Stage, headline, offers, presses, shows};
 use support::mac::until;
+use support::newcomer::{ASKS_TWICE, Newcomer, fills, ground};
 use support::pointer::bounds;
-use support::{agent_screen, frame, later, open_session, wait_until};
+use support::{agent_screen, frame, later, wait_until};
 
-const ASKS_TWICE: &str = "echo 'Choose a look'; hear; echo 'Trust this folder?'; hear
-start; hear; prompt; answer \"Done.\"; rest\n";
-const NEVER_SET_UP: &str = "{}";
 const LONG_MESSAGE: &str = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight";
 const A_MOMENT: Duration = Duration::from_millis(100);
-
-struct Newcomer<'a> {
-    stage: Stage,
-    desk: Desk,
-    id: SessionId,
-    cx: &'a mut VisualTestContext,
-}
-
-impl<'a> Newcomer<'a> {
-    fn begins(cx: &'a mut TestAppContext, room: (f32, f32), panel: bool) -> Self {
-        cx.update(|cx| layout_memory::install(None, Layout::default(), cx));
-        let stage = Stage::new(ASKS_TWICE);
-        let (desk, cx) = stage.opens(cx);
-        cx.simulate_resize(size(px(room.0), px(room.1)));
-        let config: PathBuf = stage.settings(NEVER_SET_UP);
-        desk.cockpit
-            .update(cx, |cockpit, _| cockpit.read_greetings_from(Some(config)));
-        let id = desk.begins(stage.folder.path(), cx);
-        if !panel {
-            desk.cockpit
-                .update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
-            frame(cx);
-        }
-        wait_until(cx, "the first question", |cx| {
-            agent_screen(&desk.shell, id, cx).contains("Choose a look")
-        });
-        frame(cx);
-        Self {
-            stage,
-            desk,
-            id,
-            cx,
-        }
-    }
-
-    fn is_asked(&mut self) {
-        until(self.cx, "the first question to be told", |cx| {
-            !headline(cx).is_empty()
-        });
-    }
-
-    fn answers(&mut self) {
-        self.cx.update(|window, cx| window.press("enter", cx));
-    }
-
-    fn examples(&mut self) -> Vec<Option<Pixels>> {
-        (0..3)
-            .map(|at| bounds(self.cx, ids::first_task(at)).map(|row| row.top()))
-            .collect()
-    }
-
-    fn panel(&mut self) -> (bool, PanelTab) {
-        self.desk.cockpit.read_with(self.cx, |cockpit, _| {
-            (cockpit.panel_shown(), cockpit.panel_tab())
-        })
-    }
-
-    fn answers_both(&mut self) {
-        self.stage.config(false);
-        self.answers();
-        wait_until(self.cx, "the second question", |cx| {
-            agent_screen(&self.desk.shell, self.id, cx).contains("Trust this folder?")
-        });
-        self.stage.config(true);
-        self.answers();
-        self.desk.is_ready(self.id, self.cx);
-        frame(self.cx);
-    }
-}
 
 #[gpui_kit::test]
 fn the_examples_stand_still_while_a_question_comes_and_goes(cx: &mut TestAppContext) {
@@ -108,9 +36,10 @@ fn the_examples_stand_still_while_a_question_comes_and_goes(cx: &mut TestAppCont
             presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
             let first = newcomer.examples()[0];
             assert_eq!(first, before[0], "the terminal is open, {room:?} {panel}");
+            let open = newcomer.places();
             newcomer.answers_both();
             assert!(!shows(ids::SESSION_NOTICE, newcomer.cx));
-            assert_eq!(newcomer.examples(), before, "answered, {room:?} {panel}");
+            assert_eq!(newcomer.places(), open, "answered, {room:?} {panel}");
         }
     }
 }
@@ -132,22 +61,6 @@ fn the_examples_give_way_together_and_never_slide(cx: &mut TestAppContext) {
     frame(newcomer.cx);
     frame(newcomer.cx);
     assert_eq!(newcomer.examples(), before);
-}
-
-fn ground(id: &'static str, cx: &mut VisualTestContext) -> Option<Background> {
-    cx.update(|window, _| {
-        let scale = window.scale_factor();
-        let place = window.find(id).bounds().scale(scale);
-        let painted = window.painted_quads().into_iter();
-        let mut under = painted.filter(|quad| {
-            let apart = quad.bounds.origin - place.origin;
-            let near = |side: gpui_kit::ScaledPixels| side.0.abs() < 1.5;
-            near(apart.x) && near(apart.y) && near(quad.bounds.size.width - place.size.width)
-        });
-        under
-            .find(|quad| !quad.background.is_transparent())
-            .map(|quad| quad.background)
-    })
 }
 
 #[gpui_kit::test]
@@ -172,10 +85,7 @@ fn while_claude_code_asks_send_is_a_word_and_the_way_to_the_terminal_is_solid(
 fn each_question_of_the_first_start_has_its_own_words_at_once(cx: &mut TestAppContext) {
     let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
     newcomer.is_asked();
-    assert_eq!(
-        headline(newcomer.cx),
-        "Claude Code has two short questions first"
-    );
+    assert_eq!(headline(newcomer.cx), "Claude Code has two short questions");
     assert_eq!(offers(newcomer.cx), "Answer in terminal");
     presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
     assert_eq!(headline(newcomer.cx), "First, how should Claude Code look?");
@@ -224,49 +134,80 @@ fn an_answered_question_is_not_followed_by_a_riddle(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_terminal_leaves_when_its_questions_are_answered(cx: &mut TestAppContext) {
+fn the_terminal_leaves_with_the_first_message_and_not_before(cx: &mut TestAppContext) {
     for panel in [false, true] {
         let mut newcomer = Newcomer::begins(cx, (1440., 900.), panel);
         let before = newcomer.panel();
         assert_eq!(before.0, panel);
         newcomer.is_asked();
         presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
+        let asked = newcomer.places();
         assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
         newcomer.answers_both();
-        assert_eq!(newcomer.panel(), before);
-        let types_there = newcomer.cx.update(|window, cx| {
-            let cockpit = newcomer.desk.cockpit.read(cx);
-            cockpit.types_in_a_terminal(window, cx)
-        });
-        assert!(!types_there, "the keyboard is in the message box");
+        assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
+        assert_eq!(newcomer.places(), asked, "nothing moves by itself");
+        assert!(
+            !newcomer.types_there(),
+            "the keyboard is in the message box"
+        );
+
         write(newcomer.cx, "fix the total", "");
         assert_eq!(written(&newcomer.desk.shell, newcomer.cx), "fix the total");
+        assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
+        write(newcomer.cx, "", "enter");
+        assert_eq!(newcomer.panel(), before, "it leaves with the message");
     }
 }
 
 #[gpui_kit::test]
-fn a_terminal_is_not_taken_away_under_another_session(cx: &mut TestAppContext) {
+fn a_message_that_waited_takes_the_terminal_along(cx: &mut TestAppContext) {
     let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
+    write(newcomer.cx, "fix the total", "enter");
     newcomer.is_asked();
     presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
-    newcomer.stage.config(true);
-    newcomer.stage.plays("rest\n");
-    let folder = newcomer.stage.folder.path().to_path_buf();
-    newcomer.desk.begins(&folder, newcomer.cx);
-    let first = newcomer.desk.cockpit.read_with(newcomer.cx, |cockpit, cx| {
-        let terminals = cockpit.terminals().read(cx);
-        terminals.running_agent(newcomer.id, cx).unwrap()
+    newcomer.answers_both();
+    until(newcomer.cx, "the message to go", |cx| {
+        !newcomer
+            .desk
+            .cockpit
+            .read_with(cx, |cockpit, _| cockpit.panel_shown())
     });
-    for _ in 0..2 {
-        first.update(newcomer.cx, |first, cx| first.type_text("\r", cx));
-    }
-    newcomer.desk.is_ready(newcomer.id, newcomer.cx);
-    frame(newcomer.cx);
-    assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
+}
 
-    open_session(&newcomer.desk.shell, newcomer.cx, newcomer.id);
-    frame(newcomer.cx);
-    assert!(!newcomer.panel().0, "back at its own chat it leaves");
+#[gpui_kit::test]
+fn the_way_to_the_terminal_rests_while_the_keyboard_is_there(cx: &mut TestAppContext) {
+    let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
+    newcomer.is_asked();
+    let rests = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find(ids::SESSION_NOTICE_MAIN).disabled() == Some(true))
+    };
+    assert!(!rests(newcomer.cx));
+    presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
+    assert!(newcomer.types_there() && rests(newcomer.cx));
+    write(newcomer.cx, "fix the total", "");
+    assert!(
+        !rests(newcomer.cx),
+        "it gives the keyboard back to the terminal"
+    );
+}
+
+#[gpui_kit::test]
+fn an_example_lights_up_only_after_the_pointer_moved(cx: &mut TestAppContext) {
+    let place = Newcomer::begins(cx, (1440., 900.), false).places()[1].unwrap();
+    cx.update(|cx| layout_memory::install(None, Layout::fresh(), cx));
+    let stage = Stage::new(ASKS_TWICE);
+    let (desk, cx) = stage.opens(cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_mouse_move(place.center(), None, Modifiers::default());
+    desk.begins(stage.folder.path(), cx);
+    frame(cx);
+    assert_eq!(bounds(cx, ids::first_task(1)), Some(place));
+    let resting = fills(place, cx).len();
+    let beside = place.center() + point(px(3.), px(0.));
+    cx.simulate_mouse_move(beside, None, Modifiers::default());
+    frame(cx);
+    frame(cx);
+    assert!(fills(place, cx).len() > resting, "it moved onto it");
 }
 
 #[gpui_kit::test]

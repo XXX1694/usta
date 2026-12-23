@@ -79,14 +79,13 @@ impl Cockpit {
         }
     }
 
-    pub fn hands_back_the_keyboard(&mut self, cx: &mut Context<Self>) -> bool {
+    pub fn hands_back_the_keyboard(&mut self, cx: &App) -> bool {
         let begun = self.links.begun.take_if(|id| self.selected == Some(*id));
         let answered = self
             .shown_session()
             .filter(|id| self.links.answering == Some(*id) && self.is_answered(*id, cx));
-        if let Some(id) = answered {
+        if answered.is_some() {
             self.links.answering = None;
-            self.give_the_panel_back(id, cx);
         }
         begun.is_some() || answered.is_some()
     }

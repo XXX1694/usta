@@ -168,7 +168,7 @@ pub(in crate::session) fn waits_for_the_terminal(
 pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
     let (headline, advice) = match (greeting, is_open) {
         (Greeting::FirstSetup, false) => (
-            "Claude Code has two short questions first",
+            "Claude Code has two short questions",
             "It asks in its own terminal, once on this Mac. Then your message can go.",
         ),
         (Greeting::FirstSetup, true) => (
@@ -181,7 +181,7 @@ pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
         ),
         (Greeting::Trust, true) => (
             "Do you trust this folder?",
-            "Mark Yes if you know it, then press Enter. Claude Code may then read, change and run it.",
+            "Go to Yes with ↑ or ↓, then press Enter. Claude Code may then read, change and run it.",
         ),
     };
     Told::new(headline, advice)

@@ -13,6 +13,7 @@ use gpui_kit::{
 
 use self::path::Path;
 use crate::cockpit::Cockpit;
+use crate::hints::Stirred;
 use crate::readiness::words::{self, Stands, Told};
 use crate::{ids, page, projects};
 
@@ -34,6 +35,7 @@ pub(super) struct Welcome {
     scroll: ScrollHandle,
     path: Path,
     patient: bool,
+    stirred: Stirred<Now>,
     _patience: Task<()>,
     _cockpit: Subscription,
 }
@@ -73,6 +75,7 @@ impl Welcome {
             scroll: ScrollHandle::new(),
             path,
             patient: false,
+            stirred: Stirred::default(),
             _patience: cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(PATIENT_AFTER).await;
                 this.update(cx, |this, cx| {
@@ -127,6 +130,7 @@ impl Render for Welcome {
             .border_color(transparent_black())
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(ring))
             .on_drop(cx.listener(Self::dropped))
+            .child(self.stirred.watch(now, cx.entity()))
             .child(page::scrolled(ids::HOME_SCROLL, &self.scroll, stage, cx))
             .test_support()
     }

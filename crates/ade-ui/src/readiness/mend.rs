@@ -10,7 +10,6 @@ use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::tokens::{Type, face, space};
 use crate::widgets::mono;
-use crate::words::Words as _;
 
 const RUNS: &str = "Runs in a terminal inside Usta:";
 const COPY: &str = "Copy the command";
@@ -67,11 +66,10 @@ pub(crate) fn other_way(
         Step::SignIn => Step::SignInToConsole,
         _ => return None,
     };
-    let ink = cx.theme().muted_foreground;
     let button = taking(id, step, cockpit, cx)
         .tooltip(CONSOLE)
         .tooltip_placement(Placement::Bottom);
-    Some(button.word(ink, cx))
+    Some(button)
 }
 
 pub(crate) fn in_the_way(readiness: &Readiness) -> Option<Told> {

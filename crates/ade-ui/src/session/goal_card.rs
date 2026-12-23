@@ -58,6 +58,9 @@ impl SessionView {
             }
             Some(GoalSignal::Status) | None => {}
         }
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.give_the_panel_back(session, cx);
+        });
     }
 
     fn start_goal_clock(&mut self, cx: &mut Context<Self>) {

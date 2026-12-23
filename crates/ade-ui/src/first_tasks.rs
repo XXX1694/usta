@@ -4,7 +4,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Entity, Hsla, Role, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
 use crate::fill;
@@ -15,6 +15,22 @@ use crate::words::Words as _;
 
 const NAME: &str = "First tasks to try";
 const ADDS: &str = "Add to message";
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Look {
+    pub is_roomy: bool,
+    pub steps_back: bool,
+    pub lights_up: bool,
+}
+
+impl Look {
+    pub(crate) fn ink(self, bright: Hsla, cx: &App) -> Hsla {
+        match self.steps_back {
+            true => cx.theme().muted_foreground,
+            false => bright,
+        }
+    }
+}
 
 fn offered(cockpit: &Entity<Cockpit>, session: &TaskSession, cx: &App) -> [&'static str; 3] {
     let view = cockpit.read(cx);
@@ -32,7 +48,7 @@ fn row(
     at: usize,
     task: &'static str,
     session: SessionId,
-    is_roomy: bool,
+    look: Look,
     cockpit: &Entity<Cockpit>,
     cx: &App,
 ) -> Button {
@@ -49,7 +65,7 @@ fn row(
                 .whitespace_normal()
                 .child(task),
         )
-        .children(is_roomy.then(|| {
+        .children(look.is_roomy.then(|| {
             div()
                 .flex_none()
                 .type_meta()
@@ -63,10 +79,11 @@ fn row(
                 .flex_none()
                 .text_color(fill::idle(cx)),
         );
+    let ink = look.ink(fill::control(), cx);
     Button::new(ids::first_task(at))
-        .group(ROW_GROUP)
         .accessibility_label(SharedString::from(format!("{ADDS}: {task}")))
-        .word(fill::control(), cx)
+        .when(look.lights_up, |row| row.group(ROW_GROUP))
+        .word_once_moved(look.lights_up, ink, cx)
         .w_full()
         .h_auto()
         .min_h(size::ROW_XL)
@@ -83,7 +100,7 @@ fn row(
 pub(crate) fn examples(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
-    is_roomy: bool,
+    look: Look,
     cx: &App,
 ) -> Option<AnyElement> {
     if session.agent != AgentKind::Claude {
@@ -96,7 +113,7 @@ pub(crate) fn examples(
             .w_full()
             .border_b_1()
             .border_color(line)
-            .child(row(at, task, session.id, is_roomy, cockpit, cx))
+            .child(row(at, task, session.id, look, cockpit, cx))
     });
     Some(
         v_flex()

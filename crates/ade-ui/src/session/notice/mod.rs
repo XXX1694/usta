@@ -9,7 +9,7 @@ pub(crate) use stands::{greeted, sign};
 
 use ade_core::{Cause, EventId, TimelineItem, TraceKind};
 use chrono::{DateTime, Utc};
-use gpui_kit::{AnyElement, Context};
+use gpui_kit::{AnyElement, Context, Window};
 
 use super::SessionView;
 use super::hold::Foot;
@@ -20,6 +20,7 @@ pub(super) struct NoticeState {
     turned: Option<DateTime<Utc>>,
     minutes: times::Minutes,
     hidden: Option<EventId>,
+    types_there: bool,
 }
 
 impl SessionView {
@@ -39,8 +40,17 @@ impl SessionView {
         Some(self.drawn(session, stands, is_open, written, sheet, cx))
     }
 
-    pub(super) fn foot_under(&self, session: &ade_core::TaskSession, cx: &Context<Self>) -> Foot {
-        match stands(self.cockpit.read(cx), session, cx) {
+    pub(super) fn foot_under(
+        &mut self,
+        session: &ade_core::TaskSession,
+        folded: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Foot {
+        let cockpit = self.cockpit.read(cx);
+        self.notice.types_there = cockpit.types_in_a_terminal(window, cx);
+        match stands(cockpit, session, cx) {
+            _ if folded => Foot::Folded,
             Some(_) => Foot::Noticed,
             None => Foot::Open,
         }

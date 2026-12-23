@@ -1,16 +1,18 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ade_core::{AgentKind, TaskSession};
+use ade_core::{AgentKind, SessionId, TaskSession};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div};
 
 use super::SessionView;
+use super::notice::waits_for_the_terminal;
 use super::sheet::measured;
 use crate::cockpit::{Cockpit, nothing_was_said};
-use crate::first_tasks;
+use crate::first_tasks::{self, Look};
+use crate::hints::Stirred;
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space, welcome, width};
@@ -26,6 +28,7 @@ pub(super) struct Blank {
     room: Rc<Cell<Pixels>>,
     question: Rc<Cell<Pixels>>,
     measured_at: Cell<Pixels>,
+    stirred: Stirred<SessionId>,
 }
 
 impl Default for Blank {
@@ -34,6 +37,7 @@ impl Default for Blank {
             room: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             question: Rc::default(),
             measured_at: Cell::default(),
+            stirred: Stirred::default(),
         }
     }
 }
@@ -68,6 +72,7 @@ fn first_question(
         room,
         question,
         measured_at,
+        stirred,
     } = &view.blank;
     let wide = view.room.get();
     if measured_at.replace(wide) != wide {
@@ -76,15 +81,26 @@ fn first_question(
     let top = place_of_the_question(window.viewport_size().height);
     let fits = room.get() >= top + question.get();
     let sheet = view.sheet();
-    let is_roomy = wide >= width::COMPOSER_ROOMY;
+    let look = Look {
+        is_roomy: wide >= width::COMPOSER_ROOMY,
+        steps_back: waits_for_the_terminal(view.cockpit.read(cx), session, cx),
+        lights_up: stirred.since(session.id),
+    };
     let asked = fits.then(|| {
         v_flex()
             .relative()
             .w_full()
             .gap(space::S3)
             .child(measured(question.clone(), |at| at.size.height, cx.entity()))
-            .child(div().w_full().text_center().type_title().child(ASK))
-            .children(first_tasks::examples(&view.cockpit, session, is_roomy, cx))
+            .child(
+                div()
+                    .w_full()
+                    .text_center()
+                    .type_title()
+                    .text_color(look.ink(cx.theme().foreground, cx))
+                    .child(ASK),
+            )
+            .children(first_tasks::examples(&view.cockpit, session, look, cx))
     });
     div()
         .id(ids::SESSION_BLANK)
@@ -94,6 +110,7 @@ fn first_question(
         .min_h_0()
         .overflow_hidden()
         .child(measured(room.clone(), |at| at.size.height, cx.entity()))
+        .child(stirred.watch(session.id, cx.entity()))
         .children(asked.map(|asked| {
             div()
                 .absolute()

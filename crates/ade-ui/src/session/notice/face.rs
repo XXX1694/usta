@@ -165,6 +165,7 @@ impl SessionView {
             };
             let button = Button::new(id).label(act.label());
             let button = match (acts.rests || busy, is_first) {
+                _ if is_there && self.notice.types_there => button.commit(true, cx),
                 _ if is_there => button.word(cx.theme().muted_foreground, cx),
                 (true, _) => button.at_rest(cx).px(press::PAD),
                 (false, true) => button.commit(false, cx),
