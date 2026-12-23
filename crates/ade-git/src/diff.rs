@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::error::GitError;
 use crate::hunk::{self, Hunk, LineKind};
@@ -20,7 +21,24 @@ pub struct FileDiff {
     pub removed: u32,
     pub binary: bool,
     pub too_large: bool,
+    pub stamp: Option<Stamp>,
     pub hunks: Vec<Hunk>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    bytes: u64,
+    modified: Option<SystemTime>,
+}
+
+impl Stamp {
+    pub(crate) fn of(path: &Path) -> Option<Self> {
+        let meta = fs::symlink_metadata(path).ok()?;
+        Some(Self {
+            bytes: meta.len(),
+            modified: meta.modified().ok(),
+        })
+    }
 }
 
 pub(crate) enum Side {
@@ -78,7 +96,14 @@ impl<'repo> Reader<'repo> {
         let old = self.committed(status.old_path.as_deref().unwrap_or(&status.path))?;
         let new = self.working(&status.path)?;
         let kind = kind(&status, &old, &new);
+        let has_words = |side: &Side| matches!(side, Side::Text(_) | Side::Missing);
+        let tells = kind != ChangeKind::TypeChanged && has_words(&old) && has_words(&new);
+        let stamp = match tells {
+            true => None,
+            false => Stamp::of(&self.root.join(&status.path)),
+        };
         Ok(FileDiff {
+            stamp,
             staged: status.staged.is_some() && status.unstaged.is_none(),
             old_path: status.old_path,
             ..compared(status.path, kind, &old, &new)
@@ -154,6 +179,7 @@ pub(crate) fn compared(path: String, kind: ChangeKind, old: &Side, new: &Side) -
         removed: count(&hunks, LineKind::Removed),
         binary: matches!(old, Side::Binary) || matches!(new, Side::Binary),
         too_large: matches!(old, Side::TooLarge) || matches!(new, Side::TooLarge),
+        stamp: None,
         hunks,
     }
 }

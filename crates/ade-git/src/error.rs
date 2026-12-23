@@ -38,6 +38,8 @@ pub enum GitError {
     NothingToCommit,
     #[error("the file changed since this diff was taken")]
     Stale,
+    #[error("these files changed since the list was read: {}", .0.join(", "))]
+    ChangedMeanwhile(Vec<String>),
     #[error("{0} is staged with other edits of these lines, unstage it first")]
     PartlyStaged(String),
     #[error("{0} has merge conflicts, resolve them first")]

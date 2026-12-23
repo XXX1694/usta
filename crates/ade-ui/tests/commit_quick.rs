@@ -5,7 +5,7 @@ mod support;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, TaskSession, TraceKind, TracePayload};
+use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind, TracePayload};
 use ade_ui::Shell;
 use ade_ui::ids;
 use chrono::TimeDelta;
@@ -42,6 +42,35 @@ fn asked_for(shell: &Entity<Shell>, desk: &Desk, task: &str, cx: &mut VisualTest
             BusEvent::Trace(Arc::new(prompt)),
         ],
     );
+}
+
+fn has_edited(shell: &Entity<Shell>, desk: &Desk, cx: &mut VisualTestContext) {
+    let session = desk.cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(desk.session).unwrap())
+    });
+    let edit = TracePayload::FileEdit {
+        path: FILE.to_owned(),
+        added: 1,
+        removed: 1,
+        diff: String::new(),
+    };
+    let mut edit = trace(&session, TraceKind::FileEdit, FILE).with_payload(edit);
+    edit.started_at += TimeDelta::seconds(6);
+    feed(shell, cx, vec![BusEvent::Trace(Arc::new(edit))]);
+}
+
+fn stands(shell: &Entity<Shell>, desk: &Desk, status: AgentStatus, cx: &mut VisualTestContext) {
+    let mut session = desk.cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(desk.session).unwrap())
+    });
+    session.agent_status = status;
+    session.touch();
+    feed(shell, cx, vec![BusEvent::Session(Arc::new(session))]);
+}
+
+fn waits_for_a_message(cx: &mut VisualTestContext) -> bool {
+    frame(cx);
+    cx.update(|window, _| window.find(ids::CHANGES_COMMIT).disabled() == Some(true))
 }
 
 fn subject(desk: &Desk) -> String {
@@ -83,6 +112,105 @@ fn a_name_the_person_gave_a_session_is_not_for_everybody(cx: &mut TestAppContext
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
     assert_eq!(subject(&desk), "Reword the notes of the harbor");
+}
+
+#[gpui_kit::test]
+fn a_file_that_came_after_the_look_stays_out(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    desk.edit(cx);
+    desk.repo.write(".env", "KEY=mine\n");
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| {
+        view.files.iter().all(|file| file.path != FILE)
+    });
+    let made = desk.repo.git(&["show", "--format=", "--name-only", "HEAD"]);
+    assert_eq!(made, FILE);
+    let said = desk.said(cx);
+    assert!(said.starts_with("Committed as"), "{said}");
+    assert!(
+        said.ends_with(" without .env, it changed since you looked"),
+        "{said}"
+    );
+}
+
+#[gpui_kit::test]
+fn a_file_that_changed_after_the_look_is_shown_again_first(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    desk.edit(cx);
+    let before = desk.repo.git(&["rev-parse", "HEAD"]);
+    desk.repo.write(FILE, "half of the next line");
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for_git(cx);
+    assert_eq!(desk.repo.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(desk.said(cx), "The file changed in the meantime");
+    desk.wait_for(cx, "the list to be fresh", |view| {
+        view.files[0].hunks.len() == 1
+    });
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert_eq!(subject(&desk), "Reword the notes of the harbor");
+}
+
+#[gpui_kit::test]
+fn two_sessions_in_one_folder_name_no_commit(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    has_edited(&shell, &desk, cx);
+    desk.edit(cx);
+    assert!(!waits_for_a_message(cx));
+    desk.start_another(cx);
+    desk.open(desk.session, cx);
+    assert!(waits_for_a_message(cx), "half of it is of the other one");
+}
+
+#[gpui_kit::test]
+fn a_session_that_ended_counts_only_while_its_work_is_not_committed(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    desk.edit(cx);
+    for (files, waits) in [(0, false), (2, true)] {
+        let mut ended = TaskSession::new("Yesterday", "Yesterday", &desk.repo.root);
+        ended.project_id = Some(desk.project);
+        ended.agent_status = AgentStatus::Done;
+        ended.diff.files = files;
+        ended.updated_at += TimeDelta::seconds(5);
+        feed(&shell, cx, vec![BusEvent::Session(Arc::new(ended))]);
+        assert_eq!(waits_for_a_message(cx), waits, "{files} files of it");
+    }
+}
+
+#[gpui_kit::test]
+fn an_agent_in_the_middle_of_its_work_names_no_commit(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    has_edited(&shell, &desk, cx);
+    desk.edit(cx);
+    for (status, waits) in [
+        (AgentStatus::Working, true),
+        (AgentStatus::ReadyForReview, false),
+        (AgentStatus::NeedsYou, true),
+    ] {
+        stands(&shell, &desk, status, cx);
+        assert_eq!(waits_for_a_message(cx), waits, "{status:?}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_secret_file_never_goes_in_without_a_message(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    asked(&shell, &desk, cx);
+    desk.edit(cx);
+    assert!(!waits_for_a_message(cx));
+    desk.write(cx, "config/.env.local", "KEY=mine\n", 1);
+    assert!(waits_for_a_message(cx));
 }
 
 #[gpui_kit::test]

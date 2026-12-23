@@ -205,7 +205,7 @@ pub fn snag(error: &GitError, root: &Path) -> Snag {
         GitError::Unfinished(begun) => Snag::Unfinished(*begun),
         GitError::NoRemote => Snag::NoRemote,
         GitError::Detached => Snag::NoBranch,
-        GitError::Stale => Snag::Changed,
+        GitError::Stale | GitError::ChangedMeanwhile(_) => Snag::Changed,
         GitError::Conflicted(_) => Snag::Conflicted,
         GitError::NothingToCommit => Snag::NothingToCommit,
         GitError::EmptyMessage => Snag::NoMessage,

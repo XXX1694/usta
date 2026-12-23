@@ -1,7 +1,9 @@
 use ade_core::{RowKind, TaskSession, TimelineItem, TraceEvent, TracePayload};
 
+use super::GitView;
 use super::stays_here::stays_here;
 use crate::cockpit::Cockpit;
+use crate::cockpit::state::rests;
 
 const LONGEST: usize = 60;
 const FEWEST_WORDS: usize = 2;
@@ -143,12 +145,15 @@ impl Cockpit {
     }
 
     pub fn commit_subject(&self, session: &TaskSession) -> Option<String> {
-        let committed = self.git_of(session)?.snapshot.committed_at;
+        let git = self.git_of(session)?;
+        let committed = git.snapshot.committed_at;
+        let is_of_one_task = rests(session.agent_status) && self.worked_alone(session, git);
+        if !is_of_one_task || git.private_file().is_some() {
+            return None;
+        }
         let items = self.state.timeline(session.id)?.items();
         let turns = turns_since(items, committed);
-        let edited = turns.iter().find(|turn| turn.edits);
-        let last = || turns.last().filter(|_| self.works_alone(session));
-        let turn = edited.or_else(last)?;
+        let turn = turns.iter().find(|turn| turn.edits).or(turns.last())?;
         let task = turn.task.as_ref()?;
         let is_own = session.given_title.is_none() && turn.asked == session.prompt;
         let title = Some(&session.title).filter(|title| is_own && !title.ends_with(CUT));
@@ -158,13 +163,21 @@ impl Cockpit {
         }
     }
 
-    fn works_alone(&self, session: &TaskSession) -> bool {
+    fn worked_alone(&self, session: &TaskSession, git: &GitView) -> bool {
         let is_beside = |other: &TaskSession| {
-            other.id != session.id && other.project_root == session.project_root
+            let shares = |other: &GitView| other.snapshot.root == git.snapshot.root;
+            let is_here = other.project_root == session.project_root
+                || self.git_of(other).is_some_and(|other| shares(other));
+            other.id != session.id && is_here
         };
         let mut others = self.state.sessions().iter();
-        !others.any(|other| is_beside(other) && self.state.is_open(other))
+        !others.any(|other| is_beside(other) && left_work(other, git.snapshot.committed_at))
     }
+}
+
+fn left_work(session: &TaskSession, committed: Option<i64>) -> bool {
+    let since = |committed| session.updated_at.timestamp() > committed;
+    session.is_active() || (session.diff.files > 0 && committed.is_none_or(since))
 }
 
 struct Turn<'a> {
