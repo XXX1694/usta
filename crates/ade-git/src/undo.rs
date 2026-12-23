@@ -41,6 +41,29 @@ impl Before {
         &self.theirs
     }
 
+    pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
+        self.is_kept_whole(git).unwrap_or(true)
+    }
+
+    pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
+        let here = commit(git, "HEAD")?;
+        if here == self.head || self.is_kept_whole(git)? {
+            return Ok(Joined::Whole);
+        }
+        git.run(&["update-ref", "HEAD", &self.head, &here])?;
+        Err(GitError::Disturbed)
+    }
+
+    fn is_kept_whole(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        let Some(merged) = self.merged.as_deref() else {
+            return Ok(true);
+        };
+        let brought = changed(git, "ACDMT", &self.head, merged)?;
+        let list = ["diff-index", "--cached", "--name-only", "-z", &self.head];
+        let differs: HashSet<String> = names_in(&git.run(&list)?).into_iter().collect();
+        Ok(brought.iter().all(|path| differs.contains(path)))
+    }
+
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
         if git.succeeds(&["merge-base", "--is-ancestor", &self.theirs, "HEAD"])? {

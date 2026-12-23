@@ -60,8 +60,9 @@ fn join_foreseen(
     let before = Before::seen(&git, theirs, merged)?;
     let merge = args(&[&MERGE, options, &[theirs]]);
     let mut quiet = Quiet::around(root, before.theirs(), theirs)?;
-    let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git))? {
-        Ended::Itself(output) if output.status.success() => return Ok(Joined::Whole),
+    let is_there = || before.holds_theirs(&git);
+    let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git, is_there))? {
+        Ended::Itself(output) if output.status.success() => return before.arrives(&git),
         Ended::Itself(output) => failure(&merge, &output),
         Ended::TooLate => GitError::MergeStopped(limit),
         Ended::Disturbed => GitError::Disturbed,

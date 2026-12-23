@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::error::GitError;
 use crate::repo;
@@ -13,6 +14,9 @@ pub(crate) struct Quiet {
     theirs: String,
     act: String,
     stood_at: (Vec<u8>, Option<u64>),
+    index: PathBuf,
+    written: Option<(SystemTime, u64)>,
+    was_there: bool,
     has_begun: bool,
     is_done: bool,
 }
@@ -28,10 +32,14 @@ impl Quiet {
             theirs: theirs.to_owned(),
             act: format!("\tmerge {named}: "),
             stood_at: Default::default(),
+            index: folder.join("index"),
+            written: None,
+            was_there: false,
             has_begun: false,
             is_done: false,
         };
         quiet.stood_at = quiet.stands_at();
+        quiet.written = quiet.print_of_the_index();
         Ok(quiet)
     }
 
@@ -55,7 +63,24 @@ impl Quiet {
         self.is_done
     }
 
-    pub(crate) fn lasts(&mut self, git: &Git<'_>) -> bool {
+    fn print_of_the_index(&self) -> Option<(SystemTime, u64)> {
+        let found = fs::metadata(&self.index).ok()?;
+        Some((found.modified().ok()?, found.len()))
+    }
+
+    fn was_taken_back(&mut self, is_there: impl Fn() -> bool) -> bool {
+        let written = self.print_of_the_index();
+        if written == self.written {
+            return false;
+        }
+        self.written = written;
+        let stands = is_there();
+        let is_gone = (self.was_there || self.has_begun) && !stands;
+        self.was_there |= stands;
+        is_gone
+    }
+
+    pub(crate) fn lasts(&mut self, git: &Git<'_>, is_there: impl Fn() -> bool) -> bool {
         if self.is_done {
             return true;
         }
@@ -69,7 +94,13 @@ impl Quiet {
             None if self.has_begun && !has_moved => return self.has_arrived(git),
             None => {}
         }
-        !has_moved || is_written || self.has_arrived(git)
+        if is_written {
+            return true;
+        }
+        match has_moved {
+            true => self.has_arrived(git),
+            false => !self.was_taken_back(is_there),
+        }
     }
 }
 
@@ -97,13 +128,13 @@ mod tests {
         let git = Git::at(folder.path());
         let place = |name: &str| folder.path().join(".git").join(name);
         let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
-        assert!(quiet.lasts(&git));
+        assert!(quiet.lasts(&git, || true));
         git.run(&["commit", "--quiet", "--allow-empty", "-m", "his"])
             .unwrap();
         fs::write(place("index.lock"), "").unwrap();
-        assert!(quiet.lasts(&git), "half a checkout is worse");
+        assert!(quiet.lasts(&git, || true), "half a checkout is worse");
         fs::remove_file(place("index.lock")).unwrap();
-        assert!(!quiet.lasts(&git));
+        assert!(!quiet.lasts(&git, || true));
     }
 
     #[test]
@@ -114,7 +145,10 @@ mod tests {
         let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
         fs::write(place("index.lock"), "").unwrap();
         fs::write(place("MERGE_HEAD"), HIS).unwrap();
-        assert!(!quiet.lasts(&git), "he could not begin while we write");
+        assert!(
+            !quiet.lasts(&git, || true),
+            "he could not begin while we write"
+        );
     }
 
     #[test]
@@ -124,9 +158,9 @@ mod tests {
         let merge_head = folder.path().join(".git/MERGE_HEAD");
         let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
         fs::write(&merge_head, format!("{THEIRS}\n")).unwrap();
-        assert!(quiet.lasts(&git));
+        assert!(quiet.lasts(&git, || true));
         fs::remove_file(&merge_head).unwrap();
-        assert!(!quiet.lasts(&git), "somebody took it back");
+        assert!(!quiet.lasts(&git, || true), "somebody took it back");
 
         git.run(&["branch", "side"]).unwrap();
         git.run(&["checkout", "--quiet", "side"]).unwrap();
@@ -137,11 +171,26 @@ mod tests {
         let mut quiet = Quiet::around(folder.path(), &side, "side").unwrap();
         git.run(&["merge", "--quiet", "--no-ff", "--no-edit", "side"])
             .unwrap();
-        assert!(quiet.lasts(&git), "it has arrived");
+        assert!(quiet.lasts(&git, || true), "it has arrived");
 
         let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
         git.run(&["commit", "--quiet", "--allow-empty", "-m", "his"])
             .unwrap();
-        assert!(!quiet.lasts(&git));
+        assert!(!quiet.lasts(&git, || true));
+    }
+
+    #[test]
+    fn a_merge_that_left_the_index_again_was_taken_back() {
+        let folder = folder();
+        let git = Git::at(folder.path());
+        let index = folder.path().join(".git/index");
+        let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main").unwrap();
+        assert!(quiet.lasts(&git, || false), "it has not come yet");
+        fs::write(&index, "merged").unwrap();
+        assert!(quiet.lasts(&git, || true));
+        fs::write(&index, "merged, and a check staged a file").unwrap();
+        assert!(quiet.lasts(&git, || true));
+        fs::write(&index, "as before").unwrap();
+        assert!(!quiet.lasts(&git, || false));
     }
 }

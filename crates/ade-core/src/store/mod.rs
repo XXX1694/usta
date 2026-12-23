@@ -11,7 +11,7 @@ mod session;
 mod trace;
 mod unsent;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
@@ -28,6 +28,7 @@ pub use renew::{Held, left_aside, renew};
 #[derive(Debug)]
 pub struct Store {
     connection: Mutex<Connection>,
+    not_open: Mutex<Option<PathBuf>>,
 }
 
 fn keep_project(connection: &Connection, project: &Project) -> Result<(), StoreError> {
@@ -97,6 +98,7 @@ impl Store {
     fn prepare(connection: Connection) -> Result<Self, StoreError> {
         Ok(Self {
             connection: Mutex::new(Self::ready(connection)?),
+            not_open: Mutex::new(None),
         })
     }
 
@@ -108,6 +110,12 @@ impl Store {
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, StoreError> {
-        self.connection.lock().map_err(|_| StoreError::Poisoned)
+        let mut connection = self.connection.lock().map_err(|_| StoreError::Poisoned)?;
+        let mut not_open = self.not_open.lock().map_err(|_| StoreError::Poisoned)?;
+        if let Some(file) = not_open.as_deref() {
+            *connection = Self::ready(Connection::open(file)?)?;
+            *not_open = None;
+        }
+        Ok(connection)
     }
 }

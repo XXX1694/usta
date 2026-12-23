@@ -170,7 +170,7 @@ fn sessions_follow_a_project_to_its_new_folder_and_worktrees_stay_where_they_are
     }
 
     let moved = store
-        .rehouse_sessions(harbor.id, &harbor.root, "/elsewhere/harbor".as_ref())
+        .rehouse_sessions(harbor.id, &harbor.root, "/elsewhere/harbor".as_ref(), &[])
         .unwrap();
 
     assert_eq!(moved, 1);
