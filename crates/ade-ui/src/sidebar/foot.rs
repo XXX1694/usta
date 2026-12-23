@@ -13,11 +13,12 @@ use super::nav::nav_row;
 use crate::cockpit::CenterView;
 use crate::fill;
 use crate::format::counted;
-use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::trouble::reset_time;
+use crate::{ids, release};
 
+const NEW_VERSION: &str = "New version";
 const NEARLY_SPENT: Range<u8> = 80..100;
 
 struct Spent {
@@ -131,6 +132,21 @@ impl Sidebar {
             window,
             cx,
         );
+        let newer = release::unread(cx).map(|there| {
+            let told =
+                SharedString::from(format!("Usta {}. Opens the download page", there.name()));
+            nav_row(
+                ids::SIDEBAR_RELEASE,
+                IconName::Download,
+                NEW_VERSION,
+                false,
+                window,
+                cx,
+            )
+            .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+            .on_click(|_, _, cx| release::open_the_page(cx))
+            .test_support()
+        });
         let theme = cx.theme();
         let opener = self.cockpit.clone();
         v_flex()
@@ -152,6 +168,7 @@ impl Sidebar {
                         .test_support(),
                 )
             })
+            .children(newer)
             .children(limits.as_ref().and_then(|limits| nearly_spent(limits, cx)))
             .child(
                 settings

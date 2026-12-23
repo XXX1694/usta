@@ -6,7 +6,7 @@ use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window
 
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
-use crate::{command_palette, new_session, projects, quit};
+use crate::{about, command_palette, new_session, projects, quit};
 
 mod ide;
 mod menu;
@@ -29,6 +29,7 @@ actions!(
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        ShowAbout,
         NextSession,
         PreviousSession,
         NextNeedsYou,
@@ -161,6 +162,12 @@ pub fn commands() -> Vec<Command> {
             &["preferences", "options", "shortcuts"],
             || Box::new(OpenSettings),
         ),
+        command(
+            "Report a problem",
+            IconName::Bug,
+            &["about", "version", "details", "copy", "issue", "github"],
+            || Box::new(ShowAbout),
+        ),
         command("Quit Usta", IconName::X, &["exit", "close"], || {
             Box::new(Quit)
         }),
@@ -284,6 +291,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<AddProject>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         projects::pick_to_begin(&cockpit, window, cx);
+    });
+    on::<ShowAbout>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        about::open(&cockpit, window, cx);
     });
     on::<FocusComposer>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();

@@ -4,8 +4,8 @@ use gpui_kit::{
 };
 
 use super::{
-    GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowBoard, ShowChanges,
-    ShowPreview, StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
+    GoHome, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowAbout, ShowBoard,
+    ShowChanges, ShowPreview, StopAgent, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
 use crate::offscreen;
 use crate::quit;
@@ -68,6 +68,8 @@ pub fn menus() -> Vec<Menu> {
         menu(
             "Usta",
             vec![
+                MenuItem::action("About Usta", ShowAbout),
+                MenuItem::separator(),
                 MenuItem::action("Settings…", OpenSettings),
                 MenuItem::action("Command Palette…", OpenPalette),
                 MenuItem::separator(),
@@ -126,7 +128,10 @@ pub fn menus() -> Vec<Menu> {
         ),
         menu(
             "Help",
-            vec![MenuItem::action("Usta on GitHub", OpenRepository)],
+            vec![
+                MenuItem::action("Report a Problem…", ShowAbout),
+                MenuItem::action("Usta on GitHub", OpenRepository),
+            ],
         ),
     ]
 }

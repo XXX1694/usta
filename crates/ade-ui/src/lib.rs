@@ -1,3 +1,4 @@
+pub mod about;
 mod agent_look;
 mod ages;
 mod app;
@@ -55,6 +56,7 @@ mod publish;
 mod pulse;
 pub mod quit;
 mod readiness;
+pub mod release;
 mod role;
 mod segmented;
 mod session;

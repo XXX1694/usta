@@ -36,6 +36,12 @@ pub struct Layout {
     pub panel_waits: bool,
     #[serde(deserialize_with = "readable")]
     pub every_choice: bool,
+    #[serde(deserialize_with = "readable")]
+    pub release_asked_at: Option<i64>,
+    #[serde(deserialize_with = "readable")]
+    pub release: Option<String>,
+    #[serde(deserialize_with = "readable")]
+    pub release_opened: Option<String>,
     #[serde(deserialize_with = "each_readable")]
     pub in_worktrees: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]

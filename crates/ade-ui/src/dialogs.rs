@@ -3,14 +3,16 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, FocusHandle, SharedString, Window, div};
+use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
+use crate::fill;
 use crate::folio::{blank, measure, parted};
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, press, radius, space};
+use crate::widgets::mono;
 use crate::words::Words as _;
 
 pub const MERGE_NOTE: &str = "In the project folder. On a conflict nothing changes.";
@@ -76,9 +78,46 @@ pub fn ask_with_another_way(
     put(question.title, question.note, choice, window, cx);
 }
 
+pub fn tell_with_another_way(
+    question: Question,
+    told: SharedString,
+    label: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+    taken: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(question.answer, question.weight, answered, cx);
+    choice.other = Some(Other {
+        label,
+        taken: Rc::new(taken),
+        focus: cx.focus_handle(),
+    });
+    let first = choice.yes.clone();
+    let note = question.note;
+    let body = move |cx: &App| {
+        let shown = mono(told.clone(), cx)
+            .id(ids::QUESTION_TOLD)
+            .aria_label(told.clone())
+            .w_full()
+            .px(space::S4)
+            .py(space::S3)
+            .rounded(radius::LG)
+            .bg(fill::inset(cx))
+            .test_support();
+        v_flex()
+            .w_full()
+            .gap(space::S3)
+            .child(shown)
+            .child(note.clone())
+    };
+    open(question.title, body, choice, window, cx);
+    first.focus(window, cx);
+}
+
 fn put(title: SharedString, note: SharedString, choice: Choice, window: &mut Window, cx: &mut App) {
     let first = choice.yes.clone();
-    open(title, move || note.clone(), choice, window, cx);
+    open(title, move |_| note.clone(), choice, window, cx);
     first.focus(window, cx);
 }
 
@@ -109,7 +148,7 @@ pub fn ask_for_name(
         },
         cx,
     );
-    let body = move || blank(ids::QUESTION_NAME, &shown).named(title);
+    let body = move |_: &App| blank(ids::QUESTION_NAME, &shown).named(title);
     open(title.into(), body, choice, window, cx);
     window.defer(cx, move |window, cx| {
         field.update(cx, |field, cx| {
@@ -139,7 +178,7 @@ impl Choice {
 
 fn open<B: IntoElement + 'static>(
     title: SharedString,
-    body: impl Fn() -> B + 'static,
+    body: impl Fn(&App) -> B + 'static,
     choice: Choice,
     window: &mut Window,
     cx: &mut App,
@@ -154,7 +193,7 @@ fn open<B: IntoElement + 'static>(
             .py(space::S5)
             .width(layout::ALERT_WIDTH)
             .title(title.clone())
-            .description(body())
+            .description(body(cx))
             .footer(buttons(&choice, cx))
             .on_ok(move |_, window, cx| {
                 match &other {

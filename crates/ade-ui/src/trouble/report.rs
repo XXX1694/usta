@@ -1,8 +1,11 @@
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 use ade_core::{Cause, Trouble};
 
 const SYSTEM: &str = "/System/Library/CoreServices/SystemVersion.plist";
+const SYSCTL: &str = "/usr/sbin/sysctl";
+const CHIP: &str = "machdep.cpu.brand_string";
 const PATH: &str = "<path>";
 const EMAIL: &str = "<email>";
 const KEY: &str = "<key>";
@@ -44,7 +47,19 @@ pub struct Versions {
     pub usta: String,
     pub build: Option<String>,
     pub macos: Option<String>,
+    pub chip: Option<String>,
     pub claude: Option<String>,
+}
+
+fn chip() -> Option<String> {
+    let told = Command::new(SYSCTL)
+        .args(["-n", CHIP])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let name = String::from_utf8_lossy(&told.stdout).trim().to_owned();
+    Some(name).filter(|name| !name.is_empty())
 }
 
 impl Versions {
@@ -60,24 +75,29 @@ impl Versions {
             usta: env!("CARGO_PKG_VERSION").to_owned(),
             build: info.and_then(|info| value(&info, "CFBundleVersion")),
             macos: value(Path::new(SYSTEM), "ProductVersion"),
+            chip: chip(),
             claude,
         }
     }
 
+    pub(crate) fn usta(&self) -> String {
+        let build = self.build.as_ref();
+        let build = build.filter(|build| **build != self.usta);
+        let build = build.map(|build| format!(" ({build})"));
+        format!("{}{}", self.usta, build.unwrap_or_default())
+    }
+
     pub(crate) fn line(&self) -> String {
-        let build = self
-            .build
-            .as_ref()
-            .map(|build| format!(" ({build})"))
-            .unwrap_or_default();
+        let chip = self.chip.as_ref().map(|chip| format!(" on {chip}"));
         let known = |name: &str, version: &Option<String>| {
             let version = version.as_deref().unwrap_or("unknown");
             format!("{name} {version}")
         };
         format!(
-            "Usta {}{build}, {}, {}",
-            self.usta,
+            "Usta {}, {}{}, {}",
+            self.usta(),
             known("macOS", &self.macos),
+            chip.unwrap_or_default(),
             known("Claude Code", &self.claude)
         )
     }
@@ -256,12 +276,13 @@ mod tests {
             usta: "0.2.0".to_owned(),
             build: Some("31".to_owned()),
             macos: Some("15.6".to_owned()),
+            chip: Some("Apple M3 Pro".to_owned()),
             claude: None,
         };
         let told = report(&trouble, &versions);
         assert_eq!(
             told,
-            "Usta 0.2.0 (31), macOS 15.6, Claude Code unknown\n\
+            "Usta 0.2.0 (31), macOS 15.6 on Apple M3 Pro, Claude Code unknown\n\
              Trouble: Stopped, reason unknown\n\
              Code: 1\n\
              Seen: 2026-12-23 04:26 UTC\n\

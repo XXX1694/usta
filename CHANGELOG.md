@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `New version` at the foot of the sidebar, when a newer Usta is out: a click opens its download page. Usta asks GitHub once a day and sends nothing about you; Settings → Usta switches it off and shows the version you have.
+- `Report a Problem…` in the Help menu and `About Usta`: the versions of Usta, macOS and Claude Code, the chip and the state of your sessions, to copy for GitHub. Paths, names, code and keys are never in it, and you see the whole text before.
+
 ### Changed
 
 - A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there.
