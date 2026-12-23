@@ -7,7 +7,7 @@
 <p align="center"><b>A native, GPU-accelerated agentic development environment built around your own Claude Code.</b></p>
 
 <p align="center">
-  <a href="https://github.com/XXX1694/usta/releases/tag/v0.1.0-beta"><img src="https://img.shields.io/badge/version-0.1.0--beta-2fd3c1?style=flat-square" alt="Version 0.1.0-beta"></a>
+  <a href="https://github.com/XXX1694/usta/releases/latest"><img src="https://img.shields.io/github/v/release/XXX1694/usta?style=flat-square&color=2fd3c1&label=download" alt="Download the latest version"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20Silicon-18181b?style=flat-square&logo=apple" alt="macOS on Apple Silicon">
   <img src="https://img.shields.io/badge/Rust-1.100-18181b?style=flat-square&logo=rust" alt="Rust 1.100">
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-18181b?style=flat-square" alt="MIT or Apache-2.0"></a>
@@ -35,10 +35,19 @@ Usta is open source and needs no paid service of its own. What a model is not ne
 
 ![A session at work, with a live phone in Preview](docs/screens/session.png)
 
+## Download
+
+[**Usta.dmg**](https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg), for macOS 13 or newer on Apple Silicon. Rust is not needed.
+
+1. Open the file and drag Usta into Applications.
+2. Open Usta. The first time macOS says that it cannot check the app, because Usta has no paid Apple certificate.
+3. Open System Settings → Privacy & Security, find Usta at the bottom and press Open Anyway.
+
+GitHub builds the file from the code of `beta` after every change; all of them are in [Releases](https://github.com/XXX1694/usta/releases).
+
 ## Requirements
 
 - macOS on Apple Silicon.
-- Rust 1.100 or newer.
 - Claude Code (`claude`) for real sessions. `--demo` runs without it.
 - Optional, each for its own part; Usta says what is missing:
   - Google Chrome for web pages.
@@ -47,6 +56,8 @@ Usta is open source and needs no paid service of its own. What a model is not ne
   - `codex` for Codex sessions.
 
 ## Build and run
+
+Needs Rust 1.100 or newer and Xcode.
 
 ```sh
 cargo run -p ade-ui                           # your sessions
@@ -104,7 +115,7 @@ The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and 
 - Codex runs in the terminal tab; its chat is not built.
 - Live devices were proven with one iPhone simulator (iOS 26.4, Xcode 26.4.1) and one Android emulator (API 35). iPads, other versions and several simulators or emulators at once have not been tried. Physical phones are not supported.
 - The live picture of a simulator uses private parts of Xcode, which a new version can change. Usta then says so and falls back to a slower picture.
-- The app bundle is not notarized: on a Mac that did not build it, open it with right-click, Open.
+- The app is not notarized, so macOS asks about it on the first start, and may ask for access to folders again after an update.
 - macOS notifications appear only when Usta runs from the app bundle.
 - A database from before live devices may hold text that an agent typed on a device, passwords too. Delete those sessions if that matters to you.
 

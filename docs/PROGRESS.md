@@ -34,7 +34,7 @@ Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-Branch `claude/admiring-mirzakhani-4885d3` holds the work of 2026-12-22 and 23 on top of `design-pass-5`: live devices, the agent's cursor, the device board, quick hands, the look «Лист», the eagle, drawings in the chat, fewer words and the fixes of two independent reviews. The code is not pushed or merged into `beta`; both need the owner's word. `beta` on GitHub has only the icon, the cover and the README picture of the eagle.
+Branch `claude/admiring-mirzakhani-4885d3` holds the work of 2026-12-22 and 23 on top of `design-pass-5`: live devices, the agent's cursor, the device board, quick hands, the look «Лист», the eagle, drawings in the chat, fewer words and the fixes of two independent reviews. On 2026-12-23 the owner had it pushed and merged into `beta`.
 
 On `6a4efc9` (2026-12-23): 1,754 tests of the workspace, one of which failed at a load of about 20 because it looked for a stopped process too early; the test is fixed and passed 15 times in a row. 23 tests are ignored, the live ones and the measurements. Clippy with `-D warnings` clean with and without `driver`, fmt clean, `--smoke` prints `SMOKE_OK`, `bundle-macos.sh` builds a signed app.
 
@@ -442,6 +442,8 @@ Not measured: frames as the display shows them (that needs the real window in fr
 - 2026-12-20. **A local macOS bundle.** `scripts/bundle-macos.sh` builds the release binary and wraps it as `target/bundle/Usta.app` (bundle id `dev.usta.app`, the same as `cx.set_app_identity`, the dark app icon from `assets/icon/usta-dark.icns`, macOS 13 or later) and a compressed `Usta-<version>.dmg` with an Applications link. The app is signed ad hoc (`codesign --sign -`), not with a Developer ID and not notarized: it opens on the Mac that built it, and on another Mac only after right-click, Open. Usta registers its own executable as the tool server of the agents it starts, so an app moved after projects were added keeps the old path until those sessions start again.
 
 - 2026-12-21. **Task steps on a rail.** After a component the owner showed (an agent task card that folds into a step rail), a session's tasks are drawn as steps on a rail with a progress meter, on the Home card (folded by default, a click on the meter opens it) and as the Tasks block of a session. The reference also showed a priority, an agent per step and retry counts; Usta knows none of them (a task has a title and a state, the session has one agent and one activity line), so they are left out rather than invented. The current step carries the session's activity line.
+
+- 2026-12-23. **A disk image for everyone.** The owner asked that anybody can take the app without Rust. `.github/workflows/dmg.yml` runs `scripts/bundle-macos.sh` on GitHub's macOS 26 machine for every pull request into `beta` and every push to it, opens the app from the finished image with `--smoke`, and on `beta` publishes `Usta.dmg` as the release `v<version>-beta.<run>`, marked as the latest, so `releases/latest/download/Usta.dmg` is always the newest. The run number is also the app's `CFBundleVersion`. Changes of documents alone build nothing. Only the publishing job may write to the repository, and it runs no code of the project. An image built on a person's own Mac is not for publishing: the binary keeps the paths of the machine that built it, the user name with them. Not notarized: that needs the paid Apple Developer Program.
 
 ## Needs the user
 

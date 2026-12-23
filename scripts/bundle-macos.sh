@@ -3,6 +3,7 @@ set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)"
+build="${USTA_BUILD:-$version}"
 out="$root/target/bundle"
 app="$out/Usta.app"
 stage="$out/dmg"
@@ -30,7 +31,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>Usta</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$build</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -43,7 +44,12 @@ codesign --force --sign - "$app"
 
 cp -R "$app" "$stage/"
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname Usta -srcfolder "$stage" -ov -format UDZO "$dmg"
+tries=1
+until hdiutil create -quiet -volname Usta -srcfolder "$stage" -ov -format UDZO "$dmg"; do
+  [ "$tries" -lt 4 ] || { echo "hdiutil failed $tries times" >&2; exit 1; }
+  tries=$((tries + 1))
+  sleep 5
+done
 rm -rf "$stage"
 echo "$app"
 echo "$dmg"
