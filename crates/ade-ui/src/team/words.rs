@@ -113,6 +113,10 @@ pub(super) fn cost(count: u64) -> String {
     format!("{} tokens", tokens(count))
 }
 
+pub(super) fn price(dollars: f64) -> String {
+    format!("The whole session has cost ${dollars:.2} so far")
+}
+
 pub(super) struct Headline {
     pub(super) bright: String,
     pub(super) quiet: String,

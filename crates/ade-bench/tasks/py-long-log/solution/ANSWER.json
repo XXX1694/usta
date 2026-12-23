@@ -1,0 +1,8 @@
+{
+  "transaction": "tx-882715",
+  "job": "job-4211",
+  "revision": "rev-7719",
+  "first_failed_request": "req-a2689e48",
+  "failed_checkouts": 169,
+  "seconds_to_first_failure": 32
+}

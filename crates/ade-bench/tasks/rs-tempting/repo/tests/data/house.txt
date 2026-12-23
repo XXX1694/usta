@@ -1,0 +1,38 @@
+flat | A | 48  | 1
+flat | B | 48  | 0
+flat | C | 73  | 2
+flat | D | 73  | 4
+flat | E | 105 | 3
+
+bill | Insurance        | area    | 1184.27
+bill | Chimney sweep    | flat    | 93.40
+bill | Heating January  | area    | 811.36
+bill | Water January    | persons | 164.05
+bill | Stairs January   | flat    | 68.00
+bill | Heating February | area    | 766.91
+bill | Water February   | persons | 151.33
+bill | Stairs February  | flat    | 68.00
+bill | Heating March    | area    | 590.18
+bill | Water March      | persons | 170.09
+bill | Stairs March     | flat    | 68.00
+persons | B | 2
+bill | Heating April    | area    | 352.75
+bill | Water April      | persons | 196.40
+bill | Stairs April     | flat    | 68.00
+reverse | 10
+bill | Water March      | persons | 107.09
+bill | Garden           | area    | 240.10
+bill | Heating May      | area    | 101.02
+bill | Water May        | persons | 203.66
+bill | Stairs May       | flat    | 68.00
+persons | C | 3
+bill | Insurance refund | area    | -75.55
+bill | Lift inspection  | flat    | 214.13
+bill | Water June       | persons | 221.07
+bill | Stairs June      | flat    | 68.00
+
+paid | A | 640.00
+paid | B | 750.00
+paid | C | 1450.00
+paid | D | 1500.00
+paid | E | 1900.00

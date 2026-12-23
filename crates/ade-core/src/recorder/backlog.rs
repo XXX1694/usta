@@ -5,19 +5,27 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+use super::weight::weight;
 use crate::bus::BusEvent;
 use crate::error::{StoreError, StoreTrouble};
 use crate::store::Store;
 
 const MAX_BATCH: usize = 256;
 const MAX_BACKLOG: usize = 16_384;
+const MAX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_REFUSALS: u32 = 5;
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
 
+struct Held {
+    event: BusEvent,
+    bytes: usize,
+}
+
 #[derive(Default)]
 pub(super) struct Backlog {
-    events: VecDeque<BusEvent>,
+    events: VecDeque<Held>,
+    bytes: usize,
     one_by_one: usize,
     refusals: u32,
     outage: Option<Outage>,
@@ -50,14 +58,28 @@ impl Backlog {
     }
 
     pub(super) fn push(&mut self, event: BusEvent) {
-        if self.events.len() >= MAX_BACKLOG {
+        let bytes = weight(&event);
+        self.hold(Held { event, bytes });
+    }
+
+    pub(super) fn append(&mut self, later: Self) {
+        for held in later.events {
+            self.hold(held);
+        }
+    }
+
+    fn hold(&mut self, held: Held) {
+        while self.events.len() >= MAX_BACKLOG
+            || (!self.is_empty() && self.bytes + held.bytes > MAX_BYTES)
+        {
             if self.overflowed == 0 {
                 tracing::error!("too many events are waiting to be stored: dropping the oldest");
             }
             self.overflowed += 1;
             self.forget_front();
         }
-        self.events.push_back(event);
+        self.bytes += held.bytes;
+        self.events.push_back(held);
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -68,12 +90,11 @@ impl Backlog {
         self.events.len()
     }
 
-    pub(super) fn retry_at(&self) -> Option<Instant> {
-        self.outage.map(|outage| outage.retry_at)
-    }
-
-    pub(super) fn has_a_full_batch(&self) -> bool {
-        self.outage.is_none() && self.events.len() >= MAX_BATCH
+    pub(super) fn due_at(&self) -> Option<Instant> {
+        match self.outage {
+            Some(outage) => Some(outage.retry_at),
+            None => (!self.is_empty()).then(Instant::now),
+        }
     }
 
     pub(super) async fn write(&mut self, store: &Arc<Store>) {
@@ -83,7 +104,12 @@ impl Backlog {
             } else {
                 self.events.len().min(MAX_BATCH)
             };
-            let batch: Vec<BusEvent> = self.events.iter().take(count).cloned().collect();
+            let batch: Vec<BusEvent> = self
+                .events
+                .iter()
+                .take(count)
+                .map(|held| held.event.clone())
+                .collect();
             let store = Arc::clone(store);
             let outcome = tokio::task::spawn_blocking(move || store.record(&batch)).await;
             match outcome {
@@ -106,7 +132,11 @@ impl Backlog {
     }
 
     fn stored(&mut self, count: usize) {
-        self.events.drain(..count);
+        self.bytes -= self
+            .events
+            .drain(..count)
+            .map(|held| held.bytes)
+            .sum::<usize>();
         self.one_by_one = self.one_by_one.saturating_sub(count);
         self.refusals = 0;
         if self.outage.take().is_some() {
@@ -145,7 +175,9 @@ impl Backlog {
     }
 
     fn forget_front(&mut self) {
-        self.events.pop_front();
+        if let Some(gone) = self.events.pop_front() {
+            self.bytes -= gone.bytes;
+        }
         self.one_by_one = self.one_by_one.saturating_sub(1);
         self.refusals = 0;
         if self.events.is_empty() {
@@ -171,7 +203,7 @@ mod tests {
 
         assert_eq!(backlog.len(), MAX_BACKLOG);
         assert!(matches!(
-            backlog.events.front(),
+            backlog.events.front().map(|held| &held.event),
             Some(BusEvent::ProjectRemoved(id)) if *id == ids[3]
         ));
     }
@@ -194,10 +226,10 @@ mod tests {
         ))));
         for _ in 1..MAX_REFUSALS {
             backlog.write(&store).await;
-            assert!(backlog.retry_at().is_some());
+            assert!(backlog.due_at().is_some());
         }
         backlog.write(&store).await;
         assert!(backlog.is_empty());
-        assert_eq!(backlog.retry_at(), None);
+        assert_eq!(backlog.due_at(), None);
     }
 }

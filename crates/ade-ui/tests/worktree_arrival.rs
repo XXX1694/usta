@@ -66,6 +66,18 @@ fn said(cx: &mut VisualTestContext) -> Vec<String> {
     })
 }
 
+fn told(cx: &mut VisualTestContext) -> Vec<(String, String)> {
+    cx.update(|_, cx| {
+        toasts::shown(cx)
+            .iter()
+            .map(|toast| {
+                let headline = toast.heading().map(ToString::to_string);
+                (headline.unwrap_or_default(), toast.message().to_string())
+            })
+            .collect()
+    })
+}
+
 fn in_its_terminal(desk: &Desk, session: SessionId, cx: &mut VisualTestContext) -> bool {
     cx.update(|window, cx| {
         let terminals = desk.cockpit.read(cx).terminals().read(cx);
@@ -180,11 +192,12 @@ fn a_worktree_that_cannot_be_made_is_told_when_no_dialog_is_open(cx: &mut TestAp
     assert!(desk.start("not a branch", cx));
     wait_until(cx, "the refusal", |cx| desk.problem(cx).is_some());
 
-    let told = said(cx);
-    assert_eq!(told.len(), 1);
-    assert!(
-        told[0].contains("cannot be used as a branch name"),
-        "{told:?}"
+    assert_eq!(
+        told(cx),
+        [(
+            "This name does not fit a branch".to_owned(),
+            "“not a branch” has signs git does not take. Letters, numbers, - and / do.".to_owned()
+        )]
     );
 }
 
@@ -245,8 +258,11 @@ fn a_conversation_resumed_in_its_worktree_waits_behind_the_open_session(cx: &mut
         })
     });
     assert_eq!(
-        said(cx).first().map(String::as_str),
-        Some("This session's worktree was removed.")
+        told(cx).first(),
+        Some(&(
+            "The worktree of this session was removed".to_owned(),
+            "Its commits are still on its branch. Start a new session to go on.".to_owned()
+        ))
     );
     assert_eq!(shown(&desk, cx).1, Some(first));
 }

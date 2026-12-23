@@ -19,7 +19,7 @@ impl From<Used> for Toll {
     }
 }
 
-fn used_by(response: &Value) -> Option<Used> {
+pub(super) fn used_by(response: &Value) -> Option<Used> {
     let number = |field: &str| response.get(field).and_then(Value::as_u64);
     Some(Used {
         tokens: number("totalTokens")?,

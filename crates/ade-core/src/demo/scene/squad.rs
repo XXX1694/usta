@@ -8,7 +8,6 @@ use crate::toll::Toll;
 use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 const REPORTED: &str = "Subagent reported back";
-const ON_THE_WAY: i64 = 1;
 
 impl Teller {
     pub(super) fn act(&mut self, acts: &'static [Act]) {
@@ -89,7 +88,7 @@ impl Teller {
                     Delivery::Queued
                 },
             });
-        self.publish(letter, ON_THE_WAY);
+        self.publish(letter, 0);
     }
 
     pub(super) fn hands_in(&mut self, at: usize, text: &'static str, tokens: u64) {

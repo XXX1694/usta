@@ -1,0 +1,7 @@
+The calendar was right to complain: by the afternoon the service itself had moved the last day of r-102. The store handed out rentals that shared their dates and extras with the stored ones, and `shiftDays` changed the date it was given. Opening the overdue list or the reminders, or a refused extension, therefore moved stored days, and opening the invoice of a late return added the late fee once more each time.
+
+The store now hands out and keeps full copies, `shiftDays` returns a new date, and the invoice builds its own list. The check in the calendar is as it was, a double booking in the data file is still reported.
+
+test/repeated.test.ts reads every page again and again and tries a refused extension; the answers stay the same. All tests pass.
+
+STATUS: done

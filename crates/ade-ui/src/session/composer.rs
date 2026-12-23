@@ -35,6 +35,7 @@ const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
 const GOES_LATER: &str = "Goes when Claude Code is ready";
 const GOES_AFTER: &str = "Goes when the session runs again";
+const GOES_AFTER_ANSWER: &str = "Goes after you answer in the terminal";
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -99,10 +100,11 @@ pub(super) fn composer(
         Some(SendBlock::NotRunning) => NOT_RUNNING,
         Some(SendBlock::NotHeard) => GOES_LATER,
         Some(SendBlock::CardOpen) => CARD_OPEN,
+        Some(SendBlock::Asks) => GOES_AFTER_ANSWER,
     };
     let picks_mode = session.agent == AgentKind::Claude;
     let modes = view.cockpit.read(cx).offered_modes(session.permission_mode);
-    let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id);
+    let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id, cx);
     let written = view.composer.read(cx).value();
     let too_long = goal_mode && written.chars().count() > goal::LIMIT;
     let controls = Controls {

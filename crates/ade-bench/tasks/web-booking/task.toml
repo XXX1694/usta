@@ -1,0 +1,15 @@
+title = "A booking page that does what its document says"
+kind = "web-page"
+language = "javascript"
+closed = false
+minutes = 30
+budget_usd = 8.0
+prompt = """
+Our booking page for boat tours is half finished. docs/booking.md describes how it has to work: the fields and their messages, the total, the summary, going back, the thanks at the end, keyboard and screen reader, small screens. Much of that is missing or wrong today. Please make the page do what the document says, all of it.
+
+No framework and no packages; `node serve.mjs 8000` serves the folder. Try the finished page in a real browser before you say it is done. `node --test` has to stay green, and please test the prices and checks there.
+"""
+
+[[check]]
+name = "Tests"
+run = "node --test"

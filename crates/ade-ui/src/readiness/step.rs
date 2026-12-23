@@ -185,6 +185,9 @@ impl StepView {
         let confirmed = !self.was_done || self.ended == Some(Some(0));
         if done && confirmed && !self.done {
             self.done = true;
+            let step = self.step;
+            self.cockpit
+                .update(cx, |cockpit, _| cockpit.step_is_done(step));
             let grace = match self.ended {
                 Some(_) => Duration::ZERO,
                 None => GRACE,
@@ -200,15 +203,14 @@ impl StepView {
     fn leave(this: &WeakEntity<Self>, cx: &mut AsyncWindowContext) {
         let left = this.update(cx, |this, _| {
             this.gone = true;
-            this.dialog
+            (this.dialog, this.cockpit.clone())
         });
-        let Ok(Some(dialog)) = left else {
+        let Ok((Some(dialog), cockpit)) = left else {
             return;
         };
-        cx.update(|window, cx| window.close_dialog_by_id(dialog, cx))
-            .ok();
-        this.update(cx, |this, cx| {
-            this.cockpit.update(cx, |_, cx| cx.notify());
+        cx.update(|window, cx| {
+            window.close_dialog_by_id(dialog, cx);
+            cockpit.update(cx, |_, cx| cx.notify());
         })
         .ok();
     }

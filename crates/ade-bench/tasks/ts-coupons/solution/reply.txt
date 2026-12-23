@@ -1,0 +1,5 @@
+Coupon codes work as docs/coupons.md describes: applying and removing them in the cart, their place in the price and their rows on the receipt. A cart without coupons gives the same totals, receipt and snapshot as before.
+
+The rules live in src/coupons.ts; cart, pricing and receipt use them. test/coupons.test.ts covers the reasons for a refusal, stacking, the member discount, shipping, the snapshot and the example receipt of the document. All tests pass.
+
+STATUS: done

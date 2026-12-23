@@ -114,6 +114,9 @@ The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.j
 
 - **A Claude Code that was never set up** shows its choice of a look, then the ways to sign in. No hook fires until that is done. `.claude.json` has no `hasCompletedOnboarding: true` until then.
 - **The question about trust** comes next, with "No, exit" chosen: an Enter typed into it closes Claude Code with exit code 1. No hook fires before a Yes.
+- **After "No, exit"** it prints "Claude Code didn't start because this folder isn't trusted." and "Run claude again and choose Yes, or run it in another folder.", then exits with 1.
+- **Every choice ends the screen with its way out:** "enter to confirm · esc to cancel" (trust), "↑/↓ to navigate · s to use this session only · enter to save · esc to cancel" (`/model`). Below the normal prompt stand a rule and the mode line. On a file permission prompt `shift+tab` "selects the option that allows the action for the rest of the session" (keybindings page, `confirm:cycleMode`), so a mode must never be typed into one.
+- **`--resume` can ask first** ("Resume from summary (instant, recommended)", "Resume full session as-is", in the strings of 2.1.357). It did not come for a signed-out CLI with made-up old conversations of 180 000 and 650 000 tokens, so whether `SessionStart` fires before it is not known.
 - **What is trusted:** a plain folder with any folder above it that is trusted; a repository only by its own root, or for a worktree by its main repository. A trusted folder above a repository does not count.
 - **Signed out after the first setup** Claude Code starts as usual: `SessionStart` fires, the terminal says "Not logged in". A message fires `UserPromptSubmit`, then `StopFailure` with `authentication_failed` and `last_assistant_message: "Not logged in · Please run /login"`, and no `MessageDisplay`. The recording is `crates/ade-bridge/tests/fixtures/signed_out.jsonl`.
 - **The transcript** gets the same words as an `assistant` line with `isApiErrorMessage: true`, the model `<synthetic>` and a usage of zero. Usta skips such lines.
@@ -146,3 +149,13 @@ Documented (hooks, statusline, errors, agent-teams pages), unless a line says "s
 - `SubagentStop.last_assistant_message` is the report. For a nested agent it is the only one that reaches a hook: its notification goes to the agent that launched it. An agent also fires `SubagentStop` while its own background agents still work; Usta does not take that for a report.
 - Documented (agent-teams, tools pages): there is no broadcast, one message goes to one agent. With agent teams on, a named agent in an interactive terminal starts as a teammate; with `-p` it stays an ordinary subagent. A teammate that goes idle has already sent its last words to the lead. How a subagent addresses the main agent is not documented.
 - `TeammateIdle` is not among the hooks Usta installs. The bridge understands it.
+
+## Read and seen on 2026-12-23 (2.1.357)
+
+What the harness relies on is in `docs/HARNESS.md`, Facts about Claude Code. Beside it:
+
+- **Prices.** The bill of `claude -p` (`total_cost_usd`) is met to the cent in 29 runs of 30 with, for a million tokens of input, output, cache read and cache write: Opus 5.6 4 / 20 / 0.20 / 8 dollars, Sonnet 5.6 2 / 10 / 0.10 / 2.50. The main agent writes the cache for an hour, a subagent for five minutes. `usage` of the result leaves subagents out, `modelUsage` and `total_cost_usd` count them.
+- **The first request** of a session is about 20,500 tokens in `claude -p` and about 33,800 in the terminal, where more tools are loaded. The first request of a subagent is about 15,900 tokens; with `tools: Bash, Read, Edit, Write` in its file it is 8,500.
+- **Sending a finished subagent back to its work** with `SendMessage` needs its transcript. With `--no-session-persistence` it failed for two of two that were waited for (`run_in_background: false`) and for one of three that ran in the background: "No transcript found for agent ID". In an ordinary session transcripts are kept.
+- **A command in the background** (`run_in_background` of Bash) finishes its tool call at once; `tool_response.backgroundTaskId` tells it from one that has really ended.
+- **A worktree inside a trusted repository** is trusted: a session started in one asked nothing.

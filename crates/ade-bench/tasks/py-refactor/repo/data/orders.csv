@@ -1,0 +1,61 @@
+date,region,product,customer,quantity,price,status
+2024-01-07,North,Desk lamp,anna@alder.example,4,24.90,sold
+2024-01-26,South,Marker set,dmitri@dogwood.example,3,7.25,sold
+2024-01-05,Islands,Desk lamp,elsa@elm.example,8,24.90,sold
+2024-01-23,West,Office chair,elsa@elm.example,8,139.00,sold
+2024-01-25,West,Desk lamp,dmitri@dogwood.example,2,24.90,sold
+2024-01-14,East,Desk lamp,Boris@birch.example,9,24.90,cancelled
+2024-01-17,East,Monitor arm,carla@cedar.example,6,64.00,sold
+2024-01-13,Islands,Office chair,anna@alder.example,1,139.00,sold
+2024-01-18,East,Office chair,carla@cedar.example,9,139.00,sold
+2024-01-06,West,Notebook A5,Boris@birch.example,4,3.45,sold
+2024-02-21,Islands,Notebook A5,anna@alder.example,1,3.45,sold
+2024-02-07,South,Marker set,Boris@birch.example,2,7.25,sold
+2024-02-13,Islands,Desk lamp,farid@fir.example,7,24.90,sold
+2024-02-27,Islands,Desk lamp,elsa@elm.example,4,24.90,sold
+2024-02-27,South,"Paper, white",Boris@birch.example,4,4.995,sold
+2024-02-04,North,Notebook A5,anna@alder.example,2,3.45,returned
+2024-02-22,North,Notebook A5,farid@fir.example,4,3.45,sold
+2024-02-06,North,Desk lamp,elsa@elm.example,2,24.90,sold
+2024-02-02,Islands,Whiteboard,anna@alder.example,5,89.50,sold
+2024-02-22,South,Notebook A5,carla@cedar.example,1,3.45,returned
+2024-03-12,East,Office chair,anna@alder.example,3,139.00,cancelled
+2024-03-07,Islands,Office chair,anna@alder.example,1,139.00,sold
+2024-03-26,Islands,Whiteboard,dmitri@dogwood.example,8,89.50,returned
+2024-03-21,South,Whiteboard,farid@fir.example,9,89.50,sold
+2024-03-26,West,Notebook A5,dmitri@dogwood.example,8,3.45,sold
+2024-03-15,South,"Paper, white",farid@fir.example,9,4.995,sold
+2024-03-03,North,Monitor arm,farid@fir.example,2,64.00,cancelled
+2024-03-28,North,"Paper, white",dmitri@dogwood.example,6,4.995,sold
+2024-03-21,North,Monitor arm,farid@fir.example,1,64.00,sold
+2024-03-25,West,Desk lamp,farid@fir.example,5,24.90,sold
+2024-04-25,South,Office chair,farid@fir.example,7,139.00,sold
+2024-04-14,North,Whiteboard,dmitri@dogwood.example,5,89.50,sold
+2024-04-25,South,"Paper, white",elsa@elm.example,5,4.995,sold
+2024-04-01,North,Marker set,dmitri@dogwood.example,4,7.25,sold
+2024-04-23,East,Notebook A5,farid@fir.example,1,3.45,sold
+2024-04-04,East,"Paper, white",farid@fir.example,7,4.995,cancelled
+2024-04-02,South,Monitor arm,farid@fir.example,4,64.00,sold
+2024-04-23,North,Office chair,carla@cedar.example,4,139.00,returned
+2024-04-16,North,Monitor arm,Boris@birch.example,5,64.00,sold
+2024-04-14,North,Marker set,Boris@birch.example,8,7.25,sold
+2024-05-10,West,Marker set,dmitri@dogwood.example,3,7.25,cancelled
+2024-05-26,Islands,Whiteboard,elsa@elm.example,6,89.50,returned
+2024-05-13,South,Desk lamp,dmitri@dogwood.example,2,24.90,sold
+2024-05-03,North,Office chair,farid@fir.example,4,139.00,sold
+2024-05-17,North,Notebook A5,carla@cedar.example,9,3.45,sold
+2024-05-06,South,"Paper, white",anna@alder.example,1,4.995,sold
+2024-05-27,Islands,Marker set,farid@fir.example,2,7.25,sold
+2024-05-17,Islands,Whiteboard,elsa@elm.example,9,89.50,sold
+2024-05-04,West,"Paper, white",dmitri@dogwood.example,8,4.995,sold
+2024-05-09,East,Monitor arm,farid@fir.example,7,64.00,sold
+2024-06-09,West,Office chair,farid@fir.example,9,139.00,sold
+2024-06-12,South,Notebook A5,carla@cedar.example,1,3.45,sold
+2024-06-06,West,Whiteboard,carla@cedar.example,9,89.50,sold
+2024-06-18,Islands,Office chair,farid@fir.example,9,139.00,sold
+2024-06-17,South,Notebook A5,Boris@birch.example,9,3.45,sold
+2024-06-25,South,Marker set,Boris@birch.example,9,7.25,sold
+2024-06-05,East,Marker set,farid@fir.example,3,7.25,sold
+2024-06-15,North,Office chair,Boris@birch.example,2,139.00,sold
+2024-06-02,Islands,Monitor arm,elsa@elm.example,7,64.00,sold
+2024-06-19,East,Monitor arm,elsa@elm.example,7,64.00,cancelled

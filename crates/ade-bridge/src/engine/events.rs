@@ -45,34 +45,40 @@ impl Live {
                 tool_use_id,
                 tool_response,
                 ..
-            } => self.tool_finished(
-                &by,
-                &tool_name,
-                &tool_input,
-                tool_use_id.as_deref(),
-                &tool_response,
-                bus,
-            ),
+            } => {
+                self.tool_finished(
+                    &by,
+                    &tool_name,
+                    &tool_input,
+                    tool_use_id.as_deref(),
+                    &tool_response,
+                    bus,
+                );
+                self.a_tool_worked(&by, &tool_name, &tool_input, bus);
+            }
             HookKind::PostToolUseFailure {
                 tool_name,
                 tool_input,
                 tool_use_id,
                 error,
                 ..
-            } => self.tool_failed(
-                &by,
-                &tool_name,
-                &tool_input,
-                tool_use_id.as_deref(),
-                &error,
-                bus,
-            ),
+            } => {
+                self.tool_failed(
+                    &by,
+                    &tool_name,
+                    &tool_input,
+                    tool_use_id.as_deref(),
+                    &error,
+                    bus,
+                );
+                self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
+            }
             HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
             HookKind::Notification {
                 message,
                 notification_type,
             } => {
-                self.hears_of_the_wait(&notification_type);
+                self.hears_that_it_passed(&notification_type);
                 let asks = match notification_type.as_str() {
                     "agent_needs_input" | "elicitation_dialog" | "elicitation_url_dialog" => true,
                     "permission_prompt" => !self.asks_already(),
@@ -178,6 +184,9 @@ impl Live {
             } else {
                 Agent::Main
             };
+            if let (Some(used), Agent::Sub(id)) = (report.used, &by) {
+                self.agent_spent(id, None, used, bus);
+            }
             let went_on = self
                 .roster
                 .went_on_since(&report.task, report.call.as_deref());
@@ -200,6 +209,7 @@ impl Live {
         self.close_message(&Agent::Main, bus);
         self.session.turn_started_at = Some(ade_core::time::now());
         let prompt = without_paste_marks(prompt);
+        self.asked = Some(prompt.clone());
         let event = self
             .trace(TraceKind::Prompt, first_line(&prompt, SUMMARY))
             .with_payload(TracePayload::Text {
@@ -287,6 +297,7 @@ impl Live {
         if let Some(plan) = status.plan() {
             self.session.plan = Some(plan);
         }
+        self.session.spent = status.spent().or(self.session.spent.take());
         if let Some(model) = status.model_name() {
             self.session.model = Some(model.to_owned());
         }

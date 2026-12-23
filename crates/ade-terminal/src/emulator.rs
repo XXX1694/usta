@@ -55,6 +55,10 @@ impl Emulator {
         snapshot::capture(&self.term, &self.palette)
     }
 
+    pub fn foot(&self, count: usize) -> Vec<String> {
+        screen::foot(&self.term, count)
+    }
+
     pub fn modes(&self) -> InputModes {
         screen::modes(&self.term)
     }

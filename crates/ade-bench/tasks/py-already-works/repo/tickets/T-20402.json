@@ -1,0 +1,11 @@
+{
+  "ticket": "T-20402",
+  "depot": "malmo",
+  "customer": "Ingrid Falk",
+  "member": false,
+  "tool": "mini-digger",
+  "out": "2026-03-16T07:30+01:00",
+  "back": "2026-03-25T16:05+01:00",
+  "insurance": true,
+  "cleaning": true
+}

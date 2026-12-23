@@ -1,0 +1,9 @@
+The booking page now does what docs/booking.md describes: labels and messages for every field, a total that follows each keystroke, the summary with Back and Book now, the thanks and a new booking. It works with the keyboard alone and fits a screen of 360 pixels.
+
+- Back and the Back button of the browser both return to the form with everything that was typed.
+- Today is the visitor's own calendar day, and the day of the week no longer depends on the time zone.
+- What a visitor types is shown as text, never as HTML.
+
+I went through the whole page in Chrome with mouse and keyboard, wide and at 360 pixels. Prices and checks are covered in test/, all tests pass.
+
+STATUS: done

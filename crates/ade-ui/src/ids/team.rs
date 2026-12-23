@@ -7,6 +7,7 @@ pub const SESSION_TEAM: &str = "session-team";
 pub const TEAM: &str = "team";
 pub const TEAM_KEYS: &str = "team-keys";
 pub const TEAM_ROWS: &str = "team-rows";
+pub const TEAM_FIGURES: &str = "team-figures";
 pub const TEAM_FEED: &str = "team-feed";
 pub const TEAM_FILTER: &str = "team-filter";
 pub const TEAM_REPLAY: &str = "team-replay";

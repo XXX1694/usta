@@ -3,7 +3,7 @@ mod stage;
 
 use std::time::Duration;
 
-use ade_bridge::readiness::{Readiness, Step};
+use ade_bridge::readiness::Step;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -45,9 +45,11 @@ pub(super) fn welcome(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut A
         .into_any_element()
 }
 
-fn now(readiness: &Readiness) -> Now {
+fn now(cockpit: &Cockpit) -> Now {
+    let readiness = cockpit.readiness();
     match readiness.next_step() {
         Some(Step::Install | Step::Update) => Now::Claude,
+        Some(_) if cockpit.goes_on_without_an_account() => Now::Project,
         Some(Step::SignIn | Step::SignInToConsole) => Now::Account,
         None if readiness.is_ready() => Now::Project,
         None if readiness.claude.installed().is_some() => Now::Account,
@@ -91,8 +93,9 @@ impl Welcome {
     }
 
     fn told(&self, cx: &App) -> (Now, Told) {
-        let readiness = self.cockpit.read(cx).readiness();
-        let now = now(readiness);
+        let cockpit = self.cockpit.read(cx);
+        let readiness = cockpit.readiness();
+        let now = now(cockpit);
         let told = match now {
             Now::Claude => words::claude(readiness),
             Now::Account => words::account(readiness),

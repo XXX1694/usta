@@ -235,7 +235,10 @@ impl Live {
                 if refusal.is_some() {
                     self.refused(&by, &call, bus);
                 }
-                let _ = answer.send(refusal);
+                let _ = answer.send(refusal.or_else(|| self.fact_for(&by)));
+            }
+            HookKind::SubagentStart => {
+                let _ = answer.send(self.brief_for_a_subagent(&by));
             }
             _ => {
                 let _ = answer.send(None);
@@ -245,7 +248,8 @@ impl Live {
 
     fn refusal(&self, call: &ToolCall, by: &Agent) -> Option<Value> {
         window_guard::verdict(&call.tool_name, &call.tool_input).or_else(|| {
-            (self.session.orchestrates && *by == Agent::Main)
+            let hands_over = self.session.orchestrates && !self.session.team_by_size;
+            (hands_over && *by == Agent::Main)
                 .then(|| orchestrator_guard::verdict(&call.tool_name, &call.tool_input))
                 .flatten()
         })

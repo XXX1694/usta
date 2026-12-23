@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Boat tours</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Book a boat tour</h1>
+
+      <section id="form-view">
+        <form id="booking" autocomplete="off" novalidate>
+          <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" type="text" autocomplete="name">
+            <p id="name-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="email">
+            <p id="email-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="tour">Tour</label>
+            <select id="tour">
+              <option value="">Please choose</option>
+              <option value="harbour">Harbour tour</option>
+              <option value="island">Island tour</option>
+              <option value="sunset">Sunset tour</option>
+            </select>
+            <p id="tour-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="date">Date</label>
+            <input id="date" type="date">
+            <p id="date-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="adults">Adults</label>
+            <input id="adults" type="number" value="1" min="1" max="12">
+            <p id="adults-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="children">Children</label>
+            <input id="children" type="number" value="0" min="0" max="11">
+            <p id="children-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="lunch">Packed lunch</label>
+            <input id="lunch" type="checkbox" disabled>
+          </div>
+          <div class="field">
+            <label for="note">Message</label>
+            <textarea id="note" rows="4"></textarea>
+            <p id="note-error" class="error" hidden></p>
+          </div>
+          <p class="sum">Total <strong id="total" role="status" aria-live="polite">€0.00</strong></p>
+          <button id="continue" class="button" type="submit">Continue</button>
+        </form>
+      </section>
+
+      <section id="review" aria-labelledby="review-title" hidden>
+        <h2 id="review-title" tabindex="-1">Check your booking</h2>
+        <dl>
+          <dt>Name</dt>
+          <dd id="review-name"></dd>
+          <dt>Email</dt>
+          <dd id="review-email"></dd>
+          <dt>Tour</dt>
+          <dd id="review-tour"></dd>
+          <dt>Date</dt>
+          <dd id="review-date"></dd>
+          <dt>People</dt>
+          <dd id="review-people"></dd>
+          <dt>Packed lunch</dt>
+          <dd id="review-lunch"></dd>
+          <dt>Message</dt>
+          <dd id="review-note"></dd>
+          <dt>Total</dt>
+          <dd id="review-total"></dd>
+        </dl>
+        <div class="actions">
+          <button id="back" class="button quiet" type="button">Back</button>
+          <button id="book" class="button" type="button">Book now</button>
+        </div>
+      </section>
+
+      <section id="done" aria-labelledby="done-title" hidden>
+        <h2 id="done-title" tabindex="-1"></h2>
+        <p id="done-text"></p>
+        <button id="new" class="button" type="button">New booking</button>
+      </section>
+    </main>
+  </body>
+</html>

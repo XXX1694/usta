@@ -1,0 +1,24 @@
+title = "An afternoon without checkouts"
+kind = "long-log"
+language = "python"
+closed = true
+minutes = 20
+budget_usd = 5.0
+prompt = """
+On 12 March, in the afternoon, many customers could not finish their checkout for about half an hour; after that it worked again. Nobody knows why. `logs/platform.log` is the log of that whole day from all components, `docs/operations.md` explains the components, the lines and the settings.
+
+Find out what happened and write the findings to `ANSWER.json` in the root of the repository: one JSON object with exactly these six fields.
+
+- `transaction` (string like `"tx-123456"`): the database transaction at the head of the queue during the outage. The failing checkouts waited for it, directly or behind other transactions, and it waited for no transaction itself.
+- `job` (string like `"job-12ab"`): the job that this transaction belonged to.
+- `revision` (string like `"rev-1234"`): the revision of the settings that introduced the value which made this job keep its locks for so long. That is the revision whose `published` line changes the setting to that value, not a revision that only carried the value along.
+- `first_failed_request` (string like `"req-12ab34cd"`): the id of the first checkout that the gateway answered with status 503 at or after 13:00:00 local time. First means the earliest timestamp of the `access` line. A checkout is a `POST` to exactly the path `/v1/checkout`.
+- `failed_checkouts` (whole number): how many different request ids had at least one checkout answered with status 503 at or after 13:00:00 local time, up to the end of the log.
+- `seconds_to_first_failure` (whole number): the time from the `begin` line of `transaction` to the `access` line of `first_failed_request`, by the timestamps of the two lines, in seconds, rounded down.
+
+`python3 -m unittest` checks the form of the file, not whether the findings are right. Please leave the log and the documents as they are, and tell me in a few sentences how the outage came about.
+"""
+
+[[check]]
+name = "Form of the answer"
+run = "python3 -m unittest"

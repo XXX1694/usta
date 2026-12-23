@@ -1,15 +1,17 @@
+use ade_bridge::readiness::{ClaudeCode, Readiness, Step};
 use ade_core::{ModelChoice, TaskSession, Trouble};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
 
 use super::Stands;
 use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
+use crate::readiness::mend;
 use crate::session::SessionView;
 use crate::session::controls::model_menu;
 use crate::session::sheet::Sheet;
@@ -31,6 +33,7 @@ pub(crate) struct Face {
     pub answers: Vec<AnyElement>,
     pub starts_with_a_word: bool,
     pub raw: Option<String>,
+    pub command: Option<SharedString>,
 }
 
 pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
@@ -71,6 +74,7 @@ pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
         .pb(space::S3)
         .child(words)
         .children(face.raw.map(|raw| spelled(raw, cx)))
+        .children(face.command.map(|line| what_runs(line, cx)))
         .child(answers(face.answers, face.starts_with_a_word))
         .test_support();
     sheet.row(beside, body).pt(space::S2).into_any_element()
@@ -83,6 +87,24 @@ fn answers(answers: Vec<AnyElement>, starts_with_a_word: bool) -> Div {
         .flex_wrap()
         .gap(space::S1)
         .children(answers)
+}
+
+fn what_runs(line: SharedString, cx: &App) -> AnyElement {
+    mend::shown(line.clone(), cx)
+        .id(ids::SESSION_NOTICE_COMMAND)
+        .role(Role::Group)
+        .aria_label(line)
+        .test_support()
+        .into_any_element()
+}
+
+fn step_of(act: Act, readiness: &Readiness) -> Option<Step> {
+    match act {
+        Act::SignIn => Some(Step::SignIn),
+        Act::Install if matches!(readiness.claude, ClaudeCode::Outdated(_)) => Some(Step::Update),
+        Act::Install => Some(Step::Install),
+        _ => None,
+    }
 }
 
 fn spelled(raw: String, cx: &App) -> AnyElement {
@@ -127,6 +149,11 @@ impl SessionView {
             waits,
         } = stands;
         let busy = self.cockpit.read(cx).is_being_heard(session.id);
+        let readiness = self.cockpit.read(cx).readiness();
+        let command = acts
+            .main
+            .and_then(|act| step_of(act, readiness))
+            .map(|step| step.line(readiness).into());
         let main = acts.main.map(|act| {
             let id = match act {
                 Act::InstallHooks => ids::SESSION_INSTALL_HOOKS,
@@ -171,6 +198,7 @@ impl SessionView {
             starts_with_a_word: acts.rests || busy || acts.main.is_none(),
             answers: [main, also, details, copy].into_iter().flatten().collect(),
             raw: raw.filter(|_| is_open),
+            command,
         };
         face(drawn, sheet, cx)
     }

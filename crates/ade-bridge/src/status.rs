@@ -1,5 +1,6 @@
-use ade_core::{ContextUsage, Effort, PlanUsage};
+use ade_core::{ContextUsage, Effort, PlanUsage, Spent};
 use chrono::{DateTime, Utc};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -17,6 +18,32 @@ pub struct StatusLine {
     pub rate_limits: Option<RateLimits>,
     #[serde(default, deserialize_with = "crate::effort::reported")]
     pub effort: Option<Effort>,
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub cost: Option<Cost>,
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub prompt_cache: Option<PromptCache>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+pub struct Cost {
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub total_cost_usd: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct PromptCache {
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub hit_ratio: Option<f64>,
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub misses: Option<u32>,
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub last_miss_cause: Option<MissCause>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct MissCause {
+    #[serde(default)]
+    pub causes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -76,6 +103,16 @@ fn whole(seconds: f64) -> i64 {
     seconds as i64
 }
 
+fn unless_odd<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    source: D,
+) -> Result<Option<T>, D::Error> {
+    let written = Value::deserialize(source)?;
+    if written.is_array() {
+        return Ok(None);
+    }
+    Ok(serde_json::from_value(written).ok())
+}
+
 impl StatusLine {
     pub fn parse_text(text: &str) -> Option<Self> {
         serde_json::from_str(text).ok()
@@ -111,6 +148,18 @@ impl StatusLine {
             weekly_percent: used(limits.seven_day),
             five_hour_resets_at: resets(limits.five_hour),
             weekly_resets_at: resets(limits.seven_day),
+        })
+    }
+
+    pub fn spent(&self) -> Option<Spent> {
+        let dollars = self.cost?.total_cost_usd.filter(|cost| cost.is_finite())?;
+        let cache = self.prompt_cache.clone().unwrap_or_default();
+        let causes = cache.last_miss_cause.unwrap_or_default().causes.join(", ");
+        Some(Spent {
+            dollars,
+            cache_hit_percent: cache.hit_ratio.map(|ratio| percent(ratio * 100.0)),
+            cache_misses: cache.misses.unwrap_or_default(),
+            last_miss: Some(causes).filter(|causes| !causes.is_empty()),
         })
     }
 

@@ -2,6 +2,7 @@ use ade_core::team::Member;
 use ade_core::{Picture, Standing};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
@@ -9,7 +10,7 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
 use super::eye::Eye;
 use super::tree::in_order;
 use super::who::{Cast, mark, role_of, sign};
-use super::words::{EVERYONE, FOUND, REPLAY, cost, headline, span};
+use super::words::{EVERYONE, FOUND, REPLAY, cost, headline, price, span};
 use super::{Only, TeamView};
 use crate::choice::{Hang, Options, choice};
 use crate::fill;
@@ -43,6 +44,11 @@ impl TeamView {
             (is_live && (eye.is_a_film() || !cx.reduce_motion())).then(|| span(picture.took()));
         let figures = [took, picture.tokens().map(cost)];
         let figures: Vec<String> = figures.into_iter().flatten().collect();
+        let session = self.cockpit.read(cx).selected_session();
+        let spent = session.and_then(|session| session.spent.as_ref());
+        let paid = spent
+            .filter(|spent| spent.dollars > 0.0 && !eye.is_a_film())
+            .map(|spent| price(spent.dollars));
         let replay = (!eye.is_a_film() && picture.words.len() > 1).then(|| {
             Button::new(ids::TEAM_REPLAY)
                 .ghost()
@@ -79,10 +85,15 @@ impl TeamView {
             )
             .child(
                 div()
+                    .id(ids::TEAM_FIGURES)
                     .flex_none()
                     .type_note()
                     .text_color(theme.muted_foreground)
-                    .child(SharedString::from(figures.join(" · "))),
+                    .child(SharedString::from(figures.join(" · ")))
+                    .when_some(paid, |figures, paid| {
+                        figures
+                            .tooltip(move |window, cx| Tooltip::new(paid.clone()).build(window, cx))
+                    }),
             )
             .children(replay)
     }

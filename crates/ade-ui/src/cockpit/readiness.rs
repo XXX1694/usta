@@ -319,6 +319,9 @@ impl Cockpit {
 
     fn learn_programs(&mut self, found: Programs, cx: &mut Context<Self>) -> Option<String> {
         let codex = found.codex.map_or(self.codex, Availability::from);
+        if let Some(config) = found.config {
+            self.read_greetings_from(Some(config));
+        }
         let mut known = self.watch.known.clone();
         if found.claude.is_known() || !known.claude.is_known() {
             known.claude = found.claude;

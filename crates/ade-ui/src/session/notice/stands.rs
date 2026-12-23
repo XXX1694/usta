@@ -7,9 +7,10 @@ use gpui_kit::App;
 use gpui_kit::assets::IconName;
 
 use crate::cockpit::{Cockpit, Link, Standing, nothing_was_said};
-use crate::trouble::{Act, Acts, Told, acts, countdown, told};
+use crate::trouble::{Act, Acts, Case, Told, acts, countdown, told_of};
 
 const NEWS_DUE: TimeDelta = TimeDelta::minutes(3);
+const WAITS_THERE: &str = "Your messages wait until you have answered there.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::session) struct Stands {
@@ -39,10 +40,10 @@ impl Stands {
         }
     }
 
-    fn of(trouble: &Trouble, returns: bool, by_key: bool, now: DateTime<Utc>) -> Self {
-        let acts = acts(trouble, now, returns, by_key);
+    fn of(trouble: &Trouble, case: Case, now: DateTime<Utc>) -> Self {
+        let acts = acts(trouble, now, case);
         Self {
-            told: told(trouble, now),
+            told: told_of(trouble, now, case),
             waits: !acts.rests,
             acts,
             sign: sign(trouble, now),
@@ -56,6 +57,7 @@ pub(crate) fn sign(trouble: &Trouble, now: DateTime<Utc>) -> IconName {
     }
     match &trouble.cause {
         Cause::Limit(Limit::Spend) | Cause::Billing => IconName::CreditCard,
+        Cause::KeyRefused => IconName::KeyRound,
         Cause::Limit(_) => IconName::Hourglass,
         Cause::Overloaded | Cause::ServerFault => IconName::ServerCrash,
         Cause::SignedOut | Cause::SignInExpired | Cause::AccountRefused => IconName::LogIn,
@@ -68,6 +70,7 @@ pub(crate) fn sign(trouble: &Trouble, now: DateTime<Utc>) -> IconName {
         Cause::CloudAccess => IconName::CloudOff,
         Cause::NotInstalled => IconName::Download,
         Cause::FolderMissing | Cause::FolderRefused => IconName::FolderX,
+        Cause::ConversationGone => IconName::MessageSquareOff,
         Cause::NotStarted | Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => {
             IconName::PowerOff
         }
@@ -92,40 +95,62 @@ pub(in crate::session) fn stands(
     if runs && link != Link::Heard {
         return at_the_start(cockpit, session, link);
     }
+    if runs && cockpit.asks_in_the_terminal(session.id) {
+        return Some(question(session));
+    }
     let now = time::now();
     if session.agent_status == AgentStatus::Working {
         return without_news(cockpit, session, now).filter(|_| runs);
     }
+    if runs && cockpit.unanswered(session.id).is_some() {
+        return Some(not_taken(cockpit.can_send_again(session.id)));
+    }
     if let Some(trouble) = &session.trouble {
-        let returns = cockpit.returns(session.id);
-        return Some(Stands::of(trouble, returns, cockpit.pays_by_key(), now));
+        let case = Case {
+            runs,
+            returns: cockpit.returns(session.id),
+            has_a_terminal: cockpit.terminals().read(cx).agent(session.id).is_some(),
+            pays_by_key: cockpit.pays_by_key(),
+        };
+        return Some(Stands::of(trouble, case, now));
     }
     if !runs {
         return None;
     }
-    if cockpit.is_signed_out(session) {
-        return Some(signed_out(now));
-    }
-    if cockpit.unanswered(session.id).is_some() {
-        return Some(Stands::asks(
-            "Claude Code did not take your message",
-            "It may be asking something in its terminal. Your words are kept.",
-            Acts::only(Act::ShowTerminal).and(Act::SendAgain),
-        ));
-    }
+    cockpit.is_signed_out(session).then(|| signed_out(now))
+}
+
+fn not_taken(was_seen: bool) -> Stands {
+    let looking = Acts::only(Act::ShowTerminal);
+    Stands::asks(
+        "Claude Code did not take your message",
+        "It may be asking something in its terminal. Your words are kept.",
+        match was_seen {
+            true => looking.and(Act::SendAgain),
+            false => looking,
+        },
+    )
+}
+
+fn question(session: &TaskSession) -> Stands {
     let asks = session
         .attention
         .clone()
-        .filter(|_| session.agent_status == AgentStatus::NeedsYou)?;
-    Some(Stands::asks(
+        .filter(|_| session.asks_in_its_terminal())
+        .unwrap_or_else(|| WAITS_THERE.to_owned());
+    Stands::asks(
         "Claude Code asks something in its terminal",
         asks,
         Acts::only(Act::AnswerThere),
-    ))
+    )
 }
 
 fn signed_out(now: DateTime<Utc>) -> Stands {
-    Stands::of(&Trouble::new(Cause::SignedOut), false, false, now)
+    let case = Case {
+        runs: true,
+        ..Case::default()
+    };
+    Stands::of(&Trouble::new(Cause::SignedOut), case, now)
 }
 
 fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<Stands> {
