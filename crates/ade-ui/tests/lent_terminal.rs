@@ -60,7 +60,7 @@ fn says_yes_there(cx: &mut VisualTestContext) {
 
 #[gpui_kit::test]
 fn a_message_that_goes_elsewhere_leaves_the_open_session_alone(cx: &mut TestAppContext) {
-    let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
+    let newcomer = Newcomer::begins(cx, (1440., 900.), false);
     let (first, cx) = (newcomer.id, &mut *newcomer.cx);
     newcomer.desk.says("fix the total", cx);
     until(cx, "the question", |cx| {
