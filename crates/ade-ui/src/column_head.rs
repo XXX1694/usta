@@ -69,8 +69,11 @@ pub fn row(
     if cockpit.read(cx).sidebar_shown() {
         return row.pl(inset);
     }
-    row.pl(lights_room(window))
-        .child(sidebar_toggle(cockpit, cx))
+    let row = row.pl(lights_room(window));
+    if cockpit.read(cx).stands_alone() {
+        return row;
+    }
+    row.child(sidebar_toggle(cockpit, cx))
         .children(waiting_button(cockpit, worded, cx))
 }
 

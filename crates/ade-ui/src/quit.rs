@@ -69,7 +69,7 @@ pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
     warning(
         working,
         terminals.running(cx),
-        view.queued_messages(),
+        view.store().map_or_else(|| view.queued_messages(), |_| 0),
         &going,
     )
 }

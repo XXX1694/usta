@@ -11,12 +11,13 @@ use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
 use crate::agent_look::{Sign, sign_of};
 use crate::cockpit::surface_of;
+use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::theme::layout;
-use crate::tokens::{size, space};
+use crate::tokens::{size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
@@ -57,6 +58,15 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
         .read(cx)
         .preview_address(session)
         .map(str::to_owned);
+    let view = panel.cockpit.read(cx);
+    let is_page = address.as_deref().is_none_or(is_web_address);
+    if let Some(fault) = view.fault_of_the_app_in(session, cx).filter(|_| is_page) {
+        return Stage {
+            body: in_the_middle(ids::SERVER, fault, panel),
+            runs_here: true,
+        };
+    }
+    let blind = view.fault_of_device(Surface::Web);
     let (title, action) = match address {
         None => (NO_ADDRESS.to_owned(), open_settings(panel, session, cx)),
         Some(address) if !is_web_address(&address) => {
@@ -71,7 +81,40 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
             (address, open.into_any_element())
         }
     };
-    Stage::filled(empty_state(title, Some(action), cx).into_any_element())
+    let page = empty_state(title, Some(action), cx);
+    let below = blind.map(|fault| below_it(ids::DEVICE, fault, panel, cx));
+    let body = v_flex()
+        .size_full()
+        .child(div().flex_1().min_h_0().child(page))
+        .children(below);
+    Stage::filled(body.into_any_element())
+}
+
+pub(super) fn in_the_middle(place: &'static str, fault: Fault, panel: &Panel) -> AnyElement {
+    v_flex()
+        .size_full()
+        .items_center()
+        .justify_center()
+        .px(space::S8)
+        .child(
+            div()
+                .w_full()
+                .max_w(width::NOTE)
+                .child(Notice::new(place, fault, &panel.cockpit)),
+        )
+        .into_any_element()
+}
+
+pub(super) fn below_it(place: &'static str, fault: Fault, panel: &Panel, cx: &App) -> AnyElement {
+    div()
+        .flex_none()
+        .w_full()
+        .px(space::S5)
+        .py(space::S3)
+        .border_t_1()
+        .border_color(cx.theme().border)
+        .child(Notice::new(place, fault, &panel.cockpit))
+        .into_any_element()
 }
 
 pub(super) fn preview(

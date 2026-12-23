@@ -23,12 +23,13 @@ impl Conversation<'_> {
 }
 
 pub(super) fn launch_line(
+    claude: &str,
     session: &TaskSession,
     conversation: Conversation<'_>,
     tools: Option<Offer<'_>>,
 ) -> String {
     let mut line = format!(
-        "exec claude --permission-mode {}",
+        "exec {claude} --permission-mode {}",
         mode_flag(session.permission_mode)
     );
     if let Some(model) = session.model.as_deref().and_then(ModelChoice::named) {
@@ -64,10 +65,14 @@ fn instructions(session: &TaskSession) -> &'static str {
     }
 }
 
-pub(super) fn tab_line(session: &TaskSession, conversation: Conversation<'_>) -> String {
+pub(super) fn tab_line(
+    claude: &str,
+    session: &TaskSession,
+    conversation: Conversation<'_>,
+) -> String {
     match session.agent {
-        AgentKind::Claude => launch_line(session, conversation, None),
-        AgentKind::Codex | AgentKind::Shell => format!("exec claude{}", conversation.flags()),
+        AgentKind::Claude => launch_line(claude, session, conversation, None),
+        AgentKind::Codex | AgentKind::Shell => format!("exec {claude}{}", conversation.flags()),
     }
 }
 
@@ -96,7 +101,7 @@ mod tests {
     }
 
     fn line(session: &TaskSession, conversation: Conversation<'_>) -> String {
-        launch_line(session, conversation, None)
+        launch_line("claude", session, conversation, None)
     }
 
     fn words(line: &str) -> Vec<String> {
@@ -153,13 +158,13 @@ mod tests {
     fn a_claude_tab_works_like_the_session_it_belongs_to() {
         let orchestrating = session().orchestrating(true);
         assert_eq!(
-            tab_line(&orchestrating, Conversation::New),
+            tab_line("claude", &orchestrating, Conversation::New),
             line(&orchestrating, Conversation::New)
         );
         let shell = TaskSession::new("Notes", "", "/work/shop").with_agent(AgentKind::Shell);
-        assert_eq!(tab_line(&shell, Conversation::New), "exec claude");
+        assert_eq!(tab_line("claude", &shell, Conversation::New), "exec claude");
         assert_eq!(
-            tab_line(&shell, Conversation::Last),
+            tab_line("claude", &shell, Conversation::Last),
             "exec claude --continue"
         );
     }

@@ -126,6 +126,7 @@ fn plan_usage_comes_from_the_session_heard_last() {
         told.plan = Some(PlanUsage {
             five_hour_percent: percent,
             weekly_percent: 18,
+            ..PlanUsage::default()
         });
         told
     };

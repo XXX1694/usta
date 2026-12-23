@@ -163,6 +163,10 @@ impl SessionView {
             return;
         }
         let written = self.composer.read(cx).value().to_string();
+        let written = match ade_project::is_first_task(&written) {
+            true => String::new(),
+            false => written,
+        };
         let glue = if written.is_empty() || written.ends_with('\n') {
             ""
         } else {

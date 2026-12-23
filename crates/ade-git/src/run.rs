@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::error::GitError;
-use crate::limit::output_within;
+use crate::limit::{Ended, output_while, output_within};
 
 static ISOLATED: AtomicBool = AtomicBool::new(false);
 
@@ -115,13 +115,22 @@ impl<'a> Git<'a> {
         }
     }
 
-    fn output_within(&self, args: &[&str], limit: Duration) -> Result<Output, GitError> {
+    pub(crate) fn output_within(&self, args: &[&str], limit: Duration) -> Result<Output, GitError> {
         output_within(&mut self.command(args), limit)?
             .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }
 
     pub(crate) fn prepared(&self, args: &[&str]) -> Command {
         self.command(args)
+    }
+
+    pub(crate) fn output_while(
+        &self,
+        args: &[&str],
+        limit: Duration,
+        is_alone: impl FnMut() -> bool,
+    ) -> Result<Ended, GitError> {
+        Ok(output_while(&mut self.command(args), limit, is_alone)?)
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -136,7 +145,8 @@ impl<'a> Git<'a> {
         }
         command
             .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GIT_OPTIONAL_LOCKS", "0");
+            .env("GIT_OPTIONAL_LOCKS", "0")
+            .env("LANGUAGE", "en");
         if isolated() {
             command
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")

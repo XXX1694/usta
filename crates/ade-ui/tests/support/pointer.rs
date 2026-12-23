@@ -1,5 +1,10 @@
+use std::path::PathBuf;
+
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Bounds, ElementId, Modifiers, MouseButton, Pixels, Point, VisualTestContext, px};
+use gpui_kit::{
+    Bounds, ElementId, ExternalPaths, FileDropEvent, Modifiers, MouseButton, Pixels, Point,
+    VisualTestContext, px,
+};
 
 use super::frame;
 
@@ -19,4 +24,15 @@ pub fn click_on(cx: &mut VisualTestContext, at: Point<Pixels>) {
 pub fn shared_spot(above: Bounds<Pixels>, below: Bounds<Pixels>) -> Option<Point<Pixels>> {
     let both = above.intersect(&below);
     (both.size.width > px(4.) && both.size.height > px(4.)).then(|| both.center())
+}
+
+pub fn drop_on(cx: &mut VisualTestContext, target: impl Into<ElementId>, paths: Vec<PathBuf>) {
+    let target = target.into();
+    let spot = cx.update(|window, _| window.find(target).bounds().center());
+    cx.simulate_event(FileDropEvent::Entered {
+        position: spot,
+        paths: ExternalPaths(paths.into()),
+    });
+    cx.simulate_event(FileDropEvent::Pending { position: spot });
+    cx.simulate_event(FileDropEvent::Submit { position: spot });
 }

@@ -68,6 +68,7 @@ impl Live {
             self.turn = Turn::Open;
         }
         self.compaction = None;
+        self.goes_well();
     }
 
     pub(super) fn announce_turn(&mut self) {
@@ -150,12 +151,14 @@ impl Live {
         for row in self.tools.end_all(whose) {
             bus.publish_trace(settled(row, Outcome::Failed(why.to_owned())));
         }
+        self.calls_are_over(whose);
     }
 
     fn forget_tools_of(&mut self, by: &Agent, bus: &EventBus) {
         for row in self.tools.end_all(Whose::Only(by)) {
             bus.publish_trace(settled(row, Outcome::Unheard));
         }
+        self.calls_are_over(Whose::Only(by));
     }
 
     pub(super) fn turn_is_past(&mut self, by: &Agent, bus: &EventBus) {
@@ -214,7 +217,7 @@ impl Live {
         let compacting = self.compaction.as_ref().is_some_and(|it| !it.done);
         if compacting {
             self.rest_as_before();
-        } else {
+        } else if self.turn != Turn::Over || self.session.trouble.is_none() {
             self.end_turn(INTERRUPTED);
         }
     }
@@ -262,6 +265,7 @@ impl Live {
     }
 
     pub(super) fn compacted(&mut self) {
+        self.has_room_again();
         if self.compaction.is_some() {
             self.rest_as_before();
         } else if self.turn != Turn::Over {

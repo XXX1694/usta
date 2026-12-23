@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta, 2026-12-23
 
 ### Added
 
+- The first start leads to the first answer: Usta finds Claude Code and your account by itself, installs or signs in with one click in a terminal you can watch, and after you choose a folder the chat is open with three first tasks to try. What you install or change later is noticed without a restart.
+- New session says what is missing, with the same button. The rarely used choices are one line that unfolds.
+- See a demo, a button on the first screen: a second window with sample projects, without an account.
 - A new mark, the head of an eagle: the app icon, dark and light, as SVG, PNG and `.icns` (`assets/icon`), and a new link preview image for the repository (`assets/social`). In the window it shows what an agent does: it reads, writes or thinks, turns amber when it waits for you, and its eye lights up when the work is ready.
 - `Usta.dmg` to download, without Rust: GitHub builds it from `beta` after every change and puts it into Releases (`.github/workflows/dmg.yml`). Its window shows the eagle, written in the code of Usta, with the app in its beak. `scripts/bundle-macos.sh` builds the same on your Mac. macOS notifications work from there.
 - The license: MIT or Apache-2.0, at your option.
@@ -29,6 +32,25 @@
 - Preview goes with the agent from phone to phone. A tab you pick stays until your next message, and the other tab shows the agent's sign while he works there.
 - What the agent does on a device reads like a person says it, in the chat, in the thinking line and under Verification: "Tapped Wait on Pixel 9 Pro", "Opened Settings". No ids, no names of tools.
 
+- When something goes wrong with an agent, the chat says what happened and what to do, in plain words, with one button that helps: a used-up limit with the time it resets, an overloaded server, no connection, an expired sign-in, a model you do not have, a conversation that got too long, a crash, a Claude Code that did not start or asks in its terminal. It goes away by itself when the cause is gone, and Continue picks the work up.
+- Write before the agent is ready: the message waits in sight and goes by itself. It is never typed into a question of Claude Code.
+- A question that Claude Code asks only in its terminal cannot be answered by accident: messages, commands and the mode picker wait until you have answered it there.
+- `My company signs me in` on the first screen goes on without an account of your own.
+- The draft and the queued messages come back with their session after a restart. A session that was cut off when Usta closed says so and continues with one press.
+- The sidebar says when a limit that is nearly spent resets.
+- A project says what stands in its way, with the button that repairs it: its folder was moved, its disk is not connected, macOS or the permissions keep Usta out, it is read-only, its Claude settings have a mistake (with the line). Usta notices the repair by itself. A moved project keeps its sessions and its worktrees.
+- Adding a folder asks first when it is your home folder, holds everything, or is a part of another project.
+- Git says in plain words why it stopped, and helps: get the commits of the server and push, sign in, set up a server, tell git your name, install git. A conflict changes nothing and can go to the agent as a draft. A folder without git can begin with it in one press.
+- Push on the base branch. The button was dead there before.
+- A session that was cut off in the middle of its work stands under Needs you on Home until it goes on or is archived, for three days.
+- Two agents in the same files are told apart in Changes, and New session says when another agent works in the folder.
+- A repository on GitHub that was made with a README can be joined with your commits in one press. A wrong address of a server can be corrected where you typed it.
+- Getting the commits of the server never touches what an agent or you changed meanwhile, and never overwrites a file you keep only on this Mac, like `.env.development`.
+- What a button runs in a terminal stands before it, also for installing git, Xcode and AXe.
+- A history that is damaged or from a newer Usta is kept beside a new one, with your projects, without a terminal, also when the damage shows while you work. A full disk and settings with a mistake say so in one line, which goes when it is over.
+- Preview offers to start the project with the command Usta knows, which stands beside the button, and says why the app ended: the port is taken, packages or a tool are missing. What a device needs (Xcode, its licence, a simulator, AXe, Android, Chrome) is told where it is needed, with one button.
+- Usta says when it runs from its disk image. Settings can take Usta's lines out of all projects.
+- The Dock icon jumps when an agent needs you and Usta is not in front, also when macOS blocks notifications.
 - Points to go back to: before every message of yours Usta keeps the files as they are, and can bring them back, edits of subagents and commands included. They lie in a hidden git folder of Usta inside `.git`: your index, branch, stash and history do not change and no push takes them along. Ignored files are neither kept nor touched, a file over 32 MB and a repository inside the project are named and left alone. In this version it is a command and an event for the window, a button comes later.
 - The proof of a task, written without a model when the agent has finished: what was asked, what changed whoever changed it, which checks passed after the last change, what was seen on a device, and what nobody proved. It lies beside the data of the session, not in your project.
 - After Claude Code compacts or resumes, the agent gets the facts Usta knows for certain: what was asked last, the open steps, the files edited, the last checks and who else works.
@@ -39,6 +61,12 @@
 
 ### Changed
 
+- A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there, and goes again with your next message.
+- On a new install the side panel is hidden until an agent changes the first file. A layout you already have stays as it is.
+- Before the very first message Usta says that Claude Code has a few short questions, what they mean and which keys answer them.
+- The first tasks to try stand still when a notice comes, and the one bright button is the one that leads on.
+- A tooltip comes only when you move the pointer onto a button, never because a button appeared under it.
+- The faint code in the background is gone from the side panel, and none of its words is cut any more.
 - The orchestrator hands a change over early, to one worker on Sonnet, instead of solving it first and dictating the solution, and judges the result once. The agents of the kit are rewritten; copies you edited stay as they are.
 - When a check fails the agent gets the first real errors and the path to the whole output instead of up to 30 KB of it. What failed last time runs first, and checks that passed are not run again while no file has changed.
 - A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.
@@ -56,6 +84,7 @@
 
 ### Fixed
 
+- On a busy Mac a new agent could stay "starting" although it was ready, and the first message never went. Its first sign of life now counts from the moment it was launched.
 - A Usta that hangs no longer holds the agent: a command waited 10 seconds for it each time, now 3 seconds once.
 - A busy or full store, a transcript of 100 MB, a killed agent and events of a newer Claude Code no longer cost events or memory.
 - Enter in the New session dialog starts the session; it used to close the dialog and start nothing.

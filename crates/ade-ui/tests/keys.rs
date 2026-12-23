@@ -253,7 +253,7 @@ fn settings_change_at_once_and_are_kept_in_their_file(cx: &mut TestAppContext) {
     press(cx, "cmd-,");
     assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
     cx.update(|window, cx| {
-        assert!(window.try_find(ids::SETTINGS_PROBLEM).is_none());
+        assert!(window.try_find(ids::fault(ids::SETTINGS_FAULT)).is_none());
         window.click(ids::SETTINGS_DEVICE_TOOLS, cx);
     });
     frame(cx);
@@ -305,10 +305,12 @@ fn a_settings_file_that_cannot_be_read_is_said_and_left_alone(cx: &mut TestAppCo
     press(cx, "cmd-,");
     assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
     cx.update(|window, cx| {
-        assert!(window.find(ids::SETTINGS_PROBLEM).visible());
-        let problem = prefs::problem(cx).unwrap_or_default();
-        assert!(problem.contains("is not valid"), "{problem}");
-        assert!(problem.contains("not kept"), "{problem}");
+        assert!(window.find(ids::fault(ids::SETTINGS_FAULT)).visible());
+        let fault = prefs::fault(cx).unwrap();
+        assert_eq!(fault.headline(), "Your Usta settings have a mistake");
+        assert!(fault.advice().contains("Line 1"), "{}", fault.advice());
+        let details = fault.details().unwrap_or_default();
+        assert!(details.contains("is not valid"), "{details}");
         window.click(ids::SETTINGS_SYSTEM_NOTES, cx);
     });
     frame(cx);

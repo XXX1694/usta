@@ -1,0 +1,100 @@
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_bridge::Bridge;
+use ade_core::EventBus;
+use ade_mcp::Toolbox;
+use gpui_kit::{App, Entity};
+use tokio::runtime::Handle;
+
+use crate::cockpit::Cockpit;
+use crate::quit;
+use crate::terminals::ToolServer;
+
+const TRIES_EVERY: Duration = Duration::from_secs(5);
+
+#[derive(Clone)]
+pub struct Ear {
+    runtime: Handle,
+    bus: EventBus,
+    home: PathBuf,
+    toolbox: Toolbox,
+}
+
+pub type Heard = Rc<RefCell<(Option<Bridge>, Option<Toolbox>)>>;
+
+impl Ear {
+    pub fn new(runtime: &Handle, bus: EventBus, home: PathBuf) -> Self {
+        Self {
+            runtime: runtime.clone(),
+            toolbox: Toolbox::new(bus.clone(), &home),
+            bus,
+            home,
+        }
+    }
+
+    pub fn listen(&self) -> impl Future<Output = Result<Bridge, String>> + Send + use<> {
+        let ear = self.clone();
+        async move {
+            let tools = Arc::new(ear.toolbox.clone());
+            Bridge::start_serving(&ear.home, ear.bus.clone(), tools)
+                .await
+                .map_err(|error| error.to_string())
+        }
+    }
+
+    fn server(&self) -> Option<ToolServer> {
+        let program = std::env::current_exe().ok()?;
+        let home = self.home.clone();
+        Some(ToolServer { program, home })
+    }
+}
+
+pub fn settle(
+    cockpit: &Entity<Cockpit>,
+    bridge: Result<Bridge, String>,
+    ear: Ear,
+    heard: &Heard,
+    cx: &mut App,
+) {
+    match bridge {
+        Ok(bridge) => {
+            let (installer, server) = (bridge.installer(), ear.server());
+            let toolbox = ear.toolbox;
+            heard.replace((Some(bridge), Some(toolbox.clone())));
+            let playing = toolbox.clone();
+            quit::end_runs_first(move || playing.end_runs(), cx);
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.hears(cx);
+                cockpit.use_hooks(installer, cx);
+                cockpit.use_tools(toolbox, server, cx);
+                cockpit.probe_devices(cx);
+            });
+        }
+        Err(problem) => {
+            tracing::error!(%problem, "the Claude Code bridge did not start");
+            cockpit.update(cx, |cockpit, cx| cockpit.hears_nothing(problem, cx));
+            try_again(cockpit, ear, heard, cx);
+        }
+    }
+}
+
+fn try_again(cockpit: &Entity<Cockpit>, ear: Ear, heard: &Heard, cx: &mut App) {
+    let (cockpit, heard) = (cockpit.downgrade(), Rc::clone(heard));
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(TRIES_EVERY).await;
+        let listening = ear.runtime.spawn(ear.listen());
+        let bridge = listening
+            .await
+            .unwrap_or_else(|error| Err(error.to_string()));
+        cx.update(|cx| {
+            if let Some(cockpit) = cockpit.upgrade() {
+                settle(&cockpit, bridge, ear, &heard, cx);
+            }
+        });
+    })
+    .detach();
+}

@@ -148,9 +148,40 @@ fn projects_and_their_order_survive_a_restart() {
         let store = Store::open(&path).unwrap();
         store.upsert_project(&harbor).unwrap();
         store.upsert_project(&atlas).unwrap();
-        assert_eq!(store.schema_version().unwrap(), 7);
+        assert_eq!(store.schema_version().unwrap(), 8);
     }
 
     let reopened = Store::open(&path).unwrap();
     assert_eq!(reopened.projects().unwrap(), vec![atlas, harbor]);
+}
+
+#[test]
+fn sessions_follow_a_project_to_its_new_folder_and_worktrees_stay_where_they_are() {
+    let store = Store::open_in_memory().unwrap();
+    let harbor = project("harbor_app", 0);
+    store.upsert_project(&harbor).unwrap();
+    let in_folder =
+        TaskSession::new("In the folder", "Go", "/work/harbor_app").with_project(harbor.id);
+    let in_worktree =
+        TaskSession::new("In a worktree", "Go", "/slots/harbor-1").with_project(harbor.id);
+    let stranger = TaskSession::new("Of nobody", "Go", "/work/harbor_app");
+    for session in [&in_folder, &in_worktree, &stranger] {
+        store.upsert_session(session).unwrap();
+    }
+
+    let moved = store
+        .rehouse_sessions(harbor.id, &harbor.root, "/elsewhere/harbor".as_ref())
+        .unwrap();
+
+    assert_eq!(moved, 1);
+    let root = |id| store.session(id).unwrap().unwrap().project_root;
+    assert_eq!(
+        root(in_folder.id),
+        std::path::Path::new("/elsewhere/harbor")
+    );
+    assert_eq!(
+        root(in_worktree.id),
+        std::path::Path::new("/slots/harbor-1")
+    );
+    assert_eq!(root(stranger.id), std::path::Path::new("/work/harbor_app"));
 }

@@ -1,0 +1,73 @@
+use std::path::Path;
+use std::time::Duration;
+
+use crate::error::GitError;
+use crate::foresight::{Foresight, foresee};
+use crate::halfway::halfway;
+use crate::hidden;
+use crate::limit::Ended;
+use crate::quiet::Quiet;
+use crate::repo;
+use crate::run::{Git, args, failure};
+use crate::undo::Before;
+
+pub(crate) const LIMIT: Duration = Duration::from_secs(10 * 60);
+const MERGE: [&str; 6] = [
+    "merge",
+    "--commit",
+    "--no-squash",
+    "--no-autostash",
+    "--no-edit",
+    "--quiet",
+];
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Joined {
+    Whole,
+    Conflicts(Vec<String>),
+}
+
+pub(crate) fn join(
+    root: &Path,
+    options: &[&str],
+    theirs: &str,
+    limit: Duration,
+) -> Result<Joined, GitError> {
+    if let Some(begun) = halfway(&repo::open(root)?) {
+        return Err(GitError::Unfinished(begun));
+    }
+    let foresight = foresee(&Git::at(root), theirs)?;
+    join_foreseen(root, options, theirs, limit, foresight)
+}
+
+fn join_foreseen(
+    root: &Path,
+    options: &[&str],
+    theirs: &str,
+    limit: Duration,
+    foresight: Foresight,
+) -> Result<Joined, GitError> {
+    let git = Git::at(root);
+    let comes = foresight.tree().unwrap_or(theirs);
+    let forwards = !options.contains(&"--no-ff")
+        && git.succeeds(&["merge-base", "--is-ancestor", "HEAD", theirs])?;
+    hidden::refuse_early(root, comes, forwards)?;
+    let merged = match foresight {
+        Foresight::Conflicts { files, .. } => return Ok(Joined::Conflicts(files)),
+        Foresight::Whole(tree) => Some(tree),
+        Foresight::Unknown => None,
+    };
+    let before = Before::seen(&git, theirs, merged)?;
+    let merge = args(&[&MERGE, options, &[theirs]]);
+    let mut quiet = Quiet::around(root, before.theirs(), theirs)?;
+    let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git))? {
+        Ended::Itself(output) if output.status.success() => return Ok(Joined::Whole),
+        Ended::Itself(output) => failure(&merge, &output),
+        Ended::TooLate => GitError::MergeStopped(limit),
+        Ended::Disturbed => GitError::Disturbed,
+    };
+    before.restore(root, stopped)
+}
+
+#[cfg(test)]
+mod tests;

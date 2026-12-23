@@ -7,8 +7,11 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Subscription, Window};
 
-use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart};
-use crate::{dialogs, prefs};
+use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching};
+use crate::fault::Fault;
+use crate::readiness::mend;
+use crate::readiness::words::Told;
+use crate::{demo, dialogs, layout_memory, prefs};
 
 const TITLE: &str = "New session";
 const AGENTS: [AgentKind; 3] = [AgentKind::Claude, AgentKind::Codex, AgentKind::Shell];
@@ -28,8 +31,11 @@ pub struct NewSessionForm {
     branch: Entity<InputState>,
     setup: bool,
     waiting: bool,
+    every_choice: bool,
+    mend_focus: FocusHandle,
     start_focus: FocusHandle,
     cancel_focus: FocusHandle,
+    _watching: Watching,
     _subscriptions: [Subscription; 2],
 }
 
@@ -39,6 +45,9 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if demo::refuses(window, cx) {
+        return;
+    }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
@@ -51,8 +60,8 @@ pub fn open(
             .on_cancel(move |_, _, cx| !dismissed.read(cx).waiting)
             .child(form.clone())
     });
-    if opened.read(cx).can_start(cx) {
-        opened.read(cx).start_focus.clone().focus(window, cx);
+    if let Some(first) = opened.read(cx).first_focus(cx) {
+        first.focus(window, cx);
     }
 }
 
@@ -74,6 +83,10 @@ impl NewSessionForm {
                 }
             }),
         ];
+        let watching = cockpit.update(cx, |cockpit, cx| {
+            cockpit.look_at_the_ground(cx);
+            cockpit.watch_readiness(cx)
+        });
         let view = cockpit.read(cx);
         let opened = match view.view() {
             CenterView::Project(project) => Some(project),
@@ -91,8 +104,11 @@ impl NewSessionForm {
             branch,
             setup: false,
             waiting: false,
+            every_choice: layout_memory::current(cx).every_choice,
+            mend_focus: cx.focus_handle(),
             start_focus: cx.focus_handle(),
             cancel_focus: cx.focus_handle(),
+            _watching: watching,
             _subscriptions: subscriptions,
         };
         form.learn_worktrees(cx);
@@ -156,9 +172,65 @@ impl NewSessionForm {
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.cancel_focus.is_focused(window) {
             self.cancel(window, cx);
+        } else if self.mend_focus.is_focused(window) {
+            self.mend(window, cx);
         } else {
             self.start(window, cx);
         }
+    }
+
+    fn first_focus(&self, cx: &App) -> Option<FocusHandle> {
+        if self.misses_a_step(cx) || self.fault(cx).is_some_and(|fault| fault.main.is_some()) {
+            return Some(self.mend_focus.clone());
+        }
+        self.can_start(cx).then(|| self.start_focus.clone())
+    }
+
+    fn in_the_way(&self, cx: &App) -> Option<Told> {
+        (self.choices.agent == AgentKind::Claude)
+            .then(|| mend::in_the_way(self.cockpit.read(cx).readiness()))
+            .flatten()
+    }
+
+    fn misses_a_step(&self, cx: &App) -> bool {
+        self.in_the_way(cx).is_some_and(|told| told.step.is_some())
+    }
+
+    fn fault(&self, cx: &App) -> Option<Fault> {
+        let project = self.project.filter(|_| !self.misses_a_step(cx))?;
+        let view = self.cockpit.read(cx);
+        let of_the_worktree = || {
+            let fault = view.slot_fault(project).cloned();
+            fault.filter(|_| self.place(cx) == Place::Worktree)
+        };
+        view.fault_of_project(project)
+            .filter(|_| self.is_held_by_the_project(cx))
+            .or_else(of_the_worktree)
+    }
+
+    fn is_held_by_the_project(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let ground = self.project.and_then(|project| view.ground_of(project));
+        ground.is_some_and(|ground| match self.choices.agent {
+            AgentKind::Claude => ground.keeps_usta_deaf(),
+            AgentKind::Codex | AgentKind::Shell => ground.is_out_of_reach(),
+        })
+    }
+
+    fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(step) = self.in_the_way(cx).and_then(|told| told.step) {
+            self.cockpit
+                .update(cx, |cockpit, cx| cockpit.take_step(step, window, cx));
+        } else if let Some(mend) = self.fault(cx).and_then(|fault| fault.main) {
+            let cockpit = self.cockpit.clone();
+            window.defer(cx, move |window, cx| mend.run(&cockpit, window, cx));
+        }
+    }
+
+    fn show_every_choice(&mut self, every: bool, cx: &mut Context<Self>) {
+        self.every_choice = every;
+        layout_memory::change(cx, |kept| kept.every_choice = every);
+        cx.notify();
     }
 
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -197,7 +269,8 @@ impl NewSessionForm {
             .project
             .is_some_and(|project| view.state().project(project).is_some());
         let unnamed = self.place(cx) == Place::Worktree && self.branch_name(cx).is_empty();
-        known && !self.agent_missing(cx) && !unnamed && !self.waiting
+        let held = self.is_held_by_the_project(cx);
+        known && !held && !self.agent_missing(cx) && !unnamed && !self.waiting
     }
 
     fn agent_missing(&self, cx: &App) -> bool {
@@ -214,7 +287,7 @@ impl NewSessionForm {
             self.waiting = false;
             let failed = self
                 .project
-                .is_some_and(|project| view.slot_problem(project).is_some());
+                .is_some_and(|project| view.slot_fault(project).is_some());
             if !failed {
                 window.close_dialog(cx);
             }
@@ -235,7 +308,7 @@ impl NewSessionForm {
             self.cockpit
                 .read(cx)
                 .worktrees(project)
-                .is_some_and(|known| known.repository)
+                .is_some_and(|known| known.repository && known.has_commits)
         })
     }
 

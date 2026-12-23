@@ -64,7 +64,7 @@ fn a_session_works_in_its_own_worktree_and_the_merged_one_is_used_again(cx: &mut
         desk.cockpit.read_with(cx, |cockpit, _| {
             cockpit
                 .git_note(first)
-                .is_some_and(|note| !note.failed && note.text.starts_with("Merged into main"))
+                .is_some_and(|note| !note.failed() && note.text.starts_with("Merged into main"))
         })
     });
 
@@ -178,14 +178,12 @@ fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
         desk.problem(cx).is_some()
     });
     assert!(
-        desk.problem(cx)
-            .unwrap()
-            .contains("cannot be used as a branch name"),
+        desk.problem(cx).unwrap().contains("does not fit a branch"),
         "{:?}",
         desk.problem(cx)
     );
     cx.update(|window, _| {
-        assert!(window.find(ids::NEW_SESSION_PROBLEM).visible());
+        assert!(window.find(ids::fault(ids::NEW_SESSION_FAULT)).visible());
         assert!(window.find(ids::NEW_SESSION_FORM).visible());
     });
     desk.cockpit.read_with(cx, |cockpit, _| {

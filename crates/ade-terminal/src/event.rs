@@ -5,5 +5,6 @@ pub enum TerminalEvent {
     TitleReset,
     Bell,
     Copy(String),
+    Signalled(i32),
     Exited(Option<i32>),
 }

@@ -4,6 +4,7 @@ use super::scoped;
 
 pub const QUESTION_ANSWER: &str = "question-answer";
 pub const QUESTION_CANCEL: &str = "question-cancel";
+pub const QUESTION_OTHER: &str = "question-other";
 pub const QUESTION_NAME: &str = "question-name";
 
 pub const NEW_SESSION_FORM: &str = "new-session-form";
@@ -13,12 +14,17 @@ pub const NEW_SESSION_MODE: &str = "new-session-mode";
 pub const NEW_SESSION_MODEL: &str = "new-session-model";
 pub const NEW_SESSION_EFFORT: &str = "new-session-effort";
 pub const NEW_SESSION_ORCHESTRATOR: &str = "new-session-orchestrator";
+pub const NEW_SESSION_CHOICES: &str = "new-session-choices";
+pub const NEW_SESSION_FEWER: &str = "new-session-fewer";
+pub const NEW_SESSION_IN_THE_WAY: &str = "new-session-in-the-way";
+pub const NEW_SESSION_MEND: &str = "new-session-mend";
+pub const NEW_SESSION_CONSOLE: &str = "new-session-console";
 pub const NEW_SESSION_START: &str = "new-session-start";
 pub const NEW_SESSION_PLACE: &str = "new-session-place";
 pub const NEW_SESSION_PLACE_TABS: &str = "new-session-place-tabs";
 pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
-pub const NEW_SESSION_PROBLEM: &str = "new-session-problem";
+pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
 
 pub const SETTINGS: &str = "settings";
@@ -36,7 +42,9 @@ pub fn shortcut_row(at: usize) -> ElementId {
 }
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
-pub const SETTINGS_PROBLEM: &str = "settings-problem";
+pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_MAC_NOTES: &str = "settings-mac-notes";
+pub const SETTINGS_FAULT: &str = "settings";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";

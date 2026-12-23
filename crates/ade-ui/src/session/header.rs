@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession};
+use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -45,7 +45,10 @@ impl SessionView {
             true => session.title.clone(),
             false => format!("{}\n{place}", session.title),
         };
-        let status = session.agent_status;
+        let status = match session.waits_for_time(time::now()) {
+            true => AgentStatus::Idle,
+            false => session.agent_status,
+        };
         let beside = self.sheet().annotated() && view.sidebar_shown();
         let since = self.finished.get(&id).copied();
         let proud = progress(true, since, motion::PRIDE, window, cx);

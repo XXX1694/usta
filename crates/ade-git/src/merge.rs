@@ -1,8 +1,10 @@
 use crate::actions;
-use crate::error::GitError;
+use crate::error::{GitError, NotReady};
+use crate::halfway::halfway;
+use crate::join::{Joined, LIMIT, join};
 use crate::pool::Pool;
 use crate::repo;
-use crate::run::{self, Git};
+use crate::run::Git;
 use crate::snapshot;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,48 +25,34 @@ impl Pool {
         let branch = repo::branch(&slot)?.ok_or(GitError::Detached)?;
         repo::revision(&branch)?;
         let main = Git::at(&self.repo);
-        self.check_main(&main, into)?;
+        self.check_main(into)?;
         if snapshot::ahead(&slot, &format!("refs/heads/{into}"))? == 0 {
             return Ok(MergeOutcome::UpToDate);
         }
-        let merge = ["merge", "--no-ff", "--no-edit", "--quiet", branch.as_str()];
-        let output = main.output(&merge)?;
-        if output.status.success() {
-            return Ok(MergeOutcome::Merged {
+        match join(&self.repo, &["--no-ff"], &branch, LIMIT)? {
+            Joined::Whole => Ok(MergeOutcome::Merged {
                 commit: actions::short_head(&main)?,
-            });
-        }
-        let listing = main.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
-        let conflicts: Vec<String> = listing
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect();
-        if is_merging(&main)? {
-            main.run(&["merge", "--abort"])?;
-        }
-        if conflicts.is_empty() {
-            Err(run::failure(&merge, &output))
-        } else {
-            Ok(MergeOutcome::Conflicts(conflicts))
+            }),
+            Joined::Conflicts(files) => Ok(MergeOutcome::Conflicts(files)),
         }
     }
 
-    fn check_main(&self, main: &Git<'_>, into: &str) -> Result<(), GitError> {
+    fn check_main(&self, into: &str) -> Result<(), GitError> {
         let repo = repo::open(&self.repo)?;
+        if let Some(begun) = halfway(&repo) {
+            return Err(GitError::MainNotReady(NotReady::Unfinished(begun)));
+        }
         let reason = match repo::branch(&repo)? {
-            None => Some("its HEAD is detached".to_owned()),
-            Some(current) if current != into => Some(format!("it is on {current}, not on {into}")),
-            Some(_) if is_merging(main)? => Some("a merge is already in progress".to_owned()),
+            None => Some(NotReady::Detached),
+            Some(current) if current != into => Some(NotReady::OnAnotherBranch {
+                current,
+                into: into.to_owned(),
+            }),
             Some(_) => snapshot::statuses(&repo)?
                 .iter()
                 .any(|file| !file.is_untracked())
-                .then(|| "it has uncommitted changes".to_owned()),
+                .then_some(NotReady::Uncommitted),
         };
         reason.map_or(Ok(()), |reason| Err(GitError::MainNotReady(reason)))
     }
-}
-
-fn is_merging(git: &Git<'_>) -> Result<bool, GitError> {
-    git.succeeds(&["rev-parse", "--quiet", "--verify", "MERGE_HEAD"])
 }

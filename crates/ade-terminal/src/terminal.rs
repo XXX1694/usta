@@ -200,6 +200,10 @@ impl Terminal {
         snapshot::capture(&self.term.lock(), self.shared.palette()).text()
     }
 
+    pub fn foot(&self, count: usize) -> Vec<String> {
+        screen::foot(&self.term.lock(), count)
+    }
+
     pub fn modes(&self) -> InputModes {
         screen::modes(&self.term.lock())
     }

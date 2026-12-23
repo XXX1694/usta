@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, TaskSession, Toil};
+use ade_core::{AgentStatus, GateStatus, TaskSession, Toil, time};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
@@ -25,6 +25,9 @@ pub enum Flag {
 
 impl Flag {
     pub fn of(session: &TaskSession) -> Option<Self> {
+        if session.waits_for_time(time::now()) {
+            return None;
+        }
         match session.agent_status {
             AgentStatus::NeedsYou => Some(Flag::NeedsYou),
             AgentStatus::GateFailed => Some(Flag::ChecksFailed),

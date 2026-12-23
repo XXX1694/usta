@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use ade_git::{Collected, GitError, Holders, MergeOutcome, Pool, Slot, snapshot};
+use ade_git::{Collected, GitError, Holders, MergeOutcome, NotReady, Pool, Slot, snapshot};
 use support::Repo;
 
 const NOW: Duration = Duration::ZERO;
@@ -117,12 +117,19 @@ fn a_merge_needs_a_clean_main_worktree_on_the_target_branch() {
     let detached = pool.merge(1, "main");
     repo.git(&["switch", "--quiet", "main"]);
 
-    assert!(matches!(dirty, Err(GitError::MainNotReady(reason)) if reason.contains("uncommitted")));
+    assert!(matches!(
+        dirty,
+        Err(GitError::MainNotReady(NotReady::Uncommitted))
+    ));
     assert!(matches!(
         elsewhere,
-        Err(GitError::MainNotReady(reason)) if reason.contains("main") && reason.contains("release")
+        Err(GitError::MainNotReady(NotReady::OnAnotherBranch { current, into }))
+            if current == "main" && into == "release"
     ));
-    assert!(matches!(detached, Err(GitError::MainNotReady(reason)) if reason.contains("detached")));
+    assert!(matches!(
+        detached,
+        Err(GitError::MainNotReady(NotReady::Detached))
+    ));
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
     assert!(!repo.path("feature.txt").exists());
 }

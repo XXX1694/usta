@@ -1,19 +1,26 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, GateStatus, Project, ProjectId, SessionId, TaskSession,
-    reordered,
+    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, GateStatus, Project, ProjectId, SessionId,
+    TaskSession, Trouble, reordered,
 };
-use gpui_kit::{App, AppContext as _, Context, Entity, Focusable as _, Task, Window};
+use gpui_kit::{App, Context, Entity, Focusable as _, Window};
 
 use super::{CenterView, Choices, Cockpit, PanelTab};
-use crate::terminals::{CliVersion, Preset, Terminals, TerminalsEvent};
+use crate::terminals::{Preset, Terminals, TerminalsEvent};
 
 pub(super) const NEW_SESSION_TITLE: &str = "New session";
 const IN_TERMINAL: &str = "Running in the terminal";
-const EXITED: &str = "The agent exited";
-const STOPPED: &str = "The agent was stopped by a signal";
-const NOT_STARTED: &str = "The agent did not start";
+
+pub fn nothing_was_said(session: &TaskSession) -> bool {
+    let never_ran = session
+        .trouble
+        .as_ref()
+        .is_some_and(|trouble| trouble.cause == Cause::NotStarted);
+    session.agent == AgentKind::Claude
+        && session.prompt.is_empty()
+        && (never_ran || session.title == NEW_SESSION_TITLE)
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Availability {
@@ -39,49 +46,6 @@ impl Cockpit {
             bus.publish(event.clone());
         }
         self.receive(vec![BusRecv::Event(event)], cx);
-    }
-
-    pub fn probe_agents(&mut self, cx: &mut Context<Self>) {
-        self._probe = Some([self.look_for_agents(cx), self.ask_claude_version(cx)]);
-    }
-
-    fn look_for_agents(&self, cx: &mut Context<Self>) -> Task<()> {
-        let shell = self.terminals.read(cx).shell().to_owned();
-        let probe = cx
-            .background_spawn(async move { ade_terminal::installed(&shell, &["claude", "codex"]) });
-        cx.spawn(async move |this, cx| {
-            let found = match probe.await {
-                Ok(found) => found,
-                Err(error) => {
-                    tracing::warn!(%error, "could not ask the login shell for the agents");
-                    return;
-                }
-            };
-            this.update(cx, |this, cx| {
-                this.claude = found.first().copied().unwrap_or(false).into();
-                this.codex = found.get(1).copied().unwrap_or(false).into();
-                cx.notify();
-            })
-            .ok();
-        })
-    }
-
-    fn ask_claude_version(&self, cx: &mut Context<Self>) -> Task<()> {
-        let shell = self.terminals.read(cx).shell().to_owned();
-        let terminals = self.terminals.downgrade();
-        let probe = cx.background_spawn(async move { ade_terminal::version(&shell, "claude") });
-        cx.spawn(async move |_, cx| {
-            let version = match probe.await {
-                Ok(told) => told.as_deref().and_then(CliVersion::parse),
-                Err(error) => {
-                    tracing::warn!(%error, "could not ask Claude Code for its version");
-                    return;
-                }
-            };
-            terminals
-                .update(cx, |terminals, _| terminals.use_claude_version(version))
-                .ok();
-        })
     }
 
     pub fn register_project(&mut self, project: Project, cx: &mut Context<Self>) -> ProjectId {
@@ -152,13 +116,19 @@ impl Cockpit {
             }
             terminals.open_agent(&session, front, window, cx);
         });
+        let lives_in_a_terminal = session.agent != AgentKind::Claude;
+        if front && !lives_in_a_terminal {
+            self.links.begun = Some(id);
+        }
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
         if front {
             self.selected = Some(id);
             self.terminal_maximized = false;
             self.view = CenterView::Session;
-            self.panel_tab = PanelTab::Terminal;
-            self.reveal_panel();
+            if lives_in_a_terminal {
+                self.panel_tab = PanelTab::Terminal;
+                self.reveal_panel();
+            }
         }
         self.follow_git(&[], cx);
         cx.notify();
@@ -240,20 +210,17 @@ impl Cockpit {
         match *event {
             TerminalsEvent::AgentStarted(session) => {
                 self.agent_started(session, cx);
-                self.settle(session, AgentStatus::Idle, IN_TERMINAL.to_owned(), cx);
+                let cut = self.trouble_of_a_turn(session);
+                let note = IN_TERMINAL.to_owned();
+                self.settle_with(session, AgentStatus::Idle, note, cut, cx);
             }
+            TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
+            TerminalsEvent::AgentTypedTo(session) => self.look_after_a_key(session, cx),
             TerminalsEvent::AgentExited { session, code } => {
-                let (status, note) = match code {
-                    Some(0) => (AgentStatus::Done, EXITED.to_owned()),
-                    Some(code) => (AgentStatus::Failed, format!("{EXITED} with code {code}")),
-                    None => (AgentStatus::Failed, STOPPED.to_owned()),
-                };
-                self.settle(session, status, note, cx);
+                self.agent_exited(session, code, cx);
                 self.release_device(session, cx);
             }
-            TerminalsEvent::AgentFailed(session) => {
-                self.settle(session, AgentStatus::Failed, NOT_STARTED.to_owned(), cx);
-            }
+            TerminalsEvent::AgentFailed(session) => self.agent_failed(session, cx),
             TerminalsEvent::AgentClosed(session) => self.release_device(session, cx),
         }
     }
@@ -265,10 +232,35 @@ impl Cockpit {
         note: String,
         cx: &mut Context<Self>,
     ) {
+        let known = self
+            .state
+            .session(id)
+            .and_then(|session| session.trouble.clone());
+        self.settle_with(id, status, note, known, cx);
+    }
+
+    pub(super) fn trouble_of_a_turn(&self, id: SessionId) -> Option<Trouble> {
+        self.state
+            .session(id)
+            .and_then(|session| session.trouble.clone())
+            .filter(|trouble| !trouble.cause.ended_the_agent())
+    }
+
+    pub(super) fn settle_with(
+        &mut self,
+        id: SessionId,
+        status: AgentStatus,
+        note: String,
+        trouble: Option<Trouble>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(current) = self.state.session(id) else {
             return;
         };
-        if current.agent_status == status && current.activity.as_deref() == Some(note.as_str()) {
+        if current.agent_status == status
+            && current.activity.as_deref() == Some(note.as_str())
+            && current.trouble == trouble
+        {
             return;
         }
         let mut session = TaskSession::clone(current);
@@ -278,6 +270,7 @@ impl Cockpit {
         }
         session.activity = Some(note);
         session.attention = None;
+        session.trouble = trouble;
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }

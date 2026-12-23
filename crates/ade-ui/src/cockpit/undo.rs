@@ -38,11 +38,7 @@ impl Cockpit {
             let done = job.await;
             this.update(cx, |this, cx| {
                 let note = match done {
-                    Ok(()) => Some(GitNote {
-                        text: BROUGHT_BACK.to_owned(),
-                        failed: false,
-                        undo: None,
-                    }),
+                    Ok(()) => Some(GitNote::said(BROUGHT_BACK)),
                     Err(error) => {
                         let why = explain(&error, &root, &reverted);
                         let key = format!("undo-{}", root.display());

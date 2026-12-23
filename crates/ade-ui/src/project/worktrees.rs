@@ -10,6 +10,7 @@ use super::limits::picked;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{ProjectSetup, SlotRow};
 use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
+use crate::fault::Notice;
 use crate::folio::measure;
 use crate::format::{counted, disk};
 use crate::ids;
@@ -152,10 +153,10 @@ pub(super) fn worktrees_tab(
 ) -> AnyElement {
     let cockpit = view.cockpit.read(cx);
     let known = cockpit.worktrees(project).cloned().unwrap_or_default();
-    let danger = cx.theme().danger;
     let problem = cockpit
-        .slot_problem(project)
-        .map(|problem| page::remark(leaf, ids::WORKTREES_PROBLEM, problem.to_owned(), danger));
+        .slot_fault(project)
+        .cloned()
+        .map(|fault| Notice::on_a_page(ids::WORKTREE, fault, &view.cockpit, leaf, cx));
     let frame = v_flex().id(ids::WORKTREES).w_full();
     if !known.repository {
         let none = page::quiet_row(ids::WORKTREES_NONE, NOT_A_REPOSITORY, cx);

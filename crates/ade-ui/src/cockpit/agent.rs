@@ -1,27 +1,58 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
-use ade_core::{AgentKind, AgentStatus, BusEvent, ProjectId, SessionId, TaskSession};
+use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
+use ade_project::{Ground, has_our_status_line};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
-use super::{CenterView, Cockpit, PanelTab, Trouble};
+use super::{CenterView, Cockpit, Trouble, nothing_was_said};
 use crate::terminal::TerminalView;
+use crate::trouble::GO_ON;
 
 const SUBMIT_DELAY: Duration = Duration::from_millis(150);
 const NOT_SENT: &str = "The message was not sent";
 const PRESS_ENTER: &str =
     "The agent started asking something. Answer it, then press Enter in the terminal.";
-const NOT_INSTALLED: &str = "Claude Code hooks were not installed";
-const NOT_REMOVED: &str = "Claude Code hooks were not removed";
-const HOOK_FILE: &str = ".claude/settings.local.json";
+const ANSWER_FIRST: &str = "Claude Code asks something in its terminal. Answer it there first.";
+const NOT_INSTALLED: &str = "Usta cannot hear Claude Code in this project";
+const NOT_REMOVED: &str = "Usta's lines stay in the project's settings";
+const HARMLESS: &str =
+    "They do nothing without Usta. To remove them, open .claude/settings.local.json.";
 const RESUMING: &str = "Resuming";
+const ESCAPE: &str = "\u{1b}";
+const MENU_CLOSES: Duration = Duration::from_millis(250);
+
+pub(crate) const SCRIPT_NAME: &str = "usta-hook";
+
+pub(super) fn lines_stay(project: ProjectId) -> Trouble {
+    Trouble::new(format!("hooks-{project}"), NOT_REMOVED, HARMLESS)
+}
+
+struct Hooks {
+    health: Health,
+    has_our_line: bool,
+    ground: Option<Ground>,
+    failed: Option<String>,
+}
+
+impl Hooks {
+    fn rest(health: Health, root: &Path) -> Self {
+        Self {
+            health,
+            has_our_line: has_our_status_line(root, SCRIPT_NAME),
+            ground: None,
+            failed: None,
+        }
+    }
+}
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
         self.hooks = Some(installer);
         self.review_hooks(cx);
+        self.look_at_the_ground(cx);
     }
 
     pub fn hook_health(&self, project: ProjectId) -> Option<Health> {
@@ -52,7 +83,12 @@ impl Cockpit {
         }
     }
 
-    fn look_at_hooks(&mut self, project: ProjectId, install: bool, cx: &mut Context<Self>) {
+    pub(super) fn look_at_hooks(
+        &mut self,
+        project: ProjectId,
+        install: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(installer) = self.hooks.clone() else {
             return;
         };
@@ -62,32 +98,45 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             let found = installer.health(&root);
             if !install && found != Health::Outdated {
-                return (found, None);
+                return Hooks::rest(found, &root);
             }
             let failed = installer.install(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
-                Trouble::new(
-                    format!("hooks-{}", root.display()),
-                    NOT_INSTALLED,
-                    format!("Fix {HOOK_FILE}, then Install hooks again. {error}"),
-                )
+                error.to_string()
             });
-            (installer.health(&root), failed)
+            Hooks {
+                health: installer.health(&root),
+                has_our_line: has_our_status_line(&root, SCRIPT_NAME),
+                ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
+                failed,
+            }
         });
         cx.spawn(async move |this, cx| {
-            let (health, failed) = job.await;
-            this.update(cx, |this, cx| {
-                if let Some(failed) = failed {
-                    this.report(failed, cx);
-                }
-                if this.state.project(project).is_some() {
-                    this.health.insert(project, health);
-                    cx.notify();
-                }
-            })
-            .ok();
+            let hooks = job.await;
+            this.update(cx, |this, cx| this.hooks_seen(project, hooks, cx))
+                .ok();
         })
         .detach();
+    }
+
+    fn hooks_seen(&mut self, project: ProjectId, hooks: Hooks, cx: &mut Context<Self>) {
+        if self.state.project(project).is_none() {
+            return;
+        }
+        self.health.insert(project, hooks.health);
+        self.grounds.note_our_line(project, hooks.has_our_line);
+        self.owe_hooks(project, hooks.health);
+        if let Some(said) = hooks.failed {
+            self.hooks_failed(project);
+            match hooks.ground {
+                Some(ground) => self.learn_ground(project, Some(ground), cx),
+                None => self.report(
+                    Trouble::new(format!("hooks-{project}"), NOT_INSTALLED, said),
+                    cx,
+                ),
+            }
+        }
+        cx.notify();
     }
 
     pub(super) fn drop_hooks(&mut self, root: PathBuf, cx: &mut Context<Self>) {
@@ -97,14 +146,7 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             installer.remove(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                Trouble::new(
-                    format!("hooks-{}", root.display()),
-                    NOT_REMOVED,
-                    format!(
-                        "Remove the Usta entries from {} yourself. {error}",
-                        Installer::settings_path(&root).display()
-                    ),
-                )
+                Trouble::new(format!("hooks-{}", root.display()), NOT_REMOVED, HARMLESS)
             })
         });
         cx.spawn(async move |this, cx| {
@@ -137,26 +179,81 @@ impl Cockpit {
         let Some(view) = view else {
             return false;
         };
-        view.update(cx, |view, cx| view.paste_text(text, cx));
+        let text = text.to_owned();
+        if self.may_show_a_menu(session) {
+            view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+            let pause = cx.background_executor().timer(MENU_CLOSES);
+            cx.spawn(async move |this, cx| {
+                pause.await;
+                this.update(cx, |this, cx| this.paste_if_free(session, view, text, cx))
+                    .ok();
+            })
+            .detach();
+            return true;
+        }
+        if self.finds_a_choice(session, cx) {
+            return false;
+        }
+        self.paste(session, view, text, cx);
+        true
+    }
+
+    fn paste_if_free(
+        &mut self,
+        session: SessionId,
+        view: Entity<TerminalView>,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.finds_a_choice(session, cx) && self.send_block_for(session, cx).is_none() {
+            return self.paste(session, view, text, cx);
+        }
+        self.report(
+            Trouble::new(format!("unsent-{session}"), NOT_SENT, ANSWER_FIRST),
+            cx,
+        );
+        if text != GO_ON {
+            self.offer_draft(session, text, cx);
+        }
+    }
+
+    fn may_show_a_menu(&self, id: SessionId) -> bool {
+        self.state
+            .session(id)
+            .and_then(|session| session.trouble.as_ref())
+            .is_some_and(|trouble| matches!(trouble.cause, Cause::Limit(_)))
+    }
+
+    fn paste(
+        &mut self,
+        session: SessionId,
+        view: Entity<TerminalView>,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        view.update(cx, |view, cx| view.paste_text(&text, cx));
         let pause = cx.background_executor().timer(SUBMIT_DELAY);
         cx.spawn(async move |this, cx| {
             pause.await;
-            this.update(cx, |this, cx| this.submit_pasted(session, view, cx))
+            this.update(cx, |this, cx| this.submit_pasted(session, view, &text, cx))
                 .ok();
         })
         .detach();
-        true
     }
 
     fn submit_pasted(
         &mut self,
         session: SessionId,
         view: Entity<TerminalView>,
+        text: &str,
         cx: &mut Context<Self>,
     ) {
         let same_agent = self.terminals.read(cx).running_agent(session, cx).as_ref() == Some(&view);
-        if same_agent && self.send_block_for(session, cx).is_none() {
+        let is_free =
+            self.send_block_for(session, cx).is_none() && !self.finds_a_choice(session, cx);
+        if same_agent && is_free {
             view.update(cx, |view, cx| view.type_text("\r", cx));
+            self.expect_an_answer(session, text, cx);
         } else {
             self.report(
                 Trouble::new(format!("unsent-{session}"), NOT_SENT, PRESS_ENTER),
@@ -200,6 +297,29 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if front {
+            self.open_session(id, cx);
+        } else {
+            self.load_history(id, cx);
+        }
+        if !self.run_again(id, front, window, cx) {
+            return false;
+        }
+        if front {
+            self.view = CenterView::Session;
+            self.links.begun = Some(id);
+        }
+        cx.notify();
+        true
+    }
+
+    pub(super) fn run_again(
+        &mut self,
+        id: SessionId,
+        front: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(mut session) = self
             .state
             .session(id)
@@ -207,33 +327,35 @@ impl Cockpit {
         else {
             return false;
         };
-        let Some(conversation) = session.agent_session.clone() else {
+        let is_gone = session
+            .trouble
+            .as_ref()
+            .is_some_and(|trouble| trouble.cause == Cause::ConversationGone);
+        let starts_anew = is_gone || nothing_was_said(&session);
+        let conversation = session.agent_session.clone().filter(|_| !starts_anew);
+        if conversation.is_none() && !starts_anew {
             return false;
-        };
-        if front {
-            self.open_session(id, cx);
-        } else {
-            self.load_history(id, cx);
         }
+        session.trouble = self.trouble_of_a_turn(id);
+        let was_running = self.is_running(id, cx);
         let started = self.terminals.update(cx, |terminals, cx| {
             if session.slot.is_some() {
                 terminals.share_caches(id);
             }
-            terminals.resume_agent(&session, &conversation, front, window, cx)
+            terminals.run_agent(&session, conversation.as_deref(), front, window, cx)
         });
         if started.is_none() {
             return false;
+        }
+        if was_running {
+            let note = RESUMING.to_owned();
+            self.settle_with(id, AgentStatus::Done, note, session.trouble.clone(), cx);
         }
         session.agent_status = AgentStatus::Idle;
         session.activity = Some(RESUMING.to_owned());
         session.attention = None;
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-        if front {
-            self.view = CenterView::Session;
-            self.panel_tab = PanelTab::Terminal;
-            self.reveal_panel();
-        }
         cx.notify();
         true
     }

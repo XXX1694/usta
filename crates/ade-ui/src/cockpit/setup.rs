@@ -26,7 +26,9 @@ pub struct ProjectSetup {
     pub suggestion: Suggestion,
     pub kit: Vec<KitItem>,
     pub library: Vec<KitItem>,
+    pub empty: bool,
     pub problem: Option<String>,
+    pub broken: Option<PathBuf>,
 }
 
 impl ProjectSetup {
@@ -80,11 +82,19 @@ impl Place {
     }
 
     fn load(&self) -> ProjectSetup {
-        let mut setup = ProjectSetup::default();
+        let mut setup = ProjectSetup {
+            empty: ade_project::is_empty(&self.root),
+            ..ProjectSetup::default()
+        };
         let mut problems = Vec::new();
         match Config::load(&self.root) {
             Ok(config) => setup.config = config.unwrap_or_default(),
-            Err(error) => problems.push(error.to_string()),
+            Err(error) => {
+                if let ProjectError::Config { path, .. } = &error {
+                    setup.broken = Some(path.clone());
+                }
+                problems.push(error.to_string());
+            }
         }
         match suggest(&self.root) {
             Ok(suggestion) => setup.suggestion = suggestion,
@@ -153,8 +163,22 @@ impl Cockpit {
             return;
         }
         self.view = CenterView::Project(project);
+        self.look_at_the_ground(cx);
         self.refresh_setup(project, cx);
         cx.notify();
+    }
+
+    pub(super) fn look_at_the_broken_setups(&mut self, cx: &mut Context<Self>) {
+        let broken: Vec<ProjectId> = self
+            .setups
+            .known
+            .iter()
+            .filter(|(_, setup)| setup.broken.is_some())
+            .map(|(project, _)| *project)
+            .collect();
+        for project in broken {
+            self.refresh_setup(project, cx);
+        }
     }
 
     pub fn refresh_setup(&mut self, project: ProjectId, cx: &mut Context<Self>) {

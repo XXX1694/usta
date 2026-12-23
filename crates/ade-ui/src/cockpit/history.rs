@@ -7,11 +7,14 @@ use gpui_kit::{AppContext as _, Context};
 use super::{Change, Cockpit, Trouble};
 
 const UNREAD: &str = "The session history could not be read";
+const OPEN_AGAIN: &str = "Open the session again to retry.";
+const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
         self.store = Some(store);
+        self.read_unsent(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
         if let Some(shown) = self.selected {
@@ -37,11 +40,9 @@ impl Cockpit {
                     .ok();
             }
             Err(error) => {
-                tracing::warn!(%error, "the session history could not be read");
                 this.update(cx, |this, cx| {
                     this.loaded.remove(&id);
-                    let why = format!("Open the session again to retry. {error}");
-                    this.report(Trouble::new("history", UNREAD, why), cx);
+                    this.store_failed(&error, Trouble::new("history", UNREAD, OPEN_AGAIN), cx);
                 })
                 .ok();
             }
@@ -89,9 +90,7 @@ impl Cockpit {
                 match read {
                     Ok((sessions, traces)) => this.repair(sessions, shown, traces, cx),
                     Err(error) => {
-                        tracing::warn!(%error, "the store could not be read after a lag");
-                        let why = format!("Restart Usta if the list looks wrong. {error}");
-                        this.report(Trouble::new("history", UNREAD, why), cx);
+                        this.store_failed(&error, Trouble::new("history", UNREAD, RESTART), cx);
                     }
                 }
             })

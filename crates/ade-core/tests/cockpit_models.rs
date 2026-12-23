@@ -122,6 +122,7 @@ fn session_carries_what_a_home_card_and_the_status_strip_show() {
     session.plan = Some(PlanUsage {
         five_hour_percent: 41,
         weekly_percent: 18,
+        ..PlanUsage::default()
     });
 
     assert_eq!(session.task_progress(), TaskProgress { done: 1, total: 3 });
@@ -161,6 +162,7 @@ fn records_written_before_the_cockpit_fields_still_decode() {
         "tasks",
         "context",
         "plan",
+        "trouble",
     ] {
         assert!(fields.remove(field).is_some(), "{field} is serialized");
     }

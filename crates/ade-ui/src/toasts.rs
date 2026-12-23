@@ -91,6 +91,10 @@ impl Toast {
         self
     }
 
+    pub fn heading(&self) -> Option<&SharedString> {
+        self.title.as_ref()
+    }
+
     pub fn message(&self) -> &SharedString {
         &self.message
     }

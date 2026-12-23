@@ -100,7 +100,7 @@ fn the_version_of_claude_code_is_asked_in_the_login_shell(cx: &mut TestAppContex
         cockpit.terminals().update(cx, |terminals, _| {
             terminals.set_shell(script.to_string_lossy());
         });
-        cockpit.probe_agents(cx);
+        cockpit.check_readiness(cx);
     });
     wait_until(cx, "the answers of the login shell", |cx| {
         cockpit.read_with(cx, |cockpit, cx| {

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, TaskSession};
 use ade_ui::craft::{VERBS, clock, verb};
-use ade_ui::field::{Side, row};
+use ade_ui::field::{Side, row, whole_lines};
 use ade_ui::{Shell, ids, prefs};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
@@ -123,6 +123,17 @@ fn background_rows_are_stable_and_stay_in_their_gutter() {
             );
             assert!(first.iter().all(|glyph| glyph.column < CELLS));
             assert!(first.windows(2).all(|pair| pair[0].column < pair[1].column));
+            for glyph in &first {
+                let (from, to) = glyph.word;
+                assert!((from..to).contains(&glyph.column) && to <= CELLS);
+                let letters = first.iter().filter(|other| other.word == glyph.word);
+                assert_eq!(letters.count(), to - from, "a word is drawn whole");
+                let mut letters = first.iter().filter(|other| other.word == glyph.word);
+                assert!(
+                    letters.all(|other| other.phase == glyph.phase && other.base == glyph.base),
+                    "its letters light up together"
+                );
+            }
             filled += usize::from(!first.is_empty());
         }
     }
@@ -135,6 +146,15 @@ fn background_rows_are_stable_and_stay_in_their_gutter() {
         row(0, Side::Left, 2).is_empty(),
         "a gutter too narrow stays empty"
     );
+}
+
+#[test]
+fn no_line_of_code_is_cut_by_the_head_or_the_foot() {
+    for (height, foot) in [(900., 132.), (900., 206.), (640., 132.), (40., 0.)] {
+        let lines = whole_lines(px(height), px(foot));
+        assert!(lines.start as f32 * 20. >= 52.);
+        assert!(lines.is_empty() || lines.end as f32 * 20. <= height - foot);
+    }
 }
 
 #[test]

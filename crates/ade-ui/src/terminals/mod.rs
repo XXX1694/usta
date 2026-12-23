@@ -13,11 +13,14 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
-pub use self::preset::{Offer, Preset, ToolServer, agent_command, agent_program, resume_command};
-pub use self::run::{RUN_TAB, SETUP_TAB};
-pub use self::version::{CliVersion, pinned_models};
+pub use self::preset::{
+    Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
+};
+pub use self::run::{PUSH_TAB, RUN_TAB, SETUP_TAB};
+pub use self::version::pinned_models;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
+pub use ade_bridge::readiness::CliVersion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TabId(u64);
@@ -59,6 +62,8 @@ struct Dock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
+    AgentPrinted(SessionId),
+    AgentTypedTo(SessionId),
     AgentExited {
         session: SessionId,
         code: Option<i32>,
@@ -74,6 +79,7 @@ pub struct Terminals {
     shell: String,
     tools: Option<ToolServer>,
     claude: Option<CliVersion>,
+    claude_program: String,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -93,6 +99,7 @@ impl Terminals {
             shell: shell.into(),
             tools: None,
             claude: None,
+            claude_program: self::preset::CLAUDE.to_owned(),
         }
     }
 
@@ -226,7 +233,7 @@ impl Terminals {
         let id = TabId(self.next);
         self.next += 1;
         let (view, events) = self.start(session, id, &launch, window, cx);
-        if front {
+        if front && !launch.origin.is_told_in_the_chat() {
             view.focus_handle(cx).focus(window, cx);
         }
         let dock = self.docks.entry(session).or_default();
@@ -282,17 +289,25 @@ impl Terminals {
         event: TerminalViewEvent,
         cx: &mut Context<Self>,
     ) {
-        if event == TerminalViewEvent::TitleChanged {
+        let is_the_agents = self.tab(session, tab).is_some_and(|tab| tab.agent);
+        if event == TerminalViewEvent::Typed && is_the_agents {
+            cx.emit(TerminalsEvent::AgentTypedTo(session));
+        }
+        if matches!(
+            event,
+            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged
+        ) {
             return;
         }
-        if self.tab(session, tab).is_some_and(|tab| tab.agent) {
+        if is_the_agents {
             match event {
                 TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
+                TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
                 TerminalViewEvent::Exited(code) => {
                     cx.emit(TerminalsEvent::AgentExited { session, code });
                 }
                 TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
-                TerminalViewEvent::TitleChanged => {}
+                TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged => {}
             }
         }
         cx.notify();

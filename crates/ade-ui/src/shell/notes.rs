@@ -1,0 +1,90 @@
+use ade_core::{AgentStatus, SessionId};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::notification::{Notification, NotificationDelivery};
+use gpui_kit::{Context, Window};
+
+use super::Shell;
+use crate::cockpit::{CenterView, Change};
+use crate::notify::Note;
+use crate::toasts::{self, Toast};
+use crate::{ids, prefs};
+
+struct SessionNote;
+
+fn waits(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::NeedsYou | AgentStatus::GateFailed | AgentStatus::Failed
+    )
+}
+
+impl Shell {
+    pub(super) fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
+        let id = match change {
+            Change::Session(id) => id,
+            Change::SessionRemoved(id) => {
+                toasts::dismiss_key(&toasts::of_session(id), cx);
+                return self.notifier.forget(id);
+            }
+            _ => return,
+        };
+        let view = self.cockpit.read(cx);
+        let Some(session) = view.state().session(id).cloned() else {
+            return;
+        };
+        let open = view.shown_session() == Some(id);
+        let watching = open && window.is_window_active();
+        let listed = view.view() == CenterView::Home || view.sidebar_shown();
+        if !waits(session.agent_status) {
+            toasts::dismiss_question(id, cx);
+        }
+        let Some(note) = self.notifier.session(&session) else {
+            return;
+        };
+        if watching {
+            return;
+        }
+        let cockpit = self.cockpit.clone();
+        if !listed && !open {
+            self.toast(&note, id, window, cx);
+        }
+        if prefs::current(cx).system_notifications {
+            if note.urgent {
+                window.request_attention();
+            }
+            let system = Notification::info(note.message)
+                .id1::<SessionNote>(ids::session_note(id))
+                .title(note.title)
+                .delivery(NotificationDelivery::System)
+                .on_click(move |_, _, cx| {
+                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                });
+            window.push_notification(system, cx);
+        }
+    }
+
+    pub(super) fn drop_toasts_of_the_open_session(&self, cx: &mut Context<Self>) {
+        if let Some(open) = self.cockpit.read(cx).shown_session() {
+            toasts::dismiss_key(&toasts::of_session(open), cx);
+        }
+    }
+
+    fn toast(&self, note: &Note, id: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        let opener = self.cockpit.clone();
+        let toast = if note.urgent {
+            Toast::warning(note.message.clone())
+        } else {
+            Toast::info(note.message.clone())
+        };
+        toasts::push(
+            toast
+                .about_session(id, note.urgent)
+                .title(note.title.clone())
+                .on_click(move |_, cx| {
+                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                }),
+            window,
+            cx,
+        );
+    }
+}

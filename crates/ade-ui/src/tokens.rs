@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod drawing;
-
+pub mod welcome;
 pub mod space {
     use gpui_kit::{Pixels, px};
 
@@ -383,7 +383,7 @@ pub mod field {
     pub const MARGIN: Pixels = px(10.);
     pub const LEAST: Pixels = px(90.);
     pub const FADE: Pixels = px(200.);
-    pub const PANEL_SHARE: f32 = 0.27;
+    pub const NOTHING_SHARE: f32 = 0.27;
     pub const NOTES_SHARE: f32 = 0.5;
     pub const RADIUS: Pixels = px(150.);
     pub const DENSITY: f32 = 0.35;

@@ -1,0 +1,56 @@
+use std::path::{Path, PathBuf};
+
+use ade_git::{GitError, Snag};
+
+use super::Doing;
+use crate::fault::Mend;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Around {
+    pub(super) page: Option<String>,
+    pub(super) address: Option<String>,
+    pub(super) has_answered: bool,
+    pub(super) is_for_one_project: bool,
+    pub(super) untrusted: Option<PathBuf>,
+    pub(super) private: Option<PathBuf>,
+}
+
+impl Around {
+    pub(super) fn of(snag: Snag, error: &GitError, root: &Path) -> Self {
+        let is_about_the_server = matches!(
+            snag,
+            Snag::NoAccess
+                | Snag::NoSuchRepository
+                | Snag::Unrelated
+                | Snag::FirstCommit
+                | Snag::SignIn
+                | Snag::StrangeServer
+                | Snag::Offline
+        );
+        Self {
+            page: is_about_the_server
+                .then(|| ade_git::home_page(root))
+                .flatten(),
+            address: is_about_the_server
+                .then(|| ade_git::origin_address(root))
+                .flatten(),
+            has_answered: is_about_the_server && ade_git::has_met_origin(root),
+            is_for_one_project: snag == Snag::NoIdentity && !ade_git::introduces_everywhere(root),
+            untrusted: ade_git::untrusted_folder(error),
+            private: match error {
+                GitError::InTheWay(files) => files.first().map(|file| root.join(file)),
+                _ => None,
+            },
+        }
+    }
+
+    pub(super) fn corrects(&self, doing: &Doing) -> Option<Mend> {
+        doing
+            .session
+            .map(|session| Mend::AddServer(session, self.address.clone()))
+    }
+
+    pub(super) fn corrects_if_new(&self, doing: &Doing) -> Option<Mend> {
+        self.corrects(doing).filter(|_| !self.has_answered)
+    }
+}

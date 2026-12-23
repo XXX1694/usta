@@ -52,13 +52,18 @@ fn hooks_that_cannot_be_installed_or_removed_are_said(cx: &mut TestAppContext) {
     let project = cockpit.update(cx, |cockpit, cx| {
         cockpit.register_project(Project::new("harbor_app", folder.path()), cx)
     });
-    wait_for_toast(cx, "Install hooks again");
+    wait_until(cx, "the mistake to be found", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.fault_of_project(project).is_some())
+    });
     cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(cockpit.hook_health(project), Some(Health::Unreadable));
+        let fault = cockpit.fault_of_project(project).unwrap();
+        assert!(fault.advice().contains(SETTINGS), "{}", fault.advice());
+        assert_eq!(fault.answer(), Some("Open the file"));
     });
 
     cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
-    wait_for_toast(cx, "Remove the Usta entries");
+    wait_for_toast(cx, "They do nothing without Usta. To remove them, open");
 }
 
 #[gpui_kit::test]

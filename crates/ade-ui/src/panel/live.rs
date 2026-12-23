@@ -5,7 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Entity, Task, TestSupportExt, Window, div};
 
 use super::Panel;
-use super::preview::Stage;
+use super::preview::{Stage, in_the_middle};
 use super::run_control::RunControl;
 use crate::cockpit::{PanelTab, surface_of};
 use crate::fill;
@@ -226,6 +226,9 @@ pub(super) fn waiting(
     cx: &Context<Panel>,
     panel: &Panel,
 ) -> Stage {
+    if let Some(fault) = panel.cockpit.read(cx).fault_of_device(surface) {
+        return Stage::filled(in_the_middle(ids::DEVICE, fault, panel));
+    }
     let title = match surface {
         Surface::IosSim => NO_SIMULATOR,
         _ => NO_EMULATOR,

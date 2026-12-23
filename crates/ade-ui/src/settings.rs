@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
+use crate::fault::{Notice, Pane};
 use crate::folio::measure;
 use crate::ids;
 use crate::key_caps::key_caps;
@@ -20,6 +21,8 @@ use crate::shortcuts::{self, Command};
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
+
+mod projects;
 
 const FONT_STEP: f32 = 1.;
 const FOLLOW_SYSTEM: &str = "Follow macOS";
@@ -32,6 +35,8 @@ const DEVICE_TOOLS_REACH: &str = "Taps and typing too, without asking";
 const DEVICE_TOOLS: &str =
     "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on";
 const OPTION_TYPES: &str = "Off: Option types characters";
+const IN_MACOS: &str = "In macOS…";
+const MAY_BE_BLOCKED: &str = "macOS may block them. The Dock icon still jumps";
 const NOTIFIES: &str = "When a session needs you and Usta is not in front";
 
 fn switch(
@@ -299,14 +304,17 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             page::setting(
                 "Notifications",
                 Aside::told(NOTIFIES),
-                switch(
-                    ids::SETTINGS_SYSTEM_NOTES,
-                    "Notifications",
-                    chosen.system_notifications,
-                    |prefs, on| {
-                        prefs.system_notifications = on;
-                    },
-                ),
+                h_flex()
+                    .gap(space::S2)
+                    .child(allowed_by_macos(cx))
+                    .child(switch(
+                        ids::SETTINGS_SYSTEM_NOTES,
+                        "Notifications",
+                        chosen.system_notifications,
+                        |prefs, on| {
+                            prefs.system_notifications = on;
+                        },
+                    )),
                 cx,
             ),
             page::setting(
@@ -318,6 +326,14 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ],
         cx,
     )
+}
+
+fn allowed_by_macos(cx: &App) -> Button {
+    Button::new(ids::SETTINGS_MAC_NOTES)
+        .label(IN_MACOS)
+        .word(cx.theme().muted_foreground, cx)
+        .tooltip(MAY_BE_BLOCKED)
+        .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -333,8 +349,8 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         under: None,
         actions: None,
     };
-    let problem = prefs::problem(cx)
-        .map(|problem| page::remark(leaf, ids::SETTINGS_PROBLEM, problem, cx.theme().danger));
+    let problem = prefs::fault(cx)
+        .map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf, cx));
     let column = leaf
         .column()
         .id(ids::SETTINGS)
@@ -344,6 +360,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(claude_code(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
+        .child(projects::projects(leaf, cockpit, cx))
         .child(page::chapter(
             leaf,
             "Shortcuts",

@@ -24,6 +24,7 @@ mod input;
 mod items;
 mod jump;
 mod keys;
+pub(crate) mod notice;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -35,10 +36,12 @@ mod setting;
 pub(crate) mod sheet;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
+mod status_line;
 mod stop;
 pub(crate) mod subagent;
 mod tasks;
 mod thinking;
+mod unsent;
 pub(crate) mod usage;
 mod walk;
 
@@ -57,11 +60,11 @@ use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, Timeline
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, ExternalPaths, FollowMode, ListAlignment, ListState,
-    Pixels, Subscription, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
+    Subscription, TestSupportExt, Window, div, list,
 };
 
 use crate::board::Moved;
@@ -111,7 +114,10 @@ pub struct SessionView {
     hold: hold::Hold,
     texts: edge::Texts,
     figures: figure::Figures,
-    _subscriptions: [Subscription; 8],
+    notice: notice::NoticeState,
+    blank: blank::Blank,
+    keeping: unsent::Keeping,
+    _subscriptions: [Subscription; 9],
 }
 
 impl SessionView {
@@ -132,11 +138,13 @@ impl SessionView {
             [
                 cx.observe_in(&cockpit, window, |this, _, window, cx| {
                     this.follow_selection(window, cx);
+                    this.follow_the_agent(window, cx);
                     this.flush_queue(cx);
                 }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
                         Change::Draft(_) => this.take_drafts(window, cx),
+                        Change::HistoryRenewed => this.keep_all_unsent(cx),
                         change => this.apply(change, window, cx),
                     }
                 }),
@@ -152,6 +160,9 @@ impl SessionView {
                             this.recall = None;
                             this.spent = None;
                             this.slash.restart();
+                            if let Some(shown) = this.shown {
+                                this.keep_unsent(shown, cx);
+                            }
                             cx.notify();
                         }
                         _ => {}
@@ -164,6 +175,7 @@ impl SessionView {
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
+                cx.on_app_quit(Self::save_unsent),
             ];
         Self {
             cockpit,
@@ -202,6 +214,9 @@ impl SessionView {
             hold: hold::Hold::default(),
             texts: edge::Texts::default(),
             figures: figure::Figures::default(),
+            notice: notice::NoticeState::default(),
+            blank: blank::Blank::default(),
+            keeping: unsent::Keeping::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -253,23 +268,6 @@ impl SessionView {
         session.tasks.is_empty() && (top.item_ix > 0 || top.offset_in_item > Pixels::ZERO)
     }
 
-    fn status(&self, session: &TaskSession, since: Option<Instant>, cx: &Context<Self>) -> Div {
-        let quiet = self.list.item_count() == 0;
-        let sheet = self.sheet();
-        let line = thinking::thinking_bar(session, since, sheet, cx).or_else(|| {
-            blank::resume_bar(&self.cockpit, session, cx)
-                .or_else(|| blank::silent_bar(&self.cockpit, session, cx))
-                .filter(|_| !quiet)
-                .map(|bar| sheet.row(None, bar).into_any_element())
-        });
-        h_flex()
-            .relative()
-            .w_full()
-            .min_h(size::ROW)
-            .children(line)
-            .children(jump::jump(self, cx))
-    }
-
     fn render_item(
         &mut self,
         ix: usize,
@@ -290,7 +288,7 @@ impl SessionView {
             self.readings.entry(key).or_insert_with(|| Reading::new(cx));
             self.page_room = cards::room(true, window);
         }
-        if self.is_silent(&item, cx) {
+        if self.is_silent(&item, cx) || self.is_told_below(&item, cx) {
             let nothing = div().into_any_element();
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
@@ -323,8 +321,10 @@ impl Render for SessionView {
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
-        self.fold_the_composer(folded);
+        let foot = self.foot_under(&session, folded, window, cx);
+        self.stand_on(foot);
         self.note_the_turn(session.agent_status, cx);
+        self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
         v_flex()
@@ -348,7 +348,7 @@ impl Render for SessionView {
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
             .child(if self.list.item_count() == 0 {
-                blank::blank(&self.cockpit, &session, cx)
+                blank::blank(self, &session, window, cx)
             } else {
                 div()
                     .id(ids::SESSION_TIMELINE)

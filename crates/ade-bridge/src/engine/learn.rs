@@ -1,5 +1,6 @@
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
 
+use super::trouble::known_to_both;
 use super::{Live, MODE_GRACE};
 use crate::agent::Agent;
 use crate::event::Common;
@@ -75,6 +76,7 @@ impl Live {
             merged.activity.clone_from(&ours.activity);
             merged.attention.clone_from(&ours.attention);
         }
+        merged.trouble = known_to_both(heard, ours);
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
@@ -93,7 +95,10 @@ impl Live {
         }
         merged.context = ours.context.or(heard.context);
         merged.plan = ours.plan.or(heard.plan);
-        merged.model = ours.model.clone().or_else(|| heard.model.clone());
+        merged.model = match ours.agent_status.is_ended() {
+            true => heard.model.clone().or_else(|| ours.model.clone()),
+            false => ours.model.clone().or_else(|| heard.model.clone()),
+        };
         merged.effort = heard.effort.or(ours.effort);
         merged.agent_session = ours
             .agent_session
