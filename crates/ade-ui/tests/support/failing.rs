@@ -1,4 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -11,7 +10,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
-use super::mac::{Mac, SIGNED_IN};
+use super::mac::{Mac, SIGNED_IN, known_to_macos};
 use super::{agent_screen, frame, later, open_on, wait_until};
 
 pub const CONVERSATION: &str = "5f0c2d0e-8a57-4f0e-9a43-6d1b2f1f7c11";
@@ -26,7 +25,7 @@ printf '%s\n' "$(printf '%s' "$*" | tr '\n' ' ')" >> "$stage/runs"
 hook="$(cat "$stage/hook")"
 tell() {
     printf '{"session_id":"CONVERSATION","cwd":"%s","permission_mode":"default","hook_event_name":"%s"%s}' \
-        "$PWD" "$1" "$2" | "$hook" notify "$1"
+        "$PWD" "$1" "$2" | /bin/sh "$hook" notify "$1"
 }
 start() { tell SessionStart ',"source":"startup"'; echo ready; }
 hear() { IFS= read -r said || exit 0; printf '%s\n' "$said" | cat -v >> "$stage/typed"; }
@@ -35,7 +34,7 @@ fail() { tell StopFailure ",\"error\":\"$1\",\"last_assistant_message\":\"$2\"";
 answer() { tell Stop ",\"stop_hook_active\":false,\"last_assistant_message\":\"$1\""; }
 limits() {
     printf '{"session_id":"x","rate_limits":{"five_hour":{"used_percentage":100,"resets_at":%s}}}' \
-        "$(($(date +%s) + $1))" | "$hook" status >/dev/null
+        "$(($(date +%s) + $1))" | /bin/sh "$hook" status >/dev/null
 }
 rest() { exec cat > /dev/null; }
 . "$stage/scene"
@@ -63,8 +62,8 @@ impl Stage {
             .block_on(Bridge::start(home.path(), bus.clone()))
             .unwrap();
         let mac = Mac::new();
-        let claude = mac.write("bin/claude", &HELPERS.replace("CONVERSATION", CONVERSATION));
-        std::fs::set_permissions(claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let stand_in = HELPERS.replace("CONVERSATION", CONVERSATION);
+        mac.link("bin/claude", &known_to_macos("failing", &stand_in));
         mac.write("bin/version", "2.1.357 (Claude Code)\n");
         mac.account("bin", SIGNED_IN);
         let hook = Forwarder::at(home.path()).script;

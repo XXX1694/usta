@@ -1,5 +1,5 @@
 use ade_core::{Cause, Limit, ModelChoice, SessionId};
-use gpui_kit::{AppContext as _, ClipboardItem, Context, Window};
+use gpui_kit::{AppContext as _, ClipboardItem, Context, Focusable as _, Window};
 
 use crate::cockpit::Going;
 use crate::session::SessionView;
@@ -85,7 +85,7 @@ impl SessionView {
             cockpit.hands_back_the_keyboard()
         });
         if gives_back {
-            self.focus_composer(window, cx);
+            self.composer.focus_handle(cx).focus(window, cx);
         }
         self.take_back_unsent(window, cx);
     }
