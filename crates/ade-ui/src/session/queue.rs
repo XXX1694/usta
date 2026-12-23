@@ -96,7 +96,16 @@ impl SessionView {
             if sent && !self.queue.pending.contains_key(&session) {
                 self.queue.held.remove(&session);
             }
-            return sent;
+            let found_a_question = !sent
+                && !text.trim().is_empty()
+                && self
+                    .cockpit
+                    .read(cx)
+                    .waits_for(session, cx)
+                    .is_some_and(Wait::is_firm);
+            if !found_a_question {
+                return sent;
+            }
         }
         let queued = self.queue.wrapped(text);
         self.queue
@@ -294,9 +303,10 @@ fn goes_when(wait: Wait) -> &'static str {
     match wait {
         Wait::Start => "goes when Claude Code is ready",
         Wait::Return => "goes when the session runs again",
-        Wait::Account | Wait::SignIn => "goes after you sign in",
-        Wait::Reset => "goes after the limit resets",
-        Wait::Answer => "goes when Claude Code answers again",
+        Wait::Question => "goes after you answer in the terminal",
+        Wait::SignIn => "goes after you sign in",
+        Wait::Reset => "goes with Continue, after the reset",
+        Wait::Look | Wait::Answer => "goes when Claude Code answers again",
     }
 }
 

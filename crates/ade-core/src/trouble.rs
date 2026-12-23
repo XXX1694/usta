@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::time;
 
+const MIDDLEMEN: [&str; 2] = ["proxy", "certificate"];
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Limit {
@@ -23,6 +25,7 @@ pub enum Cause {
     SignInExpired,
     AccountRefused,
     AccountOnHold,
+    KeyRefused,
     Billing,
     Offline,
     ModelMissing,
@@ -35,6 +38,7 @@ pub enum Cause {
     NotStarted,
     FolderMissing,
     FolderRefused,
+    ConversationGone,
     Crashed { code: i32 },
     Killed { signal: Option<i32> },
     Cut,
@@ -51,6 +55,7 @@ impl Cause {
             Cause::SignInExpired => "Sign-in expired",
             Cause::AccountRefused => "This account is not allowed",
             Cause::AccountOnHold => "Account on hold",
+            Cause::KeyRefused => "API key not accepted",
             Cause::Billing => "Payment problem",
             Cause::Offline => "No connection to Claude",
             Cause::ModelMissing => "Model not available",
@@ -63,6 +68,7 @@ impl Cause {
             Cause::NotStarted => "Claude Code did not start",
             Cause::FolderMissing => "Project folder is missing",
             Cause::FolderRefused => "Folder not trusted",
+            Cause::ConversationGone => "Conversation is gone",
             Cause::Crashed { .. } => "Claude Code closed with an error",
             Cause::Killed { .. } => "Claude Code was stopped",
             Cause::Cut => "Usta closed while it worked",
@@ -76,6 +82,7 @@ impl Cause {
                 | Cause::NotStarted
                 | Cause::FolderMissing
                 | Cause::FolderRefused
+                | Cause::ConversationGone
                 | Cause::Crashed { .. }
                 | Cause::Killed { .. }
                 | Cause::Cut
@@ -86,8 +93,16 @@ impl Cause {
         self.needs_an_account()
             || matches!(
                 self,
-                Cause::Limit(_) | Cause::Overloaded | Cause::Offline | Cause::Billing
+                Cause::Limit(_)
+                    | Cause::Overloaded
+                    | Cause::Offline
+                    | Cause::Billing
+                    | Cause::KeyRefused
             )
+    }
+
+    pub fn is_read_at_the_start(&self) -> bool {
+        self.needs_an_account() || *self == Cause::KeyRefused
     }
 
     pub fn needs_an_account(&self) -> bool {
@@ -155,6 +170,11 @@ impl Trouble {
         self
     }
 
+    pub fn is_behind_a_middleman(&self) -> bool {
+        let words = self.said.as_deref().unwrap_or_default().to_lowercase();
+        self.cause == Cause::Offline && MIDDLEMEN.iter().any(|middleman| words.contains(middleman))
+    }
+
     pub fn is_over_at(&self, now: DateTime<Utc>) -> bool {
         self.is_over || self.resets_at.is_some_and(|at| at <= now)
     }
@@ -216,6 +236,15 @@ mod tests {
         assert!(!limit(Limit::Spend, 130).only_time_helps(at(0)));
         assert!(!Trouble::new(Cause::Limit(Limit::FiveHour)).only_time_helps(at(0)));
         assert!(!Trouble::new(Cause::Offline).only_time_helps(at(0)));
+    }
+
+    #[test]
+    fn a_proxy_or_a_certificate_stands_between() {
+        let offline = |said: &str| Trouble::new(Cause::Offline).with_words(said);
+        assert!(offline("The proxy refused the connection").is_behind_a_middleman());
+        assert!(offline("SSL certificate verification failed").is_behind_a_middleman());
+        assert!(!offline("Unable to connect to API (ENOTFOUND)").is_behind_a_middleman());
+        assert!(!Trouble::new(Cause::Offline).is_behind_a_middleman());
     }
 
     #[test]

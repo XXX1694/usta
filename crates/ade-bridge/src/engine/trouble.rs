@@ -11,6 +11,9 @@ use crate::trouble::Failure;
 const NOTICE_COMES_WITHIN: Duration = Duration::from_secs(10);
 const CLEARED: &str = "Conversation cleared";
 const WAIT_IS_STALE: &str = "quota_auto_resume_stale";
+const WAIT_IS_OVER: &str = "quota_auto_resume_fired";
+const SIGNED_IN: &str = "auth_success";
+const GOES_ON: &str = "Going on after the limit";
 
 impl Live {
     pub(super) fn stop_failed(&mut self, by: &Agent, failure: &Failure<'_>, bus: &EventBus) {
@@ -58,10 +61,20 @@ impl Live {
         self.trouble_is_over(|cause| *cause == Cause::ContextFull);
     }
 
-    pub(super) fn hears_of_the_wait(&mut self, notice: &str) {
-        if notice == WAIT_IS_STALE {
-            self.trouble_is_over(|cause| matches!(cause, Cause::Limit(_)));
+    pub(super) fn hears_that_it_passed(&mut self, notice: &str) {
+        match notice {
+            WAIT_IS_STALE => self.trouble_is_over(|cause| matches!(cause, Cause::Limit(_))),
+            WAIT_IS_OVER if self.is_limited() => self.busy(&Agent::Main, GOES_ON),
+            SIGNED_IN => self.trouble_is_over(Cause::needs_an_account),
+            _ => {}
         }
+    }
+
+    fn is_limited(&self) -> bool {
+        self.session
+            .trouble
+            .as_ref()
+            .is_some_and(|trouble| matches!(trouble.cause, Cause::Limit(_)))
     }
 
     pub(super) fn asks_already(&self) -> bool {

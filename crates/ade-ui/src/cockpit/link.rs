@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
 
 use super::answers::Sent;
+use super::questions::OnScreen;
 use super::start::{Link, Started};
 use super::{Change, Cockpit};
 use crate::motion;
@@ -32,6 +33,7 @@ pub enum SendBlock {
     NotRunning,
     NotHeard,
     CardOpen,
+    Asks,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -49,6 +51,7 @@ pub(super) struct AgentLinks {
     pub(super) asks: HashMap<SessionId, ModeAsk>,
     pub(super) started: HashMap<SessionId, Started>,
     pub(super) sent: HashMap<SessionId, Sent>,
+    pub(super) on_screen: OnScreen,
     stopped: HashMap<SessionId, Instant>,
     queued: HashMap<SessionId, usize>,
     pub(super) answering: Option<SessionId>,
@@ -61,6 +64,7 @@ impl AgentLinks {
         self.asks.remove(&id);
         self.started.remove(&id);
         self.sent.remove(&id);
+        self.on_screen.forget(id);
         self.stopped.remove(&id);
         self.queued.remove(&id);
     }
@@ -126,15 +130,22 @@ impl Cockpit {
         if self.has_open_card(session.id) {
             return Some(SendBlock::CardOpen);
         }
-        (self.agent_link(session) != Link::Heard).then_some(SendBlock::NotHeard)
+        if self.agent_link(session) != Link::Heard {
+            return Some(SendBlock::NotHeard);
+        }
+        let may_ask = self.asks_in_the_terminal(id) || self.lies_unseen(id);
+        may_ask.then_some(SendBlock::Asks)
     }
 
     pub fn can_send(&self, cx: &App) -> bool {
         self.send_block(cx).is_none()
     }
 
-    pub fn can_switch_mode(&self, id: SessionId) -> bool {
-        !self.has_open_card(id)
+    pub fn can_switch_mode(&self, id: SessionId, cx: &App) -> bool {
+        matches!(
+            self.send_block_for(id, cx),
+            None | Some(SendBlock::NotRunning)
+        ) && !self.has_open_card(id)
     }
 
     pub fn can_interrupt(&self, id: SessionId, cx: &App) -> bool {
@@ -182,7 +193,8 @@ impl Cockpit {
         let Some(current) = self.state.session(id).cloned() else {
             return;
         };
-        if current.permission_mode == mode || !self.can_switch_mode(id) {
+        let is_free = self.can_switch_mode(id, cx) && !self.finds_a_choice(id, cx);
+        if current.permission_mode == mode || !is_free {
             return;
         }
         self.press_mode(&current, mode, false, cx);
@@ -277,7 +289,8 @@ impl Cockpit {
                 continue;
             }
             self.links.auto = Some(false);
-            if !ask.retried && ask.to != PermissionMode::Auto && self.can_switch_mode(id) {
+            let is_free = self.can_switch_mode(id, cx) && !self.finds_a_choice(id, cx);
+            if !ask.retried && ask.to != PermissionMode::Auto && is_free {
                 self.press_mode(&session, ask.to, true, cx);
             }
         }

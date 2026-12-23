@@ -8,6 +8,9 @@ const EMAIL: &str = "<email>";
 const KEY: &str = "<key>";
 const LEFT_OUT: &str = "The last lines of the terminal are left out, they may hold your work.";
 const KEYS: [&str; 5] = ["sk-", "ghp_", "gho_", "github_pat_", "AKIA"];
+const BEARER: &str = "bearer";
+const HARMLESS: [&str; 3] = ["req_", "claude-", "msg_"];
+const LOOKS_LIKE_A_KEY: usize = 20;
 const QUOTES: [char; 3] = ['"', '\'', '`'];
 const WRAPPING: [char; 9] = ['(', ')', '[', ']', '{', '}', ',', ';', '<'];
 
@@ -112,23 +115,45 @@ fn starts_a_path(text: &str) -> bool {
 }
 
 fn words_hidden(text: &str) -> String {
+    let mut follows_bearer = false;
     text.split_inclusive(|letter: char| letter.is_whitespace() || WRAPPING.contains(&letter))
         .map(|piece| {
             let word = piece.trim_end_matches(|letter: char| {
                 letter.is_whitespace() || WRAPPING.contains(&letter)
             });
-            format!("{}{}", hidden(word), &piece[word.len()..])
+            let shown = match follows_bearer && !word.is_empty() {
+                true => KEY,
+                false => hidden(word),
+            };
+            if !word.is_empty() {
+                follows_bearer = word.eq_ignore_ascii_case(BEARER);
+            }
+            format!("{shown}{}", &piece[word.len()..])
         })
         .collect()
 }
 
+fn looks_like_a_key(word: &str) -> bool {
+    let value = word.rsplit(['=', ':']).next().unwrap_or(word);
+    value.len() >= LOOKS_LIKE_A_KEY
+        && value.chars().any(|letter| letter.is_ascii_digit())
+        && value.chars().any(|letter| letter.is_ascii_alphabetic())
+        && !HARMLESS.iter().any(|known| value.starts_with(known))
+        && !value.contains('/')
+}
+
+fn is_a_person(word: &str) -> bool {
+    word.split_once('@')
+        .is_some_and(|(name, place)| !name.is_empty() && !place.is_empty())
+}
+
 fn hidden(word: &str) -> &str {
     let is_page = word.starts_with("https://") || word.starts_with("http://");
-    if KEYS.iter().any(|key| word.contains(key)) {
+    if KEYS.iter().any(|key| word.contains(key)) || !is_page && looks_like_a_key(word) {
         KEY
     } else if is_page {
         word.split(['?', '#']).next().unwrap_or(word)
-    } else if word.contains('@') && word.contains('.') {
+    } else if is_a_person(word) {
         EMAIL
     } else if leads_somewhere(word) {
         PATH
@@ -204,6 +229,29 @@ mod tests {
         assert_eq!(scrubbed(said), said);
         let quoted = "it's the shell's fault";
         assert_eq!(scrubbed(quoted), quoted);
+    }
+
+    #[test]
+    fn a_name_and_a_key_are_hidden_whatever_they_look_like() {
+        for (said, clean) in [
+            ("signed in as anna@macbook", "signed in as <email>"),
+            (
+                "Authorization: Bearer abc123",
+                "Authorization: Bearer <key>",
+            ),
+            ("token xoxb-1234567890-abcdefghij.", "token <key>"),
+            ("TOKEN=a1b2c3d4e5f6a7b8c9d0e1f2 failed", "<key> failed"),
+        ] {
+            assert_eq!(scrubbed(said), clean);
+        }
+        for said in [
+            "request req_011CVabcdefghijkl1234567",
+            "model claude-opus-5-6-20260101 not found",
+            "see @types and code.claude.com",
+            "ERR_TLS_CERT_ALTNAME_INVALID",
+        ] {
+            assert_eq!(scrubbed(said), said);
+        }
     }
 
     #[test]

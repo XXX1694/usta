@@ -7,6 +7,7 @@ pub(super) const SHELL_IS_UP: &str = "usta-shell-is-up";
 const HAS_CLAUDE: &str = "usta-has:claude";
 const HAS_CODEX: &str = "usta-has:codex";
 const VERSION: &str = "usta-version:";
+const CONFIG: &str = "usta-config:";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Installed {
@@ -85,6 +86,7 @@ impl ClaudeCode {
 pub struct Programs {
     pub claude: ClaudeCode,
     pub codex: Option<bool>,
+    pub config: Option<PathBuf>,
 }
 
 pub fn programs_question(aside: Option<&Path>) -> String {
@@ -92,6 +94,7 @@ pub fn programs_question(aside: Option<&Path>) -> String {
     let on_path = "command -v claude >/dev/null 2>&1";
     let mut steps = vec![
         format!("echo {SHELL_IS_UP}"),
+        format!("[ -n \"$CLAUDE_CONFIG_DIR\" ] && echo \"{CONFIG}$CLAUDE_CONFIG_DIR\""),
         "unalias claude 2>/dev/null".to_owned(),
         "unset -f claude 2>/dev/null".to_owned(),
         format!("command -v codex >/dev/null 2>&1 && echo {HAS_CODEX}"),
@@ -106,10 +109,15 @@ pub fn programs_question(aside: Option<&Path>) -> String {
 
 pub fn read_programs(said: &[String], finished: bool, aside: Option<&Path>) -> Programs {
     let says = |mark: &str| said.iter().any(|line| line == mark);
+    let config = said
+        .iter()
+        .find_map(|line| line.strip_prefix(CONFIG))
+        .map(|folder| crate::greeting::config_in(Path::new(folder)));
     if !finished && !says(SHELL_IS_UP) {
         return Programs {
             claude: ClaudeCode::Silent(Silence::Shell),
             codex: None,
+            config,
         };
     }
     let told: Vec<&str> = said
@@ -133,6 +141,7 @@ pub fn read_programs(said: &[String], finished: bool, aside: Option<&Path>) -> P
     Programs {
         claude,
         codex: Some(says(HAS_CODEX)),
+        config,
     }
 }
 
@@ -153,6 +162,20 @@ mod tests {
             version: Some(CliVersion::new(major, minor, patch)),
             aside: aside.map(PathBuf::from),
         }
+    }
+
+    #[test]
+    fn a_settings_folder_named_by_the_shell_is_heard() {
+        assert!(programs_question(None).contains("usta-config:$CLAUDE_CONFIG_DIR"));
+        let said = |lines: &[&str]| {
+            let said: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
+            read_programs(&said, true, None).config
+        };
+        assert_eq!(said(&[SHELL_IS_UP]), None);
+        assert_eq!(
+            said(&[SHELL_IS_UP, "usta-config:/Users/someone/my claude"]),
+            Some(PathBuf::from("/Users/someone/my claude/.claude.json"))
+        );
     }
 
     #[test]

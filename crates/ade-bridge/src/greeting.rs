@@ -41,7 +41,11 @@ fn config_file_of(folder: Option<OsString>, home: Option<OsString>) -> Option<Pa
     folder
         .filter(|folder| !folder.is_empty())
         .or(home)
-        .map(|folder| PathBuf::from(folder).join(FILE))
+        .map(|folder| config_in(Path::new(&folder)))
+}
+
+pub(crate) fn config_in(folder: &Path) -> PathBuf {
+    folder.join(FILE)
 }
 
 pub fn greeting(config: &Path, root: &Path) -> Option<Greeting> {

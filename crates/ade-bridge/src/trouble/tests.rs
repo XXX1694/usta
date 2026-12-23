@@ -102,6 +102,26 @@ fn every_message_of_claude_code_leads_to_its_own_cause() {
         ),
         (
             "authentication_failed",
+            "Invalid API key · Fix external API key",
+            Cause::KeyRefused,
+        ),
+        (
+            "authentication_failed",
+            "Invalid auth token · Fix external auth token",
+            Cause::KeyRefused,
+        ),
+        (
+            "authentication_failed",
+            "API Error: 401 {\"error\":{\"message\":\"invalid x-api-key\"}}",
+            Cause::KeyRefused,
+        ),
+        (
+            "authentication_failed",
+            "Your organization has disabled API key authentication",
+            Cause::AccountRefused,
+        ),
+        (
+            "authentication_failed",
             "Not logged in · Please run /login",
             Cause::SignedOut,
         ),

@@ -120,6 +120,9 @@ impl SessionView {
         };
         let is_told = self.run_command(&model_command(model), cx);
         self.cockpit.update(cx, |cockpit, cx| {
+            if !is_told && cockpit.has_agent(id, cx) {
+                return;
+            }
             if !is_told {
                 cockpit.keep_model(id, model, cx);
             }

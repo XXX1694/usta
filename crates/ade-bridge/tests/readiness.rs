@@ -116,7 +116,8 @@ fn every_shell_of_a_mac_finds_what_is_on_its_path() {
             mac.programs(&shell),
             Programs {
                 claude: ClaudeCode::Missing,
-                codex: Some(false)
+                codex: Some(false),
+                config: None,
             },
             "{program}"
         );
@@ -126,7 +127,8 @@ fn every_shell_of_a_mac_finds_what_is_on_its_path() {
             mac.programs(&shell),
             Programs {
                 claude: ClaudeCode::Found(found(None)),
-                codex: Some(true)
+                codex: Some(true),
+                config: None,
             },
             "{program}"
         );
