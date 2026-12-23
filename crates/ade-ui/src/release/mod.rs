@@ -1,5 +1,6 @@
 mod tag;
 
+use std::io::Read as _;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +17,9 @@ const LATEST: &str = "https://api.github.com/repos/XXX1694/usta/releases/latest"
 const PAGE: &str = "https://github.com/XXX1694/usta/releases/latest";
 const AGENT: &str = "Usta";
 const LONGEST: &str = "10";
+const MOST_BYTES: u64 = 1024 * 1024;
 const ANSWERED_WITH_AN_ERROR: i32 = 22;
+const ANSWERED_TOO_MUCH: i32 = 63;
 const A_DAY: i64 = 24 * 60 * 60;
 const LOOKS_EVERY: Duration = Duration::from_secs(60 * 60);
 
@@ -38,17 +41,33 @@ struct Watch {
 impl Global for Watch {}
 
 fn ask_github() -> Heard {
-    let asked = Command::new(CURL)
+    let mut asked = Command::new(CURL);
+    asked
         .args(["-q", "-s", "-f", "--max-time", LONGEST, "--proto", "=https"])
-        .args(["-A", AGENT, LATEST])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output();
-    match asked {
-        Ok(answer) if answer.status.success() => {
-            Heard::Answer(String::from_utf8_lossy(&answer.stdout).into_owned())
-        }
-        Ok(answer) if answer.status.code() == Some(ANSWERED_WITH_AN_ERROR) => Heard::Refused,
+        .args(["--max-filesize", &MOST_BYTES.to_string()])
+        .args(["-A", AGENT, LATEST]);
+    heard_from(asked)
+}
+
+fn heard_from(mut asked: Command) -> Heard {
+    let asked = asked.stdin(Stdio::null()).stderr(Stdio::null());
+    let Ok(mut asked) = asked.stdout(Stdio::piped()).spawn() else {
+        return Heard::Nobody;
+    };
+    let mut told = Vec::new();
+    if let Some(answer) = asked.stdout.take() {
+        answer.take(MOST_BYTES + 1).read_to_end(&mut told).ok();
+    }
+    let is_too_long = told.len() as u64 > MOST_BYTES;
+    if is_too_long {
+        asked.kill().ok();
+    }
+    let ended = asked.wait().ok();
+    let code = ended.and_then(|status| status.code());
+    match code {
+        _ if is_too_long => Heard::Refused,
+        Some(0) => Heard::Answer(String::from_utf8_lossy(&told).into_owned()),
+        Some(ANSWERED_WITH_AN_ERROR | ANSWERED_TOO_MUCH) => Heard::Refused,
         _ => Heard::Nobody,
     }
 }
@@ -119,4 +138,25 @@ pub(crate) fn open_the_page(cx: &mut App) {
     cx.open_url(PAGE);
     layout_memory::change(cx, |kept| kept.release_opened.clone_from(&kept.release));
     cx.refresh_windows();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn says(script: &str) -> Heard {
+        let mut asked = Command::new("/bin/sh");
+        asked.args(["-c", script]);
+        heard_from(asked)
+    }
+
+    #[test]
+    fn an_answer_is_read_up_to_its_limit() {
+        assert_eq!(says("printf hello"), Heard::Answer("hello".to_owned()));
+        assert_eq!(says("exit 22"), Heard::Refused);
+        assert_eq!(says("exit 6"), Heard::Nobody);
+        let long = "/usr/bin/head -c 3000000 /dev/zero";
+        assert_eq!(says(long), Heard::Refused, "no version is that long");
+        assert_eq!(says("exec /usr/bin/yes"), Heard::Refused);
+    }
 }
