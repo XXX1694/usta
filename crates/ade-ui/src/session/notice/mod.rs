@@ -7,7 +7,7 @@ pub(crate) use face::{Face, face};
 pub(super) use stands::{Line, Stands, line, stands, waits_for_the_terminal};
 pub(crate) use stands::{greeted, sign};
 
-use ade_core::{Cause, EventId, TimelineItem, TraceKind};
+use ade_core::{Cause, EventId, SessionId, TimelineItem, TraceKind};
 use chrono::{DateTime, Utc};
 use gpui_kit::{AnyElement, Context, Window};
 
@@ -21,6 +21,7 @@ pub(super) struct NoticeState {
     minutes: times::Minutes,
     hidden: Option<EventId>,
     types_there: bool,
+    in_view: Option<SessionId>,
 }
 
 impl SessionView {

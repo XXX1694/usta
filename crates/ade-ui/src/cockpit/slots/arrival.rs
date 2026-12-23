@@ -1,4 +1,4 @@
-use ade_core::SessionId;
+use ade_core::{AgentKind, SessionId};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Context, FocusHandle, Window};
 
@@ -45,6 +45,19 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let is_a_chat = self
+            .state
+            .session(session)
+            .is_some_and(|known| known.agent == AgentKind::Claude);
+        if is_a_chat {
+            let cockpit = cx.weak_entity();
+            window.defer(cx, move |_, cx| {
+                cockpit
+                    .update(cx, |cockpit, cx| cockpit.give_the_keyboard_to(session, cx))
+                    .ok();
+            });
+            return;
+        }
         let terminals = self.terminals.clone();
         window.defer(cx, move |window, cx| {
             terminals.update(cx, |terminals, cx| {

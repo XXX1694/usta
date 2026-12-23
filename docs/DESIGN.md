@@ -372,7 +372,7 @@ Every place is reached with Tab, in the order it is read: the sidebar's head, Ho
 | A card that asks | ⌘⇧A scrolls to it and puts the keyboard on it, Tab goes to the first answer; "What an agent asks" has the rest |
 | A notice above the message box | ⇧Tab from the box goes to its answers. Answer in terminal gives the terminal the keyboard, and the box gets it back when the question is over, but only from that terminal: a keyboard that is somewhere else stays there |
 
-A click on a row never takes the keyboard from where it was, so typing goes on in the message box.
+A click on a row never takes the keyboard from where it was, so typing goes on in the message box. A chat that comes into view while nobody has the keyboard gives it to its message box, also after a start in a new worktree.
 
 ## Words
 
