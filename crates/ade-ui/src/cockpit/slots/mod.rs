@@ -1,14 +1,15 @@
 mod arrival;
 mod merging;
 mod problem;
+mod resuming;
 mod surveys;
 mod work;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{BusEvent, ProjectId, SessionId, TaskSession};
+use ade_core::{ProjectId, SessionId, TaskSession};
 use ade_git::{CommitId, Holders, Slot};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
@@ -43,6 +44,7 @@ pub(super) struct Slots {
     surveys: Surveys,
     coming: HashMap<ProjectId, SessionId>,
     preparing: Option<ProjectId>,
+    in_line: VecDeque<(SessionId, Vantage)>,
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, Problem>,
 }
@@ -214,6 +216,7 @@ impl Cockpit {
             this.update_in(cx, |this, window, cx| {
                 let slot = this.settle_slot(equipped, cx);
                 this.slot_ready(session, wanted, slot, &vantage, window, cx);
+                this.resume_the_next(window, cx);
             })
             .ok();
         })
@@ -267,76 +270,6 @@ impl Cockpit {
             self.say_it_started(id, branch, window, cx);
         }
         self.review_worktrees(wanted.project, false, cx);
-    }
-
-    pub(super) fn resume_in_slot(
-        &mut self,
-        id: SessionId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(session) = self.state.session(id) else {
-            return false;
-        };
-        let (Some(project), Some(index), Some(branch)) =
-            (session.project_id, session.slot, session.branch.clone())
-        else {
-            return false;
-        };
-        let Some(yard) = self.yard(project) else {
-            return false;
-        };
-        if self.slots.preparing.is_some() {
-            return false;
-        }
-        self.slots.preparing = Some(project);
-        self.slots.arriving.insert(id);
-        let holder = id.to_string();
-        let hooks = self.hooks.clone();
-        let title = session.title.clone();
-        let vantage = self.vantage(window, cx);
-        let job = cx.background_spawn(async move {
-            work::reclaim(&yard, index, &holder, &branch, hooks.as_ref())
-                .map_err(|error| explain(&error, &yard, Some(id)))
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let equipped = job.await;
-            this.update_in(cx, |this, window, cx| {
-                let slot = this.settle_slot(equipped, cx);
-                this.slots.preparing = None;
-                match slot {
-                    Ok(_) => {
-                        let front = this.has_not_moved(&vantage, window, cx);
-                        if this.resume_now(id, front, window, cx) && !front {
-                            this.say_it_started(id, title, window, cx);
-                        }
-                    }
-                    Err(fault) => {
-                        toasts::push(told(&fault), window, cx);
-                        this.say_slot_is_gone(id, &fault, cx);
-                    }
-                }
-                this.slots.arriving.remove(&id);
-                this.review_worktrees(project, false, cx);
-            })
-            .ok();
-        })
-        .detach();
-        cx.notify();
-        true
-    }
-
-    fn say_slot_is_gone(&mut self, id: SessionId, fault: &Fault, cx: &mut Context<Self>) {
-        let Some(mut session) = self
-            .state
-            .session(id)
-            .map(|known| TaskSession::clone(known))
-        else {
-            return;
-        };
-        session.activity = Some(format!("Not resumed. {}", fault.headline()));
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
     }
 
     pub fn tidy_worktrees(&mut self, project: ProjectId, cx: &mut Context<Self>) {
