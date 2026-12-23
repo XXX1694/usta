@@ -6,6 +6,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(40);
+const WATCHFUL: Duration = Duration::from_millis(10);
 const GRACE: Duration = Duration::from_secs(5);
 const DRAIN: Duration = Duration::from_secs(1);
 const PROBE: i32 = 0;
@@ -48,7 +49,7 @@ pub(crate) fn output_while(
             stop(&mut child)?;
             return Ok(Ended::TooLate);
         }
-        thread::sleep(POLL);
+        thread::sleep(WATCHFUL);
     };
     let stderr = complaints
         .filter(|_| !status.success())

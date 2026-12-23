@@ -140,8 +140,11 @@ mod tests {
             port,
         };
         assert!(server.is_over());
-        drop(door);
-        assert!(!server.is_over());
+        let silent = Passing::Server {
+            host: "127.0.0.1".to_owned(),
+            port: 1,
+        };
+        assert!(!silent.is_over());
 
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("index.lock");
