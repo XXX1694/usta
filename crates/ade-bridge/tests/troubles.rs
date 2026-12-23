@@ -277,3 +277,58 @@ async fn a_late_notice_about_an_answered_card_asks_nothing() {
     let after = rig.told("Notification", notice).await;
     assert_eq!(after.agent_status, AgentStatus::Working);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_in_the_terminal_ends_the_trouble_with_the_account() {
+    let mut rig = rig().await;
+    let expired = json!({
+        "error": "authentication_failed",
+        "last_assistant_message": "Login expired · Please run /login",
+    });
+    let session = failed(&mut rig, expired).await;
+    assert_eq!(session.trouble.unwrap().cause, Cause::SignInExpired);
+    let session = rig
+        .told(
+            "Notification",
+            json!({ "message": "Signed in", "notification_type": "auth_success" }),
+        )
+        .await;
+    assert!(session.trouble.unwrap().is_over);
+
+    let session = failed(&mut rig, limit()).await;
+    assert!(!session.trouble.unwrap().is_over);
+    let session = rig
+        .told(
+            "Notification",
+            json!({ "message": "Signed in", "notification_type": "auth_success" }),
+        )
+        .await;
+    assert!(!session.trouble.unwrap().is_over, "a limit stays a limit");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_that_goes_on_by_itself_after_the_reset_is_at_work() {
+    let mut rig = rig().await;
+    failed(&mut rig, limit()).await;
+    let session = rig
+        .told(
+            "Notification",
+            json!({ "message": "Continuing", "notification_type": "quota_auto_resume_fired" }),
+        )
+        .await;
+    assert_eq!(session.trouble, None);
+    assert_eq!(session.agent_status, AgentStatus::Working);
+    assert!(session.main_agent_works());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_end_of_a_conversation_is_no_sign_of_life() {
+    let mut rig = rig().await;
+    let before = rig.latest_session().heard_at;
+    let session = rig.told("SessionEnd", json!({ "reason": "other" })).await;
+    assert_eq!(session.heard_at, before);
+    let session = rig
+        .told("SessionStart", json!({ "source": "startup" }))
+        .await;
+    assert!(session.heard_at > before);
+}
