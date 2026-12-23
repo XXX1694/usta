@@ -7,7 +7,7 @@ use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 
 use super::film::Film;
 use super::plan::{Place, Room};
-use super::words::{count, is_at_work, who_asks};
+use super::words::who_asks;
 use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
@@ -59,7 +59,7 @@ impl TeamView {
         };
         let asks = who_asks(&picture);
         match asks {
-            0 => (count(&picture, is_at_work), false),
+            0 => (picture.at_work(), false),
             _ => (asks, true),
         }
     }

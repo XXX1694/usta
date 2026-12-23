@@ -226,7 +226,7 @@ impl CockpitState {
         if !stored.iter().any(|event| timeline.lacks(event)) {
             return false;
         }
-        self.teams.hear_again(&stored);
+        self.teams.retell(id, &stored, timeline);
         timeline.retell(stored);
         if rests(status) {
             timeline.subagents_left();

@@ -186,6 +186,16 @@ impl Teams {
         teams
     }
 
+    pub fn retold<'a>(&self, events: impl IntoIterator<Item = &'a TraceEvent>) -> Self {
+        let mut told = Self::from_events(events);
+        for team in &mut told.teams {
+            let was = |old: &&Team| !old.members.is_disjoint(&team.members);
+            team.let_go = self.teams.iter().find(was).and_then(|old| old.let_go);
+        }
+        told.dropped += self.revision() + 1;
+        told
+    }
+
     pub fn all(&self) -> &[Team] {
         &self.teams
     }

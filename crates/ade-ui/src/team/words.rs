@@ -12,6 +12,7 @@ use crate::tokens::team;
 use crate::trouble::told as told_as;
 
 pub(super) const STARTING: &str = "Starting";
+pub(super) const WORKING: &str = "Working";
 pub(super) const THINKING: &str = "Thinking";
 pub(super) const DONE: &str = "Done";
 pub(super) const NO_REPORT: &str = "Ended without a report";
@@ -73,7 +74,7 @@ impl Said {
 
 pub(super) fn standing(member: &Member) -> &'static str {
     match member.standing() {
-        Standing::Starts | Standing::Works => "Working",
+        Standing::Starts | Standing::Works => WORKING,
         Standing::AsksYou => NEEDS_YOU,
         Standing::Waits => "Waiting",
         Standing::Done => DONE,
@@ -105,6 +106,7 @@ fn does(member: &Member, cast: &Cast) -> Said {
     };
     match member.standing() {
         Standing::Starts => Said::plain(STARTING),
+        Standing::Works if member.is_one_of_several() => Said::plain(WORKING),
         Standing::Works => match (member.doing(), member.said()) {
             (Some((label, _)), _) => Said::step(label),
             (None, Some(said)) => Said::plain(said),
@@ -165,10 +167,6 @@ pub(super) fn count(picture: &Picture, wanted: fn(Standing) -> bool) -> usize {
     all.filter(|standing| wanted(*standing)).count()
 }
 
-pub(super) fn is_at_work(standing: Standing) -> bool {
-    matches!(standing, Standing::Starts | Standing::Works)
-}
-
 pub(super) fn who_asks(picture: &Picture) -> usize {
     let lead = picture.main.standing() == Standing::AsksYou;
     count(picture, |it| it == Standing::AsksYou) + usize::from(lead)
@@ -189,7 +187,8 @@ pub(super) fn headline(picture: &Picture) -> Headline {
         told.join(", ")
     };
     if picture.is_over() {
-        let is_whole = failed.is_none() && left.is_none();
+        let is_led_to_the_end = picture.main.standing() == Standing::Done;
+        let is_whole = failed.is_none() && left.is_none() && is_led_to_the_end;
         let word = if is_whole { "All done" } else { "Ended" };
         return Headline {
             bright: format!("{word} in {}", span(picture.took())),
@@ -200,7 +199,7 @@ pub(super) fn headline(picture: &Picture) -> Headline {
     }
     let mut open = vec![
         part(asks, verb),
-        part(count(picture, is_at_work), "at work"),
+        part(picture.at_work(), "at work"),
         part(count(picture, |it| it == Standing::Waits), "waiting"),
     ];
     let first = open.iter_mut().find_map(Option::take);
