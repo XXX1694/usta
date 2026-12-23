@@ -46,6 +46,7 @@ pub struct Snapshot {
     pub root: PathBuf,
     pub branch: Option<String>,
     pub head: Option<String>,
+    pub committed_at: Option<i64>,
     pub upstream: Option<String>,
     pub ahead: u32,
     pub behind: u32,
@@ -84,11 +85,17 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
         root: repo::root(&repo)?,
         branch: repo::branch(&repo)?,
         head: head.map(|id| id.to_hex_with_len(7).to_string()),
+        committed_at: head.and_then(|id| committed_at(&repo, id)),
         ahead: tracking.as_ref().map_or(0, |found| found.ahead),
         behind: tracking.as_ref().map_or(0, |found| found.behind),
         upstream: tracking.map(|found| found.upstream),
         files: statuses(&repo)?,
     })
+}
+
+fn committed_at(repo: &gix::Repository, id: gix::ObjectId) -> Option<i64> {
+    let commit = repo.find_commit(id).ok()?;
+    Some(commit.time().ok()?.seconds)
 }
 
 pub fn ahead_of(root: &Path, base: &str) -> Result<u32, GitError> {

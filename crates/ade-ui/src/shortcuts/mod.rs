@@ -318,8 +318,13 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     in_cockpit::<ToggleSidebar>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.toggle_sidebar(cx);
     });
-    in_cockpit::<ShowChanges>(shell, handle, cx, |cockpit, _, cx| {
-        cockpit.show_panel(PanelTab::Changes, cx);
+    on::<ShowChanges>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
+        if cockpit.read(cx).can_commit() {
+            let panel = shell.read(cx).panel().clone();
+            panel.update(cx, |panel, cx| panel.write_the_commit(window, cx));
+        }
     });
     in_cockpit::<ShowPreview>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_panel(PanelTab::Preview, cx);

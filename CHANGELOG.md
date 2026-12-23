@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A commit is one click: its message is the task you gave, until you write another. Enter in the message commits, and `⌘⇧G` puts the keyboard there.
+
 ## 0.2.0-beta, 2026-12-23
 
 ### Added
