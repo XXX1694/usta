@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
+use super::acts::Acts;
 use super::entry::{Entry, Launch, What};
-use super::span::{QUIET, Span, SpanKind, Spans, Stretch, idle_while, joined};
+use super::span::{QUIET, Span, SpanKind, Spans, Stretch};
 use crate::ids::EventId;
 use crate::timeline::{RowKind, RowLabel};
 use crate::toll::Toll;
@@ -31,13 +32,6 @@ struct Ending {
     at: DateTime<Utc>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Act {
-    id: EventId,
-    holds: bool,
-    stretch: Stretch,
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Member {
     key: Option<EventId>,
@@ -54,7 +48,7 @@ pub struct Member {
     steps: usize,
     denied: usize,
     running: Vec<Arc<Entry>>,
-    latest: Option<Arc<Entry>>,
+    newest: Option<Arc<Entry>>,
     asks: Vec<Arc<Entry>>,
     report: Option<Arc<Entry>>,
     fault: Option<String>,
@@ -62,7 +56,7 @@ pub struct Member {
     toll: Option<Toll>,
     ending: Option<Ending>,
     spans: Spans,
-    acts: Vec<Act>,
+    acts: Acts,
     failures: Vec<DateTime<Utc>>,
     drives: bool,
     pub(super) waits_for: Vec<EventId>,
@@ -87,7 +81,7 @@ impl Member {
             steps: 0,
             denied: 0,
             running: Vec::new(),
-            latest: None,
+            newest: None,
             asks: Vec::new(),
             report: None,
             fault: None,
@@ -95,7 +89,7 @@ impl Member {
             toll: None,
             ending: None,
             spans,
-            acts: Vec::new(),
+            acts: Acts::default(),
             failures: Vec::new(),
             drives: false,
             waits_for: Vec::new(),
@@ -246,22 +240,19 @@ impl Member {
     }
 
     pub fn doing(&self) -> Option<(&RowLabel, bool)> {
-        let running = self.running.iter().rev();
-        let now = running.filter_map(|entry| step_label(entry, true)).next();
-        now.map(|label| (label, true)).or_else(|| {
-            let latest = self.latest.as_ref()?;
-            step_label(latest, false).map(|label| (label, false))
-        })
+        let newest = self.newest.as_ref()?;
+        let is_now = self.running.iter().any(|entry| entry.id == newest.id);
+        step_label(newest, is_now).map(|label| (label, is_now))
     }
 
     pub fn latest(&self) -> Option<&Arc<Entry>> {
-        self.running.last().or(self.latest.as_ref())
+        self.newest.as_ref()
     }
 
     pub(super) fn has_a_step(&self) -> bool {
-        self.running
-            .iter()
-            .any(|entry| !matches!(entry.what, What::Launch(_)))
+        let steps = self.running.iter();
+        let mut steps = steps.filter(|entry| !matches!(entry.what, What::Launch(_)));
+        steps.any(|entry| self.acts.left_behind(entry.from).is_none())
     }
 
     pub(super) fn holds(&self, launch: EventId) -> bool {
@@ -273,14 +264,8 @@ impl Member {
     }
 
     pub(super) fn waited_while(&mut self, others: Vec<Stretch>, now: DateTime<Utc>) {
-        let others = joined(others, now);
-        let acts = |holds: bool| {
-            let acts = self.acts.iter().filter(move |act| act.holds == holds);
-            joined(acts.map(|act| act.stretch).collect(), now)
-        };
-        let mut waits = idle_while(&others, &acts(false), self.began, now);
-        waits.extend(acts(true));
-        self.spans.rests_in(&joined(waits, now), now);
+        let waits = self.acts.waits_while(others, self.began, now);
+        self.spans.rests_in(&waits, now);
     }
 
     pub(super) fn is_quiet(&self, at: DateTime<Utc>) -> bool {
@@ -306,25 +291,19 @@ impl Member {
     pub(super) fn begins(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
         self.hear(at);
         self.running.push(Arc::clone(entry));
+        let is_newer = |known: &Arc<Entry>| known.from <= entry.from;
+        if step_label(entry, true).is_some() && self.newest.as_ref().is_none_or(is_newer) {
+            self.newest = Some(Arc::clone(entry));
+        }
         self.drives |= matches!(&entry.what, What::Step(step) if step.kind == RowKind::Device);
-        self.acts.push(Act {
-            id: entry.id,
-            holds: matches!(entry.what, What::Launch(_)),
-            stretch: Stretch {
-                from: at,
-                until: None,
-            },
-        });
+        let holds = matches!(entry.what, What::Launch(_));
+        self.acts.begins(entry.id, holds, at);
     }
 
     pub(super) fn finishes(&mut self, entry: &Arc<Entry>, at: DateTime<Utc>) {
         self.running.retain(|running| running.id != entry.id);
-        let mut acts = self.acts.iter_mut().rev();
-        if let Some(act) = acts.find(|act| act.id == entry.id) {
-            act.stretch.until = Some(at);
-        }
+        self.acts.finishes(entry.id, at);
         self.heard = self.heard.max(at);
-        self.latest = Some(Arc::clone(entry));
     }
 
     pub(super) fn counts_a_step(&mut self) {
@@ -348,14 +327,8 @@ impl Member {
 
     pub(super) fn says(&mut self, id: EventId, line: &str, at: DateTime<Utc>) {
         self.hear(at);
-        self.acts.push(Act {
-            id,
-            holds: false,
-            stretch: Stretch {
-                from: at,
-                until: Some(at),
-            },
-        });
+        self.acts.begins(id, false, at);
+        self.acts.finishes(id, at);
         self.said = Some(line.to_owned());
     }
 

@@ -163,3 +163,63 @@ fn every_event_of_a_replay_has_its_time_and_a_silence_is_short() {
         assert!(between <= Duration::from_millis(1_800), "{between:?}");
     }
 }
+
+#[test]
+fn the_newest_act_wins_over_a_call_whose_end_nobody_told() {
+    let mut crew = Crew::asked("Split the work");
+    let one = child(&mut crew, "Add sub");
+    let mut memory = crew
+        .turn
+        .event(TraceKind::ToolCall, "Memory: read")
+        .with_payload(TracePayload::Tool {
+            tool: "mcp__memory__memory_read".to_owned(),
+            input: json!({ "path": "notes.md" }),
+            output: None,
+            status: ade_core::ToolStatus::Running,
+        });
+    memory.finished_at = None;
+    crew.tell(by(one, memory));
+    crew.pass(3);
+    let mut command = crew.runs(Some(one), "git branch --show-current");
+    let now = |crew: &Crew| {
+        let picture = crew.picture();
+        let (label, is_now) = picture.members[0].doing().unwrap();
+        let mut timeline = ade_core::Timeline::default();
+        for event in &crew.told {
+            timeline.apply(std::sync::Arc::new(event.clone()));
+        }
+        let in_the_chat = timeline.items().iter().find_map(|item| match item {
+            ade_core::TimelineItem::Subagent(subagent) => subagent.doing(),
+            _ => None,
+        });
+        assert_eq!(Some(label), in_the_chat.as_ref(), "one act in both places");
+        (label.text.clone(), is_now)
+    };
+    assert_eq!(now(&crew), ("Running".to_owned(), true));
+    crew.pass(1);
+    command.finished_at = Some(crew.now());
+    crew.tell(command);
+    crew.pass(4);
+    assert_eq!(now(&crew), ("Ran".to_owned(), false));
+}
+
+#[test]
+fn a_call_whose_end_nobody_told_does_not_keep_its_agent_from_waiting() {
+    let mut crew = Crew::asked("Split the work");
+    let mut memory = crew.turn.event(TraceKind::ToolCall, "Memory: read");
+    memory = memory.with_payload(TracePayload::Tool {
+        tool: "mcp__memory__memory_read".to_owned(),
+        input: json!({}),
+        output: None,
+        status: ade_core::ToolStatus::Running,
+    });
+    memory.finished_at = None;
+    child(&mut crew, "Add sub");
+    crew.tell(memory);
+    crew.pass(4);
+    crew.reads(None, "a.rs");
+    crew.pass(30);
+    let picture = crew.picture();
+    assert_eq!(picture.main.waits_for().len(), 1);
+    assert_eq!(kinds(&picture.main).last(), Some(&SpanKind::Waits));
+}
