@@ -99,6 +99,7 @@ impl Strands {
         }
         self.take(first, strand, from.unwrap_or(NONE));
         let mut at = first;
+        let mut ends = lower(first).saturating_add(1);
         while let Some(parent) = graph.parents(at).first().copied() {
             if parent == BEYOND || self.owner(parent).is_some() {
                 self.loose.push(Loose {
@@ -106,6 +107,7 @@ impl Strands {
                     to: parent,
                     strand: Some(strand),
                 });
+                ends = lower(at);
                 break;
             }
             self.edges.push(Edge {
@@ -115,11 +117,12 @@ impl Strands {
             });
             self.take(parent, strand, at);
             at = parent;
+            ends = lower(at).saturating_add(1);
         }
         self.all.push(Strand {
             first: Some(first),
-            begins: from.map_or(upper(first).saturating_sub(1), lower),
-            ends: lower(at),
+            begins: from.map_or(upper(first), lower),
+            ends,
         });
     }
 

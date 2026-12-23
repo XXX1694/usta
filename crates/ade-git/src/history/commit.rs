@@ -13,6 +13,14 @@ impl CommitId {
         gix::ObjectId::from_hex(hex.as_bytes()).ok().map(Self)
     }
 
+    pub fn numbered(number: u32) -> Self {
+        let mut bytes = [0u8; 20];
+        let mixed = number.wrapping_mul(0x9e37_79b9).to_be_bytes();
+        bytes[..4].copy_from_slice(&mixed);
+        bytes[16..].copy_from_slice(&number.to_be_bytes());
+        Self(gix::ObjectId::from(bytes))
+    }
+
     pub fn short(&self) -> String {
         self.0.to_hex_with_len(SHORT).to_string()
     }

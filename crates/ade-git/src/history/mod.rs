@@ -24,7 +24,7 @@ pub use watch::watch_history;
 use crate::error::GitError;
 use crate::repo;
 use graph::Graph;
-use lanes::{Before, Lanes};
+use lanes::{Before, Lanes, Seat};
 use refs::Refs;
 use strands::Strands;
 use walk::Walk;
@@ -45,7 +45,28 @@ pub struct History {
     authors: bool,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Telling {
+    pub commits: Vec<Commit>,
+    pub names: Vec<Name>,
+    pub head: Option<CommitId>,
+    pub branch: Option<String>,
+    pub upstream: Option<CommitId>,
+}
+
 impl History {
+    pub fn told(telling: Telling, before: Option<&History>) -> Self {
+        let found: Vec<Arc<Commit>> = telling.commits.into_iter().map(Arc::new).collect();
+        let refs = Refs {
+            names: telling.names,
+            head: telling.head,
+            branch: telling.branch,
+            upstream: telling.upstream,
+            shallow: Vec::new(),
+        };
+        Self::laid(&found, refs, true, before)
+    }
+
     fn laid(found: &[Arc<Commit>], refs: Refs, whole: bool, before: Option<&History>) -> Self {
         let graph = Graph::by_date(found);
         let row_of = |id: Option<CommitId>| id.and_then(|id| graph.row_of(id));
@@ -142,8 +163,10 @@ impl History {
 }
 
 impl Before for History {
-    fn lane_of(&self, id: CommitId) -> Option<u16> {
-        self.place_of(id).map(|at| self.lane(at))
+    fn seat_of(&self, id: CommitId) -> Option<Seat> {
+        let row = self.place_of(id)?;
+        let lane = self.lane(row);
+        Some(Seat { row, lane })
     }
 
     fn lane_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<u16> {

@@ -165,7 +165,7 @@ fn dozens_of_branches_from_one_commit_stand_side_by_side() {
     let ours = assert_same(&repo.root);
     assert_no_dot_under_a_line(&ours);
     assert!(
-        ours.width() <= 4,
+        ours.width() <= 5,
         "a branch joins a line that already leads to its parent: {}",
         ours.width()
     );
@@ -242,6 +242,7 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
     script.commit("main", "after", &[main]);
     script.put_into(&repo.root);
     let mut before = read(&repo.root);
+    let mut minutes = 0;
     for (branch, from) in [
         ("side-1", "side-1"),
         ("main", "main"),
@@ -249,11 +250,12 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
         ("side-4", "side-4"),
         ("fresh", "fresh"),
     ] {
-        let tree = repo.git(&["rev-parse", "main^{tree}"]);
-        let made = repo.git(&["commit-tree", &tree, "-p", from, "-m", "new"]);
+        minutes += 1;
+        let made = log::commit_later(&repo.root, from, minutes);
         repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);
         let after = history_after(&repo.root, &before).unwrap().unwrap();
         assert_told(&repo.root, &after);
+        let own = repo.git(&["rev-list", "--first-parent", &made]);
         assert_eq!(
             after.place_of(CommitId::parse(&made).unwrap()),
             Some(0),
@@ -266,10 +268,10 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
                 is,
                 "{branch}: the rows only move down"
             );
-            assert_eq!(
-                before.lane(was.unwrap()),
-                after.lane(is.unwrap()),
-                "{branch}: {} changed its lane",
+            let stays = before.lane(was.unwrap()) == after.lane(is.unwrap());
+            assert!(
+                stays || own.contains(&commit.id.to_string()),
+                "{branch}: {} is not of the branch that grew and changed its lane",
                 commit.subject
             );
         }

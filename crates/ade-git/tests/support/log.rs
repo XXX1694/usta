@@ -113,6 +113,26 @@ pub fn import(root: &Path, stream: &str) {
     assert!(child.wait().unwrap().success());
 }
 
+pub fn commit_later(root: &Path, from: &str, minutes: i64) -> String {
+    let at = format!("{} +0000", 1_790_000_000 + minutes * 60);
+    let output = Command::new("/usr/bin/git")
+        .arg("-C")
+        .arg(root)
+        .args([
+            "-c",
+            "user.name=Usta",
+            "-c",
+            "user.email=usta@example.invalid",
+        ])
+        .args(["commit-tree", "HEAD^{tree}", "-p", from, "-m", "new"])
+        .env("GIT_COMMITTER_DATE", &at)
+        .env("GIT_AUTHOR_DATE", &at)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
 pub struct Script {
     text: String,
     next: usize,

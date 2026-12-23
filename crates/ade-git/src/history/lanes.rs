@@ -65,9 +65,15 @@ fn span(strand: &Strand) -> Range<u32> {
     strand.begins..strand.ends.max(strand.begins)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Seat {
+    pub(super) row: usize,
+    pub(super) lane: u16,
+}
+
 pub(super) trait Before {
-    fn lane_of(&self, id: CommitId) -> Option<u16>;
-    fn lane_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<u16>;
+    fn seat_of(&self, id: CommitId) -> Option<Seat>;
+    fn lane_of_link(&self, link: &Link) -> Option<u16>;
 }
 
 impl Lanes {
@@ -126,14 +132,17 @@ fn remembered(
     strand: usize,
     links: &HashMap<usize, Link>,
     before: &dyn Before,
-) -> Option<u16> {
+) -> Option<Seat> {
     let Some(first) = strands.all[strand].first else {
-        return before.lane_of_link(links.get(&strand)?);
+        let link = links.get(&strand)?;
+        let row = before.seat_of(link.0)?.row;
+        let lane = before.lane_of_link(link)?;
+        return Some(Seat { row, lane });
     };
     let mut at = Some(first);
     while let Some(here) = at.filter(|here| strands.owner(*here) == Some(strand)) {
-        if let Some(lane) = before.lane_of(graph.commits[place(here)].id) {
-            return Some(lane);
+        if let Some(seat) = before.seat_of(graph.commits[place(here)].id) {
+            return Some(seat);
         }
         at = graph.first_parent(here);
     }
@@ -148,24 +157,29 @@ fn given(
 ) -> Vec<u16> {
     let mut room = Room::default();
     let mut lanes = vec![MOST_LANES; strands.all.len()];
+    lanes[usize::from(SPINE)] = SPINE;
+    let mut seated: Vec<(Seat, usize)> = Vec::new();
     let mut homeless = Vec::new();
-    for (at, strand) in strands.all.iter().enumerate() {
-        if at == 0 {
-            lanes[at] = SPINE;
-            continue;
-        }
-        let kept = before
+    for at in 1..strands.all.len() {
+        let seat = before
             .and_then(|before| remembered(graph, strands, at, links, before))
-            .filter(|lane| (SPINE + 1..MOST_LANES).contains(lane))
-            .filter(|lane| room.is_free(*lane, &span(strand)));
-        match kept {
-            Some(lane) => {
-                room.take(lane, span(strand));
-                lanes[at] = lane;
-            }
+            .filter(|seat| (SPINE + 1..MOST_LANES).contains(&seat.lane));
+        match seat {
+            Some(seat) => seated.push((seat, at)),
             None => homeless.push(at),
         }
     }
+    seated.sort_unstable();
+    for (seat, at) in seated {
+        let span = span(&strands.all[at]);
+        if room.is_free(seat.lane, &span) {
+            room.take(seat.lane, span);
+            lanes[at] = seat.lane;
+        } else {
+            homeless.push(at);
+        }
+    }
+    homeless.sort_unstable();
     for at in homeless {
         let span = span(&strands.all[at]);
         let lane = room.nearest(&span);
