@@ -1,0 +1,206 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![cfg(unix)]
+
+mod support;
+
+use std::io::Write as _;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use ade_bridge::Forwarder;
+use ade_core::{PermissionDecision, TracePayload, UserReply};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+
+use support::{hook, rig, waiting_card};
+
+fn started(script: &Path, arguments: &[&str], session: &str, payload: &str) -> Child {
+    let mut child = Command::new(script)
+        .args(arguments)
+        .env("USTA_SESSION", session)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(payload.as_bytes()).unwrap();
+    child
+}
+
+async fn ended(child: Child) -> (String, Duration) {
+    let began = Instant::now();
+    let output = tokio::task::spawn_blocking(move || child.wait_with_output().unwrap())
+        .await
+        .unwrap();
+    assert!(output.status.success());
+    let said = String::from_utf8(output.stdout).unwrap();
+    (said, began.elapsed())
+}
+
+async fn an_usta_that_accepts_and_says_nothing(home: &Path) -> Forwarder {
+    let forwarder = Forwarder::at(home);
+    forwarder.write_script().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((stream, _)) = listener.accept().await {
+            held.push(stream);
+        }
+    });
+    forwarder
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
+    let script = &forwarder.script;
+    let guard = ["guard", "PreToolUse"];
+    let mut unseen = Command::new(script);
+    unseen
+        .args(guard)
+        .env_remove("USTA_SESSION")
+        .stdin(Stdio::null());
+    assert!(unseen.status().unwrap().success());
+    let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
+    assert_eq!(said, "");
+    assert!(first < Duration::from_secs(4), "{first:?}");
+    assert!(forwarder.stalled().exists());
+
+    for _ in 0..5 {
+        let (said, next) = ended(started(script, &guard, "s-1", "{}")).await;
+        assert_eq!(said, "");
+        assert!(next < Duration::from_secs(1), "{next:?}");
+    }
+
+    std::fs::write(forwarder.stalled(), "0\n").unwrap();
+    let (_, tried_again) = ended(started(script, &guard, "s-1", "{}")).await;
+    assert!(
+        tried_again > Duration::from_millis(1_500),
+        "{tried_again:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_usta_that_answers_again_is_asked_again() {
+    let rig = rig().await;
+    let forwarder = rig.bridge.forwarder().clone();
+    std::fs::write(forwarder.stalled(), "0\n").unwrap();
+    let session = rig.session.id.to_string();
+    let call = hook(
+        "PreToolUse",
+        json!({ "tool_name": "Bash", "tool_input": { "command": "open -a Simulator" } }),
+    );
+    let guard = started(&forwarder.script, &["guard", "PreToolUse"], &session, &call);
+    let (said, _) = ended(guard).await;
+    let decision: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(decision["hookSpecificOutput"]["permissionDecision"], "deny");
+    assert!(!forwarder.stalled().exists());
+}
+
+fn hurried(home: &Path, script: &Path, pause: u32) -> std::path::PathBuf {
+    let text = std::fs::read_to_string(script).unwrap();
+    assert!(text.contains("\npause=10\n"));
+    let hurried = home.join("hurried");
+    let text = text.replace("\npause=10\n", &format!("\npause={pause}\n"));
+    std::fs::write(&hurried, text).unwrap();
+    let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(&hurried, executable).unwrap();
+    hurried
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_waits_for_the_person_through_many_looks_at_usta() {
+    let mut rig = rig().await;
+    let script = hurried(rig.home.path(), &rig.bridge.forwarder().script, 1);
+    let session = rig.session.id.to_string();
+    let request = hook(
+        "PermissionRequest",
+        json!({ "tool_name": "Bash", "tool_input": { "command": "make" } }),
+    );
+    let waiting = started(&script, &["ask", "PermissionRequest"], &session, &request);
+    let card = rig.until("the card", waiting_card).await;
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    let TracePayload::Permission { request_id, .. } = card.payload else {
+        panic!("not a permission card");
+    };
+    rig.bus.publish_reply(UserReply::Permission {
+        session_id: rig.session.id,
+        request_id,
+        decision: PermissionDecision::AllowOnce,
+        reason: None,
+    });
+    let (said, took) = ended(waiting).await;
+    let decision: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(
+        decision["hookSpecificOutput"]["decision"]["behavior"],
+        "allow"
+    );
+    assert!(took < Duration::from_secs(1), "{took:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_to_an_usta_that_froze_goes_back_to_the_terminal() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
+    let script = hurried(home.path(), &forwarder.script, 0);
+    let (said, took) = ended(started(&script, &["ask", "Stop"], "s-1", "{}")).await;
+    assert_eq!(said, "");
+    assert!(
+        took > Duration::from_secs(8) && took < Duration::from_secs(30),
+        "{took:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hook_that_claude_code_ends_leaves_nobody_waiting() {
+    let mut rig = rig().await;
+    let script = rig.bridge.forwarder().script.clone();
+    let session = rig.session.id.to_string();
+    let request = hook(
+        "PermissionRequest",
+        json!({ "tool_name": "Bash", "tool_input": { "command": "make" } }),
+    );
+    let mut waiting = started(&script, &["ask", "PermissionRequest"], &session, &request);
+    rig.until("the card", waiting_card).await;
+    let ended = Command::new("/bin/kill")
+        .arg(waiting.id().to_string())
+        .status()
+        .unwrap();
+    assert!(ended.success());
+    let given_back = rig
+        .until("the card to be given back", |event| match event {
+            ade_core::BusEvent::Trace(row) if row.waits_in_terminal() || row.is_settled() => {
+                Some(())
+            }
+            _ => None,
+        })
+        .await;
+    assert_eq!(given_back, ());
+    waiting.wait().unwrap();
+}
+
+#[test]
+fn a_script_that_is_already_right_is_not_written_again() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = Forwarder::at(home.path());
+    forwarder.write_script().unwrap();
+    let written = std::fs::metadata(&forwarder.script)
+        .unwrap()
+        .modified()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    forwarder.write_script().unwrap();
+    let after = std::fs::metadata(&forwarder.script)
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_eq!(after, written);
+    std::fs::write(&forwarder.script, "#!/bin/sh\n").unwrap();
+    forwarder.write_script().unwrap();
+    let text = std::fs::read_to_string(&forwarder.script).unwrap();
+    assert!(text.contains("X-Usta-Session"));
+}

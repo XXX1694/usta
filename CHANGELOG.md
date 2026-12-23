@@ -50,10 +50,19 @@
 - Preview offers to start the project with the command Usta knows, which stands beside the button, and says why the app ended: the port is taken, packages or a tool are missing. What a device needs (Xcode, its licence, a simulator, AXe, Android, Chrome) is told where it is needed, with one button.
 - Usta says when it runs from its disk image. Settings can take Usta's lines out of all projects.
 - The Dock icon jumps when an agent needs you and Usta is not in front, also when macOS blocks notifications.
+- Points to go back to: before every message of yours Usta keeps the files as they are, and can bring them back, edits of subagents and commands included. They lie in a hidden git folder of Usta inside `.git`: your index, branch, stash and history do not change and no push takes them along. Ignored files are neither kept nor touched, a file over 32 MB and a repository inside the project are named and left alone. In this version it is a command and an event for the window, a button comes later.
+- The proof of a task, written without a model when the agent has finished: what was asked, what changed whoever changed it, which checks passed after the last change, what was seen on a device, and what nobody proved. It lies beside the data of the session, not in your project.
+- After Claude Code compacts or resumes, the agent gets the facts Usta knows for certain: what was asked last, the open steps, the files edited, the last checks and who else works.
+- Usta notices without a model that an agent goes round in circles: a command that fails three times the same way, a change made, taken back and made again, a subagent that has gone silent. It says so in the chat and once to the agent.
+- When the model is overloaded Claude Code goes on with the next one: Opus with Sonnet, Fable with Opus, Sonnet with Haiku.
+- `team_by_size` and `compact_at` in the settings file: the main agent may do small changes itself, and Claude Code compacts earlier. Both are off.
+- `crates/ade-bench` measures how the harness of Usta helps: ten small tasks with a hidden check, for a bare Claude Code, for an older Usta and for this one. What was tried, kept and taken back is in `docs/HARNESS.md`.
 
 ### Changed
 
 - A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there.
+- The orchestrator hands a change over early, to one worker on Sonnet, instead of solving it first and dictating the solution, and judges the result once. The agents of the kit are rewritten; copies you edited stay as they are.
+- When a check fails the agent gets the first real errors and the path to the whole output instead of up to 30 KB of it. What failed last time runs first, and checks that passed are not run again while no file has changed.
 - A new look: a black, flat page. What you said opens a chapter in larger type, the agent answers as text, and what it did stands between in quiet lines. Times, counts and signs hang in the margin. Turquoise is the agent, amber is only what waits for you.
 - Home starts with a sentence that says how many sessions need you, then lists every session in the order of attention. The line under a row fills as its tasks get done.
 - Roles of subagents, actions and states are icons; the word is in the tooltip.
@@ -70,6 +79,8 @@
 ### Fixed
 
 - On a busy Mac a new agent could stay "starting" although it was ready, and the first message never went. Its first sign of life now counts from the moment it was launched.
+- A Usta that hangs no longer holds the agent: a command waited 10 seconds for it each time, now 3 seconds once.
+- A busy or full store, a transcript of 100 MB, a killed agent and events of a newer Claude Code no longer cost events or memory.
 - Enter in the New session dialog starts the session; it used to close the dialog and start nothing.
 - The New session dialog stays open while a worktree is being prepared.
 - The effort chip keeps its level after a restart.

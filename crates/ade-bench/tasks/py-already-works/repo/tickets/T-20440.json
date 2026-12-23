@@ -1,0 +1,11 @@
+{
+  "ticket": "T-20440",
+  "depot": "lund",
+  "customer": "Elin Dahl",
+  "member": false,
+  "tool": "floor-sander",
+  "out": "2026-04-07T10:05+02:00",
+  "back": "2026-04-13T09:50+02:00",
+  "insurance": true,
+  "cleaning": false
+}

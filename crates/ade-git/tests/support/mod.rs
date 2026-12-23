@@ -162,3 +162,19 @@ pub fn replace_line(text: &str, number: usize, replacement: &str) -> String {
         })
         .collect()
 }
+
+pub fn files_of_point(repo: &Repo, session: &str, id: &str) -> String {
+    let output = Command::new(GIT)
+        .arg("--git-dir")
+        .arg(repo.path(".git/usta/checkpoints"))
+        .args(["ls-tree", "-r", "--name-only"])
+        .arg(format!("refs/usta/{session}/{id}"))
+        .env(
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            repo.path(".git/objects"),
+        )
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}

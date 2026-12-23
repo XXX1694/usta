@@ -5,6 +5,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::error::BridgeError;
+use crate::mended::without_odd_fields;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 pub struct Common {
@@ -14,6 +15,8 @@ pub struct Common {
     pub transcript_path: Option<PathBuf>,
     #[serde(default)]
     pub cwd: Option<PathBuf>,
+    #[serde(default)]
+    pub scratchpad_dir: Option<PathBuf>,
     #[serde(default)]
     pub permission_mode: Option<String>,
     #[serde(default)]
@@ -198,11 +201,18 @@ impl HookEvent {
             .and_then(Value::as_str)
             .ok_or_else(|| BridgeError::Malformed("hook_event_name is missing".to_owned()))?
             .to_owned();
-        let common = Common::deserialize(&payload)
-            .map_err(|error| BridgeError::Malformed(error.to_string()))?;
-        let kind = HookKind::deserialize(&payload)
-            .map_err(|error| BridgeError::Malformed(error.to_string()))?;
+        let (common, kind) = match Self::parts(&payload) {
+            Ok(parts) => parts,
+            Err(_) => Self::parts(&without_odd_fields(payload))?,
+        };
         Ok(Self { name, common, kind })
+    }
+
+    fn parts(payload: &Value) -> Result<(Common, HookKind), BridgeError> {
+        let malformed = |error: serde_json::Error| BridgeError::Malformed(error.to_string());
+        let common = Common::deserialize(payload).map_err(malformed)?;
+        let kind = HookKind::deserialize(payload).map_err(malformed)?;
+        Ok((common, kind))
     }
 
     pub fn parse_text(text: &str) -> Result<Self, BridgeError> {

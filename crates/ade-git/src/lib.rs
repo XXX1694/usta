@@ -1,6 +1,7 @@
 mod actions;
 mod backup;
 mod begin;
+mod checkpoint;
 mod collect;
 mod diff;
 mod error;
@@ -30,6 +31,7 @@ mod watch;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
+pub use checkpoint::Checkpoints;
 pub use collect::Collected;
 pub use diff::{FileDiff, changes};
 pub use error::{GitError, NotReady};

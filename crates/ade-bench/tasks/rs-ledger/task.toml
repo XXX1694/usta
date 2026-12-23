@@ -1,0 +1,15 @@
+title = "A household account that closes on the wrong balances"
+kind = "failing-test"
+language = "rust"
+closed = false
+minutes = 15
+budget_usd = 4.0
+prompt = """
+`cargo test` has one red test: `the_household_account_closes_on_the_balances_of_the_bank` in tests/household.rs. The balances in the test are the ones the bank really has, so it is the library that is wrong. README.md says how every module is meant to behave.
+
+Please find the cause and fix the cause, not the symptom and not the test. The files that are in tests/ now stay as they are; if you want to add tests, put them into new files.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet"

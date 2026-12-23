@@ -33,6 +33,8 @@ const WAITING: &str = "Waiting for your answer in Usta";
 const CHECKING: &str = "Running the project's checks in Usta";
 const GUARDING: &str = "Checking the command in Usta";
 const GUARDING_EDITS: &str = "Checking the edit in Usta";
+const KEEPING: &str = "Remembering the files as they are";
+const REMEMBERING: &str = "Reading what Usta kept about this session";
 const EDITING_TOOLS: &str = "Edit|Write|MultiEdit|NotebookEdit";
 const GUARD_SECONDS: u32 = 10;
 
@@ -148,17 +150,17 @@ impl Installer {
                 ((*event).to_owned(), json!({ "hooks": [handler] }))
             })
             .collect();
-        let within = |seconds: u32, event: &str, message: &str| {
+        let within = |mode: &str, seconds: u32, event: &str, message: &str| {
             json!({
                 "type": "command",
-                "command": self.forwarder.command("ask", event),
+                "command": self.forwarder.command(mode, event),
                 "timeout": seconds,
                 "statusMessage": message,
             })
         };
-        let ask = |event: &str, message: &str| within(ask_timeout_seconds(), event, message);
+        let ask = |event: &str, message: &str| within("ask", ask_timeout_seconds(), event, message);
         let guard = |tools: &str, message: &str| {
-            let handler = within(GUARD_SECONDS, "PreToolUse", message);
+            let handler = within("guard", GUARD_SECONDS, "PreToolUse", message);
             (
                 "PreToolUse".to_owned(),
                 json!({ "matcher": tools, "hooks": [handler] }),
@@ -174,6 +176,18 @@ impl Installer {
         ));
         groups.push(guard("Bash", GUARDING));
         groups.push(guard(EDITING_TOOLS, GUARDING_EDITS));
+        groups.push((
+            "SessionStart".to_owned(),
+            json!({ "hooks": [within("guard", GUARD_SECONDS, "SessionStart", REMEMBERING)] }),
+        ));
+        groups.push((
+            "UserPromptSubmit".to_owned(),
+            json!({ "hooks": [within("keep", GUARD_SECONDS, "UserPromptSubmit", KEEPING)] }),
+        ));
+        groups.push((
+            "SubagentStart".to_owned(),
+            json!({ "hooks": [within("guard", GUARD_SECONDS, "SubagentStart", REMEMBERING)] }),
+        ));
         groups.push((
             "Stop".to_owned(),
             json!({ "hooks": [ask("Stop", CHECKING)] }),
