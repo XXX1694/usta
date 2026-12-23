@@ -126,12 +126,14 @@ fn the_composer_types_into_the_agent_and_the_terminal_knows_its_session(cx: &mut
     );
     frame(cx);
     cx.update(|window, _| {
-        assert_eq!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
+        assert!(window.find(ids::SESSION_STARTING).visible());
+        assert_eq!(window.find(ids::COMPOSER_MODEL).disabled(), Some(true));
     });
     agent_says(&shell, cx, session, PermissionMode::Default);
     cx.update(|window, _| {
         assert_ne!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
         assert!(window.find(ids::SESSION_BLANK).visible());
+        assert!(window.try_find(ids::SESSION_STARTING).is_none());
         assert!(window.try_find(ids::SESSION_OPEN_TERMINAL).is_none());
     });
 
@@ -289,7 +291,7 @@ fn a_session_without_hooks_says_so_and_offers_to_install_them(cx: &mut TestAppCo
     frame(cx);
     cx.update(|window, _| {
         assert!(window.try_find(ids::SESSION_INSTALL_HOOKS).is_none());
-        assert!(window.find(ids::SESSION_OPEN_TERMINAL).visible());
+        assert!(window.find(ids::SESSION_STARTING).visible());
     });
     let _ = session;
 }

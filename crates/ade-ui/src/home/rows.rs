@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, SessionId, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -24,7 +24,7 @@ use crate::steps::{glide, share};
 use crate::tokens::{Type, face, leaf as paper, radius, size, space, width};
 use crate::widgets::{ROW_GROUP, diff_stat, still_mark};
 use crate::words::Words as _;
-use crate::{ids, session_menu};
+use crate::{ids, session_menu, trouble};
 
 const PLACE: &str = "home";
 const ANSWER: &str = "Answer";
@@ -88,6 +88,9 @@ pub(super) fn beside(section: Option<(&'static str, Hsla)>, place: Option<&str>,
 
 fn doing(session: &TaskSession) -> Option<(String, bool)> {
     let waiting = session.agent_status == AgentStatus::NeedsYou;
+    if let Some(told) = trouble::line(session, time::now()) {
+        return Some((told, true));
+    }
     if let Some(asked) = session.attention.as_deref().filter(|_| waiting) {
         return Some((asked.to_owned(), true));
     }
@@ -151,7 +154,11 @@ fn action(
     let reviewer = cockpit.clone();
     let button = match Flag::of(session) {
         Some(Flag::NeedsYou) => Button::new(ids::home_answer(id))
-            .label(ANSWER)
+            .label(if session.trouble.is_some() {
+                OPEN
+            } else {
+                ANSWER
+            })
             .offered(fill::waiting(cx), cx)
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();

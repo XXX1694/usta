@@ -16,6 +16,7 @@ mod paste;
 mod patch;
 mod patience;
 mod private;
+mod reach;
 pub mod readiness;
 mod report;
 mod reset;
@@ -42,6 +43,7 @@ pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quot
 pub use greeting::{Greeting, config_file, greeting};
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
+pub use reach::reaches_claude;
 pub use status::StatusLine;
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
 pub use transcript::{Entry, Tail};

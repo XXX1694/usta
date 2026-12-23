@@ -95,7 +95,10 @@ impl Live {
         }
         merged.context = ours.context.or(heard.context);
         merged.plan = ours.plan.or(heard.plan);
-        merged.model = ours.model.clone().or_else(|| heard.model.clone());
+        merged.model = match ours.agent_status.is_ended() {
+            true => heard.model.clone().or_else(|| ours.model.clone()),
+            false => ours.model.clone().or_else(|| heard.model.clone()),
+        };
         merged.effort = heard.effort.or(ours.effort);
         merged.agent_session = ours
             .agent_session

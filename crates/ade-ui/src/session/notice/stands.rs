@@ -1,0 +1,242 @@
+use std::time::Duration;
+
+use ade_bridge::{Greeting, Health};
+use ade_core::{AgentKind, AgentStatus, Cause, Limit, TaskSession, TimelineItem, Trouble, time};
+use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::App;
+use gpui_kit::assets::IconName;
+
+use crate::cockpit::{Cockpit, Link, Standing, nothing_was_said};
+use crate::trouble::{Act, Acts, Told, acts, countdown, told};
+
+const NEWS_DUE: TimeDelta = TimeDelta::minutes(3);
+
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::session) struct Stands {
+    pub told: Told,
+    pub acts: Acts,
+    pub sign: IconName,
+    pub waits: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::session) enum Line {
+    Starting,
+    StillStarting(Duration),
+    Ended,
+    NeverBegun,
+    Taken,
+    Gone,
+}
+
+impl Stands {
+    fn asks(headline: &str, advice: impl Into<String>, acts: Acts) -> Self {
+        Self {
+            told: Told::new(headline, advice),
+            acts,
+            sign: IconName::MessageCircleQuestionMark,
+            waits: true,
+        }
+    }
+
+    fn of(trouble: &Trouble, returns: bool, by_key: bool, now: DateTime<Utc>) -> Self {
+        let acts = acts(trouble, now, returns, by_key);
+        Self {
+            told: told(trouble, now),
+            waits: !acts.rests,
+            acts,
+            sign: if trouble.is_over_at(now) {
+                IconName::RotateCcw
+            } else {
+                sign(&trouble.cause)
+            },
+        }
+    }
+}
+
+pub(crate) fn sign(cause: &Cause) -> IconName {
+    match cause {
+        Cause::Limit(Limit::Spend) | Cause::Billing => IconName::CreditCard,
+        Cause::Limit(_) => IconName::Hourglass,
+        Cause::Overloaded | Cause::ServerFault => IconName::ServerCrash,
+        Cause::SignedOut | Cause::SignInExpired | Cause::AccountRefused => IconName::LogIn,
+        Cause::AccountOnHold => IconName::UserX,
+        Cause::Offline => IconName::WifiOff,
+        Cause::ModelMissing => IconName::Cpu,
+        Cause::ContextFull => IconName::Layers,
+        Cause::AnswerTooLong => IconName::Scissors,
+        Cause::Refused => IconName::Ban,
+        Cause::CloudAccess => IconName::CloudOff,
+        Cause::NotInstalled => IconName::Download,
+        Cause::FolderMissing | Cause::FolderRefused => IconName::FolderX,
+        Cause::NotStarted | Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => {
+            IconName::PowerOff
+        }
+        Cause::Unknown => IconName::TriangleAlert,
+    }
+}
+
+pub(in crate::session) fn stands(
+    cockpit: &Cockpit,
+    session: &TaskSession,
+    cx: &App,
+) -> Option<Stands> {
+    if session.agent != AgentKind::Claude || cockpit.has_open_card(session.id) {
+        return None;
+    }
+    let runs = cockpit
+        .terminals()
+        .read(cx)
+        .running_agent(session.id, cx)
+        .is_some();
+    let link = cockpit.agent_link(session);
+    if runs && link != Link::Heard {
+        return at_the_start(cockpit, session, link);
+    }
+    let now = time::now();
+    if session.agent_status == AgentStatus::Working {
+        return without_news(cockpit, session, now).filter(|_| runs);
+    }
+    if let Some(trouble) = &session.trouble {
+        let returns = cockpit.returns(session.id);
+        return Some(Stands::of(trouble, returns, cockpit.pays_by_key(), now));
+    }
+    if !runs {
+        return None;
+    }
+    if cockpit.is_signed_out(session) {
+        return Some(signed_out(now));
+    }
+    if cockpit.unanswered(session.id).is_some() {
+        return Some(Stands::asks(
+            "Claude Code did not take your message",
+            "It may be asking something in its terminal. Your words are kept.",
+            Acts::only(Act::ShowTerminal).and(Act::SendAgain),
+        ));
+    }
+    let asks = session
+        .attention
+        .clone()
+        .filter(|_| session.agent_status == AgentStatus::NeedsYou)?;
+    Some(Stands::asks(
+        "Claude Code asks something in its terminal",
+        asks,
+        Acts::only(Act::AnswerThere),
+    ))
+}
+
+fn signed_out(now: DateTime<Utc>) -> Stands {
+    Stands::of(&Trouble::new(Cause::SignedOut), false, false, now)
+}
+
+fn at_the_start(cockpit: &Cockpit, session: &TaskSession, link: Link) -> Option<Stands> {
+    let health = session
+        .project_id
+        .and_then(|project| cockpit.hook_health(project));
+    match health {
+        Some(Health::Missing | Health::Outdated) => {
+            return Some(Stands::asks(
+                "Usta cannot hear Claude Code in this project",
+                "Its hooks are missing. Install them, and the chat comes alive.",
+                Acts::only(Act::InstallHooks),
+            ));
+        }
+        Some(Health::Unreadable) => {
+            return Some(Stands::asks(
+                "Usta cannot hear Claude Code in this project",
+                "Fix .claude/settings.local.json, it is not valid JSON. The terminal works.",
+                Acts::only(Act::ShowTerminal),
+            ));
+        }
+        _ => {}
+    }
+    if cockpit.is_signed_out(session) && link != Link::Starting {
+        return Some(signed_out(time::now()));
+    }
+    match link {
+        Link::Heard | Link::Starting | Link::Slow => None,
+        Link::Greets(Greeting::Trust) => Some(Stands::asks(
+            "Claude Code asks if you trust this folder",
+            "It may read, change and run what is inside. Choose Yes for a project you know.",
+            Acts::only(Act::AnswerThere),
+        )),
+        Link::Greets(Greeting::FirstSetup) => Some(Stands::asks(
+            "Claude Code asks for its first settings",
+            "Pick a look with the arrows and press Enter, once on this Mac.",
+            Acts::only(Act::AnswerThere),
+        )),
+        Link::Silent => Some(Stands {
+            sign: IconName::TriangleAlert,
+            ..Stands::asks(
+                "Claude Code has not answered yet",
+                "Usta does not know why. Its terminal may show a question.",
+                Acts::only(Act::ShowTerminal).and(Act::StartAgain),
+            )
+        }),
+    }
+}
+
+pub(super) fn news_due(session: &TaskSession) -> Option<DateTime<Utc>> {
+    session
+        .heard_at
+        .filter(|_| session.main_agent_works())
+        .map(|heard| heard + NEWS_DUE)
+}
+
+fn without_news(cockpit: &Cockpit, session: &TaskSession, now: DateTime<Utc>) -> Option<Stands> {
+    news_due(session).filter(|due| *due <= now)?;
+    let quiet = now - session.heard_at?;
+    let runs_a_step = cockpit
+        .state()
+        .timeline(session.id)
+        .is_some_and(|timeline| {
+            timeline.items().iter().rev().any(|item| match item {
+                TimelineItem::Row(row) => row.is_running(),
+                TimelineItem::Subagent(crew) => crew.ended_at().is_none(),
+                _ => false,
+            })
+        });
+    (!runs_a_step).then(|| Stands {
+        sign: IconName::TriangleAlert,
+        ..Stands::asks(
+            "No news from Claude Code",
+            format!(
+                "Nothing for {}. It may still think, or ask something in its terminal.",
+                countdown(quiet)
+            ),
+            Acts::only(Act::ShowTerminal),
+        )
+    })
+}
+
+pub(in crate::session) fn line(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> Option<Line> {
+    if session.agent != AgentKind::Claude {
+        return None;
+    }
+    let runs = cockpit
+        .terminals()
+        .read(cx)
+        .running_agent(session.id, cx)
+        .is_some();
+    if runs {
+        return match cockpit.agent_link(session) {
+            Link::Starting => Some(Line::Starting),
+            Link::Slow => {
+                let since = cockpit.started_at(session.id)?;
+                let spent = (time::now() - since).to_std().unwrap_or_default();
+                Some(Line::StillStarting(spent))
+            }
+            _ => None,
+        };
+    }
+    if session.is_active() {
+        return None;
+    }
+    match cockpit.slot_standing(session) {
+        Some(Standing::Taken) => Some(Line::Taken),
+        Some(Standing::Gone) => Some(Line::Gone),
+        _ if nothing_was_said(session) => Some(Line::NeverBegun),
+        _ if cockpit.can_resume(session.id, cx) => Some(Line::Ended),
+        _ => None,
+    }
+}

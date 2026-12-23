@@ -1,10 +1,14 @@
-use ade_core::{Cause, EventBus, TaskSession, TraceKind, TracePayload, Trouble};
+use std::time::Duration;
+
+use ade_core::{AgentStatus, Cause, EventBus, TaskSession, TraceKind, TracePayload, Trouble};
 
 use super::Live;
+use super::asks::Ask;
 use super::turn::Turn;
 use crate::agent::Agent;
 use crate::trouble::Failure;
 
+const NOTICE_COMES_WITHIN: Duration = Duration::from_secs(10);
 const CLEARED: &str = "Conversation cleared";
 const WAIT_IS_STALE: &str = "quota_auto_resume_stale";
 const WAIT_IS_OFF: &str = "quota_auto_resume_disabled";
@@ -67,6 +71,15 @@ impl Live {
         }
     }
 
+    pub(super) fn asks_already(&self) -> bool {
+        let asked_here = self
+            .asked_lately
+            .is_some_and(|asked| asked.elapsed() < NOTICE_COMES_WITHIN);
+        asked_here
+            || self.asks.iter().any(Ask::is_waiting)
+            || self.session.agent_status != AgentStatus::Working
+    }
+
     fn trouble_is_over(&mut self, applies: impl FnOnce(&Cause) -> bool) {
         if let Some(trouble) = &mut self.session.trouble
             && applies(&trouble.cause)
@@ -78,6 +91,13 @@ impl Live {
 
 pub(super) fn known_to_both(heard: &TaskSession, ours: &TaskSession) -> Option<Trouble> {
     let window_knows = heard.agent_status.is_ended() || ours.agent_status.is_ended();
-    let known = if window_knows { heard } else { ours };
-    known.trouble.clone()
+    if window_knows {
+        return heard.trouble.clone();
+    }
+    let mut known = ours.trouble.clone()?;
+    known.is_over |= heard
+        .trouble
+        .as_ref()
+        .is_some_and(|told| told.since == known.since && told.is_over);
+    Some(known)
 }

@@ -39,6 +39,7 @@ pub enum Cause {
     FolderRefused,
     Crashed { code: i32 },
     Killed { signal: Option<i32> },
+    Cut,
 }
 
 impl Cause {
@@ -66,6 +67,7 @@ impl Cause {
             Cause::FolderRefused => "Folder not trusted",
             Cause::Crashed { .. } => "Claude Code closed with an error",
             Cause::Killed { .. } => "Claude Code was stopped",
+            Cause::Cut => "Usta closed while it worked",
         }
     }
 
@@ -78,6 +80,7 @@ impl Cause {
                 | Cause::FolderRefused
                 | Cause::Crashed { .. }
                 | Cause::Killed { .. }
+                | Cause::Cut
         )
     }
 

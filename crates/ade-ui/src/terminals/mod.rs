@@ -62,6 +62,7 @@ struct Dock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
+    AgentPrinted(SessionId),
     AgentExited {
         session: SessionId,
         code: Option<i32>,
@@ -293,6 +294,7 @@ impl Terminals {
         if self.tab(session, tab).is_some_and(|tab| tab.agent) {
             match event {
                 TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
+                TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
                 TerminalViewEvent::Exited(code) => {
                     cx.emit(TerminalsEvent::AgentExited { session, code });
                 }

@@ -108,20 +108,21 @@ impl Terminals {
         self.open(session.id, launch, front, window, cx)
     }
 
-    pub fn resume_agent(
+    pub fn run_agent(
         &mut self,
         session: &TaskSession,
-        conversation: &str,
+        conversation: Option<&str>,
         front: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<TabId> {
+        let origin = Origin::Agent {
+            kind: session.agent,
+            resumed: conversation.map(str::to_owned),
+        };
         let launch = Launch {
-            origin: Origin::Agent {
-                kind: AgentKind::Claude,
-                resumed: Some(conversation.to_owned()),
-            },
-            command: resume_command(self.host(), session, conversation, self.offer(cx))?,
+            command: self.command_now(&origin, session, cx)?,
+            origin,
             directory: session.project_root.clone(),
         };
         let Some(tab) = self.agent(session.id).map(|tab| tab.id) else {

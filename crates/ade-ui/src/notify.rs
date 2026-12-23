@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use ade_core::{AgentStatus, SessionId, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession, time};
+
+use crate::trouble;
 
 const NEEDS_YOU: &str = "Needs you";
 const GATE_FAILED: &str = "Checks failed";
@@ -43,9 +45,8 @@ impl Notifier {
         };
         let (message, urgent) = match now {
             AgentStatus::NeedsYou => (
-                session
-                    .attention
-                    .clone()
+                trouble::line(session, time::now())
+                    .or_else(|| session.attention.clone())
                     .unwrap_or_else(|| NEEDS_YOU.to_owned()),
                 true,
             ),

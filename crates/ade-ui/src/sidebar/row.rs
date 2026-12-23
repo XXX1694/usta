@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{GateStatus, SessionId, TaskSession};
+use ade_core::{GateStatus, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -20,7 +20,7 @@ use crate::signal::{Flag, mark};
 use crate::surface::pointed_row;
 use crate::tokens::{Type, mix, size, space, toc};
 use crate::widgets::ROW_GROUP;
-use crate::{ids, session_menu};
+use crate::{ids, session_menu, trouble};
 
 const PLACE: &str = "sidebar";
 
@@ -60,9 +60,8 @@ fn caption(session: &TaskSession, place: Option<String>, cx: &App) -> AnyElement
     let id = session.id;
     let place = place.map(SharedString::from);
     if Flag::of(session) == Some(Flag::NeedsYou) {
-        let asked = session
-            .attention
-            .clone()
+        let asked = trouble::line(session, time::now())
+            .or_else(|| session.attention.clone())
             .unwrap_or_else(|| Flag::NeedsYou.word().to_owned());
         return line
             .id(ids::sidebar_waiting(id))

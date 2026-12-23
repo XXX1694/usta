@@ -3,10 +3,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
-use ade_core::{AgentKind, AgentStatus, BusEvent, ProjectId, SessionId, TaskSession};
+use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
-use super::{CenterView, Cockpit, PanelTab, Trouble};
+use super::{CenterView, Cockpit, PanelTab, Trouble, nothing_was_said};
 use crate::terminal::TerminalView;
 
 const SUBMIT_DELAY: Duration = Duration::from_millis(150);
@@ -17,6 +17,8 @@ const NOT_INSTALLED: &str = "Claude Code hooks were not installed";
 const NOT_REMOVED: &str = "Claude Code hooks were not removed";
 const HOOK_FILE: &str = ".claude/settings.local.json";
 const RESUMING: &str = "Resuming";
+const ESCAPE: &str = "\u{1b}";
+const MENU_CLOSES: Duration = Duration::from_millis(250);
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
@@ -137,26 +139,57 @@ impl Cockpit {
         let Some(view) = view else {
             return false;
         };
-        view.update(cx, |view, cx| view.paste_text(text, cx));
+        let text = text.to_owned();
+        if self.may_show_a_menu(session) {
+            view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+            let pause = cx.background_executor().timer(MENU_CLOSES);
+            cx.spawn(async move |this, cx| {
+                pause.await;
+                this.update(cx, |this, cx| this.paste(session, view, text, cx))
+                    .ok();
+            })
+            .detach();
+        } else {
+            self.paste(session, view, text, cx);
+        }
+        true
+    }
+
+    fn may_show_a_menu(&self, id: SessionId) -> bool {
+        self.state
+            .session(id)
+            .and_then(|session| session.trouble.as_ref())
+            .is_some_and(|trouble| matches!(trouble.cause, Cause::Limit(_)))
+    }
+
+    fn paste(
+        &mut self,
+        session: SessionId,
+        view: Entity<TerminalView>,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        view.update(cx, |view, cx| view.paste_text(&text, cx));
         let pause = cx.background_executor().timer(SUBMIT_DELAY);
         cx.spawn(async move |this, cx| {
             pause.await;
-            this.update(cx, |this, cx| this.submit_pasted(session, view, cx))
+            this.update(cx, |this, cx| this.submit_pasted(session, view, &text, cx))
                 .ok();
         })
         .detach();
-        true
     }
 
     fn submit_pasted(
         &mut self,
         session: SessionId,
         view: Entity<TerminalView>,
+        text: &str,
         cx: &mut Context<Self>,
     ) {
         let same_agent = self.terminals.read(cx).running_agent(session, cx).as_ref() == Some(&view);
         if same_agent && self.send_block_for(session, cx).is_none() {
             view.update(cx, |view, cx| view.type_text("\r", cx));
+            self.expect_an_answer(session, text, cx);
         } else {
             self.report(
                 Trouble::new(format!("unsent-{session}"), NOT_SENT, PRESS_ENTER),
@@ -200,6 +233,30 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if front {
+            self.open_session(id, cx);
+        } else {
+            self.load_history(id, cx);
+        }
+        if !self.run_again(id, front, window, cx) {
+            return false;
+        }
+        if front {
+            self.view = CenterView::Session;
+            self.panel_tab = PanelTab::Terminal;
+            self.reveal_panel();
+        }
+        cx.notify();
+        true
+    }
+
+    pub(super) fn run_again(
+        &mut self,
+        id: SessionId,
+        front: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(mut session) = self
             .state
             .session(id)
@@ -207,19 +264,17 @@ impl Cockpit {
         else {
             return false;
         };
-        let Some(conversation) = session.agent_session.clone() else {
+        let starts_anew = nothing_was_said(&session);
+        let conversation = session.agent_session.clone().filter(|_| !starts_anew);
+        if conversation.is_none() && !starts_anew {
             return false;
-        };
-        if front {
-            self.open_session(id, cx);
-        } else {
-            self.load_history(id, cx);
         }
+        session.trouble = self.trouble_of_a_turn(id);
         let started = self.terminals.update(cx, |terminals, cx| {
             if session.slot.is_some() {
                 terminals.share_caches(id);
             }
-            terminals.resume_agent(&session, &conversation, front, window, cx)
+            terminals.run_agent(&session, conversation.as_deref(), front, window, cx)
         });
         if started.is_none() {
             return false;
@@ -229,11 +284,6 @@ impl Cockpit {
         session.attention = None;
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-        if front {
-            self.view = CenterView::Session;
-            self.panel_tab = PanelTab::Terminal;
-            self.reveal_panel();
-        }
         cx.notify();
         true
     }

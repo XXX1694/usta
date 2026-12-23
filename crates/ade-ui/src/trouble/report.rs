@@ -1,0 +1,200 @@
+use std::path::Path;
+
+use ade_core::Trouble;
+
+const SYSTEM: &str = "/System/Library/CoreServices/SystemVersion.plist";
+const PATH: &str = "<path>";
+const EMAIL: &str = "<email>";
+const KEY: &str = "<key>";
+const KEYS: [&str; 5] = ["sk-", "ghp_", "gho_", "github_pat_", "AKIA"];
+const QUOTES: [char; 3] = ['"', '\'', '`'];
+const WRAPPING: [char; 9] = ['(', ')', '[', ']', '{', '}', ',', ';', '<'];
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Versions {
+    pub usta: String,
+    pub build: Option<String>,
+    pub macos: Option<String>,
+    pub claude: Option<String>,
+}
+
+impl Versions {
+    pub fn read(claude: Option<String>) -> Self {
+        let value = |file: &Path, key: &str| {
+            let text = std::fs::read_to_string(file).ok()?;
+            plist_value(&text, key)
+        };
+        let info = std::env::current_exe()
+            .ok()
+            .and_then(|exe| Some(exe.parent()?.parent()?.join("Info.plist")));
+        Self {
+            usta: env!("CARGO_PKG_VERSION").to_owned(),
+            build: info.and_then(|info| value(&info, "CFBundleVersion")),
+            macos: value(Path::new(SYSTEM), "ProductVersion"),
+            claude,
+        }
+    }
+
+    fn line(&self) -> String {
+        let build = self
+            .build
+            .as_ref()
+            .map(|build| format!(" ({build})"))
+            .unwrap_or_default();
+        let known = |name: &str, version: &Option<String>| {
+            let version = version.as_deref().unwrap_or("unknown");
+            format!("{name} {version}")
+        };
+        format!(
+            "Usta {}{build}, {}, {}",
+            self.usta,
+            known("macOS", &self.macos),
+            known("Claude Code", &self.claude)
+        )
+    }
+}
+
+fn plist_value(text: &str, key: &str) -> Option<String> {
+    let (_, after) = text.split_once(&format!("<key>{key}</key>"))?;
+    let (_, after) = after.split_once("<string>")?;
+    let (value, _) = after.split_once("</string>")?;
+    Some(value.trim().to_owned()).filter(|value| !value.is_empty())
+}
+
+pub fn report(trouble: &Trouble, versions: &Versions) -> String {
+    let mut lines = vec![
+        versions.line(),
+        format!("Trouble: {}", trouble.cause.brief()),
+    ];
+    lines.extend(trouble.code.as_ref().map(|code| format!("Code: {code}")));
+    lines.push(format!(
+        "Seen: {} UTC",
+        trouble.since.format("%Y-%m-%d %H:%M")
+    ));
+    if let Some(said) = &trouble.said {
+        lines.push("Claude Code said:".to_owned());
+        lines.extend(said.lines().map(|line| format!("> {}", scrubbed(line))));
+    }
+    lines.join("\n")
+}
+
+pub fn scrubbed(line: &str) -> String {
+    let mut clean = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find(QUOTES) {
+        let quote = &rest[at..=at];
+        let inside = &rest[at + 1..];
+        let end = inside.find(quote).filter(|_| starts_a_path(inside));
+        clean.push_str(&words_hidden(&rest[..at]));
+        clean.push_str(quote);
+        rest = inside;
+        if let Some(end) = end {
+            clean.push_str(PATH);
+            clean.push_str(quote);
+            rest = &inside[end + 1..];
+        }
+    }
+    clean.push_str(&words_hidden(rest));
+    clean
+}
+
+fn starts_a_path(text: &str) -> bool {
+    text.starts_with('/') || text.starts_with("~/")
+}
+
+fn words_hidden(text: &str) -> String {
+    text.split_inclusive(|letter: char| letter.is_whitespace() || WRAPPING.contains(&letter))
+        .map(|piece| {
+            let word = piece.trim_end_matches(|letter: char| {
+                letter.is_whitespace() || WRAPPING.contains(&letter)
+            });
+            format!("{}{}", hidden(word), &piece[word.len()..])
+        })
+        .collect()
+}
+
+fn hidden(word: &str) -> &str {
+    let is_page = word.starts_with("https://") || word.starts_with("http://");
+    if KEYS.iter().any(|key| word.contains(key)) {
+        KEY
+    } else if is_page {
+        word.split(['?', '#']).next().unwrap_or(word)
+    } else if word.contains('@') && word.contains('.') {
+        EMAIL
+    } else if leads_somewhere(word) {
+        PATH
+    } else {
+        word
+    }
+}
+
+fn leads_somewhere(word: &str) -> bool {
+    let inner = word.char_indices().skip(1).any(|(_, letter)| letter == '/');
+    let is_share = word
+        .split('/')
+        .all(|part| part.chars().all(|letter| letter.is_ascii_digit()));
+    inner && !is_share
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::Cause;
+    use chrono::DateTime;
+
+    use super::*;
+
+    #[test]
+    fn what_is_copied_names_no_person_no_path_and_no_key() {
+        let mut trouble = Trouble::new(Cause::Crashed { code: 1 })
+            .with_code("1")
+            .with_words(
+                "Error: cannot open '/Users/dev/work/secret shop/.env' for dev@example.com\n\
+             key sk-ant-api03-abc, see https://claude.ai/x?token=1, request req_01",
+            );
+        trouble.since = DateTime::from_timestamp(1_798_000_000, 0).unwrap();
+        let versions = Versions {
+            usta: "0.2.0".to_owned(),
+            build: Some("31".to_owned()),
+            macos: Some("15.6".to_owned()),
+            claude: None,
+        };
+        let told = report(&trouble, &versions);
+        assert_eq!(
+            told,
+            "Usta 0.2.0 (31), macOS 15.6, Claude Code unknown\n\
+             Trouble: Claude Code closed with an error\n\
+             Code: 1\n\
+             Seen: 2026-12-23 04:26 UTC\n\
+             Claude Code said:\n\
+             > Error: cannot open '<path>' for <email>\n\
+             > key <key>, see https://claude.ai/x, request req_01"
+        );
+    }
+
+    #[test]
+    fn a_value_is_found_by_its_key() {
+        let text =
+            "<key>A</key><string>1</string>\n<key>ProductVersion</key>\n\t<string>15.6</string>";
+        assert_eq!(plist_value(text, "ProductVersion").as_deref(), Some("15.6"));
+        assert_eq!(plist_value(text, "B"), None);
+    }
+
+    #[test]
+    fn ordinary_words_stay() {
+        let said = "API Error: 529 Overloaded · /compact or /clear, 3/4 done";
+        assert_eq!(scrubbed(said), said);
+        let quoted = "it's the shell's fault";
+        assert_eq!(scrubbed(quoted), quoted);
+    }
+
+    #[test]
+    fn a_path_is_hidden_with_and_without_quotes() {
+        for (said, clean) in [
+            ("in ~/work/shop now", "in <path> now"),
+            ("open \"/Users/я/мой проект\"!", "open \"<path>\"!"),
+            ("(src/main.rs:3)", "(<path>)"),
+        ] {
+            assert_eq!(scrubbed(said), clean);
+        }
+    }
+}

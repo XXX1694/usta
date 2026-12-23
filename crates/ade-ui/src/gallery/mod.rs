@@ -11,6 +11,7 @@ mod pages;
 mod sessions;
 mod steps;
 mod subagents;
+mod troubles;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -29,7 +30,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 35] = [
+const SECTIONS: [(&str, Sample); 36] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -50,6 +51,7 @@ const SECTIONS: [(&str, Sample); 35] = [
     ("Toasts", composer::toasts),
     ("Cards", components::cards),
     ("Asking", asking::asking),
+    ("Troubles", troubles::troubles),
     ("Grouped rows", look::inbox),
     ("Pages", pages::rows),
     ("Answers", pages::answers),

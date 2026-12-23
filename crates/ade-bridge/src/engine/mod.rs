@@ -61,6 +61,7 @@ pub(crate) struct Live {
     asked_at: Option<Instant>,
     gate: Option<GateRun>,
     gate_tries: u32,
+    asked_lately: Option<Instant>,
 }
 
 impl Live {
@@ -86,6 +87,7 @@ impl Live {
             asked_at: None,
             gate: None,
             gate_tries: 0,
+            asked_lately: None,
         }
     }
 
@@ -207,6 +209,7 @@ impl Engine {
             BusRecv::Event(BusEvent::Reply(reply)) => {
                 if let Some(live) = self.sessions.get_mut(&reply.session_id()) {
                     let before = live.session.clone();
+                    live.asked_lately = Some(Instant::now());
                     live.reply(&reply, &self.bus);
                     live.settle(&before, &self.bus);
                 }
@@ -241,6 +244,9 @@ impl Engine {
         }
         if matches!(&message, Incoming::Event { .. } | Incoming::Ask { .. }) {
             live.stirred = Instant::now();
+        }
+        if matches!(&message, Incoming::Ask { .. }) {
+            live.asked_lately = Some(Instant::now());
         }
         match message {
             Incoming::Checked { ask, step, .. } => live.checked(ask, step, &self.bus),

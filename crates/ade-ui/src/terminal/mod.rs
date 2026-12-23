@@ -45,6 +45,7 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalViewEvent {
     Started,
+    Printed,
     TitleChanged,
     Exited(Option<i32>),
     Failed,
@@ -61,6 +62,8 @@ pub struct TerminalView {
     focus: FocusHandle,
     link: Link,
     exit: Option<Option<i32>>,
+    signal: Option<i32>,
+    has_printed: bool,
     title: Option<String>,
     snapshot: Option<Rc<Snapshot>>,
     stale: bool,
@@ -126,6 +129,8 @@ impl TerminalView {
             focus,
             link: Link::Starting,
             exit: None,
+            signal: None,
+            has_printed: false,
             title: None,
             snapshot: None,
             stale: true,
@@ -147,6 +152,21 @@ impl TerminalView {
 
     pub fn exit(&self) -> Option<Option<i32>> {
         self.exit
+    }
+
+    pub fn signal(&self) -> Option<i32> {
+        self.signal
+    }
+
+    pub fn last_lines(&self, count: usize) -> Option<String> {
+        let screen = self.screen_text()?;
+        let lines: Vec<&str> = screen
+            .lines()
+            .map(str::trim_end)
+            .filter(|line| !line.trim().is_empty())
+            .collect();
+        let last = lines.get(lines.len().saturating_sub(count)..)?;
+        (!last.is_empty()).then(|| last.join("\n"))
     }
 
     pub fn failure(&self) -> Option<&str> {
@@ -222,7 +242,13 @@ impl TerminalView {
     fn receive(&mut self, batch: Vec<TerminalEvent>, cx: &mut Context<Self>) {
         for event in batch {
             match event {
-                TerminalEvent::Wakeup | TerminalEvent::Bell => {}
+                TerminalEvent::Wakeup => {
+                    if !std::mem::replace(&mut self.has_printed, true) {
+                        cx.emit(TerminalViewEvent::Printed);
+                    }
+                }
+                TerminalEvent::Bell => {}
+                TerminalEvent::Signalled(signal) => self.signal = Some(signal),
                 TerminalEvent::Title(title) => {
                     self.title = Some(title);
                     cx.emit(TerminalViewEvent::TitleChanged);

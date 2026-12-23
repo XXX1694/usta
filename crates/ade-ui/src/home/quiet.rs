@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, TaskSession};
+use ade_core::{AgentStatus, Project, ProjectId, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -12,7 +12,7 @@ use super::keys::{Keys, Spot};
 use super::leaf::{Leaf, progress_rule};
 use super::rows::{beside, entry_frame, headed, more_lane, quiet_text};
 use crate::brands::stack_mark;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::format::age;
 use crate::status::status_label;
 use crate::tokens::{Type, leaf as paper, size, space};
@@ -24,6 +24,7 @@ pub(super) const TITLE: &str = "Projects";
 const NOTHING_YET: &str = "No sessions yet";
 const BEGIN: &str = "New session";
 const RESUME: &str = "Resume";
+const NOT_STARTED: &str = "Not started";
 const PLACE: &str = "home-project";
 
 pub(super) fn listed(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<ProjectId> {
@@ -68,9 +69,14 @@ struct Quiet<'a> {
 }
 
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
+    let how = match &last.trouble {
+        Some(trouble) if last.agent_status == AgentStatus::Failed => trouble.cause.brief(),
+        _ if nothing_was_said(last) => return NOT_STARTED.to_owned(),
+        _ => status_label(last.agent_status),
+    };
     match age(last.updated_at, now).as_str() {
-        "now" => format!("{} now", status_label(last.agent_status)),
-        age => format!("{} {age} ago", status_label(last.agent_status)),
+        "now" => format!("{how} now"),
+        age => format!("{how} {age} ago"),
     }
 }
 

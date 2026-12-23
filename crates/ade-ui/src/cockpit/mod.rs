@@ -1,9 +1,11 @@
 mod agent;
+mod answers;
 mod board;
 mod choices;
 mod commands;
 mod devices;
 mod earlier;
+mod exits;
 mod files;
 mod frame;
 mod git;
@@ -14,11 +16,13 @@ mod link;
 mod manage;
 mod navigation;
 mod readiness;
+mod repair;
 mod review;
 mod run;
 mod setup;
 mod slots;
 mod stand_in;
+mod start;
 mod state;
 mod trouble;
 mod undo;
@@ -35,8 +39,9 @@ use ade_core::{
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
+pub use answers::Wait;
 pub use choices::Choices;
-pub use commands::Availability;
+pub use commands::{Availability, nothing_was_said};
 pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -44,13 +49,16 @@ pub use git::{GitView, Review};
 pub use groups::{
     GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
 };
-pub use link::{Link, SendBlock};
+pub use link::SendBlock;
 pub use manage::{Ending, given_name};
+pub use navigation::PanelTab;
 pub use readiness::Watching;
+pub use repair::{Going, Probe};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{SlotRow, SlotStart, Standing, Worktrees};
+pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub use trouble::Trouble;
 
@@ -66,26 +74,6 @@ pub enum CenterView {
     Project(ade_core::ProjectId),
     Board,
     Settings,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PanelTab {
-    #[default]
-    Changes,
-    Preview,
-    Terminal,
-}
-
-impl PanelTab {
-    pub const ALL: [PanelTab; 3] = [PanelTab::Changes, PanelTab::Preview, PanelTab::Terminal];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            PanelTab::Changes => "Changes",
-            PanelTab::Preview => "Preview",
-            PanelTab::Terminal => "Terminal",
-        }
-    }
 }
 
 pub struct Cockpit {
@@ -112,6 +100,7 @@ pub struct Cockpit {
     earlier: earlier::Earlier,
     resyncing: bool,
     links: link::AgentLinks,
+    repairs: repair::Repairs,
     setups: setup::Setups,
     gits: git::Gits,
     reviews: review::Reviews,
@@ -120,7 +109,7 @@ pub struct Cockpit {
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
-    _terminal_events: Subscription,
+    _events: [Subscription; 2],
 }
 
 impl EventEmitter<Change> for Cockpit {}
@@ -157,6 +146,7 @@ impl Cockpit {
             earlier: earlier::Earlier::default(),
             resyncing: false,
             links: link::AgentLinks::default(),
+            repairs: repair::Repairs::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
             reviews: review::Reviews::default(),
@@ -165,7 +155,10 @@ impl Cockpit {
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
-            _terminal_events: terminal_events,
+            _events: [
+                terminal_events,
+                cx.observe_self(|this, cx| this.follow_troubles(cx)),
+            ],
         }
     }
 
@@ -273,6 +266,7 @@ impl Cockpit {
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
+                self.repairs.forget(id);
                 self.loaded.remove(&id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
@@ -289,6 +283,7 @@ impl Cockpit {
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
         }
+        self.hear_answers(&changes);
         self.confirm_modes(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);

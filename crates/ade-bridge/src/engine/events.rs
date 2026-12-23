@@ -73,10 +73,12 @@ impl Live {
                 notification_type,
             } => {
                 self.hears_of_the_wait(&notification_type);
-                if matches!(
-                    notification_type.as_str(),
-                    "agent_needs_input" | "elicitation_dialog" | "elicitation_url_dialog"
-                ) {
+                let asks = match notification_type.as_str() {
+                    "agent_needs_input" | "elicitation_dialog" | "elicitation_url_dialog" => true,
+                    "permission_prompt" => !self.asks_already(),
+                    _ => false,
+                };
+                if asks {
                     self.needs_you(shorten(&message, SUMMARY));
                 }
             }

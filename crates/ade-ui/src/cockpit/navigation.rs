@@ -3,6 +3,26 @@ use gpui_kit::Context;
 
 use super::{CenterView, Cockpit, HomeKey, sidebar_groups};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PanelTab {
+    #[default]
+    Changes,
+    Preview,
+    Terminal,
+}
+
+impl PanelTab {
+    pub const ALL: [PanelTab; 3] = [PanelTab::Changes, PanelTab::Preview, PanelTab::Terminal];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PanelTab::Changes => "Changes",
+            PanelTab::Preview => "Preview",
+            PanelTab::Terminal => "Terminal",
+        }
+    }
+}
+
 impl Cockpit {
     pub fn show_settings(&mut self, cx: &mut Context<Self>) {
         if self.view != CenterView::Settings {
