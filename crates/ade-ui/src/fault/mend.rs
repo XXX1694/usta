@@ -47,6 +47,7 @@ pub(crate) enum Mend {
     Introduce(SessionId, Option<Box<GitAction>>),
     AddServer(SessionId),
     Ask(SessionId, String),
+    OpenSession(SessionId),
     Run(Errand),
 }
 
@@ -65,6 +66,7 @@ impl Mend {
             Mend::Introduce(_, _) => "Say who you are…",
             Mend::AddServer(_) => "Add the address…",
             Mend::Ask(_, _) => "Ask the agent",
+            Mend::OpenSession(_) => "Open the other session",
             Mend::Run(errand) => errand.label(),
         }
     }
@@ -104,6 +106,10 @@ impl Mend {
                     cockpit.open_session(session, cx);
                     cockpit.offer_draft(session, words, cx);
                 });
+            }
+            Mend::OpenSession(session) => {
+                let session = *session;
+                cockpit.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
             }
             Mend::Run(errand) => errand::open(cockpit, errand.clone(), window, cx),
         }

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ade_core::SessionId;
 use ade_git::{GitError, NotReady};
 use gpui_kit::assets::IconName;
 
@@ -7,6 +8,25 @@ use super::git::{Doing, about_git};
 use super::{Fault, Mend};
 
 const NAMED: usize = 26;
+const TITLED: usize = 20;
+
+pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Fault {
+    let title: String = match title.chars().count() > TITLED {
+        true => title.chars().take(TITLED - 1).chain(['…']).collect(),
+        false => title.to_owned(),
+    };
+    Fault::new(
+        "same-files",
+        IconName::UsersRound,
+        "Another agent edits the same files",
+        format!(
+            "“{title}” changes {} too, so both are mixed here.",
+            short(path)
+        ),
+    )
+    .mended_by(Mend::OpenSession(other))
+    .quiet()
+}
 
 pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> Fault {
     let first = files.first().map_or("", String::as_str);
@@ -108,8 +128,6 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::SessionId;
-
     use super::super::rules;
     use super::*;
     use crate::cockpit::GitAction;
@@ -138,7 +156,10 @@ mod tests {
     fn whatever_stops_a_worktree_has_plain_words() {
         let long = "feature/a-branch-with-a-name-that-does-not-end".to_owned();
         let files = ["src/a/very/long/way/ОченьДлинноеИмяФайлаКорзины.tsx".to_owned()];
-        let mut faults = vec![about_conflict(&files, "main", &doing())];
+        let mut faults = vec![
+            about_conflict(&files, "main", &doing()),
+            about_neighbour(&long, &files[0], SessionId::new()),
+        ];
         for error in [
             GitError::PoolFull,
             GitError::InvalidName(long.clone()),

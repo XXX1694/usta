@@ -22,6 +22,7 @@ mod repair;
 mod review;
 mod run;
 mod setup;
+mod sharing;
 mod slots;
 mod stand_in;
 mod start;
@@ -111,6 +112,7 @@ pub struct Cockpit {
     grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
+    sharing: sharing::Sharing,
     devices: devices::Devices,
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
@@ -160,6 +162,7 @@ impl Cockpit {
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
+            sharing: sharing::Sharing::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
@@ -276,6 +279,7 @@ impl Cockpit {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
                 self.repairs.forget(id);
+                self.sharing.forget(id);
                 self.loaded.remove(&id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
@@ -289,6 +293,7 @@ impl Cockpit {
             cx.emit(*change);
         }
         self.follow_devices(&batch, cx);
+        self.follow_edits(&batch);
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
             self.look_at_the_ground(cx);

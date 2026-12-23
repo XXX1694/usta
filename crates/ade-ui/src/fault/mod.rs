@@ -11,7 +11,7 @@ pub(crate) use face::{Notice, sign_in_a_list};
 pub(crate) use git::{Doing, about_git};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use project::{about_concern, about_ground, about_place};
-pub(crate) use worktree::{about_conflict, about_worktree};
+pub(crate) use worktree::{about_conflict, about_neighbour, about_worktree};
 
 use gpui_kit::assets::IconName;
 

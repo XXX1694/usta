@@ -60,7 +60,11 @@ pub(super) fn noted(
     commits_next: bool,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
-    let mut note = panel.cockpit.read(cx).git_note(session).cloned()?;
+    let cockpit = panel.cockpit.read(cx);
+    let Some(mut note) = cockpit.git_note(session).cloned() else {
+        let shared = cockpit.fault_of_sharing(session)?;
+        return Some(fault_block(session, shared, true, panel, cx));
+    };
     Some(match note.fault.take() {
         Some(fault) => fault_block(session, fault, commits_next, panel, cx),
         None => note_line(session, note, cx).into_any_element(),
@@ -74,8 +78,13 @@ fn dismissing(session: SessionId, cx: &Context<Panel>) -> Button {
         .text_color(cx.theme().muted_foreground)
         .tooltip("Dismiss")
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.cockpit
-                .update(cx, |cockpit, cx| cockpit.dismiss_git_note(session, cx));
+            this.cockpit.update(cx, |cockpit, cx| {
+                if cockpit.git_note(session).is_some() {
+                    cockpit.dismiss_git_note(session, cx);
+                } else {
+                    cockpit.dismiss_sharing(session, cx);
+                }
+            });
         }))
 }
 
