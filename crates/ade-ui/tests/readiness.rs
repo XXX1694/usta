@@ -11,7 +11,6 @@ use ade_bridge::readiness::{Account, ClaudeCode, Method, Readiness, Silence};
 use ade_core::{AgentKind, AgentStatus, BusEvent};
 use ade_ui::cockpit::{Availability, Cockpit};
 use ade_ui::terminals::CliVersion;
-use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, WindowVisibility};
 
 use support::mac::{API_KEY, Mac, SIGNED_IN, SIGNED_OUT, passes, until};
