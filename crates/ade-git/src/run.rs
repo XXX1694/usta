@@ -120,6 +120,10 @@ impl<'a> Git<'a> {
             .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }
 
+    pub(crate) fn prepared(&self, args: &[&str]) -> Command {
+        self.command(args)
+    }
+
     fn command(&self, args: &[&str]) -> Command {
         let mut command = Command::new("git");
         command.arg("-C").arg(self.dir);

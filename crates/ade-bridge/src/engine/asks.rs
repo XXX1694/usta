@@ -235,10 +235,11 @@ impl Live {
                 if refusal.is_some() {
                     self.refused(&by, &call, bus);
                 }
-                let _ = answer.send(refusal);
+                let _ = answer.send(refusal.or_else(|| self.fact_for(&by)));
             }
-            _ => {
-                let _ = answer.send(None);
+            HookKind::UserPromptSubmit { prompt } => self.keep_files(&prompt, answer, bus),
+            other => {
+                let _ = answer.send(self.brief(&other, &by));
             }
         }
     }

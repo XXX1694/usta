@@ -1,5 +1,6 @@
 mod actions;
 mod backup;
+mod checkpoint;
 mod collect;
 mod diff;
 mod error;
@@ -22,6 +23,7 @@ mod usage;
 mod watch;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
+pub use checkpoint::Checkpoints;
 pub use collect::Collected;
 pub use diff::{FileDiff, changes};
 pub use error::GitError;

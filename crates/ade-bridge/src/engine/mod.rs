@@ -1,10 +1,13 @@
 mod asks;
+mod brief;
 mod crew;
 mod events;
 mod forget;
 mod gates;
 mod handover;
+mod keeper;
 mod learn;
+mod loops;
 mod messages;
 mod questions;
 mod running;
@@ -28,6 +31,8 @@ use crate::transcript::Tail;
 use asks::Ask;
 use crew::Crew;
 use gates::{GateMemory, GateRun};
+use keeper::Returned;
+use loops::Loops;
 use messages::Streaming;
 use running::Tools;
 use turn::{Compaction, Turn};
@@ -61,6 +66,9 @@ pub(crate) struct Live {
     gate: Option<GateRun>,
     gate_tries: u32,
     gate_memory: GateMemory,
+    loops: Loops,
+    asked: Option<String>,
+    brought_back: Option<String>,
 }
 
 impl Live {
@@ -87,6 +95,9 @@ impl Live {
             gate: None,
             gate_tries: 0,
             gate_memory: GateMemory::default(),
+            loops: Loops::default(),
+            asked: None,
+            brought_back: None,
         }
     }
 
@@ -150,6 +161,7 @@ pub(crate) struct Engine {
     bus: EventBus,
     sessions: HashMap<SessionId, Live>,
     checks: Checks,
+    returned: Option<Returned>,
 }
 
 impl Engine {
@@ -158,6 +170,7 @@ impl Engine {
             bus,
             sessions: HashMap::new(),
             checks,
+            returned: None,
         }
     }
 
@@ -166,6 +179,8 @@ impl Engine {
         mut subscription: BusSubscription,
         mut incoming: UnboundedReceiver<Incoming>,
     ) {
+        let (returned, mut came_back) = tokio::sync::mpsc::unbounded_channel();
+        self.returned = Some(returned);
         let mut rounds = tokio::time::interval(ROUND);
         rounds.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
@@ -183,9 +198,17 @@ impl Engine {
                     }
                     self.take(message).await;
                 }
+                Some((session, fact)) = came_back.recv() => {
+                    if let Some(live) = self.sessions.get_mut(&session) {
+                        live.brought_back = Some(fact);
+                    }
+                }
                 _ = rounds.tick() => {
                     let now = Instant::now();
-                    self.sessions.values_mut().for_each(|live| live.notice_silence(now, &self.bus));
+                    for live in self.sessions.values_mut() {
+                        live.notice_silent_subagents(now, &self.bus);
+                        live.notice_silence(now, &self.bus);
+                    }
                 }
             }
         }
@@ -212,7 +235,19 @@ impl Engine {
                     live.settle(&before, &self.bus);
                 }
             }
+            BusRecv::Event(BusEvent::GoBack(wanted)) => {
+                if let Some(live) = self.sessions.get_mut(&wanted.session_id)
+                    && let Some(returned) = self.returned.clone()
+                {
+                    live.go_back(&wanted, &self.bus, returned);
+                }
+            }
             BusRecv::Event(event @ (BusEvent::ProjectRemoved(_) | BusEvent::SessionDeleted(_))) => {
+                if let BusEvent::SessionDeleted(id) = &event
+                    && let Some(live) = self.sessions.get(id)
+                {
+                    keeper::forget(*id, live.session.project_root.clone());
+                }
                 self.forget(&event);
             }
             BusRecv::Closed => return false,

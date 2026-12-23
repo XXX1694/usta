@@ -44,6 +44,10 @@ impl Tools {
         }
     }
 
+    pub(super) fn is_busy(&self, by: &Agent) -> bool {
+        self.running.iter().any(|known| known.by == *by)
+    }
+
     pub(super) fn has_ended(&self, id: Option<&str>) -> bool {
         id.is_some_and(|id| self.ended.iter().any(|(ended, _)| ended == id))
     }

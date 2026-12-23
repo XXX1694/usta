@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+ade-core.workspace = true
 chrono.workspace = true
 gix.workspace = true
 libc.workspace = true

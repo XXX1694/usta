@@ -60,7 +60,7 @@ impl Store {
                 BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
                 BusEvent::SessionDeleted(id) => manage::delete(&transaction, *id)?,
-                BusEvent::Reply(_) => {}
+                BusEvent::Reply(_) | BusEvent::Checkpoint(..) | BusEvent::GoBack(_) => {}
             }
         }
         transaction.commit()?;

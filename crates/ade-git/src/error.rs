@@ -26,6 +26,11 @@ pub enum GitError {
     Conflicted(String),
     #[error("the repository has no remote named origin")]
     NoRemote,
+    #[error(
+        "{files} new files with {megabytes} MB are too much to keep, add what is built or \
+         downloaded to .gitignore"
+    )]
+    TooMuchToKeep { files: usize, megabytes: u64 },
     #[error("HEAD is detached, check out a branch first")]
     Detached,
     #[error("every slot of the pool is in use")]

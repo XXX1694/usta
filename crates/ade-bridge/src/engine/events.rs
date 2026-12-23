@@ -44,28 +44,34 @@ impl Live {
                 tool_use_id,
                 tool_response,
                 ..
-            } => self.tool_finished(
-                &by,
-                &tool_name,
-                &tool_input,
-                tool_use_id.as_deref(),
-                &tool_response,
-                bus,
-            ),
+            } => {
+                self.tool_finished(
+                    &by,
+                    &tool_name,
+                    &tool_input,
+                    tool_use_id.as_deref(),
+                    &tool_response,
+                    bus,
+                );
+                self.a_tool_worked(&by, &tool_name, &tool_input, bus);
+            }
             HookKind::PostToolUseFailure {
                 tool_name,
                 tool_input,
                 tool_use_id,
                 error,
                 ..
-            } => self.tool_failed(
-                &by,
-                &tool_name,
-                &tool_input,
-                tool_use_id.as_deref(),
-                &error,
-                bus,
-            ),
+            } => {
+                self.tool_failed(
+                    &by,
+                    &tool_name,
+                    &tool_input,
+                    tool_use_id.as_deref(),
+                    &error,
+                    bus,
+                );
+                self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
+            }
             HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
             HookKind::Notification {
                 message,
@@ -179,6 +185,7 @@ impl Live {
         self.close_message(&Agent::Main, bus);
         self.session.turn_started_at = Some(ade_core::time::now());
         let prompt = without_paste_marks(prompt);
+        self.asked = Some(prompt.clone());
         let event = self
             .trace(TraceKind::Prompt, first_line(&prompt, SUMMARY))
             .with_payload(TracePayload::Text {

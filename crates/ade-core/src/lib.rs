@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod asked;
 pub mod bus;
+pub mod checkpoint;
 pub mod deeds;
 pub mod demo;
 pub mod error;
@@ -23,6 +24,7 @@ pub mod trace;
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
+pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::StoreError;
 pub use handoff::{GateResult, HandoffPacket};

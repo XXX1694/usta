@@ -59,6 +59,10 @@ impl GateMemory {
         self.logs = scratch.map(|scratch| scratch.join(LOGS));
     }
 
+    pub(super) fn failed_names(&self) -> &[String] {
+        &self.failed
+    }
+
     fn learn(&mut self, report: &Report, passed: Option<Passed>) -> bool {
         let failed: Vec<String> = report
             .failures()

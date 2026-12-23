@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 ade-core.workspace = true
+ade-git.workspace = true
 ade-project.workspace = true
 axum.workspace = true
 futures-core.workspace = true
