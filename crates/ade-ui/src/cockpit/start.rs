@@ -5,7 +5,7 @@ use std::time::Duration;
 use ade_bridge::{Greeting, greeting};
 use ade_core::{AgentKind, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
-use gpui_kit::{App, AppContext as _, Context, Task};
+use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::Cockpit;
 
@@ -79,7 +79,7 @@ impl Cockpit {
         }
     }
 
-    pub fn hands_back_the_keyboard(&mut self, cx: &App) -> bool {
+    pub fn hands_back_the_keyboard(&mut self, window: &Window, cx: &App) -> bool {
         let begun = self.links.begun.take_if(|id| self.selected == Some(*id));
         let answered = self
             .shown_session()
@@ -87,7 +87,10 @@ impl Cockpit {
         if answered.is_some() {
             self.links.answering = None;
         }
-        begun.is_some() || answered.is_some()
+        let types_there = answered.is_some_and(|id| {
+            self.agents_tab_is_open(id, cx) && self.types_in_a_terminal(window, cx)
+        });
+        begun.is_some() || types_there
     }
 
     fn is_answered(&self, id: SessionId, cx: &App) -> bool {

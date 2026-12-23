@@ -87,7 +87,7 @@ fn a_claude_code_never_set_up_is_told_apart(cx: &mut TestAppContext) {
         .update(cx, |cockpit, _| cockpit.read_greetings_from(Some(config)));
     desk.begins(stage.folder.path(), cx);
     until(cx, "the first settings to be told", |cx| {
-        headline(cx) == "Claude Code has two short questions"
+        headline(cx) == "Claude Code has a few short questions"
     });
 }
 

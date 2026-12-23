@@ -62,7 +62,7 @@
 
 - A new Claude Code session leaves the side panel as you had it and puts the keyboard into the message box. The terminal comes when a question waits there, and goes again with your next message.
 - On a new install the side panel is hidden until an agent changes the first file. A layout you already have stays as it is.
-- Before the very first message Usta says that Claude Code has two short questions, what each means and what Enter does.
+- Before the very first message Usta says that Claude Code has a few short questions, what they mean and which keys answer them.
 - The first tasks to try stand still when a notice comes, and the one bright button is the one that leads on.
 - A tooltip comes only when you move the pointer onto a button, never because a button appeared under it.
 - The faint code in the background is gone from the side panel, and none of its words is cut any more.

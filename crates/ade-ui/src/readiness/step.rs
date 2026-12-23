@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_bridge::readiness::Step;
 use ade_terminal::{Command, SpawnOptions};
@@ -18,9 +18,10 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
-use crate::{fill, ids};
+use crate::{fill, ids, motion};
 
 const GRACE: Duration = Duration::from_secs(2);
+const LONG_LOOK: Duration = Duration::from_secs(4);
 const TERMINAL_KEY: u64 = 0;
 
 pub(crate) struct Start {
@@ -40,6 +41,8 @@ pub(crate) struct StepView {
     ended: Option<Option<i32>>,
     done: bool,
     gone: bool,
+    looks_since: Option<Instant>,
+    _long_look: Task<()>,
     terminal: Entity<TerminalView>,
     dialog: Option<DialogId>,
     _watching: Watching,
@@ -87,6 +90,15 @@ fn unfinished(step: Step) -> &'static str {
         Step::Install => "Claude Code is not installed yet. The reason is below.",
         Step::Update => "Claude Code was not updated. The reason is below.",
         Step::SignIn | Step::SignInToConsole => "You are not signed in yet. The reason is below.",
+    }
+}
+
+fn way_out(has_ended: bool, is_done: bool, looks_for: Option<Duration>) -> Option<&'static str> {
+    match looks_for {
+        _ if is_done => None,
+        _ if !has_ended => Some("Cancel"),
+        Some(spent) if spent < LONG_LOOK => None,
+        _ => Some("Close"),
     }
 }
 
@@ -165,6 +177,8 @@ impl StepView {
             ended: None,
             done: false,
             gone: false,
+            looks_since: None,
+            _long_look: Task::ready(()),
             terminal,
             dialog: None,
             _watching: start.watching,
@@ -205,7 +219,20 @@ impl StepView {
         self.follow(window, cx);
     }
 
+    fn time_the_look(&mut self, cx: &mut Context<Self>) {
+        if !self.is_checking(cx) {
+            self.looks_since = None;
+        } else if self.looks_since.is_none() {
+            self.looks_since = Some(motion::now(cx));
+            self._long_look = cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(LONG_LOOK).await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            });
+        }
+    }
+
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.time_the_look(cx);
         let done = self.step.is_done(self.cockpit.read(cx).readiness());
         let confirmed = !self.was_done || self.ended == Some(Some(0));
         if done && confirmed && !self.done {
@@ -302,10 +329,14 @@ impl Render for StepView {
                 .commit(false, cx)
                 .on_click(cx.listener(|this, _, window, cx| this.again(window, cx)))
         });
-        let leaves = !checks && !self.done;
-        let cancel = leaves.then(|| {
+        let looks_for = checks.then(|| {
+            let now = motion::now(cx);
+            self.looks_since
+                .map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
+        });
+        let cancel = way_out(self.ended.is_some(), self.done, looks_for).map(|label| {
             Button::new(ids::STEP_CANCEL)
-                .label(if stopped { "Close" } else { "Cancel" })
+                .label(label)
                 .word(cx.theme().foreground, cx)
                 .mr(-press::PAD)
                 .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)))
@@ -338,5 +369,20 @@ impl Render for StepView {
                     .children(cancel),
             )
             .test_support()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_look_has_no_way_out_and_a_long_one_can_be_closed() {
+        let long = LONG_LOOK + Duration::from_secs(1);
+        assert_eq!(way_out(false, false, None), Some("Cancel"));
+        assert_eq!(way_out(true, false, Some(Duration::ZERO)), None);
+        assert_eq!(way_out(true, false, Some(long)), Some("Close"));
+        assert_eq!(way_out(true, false, None), Some("Close"));
+        assert_eq!(way_out(true, true, None), None);
     }
 }

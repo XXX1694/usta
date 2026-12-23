@@ -85,10 +85,13 @@ fn while_claude_code_asks_send_is_a_word_and_the_way_to_the_terminal_is_solid(
 fn each_question_of_the_first_start_has_its_own_words_at_once(cx: &mut TestAppContext) {
     let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
     newcomer.is_asked();
-    assert_eq!(headline(newcomer.cx), "Claude Code has two short questions");
+    assert_eq!(
+        headline(newcomer.cx),
+        "Claude Code has a few short questions"
+    );
     assert_eq!(offers(newcomer.cx), "Answer in terminal");
     presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
-    assert_eq!(headline(newcomer.cx), "First, how should Claude Code look?");
+    assert_eq!(headline(newcomer.cx), "Claude Code sets itself up");
 
     newcomer.stage.config(false);
     newcomer.answers();
@@ -223,6 +226,11 @@ fn a_terminal_the_person_opened_stays(cx: &mut TestAppContext) {
     newcomer.is_asked();
     presses(ids::SESSION_NOTICE_MAIN, newcomer.cx);
     newcomer.answers_both();
+    newcomer.desk.says("fix the total", newcomer.cx);
+    wait_until(newcomer.cx, "the message to arrive", |_| {
+        newcomer.stage.typed().contains(&"fix the total".to_owned())
+    });
+    frame(newcomer.cx);
     assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
 
     let mut newcomer = Newcomer::begins(cx, (1440., 900.), false);
@@ -240,6 +248,11 @@ fn a_terminal_the_person_opened_stays(cx: &mut TestAppContext) {
         cockpit.update(cx, |cockpit, cx| cockpit.show_agent_terminal(window, cx));
     });
     newcomer.answers_both();
+    newcomer.desk.says("fix the total", newcomer.cx);
+    wait_until(newcomer.cx, "the message to arrive", |_| {
+        newcomer.stage.typed().contains(&"fix the total".to_owned())
+    });
+    frame(newcomer.cx);
     assert_eq!(newcomer.panel(), (true, PanelTab::Terminal));
 }
 

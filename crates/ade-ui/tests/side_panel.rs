@@ -86,6 +86,33 @@ fn on_a_fresh_install_the_side_panel_comes_with_the_first_changed_file(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn a_terminal_looked_at_and_closed_does_not_end_the_waiting(cx: &mut TestAppContext) {
+    let mut desk = desk(cx, Layout::fresh(), 1440.);
+    desk.cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Terminal, cx);
+        cockpit.toggle_panel(cx);
+    });
+    frame(desk.cx);
+    assert!(!desk.panel().0);
+    desk.tell(edit(&desk.works.clone()));
+    assert_eq!(desk.panel(), (true, PanelTab::Changes));
+}
+
+#[gpui_kit::test]
+fn an_open_terminal_is_not_turned_into_changes(cx: &mut TestAppContext) {
+    let mut desk = desk(cx, Layout::fresh(), 1440.);
+    desk.cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Terminal, cx);
+    });
+    desk.tell(edit(&desk.works.clone()));
+    assert_eq!(desk.panel(), (true, PanelTab::Terminal));
+    desk.cockpit
+        .update(desk.cx, |cockpit, cx| cockpit.toggle_panel(cx));
+    desk.tell(edit(&desk.works.clone()));
+    assert!(!desk.panel().0, "he saw the count and closed the panel");
+}
+
+#[gpui_kit::test]
 fn a_kept_layout_stays_as_the_person_left_it(cx: &mut TestAppContext) {
     let hidden = Layout {
         panel_hidden: true,

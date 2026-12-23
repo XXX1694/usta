@@ -40,6 +40,15 @@ impl SessionView {
         Some(self.drawn(session, stands, is_open, written, sheet, cx))
     }
 
+    fn note_the_keyboard(&mut self, window: &Window, cx: &Context<Self>) {
+        let cockpit = self.cockpit.read(cx);
+        self.notice.types_there = cockpit.types_in_a_terminal(window, cx);
+    }
+
+    pub(super) fn types_in_a_terminal(&self) -> bool {
+        self.notice.types_there
+    }
+
     pub(super) fn foot_under(
         &mut self,
         session: &ade_core::TaskSession,
@@ -47,9 +56,8 @@ impl SessionView {
         window: &Window,
         cx: &Context<Self>,
     ) -> Foot {
-        let cockpit = self.cockpit.read(cx);
-        self.notice.types_there = cockpit.types_in_a_terminal(window, cx);
-        match stands(cockpit, session, cx) {
+        self.note_the_keyboard(window, cx);
+        match stands(self.cockpit.read(cx), session, cx) {
             _ if folded => Foot::Folded,
             Some(_) => Foot::Noticed,
             None => Foot::Open,

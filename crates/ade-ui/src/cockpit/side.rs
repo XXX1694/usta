@@ -12,15 +12,13 @@ pub(super) struct Lent {
     tab: PanelTab,
     hidden: bool,
     lead: Lead,
-    waits: bool,
 }
 
 impl Cockpit {
     pub fn panel_to_keep(&self) -> (bool, bool) {
-        match &self.frame.lent {
-            Some(lent) => (lent.hidden, lent.waits),
-            None => (self.panel_collapsed, self.frame.panel_waits),
-        }
+        let lent = self.frame.lent.as_ref();
+        let hidden = lent.map_or(self.panel_collapsed, |lent| lent.hidden);
+        (hidden, self.frame.panel_waits)
     }
 
     pub fn let_the_panel_wait_for_work(&mut self, waits: bool) {
@@ -31,7 +29,12 @@ impl Cockpit {
         let is_there = self
             .shown_session()
             .is_some_and(|session| self.sharing.has_changed_files(session));
-        if self.frame.panel_waits && is_there && self.has_room_for_the_panel() {
+        if !self.frame.panel_waits || !is_there {
+            return;
+        }
+        if self.panel_in_view() {
+            self.frame.panel_waits = self.frame.lent.is_some();
+        } else if self.panel_collapsed && self.has_room_for_the_panel() {
             self.show_panel(PanelTab::Changes, cx);
         }
     }
@@ -71,11 +74,13 @@ impl Cockpit {
             tab: self.panel_tab,
             hidden: self.panel_collapsed,
             lead: self.frame.lead,
-            waits: self.frame.panel_waits,
         })
     }
 
     pub fn give_the_panel_back(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if self.shown_session() != Some(session) {
+            return;
+        }
         let lent = self.frame.lent.take_if(|lent| lent.session == session);
         let Some(lent) = lent.filter(|_| self.agents_tab_is_open(session, cx)) else {
             return;
@@ -84,7 +89,6 @@ impl Cockpit {
         self.panel_collapsed = lent.hidden;
         self.terminal_maximized = false;
         self.frame.lead = lent.lead;
-        self.frame.panel_waits = lent.waits;
         self.show_the_first_work(cx);
         cx.notify();
     }

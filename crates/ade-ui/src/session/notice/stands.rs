@@ -168,12 +168,12 @@ pub(in crate::session) fn waits_for_the_terminal(
 pub(crate) fn greeted(greeting: Greeting, is_open: bool) -> Told {
     let (headline, advice) = match (greeting, is_open) {
         (Greeting::FirstSetup, false) => (
-            "Claude Code has two short questions",
-            "It asks in its own terminal, once on this Mac. Then your message can go.",
+            "Claude Code has a few short questions",
+            "It asks in its own terminal. Then your message can go.",
         ),
         (Greeting::FirstSetup, true) => (
-            "First, how should Claude Code look?",
-            "It changes nothing in Usta. Enter takes the marked answer and goes on.",
+            "Claude Code sets itself up",
+            "Its look changes nothing in Usta. Enter takes the marked answer and goes on.",
         ),
         (Greeting::Trust, false) => (
             "Claude Code asks if you trust this folder",
@@ -320,6 +320,7 @@ mod tests {
         for greeting in [Greeting::FirstSetup, Greeting::Trust] {
             let [closed, open] = [false, true].map(|is_open| greeted(greeting, is_open));
             assert_ne!(closed.advice, open.advice);
+            assert!(!closed.headline.contains("two"), "nobody counted them");
             assert!(open.advice.contains("Enter"));
             for told in [closed, open] {
                 assert!(told.headline.chars().count() <= LONGEST_HEADLINE);

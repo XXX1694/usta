@@ -3,7 +3,7 @@ use std::ops::Range;
 use gpui_kit::{Context, Pixels};
 
 use super::side::Lent;
-use super::{CenterView, Cockpit};
+use super::{CenterView, Cockpit, PanelTab};
 use crate::theme::layout;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -198,7 +198,7 @@ impl Cockpit {
     }
 
     fn panel_was_moved(&mut self) {
-        self.frame.panel_waits = false;
+        self.frame.panel_waits &= self.panel_tab == PanelTab::Terminal;
         self.frame.lent = None;
     }
 
