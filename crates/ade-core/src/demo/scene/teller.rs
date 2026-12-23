@@ -18,6 +18,7 @@ pub(super) const BETWEEN: i64 = 2;
 pub(super) struct Member {
     pub(super) launch: EventId,
     pub(super) agent: String,
+    pub(super) name: Option<&'static str>,
     pub(super) running: Option<(TraceEvent, &'static Step)>,
 }
 
@@ -96,6 +97,7 @@ impl Teller {
                 }
             }
             Beat::Crew(helpers) => self.send(helpers),
+            Beat::Acts(acts) => self.act(acts),
             Beat::Request(request) => {
                 let author = self.duty.clone();
                 self.request(request, author.as_ref());

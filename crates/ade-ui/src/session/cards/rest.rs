@@ -67,7 +67,7 @@ impl Rest {
         );
     }
 
-    fn is_meant(&self, click: Option<&ClickEvent>, at: Instant) -> bool {
+    pub(crate) fn is_meant(&self, click: Option<&ClickEvent>, at: Instant) -> bool {
         let aimed = match click {
             Some(ClickEvent::Mouse(_)) => self.series.get().is_some_and(|series| series.aimed),
             _ => true,
@@ -76,11 +76,11 @@ impl Rest {
     }
 }
 
-pub(super) fn not_yet(ready: f32) -> f32 {
+pub(crate) fn not_yet(ready: f32) -> f32 {
     press::NOT_YET + (1.0 - press::NOT_YET) * ready
 }
 
-fn watched(rest: &Rc<Rest>) -> impl IntoElement + use<> {
+pub(crate) fn watched(rest: &Rc<Rest>) -> impl IntoElement + use<> {
     let rest = Rc::clone(rest);
     canvas(
         move |bounds, window, cx| {
@@ -96,7 +96,7 @@ fn watched(rest: &Rc<Rest>) -> impl IntoElement + use<> {
     .inset_0()
 }
 
-fn aimed(rest: &Rc<Rest>) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + use<> {
+pub(crate) fn aimed(rest: &Rc<Rest>) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + use<> {
     let rest = Rc::clone(rest);
     move |click, _, cx| rest.pressed(click, now(cx))
 }

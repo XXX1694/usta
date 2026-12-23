@@ -32,7 +32,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 38] = [
+const SECTIONS: [(&str, Sample); 39] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -50,6 +50,7 @@ const SECTIONS: [(&str, Sample); 38] = [
     ("Goal", composer::goal),
     ("Task steps", steps::steps),
     ("Subagents", subagents::subagents),
+    ("Team", crate::team::sample::members),
     ("Toasts", composer::toasts),
     ("Cards", components::cards),
     ("Asking", asking::asking),

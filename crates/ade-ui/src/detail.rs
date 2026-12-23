@@ -1,5 +1,5 @@
 use ade_core::timeline::target_of;
-use ade_core::{ToolStatus, TraceEvent, TracePayload, deeds};
+use ade_core::{Delivery, ToolStatus, TraceEvent, TracePayload, deeds};
 
 const TAB: &str = "    ";
 
@@ -93,7 +93,9 @@ pub fn has_detail(event: &TraceEvent) -> bool {
         TracePayload::Tool { output, .. } => {
             target_of(event).is_some() || output.as_deref().is_some_and(says_something)
         }
-        TracePayload::Text { text } => says_something(text) && *text != event.summary,
+        TracePayload::Text { text } | TracePayload::Letter { text, .. } => {
+            says_something(text) && *text != event.summary
+        }
         TracePayload::FileEdit { .. }
         | TracePayload::Command { .. }
         | TracePayload::Gate { .. }
@@ -143,6 +145,12 @@ pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
         } => {
             lines.push(quiet(&deeds::device(platform)));
             lines.extend(plain(&deeds::told_step(action, detail)));
+        }
+        TracePayload::Letter { text, delivery, .. } => {
+            if let Delivery::Lost { why } = delivery {
+                lines.push(quiet(why));
+            }
+            lines.extend(plain(text));
         }
         TracePayload::Text { text } if *text != event.summary => lines.extend(plain(text)),
         TracePayload::Json { value } => lines.extend(plain(&value.to_string())),

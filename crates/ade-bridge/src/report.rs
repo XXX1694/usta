@@ -17,6 +17,8 @@ pub(crate) struct Report {
     pub(crate) summary: String,
     pub(crate) result: Option<String>,
     pub(crate) used: Option<Used>,
+    pub(crate) call: Option<String>,
+    pub(crate) handed_back: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -53,8 +55,14 @@ impl Report {
                         .unwrap_or(0),
                 })
             }),
+            call: field("tool-use-id"),
+            handed_back: false,
         })
     }
+}
+
+pub(crate) fn is_a_note(text: &str) -> bool {
+    text.trim_start().starts_with(OPENING)
 }
 
 pub(crate) fn reports_in(prompt: &str) -> Option<Vec<Report>> {
@@ -87,6 +95,8 @@ fn message(text: &str) -> Option<(Report, &str)> {
         summary: if handed_back { REPORTED } else { WROTE }.to_owned(),
         result: Some(said.trim().to_owned()),
         used: None,
+        call: None,
+        handed_back,
     };
     Some((report, after))
 }

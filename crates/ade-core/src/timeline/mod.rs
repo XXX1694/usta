@@ -13,11 +13,11 @@ pub use item::TimelineItem;
 pub use label::{event_label, file_name, target_of};
 pub use row::{RowKind, RowLabel, ToolRow};
 pub use subagent::{Subagent, SubagentState};
+pub(crate) use subagent::{failed_by_its_report, is_launch};
 
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 use rows::Rows;
-use subagent::is_launch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimelineChange {

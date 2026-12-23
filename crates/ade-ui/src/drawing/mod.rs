@@ -21,6 +21,7 @@ pub(crate) use blocks::{Drawn, drawn};
 pub(crate) use ink::ink;
 pub(crate) use laid::{Sheet, room_for};
 pub(crate) use large::open as open_large;
+pub(crate) use paint::trimmed;
 pub(crate) use plate::{Grown, Plate};
 
 pub(crate) type Opens = Rc<dyn Fn(&str, &mut Window, &mut App)>;

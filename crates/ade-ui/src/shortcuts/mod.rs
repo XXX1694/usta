@@ -6,6 +6,7 @@ use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window
 
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
+use crate::toasts::{self, Toast};
 use crate::{command_palette, new_session, projects, quit};
 
 mod ide;
@@ -29,6 +30,7 @@ actions!(
         ShowChanges,
         ShowPreview,
         ShowBoard,
+        ShowTeam,
         NextSession,
         PreviousSession,
         NextNeedsYou,
@@ -39,6 +41,8 @@ actions!(
         StopAgent
     ]
 );
+
+const NO_TEAM: &str = "No agents work together in this session";
 
 pub struct Command {
     pub label: &'static str,
@@ -129,6 +133,12 @@ pub fn commands() -> Vec<Command> {
             || Box::new(ShowBoard),
         ),
         command(
+            "Team",
+            IconName::Users,
+            &["show", "agents", "subagents", "who", "replay"],
+            || Box::new(ShowTeam),
+        ),
+        command(
             "Terminal",
             IconName::Terminal,
             &["show", "hide", "shell", "toggle"],
@@ -184,6 +194,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-g", ShowChanges, None),
         KeyBinding::new("cmd-shift-v", ShowPreview, None),
         KeyBinding::new("cmd-shift-d", ShowBoard, None),
+        KeyBinding::new("cmd-shift-t", ShowTeam, None),
         KeyBinding::new("ctrl-tab", NextSession, None),
         KeyBinding::new("ctrl-shift-tab", PreviousSession, None),
         KeyBinding::new("cmd-shift-a", NextNeedsYou, None),
@@ -325,6 +336,15 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         cockpit.show_panel(PanelTab::Preview, cx);
     });
     in_cockpit::<ShowBoard>(shell, handle, cx, |cockpit, _, cx| cockpit.open_board(cx));
+    on::<ShowTeam>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {
+            toasts::push(Toast::info(NO_TEAM).key(NO_TEAM), window, cx);
+            return;
+        }
+        let team = shell.read(cx).panel().read(cx).team().clone();
+        team.update(cx, |team, cx| team.take_the_keyboard(window, cx));
+    });
     in_cockpit::<NextSession>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.step_session(1, cx);
     });

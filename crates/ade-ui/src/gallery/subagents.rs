@@ -140,6 +140,8 @@ fn glance(subagent: &Subagent, open: bool, room: Room) -> Glance<'_> {
         named_beside: false,
         keeps_its_height: true,
         room,
+        worked: None,
+        root: std::path::PathBuf::new(),
         now: subagent.started_at() + TimeDelta::seconds(83),
         sign: None,
     }

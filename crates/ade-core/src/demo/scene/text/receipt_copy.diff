@@ -1,0 +1,7 @@
+@@ -21,4 +23,6 @@ class Expense {
+   Expense copyWith({
+     Money? amount,
++    ReceiptState? receipt,
+   }) => Expense(
++    receipt: receipt ?? this.receipt,
+     amount: amount ?? this.amount,

@@ -140,6 +140,20 @@ impl Crew {
         }
     }
 
+    pub(super) fn woken(&mut self, id: &str) {
+        self.member(id).duty = Duty::Background;
+    }
+
+    pub(super) fn is_on_duty(&self, id: &str) -> bool {
+        let member = self.members.get(id);
+        member.is_some_and(|member| member.duty != Duty::Off)
+    }
+
+    pub(super) fn has_a_kind(&self, id: &str) -> bool {
+        let member = self.members.get(id);
+        member.is_some_and(|member| !member.kind.is_empty())
+    }
+
     pub(super) fn left(&mut self, id: &str) -> bool {
         self.members.get_mut(id).is_some_and(|member| {
             let worked = member.duty != Duty::Off;
