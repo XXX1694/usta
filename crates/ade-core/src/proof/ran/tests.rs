@@ -103,9 +103,14 @@ fn a_runner_that_runs_nothing_proves_nothing() {
         "pytest --co",
         "mypy -V src",
         "go test -list .",
+        "go test -list=. ./...",
+        "npx eslint -v",
+        "npx jest -v",
     ] {
         let reading = read(command, Some(true));
         assert!(reading.checks.is_empty(), "{command}");
     }
-    assert_eq!(read("pytest -v", Some(true)).checks.len(), 1);
+    for command in ["pytest -v", "go test -v ./...", "python3 -m unittest -v"] {
+        assert_eq!(read(command, Some(true)).checks.len(), 1, "{command}");
+    }
 }

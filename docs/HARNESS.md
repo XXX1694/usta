@@ -49,14 +49,15 @@ From the documentation, read on 2026-12-23, unless a line says seen.
 
 Taken on the owner's Mac (14 cores, 48 GB) on 2026-12-23.
 
-**How long a hook holds the agent** (`ade-bench hooks`, 60 calls each):
+**How long a hook holds the agent** (`ade-bench hooks`, 60 calls each, on the last code, while another build was running):
 
 | Hook | Median, ms | 95 of 100, ms |
 | - | - | - |
-| An event nobody waits for | 14 | 17 |
-| Before a command or an edit | 15 | 28 |
-| Before a message, the files are kept (400 files) | 118 | 289 |
-| At the start of a session or a subagent | 15 | 17 |
+| An event nobody waits for | 17 | 21 |
+| Before a command or an edit | 17 | 30 |
+| Before a message, the files are kept (400 files) | 146 | 228 |
+| At the start of a session | 39 | 43 |
+| At the start of a subagent | 15 | 16 |
 
 **A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 3 s and then rests for 30 s. A long question looks every 10 s whether Usta is alive and goes back to the terminal after three looks without an answer; a person may still take an hour to answer (`crates/ade-bridge/tests/stalled.rs`).
 
@@ -162,7 +163,7 @@ The first round changed several things at once, to stay within 90 live runs. So 
 | Checks that passed are not run again | A second stop without a changed file. Ignored files count too, except folders a build makes or fetches | the whole check | one look by git, about 20 ms |
 | A guard that gives up | Usta frozen, per command | 10 s each time | 3 s once |
 | Facts at resume and after compaction | Seen in a live session at start, resume and `/compact`: once each | nothing | 40 to 200 tokens, 21 to 83 ms |
-| Files kept before a message | 400 files | nothing | 101 ms |
+| Files kept before a message | 400 files | nothing | 146 ms |
 | Circles, proofs, the stand-in model | Tests only: they cost no tokens until something happens | | |
 
 ### What was tried and taken back

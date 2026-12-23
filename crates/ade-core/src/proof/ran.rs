@@ -57,6 +57,7 @@ const RUNS_NOTHING: [&str; 12] = [
     "-V",
     "-list",
 ];
+const VERBOSE_WITH_V: [&str; 5] = ["pytest", "unittest", "go", "cargo", "dart"];
 const REWRITES: [&str; 6] = [
     "--fix",
     "--write",
@@ -217,8 +218,11 @@ fn is_a_check(words: &[&str]) -> bool {
         let mut words = words.iter();
         runner.split(' ').all(|part| words.next() == Some(&part))
     };
-    let is_refused = |word: &&str| REWRITES.contains(word) || RUNS_NOTHING.contains(word);
-    let tells_its_version = words.contains(&"tsc") && words.contains(&"-v");
+    let is_refused = |word: &&str| {
+        REWRITES.contains(word) || RUNS_NOTHING.contains(word) || word.starts_with("-list=")
+    };
+    let is_told_more = words.iter().any(|word| VERBOSE_WITH_V.contains(word));
+    let tells_its_version = words.contains(&"-v") && !is_told_more;
     RUNNERS.iter().any(is_run) && !words.iter().any(is_refused) && !tells_its_version
 }
 
