@@ -3,6 +3,7 @@
 mod support;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{BusEvent, TaskSession, TraceKind, TracePayload};
 use ade_ui::Shell;
@@ -12,9 +13,9 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use support::keys::{bind, press};
-use support::review::{Desk, desk};
+use support::review::{Desk, FILE, desk};
 use support::settings::{click, typed};
-use support::{feed, open, trace};
+use support::{feed, frame, open, trace};
 
 const TASK: &str = "Reword the notes of the harbor.";
 
@@ -87,4 +88,39 @@ fn without_a_task_since_the_last_commit_a_name_is_still_asked_for(cx: &mut TestA
     cx.update(|window, _| {
         assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
     });
+}
+
+#[gpui_kit::test]
+fn what_git_says_goes_by_itself_but_never_with_an_undo(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let passes = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_secs(11));
+        frame(cx);
+    };
+    desk.edit(cx);
+    typed(ids::CHANGES_MESSAGE, "Say it better", cx);
+    press(cx, "enter");
+    desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
+    assert!(
+        desk.said(cx).starts_with("Committed as"),
+        "{}",
+        desk.said(cx)
+    );
+    passes(cx);
+    assert_eq!(desk.said(cx), "");
+
+    let longer = format!("{}one more\n", desk.repo.read(FILE));
+    let view = desk.write(cx, FILE, &longer, 1);
+    click(ids::hunk_revert(FILE, view.files[0].hunks[0].old_start), cx);
+    desk.wait_for(cx, "the hunk to be taken back", |view| {
+        view.files.is_empty()
+    });
+    assert_eq!(desk.said(cx), "Change discarded");
+    passes(cx);
+    assert_eq!(
+        desk.said(cx),
+        "Change discarded",
+        "its Undo is still wanted"
+    );
 }

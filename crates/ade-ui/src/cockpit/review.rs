@@ -9,6 +9,7 @@ use super::outlived::Mark;
 use super::{Change, Cockpit, PanelTab};
 use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
 use crate::terminals::PUSH_TAB;
+use crate::toasts::SESSION_NOTE;
 
 const FALLBACK_BASE: &str = "main";
 const HUNK_DISCARDED: &str = "Change discarded";
@@ -64,6 +65,10 @@ impl GitNote {
         }
     }
 
+    fn only_tells(&self) -> bool {
+        self.fault.is_none() && self.undo.is_none()
+    }
+
     pub fn failed(&self) -> bool {
         self.fault.is_some()
     }
@@ -92,6 +97,7 @@ pub(super) struct Reviews {
     pub(super) notes: Vec<(PathBuf, GitNote)>,
     drafts: Vec<(SessionId, String)>,
     pub(super) waits: HashMap<PathBuf, Task<()>>,
+    passing: HashMap<PathBuf, Task<()>>,
 }
 
 impl Reviews {
@@ -216,7 +222,27 @@ impl Cockpit {
         self.reviews.begin(root)
     }
 
-    pub(super) fn finish_review(&mut self, root: &Path, note: Option<GitNote>) {
+    pub(super) fn finish_review(
+        &mut self,
+        root: &Path,
+        note: Option<GitNote>,
+        cx: &mut Context<Self>,
+    ) {
+        self.reviews.passing.remove(root);
+        if note.as_ref().is_some_and(GitNote::only_tells) {
+            let (place, told) = (root.to_owned(), note.clone());
+            let passes = cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(SESSION_NOTE).await;
+                this.update(cx, |this, cx| {
+                    this.reviews
+                        .notes
+                        .retain(|(noted, note)| *noted != place || Some(note) != told.as_ref());
+                    cx.notify();
+                })
+                .ok();
+            });
+            self.reviews.passing.insert(root.to_owned(), passes);
+        }
         self.reviews.finish(root, note);
     }
 
@@ -330,7 +356,7 @@ impl Cockpit {
                 Some(GitNote::of(*fault))
             }
         };
-        self.reviews.finish(root, note);
+        self.finish_review(root, note, cx);
         self.refresh_git(root, cx);
         cx.notify();
     }

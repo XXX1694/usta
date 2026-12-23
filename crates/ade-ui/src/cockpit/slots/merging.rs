@@ -101,7 +101,7 @@ impl Cockpit {
                     }
                     None => {}
                 }
-                this.finish_review(&slot_root, Some(note));
+                this.finish_review(&slot_root, Some(note), cx);
                 this.refresh_git(&slot_root, cx);
                 this.refresh_git(&main_root, cx);
                 this.review_worktrees(project, from_the_list, cx);
