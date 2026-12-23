@@ -147,6 +147,8 @@ The runs lie on the owner's Mac in `.ade/runtime/harness` (not in git). The web 
 | 3 | Workers in the background, one batch of corrections, a stricter rule for screens | 0.74 | |
 | 3, screens put right | A screen is tried once, a short script is allowed; only the web page was run again | 0.69 | |
 
+The first round changed several things at once, to stay within 90 live runs. So the gain of handing over early, of one worker and of the new agents is known only together. The later rounds changed one or two things each.
+
 ### What stayed, and why
 
 | Change | Measured | Before | Now |
