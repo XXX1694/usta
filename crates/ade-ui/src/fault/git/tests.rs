@@ -1,7 +1,8 @@
 use super::super::rules;
 use super::*;
+use ade_git::Halfway;
 
-const EVERY: [Snag; 32] = [
+const EVERY: [Snag; 34] = [
     Snag::NoGit,
     Snag::LicenceWaits,
     Snag::Behind,
@@ -18,6 +19,8 @@ const EVERY: [Snag; 32] = [
     Snag::CommitCheck,
     Snag::PushCheck,
     Snag::CheckTooLong,
+    Snag::MergeTooLong,
+    Snag::Unfinished(Halfway::CherryPick),
     Snag::NoIdentity,
     Snag::Signing,
     Snag::DiskFull,

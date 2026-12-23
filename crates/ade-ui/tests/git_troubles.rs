@@ -115,6 +115,31 @@ fn a_conflict_changes_nothing_and_goes_to_the_agent_as_a_draft(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn a_merge_somebody_resolves_survives_an_older_button(cx: &mut TestAppContext) {
+    let (desk, _shell, cx) = started(cx);
+    shared(&desk);
+    a_colleague_pushes(&desk, FILE, "theirs\n");
+    desk.repo.write(FILE, "mine\n");
+    desk.repo.commit_all("mine");
+    push(&desk, cx);
+    assert_eq!(desk.said(cx), "The server has commits you do not have");
+
+    desk.repo.git(&["fetch", "--quiet", "origin"]);
+    desk.repo.try_git(&["merge", "--no-edit", "origin/main"]);
+    desk.repo.write(FILE, "mine and theirs\n");
+    desk.repo.git(&["add", "-A"]);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        let brings = GitAction::BringIn(Box::new(GitAction::Push));
+        cockpit.git_act(desk.session, brings, cx)
+    });
+    desk.wait_for_git(cx);
+
+    assert_eq!(desk.said(cx), "A merge is not finished here");
+    assert_eq!(desk.repo.read(FILE), "mine and theirs\n");
+    assert!(desk.repo.root.join(".git/MERGE_HEAD").exists());
+}
+
+#[gpui_kit::test]
 fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
     let (desk, _shell, cx) = started(cx);
     let origin = origin(&desk);

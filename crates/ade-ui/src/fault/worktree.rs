@@ -68,8 +68,8 @@ pub(crate) fn about_the_project_folder(reason: &NotReady, root: PathBuf) -> Faul
             "The project folder is on another branch".to_owned(),
             format!("Switch it to {} first, then merge again.", short(into)),
         ),
-        NotReady::Merging => (
-            "Another merge waits in the project folder".to_owned(),
+        NotReady::Unfinished(begun) => (
+            format!("A {begun} waits in the project folder"),
             "Finish it there first, then merge again.".to_owned(),
         ),
         NotReady::Uncommitted => (
@@ -129,6 +129,8 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
 
 #[cfg(test)]
 mod tests {
+    use ade_git::Halfway;
+
     use super::super::rules;
     use super::*;
     use crate::cockpit::GitAction;
@@ -168,7 +170,7 @@ mod tests {
             GitError::NoSuchSlot(1),
             GitError::SlotDirty,
             GitError::MainNotReady(NotReady::Detached),
-            GitError::MainNotReady(NotReady::Merging),
+            GitError::MainNotReady(NotReady::Unfinished(Halfway::Merge)),
             GitError::MainNotReady(NotReady::Uncommitted),
             GitError::MainNotReady(NotReady::OnAnotherBranch {
                 current: long.clone(),

@@ -3,7 +3,6 @@
 mod support;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use ade_git::{
@@ -28,13 +27,6 @@ fn colleague(repo: &Repo, file: &str, text: &str) -> PathBuf {
     git(&other, &["commit", "--quiet", "-m", "from a colleague"]);
     git(&other, &["push", "--quiet", "origin", "main"]);
     other
-}
-
-fn hook(repo: &Repo, name: &str, body: &str) {
-    let path = repo.path(".git/hooks").join(name);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[test]
@@ -90,13 +82,13 @@ fn edits_nobody_committed_are_never_overwritten() {
 fn a_check_of_the_project_is_told_apart_from_the_server() {
     let repo = Repo::with_origin();
     repo.write("mine.txt", "mine\n");
-    hook(&repo, "pre-commit", "echo 'lint: 3 problems' >&2\nexit 1");
+    repo.hook("pre-commit", "echo 'lint: 3 problems' >&2\nexit 1");
     let refused = commit(&repo.root, "Mine").unwrap_err();
     assert_eq!(snag(&refused, &repo.root), Snag::CommitCheck);
 
     fs::remove_file(repo.path(".git/hooks/pre-commit")).unwrap();
     commit(&repo.root, "Mine").unwrap();
-    hook(&repo, "pre-push", "echo 'tests failed' >&2\nexit 1");
+    repo.hook("pre-push", "echo 'tests failed' >&2\nexit 1");
     let refused = push(&repo.root).unwrap_err();
     assert_eq!(snag(&refused, &repo.root), Snag::PushCheck);
 }

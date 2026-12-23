@@ -163,6 +163,22 @@ fn about_snag(snag: Snag, doing: &Doing, page: Option<String>) -> Fault {
             "Usta stopped it after ten minutes. Nothing was committed, your message is kept.",
         )
         .maybe(doing.again()),
+        Snag::MergeTooLong => fault(
+            IconName::Hourglass,
+            "Joining the two sides never ended",
+            "Usta stopped it after ten minutes and took it back. The agent can find what hangs.",
+        )
+        .maybe(doing.asks(FIND_WHAT_HANGS.to_owned()))
+        .maybe_also(doing.again()),
+        Snag::Unfinished(begun) => fault(
+            IconName::GitMerge,
+            &format!("A {begun} is not finished here"),
+            "You or an agent began it, and Usta touched nothing. Finish it, then try again.",
+        )
+        .maybe(doing.asks(format!(
+            "A {begun} is under way in this folder and not finished. {FINISH_IT}"
+        )))
+        .maybe_also(doing.again()),
         Snag::NoIdentity => fault(
             IconName::UserRound,
             "Git does not know your name yet",
@@ -268,6 +284,8 @@ const TAKE_OUT_THE_LARGE: &str = "The server refused my push because a file in t
 const TAKE_OUT_THE_SECRET: &str = "The server refused my push because the unpushed commits hold a secret. Find it without printing it, take it out of those commits, move it to a file that git ignores and tell me which key to renew. Do not touch commits that are pushed already.";
 const REPAIR_THE_CHECK: &str = "The commit was stopped by a git hook of this project. Run the hook, read what it says, repair the cause and tell me what you changed. Do not skip the hook and do not commit.";
 const REPAIR_THE_PUSH_CHECK: &str = "The push was stopped by the pre-push hook of this project. Run the hook, read what it says, repair the cause and tell me what you changed. Do not skip the hook and do not push.";
+const FIND_WHAT_HANGS: &str = "A git merge in this project did not end in ten minutes, so it was stopped and taken back. Find out what hangs, a git hook or the signing of commits, and tell me. Change nothing yet.";
+const FINISH_IT: &str = "Look at git status and tell me in plain words what is left. Then finish it so that both sides keep their meaning, and run the checks. Throw nothing away and do not push.";
 const RESOLVE_THE_MERGE: &str = "There are unresolved merge conflicts in this folder. Bring both sides together so that both changes keep their meaning, then run the checks and tell me what you decided.";
 const MAKE_A_BRANCH: &str = "HEAD is detached here. Make a branch with a fitting name from this commit and switch to it, keep all uncommitted changes.";
 const EXPLAIN_GIT: &str = "A git command failed in this project. Look at git status and at what is unusual in this repository, tell me in plain words what is wrong and what you suggest. Change nothing yet.";
@@ -290,6 +308,8 @@ fn name_of(snag: Snag) -> &'static str {
         Snag::CommitCheck => "commit-hook",
         Snag::PushCheck => "push-hook",
         Snag::CheckTooLong => "commit-hook-too-long",
+        Snag::MergeTooLong => "merge-too-long",
+        Snag::Unfinished(_) => "git-unfinished",
         Snag::NoIdentity => "git-identity",
         Snag::Signing => "commit-signing",
         Snag::DiskFull => "disk-full",

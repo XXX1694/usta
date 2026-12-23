@@ -2,6 +2,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::error::GitError;
+use crate::halfway::Halfway;
 use crate::repo;
 use crate::run::Git;
 
@@ -23,6 +24,8 @@ pub enum Snag {
     CommitCheck,
     PushCheck,
     CheckTooLong,
+    MergeTooLong,
+    Unfinished(Halfway),
     NoIdentity,
     Signing,
     DiskFull,
@@ -43,7 +46,7 @@ pub enum Snag {
 
 type Signs = (&'static [&'static str], Snag);
 
-const ANYWHERE: [Signs; 9] = [
+const ANYWHERE: [Signs; 10] = [
     (
         &["license agreements", "xcodebuild -license"],
         Snag::LicenceWaits,
@@ -91,6 +94,7 @@ const ANYWHERE: [Signs; 9] = [
         Snag::EditsInTheWay,
     ),
     (&["unrelated histories"], Snag::Unrelated),
+    (&["you have unmerged files"], Snag::Conflicted),
 ];
 
 const FROM_THE_SERVER: [Signs; 10] = [
@@ -170,6 +174,8 @@ pub fn snag(error: &GitError, root: &Path) -> Snag {
         GitError::Command { args, stderr } => refused(args, stderr, root),
         GitError::TimedOut(_) => Snag::NoAnswer,
         GitError::CommitStopped(_) => Snag::CheckTooLong,
+        GitError::MergeStopped(_) => Snag::MergeTooLong,
+        GitError::Unfinished(begun) => Snag::Unfinished(*begun),
         GitError::NoRemote => Snag::NoRemote,
         GitError::Detached => Snag::NoBranch,
         GitError::Stale => Snag::Changed,
