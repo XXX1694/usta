@@ -234,6 +234,7 @@ impl Cockpit {
             }
             TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
             TerminalsEvent::AgentTypedTo(session) => self.look_after_a_key(session, cx),
+            TerminalsEvent::AgentExited { session, .. } if self.starts_again(session, cx) => {}
             TerminalsEvent::AgentExited { session, code } => {
                 self.agent_exited(session, code, cx);
                 self.release_device(session, cx);
