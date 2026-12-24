@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::script::script;
 use crate::support;
 use crate::support::Repo;
 use ade_git::{GitError, Pool, cache_env, ignored_directories, snapshot};
@@ -330,8 +331,6 @@ fn shared_package_caches_point_at_the_environment_or_the_user_home() {
 #[cfg(unix)]
 #[test]
 fn an_edit_made_while_a_free_slot_is_recycled_is_backed_up() {
-    use std::os::unix::fs::PermissionsExt;
-
     let repo = project();
     let origin = repo.base.join("origin.git");
     let origin = origin.to_str().unwrap();
@@ -342,20 +341,18 @@ fn an_edit_made_while_a_free_slot_is_recycled_is_backed_up() {
     let slot = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
     pool.release(slot.index, "session-a").unwrap();
     let edited = slot.path.join("src/lib.txt");
-    let script = repo.base.join("upload-pack");
-    fs::write(
-        &script,
-        format!(
-            "#!/bin/sh\necho 'typed during the fetch' > '{}'\nexec git-upload-pack \"$@\"\n",
+    let upload = repo.base.join("upload-pack");
+    script(
+        &upload,
+        &format!(
+            "echo 'typed during the fetch' > '{}'\nexec git-upload-pack \"$@\"",
             edited.display()
         ),
-    )
-    .unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    );
     repo.git(&[
         "config",
         "remote.origin.uploadpack",
-        script.to_str().unwrap(),
+        upload.to_str().unwrap(),
     ]);
 
     pool.acquire("session-b", "usta/b", "main", &[]).unwrap();
