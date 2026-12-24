@@ -3,7 +3,7 @@ use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::support::{LONG, Repo, git, try_git, write};
+use crate::support::{LONG, Repo, git, mark_of, try_git, write};
 use ade_git::{Brought, GitError, Halfway, Limit, bring_in, bring_in_within, under_way};
 
 const NEVER_ENDS: &str = "while :; do sleep 0.05; done";
@@ -194,7 +194,12 @@ fn what_somebody_commits_meanwhile_stays_and_nothing_else_does() {
         assert_eq!(repo.git(&["log", "-1", "--format=%s"]), "by an agent");
         assert_eq!(repo.read("agent.txt"), "done\n");
         assert_eq!(repo.git(&["status", "--porcelain"]), "", "{hook}");
-        assert_eq!(under_way(&repo.root), None, "{hook}: no merge that lies");
+        assert_eq!(
+            under_way(&repo.root),
+            None,
+            "{hook}: no merge that lies {}",
+            mark_of(&repo)
+        );
     }
 }
 
@@ -211,7 +216,12 @@ fn a_check_that_is_not_asked_any_more_leaves_no_merge_behind() {
         assert!(ended.is_err(), "{hook}: {ended:?}");
         assert_eq!(repo.read("agent.txt"), "started anew\n");
         assert_eq!(repo.git(&["status", "--porcelain"]), "A  agent.txt");
-        assert_eq!(under_way(&repo.root), None, "{hook}: no merge that lies");
+        assert_eq!(
+            under_way(&repo.root),
+            None,
+            "{hook}: no merge that lies {}",
+            mark_of(&repo)
+        );
     }
 }
 
@@ -307,13 +317,13 @@ fn a_merge_whose_changes_somebody_took_back_is_never_made() {
             );
             assert_eq!(repo.read("agent.txt"), "started anew\n");
             assert_eq!(repo.read("README.md"), "# Fixture\n", "{what}");
-            assert_eq!(under_way(&repo.root), None, "{what}");
+            assert_eq!(under_way(&repo.root), None, "{what} {}", mark_of(&repo));
         }
     }
 }
 
 #[test]
-fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
+fn a_merge_somebody_took_back_in_the_very_last_moment_is_not_made() {
     for hook in ["pre-merge-commit", "commit-msg"] {
         for way in WAYS_BACK {
             let repo = both_worked();
@@ -322,15 +332,11 @@ fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
                 takes_the_changes_back(repo, way);
             });
             let what = format!("{hook} {}", way[0]);
-            let is_made = repo.git(&["rev-parse", "HEAD"]) != head;
             assert!(ended.is_err(), "{what}: {ended:?}");
-            assert!(
-                !is_made || matches!(ended, Err(GitError::WentOn)),
-                "{what}: {ended:?}"
-            );
+            assert_eq!(repo.git(&["rev-parse", "HEAD"]), head, "{what}");
             assert_eq!(repo.read("agent.txt"), "started anew\n");
             assert_eq!(repo.read("README.md"), "# Fixture\n", "{what}");
-            assert_eq!(under_way(&repo.root), None, "{what}");
+            assert_eq!(under_way(&repo.root), None, "{what} {}", mark_of(&repo));
         }
     }
 }
@@ -373,7 +379,7 @@ fn a_part_of_a_merge_is_not_called_a_merge() {
     let ended = while_a_check_runs(&repo, "pre-merge-commit", Last::TheLimit, |repo| {
         repo.git(&["restore", "--staged", "--worktree", "README.md"]);
     });
-    assert_eq!(under_way(&repo.root), None);
+    assert_eq!(under_way(&repo.root), None, "{}", mark_of(&repo));
     assert!(
         matches!(ended, Err(GitError::PartlyThere(_))),
         "a commit would take the rest in as an ordinary one: {ended:?}"

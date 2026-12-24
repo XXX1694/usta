@@ -62,6 +62,18 @@ pub fn ask(
     put(question.title, question.note, choice, window, cx);
 }
 
+pub fn ask_out_of_the_blue(
+    question: Question,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let choice = Choice::new(question.answer, question.weight, answered, cx);
+    let safe = choice.no.clone();
+    put(question.title, question.note, choice, window, cx);
+    safe.focus(window, cx);
+}
+
 pub fn ask_with_another_way(
     question: Question,
     label: &'static str,

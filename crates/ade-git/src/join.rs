@@ -1,6 +1,12 @@
+pub(crate) mod back;
+mod gate;
+mod reserve;
+
 use std::path::Path;
 use std::time::Duration;
 
+use self::gate::Gate;
+use self::reserve::Reserved;
 use crate::error::GitError;
 use crate::foresight::{Foresight, foresee};
 use crate::halfway::halfway;
@@ -9,7 +15,7 @@ use crate::limit::{Ended, Limit};
 use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
-use crate::undo::Before;
+use crate::undo::{Before, gives_back_a_mark};
 
 pub(crate) const LIMIT: Duration = Duration::from_secs(10 * 60);
 const MERGE: [&str; 6] = [
@@ -33,7 +39,9 @@ pub(crate) fn join(
     theirs: &str,
     limit: &Limit,
 ) -> Result<Joined, GitError> {
-    if let Some(begun) = halfway(&repo::open(root)?) {
+    let repo = repo::open(root)?;
+    gives_back_a_mark(&repo)?;
+    if let Some(begun) = halfway(&repo) {
         return Err(GitError::Unfinished(begun));
     }
     let foresight = foresee(&Git::at(root), theirs)?;
@@ -51,6 +59,10 @@ fn join_foreseen(
     let comes = foresight.tree().unwrap_or(theirs);
     let forwards = !options.contains(&"--no-ff")
         && git.succeeds(&["merge-base", "--is-ancestor", "HEAD", theirs])?;
+    let reserved = match foresight {
+        Foresight::Whole(_) => Some(Reserved::for_what_comes(root, comes)?),
+        _ => None,
+    };
     hidden::refuse_early(root, comes, forwards)?;
     let merged = match foresight {
         Foresight::Conflicts { files, .. } => return Ok(Joined::Conflicts(files)),
@@ -61,8 +73,23 @@ fn join_foreseen(
     let merge = args(&[&MERGE, options, &[theirs]]);
     let mut quiet = Quiet::around(root, before.theirs(), theirs, before.foretold())?;
     let is_there = || before.holds_theirs(&git);
-    let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git, is_there))? {
+    let gate = match before.foretold() {
+        Some(_) => Some(Gate::before(root, &before)?),
+        None => None,
+    };
+    if let Some(gate) = &gate {
+        quiet.is_told_by(gate.came());
+    }
+    let runs = match &gate {
+        Some(gate) => gate.leads(Git::at(root))?,
+        None => Git::at(root),
+    };
+    let ended = runs.output_while(&merge, limit, || quiet.lasts(&git, is_there))?;
+    let is_refused = gate.as_ref().is_some_and(Gate::has_refused);
+    drop((gate, reserved));
+    let stopped = match ended {
         Ended::Itself(output) if output.status.success() => return before.arrives(&git),
+        Ended::Itself(_) if is_refused => GitError::Disturbed,
         Ended::Itself(output) => failure(&merge, &output),
         Ended::TooLate => GitError::MergeStopped(limit.length()),
         Ended::Disturbed => GitError::Disturbed,
