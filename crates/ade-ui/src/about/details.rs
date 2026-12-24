@@ -1,11 +1,12 @@
 use ade_bridge::readiness::{Account, ClaudeCode, Method, Readiness};
+use ade_core::veil::scrubbed;
 use ade_core::{Prefs, TaskSession};
 use gpui_kit::{App, Pixels, Size};
 
 use crate::cockpit::Cockpit;
 use crate::prefs;
 use crate::status::status_label;
-use crate::trouble::report::{Versions, scrubbed};
+use crate::trouble::report::Versions;
 
 pub(super) struct Facts {
     account: &'static str,

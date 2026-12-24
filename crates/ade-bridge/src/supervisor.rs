@@ -116,7 +116,11 @@ where
             if began.elapsed() >= CALM {
                 pause = Duration::ZERO;
             }
-            tracing::error!(?part, %said, ?pause, "a part of the bridge fell and is raised again");
+            tracing::error!(
+                ?part,
+                ?pause,
+                "a part of the bridge fell and is raised again"
+            );
             news.send_modify(|falls| falls.fell(part, &said, Instant::now()));
             tokio::time::sleep(pause).await;
             news.send_modify(|falls| falls.stands(part));
