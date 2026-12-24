@@ -71,3 +71,19 @@ fn what_is_typed_after_a_comment_on_a_line_follows_it(cx: &mut TestAppContext) {
 
     assert_eq!(written(&shell, cx), "@src/lib.rs:4 rename this and test it");
 }
+
+#[gpui_kit::test]
+fn a_file_dropped_after_typing_is_not_lost(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (project, running, _, events) = world();
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+
+    drop_on(cx, ids::COMPOSER, vec![project.root.join("README.md")]);
+    frame(cx);
+    cx.update(|window, cx| window.input("and ", cx));
+    cx.simulate_keystrokes("shift-right");
+    drop_on(cx, ids::SESSION_BLANK, vec![project.root.join("cart.js")]);
+
+    assert_eq!(written(&shell, cx), "@README.md and @cart.js ");
+}

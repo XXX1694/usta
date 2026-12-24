@@ -7,6 +7,7 @@ mod berkut;
 pub mod board;
 mod brands;
 mod bridge;
+mod carried;
 mod choice;
 pub mod cockpit;
 mod code;
