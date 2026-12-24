@@ -16,6 +16,7 @@ use crate::run::Git;
 const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
+const HELD: &str = "index.lock";
 const BUSY: Duration = Duration::from_secs(5);
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 const NEVER_FORWARDS: &str = "no-ff";
@@ -101,7 +102,6 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
-        waits_for_the_index(root)?;
         if self.has_arrived(&git)? {
             self.clears_what_is_left(&git)?;
             return self.arrives(&git);
@@ -212,15 +212,6 @@ impl Before {
     }
 }
 
-fn waits_for_the_index(root: &Path) -> Result<(), GitError> {
-    let lock = repo::git_dir(&repo::open(root)?)?.join("index.lock");
-    let begun = Instant::now();
-    while lock.exists() && begun.elapsed() < BUSY {
-        thread::sleep(LOOKS_AGAIN);
-    }
-    Ok(())
-}
-
 fn differs_from(git: &Git<'_>, tree: &str) -> Result<HashSet<String>, GitError> {
     let list = ["diff-index", "--cached", "--name-only", "-z", tree];
     Ok(names_in(&git.run(&list)?).into_iter().collect())
@@ -243,7 +234,15 @@ fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
 }
 
 fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
-    let output = git.output(&["write-tree"])?;
+    let begun = Instant::now();
+    let output = loop {
+        let output = git.output(&["write-tree"])?;
+        let is_held = String::from_utf8_lossy(&output.stderr).contains(HELD);
+        if !is_held || begun.elapsed() >= BUSY {
+            break output;
+        }
+        thread::sleep(LOOKS_AGAIN);
+    };
     let tree = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     Ok(output.status.success().then_some(tree))
 }

@@ -6,7 +6,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use crate::error::GitError;
-use crate::foresight::{as_lines, written};
+use crate::foresight::{as_lines, changed, written};
 use crate::repo;
 use crate::run::Git;
 use crate::snag::{hooks_folder, is_runnable};
@@ -46,6 +46,7 @@ impl Gate {
         Ok(git
             .with("USTA_HOOKS", repo::utf8(&self.theirs)?)
             .with("USTA_GATE", repo::utf8(&self.state)?)
+            .with("USTA_LOCK", repo::utf8(&self.lock)?)
             .set("core.hooksPath", repo::utf8(&self.hooks)?))
     }
 
@@ -62,11 +63,14 @@ impl Gate {
     fn knows(&self, root: &Path, before: &Before) -> Result<(), GitError> {
         fs::create_dir_all(&self.state)?;
         let comes = before.foretold().unwrap_or(before.head());
-        let written = written(&Git::at(root), before.head(), comes)?;
+        let git = Git::at(root);
+        let new = changed(&git, "A", before.head(), comes)?;
+        let written = written(&git, before.head(), comes)?;
+        fs::write(self.state.join("new"), as_lines(new))?;
         fs::write(self.state.join("written"), as_lines(written))?;
         fs::write(self.state.join("brought"), as_lines(before.brought()))?;
-        fs::write(self.state.join("head"), before.head())?;
-        fs::write(self.state.join("theirs"), before.theirs())?;
+        fs::write(self.state.join("head"), format!("{}\n", before.head()))?;
+        fs::write(self.state.join("theirs"), format!("{}\n", before.theirs()))?;
         gone(fs::remove_file(self.state.join(REFUSED)))
     }
 

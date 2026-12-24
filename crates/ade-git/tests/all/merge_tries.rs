@@ -395,6 +395,7 @@ fn the_index_is_held_while_the_branch_moves() {
         gate.arg(stage)
             .current_dir(&repo.root)
             .env("USTA_GATE", &state)
+            .env("USTA_LOCK", repo.path(".git/index.lock"))
             .env("USTA_HOOKS", repo.base.join("none"))
             .stdin(fs::File::open(given).unwrap());
         gate.status().unwrap().success()

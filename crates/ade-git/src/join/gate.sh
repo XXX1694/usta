@@ -5,21 +5,24 @@ if [ "$name" != reference-transaction ]; then
     exec "$own" "$@"
 fi
 
-moves=$(cat)
+read -r head <"$USTA_GATE/head"
+read -r theirs <"$USTA_GATE/theirs"
+lock=$USTA_LOCK
+moves=
+is_ours=
+while read -r old new ref; do
+    moves="$moves$old $new $ref
+"
+    [ "$old" = "$head" ] || continue
+    case $ref in HEAD | refs/heads/*) ;; *) continue ;; esac
+    if [ "$new" = "$theirs" ] ||
+        [ "$(git rev-parse --quiet --verify "$new^2")" = "$theirs" ]; then
+        is_ours=yes
+    fi
+done
 
 tell_the_project() {
-    [ ! -x "$own" ] || printf '%s\n' "$moves" | "$own" "$@"
-}
-
-is_this_merge() {
-    printf '%s\n' "$moves" | while read -r old new ref; do
-        [ "$old" = "$(cat "$USTA_GATE/head")" ] || continue
-        case $ref in HEAD | refs/heads/*) ;; *) continue ;; esac
-        theirs=$(cat "$USTA_GATE/theirs")
-        if [ "$new" = "$theirs" ] || [ "$(git rev-parse --quiet --verify "$new^2")" = "$theirs" ]; then
-            echo yes
-        fi
-    done
+    [ ! -x "$own" ] || printf '%s' "$moves" | "$own" "$@"
 }
 
 takes_the_lock() {
@@ -42,37 +45,41 @@ among() {
 
 stands_in_the_index() {
     [ ! -s "$USTA_GATE/brought" ] ||
-        [ -n "$(git diff-index --cached --name-only -z "$head" | among brought | head -n 1)" ]
+        [ -n "$(git diff-index --cached --name-only -z "$head" | among brought)" ]
+}
+
+a_new_file_is_there() {
+    while IFS= read -r path; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            return 0
+        fi
+    done <"$USTA_GATE/new"
+    return 1
 }
 
 stands_in_the_folder() {
-    written=$(wc -l <"$USTA_GATE/written")
-    [ "$written" -gt 0 ] || return 0
-    touched=$(git diff-files --name-only -z | among written | wc -l)
-    [ "$touched" -eq "$written" ] || return 0
+    if [ ! -s "$USTA_GATE/written" ] || a_new_file_is_there; then
+        return 0
+    fi
+    [ "$(git diff-files --name-only -z | among written)" = "$(cat "$USTA_GATE/written")" ] ||
+        return 0
     draft="$USTA_GATE/index"
-    cp -p "$(git rev-parse --git-path index)" "$draft"
+    cp -p "${lock%.lock}" "$draft"
     differs=$(
         export GIT_INDEX_FILE="$draft"
         git read-tree -i -m "$(git write-tree)" "$head"
         git update-index -q --refresh >/dev/null
-        git diff-files --name-only -z | among written | head -n 1
+        git diff-files --name-only -z | among written
     )
     rm -f "$draft"
     [ -n "$differs" ]
 }
 
-still_stands() {
-    head=$(cat "$USTA_GATE/head")
-    stands_in_the_index && stands_in_the_folder
-}
-
 case $1 in
 prepared)
     tell_the_project "$@" || exit
-    [ -n "$(is_this_merge)" ] || exit 0
-    lock=$(git rev-parse --git-path index.lock)
-    if takes_the_lock && still_stands; then
+    [ -n "$is_ours" ] || exit 0
+    if takes_the_lock && stands_in_the_index && stands_in_the_folder; then
         exit 0
     fi
     lets_go
@@ -80,8 +87,7 @@ prepared)
     exit 1
     ;;
 committed | aborted)
-    lock=$(git rev-parse --git-path index.lock)
-    [ -z "$(is_this_merge)" ] || lets_go
+    [ -z "$is_ours" ] || lets_go
     tell_the_project "$@"
     ;;
 *)
