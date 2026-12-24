@@ -1,19 +1,20 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
     AgentKind, AgentStatus, BusEvent, GateStatus, Project, ProjectId, SessionId, Surface,
-    TaskSession, TraceKind, TracePayload,
+    TaskSession, TraceKind, TracePayload, time,
 };
 use ade_project::{Config, Run};
 use ade_ui::cockpit::{CenterView, Choices, Cockpit, PanelTab, RunState};
-use ade_ui::terminals::{RUN_TAB, SETUP_TAB};
+use ade_ui::terminal::TerminalView;
+use ade_ui::terminals::{PUSH_TAB, RUN_TAB, SETUP_TAB};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
-use crate::never_ran::DIES_ONCE;
+use crate::never_ran::{DIES_ON_A_WORD, DIES_ONCE, dies_later, starts};
 use crate::script::script;
 use crate::support::{
     cockpit, feed, frame, open, trace, use_plain_shell, wait_for_words, wait_until,
@@ -215,16 +216,15 @@ fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext)
     }
 }
 
-#[gpui_kit::test]
-fn a_setup_command_that_died_before_a_word_is_started_once_more(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
+fn sets_up_with(does: &str, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> (Desk, PathBuf) {
     let run = Run {
         setup: Some("make deps".to_owned()),
         ..Run::default()
     };
-    let desk = desk(&shell, Surface::Runtime, run, cx);
+    let desk = desk(shell, Surface::Runtime, run, cx);
     let dies = desk.folder.path().join("shell");
-    script(&dies, DIES_ONCE);
+    script(&dies, does);
+    time::hold(time::now());
     desk.cockpit.update(cx, |cockpit, cx| {
         cockpit.terminals().update(cx, |terminals, _| {
             terminals.set_shell(dies.to_string_lossy())
@@ -233,13 +233,59 @@ fn a_setup_command_that_died_before_a_word_is_started_once_more(cx: &mut TestApp
     });
     frame(cx);
     cx.update(|window, cx| window.click(ids::PREVIEW_SETUP, cx));
-    wait_for_words(cx, "ready", |cx| {
-        desk.cockpit.read_with(cx, |cockpit, cx| {
-            let terminals = cockpit.terminals().read(cx);
-            let tab = terminals.named(desk.session, SETUP_TAB)?;
-            Some(tab.view.clone())
-        })
+    (desk, dies)
+}
+
+fn tab(desk: &Desk, name: &str, cx: &mut VisualTestContext) -> Option<Entity<TerminalView>> {
+    desk.cockpit.read_with(cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().read(cx);
+        let tab = terminals.named(desk.session, name)?;
+        Some(tab.view.clone())
+    })
+}
+
+fn has_ended(desk: &Desk, name: &str, cx: &mut VisualTestContext) -> bool {
+    tab(desk, name, cx).is_some_and(|view| view.read_with(cx, |view, _| view.has_ended()))
+}
+
+#[gpui_kit::test]
+fn a_setup_command_that_died_before_a_word_is_started_once_more(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (desk, program) = sets_up_with(DIES_ONCE, &shell, cx);
+    wait_for_words(cx, "ready", |cx| tab(&desk, SETUP_TAB, cx));
+    assert_eq!(starts(&program), 2);
+}
+
+#[gpui_kit::test]
+fn a_silent_setup_command_that_somebody_killed_does_not_come_back(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (desk, program) = sets_up_with(DIES_ON_A_WORD, &shell, cx);
+    dies_later(&program, cx);
+    wait_until(cx, "the command to end", |cx| {
+        has_ended(&desk, SETUP_TAB, cx)
     });
+    frame(cx);
+    assert_eq!(starts(&program), 1, "whoever stopped it meant it");
+}
+
+#[gpui_kit::test]
+fn a_push_is_never_repeated(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, Surface::Runtime, Run::default(), cx);
+    let program = desk.folder.path().join("shell");
+    script(&program, DIES_ONCE);
+    time::hold(time::now());
+    cx.update(|window, cx| {
+        let terminals = desk.cockpit.read(cx).terminals().clone();
+        terminals.update(cx, |terminals, cx| {
+            terminals.set_shell(program.to_string_lossy());
+            let folder = desk.folder.path();
+            terminals.run_line(desk.session, folder, PUSH_TAB, "git push", window, cx)
+        });
+    });
+    wait_until(cx, "the push to end", |cx| has_ended(&desk, PUSH_TAB, cx));
+    frame(cx);
+    assert_eq!(starts(&program), 1);
 }
 
 #[gpui_kit::test]

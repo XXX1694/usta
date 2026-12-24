@@ -12,10 +12,12 @@ const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
 "release list") cat "$0.tags" ;;
 "release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
+"api repos/{owner}/{repo}/commits/tags/"*) cat "$0.named" 2>/dev/null || git rev-parse --verify --quiet "refs/tags/${2##*/}^{commit}" ;;
 esac"#;
 
 const BUNDLE: &str = r#"mkdir -p target/bundle
-echo "build $USTA_BUILD" > target/bundle/Usta-0.5.0.dmg"#;
+echo "build $USTA_BUILD" > target/bundle/Usta-0.5.0.dmg
+[ ! -f bin/meanwhile ] || . bin/meanwhile"#;
 const IMAGE: &str = r#"echo "$2 ($3)" >> "$1""#;
 
 struct Yard {
@@ -164,6 +166,7 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
     let yard = Yard::with(&[]);
     fs::write(yard.path("Usta.dmg"), "an image").unwrap();
     let image = yard.path("Usta.dmg").to_string_lossy().into_owned();
+    yard.git(&["tag", "--no-sign", "v0.5.0-beta.28"]);
     let upload = |draft: Option<&str>| {
         fs::remove_file(yard.path("bin/gh.asked")).ok();
         fs::remove_file(yard.path("bin/gh.draft")).ok();
@@ -175,7 +178,8 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
         let asked = yard.asked_of_github();
         let acts = asked
             .lines()
-            .filter(|line| !line.starts_with("release view"));
+            .filter(|line| !line.starts_with("release view"))
+            .filter(|line| !line.starts_with("release list") && !line.starts_with("api "));
         acts.map(|line| line.split(' ').nth(1).unwrap().to_owned())
             .collect::<Vec<_>>()
     };
@@ -245,4 +249,86 @@ fn a_release_from_this_mac_carries_the_number_of_its_tag() {
     ] {
         assert!(made.contains(word), "{word} in {made}");
     }
+}
+
+#[test]
+fn a_tag_that_names_another_commit_on_github_is_refused() {
+    let yard = Yard::with(&["v0.5.0-beta.27"]);
+    fs::write(yard.path("bin/gh.named"), "09b57313").unwrap();
+    let refused = yard.asks("v0.5.0-beta.28").unwrap_err();
+    assert!(refused.ends_with("the tag on GitHub names another commit"));
+    fs::remove_file(yard.path("bin/gh.named")).unwrap();
+    script(&yard.path("bin/gh"), "exit 1");
+    let refused = yard.asks("v0.5.0-beta.28").unwrap_err();
+    assert!(refused.ends_with("the tag is not on GitHub"), "{refused}");
+}
+
+#[test]
+fn what_changed_while_the_image_was_made_stops_the_release() {
+    for (meanwhile, why) in [
+        ("echo unchecked > new.txt", "the tree changed"),
+        (
+            "git -c user.name=U -c user.email=u@example.invalid commit -qm later --allow-empty",
+            "the tree changed",
+        ),
+        (
+            "echo v0.5.0-beta.29 >> bin/gh.tags",
+            "v0.5.0-beta.29 is out already and is not older",
+        ),
+    ] {
+        let yard = a_yard_with_a_tag();
+        checked(&yard, "passed");
+        fs::write(yard.path("bin/gh.tags"), "v0.5.0-beta.27\n").unwrap();
+        fs::write(yard.path("bin/meanwhile"), meanwhile).unwrap();
+        let told = yard.run("publish.sh", &["v0.5.0-beta.28"]);
+        assert!(!told.status.success(), "{meanwhile}");
+        let refused = String::from_utf8_lossy(&told.stderr).into_owned();
+        assert!(refused.contains(why), "{refused}");
+        assert!(!yard.asked_of_github().contains("release create"));
+    }
+}
+
+const CARGO: &str = r#"echo "$CARGO_TARGET_DIR" >> "$0.where"
+case "$*" in
+*"build --release"*) exit 1 ;;
+*--ignored*) echo "test a::sharp_one ... ok"; echo "test result: ok. 1 passed; 0 failed; 0 ignored" ;;
+*"test --workspace"*)
+  mkdir -p "$CARGO_TARGET_DIR/debug"
+  printf '#!/bin/sh\necho SMOKE_OK\n' > "$CARGO_TARGET_DIR/debug/ade-ui"
+  chmod +x "$CARGO_TARGET_DIR/debug/ade-ui"
+  echo "test result: ok. $(cat "$0.passes") passed; 0 failed; 0 ignored" ;;
+esac"#;
+
+#[test]
+fn a_check_and_an_image_are_built_in_the_folder_of_their_own_copy() {
+    let yard = Yard::with(&[]);
+    script(&yard.path("bin/cargo"), CARGO);
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
+    for name in ["check.sh", "bundle-macos.sh"] {
+        fs::remove_file(yard.path("scripts").join(name)).ok();
+        fs::copy(from.join(name), yard.path("scripts").join(name)).unwrap();
+    }
+    yard.git(&["add", "-A"]);
+    yard.commit("the real scripts");
+    let elsewhere = yard.path("bin/shared");
+    let run = |name: &str| {
+        let path = format!("{}:/usr/bin:/bin", yard.path("bin").display());
+        let mut sh = Command::new("/bin/sh");
+        let sh = sh.arg(yard.path("scripts").join(name)).env("PATH", path);
+        sh.env("CARGO_TARGET_DIR", &elsewhere).output().unwrap()
+    };
+    let passes = |count: &str| fs::write(yard.path("bin/cargo.passes"), count).unwrap();
+    passes("5");
+    let told = run("check.sh");
+    assert!(told.status.success(), "{told:?}");
+    passes("0");
+    let told = run("check.sh");
+    assert!(!told.status.success(), "no test ran: {told:?}");
+    assert!(!run("bundle-macos.sh").status.success());
+    let own = yard.room.path().canonicalize().unwrap().join("target");
+    let asked = fs::read_to_string(yard.path("bin/cargo.where")).unwrap();
+    for folder in asked.lines() {
+        assert_eq!(Path::new(folder).canonicalize().unwrap(), own);
+    }
+    assert!(!elsewhere.exists());
 }

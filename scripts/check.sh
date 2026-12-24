@@ -5,9 +5,10 @@ cd "$root" || exit 1
 PATH="$PATH:$HOME/.cargo/bin"
 CARGO_INCREMENTAL=0
 CARGO_TERM_COLOR=never
-export PATH CARGO_INCREMENTAL CARGO_TERM_COLOR
+CARGO_TARGET_DIR="$root/target"
+export PATH CARGO_INCREMENTAL CARGO_TERM_COLOR CARGO_TARGET_DIR
 
-target="${CARGO_TARGET_DIR:-$root/target}"
+target="$CARGO_TARGET_DIR"
 kept="$target/check"
 changes() { git status --porcelain; }
 stands_at() { git rev-parse HEAD; }
@@ -53,6 +54,8 @@ smoke() {
   [ "$code" -eq 0 ] && echo "$told" | grep -q '^SMOKE_OK'
 }
 
+tests_ran() { awk '/^test result:/ {ran += $4 + $6} END {print ran + 0; exit !ran}' "$log"; }
+
 sharp() {
   told="$(cargo test --workspace --features ade-ui/driver --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
   code=$?
@@ -66,13 +69,13 @@ step fmt cargo fmt --all -- --check
 step clippy cargo clippy --workspace --all-targets -- -D warnings
 step clippy-driver cargo clippy -p ade-ui --all-targets --features driver -- -D warnings
 step tests cargo test --workspace --features ade-ui/driver --no-fail-fast -- --skip sharp_
+step tests-ran tests_ran
 step smoke smoke
 step sharp sharp
 
 tests="$(awk '/^test result:/ {passed += $4; failed += $6; ignored += $8}
   END {printf "passed %d, failed %d, ignored %d", passed, failed, ignored}' "$log")"
 say "counted        $tests"
-case "$tests" in "passed 0,"*) result=failed ;; esac
 say "disk           $(du -sh "$target" | awk '{print $1}')"
 say "took           $(($(date +%s) - began)) s"
 if [ "$commit" = "$sha" ] && { [ "$(stands_at)" != "$sha" ] || [ -n "$(changes)" ]; }; then

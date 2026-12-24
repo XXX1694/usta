@@ -1,9 +1,12 @@
 use ade_core::time;
 use ade_terminal::{SpawnOptions, Terminal};
+use chrono::TimeDelta;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 
 use super::{Link, TerminalView};
+
+const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
 
 impl TerminalView {
     pub(super) fn pump(options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
@@ -36,7 +39,8 @@ impl TerminalView {
     }
 
     fn never_ran(&self) -> bool {
-        self.signal.is_some() && self.last_lines(1).is_none()
+        let lived = time::now() - self.launched_at;
+        self.signal.is_some() && self.last_lines(1).is_none() && lived <= AT_ONCE
     }
 
     pub(crate) fn starts_again(&mut self, cx: &mut Context<Self>) -> bool {

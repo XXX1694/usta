@@ -336,7 +336,9 @@ impl Terminals {
     }
 
     fn starts_again(&self, session: SessionId, tab: TabId, cx: &mut Context<Self>) -> bool {
-        let view = self.tab(session, tab).map(|tab| tab.view.clone());
+        let tab = self.tab(session, tab);
+        let tab = tab.filter(|tab| tab.launch.origin.may_be_repeated());
+        let view = tab.map(|tab| tab.view.clone());
         view.is_some_and(|view| view.update(cx, |view, cx| view.starts_again(cx)))
     }
 

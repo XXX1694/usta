@@ -5,6 +5,8 @@ image="${2:?}"
 notes="$(dirname "$0")/notes.md"
 [ "$(basename "$image")" = Usta.dmg ] || { echo "the download link needs the name Usta.dmg" >&2; exit 1; }
 
+told="$(sh "$(dirname "$0")/tag.sh" "$tag")"
+case "$told" in *published=true*) echo "$tag is published already"; exit 0 ;; esac
 case "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)" in
   false)
     echo "$tag is published already"
