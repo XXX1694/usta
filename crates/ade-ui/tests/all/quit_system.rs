@@ -1,7 +1,9 @@
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use ade_core::AgentStatus;
+use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
+use ade_ui::cockpit::Choices;
 use ade_ui::ids;
 use ade_ui::quit::{self, PATIENCE, Why};
 use gpui_kit::component::WindowExt as _;
@@ -9,7 +11,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::yard::desk;
-use crate::support::{cockpit, frame, open, wait_until};
+use crate::support::{cockpit, feed, frame, open, use_fake_agent, wait_until};
 
 type Answer = Rc<Cell<Option<bool>>>;
 
@@ -128,4 +130,44 @@ fn the_dock_asks_what_the_keys_ask_and_the_mac_does_not_wait_for_it(cx: &mut Tes
     wait_until(cx, "the question of the Mac to take the place", |cx| {
         !asks(cx) && answer.get() == Some(false)
     });
+}
+
+#[gpui_kit::test]
+fn an_agent_at_rest_does_not_hold_the_mac_up_and_one_that_waits_does(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let cockpit = cockpit(&shell, cx);
+    let session = cx
+        .update(|window, cx| {
+            cockpit.update(cx, |cockpit, cx| {
+                let project = cockpit.register_project(Project::new("harbor", folder.path()), cx);
+                cockpit.start_session(project, Choices::default(), window, cx)
+            })
+        })
+        .unwrap();
+    wait_until(cx, "the agent to run", |cx| {
+        cx.update(|_, cx| quit::blocker(&cockpit, cx)).is_some()
+    });
+    for (status, holds) in [
+        (AgentStatus::Idle, false),
+        (AgentStatus::ReadyForReview, false),
+        (AgentStatus::Working, true),
+        (AgentStatus::NeedsYou, true),
+    ] {
+        let mut known = cockpit.read_with(cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(session).unwrap())
+        });
+        known.agent_status = status;
+        feed(&shell, cx, vec![BusEvent::Session(Arc::new(known))]);
+        let answer = asked(&shell, Why::LogOut, cx);
+        assert_eq!(told(cx), holds, "{status:?}");
+        if holds {
+            cx.update(|window, cx| window.press("escape", cx));
+            wait_until(cx, "a no", |_| answer.get() == Some(false));
+            wait_until(cx, "the question to go", |cx| !asks(cx));
+        } else {
+            assert_eq!(answer.get(), Some(true), "{status:?}");
+        }
+    }
 }

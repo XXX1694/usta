@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use ade_core::AgentStatus;
+use ade_core::{AgentKind, AgentStatus, TaskSession};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
@@ -47,18 +47,31 @@ pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
 fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
     let view = cockpit.read(cx);
     let terminals = view.terminals().read(cx);
-    let working = view
-        .state()
-        .sessions()
-        .iter()
-        .filter(|session| session.agent_status == AgentStatus::Working)
-        .filter(|session| terminals.running_in(session.id, cx) > 0)
-        .count();
+    let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
+        let sessions = view.state().sessions().iter();
+        sessions
+            .filter(|session| terminals.running_in(session.id, cx) > 0 && is_meant(session))
+            .count()
+    };
+    let is_the_mac = why != Why::Asked;
+    let working = counts(&|session| match session.agent_status {
+        AgentStatus::Working => true,
+        AgentStatus::NeedsYou => is_the_mac,
+        _ => false,
+    });
+    let resting = counts(&|session| {
+        let is_at_work = matches!(
+            session.agent_status,
+            AgentStatus::Working | AgentStatus::NeedsYou
+        );
+        let has_its_agent = terminals.running_agent(session.id, cx).is_some();
+        is_the_mac && session.agent == AgentKind::Claude && has_its_agent && !is_at_work
+    });
     let going = view.desk().read(cx).scenarios_going();
     let is_kept = view.store().is_some();
     let work = Work {
         working,
-        running: terminals.running(cx),
+        running: terminals.running(cx).saturating_sub(resting),
         queued: if is_kept { 0 } else { view.queued_messages() },
         is_kept,
         runs: &going,
