@@ -52,7 +52,7 @@ pub fn parting(why: Why, work: &Work<'_>) -> Option<Parting> {
     let warning = warning(work)?;
     let (title, note) = match why {
         Why::Asked => (TITLE.to_owned(), warning),
-        Why::LogOut | Why::Restart | Why::ShutDown => (headline(why, work), what_stays(work)),
+        Why::LogOut | Why::Restart | Why::ShutDown => (headline(why, work), what_stays(why, work)),
     };
     Some(Parting {
         title,
@@ -71,21 +71,18 @@ fn headline(why: Why, work: &Work<'_>) -> String {
         _ if work.agents() > 0 => stops(work.agents(), "agent"),
         Work { running, .. } if *running > 0 => stops(*running, "terminal"),
         Work { runs, .. } if !runs.is_empty() => stops(runs.len(), "scenario"),
-        Work { unsaved: 1, .. } => format!("A line of your chats is lost {when}"),
-        Work { unsaved, .. } if *unsaved > 0 => {
-            format!("{unsaved} lines of your chats are lost {when}")
-        }
+        Work { unsaved, .. } if *unsaved > 0 => waiting(*unsaved),
         Work { queued: 1, .. } => format!("A queued message is lost {when}"),
         Work { queued, .. } => format!("{queued} queued messages are lost {when}"),
     }
 }
 
-fn what_stays(work: &Work<'_>) -> String {
+fn what_stays(why: Why, work: &Work<'_>) -> String {
     let said = [
         saved(work),
         others(work),
         played(work.runs),
-        missing(work),
+        missing(why, work),
         waits(work),
     ];
     said.into_iter().flatten().collect::<Vec<_>>().join(" ")
@@ -117,19 +114,29 @@ fn stops_nothing(work: &Work<'_>) -> bool {
     work.agents() == 0 && work.running == 0 && work.runs.is_empty()
 }
 
-fn missing(work: &Work<'_>) -> Option<String> {
+fn missing(why: Why, work: &Work<'_>) -> Option<String> {
+    let when = why.when();
     match (stops_nothing(work), work.unsaved) {
         (_, 0) => None,
-        (true, _) => Some("The disk has not taken them yet, Cancel leaves it time.".to_owned()),
+        (true, 1) => Some(format!(
+            "It may be lost {when}. Cancel leaves the disk time."
+        )),
+        (true, _) => Some(format!(
+            "They may be lost {when}. Cancel leaves the disk time."
+        )),
         (false, unsaved) => Some(not_saved(unsaved)),
     }
 }
 
-fn not_saved(unsaved: usize) -> String {
+fn waiting(unsaved: usize) -> String {
     match unsaved {
-        1 => "One line of your chats is not saved yet and will be lost.".to_owned(),
-        many => format!("{many} lines of your chats are not saved yet and will be lost."),
+        1 => "One line of your chats is not saved yet".to_owned(),
+        many => format!("{many} lines of your chats are not saved yet"),
     }
+}
+
+fn not_saved(unsaved: usize) -> String {
+    format!("{} and may be lost.", waiting(unsaved))
 }
 
 fn waits(work: &Work<'_>) -> Option<String> {

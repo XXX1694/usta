@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use ade_core::{DiffStat, SessionId, TaskSession};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
@@ -19,7 +21,7 @@ const READING: &str = "Reading the folder…";
 pub(super) fn changes(
     panel: &Panel,
     session: &TaskSession,
-    files: &[FileView],
+    files: &[Rc<FileView>],
     cx: &Context<Panel>,
 ) -> AnyElement {
     let cockpit = panel.cockpit.read(cx);
@@ -94,6 +96,6 @@ pub(super) fn file_section(
 ) -> AnyElement {
     let listed = listed(session, at, file, content);
     let body = (!listed.viewed(panel))
-        .then(|| sunk(cx).children(code_rows(&file.lines, Lang::of_path(&file.path), cx)));
+        .then(|| sunk(cx).children(code_rows(file.lines(), Lang::of_path(&file.path), cx)));
     section(&listed, None, body, panel, cx)
 }

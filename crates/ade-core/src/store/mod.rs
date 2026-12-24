@@ -2,10 +2,12 @@ mod activity;
 mod aside;
 mod codec;
 mod copies;
+mod details;
 mod handoff;
 mod made;
 mod manage;
 mod migrations;
+mod pages;
 mod project;
 mod renew;
 mod requests;
@@ -27,7 +29,9 @@ use crate::time;
 pub use aside::set_aside;
 use aside::{BESIDE, with};
 pub use copies::{Since, StoreCopy, WayBack, way_back};
+pub use details::{Packing, StoreSize};
 pub use manage::{EarlierCount, EarlierTitle};
+pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
 pub use renew::{Held, go_back, left_aside, renew};
 
@@ -63,7 +67,7 @@ fn naming(path: &Path, error: StoreError) -> StoreError {
 
 fn keep_to_the_person(file: &Path) {
     let closed = disk::create_own_file(file).and_then(|()| {
-        let beside = BESIDE.map(|ending| with(file, ending));
+        let beside = BESIDE.map(|last| with(file, last));
         let mut there = beside.iter().filter(|file| file.exists());
         there.try_for_each(|file| disk::close_file(file))
     });
@@ -130,7 +134,7 @@ impl Store {
         let transaction = connection.transaction()?;
         for event in events {
             match event {
-                BusEvent::Trace(event) => trace::upsert(&transaction, event)?,
+                BusEvent::Trace(event) => details::row::upsert(&transaction, event)?,
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
                 BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
                 BusEvent::Project(project) => keep_project(&transaction, project)?,

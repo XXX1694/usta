@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::pages::Place;
 use super::sheet::Sheet as Page;
 use crate::drawing::{Drawn, Grown, Opens, Plate, Sheet, open_large, room_for};
 use crate::emblem::emblem;
@@ -139,8 +140,12 @@ impl SessionView {
         }
     }
 
-    fn lead_to(&mut self, drawing: EventId, cx: &mut Context<Self>) {
-        if let Some(item_ix) = self.place_of(drawing, cx) {
+    pub(super) fn lead_to(&mut self, drawing: EventId, cx: &mut Context<Self>) {
+        let place = self.place_of(drawing, cx);
+        if place.is_none() {
+            self.seek(Place::Drawing(drawing), cx);
+        }
+        if let Some(item_ix) = place {
             self.list.pause_following_tail();
             self.list.scroll_to(ListOffset {
                 item_ix,

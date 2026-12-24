@@ -197,6 +197,27 @@ fn only_lines_are_lost_a_project_and_a_session_never() {
 }
 
 #[test]
+fn what_is_not_saved_is_counted_in_lines_of_the_chats() {
+    let mut backlog = Backlog::default();
+    let count = backlog.count();
+    let lines = || count.load(Ordering::Relaxed);
+    let session = TaskSession::new("s", "", "/work");
+    let row = line(session.id, "a");
+    backlog.push(state(&session, "s"));
+    push(&mut backlog, &row);
+    push(&mut backlog, &row);
+    push(&mut backlog, &line(session.id, "b"));
+    assert_eq!((lines(), backlog.len()), (2, 3));
+    backlog.next_batch();
+    assert!(!backlog.learn(failure()));
+    push(&mut backlog, &line(session.id, "c"));
+    assert_eq!(lines(), 3, "what is being written waits as well");
+    backlog.next_batch();
+    assert!(backlog.learn(Ok(Ok(()))));
+    assert_eq!((lines(), backlog.len()), (0, 0));
+}
+
+#[test]
 fn an_older_state_that_could_not_be_written_never_follows_a_newer_one() {
     let mut backlog = Backlog::default();
     let session = TaskSession::new("s", "", "/work");

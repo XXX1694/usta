@@ -52,7 +52,7 @@ const CURVES: [&str; 9] = [
     "pulsating_between",
 ];
 const BEGINNINGS: [&str; 5] = ["const", "static", "let", "fn", "{"];
-const CLOCKS: [&str; 31] = [
+const CLOCKS: [&str; 32] = [
     "carried/aside.rs",
     "carried/mod.rs",
     "carried/picture.rs",
@@ -84,6 +84,7 @@ const CLOCKS: [&str; 31] = [
     "release/mod.rs",
     "smoke.rs",
     "stage/phones.rs",
+    "storage/tidy.rs",
 ];
 const KIT_STEPS: [&str; 14] = [
     "xs", "sm", "md", "lg", "xl", "base", "2xl", "3xl", "none", "small", "medium", "large", "half",

@@ -13,7 +13,7 @@ use tokio::time::Instant;
 use crate::bus::{BusEvent, BusQueue};
 use crate::error::StoreTrouble;
 use crate::store::Store;
-use backlog::Backlog;
+use backlog::{Backlog, MANY};
 
 const ATTEMPTS_AT_CLOSE: u32 = 6;
 
@@ -57,9 +57,10 @@ impl Recorder {
     }
 
     pub fn unsaved(&self) -> usize {
+        let lines = self.writes.unsaved();
         match *self.outage.borrow() {
-            Some(_) => self.writes.unsaved(),
-            None => 0,
+            None if lines <= MANY => 0,
+            _ => lines,
         }
     }
 

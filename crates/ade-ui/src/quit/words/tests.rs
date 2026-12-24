@@ -172,19 +172,19 @@ fn lines_the_disk_has_not_taken_are_named_even_when_nobody_works() {
     };
     assert_eq!(
         warning(&unsaved(1, 0)).as_deref(),
-        Some("One line of your chats is not saved yet and will be lost.")
+        Some("One line of your chats is not saved yet and may be lost.")
     );
     let (title, note, _) = asked(Why::LogOut, &unsaved(40, 0));
-    assert_eq!(title, "40 lines of your chats are lost when you log out");
+    assert_eq!(title, "40 lines of your chats are not saved yet");
     assert_eq!(
         note,
-        "The disk has not taken them yet, Cancel leaves it time."
+        "They may be lost when you log out. Cancel leaves the disk time."
     );
     let (title, note, _) = asked(Why::Restart, &unsaved(40, 1));
     assert_eq!(title, "1 agent stops when the Mac restarts");
     assert!(!note.contains("changes are saved"), "{note}");
     assert!(
-        note.contains("40 lines of your chats are not saved yet and will be lost."),
+        note.contains("40 lines of your chats are not saved yet and may be lost."),
         "{note}"
     );
 }

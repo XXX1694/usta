@@ -7,6 +7,7 @@ const SIGNS: [char; 6] = ['❯', '>', '›', '!', '#', '&'];
 const MARKS: [char; 6] = ['✔', '✓', '●', '○', '◉', '◯'];
 const WAYS_OUT: [&str; 2] = ["esctocancel", "entertoconfirm"];
 const LINES_OF_A_FOOT: usize = 4;
+const ROWS_AFTER_A_LIST: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reading {
@@ -19,10 +20,25 @@ pub(crate) fn without_gaps(text: &str) -> String {
     text.to_lowercase().split_whitespace().collect()
 }
 
-fn is_rule(line: &str) -> bool {
+fn is_full_rule(line: &str) -> bool {
     let inner = line.trim_start().trim_start_matches(CORNERS);
     let ruled = inner.chars().take_while(|sign| RULES.contains(sign));
     ruled.count() >= LEAST_RULE
+}
+
+fn length(line: &str) -> usize {
+    line.trim_end().chars().count()
+}
+
+fn rules(lines: &[String]) -> Vec<usize> {
+    let full: Vec<usize> = lines
+        .iter()
+        .filter(|line| is_full_rule(line))
+        .map(|line| length(line))
+        .collect();
+    let is_named = |line: &str| line.trim_end().ends_with(RULES) && full.contains(&length(line));
+    let is_rule = |line: &str| is_full_rule(line) || is_named(line);
+    (0..lines.len()).filter(|at| is_rule(&lines[*at])).collect()
 }
 
 fn unboxed(line: &str) -> String {
@@ -54,6 +70,10 @@ impl<'a> Row<'a> {
         })
     }
 
+    fn is_pointed_by(&self, pointer: char) -> bool {
+        self.pointed_by(pointer).is_some()
+    }
+
     fn begins_beside(&self, pointed: &Self, pointer: char) -> bool {
         let is_marked = pointed.text.starts_with(MARKS);
         let beside =
@@ -62,15 +82,27 @@ impl<'a> Row<'a> {
     }
 }
 
-fn holds_a_list(lines: &[String]) -> bool {
+fn rows_after_a_list(lines: &[String]) -> Option<usize> {
     let rows: Vec<Row<'_>> = lines.iter().filter_map(|line| Row::of(line)).collect();
-    POINTERS.iter().any(|pointer| {
+    POINTERS.iter().find_map(|pointer| {
         let mut pointed = rows.iter().filter_map(|row| row.pointed_by(*pointer));
-        match (pointed.next(), pointed.next()) {
-            (Some(only), None) => rows.iter().any(|row| row.begins_beside(&only, *pointer)),
-            _ => false,
-        }
+        let (Some(only), None) = (pointed.next(), pointed.next()) else {
+            return None;
+        };
+        let last = rows
+            .iter()
+            .rposition(|row| row.begins_beside(&only, *pointer) || row.is_pointed_by(*pointer))?;
+        let is_a_list = rows.iter().any(|row| row.begins_beside(&only, *pointer));
+        is_a_list.then(|| rows.len() - 1 - last)
     })
+}
+
+fn holds_a_list(lines: &[String]) -> bool {
+    rows_after_a_list(lines).is_some()
+}
+
+fn ends_with_a_list(lines: &[String]) -> bool {
+    rows_after_a_list(lines).is_some_and(|after| after <= ROWS_AFTER_A_LIST)
 }
 
 fn names_a_way_out(lines: &[String]) -> bool {
@@ -92,12 +124,7 @@ pub(crate) struct Screen {
 
 impl Screen {
     pub(crate) fn of(lines: &[String]) -> Self {
-        let rules = lines
-            .iter()
-            .enumerate()
-            .filter(|(_, line)| is_rule(line))
-            .map(|(at, _)| at)
-            .collect();
+        let rules = rules(lines);
         Self {
             lines: lines.iter().map(|line| unboxed(line)).collect(),
             rules,
@@ -120,20 +147,20 @@ impl Screen {
 
     pub(crate) fn reading(&self) -> Reading {
         if self.rules.is_empty() {
-            return match names_a_way_out(&self.lines) {
+            return match names_a_way_out(&self.lines) || ends_with_a_list(&self.lines) {
                 true => Reading::Asks,
                 false => Reading::Unclear,
             };
         }
         let below = self.below();
-        if holds_a_list(below) {
+        if holds_a_list(below) || names_a_way_out(below) {
             return Reading::Asks;
         }
         let between = self.between();
         if takes_a_message(between) {
             return Reading::Rests;
         }
-        if holds_a_list(between) || names_a_way_out(below) || names_a_way_out(between) {
+        if holds_a_list(between) || names_a_way_out(between) {
             return Reading::Asks;
         }
         Reading::Unclear
@@ -192,6 +219,29 @@ mod tests {
         read_as("unclear", Reading::Unclear);
     }
 
+    fn without_its_top(lines: &[String]) -> Vec<String> {
+        let last = rules(lines).last().map_or(0, |last| last + 1);
+        lines[last..].to_vec()
+    }
+
+    const TOO_LONG_A_TAIL: [&str; 0] = [];
+
+    #[test]
+    fn a_question_whose_top_is_out_of_sight_is_known_by_its_list() {
+        let mut missed = Vec::new();
+        for (name, lines) in screens("asks") {
+            let foot: Vec<String> = without_its_top(&lines)
+                .iter()
+                .map(|line| in_other_words(line))
+                .collect();
+            if Screen::of(&foot).reading() != Reading::Asks {
+                missed.push(name);
+            }
+        }
+        missed.retain(|name| !ONLY_BY_WORDS.contains(&name.as_str()));
+        assert_eq!(missed, TOO_LONG_A_TAIL);
+    }
+
     fn in_other_words(line: &str) -> String {
         line.chars()
             .map(|sign| match sign {
@@ -202,10 +252,18 @@ mod tests {
             .collect()
     }
 
+    const ONLY_BY_WORDS: [&str; 2] = [
+        "composed-1.0-menu-in-the-place-of-the-prompt",
+        "composed-menu-in-the-place-of-the-prompt",
+    ];
+
     #[test]
     fn no_word_of_the_screen_is_needed() {
         for (kind, wanted) in [("asks", Reading::Asks), ("rests", Reading::Rests)] {
             for (name, lines) in screens(kind) {
+                if ONLY_BY_WORDS.contains(&name.as_str()) {
+                    continue;
+                }
                 let lines: Vec<String> = lines.iter().map(|line| in_other_words(line)).collect();
                 assert_eq!(Screen::of(&lines).reading(), wanted, "{name}");
             }

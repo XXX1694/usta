@@ -16,7 +16,7 @@ use crate::trace::{TraceEvent, TraceKind};
 
 const USUAL_BATCH: usize = 256;
 const LARGE_BATCH: usize = 2_048;
-const MANY: usize = 4_096;
+pub(super) const MANY: usize = 4_096;
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 const MAX_REFUSALS: u32 = 5;
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
@@ -47,6 +47,12 @@ struct Held {
     is_aside: bool,
 }
 
+impl Held {
+    fn is_a_line(&self) -> bool {
+        matches!(self.row, Some(Row::Trace(_)))
+    }
+}
+
 fn is_a_border(event: &BusEvent) -> bool {
     matches!(
         event,
@@ -64,6 +70,7 @@ pub(super) struct Backlog {
     front: u64,
     latest: HashMap<Row, u64>,
     bytes: usize,
+    lines: usize,
     one_by_one: usize,
     refusals: u32,
     outage: Option<Outage>,
@@ -121,6 +128,7 @@ impl Backlog {
                 if let Some(row) = held.row {
                     self.latest.insert(row, self.end());
                 }
+                self.lines += usize::from(held.is_a_line());
                 self.waiting.push_back(held);
             }
         }
@@ -131,7 +139,7 @@ impl Backlog {
     }
 
     fn counts(&self) {
-        self.count.store(self.len(), Ordering::Relaxed);
+        self.count.store(self.lines, Ordering::Relaxed);
     }
 
     fn place_of(&self, row: Row) -> Option<usize> {
@@ -185,6 +193,7 @@ impl Backlog {
             tracing::error!("events are lost before they could be stored");
         }
         self.losses.add(&lost.event);
+        self.lines -= usize::from(lost.is_a_line());
     }
 
     pub(super) fn end(&self) -> u64 {
@@ -264,7 +273,10 @@ impl Backlog {
     }
 
     fn stored(&mut self, count: usize) {
-        self.bytes -= self.writing.drain(..).map(|held| held.bytes).sum::<usize>();
+        for held in self.writing.drain(..) {
+            self.bytes -= held.bytes;
+            self.lines -= usize::from(held.is_a_line());
+        }
         self.one_by_one = self.one_by_one.saturating_sub(count);
         self.refusals = 0;
         self.is_well_again();
