@@ -57,6 +57,7 @@ pub struct Falls {
     last: Option<Instant>,
     down: u32,
     said: String,
+    muted: u32,
     is_misled: bool,
     unguarded: Vec<Unguarded>,
 }
@@ -69,11 +70,13 @@ impl Falls {
         self.series += u32::from(is_calm);
         self.last = Some(now);
         self.down += u32::from(part.hears_the_agents());
+        self.muted += u32::from(part == Part::Session);
         said.clone_into(&mut self.said);
     }
 
     pub fn stands(&mut self, part: Part) {
         self.down -= u32::from(part.hears_the_agents() && self.down > 0);
+        self.muted -= u32::from(part == Part::Session && self.muted > 0);
     }
 
     pub fn series(&self) -> u32 {
@@ -82,6 +85,10 @@ impl Falls {
 
     pub fn is_deaf(&self) -> bool {
         self.down > 0
+    }
+
+    pub fn misses_a_session(&self) -> bool {
+        self.muted > 0
     }
 
     pub fn address_changed(&mut self, is_changed: bool) -> bool {

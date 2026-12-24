@@ -125,7 +125,7 @@ async fn subscription_reports_closed_after_the_bus_is_dropped() {
 async fn recorder_persists_everything_published_on_the_bus() {
     let store = Arc::new(Store::open_in_memory().unwrap());
     let bus = EventBus::new(1024);
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
 
     let session = TaskSession::new("Recorded", "prompt", "/tmp/project");
     bus.publish_session(session.clone());
@@ -150,7 +150,7 @@ async fn recorder_persists_everything_published_on_the_bus() {
 async fn a_flush_returns_once_everything_published_before_it_is_stored() {
     let store = Arc::new(Store::open_in_memory().unwrap());
     let bus = EventBus::new(1024);
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
 
     let session = TaskSession::new("Flushed", "prompt", "/tmp/project");
     bus.publish_session(session.clone());
@@ -202,7 +202,7 @@ async fn events_that_could_not_be_written_are_kept_and_written_later_in_order() 
     let store = Arc::new(Store::open(&path).unwrap());
     let other = refuse(&path, "1");
     let bus = EventBus::new(1024);
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let session = SessionId::new();
 
     bus.publish_trace(trace(session, "first".to_owned()));
@@ -221,7 +221,7 @@ async fn one_event_the_store_refuses_does_not_hold_back_or_take_down_the_others(
     let store = Arc::new(Store::open(&path).unwrap());
     let _other = refuse(&path, "NEW.summary = 'poison'");
     let bus = EventBus::new(1024);
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let session = SessionId::new();
 
     for summary in ["before", "poison", "after"] {
@@ -233,5 +233,6 @@ async fn one_event_the_store_refuses_does_not_hold_back_or_take_down_the_others(
         .unwrap()
         .unwrap();
 
-    assert_eq!(summaries(&store, session), ["before", "after"]);
+    let told = "A part of this chat is not saved";
+    assert_eq!(summaries(&store, session), ["before", "after", told]);
 }

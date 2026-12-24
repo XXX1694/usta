@@ -11,7 +11,7 @@ use crate::support::{self, Rig, by, hook, report, rig, stop};
 
 const A: &str = "a0000000000000001";
 
-fn repository() -> tempfile::TempDir {
+pub fn repository() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
     std::fs::write(folder.path().join("cart.rs"), "one\n").unwrap();
     for arguments in [

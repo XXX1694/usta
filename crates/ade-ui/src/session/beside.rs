@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, EventEmitter, ListOffset, Pixels, Window, div, px};
 
 use super::SessionView;
+use super::pages::Place;
 use crate::cockpit::PanelTab;
 use crate::ids;
 use crate::widgets::ROW_GROUP;
@@ -43,7 +44,7 @@ impl SessionView {
             items.position(|item| item.key() == key)
         });
         let Some(ix) = place else {
-            return false;
+            return self.seek(Place::Block(key), cx);
         };
         if self.expanded.insert(key) {
             self.folds.turn(key, true, cx);

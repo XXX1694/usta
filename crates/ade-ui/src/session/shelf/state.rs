@@ -24,10 +24,17 @@ pub(super) enum Stands {
     },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Copied {
+    pub(super) board: String,
+    pub(super) written: isize,
+}
+
 pub(super) struct Piece {
     pub(super) id: u64,
     pub(super) stands: Stands,
     pub(super) source: Option<PathBuf>,
+    pub(super) read_from: Option<Copied>,
     pub(super) since: Option<Instant>,
     pub(super) gone: Option<Instant>,
     pub(super) focus: FocusHandle,
@@ -98,6 +105,11 @@ impl Shelf {
 
     pub(in crate::session) fn is_landed_on(&self) -> bool {
         self.landing.as_ref().is_some_and(|landing| landing.is_over)
+    }
+
+    pub(super) fn is_reading(&self, session: SessionId, copied: &Copied) -> bool {
+        let mut pieces = self.pieces(session).iter();
+        pieces.any(|piece| piece.is_coming() && piece.read_from.as_ref() == Some(copied))
     }
 
     pub(super) fn piece_mut(&mut self, session: SessionId, piece: u64) -> Option<&mut Piece> {
