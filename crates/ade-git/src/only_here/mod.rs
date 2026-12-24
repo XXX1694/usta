@@ -1,5 +1,6 @@
 pub(crate) mod brought;
 mod made;
+mod nested;
 
 use std::ffi::OsStr;
 use std::fs::{self, File, Metadata};
@@ -28,6 +29,7 @@ pub struct Own {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnlyHere {
     pub found: Vec<Own>,
+    pub builds: Vec<String>,
 }
 
 impl OnlyHere {
@@ -104,6 +106,7 @@ impl Sifted {
 pub(crate) struct Sieve<'a> {
     project: &'a Path,
     slot: &'a Path,
+    is_told_by_git: bool,
     brought: Brought,
 }
 
@@ -112,22 +115,55 @@ impl<'a> Sieve<'a> {
         Self {
             project,
             slot,
+            is_told_by_git: fs::symlink_metadata(slot.join(REPOSITORY)).is_ok(),
             brought,
         }
     }
 
     pub(crate) fn finds_any(&self) -> Result<bool, GitError> {
-        let ignored = ignored(self.slot)?;
-        Ok(ignored.iter().any(|path| self.sift(path).files > 0))
+        Ok(self.entries()?.iter().any(|path| self.keeps(path)))
+    }
+
+    pub(crate) fn keeps(&self, path: &Path) -> bool {
+        match self.is_a_build(path) {
+            true => !nested::with_work_in(&self.slot.join(path)).is_empty(),
+            false => self.sift(path).files > 0,
+        }
     }
 
     pub(crate) fn finds(&self) -> Result<OnlyHere, GitError> {
-        let mut found: Vec<Own> = ignored(self.slot)?
+        let entries = self.entries()?;
+        let (builds, others): (Vec<PathBuf>, Vec<PathBuf>) =
+            entries.into_iter().partition(|path| self.is_a_build(path));
+        let inside = builds
             .iter()
-            .filter_map(|path| self.own(path))
+            .flat_map(|build| nested::with_work_in(&self.slot.join(build)))
+            .filter_map(|place| place.strip_prefix(self.slot).ok().map(Path::to_path_buf));
+        let mut found: Vec<Own> = others
+            .into_iter()
+            .chain(inside)
+            .filter_map(|path| self.own(&path))
             .collect();
         found.sort_by_cached_key(|own| (!is_private(&own.path), own.path.to_lowercase()));
-        Ok(OnlyHere { found })
+        let builds = builds
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned());
+        Ok(OnlyHere {
+            found,
+            builds: builds.collect(),
+        })
+    }
+
+    fn entries(&self) -> Result<Vec<PathBuf>, GitError> {
+        match self.is_told_by_git {
+            true => ignored(self.slot),
+            false => everything(self.slot),
+        }
+    }
+
+    fn is_a_build(&self, path: &Path) -> bool {
+        let place = self.slot.join(path);
+        self.is_told_by_git && is_folder(&place) && made::is_a_build_git_ignores(&place)
     }
 
     fn own(&self, path: &Path) -> Option<Own> {
@@ -156,7 +192,7 @@ impl<'a> Sieve<'a> {
             Err(_) => return Sifted::one(path, None),
         };
         match meta.is_dir() {
-            true if made::is_folder(path) => Sifted::nothing(false),
+            true if made::is_surely_a_build(path) => Sifted::nothing(false),
             true => self.sift_folder(path, &place),
             false if self.is_replaceable(path, &place, &meta) => Sifted::nothing(false),
             false => Sifted::one(path, Some(&meta)),
@@ -183,7 +219,7 @@ impl<'a> Sieve<'a> {
 
     fn is_replaceable(&self, path: &Path, place: &Path, meta: &Metadata) -> bool {
         let is_made = match meta.is_symlink() {
-            true => made::is_folder(path),
+            true => made::is_a_build_git_ignores(place),
             false => made::is_file(place),
         };
         is_made
@@ -212,7 +248,22 @@ fn ignored(slot: &Path) -> Result<Vec<PathBuf>, GitError> {
         .map(|entry| PathBuf::from(OsStr::from_bytes(entry)))
         .collect();
     paths.sort_unstable();
-    paths.dedup_by(|path, above| path.starts_with(above));
+    let only_holds_others: Vec<bool> = paths
+        .iter()
+        .zip(paths.iter().skip(1))
+        .map(|(path, next)| next.starts_with(path))
+        .collect();
+    let mut is_a_frame = only_holds_others.into_iter();
+    paths.retain(|_| !is_a_frame.next().unwrap_or_default());
+    Ok(paths)
+}
+
+fn everything(folder: &Path) -> Result<Vec<PathBuf>, GitError> {
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        paths.push(PathBuf::from(entry?.file_name()));
+    }
+    paths.sort_unstable();
     Ok(paths)
 }
 

@@ -108,6 +108,20 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
             "Merge or end one of their sessions, or allow more of them in the project.",
         )
         .mended_by(Mend::OpenProjectAt(doing.root.clone())),
+        GitError::PoolKeeps => Fault::new(
+            FULL,
+            IconName::Layers,
+            "No worktree is free, one holds files of yours",
+            "Look at them under Worktrees in the project, or allow more worktrees there.",
+        )
+        .mended_by(Mend::OpenProjectAt(doing.root.clone())),
+        GitError::SlotKeeps(_) => Fault::new(
+            "worktree-keeps",
+            IconName::Layers,
+            "The worktree of this session holds other files",
+            "Only it has them. Look at them under Worktrees in the project, then resume.",
+        )
+        .mended_by(Mend::OpenProjectAt(doing.root.clone())),
         GitError::InvalidName(name) => Fault::new(
             "branch-name",
             IconName::GitBranch,
@@ -185,6 +199,8 @@ mod tests {
         ];
         for error in [
             GitError::PoolFull,
+            GitError::PoolKeeps,
+            GitError::SlotKeeps(1),
             GitError::InvalidName(long.clone()),
             GitError::BranchExists(long.clone()),
             GitError::SlotTaken(1),

@@ -4,15 +4,14 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use crate::backup;
 use crate::error::GitError;
-use crate::hidden::unseen_edits;
 use crate::lease::{self, Holders, Lease};
 use crate::only_here::{OnlyHere, Sieve, brought};
-use crate::pool::Pool;
+use crate::pool::{Pool, has_git_entry, hides_edits};
 use crate::repo;
 use crate::run::{Git, args};
 use crate::snapshot;
+use crate::{backup, checkpoint};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Collected {
@@ -73,7 +72,8 @@ impl Pool {
         let _guard = self.lock()?;
         let path = self.existing(index)?;
         let is_held = lease::read(&self.lease_path(index))?.is_some();
-        if is_held || self.linked(&path).is_none() {
+        let is_strange = self.linked(&path).is_none() && has_git_entry(&path);
+        if is_held || is_strange {
             return Ok(OnlyHere::default());
         }
         leave(&path);
@@ -96,7 +96,7 @@ impl Pool {
             return Err(GitError::SlotDirty);
         }
         let found = self.sieve(index, &path).finds()?;
-        if found != *agreed {
+        if found.found != agreed.found {
             return Err(GitError::ChangedMeanwhile(found.paths()));
         }
         let place = match fate {
@@ -112,7 +112,7 @@ impl Pool {
         Ok(place)
     }
 
-    fn sieve<'a>(&'a self, index: u8, path: &'a Path) -> Sieve<'a> {
+    pub(crate) fn sieve<'a>(&'a self, index: u8, path: &'a Path) -> Sieve<'a> {
         Sieve::new(&self.repo, path, brought::read(&self.brought_path(index)))
     }
 
@@ -126,9 +126,6 @@ impl Pool {
         if self.has_work(path, base)? {
             return Ok(Verdict::HasWork);
         }
-        if self.linked(path).is_none() {
-            return Ok(Verdict::Remove);
-        }
         leave(path);
         Ok(match self.sieve(index, path).finds_any()? {
             true => Verdict::HasFiles,
@@ -138,10 +135,9 @@ impl Pool {
 
     fn has_work(&self, path: &Path, base: Option<&str>) -> Result<bool, GitError> {
         let Some(repo) = self.linked(path) else {
-            return Ok(fs::symlink_metadata(path.join(".git")).is_ok());
+            return Ok(has_git_entry(path));
         };
-        let is_edited = !snapshot::statuses(&repo)?.is_empty()
-            || !unseen_edits(&Git::at(path), path, |_| true)?.is_empty();
+        let is_edited = !snapshot::statuses(&repo)?.is_empty() || hides_edits(path)?;
         if is_edited {
             return Ok(true);
         }
@@ -154,7 +150,9 @@ impl Pool {
     fn tear_down(&self, index: u8, path: &Path) -> Result<(), GitError> {
         match self.linked(path) {
             Some(repo) => {
-                backup::hand_over(&repo::git_dir(&repo)?, &self.common)?;
+                let git_dir = repo::git_dir(&repo)?;
+                backup::hand_over(&git_dir, &self.common)?;
+                checkpoint::hand_over((path, &git_dir), (&self.repo, &self.common))?;
                 Git::at(&self.repo).run(&["worktree", "remove", repo::utf8(path)?])?;
             }
             None => fs::remove_dir_all(path)?,
