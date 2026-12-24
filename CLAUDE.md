@@ -20,8 +20,11 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo run -p ade-ui
 cargo run -p ade-ui -- --smoke
+./scripts/check.sh
 ./scripts/bundle-macos.sh
 ```
+
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script for every pull request into `beta` and after every merge.
 
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
@@ -90,8 +93,8 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 A push to `beta` publishes nothing. A tag does.
 
 1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true, and all of it is merged into `beta`.
-2. The full check is green on exactly that commit.
+2. `./scripts/check.sh` is green on exactly that commit.
 3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app. A tag without a number counts as newer than every numbered build of its version, so an installed Usta would be offered its own release. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
-4. GitHub builds the image and publishes it. When it has no free Mac, `USTA_BUILD=<number> ./scripts/bundle-macos.sh` builds the same image here. Rename it to `Usta.dmg`, because the download link of the README has that name, and publish it with `gh release create <tag> Usta.dmg --verify-tag --latest`; the workflow leaves a release that exists alone.
+4. GitHub checks that commit, builds the image and publishes it, and publishes nothing when a test is red. When it has no free Mac, `./scripts/publish.sh <tag>` does the same here; it wants the green report of `check.sh` for the commit. Both refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is `scripts/release/notes.md`.
 5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
 6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.

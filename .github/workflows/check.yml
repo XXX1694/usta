@@ -1,0 +1,76 @@
+name: check
+
+on:
+  pull_request:
+    branches: [beta]
+    paths-ignore: ["**.md", "docs/**", "promo/**", "assets/social/**"]
+  push:
+    branches: [beta]
+    paths-ignore: ["**.md", "docs/**", "promo/**", "assets/social/**"]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  all:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: A shell profile
+        run: '[ -f "$HOME/.profile" ] || echo true > "$HOME/.profile"'
+
+      - name: The whole check
+        run: ./scripts/check.sh
+
+      - name: Report
+        if: always()
+        run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: check
+          path: target/check
+
+      - name: Leave only what others wrote
+        if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo clean --workspace
+          rm -rf target/check
+
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
