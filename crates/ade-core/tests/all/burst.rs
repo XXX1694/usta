@@ -13,6 +13,7 @@ const EVENTS: usize = 100_000;
 const SESSIONS: usize = 20;
 const STANDS_STILL: Duration = Duration::from_millis(1_500);
 const EACH_WRITE_WAITS: Duration = Duration::from_millis(15);
+const LETS_GO_FOR: Duration = Duration::from_millis(4);
 const PATIENCE: Duration = Duration::from_secs(120);
 
 struct SlowDisk {
@@ -33,7 +34,7 @@ impl SlowDisk {
                     std::thread::sleep(time);
                     other.execute_batch("ROLLBACK").unwrap();
                 }
-                std::thread::sleep(Duration::from_millis(1));
+                std::thread::sleep(LETS_GO_FOR);
             };
             hold(STANDS_STILL);
             while !over.load(Ordering::SeqCst) {

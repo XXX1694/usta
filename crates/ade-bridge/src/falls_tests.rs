@@ -265,3 +265,32 @@ async fn a_session_that_hangs_is_raised_and_the_waiting_question_answered() {
     let session = Some(rig.session.id);
     is_raised_after_it_hangs(&mut rig, session).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_allow_pressed_while_there_is_no_engine_is_not_lost_in_the_noise() {
+    let mut rig = orchestrating().await;
+    let (answer, card) = rig.asks(bash("toolu_1", "make")).await;
+    let mut news = rig.bridge.falls();
+    for _ in 0..4 {
+        falls(&rig);
+    }
+    let is_down = news.wait_for(|falls| falls.is_deaf());
+    drop(
+        tokio::time::timeout(AT_ONCE, is_down)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    allow(&rig, &card);
+    let noise = TaskSession::new("Noise", "", "/Users/dev/work/other");
+    for number in 0..5_000 {
+        let mut told = noise.clone();
+        told.activity = Some(format!("line {number}"));
+        rig.bus.publish_session(told);
+    }
+    let (status, said) = tokio::time::timeout(PATIENCE, answer)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(status == 200 && said.contains("\"allow\""), "{said}");
+}

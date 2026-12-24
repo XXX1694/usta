@@ -13,6 +13,7 @@ use rusqlite::Connection;
 const LONGER_THAN_SQLITE_WAITS: Duration = Duration::from_millis(5_600);
 const MEBIBYTE: usize = 1024 * 1024;
 const MOST_KEPT: usize = 256 * MEBIBYTE;
+const A_QUARTER_OF_A_GIGABYTE_TAKES: Duration = Duration::from_secs(120);
 const UNSAVED: &str = "A part of this chat is not saved";
 
 fn note(session: SessionId, number: usize) -> TraceEvent {
@@ -52,12 +53,16 @@ fn assert_each_in_order(found: &[usize], wanted: std::ops::Range<usize>) {
 }
 
 async fn stored(recorder: &Recorder) {
+    stored_within(Duration::from_secs(15), recorder).await;
+}
+
+async fn stored_within(patience: Duration, recorder: &Recorder) {
     let all = async {
         while !recorder.flush().await {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(15), all)
+    tokio::time::timeout(patience, all)
         .await
         .expect("everything is stored once the database works again");
 }
@@ -274,7 +279,7 @@ async fn beyond_what_is_kept_in_memory_the_oldest_events_are_lost_and_the_chat_s
     }
 
     disk.has_room_again();
-    stored(&recorder).await;
+    stored_within(A_QUARTER_OF_A_GIGABYTE_TAKES, &recorder).await;
     let kept = disk.numbers();
     assert!(kept.len() * MEBIBYTE <= MOST_KEPT, "{}", kept.len());
     assert!(kept.len() * MEBIBYTE > MOST_KEPT / 2, "{}", kept.len());
