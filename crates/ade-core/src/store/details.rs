@@ -22,7 +22,7 @@ const OLD: TimeDelta = TimeDelta::days(30);
 
 const OLD_SESSIONS: &str = "SELECT id FROM sessions WHERE updated_at < ?1";
 const NEXT_SESSION: &str = "SELECT id FROM sessions WHERE updated_at < ?1 \
-     AND (packed_at IS NULL OR packed_at < updated_at) ORDER BY updated_at, id LIMIT 1";
+     AND (packed_at IS NULL OR packed_at <= updated_at) ORDER BY updated_at, id LIMIT 1";
 const FREED: &str = "SELECT COALESCE(SUM(freed), 0) FROM sessions";
 const HEAVY: &str = "SELECT started_at, id, payload FROM trace_events WHERE session_id = ?1 \
      AND (started_at, id) > (?2, ?3) AND typeof(payload) = 'text' \

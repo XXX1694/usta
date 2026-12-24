@@ -109,6 +109,7 @@ fn what_is_packed_reads_as_before_and_weighs_less() {
 
 #[test]
 fn a_session_that_went_on_is_packed_again_when_it_is_old_again() {
+    time::hold(time::now());
     let store = Store::open_in_memory().unwrap();
     let id = session(&store, days_ago(60), 100);
     assert!(packs_all(&store).events > 0);
