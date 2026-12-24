@@ -16,8 +16,17 @@ pub enum Order {
     Next(usize),
     Repeat(usize, String),
     Type { delay: Duration, text: String },
+    Carry(Carry),
     Kit(String),
     Quit,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Carry {
+    Over(f32, f32, Vec<PathBuf>),
+    Gift(f32, f32, String, PathBuf),
+    LetGo,
+    Away,
 }
 
 pub fn orders(script: &str) -> Result<Vec<(String, Order)>> {
@@ -62,6 +71,7 @@ fn order(line: &str) -> Result<Order> {
         "drag" if rest.contains("duration=") => {
             bail!("a slow drag is `down`, `move` with `wait` between, then `up`")
         }
+        "carry" => Order::Carry(carry(rest)?),
         "quit" => Order::Quit,
         _ => Order::Kit(line.to_owned()),
     })
@@ -70,6 +80,36 @@ fn order(line: &str) -> Result<Order> {
 fn millis(text: &str) -> Result<Duration> {
     let millis: f64 = text.parse().context("a number of milliseconds is needed")?;
     Duration::try_from_secs_f64(millis / 1_000.0).context("a time that has passed")
+}
+
+fn carry(rest: &str) -> Result<Carry> {
+    match rest {
+        "drop" => return Ok(Carry::LetGo),
+        "away" => return Ok(Carry::Away),
+        _ => {}
+    }
+    if let Some(gift) = rest.strip_prefix("gift ") {
+        let words: Vec<&str> = gift.splitn(4, ' ').collect();
+        let [x, y, kind, file] = words.as_slice() else {
+            bail!("`carry gift <x> <y> <type> <file>`");
+        };
+        return Ok(Carry::Gift(
+            x.parse()?,
+            y.parse()?,
+            (*kind).to_owned(),
+            PathBuf::from(file),
+        ));
+    }
+    let mut words = rest.splitn(3, ' ');
+    let mut side = || -> Result<f32> {
+        let word = words.next().unwrap_or_default();
+        word.parse()
+            .context("`carry <x> <y> [file|file]`, `carry drop` or `carry away`")
+    };
+    let (x, y) = (side()?, side()?);
+    let files = words.next().unwrap_or_default().split('|');
+    let files = files.filter(|file| !file.is_empty()).map(PathBuf::from);
+    Ok(Carry::Over(x, y, files.collect()))
 }
 
 fn film(rest: &str) -> Result<Film> {
@@ -138,6 +178,17 @@ mod tests {
         assert!(matches!(orders[5], Order::Kit(line) if line == "click id:composer"));
         assert!(matches!(orders[6], Order::Stop));
         assert!(matches!(orders[7], Order::Quit));
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_is_carried_over_and_dropped() -> Result<()> {
+        let over = carry("10 20.5 /a/my shot.png|/b.pdf")?;
+        let files = vec!["/a/my shot.png".into(), "/b.pdf".into()];
+        assert_eq!(over, Carry::Over(10.0, 20.5, files));
+        assert_eq!(carry("10 20")?, Carry::Over(10.0, 20.0, Vec::new()));
+        assert_eq!(carry("drop")?, Carry::LetGo);
+        assert!(carry("there").is_err());
         Ok(())
     }
 

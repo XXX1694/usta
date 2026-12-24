@@ -38,6 +38,7 @@ mod run;
 mod said;
 mod setting;
 pub(crate) mod sheet;
+pub(crate) mod shelf;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod status_line;
@@ -68,8 +69,8 @@ use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
-    Subscription, TestSupportExt, Window, div, list,
+    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription,
+    TestSupportExt, Window, div, list,
 };
 
 use crate::board::Moved;
@@ -113,6 +114,7 @@ pub struct SessionView {
     walk: Walk<walk::Spot>,
     walking: bool,
     drafts: drafts::Drafts,
+    shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
     composer_width: Rc<Cell<Pixels>>,
     room: Rc<Cell<Pixels>>,
@@ -169,6 +171,7 @@ impl SessionView {
                             this.spent = None;
                             this.slash.restart();
                             if let Some(shown) = this.shown {
+                                this.shelf.take_the_promise_back(shown);
                                 this.keep_unsent(shown, cx);
                             }
                             cx.notify();
@@ -215,6 +218,7 @@ impl SessionView {
             walk: Walk::new(cx),
             walking: false,
             drafts: drafts::Drafts::default(),
+            shelf: shelf::Shelf::default(),
             recall: None,
             composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY)),
             room: Rc::new(Cell::new(paper::ANNOTATED)),
@@ -310,9 +314,6 @@ impl Render for SessionView {
                 |at| at.size.width,
                 cx.entity(),
             ))
-            .on_drop(cx.listener(|view, dropped: &ExternalPaths, window, cx| {
-                view.drop_files(dropped, window, cx);
-            }))
             .child(self.header(&session, project.as_deref(), window, cx))
             .children(tasks::checklist(
                 &session,

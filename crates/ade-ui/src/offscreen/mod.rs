@@ -2,6 +2,8 @@
 mod clock;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod film;
+#[cfg(all(feature = "driver", debug_assertions, target_os = "macos"))]
+mod gift;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod order;
 #[cfg(all(feature = "driver", debug_assertions))]

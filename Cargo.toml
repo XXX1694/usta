@@ -15,7 +15,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -50,7 +50,7 @@ libc = "0.2.191"
 mach2 = "0.8.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSResponder", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSWindow", "block2"] }
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video"] }
 objc2-core-foundation = "0.3.2"
 objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "CMSampleBuffer", "CMTime", "objc2-core-video"] }
@@ -58,6 +58,7 @@ objc2-core-video = { version = "0.3.2", features = ["objc2-io-surface", "objc2-m
 objc2-foundation = "0.3.2"
 objc2-io-surface = "0.3.2"
 objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
+raw-window-handle = "0.6.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21.3"
 rusqlite = { version = "0.44.0", features = ["bundled"] }

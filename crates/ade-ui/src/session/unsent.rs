@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::enclosed::{self, Opened};
 use ade_core::{SessionId, Store, Unsent};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
@@ -31,7 +32,7 @@ impl SessionView {
             false => self.drafts.of(session),
         };
         Unsent {
-            text,
+            text: self.with_its_files(session, &text, cx),
             is_goal,
             queued: self.queued(session),
         }
@@ -104,8 +105,13 @@ impl SessionView {
             self.queue_again(session, &unsent.queued, cx);
             let is_shown = self.shown == Some(session);
             if !is_shown {
-                self.drafts.take_back(session, unsent.text, unsent.is_goal);
-            } else if self.composer.read(cx).value().is_empty() {
+                let Opened { words, files } = enclosed::opened(&unsent.text);
+                self.drafts
+                    .take_back(session, words.to_owned(), unsent.is_goal);
+                if self.shelf.files(session).is_empty() {
+                    self.place_files(session, &files, cx);
+                }
+            } else if self.has_nothing_to_say(cx) {
                 self.goal.mode = unsent.is_goal;
                 self.write(unsent.text, window, cx);
             }

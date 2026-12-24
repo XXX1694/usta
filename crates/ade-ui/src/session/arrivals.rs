@@ -3,14 +3,14 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentStatus, EventId, TimelineItem, time};
+use ade_core::{AgentStatus, EventId, TimelineItem, enclosed, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::MotionReveal;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Pixels, Window, canvas, div};
 
 use super::SessionView;
-use super::items::{Place, Shape};
+use super::items::{Place, Shape, body_of};
 use super::sheet::Sheet;
 use crate::ids;
 use crate::motion::{self, Edge};
@@ -195,8 +195,14 @@ impl SessionView {
         let passed = motion::now(cx).saturating_duration_since(since);
         let ink = match item {
             TimelineItem::Text(_) => 1.0,
-            TimelineItem::Prompt(_) => {
-                let since = passed.saturating_sub(timing::LARGE_WORDS_WAIT);
+            TimelineItem::Prompt(event) => {
+                let has_files = !enclosed::opened(body_of(event)).files.is_empty();
+                let wait = if has_files {
+                    timing::WORDS_GO
+                } else {
+                    timing::SAID_WAIT
+                };
+                let since = passed.saturating_sub(wait);
                 (since.as_secs_f32() / timing::FAST.as_secs_f32()).min(1.0)
             }
             _ => edge.words,

@@ -1,11 +1,10 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use gpui_kit::{Context, Window};
+use ade_core::enclosed::{self, Opened};
+use gpui_kit::{App, Context, Window};
 
 use super::SessionView;
-use super::input::mentioned;
 
 #[derive(Clone, Default)]
 pub(super) struct Draft {
@@ -36,8 +35,10 @@ impl Drafts {
 }
 
 impl SessionView {
-    pub fn draft_of(&self, session: SessionId) -> Option<String> {
-        self.drafts.0.get(&session).map(|draft| draft.text.clone())
+    pub fn draft_of(&self, session: SessionId, cx: &App) -> Option<String> {
+        let words = self.drafts.0.get(&session).map(|draft| draft.text.as_str());
+        let draft = self.with_its_files(session, words.unwrap_or_default(), cx);
+        (!draft.is_empty()).then_some(draft)
     }
 
     pub(super) fn keep_draft(&mut self, cx: &Context<Self>) {
@@ -60,30 +61,27 @@ impl SessionView {
             .and_then(|session| self.drafts.0.remove(&session))
             .unwrap_or_default();
         self.goal.mode = draft.goal;
-        self.write(draft.text, window, cx);
+        self.write_words(draft.text, window, cx);
     }
 
     pub(super) fn write(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Opened { words, files } = enclosed::opened(&text);
+        if let Some(session) = self.shown {
+            self.place_files(session, &files, cx);
+        }
+        self.write_words(words.to_owned(), window, cx);
+    }
+
+    pub(super) fn write_words(
+        &mut self,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let end = text.len();
         self.composer.update(cx, |composer, cx| {
             composer.set_value(text, window, cx);
             composer.set_selected_range(end..end, cx);
         });
-    }
-
-    pub fn mention_into(
-        &mut self,
-        session: SessionId,
-        paths: &[PathBuf],
-        root: Option<&Path>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.shown == Some(session) {
-            self.mention(paths, root, window, cx);
-        } else if !paths.is_empty() && self.cockpit.read(cx).state().session(session).is_some() {
-            let draft = self.drafts.0.entry(session).or_default();
-            draft.text = mentioned(&draft.text, paths, root);
-        }
     }
 }

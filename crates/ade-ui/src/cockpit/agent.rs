@@ -3,7 +3,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
-use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession};
+use ade_core::{
+    AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession, enclosed,
+};
 use ade_project::{Ground, has_its_own_status_line};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
@@ -237,7 +239,11 @@ impl Cockpit {
         text: String,
         cx: &mut Context<Self>,
     ) {
-        view.update(cx, |view, cx| view.paste_text(&text, cx));
+        let whole = match enclosed::ends_in_a_mention(&text) {
+            true => format!("{text} "),
+            false => text.clone(),
+        };
+        view.update(cx, |view, cx| view.paste_text(&whole, cx));
         let pause = cx.background_executor().timer(SUBMIT_DELAY);
         cx.spawn(async move |this, cx| {
             pause.await;

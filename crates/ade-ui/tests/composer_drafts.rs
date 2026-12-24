@@ -104,35 +104,46 @@ fn a_removed_session_takes_its_draft_with_it(cx: &mut TestAppContext) {
     open_session(&shell, cx, two.second);
     let view = shell.read_with(cx, |shell, _| shell.session().clone());
     assert_eq!(
-        view.read_with(cx, |view, _| view.draft_of(two.first)),
+        view.read_with(cx, |view, cx| view.draft_of(two.first, cx)),
         Some("rotate the key".to_owned())
     );
 
     feed(&shell, cx, vec![BusEvent::ProjectRemoved(two.removed)]);
 
-    assert_eq!(view.read_with(cx, |view, _| view.draft_of(two.first)), None);
+    assert_eq!(
+        view.read_with(cx, |view, cx| view.draft_of(two.first, cx)),
+        None
+    );
 }
 
 #[gpui_kit::test]
-fn a_file_picked_for_one_chat_is_not_mentioned_in_another(cx: &mut TestAppContext) {
+fn a_file_picked_for_one_chat_does_not_land_in_another(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let two = two(&shell, cx);
     open_session(&shell, cx, two.first);
     write(cx, "look at", "");
     open_session(&shell, cx, two.second);
     let view = shell.read_with(cx, |shell, _| shell.session().clone());
+    let file = PathBuf::from("/work/harbor_app/lib/main.dart");
     cx.update(|window, cx| {
         view.update(cx, |view, cx| {
-            let paths = [PathBuf::from("/work/harbor_app/lib/main.dart")];
-            let root = PathBuf::from("/work/harbor_app");
-            view.mention_into(two.first, &paths, Some(&root), window, cx);
+            view.put_files(two.first, std::slice::from_ref(&file), window, cx);
         });
     });
     frame(cx);
+    let attached = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| {
+            (view.attached(two.first), view.attached(two.second))
+        })
+    };
+    assert_eq!(attached(cx), (vec![file.clone()], Vec::new()));
     assert_eq!(written(&shell, cx), "");
+    cx.update(|window, _| assert!(window.try_find(ids::SHELF).is_none()));
 
     open_session(&shell, cx, two.first);
-    assert_eq!(written(&shell, cx), "look at @lib/main.dart ");
+    assert_eq!(written(&shell, cx), "look at");
+    assert_eq!(attached(cx).0, [file]);
+    cx.update(|window, _| assert!(window.try_find(ids::SHELF).is_some()));
 }
 
 #[gpui_kit::test]

@@ -22,8 +22,8 @@ use crate::storage::{Keeper, Shut, Stored};
 use crate::theme::layout;
 use crate::trouble::report::Versions;
 use crate::{
-    about, assets, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
-    shortcuts, smoke, storage, terminal, theme, tools,
+    about, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
+    release, shortcuts, smoke, storage, terminal, theme, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -246,6 +246,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     };
     let folders = launch.projects.clone();
     let home = launch.bridge_home();
+    let inbox = home.clone();
     let worktrees = launch.worktrees_home();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         if launch.smoke {
@@ -272,6 +273,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
+        carried::install(inbox.as_deref(), window, cx);
         shell
     });
     cx.spawn(async move |cx| {

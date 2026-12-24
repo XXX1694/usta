@@ -6,6 +6,7 @@ pub mod checkpoint;
 pub mod child_output;
 pub mod deeds;
 pub mod demo;
+pub mod enclosed;
 pub mod error;
 pub mod handoff;
 pub mod ids;

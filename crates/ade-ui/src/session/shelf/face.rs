@@ -1,0 +1,269 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
+use ade_core::SessionId;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::transition;
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme, Icon, Sizable as _, Size, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, App, Context, Entity, Pixels, Role, SharedString, TestSupportExt, Window, canvas,
+    div,
+};
+
+use super::telling::{Shown, shown};
+use super::tile::{square, told};
+use super::{Landing, Piece, SessionView, Stands};
+use crate::fill;
+use crate::focus::Keyboard as _;
+use crate::ids;
+use crate::motion::{self, Edge, Reveal};
+use crate::tokens::{Type, radius, shelf as shape, space};
+use crate::widgets::row_icon;
+
+const PIECE: &str = "piece";
+const REMOVE: &str = "Remove";
+
+fn uncovered(edge: Edge, is_there: bool, natural: Pixels, body: impl IntoElement) -> AnyElement {
+    let body = h_flex()
+        .w(natural)
+        .h(shape::TILE)
+        .flex_none()
+        .items_center()
+        .opacity(edge.words)
+        .child(body);
+    if is_there {
+        return body.into_any_element();
+    }
+    div()
+        .w(natural * edge.opened)
+        .h(shape::TILE)
+        .flex_none()
+        .overflow_hidden()
+        .child(body)
+        .into_any_element()
+}
+
+fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -> impl IntoElement {
+    let theme = cx.theme();
+    let hover = fill::pressed(cx);
+    let sign = div()
+        .size(shape::CLOSE)
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(theme.popover)
+        .border_1()
+        .border_color(theme.border)
+        .text_color(theme.foreground)
+        .group_hover(REMOVE, move |sign| sign.bg(hover))
+        .child(Icon::new(IconName::X).with_size(Size::Size(shape::CLOSE_SIGN)));
+    div()
+        .id(ids::piece_remove(id))
+        .group(REMOVE)
+        .absolute()
+        .top_0()
+        .right_0()
+        .size(shape::CLOSE_REACH)
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(!always, |reach| {
+            reach
+                .invisible()
+                .group_hover(PIECE, |reach| reach.visible())
+        })
+        .role(Role::Button)
+        .aria_label(REMOVE)
+        .kept_by_keyboard()
+        .on_click(cx.listener(move |view, _, window, cx| {
+            cx.stop_propagation();
+            view.remove_piece(session, id, window, cx);
+        }))
+        .child(sign)
+        .test_support()
+}
+
+fn piece(
+    view: &SessionView,
+    session: SessionId,
+    piece: &Piece,
+    stands: bool,
+    window: &Window,
+    cx: &Context<SessionView>,
+) -> AnyElement {
+    let id = piece.id;
+    let known = piece.shows().and_then(|path| view.shelf.album.face(path));
+    let Shown {
+        square: inside,
+        words,
+        room,
+        spoken,
+        hint,
+    } = shown(piece, known, view.shelf.is_promised(session), window, cx);
+    let is_there = piece.is_there();
+    let is_lost = matches!(piece.stands, Stands::Lost { .. });
+    let edge = match stands {
+        true => Edge::WHOLE,
+        false => Edge::shown(is_there, piece.gone.or(piece.since), window, cx),
+    };
+    let body = h_flex()
+        .id(ids::piece(id))
+        .group(PIECE)
+        .role(Role::Button)
+        .aria_label(spoken)
+        .rounded(radius::LG)
+        .relative()
+        .cursor_pointer()
+        .kept_by_keyboard()
+        .on_click(cx.listener(move |view, _, window, cx| {
+            view.open_piece(session, id, window, cx);
+        }))
+        .on_key_down(cx.listener(move |view, event, window, cx| {
+            view.piece_key(id, event, window, cx);
+        }))
+        .when_some(hint, |body, hint| {
+            body.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        })
+        .child(
+            square(shape::TILE, cx)
+                .child(inside)
+                .child(close(session, id, is_lost, cx)),
+        )
+        .children(words.zip(room).map(|(words, room)| told(words, room, cx)))
+        .when(piece.focus.is_focused(window), |body| {
+            body.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(radius::LG)
+                    .border_2()
+                    .border_color(cx.theme().ring),
+            )
+        })
+        .test_support()
+        .track_focus(&piece.focus);
+    let natural = shape::TILE + room.unwrap_or(space::S2);
+    uncovered(edge, is_there || stands, natural, body)
+}
+
+fn landing(landing: &Landing, stands_alone: bool, window: &Window, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let place = div()
+        .flex_none()
+        .size(shape::TILE)
+        .rounded(radius::LG)
+        .border_1()
+        .border_dashed()
+        .border_color(theme.ring)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(theme.ring)
+        .child(row_icon(IconName::ArrowDownToLine));
+    let words = v_flex()
+        .flex_1()
+        .min_w_0()
+        .pl(space::S3)
+        .justify_center()
+        .child(
+            div()
+                .truncate()
+                .type_body()
+                .text_color(theme.foreground)
+                .child(landing.title),
+        )
+        .child(
+            div()
+                .truncate()
+                .type_note()
+                .text_color(theme.muted_foreground)
+                .child(SharedString::from(landing.note.clone())),
+        );
+    let body = h_flex()
+        .id(ids::SHELF_LANDING)
+        .w_full()
+        .child(place)
+        .child(words)
+        .test_support();
+    let edge = match stands_alone {
+        true => Edge::WHOLE,
+        false => Edge::shown(landing.is_over, landing.since, window, cx),
+    };
+    uncovered(edge, true, shape::TILE + shape::LANDING, body)
+}
+
+pub(in crate::session) fn shelf(
+    view: &mut SessionView,
+    session: SessionId,
+    window: &mut Window,
+    cx: &mut Context<SessionView>,
+) -> Option<AnyElement> {
+    view.turn_the_shelf(session, cx);
+    for path in view.shelf.files(session) {
+        view.look_at(&path, cx);
+    }
+    let state = &view.shelf;
+    let reveal = Reveal::new(&ids::SHELF.into(), state.is_open, state.since, window, cx);
+    let pieces = state.pieces(session);
+    if !reveal.shown() || (pieces.is_empty() && state.landing.is_none()) {
+        state.tall.set(None);
+        return None;
+    }
+    let landed = state
+        .landing
+        .as_ref()
+        .map(|known| landing(known, pieces.is_empty(), window, cx));
+    let row = h_flex()
+        .w_full()
+        .flex_wrap()
+        .gap_y(space::S2)
+        .children(
+            pieces
+                .iter()
+                .map(|known| piece(view, session, known, !state.is_open, window, cx)),
+        )
+        .children(landed);
+    let rows = div()
+        .w_full()
+        .max_h(shape::TILE * shape::ROWS)
+        .overflow_y_scrollbar()
+        .child(row);
+    let tall = state.tall.clone();
+    let rows = div()
+        .relative()
+        .w_full()
+        .pb(space::S3)
+        .child(rows)
+        .child(measured(tall.clone(), cx.entity()));
+    let height = tall.get().map(|natural| {
+        let id = ids::shelf_height(session);
+        transition(id, natural, motion::glides(), window, cx)
+    });
+    let rows = div()
+        .id(ids::SHELF)
+        .w_full()
+        .overflow_hidden()
+        .when_some(height, |rows, height| rows.h(height))
+        .child(rows)
+        .test_support();
+    let shelf = div().w_full().mb(-space::S1).child(reveal.wrap(rows));
+    Some(shelf.into_any_element())
+}
+
+fn measured(tall: Rc<Cell<Option<Pixels>>>, view: Entity<SessionView>) -> impl IntoElement {
+    canvas(
+        move |bounds, window, cx| {
+            let natural = Some(bounds.size.height);
+            if tall.replace(natural) != natural {
+                window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}

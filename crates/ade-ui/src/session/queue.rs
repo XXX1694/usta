@@ -3,7 +3,7 @@ mod when;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, SessionId, TaskSession};
+use ade_core::{AgentStatus, SessionId, TaskSession, enclosed};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -104,16 +104,17 @@ impl SessionView {
                 return sent;
             }
         }
+        self.queue_for(session, text, cx);
+        true
+    }
+
+    pub(super) fn queue_for(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
         let queued = self.queue.wrapped(text);
-        self.queue
-            .pending
-            .entry(session)
-            .or_default()
-            .push_back(queued);
+        let pending = self.queue.pending.entry(session).or_default();
+        pending.push_back(queued);
         self.count_queued(session, cx);
         self.flush_queue(cx);
         cx.notify();
-        true
     }
 
     pub(super) fn queue_first(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
@@ -279,6 +280,16 @@ impl SessionView {
 
 pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
+    let files = enclosed::opened(text).files.len();
+    let enclosed = (files > 0).then(|| {
+        h_flex()
+            .flex_none()
+            .gap(space::S1)
+            .type_note()
+            .text_color(fill::idle(cx))
+            .child(inline_icon(IconName::Paperclip))
+            .child(SharedString::from(files.to_string()))
+    });
     h_flex()
         .id(id)
         .group(ROW_GROUP)
@@ -292,8 +303,9 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .child(SharedString::from(text.replace('\n', " "))),
+                .child(SharedString::from(enclosed::told(text).replace('\n', " "))),
         )
+        .children(enclosed)
         .child(
             div().flex_none().mr(-space::ICON_EDGE).child(
                 remove

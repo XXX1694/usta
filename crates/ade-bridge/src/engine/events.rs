@@ -1,3 +1,4 @@
+use ade_core::enclosed::told;
 use ade_core::{AgentStatus, EventBus, SessionTask, TaskState, TraceKind, TracePayload};
 use serde_json::Value;
 
@@ -223,13 +224,13 @@ impl Live {
         let prompt = without_paste_marks(prompt);
         self.asked = Some(prompt.clone());
         let event = self
-            .trace(TraceKind::Prompt, first_line(&prompt, SUMMARY))
+            .trace(TraceKind::Prompt, first_line(&told(&prompt), SUMMARY))
             .with_payload(TracePayload::Text {
                 text: prompt.clone(),
             });
         bus.publish_trace(event.finished());
         if self.session.prompt.is_empty() {
-            self.session.title = first_line(&prompt, TITLE);
+            self.session.title = first_line(&told(&prompt), TITLE);
             self.session.prompt = prompt;
         }
         self.wake();

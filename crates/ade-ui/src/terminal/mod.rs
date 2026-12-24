@@ -3,6 +3,7 @@ mod keys;
 mod mouse;
 mod paint;
 pub mod palette;
+mod taken;
 mod told;
 
 use std::rc::Rc;
@@ -15,9 +16,9 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{Copy, Paste};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, ClipboardItem, Context, ElementId, EventEmitter, FocusHandle, Focusable,
-    KeyBinding, KeyDownEvent, MouseButton, NoAction, Pixels, Point, Size, Subscription, Task,
-    TestSupportExt, Window, canvas, div, point, size,
+    App, Bounds, ClipboardItem, Context, ElementId, EventEmitter, ExternalPaths, FocusHandle,
+    Focusable, KeyBinding, KeyDownEvent, MouseButton, NoAction, Pixels, Point, Size, Subscription,
+    Task, TestSupportExt, Window, canvas, div, point, size,
 };
 
 use self::ime::TerminalInput;
@@ -289,20 +290,6 @@ impl TerminalView {
         }
     }
 
-    fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.paste_text(&text, cx);
-        }
-    }
-
-    pub fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
-        if let Link::Live(terminal) = &self.link {
-            terminal.paste(text);
-            self.stale = true;
-            cx.notify();
-        }
-    }
-
     fn layout(
         &mut self,
         bounds: Bounds<Pixels>,
@@ -349,6 +336,7 @@ impl Render for TerminalView {
         let painter = cx.entity();
         let input = cx.entity();
         let focus = self.focus.clone();
+        let landed_on = fill::hover(cx);
         div()
             .id(ElementId::from(("terminal", self.key)))
             .key_context(KEY_CONTEXT)
@@ -367,6 +355,8 @@ impl Render for TerminalView {
             .on_mouse_up(MouseButton::Right, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_scroll(cx.listener(Self::scrolled))
+            .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(landed_on))
+            .on_drop(cx.listener(Self::dropped))
             .child(
                 canvas(
                     move |bounds, window, cx| {

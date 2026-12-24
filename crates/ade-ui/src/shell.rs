@@ -1,5 +1,7 @@
 use ade_core::{BusSubscription, EventBus};
-use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
+use gpui_kit::component::{
+    ActiveTheme, ResizableState, WindowExt as _, h_resizable, resizable_panel, v_flex,
+};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Pixels, Subscription, Task, Window, div, px};
 
@@ -28,6 +30,7 @@ use crate::toasts::{self, Toast};
 use crate::tokens::{space, team};
 
 mod columns;
+mod drops;
 mod notes;
 mod slide;
 
@@ -197,6 +200,8 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let takes_files = self.takes_files(cx) && !window.has_active_dialog(cx);
+        carried::takes(takes_files);
         let view = self.cockpit.read(cx);
         let shown = view.view();
         let in_session = shown == CenterView::Session && view.selected_session().is_some();
@@ -308,6 +313,9 @@ impl Render for Shell {
             .bg(theme.background)
             .text_color(theme.foreground)
             .on_drag_move(carried::wakes_the_pointer)
+            .on_drag_move(cx.listener(Self::carried_over))
+            .on_file_drop_exit(cx.listener(|shell, _, _, cx| shell.carried_away(cx)))
+            .on_drop(cx.listener(Self::dropped))
             .child(hints::follow_the_pointer())
             .children(backdrop)
             .child(

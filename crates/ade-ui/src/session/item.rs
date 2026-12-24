@@ -23,6 +23,7 @@ impl SessionView {
         self.count_along(&item, cx);
         if let TimelineItem::Prompt(event) = &item {
             self.keep_paste(event);
+            self.look_at_enclosed(event, cx);
         }
         if let Some(Part::Leads(crew)) = self.crew_at(ix, cx) {
             for member in crew.iter().map(|member| member.key()) {

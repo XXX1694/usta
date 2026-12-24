@@ -18,7 +18,8 @@ use crate::words::Words as _;
 const MODEL_LABEL: &str = "Model";
 const MODEL_HINT: &str = "Model: /model";
 const PLUS_HINT: &str = "Files and commands";
-const MENTION_LABEL: &str = "Mention files…";
+const ADD_LABEL: &str = "Add files…";
+const ADD_KEY: &str = "⌘U";
 const GOAL_LABEL: &str = "Goal";
 const GOAL_HINT: &str = "Work until it is done: /goal";
 const MODE_HINT: &str = "Permissions";
@@ -57,7 +58,7 @@ impl Controls<'_> {
                 .map(|button| self.set(button, cx))
                 .icon(IconName::Paperclip)
                 .idle(cx, !self.enabled)
-                .tooltip(self.hint(MENTION_LABEL))
+                .tooltip(self.hint(ADD_LABEL))
                 .on_click(move |_, window, cx| {
                     view.update(cx, |view, cx| view.attach(window, cx));
                 })
@@ -73,7 +74,7 @@ impl Controls<'_> {
                 let clear = view.clone();
                 let mention = PopupMenuItem::element(|_, cx| {
                     let ink = cx.theme().muted_foreground;
-                    menu_line(IconName::Paperclip, MENTION_LABEL, "@", ink, cx)
+                    menu_line(IconName::Paperclip, ADD_LABEL, ADD_KEY, ink, cx)
                 });
                 let clearing = PopupMenuItem::element(|_, cx| {
                     let ink = cx.theme().danger;

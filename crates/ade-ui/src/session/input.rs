@@ -1,11 +1,13 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use ade_core::enclosed::{self, Opened};
 use ade_core::{AgentKind, SessionId};
-use gpui_kit::{Context, ExternalPaths, PathPromptOptions, Window};
+use gpui_kit::{Context, PathPromptOptions, Window};
 
 use super::SessionView;
 use crate::status::agent_name;
 
+const ADD: &str = "Add";
 const GOAL_PLACEHOLDER: &str = "What done means";
 pub(super) const CARD_OPEN: &str = "Answer above first";
 
@@ -17,26 +19,6 @@ pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
     } else {
         format!("Message {}", agent_name(agent))
     }
-}
-
-pub fn mention_of(path: &Path, root: Option<&Path>) -> String {
-    let inside = root.and_then(|root| path.strip_prefix(root).ok());
-    let shown = inside.unwrap_or(path).to_string_lossy();
-    if shown.contains(char::is_whitespace) {
-        format!("\"{}\"", path.display())
-    } else {
-        format!("@{shown}")
-    }
-}
-
-pub(super) fn mentioned(written: &str, paths: &[PathBuf], root: Option<&Path>) -> String {
-    let mentions: Vec<String> = paths.iter().map(|path| mention_of(path, root)).collect();
-    let glue = if written.is_empty() || written.ends_with(char::is_whitespace) {
-        ""
-    } else {
-        " "
-    };
-    format!("{written}{glue}{} ", mentions.join(" "))
 }
 
 impl SessionView {
@@ -73,11 +55,17 @@ impl SessionView {
             self.send_goal(window, cx);
             return;
         }
-        let text = self.composer.read(cx).value();
+        if self.sends_when_it_is_here(now, window, cx) {
+            return;
+        }
+        let text = self.message(cx);
         let ended = self.shown.filter(|id| self.comes_back(*id, cx));
         if self.queue_or_submit(&text, now, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
+            if let Some(session) = self.shown {
+                self.clear_the_shelf(session, cx);
+            }
             if let Some(ended) = ended {
                 self.resume(ended, window, cx);
             }
@@ -111,33 +99,15 @@ impl SessionView {
         sent
     }
 
-    fn project_root(&self, cx: &Context<Self>) -> Option<PathBuf> {
-        self.cockpit
-            .read(cx)
-            .selected_session()
-            .map(|session| session.project_root.clone())
-    }
-
-    pub(super) fn drop_files(
-        &mut self,
-        dropped: &ExternalPaths,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let root = self.project_root(cx);
-        self.mention(dropped.paths(), root.as_deref(), window, cx);
-    }
-
-    pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(session) = self.shown else {
             return;
         };
-        let root = self.project_root(cx);
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
-            directories: false,
+            directories: true,
             multiple: true,
-            prompt: Some("Mention".into()),
+            prompt: Some(ADD.into()),
         });
         let view = cx.weak_entity();
         window
@@ -147,7 +117,10 @@ impl SessionView {
                 };
                 cx.update(|window, cx| {
                     view.update(cx, |view, cx| {
-                        view.mention_into(session, &paths, root.as_deref(), window, cx);
+                        view.put_files(session, &paths, window, cx);
+                        if view.shown == Some(session) {
+                            view.focus_composer(window, cx);
+                        }
                     })
                     .ok();
                 })
@@ -166,6 +139,15 @@ impl SessionView {
         if drafts.is_empty() {
             return;
         }
+        self.shelf.take_the_promise_back(session);
+        let mut words = Vec::with_capacity(drafts.len());
+        for draft in &drafts {
+            let Opened { words: said, files } = enclosed::opened(draft);
+            let root = self.root_of(session, cx).unwrap_or_default();
+            let files: Vec<PathBuf> = files.into_iter().map(|file| root.join(file)).collect();
+            self.put_files(session, &files, window, cx);
+            words.push(said);
+        }
         let written = self.composer.read(cx).value().to_string();
         let written = match ade_project::is_first_task(&written) {
             true => String::new(),
@@ -176,51 +158,9 @@ impl SessionView {
         } else {
             "\n"
         };
-        let text = format!("{written}{glue}{}", drafts.join("\n"));
-        self.write(text, window, cx);
+        let text = format!("{written}{glue}{}", words.join("\n"));
+        self.write_words(text, window, cx);
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
-    }
-
-    pub fn mention(
-        &mut self,
-        paths: &[PathBuf],
-        root: Option<&Path>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if paths.is_empty() {
-            return;
-        }
-        let text = mentioned(&self.composer.read(cx).value(), paths, root);
-        self.write(text, window, cx);
-        self.composer
-            .update(cx, |composer, cx| composer.focus(window, cx));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_is_mentioned_by_its_path_inside_the_project() {
-        let root = Path::new("/work/harbor_app");
-        assert_eq!(
-            mention_of(Path::new("/work/harbor_app/lib/main.dart"), Some(root)),
-            "@lib/main.dart"
-        );
-        assert_eq!(
-            mention_of(Path::new("/elsewhere/shot.png"), Some(root)),
-            "@/elsewhere/shot.png"
-        );
-        assert_eq!(
-            mention_of(
-                Path::new("/work/harbor_app/docs/release notes.md"),
-                Some(root)
-            ),
-            "\"/work/harbor_app/docs/release notes.md\""
-        );
-        assert_eq!(mention_of(Path::new("/a/b.txt"), None), "@/a/b.txt");
     }
 }
