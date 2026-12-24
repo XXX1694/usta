@@ -17,7 +17,7 @@ use crate::focus::Keyboard as _;
 use crate::format::{counted, disk, split_path};
 use crate::ids;
 use crate::page::{self, Leaf};
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, radius, size, space, width};
 use crate::words::Words as _;
 
 const MOVE_OUT: &str = "Move files out";
@@ -125,7 +125,7 @@ impl List {
             read_out: read_out(files).into(),
             named,
             scroll: ScrollHandle::new(),
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
         }
     }
 
@@ -141,7 +141,9 @@ impl List {
         let list = v_flex()
             .id(ids::LEFT_BEHIND)
             .aria_label(self.read_out.clone())
-            .w_full()
+            .mx(-space::S2)
+            .px(space::S2)
+            .rounded(radius::MD)
             .max_h(size::ROW_SM * ROWS_IN_SIGHT as f32 + size::ROW_SM / 2.)
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
@@ -211,7 +213,10 @@ fn line(own: &Own, cx: &App) -> Div {
                 .truncate()
                 .child(SharedString::from(name)),
         )
-        .child(page::hint(beside, cx).flex_1().min_w(space::S12).truncate())
+        .child(match beside.is_empty() {
+            true => div().flex_1(),
+            false => page::hint(beside, cx).flex_1().min_w(space::S12).truncate(),
+        })
         .child(
             div()
                 .type_meta()
@@ -233,6 +238,7 @@ fn taken_out_row(folder: &TakenOut, cx: &App) -> Stateful<Div> {
     let path = folder.path.clone();
     let name = path.file_name().map(Path::new).unwrap_or(&path);
     page::entry(ids::taken_out(&folder.path))
+        .py(space::S2)
         .gap(space::S4)
         .child(
             div()
