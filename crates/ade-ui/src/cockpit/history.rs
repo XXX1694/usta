@@ -143,8 +143,11 @@ impl Cockpit {
         self.skipped = 0;
         self.receive(batch, cx);
         if let Some(id) = shown
-            && self.state.retell(id, traces)
+            && let Some(is_cut) = self.state.retell(id, traces)
         {
+            if is_cut {
+                self.begins_anew(id);
+            }
             cx.emit(Change::TimelineTrimmed(id));
             cx.notify();
         }

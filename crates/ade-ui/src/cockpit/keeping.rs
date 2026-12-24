@@ -145,6 +145,7 @@ impl Cockpit {
         let recorder = self.keeping.recorder.as_ref();
         self.keeping.outage = recorder.and_then(|recorder| *recorder.borrow());
         self.keeping.is_hurt = false;
+        self.pages.forget_all();
         self.refresh_earlier(cx);
         cx.emit(Change::HistoryRenewed);
         cx.notify();

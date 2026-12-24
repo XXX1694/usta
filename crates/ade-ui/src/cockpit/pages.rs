@@ -56,6 +56,10 @@ impl Pages {
         self.open.remove(&id);
     }
 
+    pub(super) fn forget_all(&mut self) {
+        self.open.clear();
+    }
+
     pub(super) fn begins_at(&self, id: SessionId) -> Option<PageMark> {
         self.open.get(&id)?.begins_at
     }
@@ -90,6 +94,11 @@ impl Cockpit {
         let open = self.pages.open.get(&id).into_iter();
         open.flat_map(|open| open.prompts.iter().rev())
             .map(|(_, text)| text.as_str())
+    }
+
+    pub(super) fn begins_anew(&mut self, id: SessionId) {
+        self.pages.forget(id);
+        self.look_for_earlier(id);
     }
 
     pub(super) fn look_for_earlier(&mut self, id: SessionId) {
@@ -163,28 +172,33 @@ pub(super) fn settled(events: Vec<TraceEvent>) -> impl Iterator<Item = Arc<Trace
 }
 
 impl CockpitState {
-    pub(super) fn retell(&mut self, id: SessionId, stored: LastPage) -> bool {
-        let Some(status) = self.session(id).map(|session| session.agent_status) else {
-            return false;
-        };
+    pub(super) fn retell(&mut self, id: SessionId, stored: LastPage) -> Option<bool> {
+        let status = self.session(id).map(|session| session.agent_status)?;
         let timeline = self.timelines.entry(id).or_default();
         if !stored.page.events.iter().any(|event| timeline.lacks(event)) {
-            return false;
+            return None;
         }
-        let events: Vec<TraceEvent> = stored.crew.into_iter().chain(stored.page.events).collect();
-        self.teams.retell(id, &events, timeline);
-        let begins_at = stored.page.begins_at;
-        let shown = events
-            .into_iter()
-            .filter(|event| begins_at.is_none_or(|from| PageMark::of(event) >= from));
-        timeline.retell(shown);
+        let page = stored.page.events;
+        let everyone: Vec<TraceEvent> = stored.crew.into_iter().chain(page.clone()).collect();
+        self.teams.retell(id, &everyone, timeline);
+        timeline.retell(page);
         if rests(status) {
             timeline.subagents_left();
             self.teams.rests(id);
         }
-        if timeline.len() > TIMELINE_LIMIT {
-            timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
+        Some(self.cut_the_beginning(id))
+    }
+
+    pub(super) fn cut_the_beginning(&mut self, id: SessionId) -> bool {
+        let read_back = self.read_back.get(&id).copied().unwrap_or_default();
+        let Some(timeline) = self.timelines.get_mut(&id) else {
+            return false;
+        };
+        if timeline.len() <= TIMELINE_LIMIT + read_back {
+            return false;
         }
+        timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
+        self.read_back.remove(&id);
         true
     }
 

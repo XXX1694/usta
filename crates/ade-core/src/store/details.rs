@@ -55,7 +55,8 @@ fn garbled() -> FromSqlError {
 
 fn packed(details: &str) -> Vec<u8> {
     let small = compress_to_vec_zlib(details.as_bytes(), EFFORT);
-    let (form, body) = match small.len() < details.len() {
+    let is_worth_it = small.len() < details.len() && details.len() <= LONGEST;
+    let (form, body) = match is_worth_it {
         true => (PACKED, small.as_slice()),
         false => (AS_IT_IS, details.as_bytes()),
     };

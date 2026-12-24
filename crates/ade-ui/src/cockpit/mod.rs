@@ -291,8 +291,7 @@ impl Cockpit {
                 self.release_device(id, cx);
             }
             if let Change::TimelineTrimmed(id) = *change {
-                self.pages.forget(id);
-                self.look_for_earlier(id);
+                self.begins_anew(id);
             }
             cx.emit(*change);
         }

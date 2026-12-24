@@ -1,7 +1,8 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, EventId, SessionId, Store, TaskSession, TraceEvent, TraceKind,
+    AgentStatus, BusEvent, BusRecv, EventId, SessionId, Store, TaskSession, TraceEvent, TraceKind,
     TracePayload,
 };
 use ade_ui::cockpit::Cockpit;
@@ -280,4 +281,35 @@ fn settings_say_what_the_history_weighs(cx: &mut TestAppContext) {
     frame(cx);
     frame(cx);
     assert!(cx.update(|window, _| window.try_find(ids::SETTINGS_HISTORY).is_some()));
+}
+
+#[gpui_kit::test]
+fn what_was_missed_is_read_again_without_a_gap(cx: &mut TestAppContext) {
+    let (chat, cx) = chat(|_| Vec::new(), cx);
+    press(cx, "cmd-l");
+    while !has_focus(cx, ids::FEED_KEYS) {
+        press(cx, "shift-tab");
+    }
+    press(cx, "home");
+    frame(cx);
+    frame(cx);
+    let missed: Vec<_> = (0..100)
+        .map(|number| {
+            spoken(
+                &chat.session,
+                TraceKind::Message,
+                format!("missed {number}"),
+            )
+        })
+        .map(|event| BusEvent::Trace(Arc::new(event)))
+        .collect();
+    chat.store.record(&missed).unwrap();
+    chat.cockpit.update(cx, |cockpit, cx| {
+        cockpit.receive(vec![BusRecv::Lagged(100)], cx);
+    });
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    frame(cx);
+    assert_eq!(chat.rows(cx), whole(chat.session.id, &chat.store));
+    assert!(!chat.has_earlier(cx));
 }

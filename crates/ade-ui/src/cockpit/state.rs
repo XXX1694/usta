@@ -221,10 +221,7 @@ impl CockpitState {
                     change,
                     trimmed_before: timeline.trimmed(),
                 });
-                let read_back = self.read_back.get(&session).copied();
-                if timeline.len() > TIMELINE_LIMIT + read_back.unwrap_or_default() {
-                    timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
-                    self.read_back.remove(&session);
+                if self.cut_the_beginning(session) {
                     changes.push(Change::TimelineTrimmed(session));
                 }
             }
