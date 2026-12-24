@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -48,6 +49,12 @@ fn picture(root: &Path) -> (Vec<u8>, String) {
     let commit = try_git(root, &["cat-file", "commit", "HEAD"]).stdout;
     let is_who = |line: &&[u8]| !line.starts_with(b"committer ") && !line.starts_with(b"author ");
     let lines: Vec<&[u8]> = commit.split(|byte| *byte == b'\n').filter(is_who).collect();
+    let looks_again = "git ls-files -z | xargs -0 touch -h -t 200001010000 2>/dev/null; true";
+    let looked = Command::new("sh")
+        .args(["-c", looks_again])
+        .current_dir(root)
+        .status();
+    assert!(looked.unwrap().success());
     (lines.join(&b'\n'), git(root, &["status", "--porcelain"]))
 }
 
@@ -491,4 +498,30 @@ fn the_limit_of_a_merge_ends_by_the_clock_too() {
     assert!(matches!(ended, Err(GitError::MergeStopped(_))), "{ended:?}");
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
     assert_eq!(under_way(&repo.root), None);
+}
+
+#[test]
+fn a_merge_somebody_is_just_writing_down_is_not_taken_for_ours() {
+    let repo = plain();
+    repo.git(&["branch", "side", "HEAD~1"]);
+    let side = repo.git(&["rev-parse", "side"]);
+    let here = repo.base.join("here");
+    let waits = format!("touch '{}'; while :; do sleep 0.05; done", here.display());
+    repo.hook("pre-merge-commit", &waits);
+    let ended = thread::scope(|scope| {
+        scope.spawn(|| {
+            wait_for(&here);
+            repo.git(&["reset", "--quiet", "--hard"]);
+            let mut mark = fs::File::create(repo.path(".git/MERGE_HEAD")).unwrap();
+            thread::sleep(Duration::from_secs(1));
+            mark.write_all(format!("{side}\n").as_bytes()).unwrap();
+        });
+        bring_in(&repo.root)
+    });
+    assert!(ended.is_err(), "{ended:?}");
+    assert_eq!(
+        repo.read(".git/MERGE_HEAD"),
+        format!("{side}\n"),
+        "{ended:?}"
+    );
 }

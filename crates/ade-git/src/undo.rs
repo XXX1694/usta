@@ -17,8 +17,8 @@ const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
 const HELD: &str = "index.lock";
+const EMPTY_MARK: &str = "MERGE_HEAD.usta";
 const BUSY: Duration = Duration::from_secs(5);
-const A_WRITE: Duration = Duration::from_millis(100);
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 const NEVER_FORWARDS: &str = "no-ff";
 
@@ -103,7 +103,7 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
-        self.finishes_an_empty_mark(root)?;
+        clears_an_empty_mark(root)?;
         if self.has_arrived(&git)? {
             self.clears_what_is_left(&git)?;
             return self.arrives(&git);
@@ -145,18 +145,6 @@ impl Before {
             self.mark(root)?;
         }
         Err(GitError::LeftStanding(Box::new(stopped)))
-    }
-
-    fn finishes_an_empty_mark(&self, root: &Path) -> Result<(), GitError> {
-        let mark = repo::git_dir(&repo::open(root)?)?.join(MERGE_HEAD);
-        let is_empty = || fs::metadata(&mark).is_ok_and(|found| found.len() == 0);
-        if is_empty() {
-            thread::sleep(A_WRITE);
-        }
-        if is_empty() {
-            fs::write(&mark, format!("{}\n", self.theirs))?;
-        }
-        Ok(())
     }
 
     fn takes_back(&self, git: &Git<'_>, root: &Path, is_ours: bool) -> Result<bool, GitError> {
@@ -224,6 +212,24 @@ impl Before {
         }
         Ok(())
     }
+}
+
+fn clears_an_empty_mark(root: &Path) -> Result<(), GitError> {
+    let folder = repo::git_dir(&repo::open(root)?)?;
+    let (mark, aside) = (folder.join(MERGE_HEAD), folder.join(EMPTY_MARK));
+    let is_empty = |place: &Path| fs::metadata(place).is_ok_and(|found| found.len() == 0);
+    if !is_empty(&mark) {
+        return Ok(());
+    }
+    fs::rename(&mark, &aside)?;
+    let begun = Instant::now();
+    while is_empty(&aside) && begun.elapsed() < BUSY {
+        thread::sleep(LOOKS_AGAIN);
+    }
+    if !is_empty(&aside) {
+        let _ = fs::hard_link(&aside, &mark);
+    }
+    Ok(fs::remove_file(&aside)?)
 }
 
 fn differs_from(git: &Git<'_>, tree: &str) -> Result<HashSet<String>, GitError> {
