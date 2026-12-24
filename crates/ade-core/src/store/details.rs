@@ -17,7 +17,7 @@ const PACKED: u8 = 1;
 const GIT: &str = "git ";
 const AT_ONCE: usize = 64;
 const WORTH_GIVING_BACK: u64 = 4 * 1024 * 1024;
-const FOUR: u64 = 4;
+const TENTHS: u64 = 10;
 const OLD: TimeDelta = TimeDelta::days(30);
 
 const OLD_SESSIONS: &str = "SELECT id FROM sessions WHERE updated_at < ?1";
@@ -142,7 +142,7 @@ impl Store {
             let folder = std::path::Path::new(file).with_file_name("");
             disk::free_space(&folder).is_none_or(|room| room > whole.saturating_mul(2))
         });
-        if free < WORTH_GIVING_BACK.max(whole / FOUR) || !has_room {
+        if free < WORTH_GIVING_BACK.max(whole / TENTHS) || !has_room {
             return Ok(false);
         }
         connection.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;

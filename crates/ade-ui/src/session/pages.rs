@@ -27,6 +27,7 @@ impl SessionView {
         let top = self.list.logical_scroll_top().item_ix;
         let cockpit = self.cockpit.read(cx);
         top < NEAR_THE_TOP
+            && !self.list.is_scrollbar_dragging()
             && self.list.bounds_for_item(top).is_some()
             && cockpit.has_earlier(session)
             && !cockpit.is_reading_earlier(session)
