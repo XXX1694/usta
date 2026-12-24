@@ -225,7 +225,8 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let prefs = cx.default_global::<AppPrefs>();
     let mut wanted = prefs.current.clone();
     edit(&mut wanted);
-    let wanted = wanted.within_limits();
+    let mut wanted = wanted.within_limits();
+    wanted.forget_what_was_chosen_since(&prefs.current);
     if wanted == prefs.current {
         return;
     }

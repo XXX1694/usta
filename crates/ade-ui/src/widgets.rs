@@ -12,7 +12,7 @@ use crate::fill;
 use crate::marks::SHELL_ICON;
 use crate::pulse::in_time;
 use crate::status::gate_word;
-use crate::tokens::{Type, mix, motion, size, space, width};
+use crate::tokens::{Type, mix, motion, share, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
     Icon::new(icon).with_size(Size::Size(size::ICON))
@@ -26,13 +26,11 @@ pub fn dot(color: Hsla) -> Div {
     div().size(size::DOT).flex_none().rounded_full().bg(color)
 }
 
-const SPARK_TINT: f32 = 0.12;
-
 fn ink(body: Hsla, cx: &App) -> Ink {
     let theme = cx.theme();
     Ink {
         body,
-        spark: mix(theme.foreground, theme.ring, SPARK_TINT),
+        spark: mix(theme.foreground, theme.ring, share::SPARK),
         glow: theme.success,
     }
 }

@@ -1,4 +1,5 @@
 mod appearance;
+mod written;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -12,6 +13,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize, Tongue};
+pub use self::written::NotUnderstood;
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
 
@@ -65,6 +67,8 @@ pub struct Prefs {
     pub density: Density,
     #[serde(deserialize_with = "known_or_usual")]
     pub tongue: Option<Tongue>,
+    #[serde(skip)]
+    pub not_understood: NotUnderstood,
 }
 
 impl Default for Prefs {
@@ -86,6 +90,7 @@ impl Default for Prefs {
             text_size: TextSize::default(),
             density: Density::default(),
             tongue: None,
+            not_understood: NotUnderstood::default(),
         }
     }
 }
@@ -104,15 +109,17 @@ impl Prefs {
                 });
             }
         };
-        let prefs: Prefs = serde_json::from_str(&text).map_err(|source| PrefsError::Parse {
+        let read = |source| PrefsError::Parse {
             path: path.to_owned(),
             source,
-        })?;
+        };
+        let mut prefs: Prefs = serde_json::from_str(&text).map_err(read)?;
+        prefs.not_understood = written::left_out(serde_json::from_str(&text).map_err(read)?);
         Ok(prefs.within_limits())
     }
 
     pub fn save(&self, path: &Path) -> Result<(), PrefsError> {
-        replace_file(path, &self.clone().within_limits())
+        replace_file(path, &written::whole(&self.clone().within_limits()))
     }
 
     #[must_use]

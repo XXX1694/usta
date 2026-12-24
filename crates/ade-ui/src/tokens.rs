@@ -11,6 +11,7 @@ pub mod home;
 pub mod kit;
 pub mod motion;
 pub mod reading;
+pub mod share;
 pub mod shelf;
 pub mod team;
 pub mod toc;

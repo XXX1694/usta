@@ -75,7 +75,7 @@ impl Screen {
                 }
                 .into(),
                 note: Some(TYPING.into()),
-                color: theme.primary,
+                color: theme.ring,
             },
             State::Live if self.status().time_slow().is_some() => Said {
                 note: Some(SLOW_NOTE.into()),

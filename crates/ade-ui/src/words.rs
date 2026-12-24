@@ -6,10 +6,8 @@ use gpui_kit::{App, FontWeight, Hsla, div, transparent_black};
 
 use crate::fill;
 use crate::look::ActiveLook as _;
-use crate::tokens::press;
+use crate::tokens::{kit, press};
 use crate::widgets::{Idle as _, inline_icon};
-
-const KIT_SHARE: f32 = 0.2;
 
 pub trait Words: Sized {
     fn word(self, ink: Hsla, cx: &App) -> Self;
@@ -22,7 +20,7 @@ pub trait Words: Sized {
 }
 
 fn ground(share: f32, cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(share / KIT_SHARE)
+    cx.theme().foreground.opacity(share / kit::BUTTON_SHARE)
 }
 
 impl Words for Button {

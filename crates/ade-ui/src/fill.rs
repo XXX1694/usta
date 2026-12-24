@@ -47,6 +47,10 @@ pub fn idle(cx: &App) -> Hsla {
     cx.look().ink.idle
 }
 
+pub fn at_rest(cx: &App) -> Hsla {
+    cx.look().ink.at_rest
+}
+
 pub fn control(cx: &App) -> Hsla {
     cx.look().ink.control
 }

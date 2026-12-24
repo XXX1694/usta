@@ -148,6 +148,7 @@ pub struct Ink {
     pub soft: Hsla,
     pub quiet: Hsla,
     pub idle: Hsla,
+    pub at_rest: Hsla,
     pub control: Hsla,
     pub off: Hsla,
 }
@@ -160,6 +161,7 @@ impl Ink {
             ("ink.soft", self.soft),
             ("ink.quiet", self.quiet),
             ("ink.idle", self.idle),
+            ("ink.at_rest", self.at_rest),
             ("ink.control", self.control),
             ("ink.off", self.off),
         ]

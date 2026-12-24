@@ -212,6 +212,7 @@ fn black_is_what_it_was(cx: &mut TestAppContext) {
     assert_eq!(shade(look.ink.off), "#5a5a5a");
     assert_eq!(look.ink.soft, mix(look.ink.quiet, look.ink.text, 0.55));
     assert_eq!(look.ink.idle, mix(look.ground.page, look.ink.quiet, 0.81));
+    assert_eq!(look.ink.at_rest, mix(look.ground.page, look.ink.quiet, 0.6));
     assert_eq!(shade(look.diff.added.alpha(1.)), "#00c853");
     assert_eq!(shade(look.diff.removed.alpha(1.)), "#ff2d3d");
     assert!((look.diff.added.a - 0.1).abs() < 0.003 && (look.diff.removed.a - 0.1).abs() < 0.003);

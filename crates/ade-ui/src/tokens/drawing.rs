@@ -17,4 +17,5 @@ pub const LARGE_EDGE: Pixels = px(24.);
 pub const LARGE_ROOM: Pixels = px(56.);
 pub const GUESSED_ROW: f32 = 74.;
 pub const GUESSED_MESSAGE: f32 = 34.;
+pub const GUESSED_MOMENT: f32 = 56.;
 pub const GUESSED_CHART: f32 = 260.;

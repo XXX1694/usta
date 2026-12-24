@@ -24,7 +24,8 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 
 | File, under `crates/ade-ui/src/` | What it owns |
 | - | - |
-| `theme.rs` | The palette, written once, and window geometry (`layout`) |
+| `look/` | The looks: `ready/*.toml` every value, `parts.rs` the roles, `mod.rs` `cx.look()` and `wear`, `kit.rs` the same roles for the kit |
+| `theme.rs` | The fonts and window geometry (`layout`) |
 | `tokens.rs` | Spacing, sizes, radii, type, motion; `sheet` (the chat), `leaf` (Home), `press` (buttons), `field` (the living code), `entry` |
 | `fill.rs` | Colour roles that the kit has no name for: card, inset, hover, menu row, selected, waiting, idle, added, removed |
 | `words.rs` | How an action looks: `word`, `control`, `commit`, `offered`, `opens` |
@@ -71,31 +72,35 @@ The gallery opens without a store, a bridge or settings, so it is safe to run ne
 
 ## Colour
 
-| Role | Call | Value | Use |
-| - | - | - | - |
-| Ground | `theme.background`, `theme.sidebar`, `theme.title_bar` | `#050505` | everything the eye rests on |
-| Inset | `fill::inset(cx)` | `#0d0d0d` | a code block, the terminal, key caps |
-| Waits | `fill::card(cx)` | `#141414` | the card of an agent that waits, nothing else in the chat |
-| Popover | `theme.popover` | `#161616` | menus, the palette, dialogs, toasts, cursor labels |
-| Hover | `fill::hover(cx)` | `#1a1a1a` | a row or a word under the pointer |
-| Selected | `fill::selected(cx)` | `#222222` | the current row or option, its text in `foreground` |
-| Menu row | `fill::menu_row(cx)` | `#262626` | the lit row of a menu; on a popover the hover fill would not be seen |
-| Pressed | `fill::pressed(cx)` | `#2a2a2a` | a word or a row held down |
-| Hairline | `theme.border` | `#242424` | every 1 px line, written `border_1()`, `border_t_1()` … or `h(layout::HAIRLINE)`, never `border(layout::HAIRLINE)` |
-| Field line | `theme.input` | `#656565` | the line under a field, the edge of a toast |
-| Switch, off | `theme.switch` | `#757575` | |
-| Scrim | `theme.overlay` | black at 65 % | under every dialog, over the whole window |
-| Text | `theme.foreground` | `#ededed` | |
-| Quiet text | `theme.muted_foreground` | `#9b9b9b` | meta, hints, signs in the margin |
-| Control | `fill::control()` | `#c8c8c8` | a live control: Auto, Opus, High, Show all |
-| Readout | `fill::idle(cx)` | `#7f7f7f` | a figure, a chevron, a hint, a task that is still to come. Too dim for a lit row: there it turns into `fill::idle_lit` |
-| Off | `fill::off()` | `#5a5a5a` | what cannot be used now, without a plate |
-| Agent | `theme.primary`, `theme.ring` | `#2ddcc8` | the working agent, progress, focus, the one primary action |
-| Waiting | `fill::waiting(cx)` | `#f7b53c` | what waits for the person: a dot, or the 2 px rule of a waiting card. Never words, a button or a counter |
-| Passed, failed | `theme.success`, `theme.danger` | `#5cd67a`, `#ff7a7a` | short words, dots, figures of a diff |
-| Added, removed | `fill::added()`, `fill::removed()` | `#00c853`, `#ff2d3d` at 10 % | the ground of a diff line. Both have one weight: the red used to shout |
-| Drawn outline | `theme::drawn::EDGE` | `#3d3d3d` | the outline of a node, a lifeline, the base of a chart |
-| Series | `theme::drawn::SERIES` | `#17a998`, `#7d86f2`, `#d0609f`, `#3f9be0`, then `#6a6a6a` | the series of a chart, in this order, never by rank. The order passes the colour blindness checks on the page's black; from the fifth series on everything is the one grey. The accent is only for what the drawing calls the one thing that matters |
+The key is the name of the role in a look file (`crates/ade-ui/src/look/ready/*.toml`); the values are those of the black look.
+
+| Role | Key | Call | Value | Use |
+| - | - | - | - | - |
+| Ground | `ground.page` | `theme.background`, `theme.sidebar`, `theme.title_bar` | `#050505` | everything the eye rests on |
+| Inset | `ground.inset` | `fill::inset(cx)` | `#0d0d0d` | a code block, the terminal, key caps |
+| Waits | `ground.card` | `fill::card(cx)` | `#141414` | the card of an agent that waits, nothing else in the chat |
+| Popover | `ground.popover` | `theme.popover` | `#161616` | menus, the palette, dialogs, toasts, cursor labels |
+| Hover | `ground.hover` | `fill::hover(cx)` | `#1a1a1a` | a row or a word under the pointer |
+| Selected | `ground.selected` | `fill::selected(cx)` | `#222222` | the current row or option, its text in `foreground` |
+| Menu row | `ground.menu` | `fill::menu_row(cx)` | `#262626` | the lit row of a menu; on a popover the hover fill would not be seen |
+| Pressed | `ground.pressed` | `fill::pressed(cx)` | `#2a2a2a` | a word or a row held down |
+| Hairline | `line.hair` | `theme.border` | `#242424` | every 1 px line, written `border_1()`, `border_t_1()` … or `h(layout::HAIRLINE)`, never `border(layout::HAIRLINE)` |
+| Field line | `line.field` | `theme.input` | `#656565` | the line under a field, the edge of a toast |
+| Switch, off | `line.switch` | `theme.switch` | `#757575` | |
+| Scrim | `ground.scrim` | `theme.overlay` | black at 65 % | under every dialog, over the whole window |
+| Text | `ink.text` | `theme.foreground` | `#ededed` | |
+| Quiet text | `ink.quiet` | `theme.muted_foreground` | `#9b9b9b` | meta, hints, signs in the margin |
+| Control | `ink.control` | `fill::control(cx)` | `#c8c8c8` | a live control: Auto, Opus, High, Show all |
+| Readout | `ink.idle` | `fill::idle(cx)` | `#7f7f7f` | a figure, a chevron, a hint, a task that is still to come. Too dim for a lit row: there it turns into `fill::idle_lit` |
+| At rest | `ink.at_rest` | `fill::at_rest(cx)` | `#5f5f5f` | a tool of a row that nobody points at |
+| Off | `ink.off` | `fill::off(cx)` | `#5a5a5a` | what cannot be used now, without a plate |
+| Agent, a word | `accent.agent` | `theme.primary` | `#2ddcc8` | words of the agent and the one primary action |
+| Agent, a sign | `accent.mark` | `theme.ring` | `#2ddcc8` | a ring, a dot, a tick, a rule, progress, the eagle, the line of a field that has the keyboard. A light look needs a deeper turquoise for words than for signs, so never take one for the other |
+| Waiting | `state.waits` | `fill::waiting(cx)` | `#f7b53c` | what waits for the person: a dot, or the 2 px rule of a waiting card. Never words, a button or a counter |
+| Passed, failed | `state.passed`, `state.failed` | `theme.success`, `theme.danger` | `#5cd67a`, `#ff7a7a` | short words, dots, figures of a diff |
+| Added, removed | `diff.added`, `diff.removed` | `fill::added(cx)`, `fill::removed(cx)` | `#00c853`, `#ff2d3d` at 10 % | the ground of a diff line. Both have one weight: the red used to shout |
+| Drawn outline | `drawn.edge` | `cx.look().drawn.edge` | `#3d3d3d` | the outline of a node, a lifeline, the base of a chart |
+| Series | `drawn.series` | `cx.look().drawn.series` | `#17a998`, `#7d86f2`, `#d0609f`, `#3f9be0`, then `#6a6a6a` | the series of a chart, in this order, never by rank. The order passes the colour blindness checks on the page's black; from the fifth series on everything is the one grey. The accent is only for what the drawing calls the one thing that matters |
 
 An agent that shares its role with another working one, or shares a device with it, also gets its own sign: a shape and a colour from its id (`agent_look::sign_of`), one of six shapes in one of four colours. The session's own agent is the turquoise hexagon. Alone, a subagent needs only the icon of its role.
 
