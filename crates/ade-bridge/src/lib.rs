@@ -1,3 +1,6 @@
+#[cfg(test)]
+extern crate self as ade_bridge;
+
 mod agent;
 mod always;
 mod asked;
@@ -9,6 +12,7 @@ mod error;
 mod event;
 mod forwarder;
 mod greeting;
+mod guards;
 mod install;
 mod mended;
 mod orchestrator_guard;
@@ -25,10 +29,19 @@ mod reset;
 mod server;
 mod shell_steps;
 mod status;
+mod supervisor;
 mod tools;
 mod transcript;
 mod trouble;
+mod visit;
 mod window_guard;
+
+#[cfg(test)]
+mod falls_tests;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../tests/all/support/mod.rs"]
+mod support;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -36,8 +49,14 @@ use std::time::Duration;
 
 use ade_core::EventBus;
 use ade_project::Approvals;
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc, watch};
 use tokio::task::JoinHandle;
+
+use engine::{Checks, Engine};
+use guards::Guards;
+use proofs::Proofs;
+use server::{Door, Shared};
+use supervisor::{News, keep_up};
 
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
@@ -47,6 +66,7 @@ pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
 pub use reach::reaches_claude;
 pub use status::StatusLine;
+pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
 pub use transcript::{Entry, Tail};
 
@@ -56,7 +76,10 @@ pub struct Bridge {
     port: u16,
     token: String,
     forwarder: Forwarder,
+    news: News,
     tasks: Vec<JoinHandle<()>>,
+    #[cfg(test)]
+    door: mpsc::UnboundedSender<server::Incoming>,
 }
 
 impl Bridge {
@@ -101,26 +124,49 @@ impl Bridge {
         patience: Duration,
     ) -> Result<Self, BridgeError> {
         let forwarder = Forwarder::at(home);
-        forwarder.write_script()?;
+        if forwarder.write_script()? {
+            forwarder.let_macos_look();
+        }
         let token = new_token()?;
         let (incoming, received) = mpsc::unbounded_channel();
-        let subscription = bus.subscribe();
-        let watched = bus.subscribe();
-        let proofs = tokio::spawn(proofs::collect(home.to_path_buf(), bus.clone(), watched));
-        let checks = engine::Checks {
+        let checks = Checks {
             approvals: Approvals::at(home),
             shell: shell.to_owned(),
             own: incoming.clone(),
         };
-        let (port, server) = server::serve(&token, incoming, tools, patience).await?;
-        let engine = tokio::spawn(engine::Engine::new(bus, checks).run(subscription, received));
+        let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
+        let engine = Arc::new(Mutex::new(Engine::new(bus.clone(), checks, received)));
+        #[cfg(test)]
+        let door = incoming.clone();
+        let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
+        let hatch = Door::open(served)?;
+        let port = hatch.port()?;
+        let news = News::default();
+        let tasks = vec![
+            keep_up(Part::Door, news.clone(), move || hatch.serve()),
+            keep_up(Part::Engine, news.clone(), move || {
+                let engine = Arc::clone(&engine);
+                async move { engine.lock().await.run().await }
+            }),
+            keep_up(Part::Proofs, news.clone(), move || {
+                let proofs = Arc::clone(&proofs);
+                async move { proofs.lock().await.collect().await }
+            }),
+        ];
         forwarder.publish(port, &token)?;
         Ok(Self {
             port,
             token,
             forwarder,
-            tasks: vec![server, engine, proofs],
+            news,
+            tasks,
+            #[cfg(test)]
+            door,
         })
+    }
+
+    pub fn falls(&self) -> watch::Receiver<Falls> {
+        self.news.subscribe()
     }
 
     pub fn port(&self) -> u16 {

@@ -35,76 +35,103 @@ struct Due {
     task: Task,
 }
 
-pub(crate) async fn collect(home: PathBuf, bus: EventBus, mut heard: BusSubscription) {
-    let mut places: HashMap<SessionId, Place> = HashMap::new();
-    let mut points: HashMap<SessionId, String> = HashMap::new();
-    let mut tasks: HashMap<SessionId, Task> = HashMap::new();
-    loop {
-        match heard.recv().await {
-            BusRecv::Event(BusEvent::Session(session)) => {
-                let place = Place {
-                    folder: session.project_root.clone(),
-                    is_at_work: is_at_work(&session),
-                };
-                if place.is_at_work {
-                    let others = tasks.iter_mut().filter(|(id, _)| **id != session.id);
-                    for (_, task) in others {
-                        task.beside.insert(place.folder.clone());
+pub(crate) struct Proofs {
+    home: PathBuf,
+    bus: EventBus,
+    heard: BusSubscription,
+    places: HashMap<SessionId, Place>,
+    points: HashMap<SessionId, String>,
+    tasks: HashMap<SessionId, Task>,
+}
+
+impl Proofs {
+    pub(crate) fn of(home: &Path, bus: &EventBus) -> Self {
+        Self {
+            home: home.to_path_buf(),
+            heard: bus.subscribe(),
+            bus: bus.clone(),
+            places: HashMap::new(),
+            points: HashMap::new(),
+            tasks: HashMap::new(),
+        }
+    }
+
+    pub(crate) async fn collect(&mut self) {
+        let Self {
+            home,
+            bus,
+            heard,
+            places,
+            points,
+            tasks,
+        } = self;
+        loop {
+            match heard.recv().await {
+                BusRecv::Event(BusEvent::Session(session)) => {
+                    let place = Place {
+                        folder: session.project_root.clone(),
+                        is_at_work: is_at_work(&session),
+                    };
+                    if place.is_at_work {
+                        let others = tasks.iter_mut().filter(|(id, _)| **id != session.id);
+                        for (_, task) in others {
+                            task.beside.insert(place.folder.clone());
+                        }
+                    }
+                    places.insert(session.id, place);
+                    if has_come_to_rest(&session)
+                        && let Some(task) = tasks.remove(&session.id)
+                    {
+                        let due = Due {
+                            session: session.id,
+                            task,
+                        };
+                        tokio::spawn(write_down(home.clone(), bus.clone(), due));
                     }
                 }
-                places.insert(session.id, place);
-                if has_come_to_rest(&session)
-                    && let Some(task) = tasks.remove(&session.id)
-                {
-                    let due = Due {
-                        session: session.id,
-                        task,
-                    };
-                    tokio::spawn(write_down(home.clone(), bus.clone(), due));
-                }
-            }
-            BusRecv::Event(BusEvent::Checkpoint(session, news)) => {
-                if let CheckpointNews::Taken(point) = news.as_ref() {
-                    points.insert(session, point.id.clone());
-                    if let Some(task) = tasks.get_mut(&session) {
-                        task.point.get_or_insert_with(|| point.id.clone());
+                BusRecv::Event(BusEvent::Checkpoint(session, news)) => {
+                    if let CheckpointNews::Taken(point) = news.as_ref() {
+                        points.insert(session, point.id.clone());
+                        if let Some(task) = tasks.get_mut(&session) {
+                            task.point.get_or_insert_with(|| point.id.clone());
+                        }
                     }
                 }
-            }
-            BusRecv::Event(BusEvent::Trace(event)) => {
-                let session = event.session_id;
-                if let Some(asked) = asked_in(&event) {
-                    let proof = Proof::begins(session, asked, event.started_at);
-                    let folder = places
-                        .get(&session)
-                        .map(|place| place.folder.clone())
-                        .unwrap_or_default();
-                    let beside = places
-                        .iter()
-                        .filter(|(id, place)| **id != session && place.is_at_work)
-                        .map(|(_, place)| place.folder.clone())
-                        .collect();
-                    let task = Task {
-                        proof,
-                        folder,
-                        point: points.remove(&session),
-                        last_words: None,
-                        beside,
-                    };
-                    tasks.insert(session, task);
-                } else if let Some(task) = tasks.get_mut(&session) {
-                    task.hear(&event);
+                BusRecv::Event(BusEvent::Trace(event)) => {
+                    let session = event.session_id;
+                    if let Some(asked) = asked_in(&event) {
+                        let proof = Proof::begins(session, asked, event.started_at);
+                        let folder = places
+                            .get(&session)
+                            .map(|place| place.folder.clone())
+                            .unwrap_or_default();
+                        let beside = places
+                            .iter()
+                            .filter(|(id, place)| **id != session && place.is_at_work)
+                            .map(|(_, place)| place.folder.clone())
+                            .collect();
+                        let task = Task {
+                            proof,
+                            folder,
+                            point: points.remove(&session),
+                            last_words: None,
+                            beside,
+                        };
+                        tasks.insert(session, task);
+                    } else if let Some(task) = tasks.get_mut(&session) {
+                        task.hear(&event);
+                    }
                 }
+                BusRecv::Event(BusEvent::SessionDeleted(session)) => {
+                    tasks.remove(&session);
+                    points.remove(&session);
+                    places.remove(&session);
+                    let gone = home.join(FOLDER).join(session.to_string());
+                    let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(gone)).await;
+                }
+                BusRecv::Closed => return,
+                _ => {}
             }
-            BusRecv::Event(BusEvent::SessionDeleted(session)) => {
-                tasks.remove(&session);
-                points.remove(&session);
-                places.remove(&session);
-                let gone = home.join(FOLDER).join(session.to_string());
-                let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(gone)).await;
-            }
-            BusRecv::Closed => return,
-            _ => {}
         }
     }
 }

@@ -57,7 +57,7 @@ pub(crate) fn output_while(
     limit: &Limit,
     mut is_alone: impl FnMut() -> bool,
 ) -> io::Result<Ended> {
-    lead_a_session(command);
+    lead_a_session_that_can_be_interrupted(command);
     let mut child = command
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -90,10 +90,13 @@ pub(crate) fn output_while(
     }))
 }
 
-fn lead_a_session(command: &mut Command) {
+fn lead_a_session_that_can_be_interrupted(command: &mut Command) {
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::signal(libc::SIGINT, libc::SIG_DFL) == libc::SIG_ERR {
                 return Err(io::Error::last_os_error());
             }
             Ok(())

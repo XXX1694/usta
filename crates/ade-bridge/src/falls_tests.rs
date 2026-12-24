@@ -1,0 +1,172 @@
+use std::time::Duration;
+
+use ade_core::{
+    EventBus, PermissionDecision, SessionId, TaskSession, TraceEvent, TracePayload, UserReply,
+};
+use serde_json::{Value, json};
+
+use tokio::sync::mpsc::unbounded_channel;
+
+use crate::guards::Guards;
+use crate::server::{Door, Incoming, Shared};
+use crate::support::{Answered, Rig, bash, hook, post, rig};
+
+const AT_ONCE: Duration = Duration::from_secs(1);
+
+async fn orchestrating() -> Rig {
+    let mut rig = rig().await;
+    let session = TaskSession::new("Leads", "", "/Users/dev/work/harbor").orchestrating(true);
+    rig.bus.publish_session(session.clone());
+    rig.session = session;
+    rig
+}
+
+fn falls(rig: &Rig) {
+    rig.bridge
+        .door
+        .send(Incoming::Fall(rig.session.id))
+        .unwrap();
+}
+
+async fn is_denied(rig: &Rig, call: Value) -> bool {
+    let body = hook("PreToolUse", call);
+    let asked = rig.send("/ask/PreToolUse", &body);
+    let (status, said) = tokio::time::timeout(AT_ONCE, asked).await.unwrap();
+    assert!(status == 200 || status == 204, "{status}");
+    said.contains("\"deny\"")
+}
+
+fn edit() -> Value {
+    json!({ "tool_name": "Edit", "tool_input": { "file_path": "/work/src/lib.rs" } })
+}
+
+async fn the_bans_hold(rig: &Rig) {
+    assert!(is_denied(rig, edit()).await);
+    assert!(is_denied(rig, bash("toolu_open", "open -a Simulator")).await);
+    assert!(!is_denied(rig, bash("toolu_list", "ls")).await);
+}
+
+fn allow(rig: &Rig, card: &TraceEvent) {
+    let TracePayload::Permission { request_id, .. } = &card.payload else {
+        panic!("not a permission card");
+    };
+    rig.bus.publish_reply(UserReply::Permission {
+        session_id: card.session_id,
+        request_id: request_id.clone(),
+        decision: PermissionDecision::AllowOnce,
+        reason: None,
+    });
+}
+
+async fn is_allowed(answer: Answered) -> bool {
+    let (status, said) = tokio::time::timeout(AT_ONCE, answer)
+        .await
+        .unwrap()
+        .unwrap();
+    status == 200 && said.contains("\"allow\"")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_engine_that_fell_is_raised_and_the_next_hook_gets_its_answer() {
+    let mut rig = orchestrating().await;
+    the_bans_hold(&rig).await;
+    let (before, kept) = rig.asks(bash("toolu_kept", "make")).await;
+
+    falls(&rig);
+    the_bans_hold(&rig).await;
+
+    let (after, card) = rig.asks(bash("toolu_next", "make test")).await;
+    allow(&rig, &card);
+    assert!(is_allowed(after).await);
+    allow(&rig, &kept);
+    assert!(is_allowed(before).await);
+    the_bans_hold(&rig).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_bans_hold_and_nobody_waits_long_while_there_is_no_engine() {
+    let rig = orchestrating().await;
+    let mut falls = rig.bridge.falls();
+    for _ in 0..5 {
+        self::falls(&rig);
+    }
+    let is_down = falls.wait_for(|falls| falls.is_deaf());
+    drop(
+        tokio::time::timeout(AT_ONCE, is_down)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    for _ in 0..3 {
+        the_bans_hold(&rig).await;
+    }
+    let stands = falls.wait_for(|falls| !falls.is_deaf());
+    drop(
+        tokio::time::timeout(AT_ONCE * 20, stands)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    the_bans_hold(&rig).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn many_falls_in_many_sessions_are_one_piece_of_news() {
+    let mut rig = orchestrating().await;
+    let news = rig.bridge.falls();
+    assert_eq!(news.borrow().series(), 0);
+    let mut sessions = vec![rig.session.clone()];
+    for _ in 0..3 {
+        let next = TaskSession::new("One more", "", "/Users/dev/work/harbor");
+        rig.bus.publish_session(next.clone());
+        sessions.push(next);
+    }
+    for session in sessions {
+        rig.session = session;
+        falls(&rig);
+    }
+    let (after, card) = rig.asks(bash("toolu_next", "make")).await;
+    allow(&rig, &card);
+    assert!(is_allowed(after).await);
+    assert_eq!(news.borrow().series(), 1);
+    assert!(!news.borrow().is_deaf());
+    assert_eq!(news.borrow().said(), "a test dropped the engine");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_that_was_on_its_way_when_the_engine_fell_is_asked_again() {
+    let mut rig = orchestrating().await;
+    falls(&rig);
+    let session = rig.session.clone();
+    let (answer, card) = rig.asks(bash("toolu_1", "make")).await;
+    rig.bridge.door.send(Incoming::Fall(session.id)).unwrap();
+    rig.quiet().await;
+    allow(&rig, &card);
+    assert!(is_allowed(answer).await);
+    let cards = rig.rows().into_iter().filter(|row| row.id == card.id);
+    assert_eq!(cards.count(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_door_that_fell_opens_on_the_same_port_and_nobody_is_turned_away() {
+    let (incoming, mut heard) = unbounded_channel();
+    let guards = Guards::on(&EventBus::new(16));
+    let shared = Shared::new("token", incoming, guards, None, AT_ONCE);
+    let door = Door::open(shared).unwrap();
+    let port = door.port().unwrap();
+    let session = SessionId::new().to_string();
+    let first = tokio::spawn(door.serve());
+    first.abort();
+    assert!(first.await.unwrap_err().is_cancelled());
+
+    let body = hook("Stop", json!({}));
+    let knocks = tokio::spawn(async move {
+        post(port, "/notify/Stop", Some("token"), Some(&session), &body).await
+    });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!knocks.is_finished());
+    let _second = tokio::spawn(door.serve());
+    let answered = tokio::time::timeout(AT_ONCE, knocks).await.unwrap();
+    assert_eq!(answered.unwrap().0, 204);
+    assert!(matches!(heard.recv().await, Some(Incoming::Event { .. })));
+}
