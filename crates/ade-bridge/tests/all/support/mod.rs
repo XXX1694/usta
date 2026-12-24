@@ -113,6 +113,25 @@ pub fn macos_has_looked_at(script: &Path) {
     assert!(looked.status().unwrap().success());
 }
 
+pub fn pending_card(event: &BusEvent) -> Option<String> {
+    let BusEvent::Trace(trace) = event else {
+        return None;
+    };
+    match &trace.payload {
+        TracePayload::Permission {
+            request_id,
+            decision: None,
+            ..
+        } => Some(request_id.clone()),
+        TracePayload::Question {
+            request_id,
+            answer: None,
+            ..
+        } => Some(request_id.clone()),
+        _ => None,
+    }
+}
+
 pub fn waiting_card(event: &BusEvent) -> Option<TraceEvent> {
     match event {
         BusEvent::Trace(trace)

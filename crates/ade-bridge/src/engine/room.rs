@@ -1,19 +1,18 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use ade_core::{AgentStatus, EventBus, GoBack, ProjectId, TaskSession, UserReply};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, error::SendError, unbounded_channel};
 use tokio::sync::{Mutex, oneshot};
-use tokio::task::JoinHandle;
 
 use super::Live;
 use super::gates::Checks;
 use super::keeper::Told;
 use crate::event::HookKind;
 use crate::server::Incoming;
-use crate::supervisor::{Ended, News, Part, keep_up};
+use crate::supervisor::{Ended, Kept, News, Part, keep_up};
 
 pub(super) struct Desk {
     pub(super) bus: EventBus,
@@ -52,6 +51,16 @@ struct Seen {
     is_at_work: AtomicBool,
     is_watched: AtomicBool,
     beginnings: AtomicUsize,
+    is_busy: AtomicBool,
+    done: AtomicU64,
+}
+
+impl Seen {
+    fn moves_on(&self, last: &AtomicU64) -> bool {
+        let done = self.done.load(Ordering::SeqCst);
+        let has_moved = last.swap(done, Ordering::SeqCst) != done;
+        has_moved || !self.is_busy.load(Ordering::SeqCst)
+    }
 }
 
 type Errands = Arc<Mutex<UnboundedReceiver<Errand>>>;
@@ -62,7 +71,7 @@ pub(super) struct Room {
     live: Arc<Mutex<Live>>,
     seen: Arc<Seen>,
     queue: Option<UnboundedSender<Errand>>,
-    worker: Option<JoinHandle<()>>,
+    worker: Option<Kept>,
 }
 
 impl Room {
@@ -107,7 +116,7 @@ impl Room {
         self.worker = Some(self.set_to_work(errands, desk));
     }
 
-    fn set_to_work(&self, errands: UnboundedReceiver<Errand>, desk: &Arc<Desk>) -> JoinHandle<()> {
+    fn set_to_work(&self, errands: UnboundedReceiver<Errand>, desk: &Arc<Desk>) -> Kept {
         let errands: Errands = Arc::new(Mutex::new(errands));
         let (live, seen, news) = (
             Arc::clone(&self.live),
@@ -115,7 +124,9 @@ impl Room {
             desk.news.clone(),
         );
         let desk = Arc::clone(desk);
-        keep_up(Part::Session, news, move || {
+        let (watched, last) = (Arc::clone(&self.seen), AtomicU64::new(u64::MAX));
+        let pulse = move || std::future::ready(watched.moves_on(&last));
+        keep_up(Part::Session, news, pulse, move || {
             work(
                 Arc::clone(&live),
                 Arc::clone(&errands),
@@ -127,14 +138,8 @@ impl Room {
 
     pub(super) fn leave(mut self, desk: &Arc<Desk>) {
         self.give(Errand::Goodbye, desk);
-        self.worker = None;
-    }
-}
-
-impl Drop for Room {
-    fn drop(&mut self) {
-        if let Some(worker) = &self.worker {
-            worker.abort();
+        if let Some(worker) = self.worker.take() {
+            worker.leave_alone();
         }
     }
 }
@@ -143,13 +148,16 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
     let mut live = live.lock().await;
     let mut errands = errands.lock().await;
     live.settle_what_was_at_hand(&desk.bus);
+    seen.is_busy.store(false, Ordering::SeqCst);
     while let Some(errand) = errands.recv().await {
-        let begins = errand.begins_work();
-        if begins {
+        if errand.begins_work() {
             seen.beginnings.fetch_sub(1, Ordering::SeqCst);
             seen.is_at_work.store(true, Ordering::SeqCst);
         }
+        seen.is_busy.store(true, Ordering::SeqCst);
         live.does(errand, &desk).await;
+        seen.done.fetch_add(1, Ordering::SeqCst);
+        seen.is_busy.store(false, Ordering::SeqCst);
         let works = live.session.agent_status == AgentStatus::Working;
         seen.is_at_work.store(live.is_at_work(), Ordering::SeqCst);
         seen.is_watched

@@ -1,34 +1,28 @@
+mod checks;
 mod rows;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use ade_core::{
-    AgentStatus, EventBus, EventId, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind,
-    TracePayload,
-};
-use ade_project::gates::{self, FilesState, Progress, Report};
-use ade_project::{Approvals, Gates};
+use ade_core::{AgentStatus, EventBus, EventId, GateStatus, TraceEvent, TraceKind, TracePayload};
+use ade_project::Gates;
+use ade_project::gates::{FilesState, Progress, Report};
 use serde_json::json;
-use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
 
 use super::Live;
 use super::asks::Answer;
-use super::keeper::Told;
 use super::turn::Turn;
 use crate::agent::Agent;
 use crate::describe::said_line;
-use crate::server::Incoming;
 use crate::visit::Visit;
+pub(crate) use checks::Checks;
 use rows::{could_not_run, not_run_again, settled, still_failing};
 
 const SUMMARY: usize = 120;
 const FINISHED: &str = "Finished";
 const FIXING: &str = "Fixing what the checks found";
 const STOPPED: &str = "Checks stopped";
-const ANSWERED_ELSEWHERE_WITHIN: Duration = Duration::from_secs(1);
 const TRIES_BEFORE_THINKING: u32 = 3;
 const LOGS: &str = "usta-checks";
 const THINK_AGAIN: &str = "This is the second fix in a row that did not make the same check pass. \
@@ -79,94 +73,6 @@ impl GateMemory {
         self.failed = failed;
         self.passed = passed;
         again
-    }
-}
-
-#[derive(Clone)]
-pub(crate) struct Checks {
-    pub(crate) approvals: Approvals,
-    pub(crate) shell: String,
-    pub(crate) own: UnboundedSender<Incoming>,
-}
-
-impl Checks {
-    pub(super) async fn approved(&self, project: ProjectId) -> Option<Gates> {
-        let approvals = self.approvals.clone();
-        let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
-        loaded.await.ok()?.ok()?
-    }
-
-    pub(super) fn tell_of_files(&self, session: SessionId, told: Told) {
-        let _ = self.own.send(Incoming::Files { session, told });
-    }
-
-    pub(super) fn look_again(&self, session: SessionId, visit: Visit) {
-        let own = self.own.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(ANSWERED_ELSEWHERE_WITHIN).await;
-            let _ = own.send(Incoming::Abandoned {
-                session,
-                visit,
-                expired: true,
-            });
-        });
-    }
-
-    fn start(
-        &self,
-        session: SessionId,
-        run: u64,
-        project: ProjectId,
-        folder: PathBuf,
-        memory: GateMemory,
-    ) -> JoinHandle<()> {
-        let Checks {
-            approvals,
-            shell,
-            own,
-        } = self.clone();
-        tokio::spawn(async move {
-            let tell = |step: Step| {
-                let _ = own.send(Incoming::Checked { session, run, step });
-            };
-            let approved = tokio::task::spawn_blocking(move || approvals.load(project)).await;
-            let plan = match approved {
-                Ok(Ok(Some(plan))) if !plan.checks.is_empty() => plan,
-                Ok(Err(error)) => {
-                    tracing::warn!(%error, "the approved checks cannot be read");
-                    return tell(Step::Nothing);
-                }
-                _ => return tell(Step::Nothing),
-            };
-            let before = FilesState::of(&folder).await;
-            let known = before.map(|files| Passed {
-                plan: plan.clone(),
-                files,
-            });
-            if known.is_some() && known == memory.passed {
-                return tell(Step::Unchanged(plan));
-            }
-            let ordered = plan.starting_with(&memory.failed);
-            let report = gates::run(&shell, &folder, &ordered, |progress| {
-                tell(Step::Progress(progress))
-            })
-            .await;
-            let is_still = report.passed() && FilesState::of(&folder).await == before;
-            let logs = memory.logs;
-            let written = tokio::task::spawn_blocking(move || {
-                let told = report.for_agent_keeping(logs.as_deref());
-                (report, told)
-            });
-            let Ok((report, told)) = written.await else {
-                return tell(Step::Nothing);
-            };
-            tell(Step::Done {
-                report,
-                told,
-                passed: known.filter(|_| is_still),
-                retries: plan.retries,
-            });
-        })
     }
 }
 
@@ -235,11 +141,9 @@ impl Live {
         }
         match step {
             Step::Nothing => {
-                if let Some(mut run) = self.gate.take() {
-                    release(&mut run, None);
-                    self.session.gate_status = GateStatus::NotRun;
-                    self.end_turn(run.said);
-                }
+                let said = self.gate.as_ref().map(|run| run.said.clone());
+                self.drop_checks(bus);
+                self.end_turn(said.unwrap_or_else(|| FINISHED.to_owned()));
             }
             Step::Unchanged(plan) => {
                 if let Some(mut run) = self.gate.take() {

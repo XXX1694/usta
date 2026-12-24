@@ -4,13 +4,18 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
+#[cfg(test)]
+use tokio::task::AbortHandle;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 
 const CALM: Duration = Duration::from_secs(60);
 const FIRST_PAUSE: Duration = Duration::from_millis(200);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 const LONGEST_BEHIND_THE_DOOR: Duration = Duration::from_secs(1);
+const LOOKS_EVERY: Duration = Duration::from_secs(5);
+const MOST_SILENT: u32 = 3;
 const ENDED: &str = "it ended by itself";
+const SILENT: &str = "it did not answer";
 const PANICKED: &str = "it panicked";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +24,7 @@ pub enum Part {
     Engine,
     Session,
     Proofs,
+    Address,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,14 +37,14 @@ impl Part {
     fn longest_pause(self) -> Duration {
         match self {
             Part::Door => LONGEST_BEHIND_THE_DOOR,
-            Part::Engine | Part::Session | Part::Proofs => LONGEST_PAUSE,
+            Part::Engine | Part::Session | Part::Proofs | Part::Address => LONGEST_PAUSE,
         }
     }
 
     fn hears_the_agents(self) -> bool {
         match self {
             Part::Door | Part::Engine => true,
-            Part::Session | Part::Proofs => false,
+            Part::Session | Part::Proofs | Part::Address => false,
         }
     }
 }
@@ -49,6 +55,7 @@ pub struct Falls {
     last: Option<Instant>,
     down: u32,
     said: String,
+    is_misled: bool,
 }
 
 impl Falls {
@@ -74,6 +81,14 @@ impl Falls {
         self.down > 0
     }
 
+    pub fn address_changed(&mut self, is_changed: bool) -> bool {
+        std::mem::replace(&mut self.is_misled, is_changed) != is_changed
+    }
+
+    pub fn is_misled(&self) -> bool {
+        self.is_misled
+    }
+
     pub fn said(&self) -> &str {
         &self.said
     }
@@ -95,24 +110,75 @@ fn why(ended: Result<Ended, JoinError>) -> String {
     }
 }
 
-pub(crate) fn keep_up<W>(
+pub(crate) struct Kept {
+    task: Option<JoinHandle<()>>,
+    #[cfg(test)]
+    running: watch::Receiver<Option<AbortHandle>>,
+}
+
+impl Kept {
+    #[cfg(test)]
+    pub(crate) async fn falls(&mut self) {
+        let running = self.running.wait_for(Option::is_some).await;
+        let running = running.ok().and_then(|running| running.clone());
+        if let Some(running) = running {
+            running.abort();
+        }
+    }
+
+    pub(crate) fn leave_alone(mut self) {
+        self.task = None;
+    }
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        if let Some(task) = &self.task {
+            task.abort();
+        }
+    }
+}
+
+pub(crate) async fn always_beats() -> bool {
+    true
+}
+
+async fn falls_silent<P: Future<Output = bool>>(pulse: &mut impl FnMut() -> P) {
+    let mut silent = 0;
+    while silent < MOST_SILENT {
+        tokio::time::sleep(LOOKS_EVERY).await;
+        silent = if pulse().await { 0 } else { silent + 1 };
+    }
+}
+
+pub(crate) fn keep_up<W, P>(
     part: Part,
     news: News,
+    mut pulse: impl FnMut() -> P + Send + 'static,
     mut begin: impl FnMut() -> W + Send + 'static,
-) -> JoinHandle<()>
+) -> Kept
 where
     W: Future<Output = Ended> + Send + 'static,
+    P: Future<Output = bool> + Send + 'static,
 {
-    tokio::spawn(async move {
+    #[cfg(test)]
+    let (shows, running_now) = watch::channel(None);
+    let task = tokio::spawn(async move {
         let mut pause = Duration::ZERO;
         loop {
             let began = Instant::now();
             let mut running = JoinSet::new();
-            running.spawn(begin());
-            let said = match running.join_next().await {
-                None | Some(Ok(Ended::Done)) => return,
-                Some(ended) => why(ended),
+            let _handle = running.spawn(begin());
+            #[cfg(test)]
+            shows.send_replace(Some(_handle));
+            let said = tokio::select! {
+                ended = running.join_next() => match ended {
+                    None | Some(Ok(Ended::Done)) => return,
+                    Some(ended) => why(ended),
+                },
+                () = falls_silent(&mut pulse) => SILENT.to_owned(),
             };
+            drop(running);
             if began.elapsed() >= CALM {
                 pause = Duration::ZERO;
             }
@@ -126,7 +192,12 @@ where
             news.send_modify(|falls| falls.stands(part));
             pause = (pause * 2).clamp(FIRST_PAUSE, part.longest_pause());
         }
-    })
+    });
+    Kept {
+        task: Some(task),
+        #[cfg(test)]
+        running: running_now,
+    }
 }
 
 #[cfg(test)]
@@ -141,7 +212,7 @@ mod tests {
         let mut falls = news.subscribe();
         let begun = Arc::new(AtomicU32::new(0));
         let counted = Arc::clone(&begun);
-        let kept = keep_up(Part::Proofs, news, move || {
+        let kept = keep_up(Part::Proofs, news, always_beats, move || {
             let nth = counted.fetch_add(1, Ordering::SeqCst);
             async move {
                 assert!(nth.is_multiple_of(2), "the odd ones panic");
@@ -149,7 +220,7 @@ mod tests {
             }
         });
         tokio::time::sleep(Duration::from_millis(1_000)).await;
-        kept.abort();
+        drop(kept);
         let times = begun.load(Ordering::SeqCst);
         assert!((3..=4).contains(&times), "0, 200, 400, 800 ms: {times}");
         let told = falls.borrow_and_update().clone();
@@ -161,9 +232,38 @@ mod tests {
     async fn a_part_that_is_done_is_left_in_peace() {
         let news = News::default();
         let falls = news.subscribe();
-        let kept = keep_up(Part::Session, news, || async { Ended::Done });
-        kept.await.unwrap();
+        let mut kept = keep_up(Part::Session, news, always_beats, || async { Ended::Done });
+        kept.task.take().unwrap().await.unwrap();
         assert_eq!(falls.borrow().series(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_part_that_says_nothing_is_raised_and_a_slow_one_is_not() {
+        let news = News::default();
+        let falls = news.subscribe();
+        let begun = Arc::new(AtomicU32::new(0));
+        let (counted, asked) = (Arc::clone(&begun), Arc::new(AtomicU32::new(0)));
+        let _kept = keep_up(
+            Part::Engine,
+            news,
+            move || {
+                let nth = asked.fetch_add(1, Ordering::SeqCst);
+                async move { nth < 6 && nth % 3 == 2 }
+            },
+            move || {
+                counted.fetch_add(1, Ordering::SeqCst);
+                std::future::pending()
+            },
+        );
+        tokio::time::sleep(LOOKS_EVERY * 8 + LOOKS_EVERY / 2).await;
+        assert_eq!(
+            begun.load(Ordering::SeqCst),
+            1,
+            "two silent looks are not three"
+        );
+        tokio::time::sleep(LOOKS_EVERY).await;
+        assert_eq!(begun.load(Ordering::SeqCst), 2);
+        assert_eq!(falls.borrow().said(), SILENT);
     }
 
     #[test]

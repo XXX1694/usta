@@ -29,3 +29,4 @@ tracing.workspace = true
 [dev-dependencies]
 ade-terminal.workspace = true
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

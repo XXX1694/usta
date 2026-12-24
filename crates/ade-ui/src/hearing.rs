@@ -40,7 +40,7 @@ impl Ear {
         let ear = self.clone();
         async move {
             let tools = Arc::new(ear.toolbox.clone());
-            Bridge::start_serving(&ear.home, ear.bus.clone(), tools)
+            Bridge::start_unannounced(&ear.home, ear.bus.clone(), tools)
                 .await
                 .map_err(|error| error.to_string())
         }
@@ -63,13 +63,14 @@ pub fn settle(
     match bridge {
         Ok(bridge) => {
             let (installer, server) = (bridge.installer(), ear.server());
-            let falls = bridge.falls();
+            let (falls, address) = (bridge.falls(), bridge.address());
             let toolbox = ear.toolbox;
             heard.replace((Some(bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
             quit::end_runs_first(move || playing.end_runs(), cx);
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.hears(falls, cx);
+                cockpit.lets_agents_in(address, cx);
                 cockpit.use_hooks(installer, cx);
                 cockpit.use_tools(toolbox, server, cx);
                 cockpit.probe_devices(cx);

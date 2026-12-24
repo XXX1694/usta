@@ -45,8 +45,8 @@ impl Line {
         let mut stream = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
         let look = format!(
             "GET /alive HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
-             X-Usta-Session: {}\r\n\r\n",
-            self.session
+             Authorization: Bearer {}\r\nX-Usta-Session: {}\r\n\r\n",
+            self.token, self.session
         );
         stream.write_all(look.as_bytes()).await.unwrap();
         super::answer_on(stream).await.0 == 204

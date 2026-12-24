@@ -192,6 +192,28 @@ async fn a_question_to_an_usta_that_froze_goes_back_to_the_terminal() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_usta_that_is_gone_is_waited_for_once_and_a_new_one_is_found_at_once() {
+    let mut rig = rig().await;
+    let forwarder = rig.bridge.forwarder().clone();
+    macos_has_looked_at(&forwarder.script);
+    let ours = std::fs::read_to_string(&forwarder.endpoint).unwrap();
+    std::fs::write(&forwarder.endpoint, "4242\n999999\n").unwrap();
+    let session = rig.session.id.to_string();
+    let prompt = hook("UserPromptSubmit", json!({ "prompt": "Still here?" }));
+    let tells = ["notify", "UserPromptSubmit"];
+    let (_, first) = ended(started(&forwarder.script, &tells, &session, &prompt)).await;
+    assert!(first > Duration::from_millis(600), "{first:?}");
+    assert!(forwarder.gone("notify").exists());
+    let (_, second) = ended(started(&forwarder.script, &tells, &session, &prompt)).await;
+    assert!(second < Duration::from_millis(500), "{second:?}");
+
+    std::fs::write(&forwarder.endpoint, ours).unwrap();
+    ended(started(&forwarder.script, &tells, &session, &prompt)).await;
+    rig.quiet().await;
+    assert_eq!(rig.rows().len(), 1, "only the last one reached anybody");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_usta_that_breaks_every_call_is_not_asked_for_ever() {
     let home = tempfile::tempdir().unwrap();
     let forwarder = Forwarder::at(home.path());
