@@ -78,6 +78,7 @@ mod lifecycle;
 mod link;
 mod live_screen;
 mod look;
+mod lost_agents;
 mod menu;
 mod motion;
 mod moved;
