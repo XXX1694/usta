@@ -43,7 +43,7 @@ pub(crate) fn commit_seen_within(
     let repo = repo::open(root)?;
     let root = repo::root(&repo)?;
     let git = Git::at(&root).literal();
-    git.differences(&["update-index", "--refresh"])?;
+    git.differences(&["update-index", "--refresh", "--force-write-index"])?;
     if has_staged_changes(&git)? {
         let came = staged_unseen(&repo, &root, seen)?;
         if !came.is_empty() {
