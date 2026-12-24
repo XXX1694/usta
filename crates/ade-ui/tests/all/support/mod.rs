@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod board;
+pub mod closing;
 pub mod device;
 pub mod failing;
 pub mod history;
@@ -7,7 +8,6 @@ pub mod kept;
 pub mod keys;
 pub mod mac;
 pub mod newcomer;
-pub mod own_process;
 pub mod pointer;
 pub mod repo;
 pub mod review;
@@ -32,6 +32,9 @@ use ade_ui::Shell;
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+
+use self::closing::closes_with_the_test;
+use crate::script::script;
 
 pub fn open(
     cx: &mut TestAppContext,
@@ -61,6 +64,7 @@ fn open_rooted(
         *slot.borrow_mut() = Some(shell.clone());
         Root::new(shell, window, cx)
     });
+    closes_with_the_test(cx);
     let shell = built
         .borrow_mut()
         .take()
@@ -207,29 +211,25 @@ pub fn use_fake_agent(
     folder: &std::path::Path,
     cx: &mut VisualTestContext,
 ) -> FakeAgent {
-    use std::os::unix::fs::PermissionsExt;
-
     use_plain_shell(shell, cx);
-    let script = folder.join("fake-agent");
-    let body = concat!(
-        "#!/bin/sh\n",
+    let agent = folder.join("fake-agent");
+    let does = concat!(
         "printf '%s\\n' \"$*\" > \"$0.args\"\n",
         "printf '%s\\n' \"$USTA_SESSION\" > \"$0.session\"\n",
         "printf '%s %s\\n' \"$ANTHROPIC_DEFAULT_OPUS_MODEL\" \"$ANTHROPIC_DEFAULT_SONNET_MODEL\" > \"$0.models\"\n",
         "stty raw -echo\n",
         "printf 'ready\\n'\n",
-        "exec cat -v\n",
+        "exec cat -v",
     );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&agent, does);
     let cockpit = cockpit(shell, cx);
-    let program = script.to_string_lossy().into_owned();
+    let program = agent.to_string_lossy().into_owned();
     cockpit.update(cx, |cockpit, cx| {
         cockpit
             .terminals()
             .update(cx, |terminals, _| terminals.set_shell(program));
     });
-    FakeAgent { script }
+    FakeAgent { script: agent }
 }
 
 pub fn agent_screen(

@@ -10,7 +10,7 @@ use ade_core::journal::{self, FILE, Pen};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
-use crate::common::own_process::ran_in_its_own_process;
+use crate::own_process::ran_in_its_own_process;
 
 const FOLDER: &str = "USTA_TEST_JOURNAL";
 const LINES: u32 = 3_000;

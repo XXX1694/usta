@@ -13,6 +13,7 @@ use gpui_kit::{
     VisualTestContext, px, size,
 };
 
+use crate::support::closing::closes_with_the_test;
 use crate::support::{
     cockpit, command, feed as feed_all, open, open_session, project, session, trace,
 };
@@ -302,6 +303,7 @@ fn a_picture_of_a_device_leaves_the_columns_alone(cx: &mut TestAppContext) {
         let beside = cx.new(|_| Beside { shell, screen });
         gpui_kit::base::Root::new(beside, window, cx)
     });
+    closes_with_the_test(cx);
     let (shell, screen) = slot.borrow_mut().take().unwrap();
     let harbor = project("harbor_app");
     let resting = session(&harbor, "Currency picker", AgentStatus::Idle);
