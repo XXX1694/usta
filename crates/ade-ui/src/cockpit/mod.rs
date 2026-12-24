@@ -25,6 +25,7 @@ mod link;
 mod manage;
 mod navigation;
 mod outlived;
+mod pages;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -72,6 +73,7 @@ pub use keeping::Door;
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
+pub use pages::Back;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -119,6 +121,7 @@ pub struct Cockpit {
     store: Option<Arc<Store>>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
+    pages: pages::Pages,
     resyncing: bool,
     links: link::AgentLinks,
     repairs: repair::Repairs,
@@ -172,6 +175,7 @@ impl Cockpit {
             store: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
+            pages: pages::Pages::default(),
             resyncing: false,
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
@@ -276,6 +280,7 @@ impl Cockpit {
                 self.sharing.forget(id);
                 self.servers.forget(id);
                 self.loaded.remove(&id);
+                self.pages.forget(id);
                 self.pinned.retain(|pinned| *pinned != id);
                 if self.selected == Some(id) {
                     self.selected = None;
@@ -284,6 +289,10 @@ impl Cockpit {
                 self.terminals
                     .update(cx, |terminals, cx| terminals.forget(id, cx));
                 self.release_device(id, cx);
+            }
+            if let Change::TimelineTrimmed(id) = *change {
+                self.pages.forget(id);
+                self.look_for_earlier(id);
             }
             cx.emit(*change);
         }

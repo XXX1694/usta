@@ -1,15 +1,28 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreError, TaskSession, TraceEvent};
+use ade_core::{
+    BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
+};
 use gpui_kit::{AppContext as _, Context};
 
+use super::pages::{newest, settled};
 use super::{Change, Cockpit, Trouble};
 
 const UNREAD: &str = "The session history could not be read";
 const OPEN_AGAIN: &str = "Open the session again to retry.";
 const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
+
+fn whole(events: Vec<TraceEvent>) -> LastPage {
+    LastPage {
+        page: Page {
+            events,
+            begins_at: None,
+        },
+        ..LastPage::default()
+    }
+}
 
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
@@ -30,13 +43,14 @@ impl Cockpit {
             .state
             .timeline(id)
             .is_some_and(|timeline| !timeline.is_empty());
+        self.look_for_earlier(id);
         if shown || !self.loaded.insert(id) {
             return;
         }
-        let read = cx.background_spawn(async move { store.trace_events(id) });
+        let read = cx.background_spawn(async move { newest(&store, id) });
         cx.spawn(async move |this, cx| match read.await {
-            Ok(events) => {
-                this.update(cx, |this, cx| this.show_history(id, events, cx))
+            Ok(last) => {
+                this.update(cx, |this, cx| this.show_history(id, last, cx))
                     .ok();
             }
             Err(error) => {
@@ -50,19 +64,27 @@ impl Cockpit {
         .detach();
     }
 
-    fn show_history(&mut self, id: SessionId, events: Vec<TraceEvent>, cx: &mut Context<Self>) {
+    fn show_history(&mut self, id: SessionId, last: LastPage, cx: &mut Context<Self>) {
         let shown = self
             .state
             .timeline(id)
             .is_some_and(|timeline| !timeline.is_empty());
-        if shown || events.is_empty() {
+        if shown {
+            self.look_for_earlier(id);
             return;
         }
-        let batch = events
-            .into_iter()
-            .map(|event| BusRecv::Event(BusEvent::Trace(Arc::new(event.settled()))))
+        if last.page.events.is_empty() {
+            return;
+        }
+        self.pages.opens(id, &last);
+        let LastPage {
+            page, crew, steps, ..
+        } = last;
+        let batch = settled(page.events)
+            .map(|event| BusRecv::Event(BusEvent::Trace(event)))
             .collect();
         self.receive(batch, cx);
+        self.state.know_what_was_before(id, crew, steps);
     }
 
     pub(super) fn resync(&mut self, cx: &mut Context<Self>) {
@@ -73,13 +95,15 @@ impl Cockpit {
             return;
         }
         let shown = self.selected;
+        let begins_at = shown.and_then(|id| self.pages.begins_at(id));
         let pause = cx.background_executor().timer(RESYNC_DELAY);
         let read = cx.background_spawn(async move {
             pause.await;
             let sessions = store.sessions()?;
-            let traces = match shown {
-                Some(id) => store.trace_events(id)?,
-                None => Vec::new(),
+            let traces = match (shown, begins_at) {
+                (Some(id), Some(begins_at)) => store.last_page_from(id, begins_at)?,
+                (Some(id), None) => whole(store.trace_events(id)?),
+                (None, _) => LastPage::default(),
             };
             Ok::<_, StoreError>((sessions, traces))
         });
@@ -103,7 +127,7 @@ impl Cockpit {
         &mut self,
         sessions: Vec<TaskSession>,
         shown: Option<SessionId>,
-        traces: Vec<TraceEvent>,
+        traces: LastPage,
         cx: &mut Context<Self>,
     ) {
         let mut batch = Vec::new();

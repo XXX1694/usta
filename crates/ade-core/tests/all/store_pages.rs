@@ -91,7 +91,7 @@ impl Long {
     }
 
     fn pages(&self) -> Vec<Page> {
-        let mut pages = vec![self.store.ending(self.session, MOST).unwrap().page];
+        let mut pages = vec![self.store.last_page(self.session, MOST).unwrap().page];
         while let Some(mark) = pages.last().unwrap().begins_at {
             pages.push(self.store.page_before(self.session, mark, MOST).unwrap());
             assert!(pages.len() < 1_000, "the pages come to an end");
@@ -177,11 +177,11 @@ fn a_session_that_fits_is_one_page() {
     let mut long = Long::new();
     long.turn(10);
     long.keep();
-    let ending = long.store.ending(long.session, MOST).unwrap();
-    assert_eq!(ending.page.events, long.events);
-    assert_eq!(ending.page.begins_at, None);
-    assert!(ending.crew.is_empty() && ending.prompts.is_empty());
-    let none = long.store.ending(SessionId::new(), MOST).unwrap();
+    let last = long.store.last_page(long.session, MOST).unwrap();
+    assert_eq!(last.page.events, long.events);
+    assert_eq!(last.page.begins_at, None);
+    assert!(last.crew.is_empty() && last.prompts.is_empty());
+    let none = long.store.last_page(SessionId::new(), MOST).unwrap();
     assert_eq!(none.page, Page::default());
 }
 
@@ -217,21 +217,21 @@ fn what_came_before_the_page_is_known_without_reading_it() {
     }
     long.keep();
 
-    let ending = long.store.ending(long.session, MOST).unwrap();
+    let last = long.store.last_page(long.session, MOST).unwrap();
 
     let prompts = long
         .events
         .iter()
         .filter(|event| event.kind == TraceKind::Prompt);
-    let here = ending
+    let here = last
         .page
         .events
         .iter()
         .filter(|event| event.kind == TraceKind::Prompt);
-    assert_eq!(ending.prompts.len() + here.count(), prompts.count());
-    assert_eq!(ending.steps.len(), 1);
-    assert_eq!(ending.steps[0].id, tapped);
-    let every = ending.crew.iter().chain(&ending.page.events);
+    assert_eq!(last.prompts.len() + here.count(), prompts.count());
+    assert_eq!(last.steps.len(), 1);
+    assert_eq!(last.steps[0].id, tapped);
+    let every = last.crew.iter().chain(&last.page.events);
     let crew = Teams::from_events(every);
     let whole = Teams::from_events(&long.events);
     let at = long.at;
@@ -240,9 +240,9 @@ fn what_came_before_the_page_is_known_without_reading_it() {
         whole.latest().unwrap().picture(at)
     );
 
-    let mut told = long.told(&ending.page.events);
-    told.remember_steps(ending.steps.into_iter().map(Arc::new).collect());
-    told.retell(ending.page.events.iter().cloned());
+    let mut told = long.told(&last.page.events);
+    told.remember_steps(last.steps.into_iter().map(Arc::new).collect());
+    told.retell(last.page.events.iter().cloned());
     assert_eq!(told.device_steps().count(), 1);
     assert!(told.row_of(tapped).is_none(), "it is no row of this page");
 }
@@ -250,7 +250,7 @@ fn what_came_before_the_page_is_known_without_reading_it() {
 #[test]
 fn a_place_far_back_is_read_with_everything_after_it() {
     let long = with_everything();
-    let page = long.store.ending(long.session, MOST).unwrap().page;
+    let page = long.store.last_page(long.session, MOST).unwrap().page;
     let mark = page.begins_at.unwrap();
     let sought = long.events[60].id;
     let back = long.store.page_back_to(long.session, sought, mark, MOST);
@@ -276,12 +276,12 @@ fn a_place_far_back_is_read_with_everything_after_it() {
 #[test]
 fn a_known_beginning_is_read_again_to_the_end() {
     let mut long = with_everything();
-    let page = long.store.ending(long.session, MOST).unwrap().page;
+    let page = long.store.last_page(long.session, MOST).unwrap().page;
     long.turn(9);
     long.keep();
     let again = long
         .store
-        .ending_from(long.session, page.begins_at.unwrap())
+        .last_page_from(long.session, page.begins_at.unwrap())
         .unwrap();
     assert_eq!(again.page.begins_at, page.begins_at);
     let ids: HashSet<EventId> = again.page.events.iter().map(|event| event.id).collect();

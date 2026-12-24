@@ -24,6 +24,7 @@ impl SessionView {
             self.expanded.clear();
             self.crews = Default::default();
             self.leaving = None;
+            self.sought = None;
             self.choices.clear();
             self.replied.clear();
             self.readings.clear();
@@ -122,6 +123,9 @@ impl SessionView {
             }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {
                 self.sync_list(cx);
+            }
+            Change::EarlierRead(session) if Some(session) == self.shown => {
+                self.show_what_was_before(cx);
             }
             Change::SubagentsLeft(session) if Some(session) == self.shown => {
                 self.remeasure(0, usize::MAX);

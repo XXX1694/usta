@@ -31,7 +31,7 @@ use aside::{BESIDE, with};
 pub use copies::{Since, StoreCopy, WayBack, way_back};
 pub use details::{Packing, StoreSize};
 pub use manage::{EarlierCount, EarlierTitle};
-pub use pages::{Ending, Page, PageMark};
+pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
 pub use renew::{Held, go_back, left_aside, renew};
 
@@ -67,7 +67,7 @@ fn naming(path: &Path, error: StoreError) -> StoreError {
 
 fn keep_to_the_person(file: &Path) {
     let closed = disk::create_own_file(file).and_then(|()| {
-        let beside = BESIDE.map(|ending| with(file, ending));
+        let beside = BESIDE.map(|last| with(file, last));
         let mut there = beside.iter().filter(|file| file.exists());
         there.try_for_each(|file| disk::close_file(file))
     });

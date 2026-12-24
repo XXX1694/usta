@@ -94,15 +94,15 @@ fn what_weighs_in_a_real_store() {
     let mut pages = Vec::new();
     for session in store.sessions().unwrap() {
         let began = Instant::now();
-        let ending = store.ending(session.id, PAGE).unwrap();
+        let last = store.last_page(session.id, PAGE).unwrap();
         let took = began.elapsed();
-        let page = ending.page.events.len();
+        let page = last.page.events.len();
         let whole = store.trace_events(session.id).unwrap();
         assert_eq!(
             whole.len() as u64,
             store.trace_event_count(session.id).unwrap()
         );
-        pages.push((whole.len(), page, ending.crew.len(), took));
+        pages.push((whole.len(), page, last.crew.len(), took));
     }
     pages.sort_by_key(|(events, ..)| std::cmp::Reverse(*events));
     println!("opening: events, on the page, for the team, in:");

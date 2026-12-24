@@ -125,9 +125,13 @@ impl Timeline {
         })
     }
 
-    fn starts_at(&self) -> Option<DateTime<Utc>> {
+    pub fn begins_with(&self) -> Option<&Arc<TraceEvent>> {
         let first = self.items().iter().find(|item| !item.is_pinned())?;
-        first.event(first.key()).map(|event| event.started_at)
+        first.event(first.key())
+    }
+
+    fn starts_at(&self) -> Option<DateTime<Utc>> {
+        self.begins_with().map(|event| event.started_at)
     }
 
     pub fn lacks(&self, stored: &TraceEvent) -> bool {

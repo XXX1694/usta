@@ -28,7 +28,7 @@ pub struct Page {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Ending {
+pub struct LastPage {
     pub page: Page,
     pub crew: Vec<TraceEvent>,
     pub steps: Vec<TraceEvent>,
@@ -55,14 +55,18 @@ struct Reader<'a> {
 }
 
 impl Store {
-    pub fn ending(&self, session: SessionId, most: usize) -> Result<Ending, StoreError> {
+    pub fn last_page(&self, session: SessionId, most: usize) -> Result<LastPage, StoreError> {
         let connection = self.lock()?;
         let reader = Reader::of(&connection, session);
         let page = reader.page(None, most)?;
         reader.with_what_came_before(page)
     }
 
-    pub fn ending_from(&self, session: SessionId, from: PageMark) -> Result<Ending, StoreError> {
+    pub fn last_page_from(
+        &self,
+        session: SessionId,
+        from: PageMark,
+    ) -> Result<LastPage, StoreError> {
         let connection = self.lock()?;
         let reader = Reader::of(&connection, session);
         let page = reader.page_from(from, None)?;
@@ -219,11 +223,11 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    fn with_what_came_before(&self, page: Page) -> Result<Ending, StoreError> {
+    fn with_what_came_before(&self, page: Page) -> Result<LastPage, StoreError> {
         let Some(from) = page.begins_at else {
-            return Ok(Ending {
+            return Ok(LastPage {
                 page,
-                ..Ending::default()
+                ..LastPage::default()
             });
         };
         let earlier = |kind: &str, most: usize| {
@@ -238,7 +242,7 @@ impl<'a> Reader<'a> {
                 found
             })
         };
-        Ok(Ending {
+        Ok(LastPage {
             crew: self.crew_before(from)?,
             steps: earlier("device_action", EARLIER_STEPS)?,
             prompts: earlier("prompt", EARLIER_PROMPTS)?,
