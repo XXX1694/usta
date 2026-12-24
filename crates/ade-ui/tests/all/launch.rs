@@ -11,6 +11,7 @@ use ade_ui::terminals::{CliVersion, Preset};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::script::script;
 use crate::support::{
     agent_screen, cockpit, feed, frame, open, open_session, use_fake_agent, wait_until,
 };
@@ -82,21 +83,18 @@ fn a_new_session_is_an_orchestrator_on_the_latest_opus_with_high_effort(cx: &mut
 
 #[gpui_kit::test]
 fn the_version_of_claude_code_is_asked_in_the_login_shell(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt;
-
     let folder = tempfile::tempdir().unwrap();
-    let script = folder.path().join("login-shell");
-    let answers = "#!/bin/sh\necho usta-has:claude\n\
-                   echo 'usta-version:2.1.353 (Claude Code)'\necho usta-probe-finished\n";
-    std::fs::write(&script, answers).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let login = folder.path().join("login-shell");
+    let answers = "echo usta-has:claude\n\
+                   echo 'usta-version:2.1.353 (Claude Code)'\necho usta-probe-finished";
+    script(&login, answers);
     let (shell, cx) = open(cx, None);
     cx.executor().allow_parking();
     let cockpit = cockpit(&shell, cx);
 
     cockpit.update(cx, |cockpit, cx| {
         cockpit.terminals().update(cx, |terminals, _| {
-            terminals.set_shell(script.to_string_lossy());
+            terminals.set_shell(login.to_string_lossy());
         });
         cockpit.check_readiness(cx);
     });

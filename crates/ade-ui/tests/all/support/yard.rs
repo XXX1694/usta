@@ -10,6 +10,7 @@ use tempfile::TempDir;
 
 use super::repo::{Repo, git};
 use super::{cockpit, frame, use_plain_shell, wait_until};
+use crate::script::script;
 
 pub struct Desk {
     pub repo: Repo,
@@ -115,23 +116,19 @@ pub fn branch_of(folder: &Path) -> String {
 }
 
 pub fn quitting_agent(shell: &Entity<Shell>, folder: &Path, cx: &mut VisualTestContext) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-
-    let script = folder.join("quitting-agent");
-    let body = concat!(
-        "#!/bin/sh\n",
+    let agent = folder.join("quitting-agent");
+    let does = concat!(
         "printf '%s\\n' \"$*\" > \"$0.args\"\n",
         "pwd > \"$0.folder\"\n",
         "printf 'ready\\n'\n",
-        "read line\n",
+        "read line",
     );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let program = script.to_string_lossy().into_owned();
+    script(&agent, does);
+    let program = agent.to_string_lossy().into_owned();
     cockpit(shell, cx).update(cx, |cockpit, cx| {
         cockpit
             .terminals()
             .update(cx, |terminals, _| terminals.set_shell(program));
     });
-    script
+    agent
 }

@@ -4,6 +4,8 @@
 mod many_files;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
 
 mod about;
 mod after_lag;
