@@ -11,7 +11,6 @@ mod ground;
 mod head;
 mod keys;
 mod light;
-mod look;
 mod measure;
 mod opening;
 mod page;
@@ -47,7 +46,6 @@ use crate::tokens::space;
 use eye::Arrivals;
 use film::{Film, Line};
 use follow::End;
-use look::Look;
 use opening::{Opening, Told};
 pub(crate) use plan::Place;
 use plan::Room;
@@ -76,7 +74,6 @@ pub struct TeamView {
     walk: Walk<Place>,
     walked: bool,
     lit: Option<EventId>,
-    look: Look,
     views: HashMap<SessionId, Chosen>,
     sides: Sides,
     line: Line,
@@ -118,7 +115,6 @@ impl TeamView {
             walk: Walk::new(cx),
             walked: false,
             lit: None,
-            look: Look::chosen(),
             views: HashMap::new(),
             sides: Sides::default(),
             line: Line::default(),

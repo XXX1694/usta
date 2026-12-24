@@ -1,15 +1,13 @@
-use ade_core::Standing;
 use ade_draw::Area;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Div, Hsla, Pixels, Point, SharedString, Window, div, px, rgb,
+    AnyElement, App, Bounds, Context, Div, Hsla, Pixels, Point, SharedString, Window, div, px,
 };
 
 use super::TeamView;
 use super::around::Around;
 use super::bars::{Bar, Lane};
-use super::look::Ruler;
 use super::paint::{Mark, bar, sketch};
 use super::plan::{Place, Row};
 use super::scale::Lanes;
@@ -35,9 +33,6 @@ struct Ground {
     strips: Vec<Strip>,
     places: super::wires::Places,
     lanes: Lanes,
-    bar: (f32, f32),
-    row: f32,
-    ticks: Vec<f32>,
     line: Option<f32>,
     share: f32,
     pointer: Point<Pixels>,
@@ -77,10 +72,8 @@ impl Ground {
         let mut marks = Vec::new();
         for (strip, area) in rows {
             let spot = strip.spot.filter(|_| strip.bar.is_some());
-            let is_in_the_way = spot.is_some_and(|spot| {
-                let starts = spot.icon.min(spot.name).max(self.lanes.left);
-                x > starts - AIR && x < spot.name + spot.wide + AIR
-            });
+            let is_in_the_way =
+                spot.is_some_and(|spot| x > spot.name - AIR && x < spot.name + spot.wide + AIR);
             if is_in_the_way {
                 marks.push(self.upright(x, HAIR, self.bright, from, area.y));
                 from = area.y + area.height;
@@ -105,19 +98,13 @@ impl Ground {
             return marks;
         }
         let bottom = f32::from(within.size.height);
-        let grid = rgb(team::GRID).into();
-        let ticks = self.ticks.iter();
-        marks.extend(
-            ticks.map(|at| self.upright(self.lanes.at(*at), HAIR, grid, team::AXIS, bottom)),
-        );
-        let (height, radius) = self.bar;
         for (strip, area) in &rows {
-            let shown = (area.height / self.row).min(1.0);
+            let shown = (area.height / team::ROW).min(1.0);
             let lane = Lane {
                 lanes: self.lanes,
-                middle: area.y + self.row.min(area.height) / 2.0,
-                height: height * shown,
-                radius,
+                middle: area.y + team::ROW.min(area.height) / 2.0,
+                height: team::BAR * shown,
+                radius: team::BAR_CORNER,
             };
             for bar in strip.to_come.iter().chain(&strip.bar) {
                 marks.extend(bar.marks(lane, self.share, self.red));
@@ -172,9 +159,7 @@ impl TeamView {
         }
         let line = self.line_of_now(around);
         let lanes = around.lanes;
-        let has_a_ruler = around.look.ruler() != Ruler::Nothing;
-        let all = around.scale.ticks(lanes.wide());
-        let ticks = all.into_iter().filter(|_| has_a_ruler);
+        let ticks = around.scale.ticks(lanes.wide()).into_iter();
         let end = line.or(Some(1.0));
         let ticks = ticks.map(|(at, length)| {
             on_the_axis(lanes.at(at), lanes, words::tick(length))
@@ -208,7 +193,7 @@ impl TeamView {
     ) -> impl IntoElement + use<> {
         let is_seen = around.turn.share > 0.0;
         let is_a_film = around.eye.is_a_film();
-        let thread = match around.look.wears_its_state() || around.beside.is_some() {
+        let thread = match around.beside.is_some() {
             true => fill::idle(cx),
             false => fill::waiting(cx),
         };
@@ -229,13 +214,7 @@ impl TeamView {
                 to_come: whole
                     .filter(|_| is_a_film)
                     .map(|whole| Bar::to_come(whole, around.scale, around.whole.at)),
-                bar: member.map(|it| {
-                    let bar = Bar::of(it, around.scale, around.eye.at, thread, cx);
-                    match around.look.wears_its_state() && it.standing() == Standing::Failed {
-                        true => bar.without_its_last_failure(),
-                        false => bar,
-                    }
-                }),
+                bar: member.map(|it| Bar::of(it, around.scale, around.eye.at, thread, cx)),
                 spot: match row {
                     Row::Member { member, .. } => around.spots.get(&member.key()).copied(),
                     _ => None,
@@ -243,19 +222,10 @@ impl TeamView {
             }
         });
         let lanes = around.lanes;
-        let has_lines = around.look.ruler() == Ruler::Lines;
-        let ticks = around.scale.ticks(lanes.wide()).into_iter();
         let ground = Ground {
             strips: strips.collect(),
             places: std::rc::Rc::clone(&self.places),
             lanes,
-            bar: around.look.bar(around.plan.row),
-            row: around.plan.row,
-            ticks: ticks
-                .filter(|_| has_lines)
-                .map(|(at, _)| at)
-                .filter(|at| far_from(Some(1.0), *at, lanes) > 0.0)
-                .collect(),
             line: self.line_of_now(around),
             share: around.turn.time,
             pointer: window.mouse_position(),

@@ -47,7 +47,6 @@ struct Net {
     live: HashSet<Place>,
     flights: Vec<Flight>,
     places: Places,
-    row: f32,
     half: f32,
     root: f32,
     quiet: Hsla,
@@ -63,7 +62,7 @@ impl Net {
         let spots = self.knots.iter().filter_map(|knot| {
             let row = places.get(&knot.place)?;
             let x = f32::from(space::S2 + team::SLOT / 2.) + knot.depth as f32 * team::LANE;
-            let middle = self.row.min(f32::from(row.size.height)) / 2.0;
+            let middle = team::ROW.min(f32::from(row.size.height)) / 2.0;
             let y = f32::from(row.top() - within.top()) + middle;
             Some((knot.place, Spot::new(x, y)))
         });
@@ -107,7 +106,7 @@ impl Net {
     }
 
     fn bend(&self, across: f32) -> f32 {
-        (self.row * team::WIRE_BEND).min(across)
+        (team::ROW * team::WIRE_BEND).min(across)
     }
 
     fn family(&self, outer: Place, spots: &Spots) -> Vec<Mark> {
@@ -251,16 +250,12 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<im
         })
     });
     let theme = cx.theme();
-    let (half, root) = match around.look.wears_its_state() {
-        true => (team::RING_WORN / 2., team::RING_WORN / 2.),
-        false => (team::SLOT / 2., team::ROOT / 2.),
-    };
+    let (half, root) = (team::SLOT / 2., team::ROOT / 2.);
     let net = Net {
         knots: knots.collect(),
         live: on_the_way(around),
         flights: flights.collect(),
         places: Rc::clone(places),
-        row: around.plan.row,
         half: f32::from(half),
         root: f32::from(root),
         quiet: wire(),

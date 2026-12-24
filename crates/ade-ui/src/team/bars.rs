@@ -104,11 +104,6 @@ impl Bar {
         }
     }
 
-    pub(super) fn without_its_last_failure(mut self) -> Self {
-        self.failures.pop();
-        self
-    }
-
     pub(super) fn to_come(member: &Member, scale: Scale, at: DateTime<Utc>) -> Self {
         let runs = stretches(member, scale, at).into_iter();
         let runs = runs.map(|(from, to)| {

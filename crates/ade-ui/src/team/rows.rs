@@ -15,11 +15,10 @@ use super::TeamView;
 use super::around::Around;
 use super::eye::{Came, Fold};
 use super::light::running;
-use super::look::{Icon, Look};
-use super::plan::{Key, Place, Row};
-use super::ring::{Mood, state, worn};
+use super::plan::{Key, Place, Row, text_left};
+use super::ring::{Mood, state};
 use super::spots::Spot;
-use super::who::{ink, mark};
+use super::who::mark;
 use super::words::{self, Urgent};
 use crate::fill;
 use crate::focus::Keyboard as _;
@@ -89,16 +88,13 @@ fn said_in_the_row(member: &Member, around: &Around<'_>) -> Option<String> {
     let task = Some(member.task())
         .filter(|task| !task.is_empty())
         .map(near);
-    let is_told = around.found == Some(member.key());
-    let every = around.look.tells_every_task();
     match member.standing() {
-        Standing::Done if member.is_main() || is_told => None,
-        Standing::Done if every => words::report(member).map(|told| near(&told)).or(task),
+        Standing::Done => None,
         Standing::Starts | Standing::Works | Standing::AsksYou => {
             task.or_else(|| Some(words::now(member, around.cast)))
         }
         _ if member.is_main() => Some(words::now(member, around.cast)),
-        _ => task.filter(|_| every),
+        _ => None,
     }
 }
 
@@ -196,18 +192,6 @@ impl TeamView {
         lit
     }
 
-    fn icon(member: &Member, around: &Around<'_>, name: Hsla, cx: &App) -> Div {
-        let slot = f32::from(team::SLOT);
-        let row = around.plan.row;
-        if around.look.wears_its_state() {
-            let out = (f32::from(team::RING_WORN) - slot) / 2.0;
-            let icon = worn(member, mood(member, around), name, cx);
-            let top = (row - f32::from(team::RING_WORN)) / 2.0;
-            return div().absolute().top(px(top)).ml(px(-out)).child(icon);
-        }
-        div().absolute().top_0().child(mark(member, px(row), cx))
-    }
-
     fn head_of_a_row(
         &self,
         (member, depth): (&Member, usize),
@@ -216,29 +200,26 @@ impl TeamView {
         around: &Around<'_>,
         cx: &Context<Self>,
     ) -> Div {
-        let (row, turn) = (around.plan.row, around.turn);
+        let turn = around.turn;
         let folded = around.eye.folded(member);
         let is_over = !member.is_open();
         let quiet = if is_over { folded.share() } else { 0.0 };
         let theme = cx.theme();
         let name_ink = mix(theme.foreground, theme.muted_foreground, quiet);
         let tree = Spot {
-            icon: f32::from(space::S2) + depth as f32 * team::LANE,
-            name: around.look.text_left(depth),
+            name: text_left(depth),
             wide: spot.wide,
         };
-        let stays = match around.look.icon() {
-            Icon::OnlyInTheTree => false,
-            Icon::InTheBar => !member.is_main(),
-            Icon::AheadOfTheBars => true,
-        };
         let shown = came.words * around.uncovered(member.key(), spot);
-        let icon = Self::icon(member, around, ink(member.standing(), cx), cx)
-            .left(px(turn.between(tree.icon, spot.icon)))
-            .opacity(shown * if stays { 1.0 } else { turn.tree });
+        let icon = div()
+            .absolute()
+            .top_0()
+            .child(mark(member, px(team::ROW), cx))
+            .left(space::S2 + px(depth as f32 * team::LANE))
+            .opacity(shown * turn.tree);
         let name = div()
             .absolute()
-            .top(px((row - team::LINE) / 2.0))
+            .top(px((team::ROW - team::LINE) / 2.0))
             .left(px(turn.between(tree.name, spot.name)))
             .w(px(spot.wide + 1.0))
             .truncate()
@@ -268,15 +249,13 @@ impl TeamView {
                         .map(|task| task.opacity(words).relative().top(rise)),
                 )
                 .children(clock(member, is_lit, around, cx))
-                .when(!around.look.wears_its_state(), |tail| {
-                    tail.child(state(member, mood(member, around), cx))
-                })
+                .child(state(member, mood(member, around), cx))
         });
         div()
             .relative()
             .flex_none()
             .w_full()
-            .h(px(row))
+            .h(px(team::ROW))
             .child(icon)
             .child(name)
             .children(tail)
@@ -291,10 +270,9 @@ impl TeamView {
     ) -> AnyElement {
         let key = whole.key();
         let place = Place::Member(key);
-        let row = around.plan.row;
         let seen = around.picture.who(key).zip(around.spots.get(&key));
         let Some((member, spot)) = seen else {
-            let empty = div().relative().flex_none().w_full().h(px(row));
+            let empty = div().relative().flex_none().w_full().h(px(team::ROW));
             return empty.child(self.measured(place)).into_any_element();
         };
         let came = around.eye.came(member);
@@ -309,7 +287,7 @@ impl TeamView {
             let edge = opening.edge(window, cx);
             let told = div()
                 .w_full()
-                .pl(px(around.look.text_left(depth)))
+                .pl(px(text_left(depth)))
                 .pr(space::S2)
                 .pb(px(team::UNDER))
                 .opacity(around.turn.tree * edge.words)
@@ -325,7 +303,7 @@ impl TeamView {
         let opened = if is_a_film { 1.0 } else { came.opened };
         self.framed(ids::team_member(key), place, label, window, cx)
             .when(opened < 1.0, |line| {
-                line.h(px(row * opened)).overflow_hidden()
+                line.h(px(team::ROW * opened)).overflow_hidden()
             })
             .child(self.head_of_a_row((member, depth), *spot, came, around, cx))
             .children(under)
@@ -343,23 +321,21 @@ impl TeamView {
         &self,
         row: &Row<'_>,
         text: String,
-        look: Look,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let place = row.place();
         let left = space::S2 + px(row.depth() as f32 * team::LANE);
-        let air = look.text_left(0) - f32::from(space::S2 + team::SLOT);
         let sign = inline_icon(IconName::ChevronRight).text_color(fill::idle(cx));
         self.framed(ids::team_fold(place), place, text.clone(), window, cx)
-            .h(px(team::TIGHT))
+            .h(px(team::ROW))
             .justify_center()
             .pl(left)
             .type_body()
             .text_color(cx.theme().muted_foreground)
             .child(
                 h_flex()
-                    .gap(px(air))
+                    .gap(space::S2)
                     .child(
                         h_flex()
                             .flex_none()
@@ -384,7 +360,7 @@ impl TeamView {
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let fold = |text: String| self.fold_row(row, text, around.look, window, cx);
+        let fold = |text: String| self.fold_row(row, text, window, cx);
         match row {
             Row::Member { member, depth } => self.member_row((member, *depth), around, window, cx),
             Row::Done { count, .. } => fold(format!("{count} done")),

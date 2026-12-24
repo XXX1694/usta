@@ -17,13 +17,13 @@ pub const PLATE_RESTS: Duration = Duration::from_millis(500);
 pub const PLATE_COMES: Duration = Duration::from_millis(120);
 pub const PLATE_GOES: Duration = Duration::from_millis(60);
 
-pub const ROOMY: f32 = 32.;
-pub const TIGHT: f32 = 28.;
+pub const ROW: f32 = 28.;
+pub const BAR: f32 = 24.;
+pub const BAR_CORNER: f32 = 4.;
 pub const LINE: f32 = 22.;
 pub const UNDER: f32 = 6.;
 pub const SLOT: Pixels = px(16.);
 pub const LANE: f32 = 22.;
-pub const WORN_AIR: f32 = 4.;
 pub const TIME: Pixels = px(36.);
 pub const NAME_SHARE: f32 = 0.6;
 
@@ -35,13 +35,9 @@ pub const LIGHT_SHARE: f32 = 0.3;
 pub const ROOT: Pixels = px(6.);
 
 pub const RING: Pixels = px(12.);
-pub const RING_WORN: Pixels = px(22.);
 pub const RING_WIDTH: f32 = 1.5;
 pub const RING_ARC: f32 = 0.3;
-pub const RING_GAP: f32 = 0.2;
 pub const RING_DASHES: usize = 8;
-pub const RING_DASHES_WORN: usize = 12;
-pub const WORN_ICON: Pixels = px(12.);
 
 pub const AXIS: f32 = 24.;
 pub const BAR_PAD: f32 = 8.;
@@ -53,7 +49,6 @@ pub const WAITS_SHARE: f32 = 0.08;
 pub const DONE: u32 = 0x242424;
 pub const WAITED: u32 = 0x171717;
 pub const FUTURE: u32 = 0x121212;
-pub const GRID: u32 = 0x161616;
 pub const TICK_ROOM: f32 = 72.;
 pub const CLOCK_ROOM: f32 = 44.;
 pub const CLOCK: f32 = 64.;

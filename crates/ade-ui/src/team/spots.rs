@@ -3,16 +3,14 @@ use std::time::Instant;
 
 use gpui_kit::App;
 
-use super::look::{Icon, Look};
 use super::plan::Key;
 use super::scale::Lanes;
 use crate::motion::{now, opened};
 use crate::tokens::motion::OPENS;
-use crate::tokens::{space, team};
+use crate::tokens::team;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Spot {
-    pub(super) icon: f32,
     pub(super) name: f32,
     pub(super) wide: f32,
 }
@@ -37,16 +35,6 @@ pub(super) struct Sides(HashMap<Key, Moved>);
 pub(super) struct Named {
     pub(super) key: Key,
     pub(super) wide: f32,
-    pub(super) has_an_icon: bool,
-}
-
-const BY_THE_ICON: f32 = 6.0;
-
-fn lead(named: &Named, look: Look) -> f32 {
-    match look.icon() {
-        Icon::InTheBar if named.has_an_icon => f32::from(team::SLOT) + BY_THE_ICON,
-        _ => 0.0,
-    }
 }
 
 fn side_of(bars: &[(f32, f32)], need: f32, left: f32) -> Side {
@@ -84,12 +72,11 @@ impl Sides {
         &mut self,
         named: &Named,
         bars: &[(f32, f32)],
-        (lanes, look): (Lanes, Look),
+        lanes: Lanes,
         is_seen: bool,
         cx: &App,
     ) -> (Spot, bool) {
-        let lead = lead(named, look);
-        let need = team::BAR_PAD * 2.0 + lead + named.wide;
+        let need = team::BAR_PAD * 2.0 + named.wide;
         let wanted = side_of(bars, need, lanes.left);
         let at = now(cx);
         let moved = self.0.entry(named.key).or_insert(Moved {
@@ -110,11 +97,7 @@ impl Sides {
         let (from, to) = (starts(moved.from, bars, need), starts(moved.to, bars, need));
         let at = from + (to - from) * share;
         let spot = Spot {
-            icon: match look.icon() {
-                Icon::InTheBar => at,
-                _ => f32::from(space::S2),
-            },
-            name: at + lead,
+            name: at,
             wide: named.wide,
         };
         (spot, passed.is_some())

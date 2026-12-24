@@ -13,10 +13,9 @@ use super::bars::stretches;
 use super::eye::{Eye, Seen};
 use super::film::Film;
 use super::head::who_concludes;
-use super::look::{Icon, Look};
 use super::measure::width_of;
 use super::opening::Opening;
-use super::plan::{Key, Plan, Row};
+use super::plan::{Key, Plan, Row, text_left};
 use super::scale::{Lanes, Scale};
 use super::spots::{Named, Sides, Spot};
 use super::view::Turn;
@@ -31,18 +30,13 @@ struct Laid<'a> {
     plan: &'a Plan<'a>,
     scale: Scale,
     lanes: Lanes,
-    look: Look,
     turn: Turn,
 }
 
-fn lanes(look: Look, width: f32) -> Lanes {
+fn lanes(width: f32) -> Lanes {
     let edge = f32::from(space::S2);
-    let ahead = match look.icon() {
-        Icon::AheadOfTheBars => f32::from(team::SLOT + space::S3),
-        Icon::InTheBar | Icon::OnlyInTheTree => 0.0,
-    };
     Lanes {
-        left: edge + ahead,
+        left: edge,
         right: width - edge,
     }
 }
@@ -55,17 +49,16 @@ fn spots(sides: &mut Sides, laid: &Laid<'_>, window: &Window, cx: &App) -> HashM
         };
         let name = laid.cast.name(member.key());
         let wide = width_of(&name, face::BODY, FontWeight::MEDIUM, window, cx);
-        let room = laid.plan.width - laid.look.text_left(*depth) - f32::from(space::S2);
+        let room = laid.plan.width - text_left(*depth) - f32::from(space::S2);
         let named = Named {
             key: member.key(),
             wide: wide.min(room * team::NAME_SHARE),
-            has_an_icon: !member.is_main(),
         };
         let bars = stretches(member, laid.scale, laid.whole.at).into_iter();
         let bars = bars.map(|(from, to)| (laid.lanes.at(from), laid.lanes.at(to)));
         let bars: Vec<(f32, f32)> = bars.collect();
         let is_seen = laid.turn.share > 0.0;
-        let (spot, moves) = sides.spot(&named, &bars, (laid.lanes, laid.look), is_seen, cx);
+        let (spot, moves) = sides.spot(&named, &bars, laid.lanes, is_seen, cx);
         if moves {
             window.request_animation_frame();
         }
@@ -127,12 +120,11 @@ impl TeamView {
         let cards = self.asks((&picture, &cast), beside, window, cx);
         let tools = self.tools_asked_for(&picture, cx);
         self.open_what_is_told((&live, &cast), &tools, beside, at);
-        let look = self.look;
         let turn = self.chosen().seen(window, cx);
         let room = self.room_now().unwrap_or(Self::roomy_guess(window));
         let plan = match is_a_film {
-            true => Plan::of_a_film(&whole, room, look.row()),
-            false => Plan::of(&picture, room, look.row(), &self.kept_open),
+            true => Plan::of_a_film(&whole, room),
+            false => Plan::of(&picture, room, &self.kept_open),
         };
         self.lay_the_walk(plan.order(), window, cx);
         let story = match is_a_film {
@@ -151,8 +143,7 @@ impl TeamView {
             cast: &cast,
             plan: &plan,
             scale,
-            lanes: lanes(look, room.width),
-            look,
+            lanes: lanes(room.width),
             turn,
         };
         let spots = spots(&mut self.sides, &laid, window, cx);
@@ -173,14 +164,12 @@ impl TeamView {
             cast: &cast,
             tools: &tools,
             beside,
-            found: who_concludes(&picture),
             plan: &plan,
             scale,
             lanes: laid.lanes,
             spots: &spots,
             eye: &eye,
             turn,
-            look,
             rewinds,
             fresh: view.line.words(at),
             before: view.before.as_deref().filter(|_| !is_a_film && !is_still),

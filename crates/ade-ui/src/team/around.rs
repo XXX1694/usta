@@ -4,7 +4,6 @@ use ade_core::team::Member;
 use ade_core::{EventId, Picture};
 
 use super::eye::Eye;
-use super::look::Look;
 use super::plan::{Key, Plan};
 use super::scale::{Lanes, Scale};
 use super::spots::Spot;
@@ -18,14 +17,12 @@ pub(super) struct Around<'a> {
     pub(super) cast: &'a Cast,
     pub(super) tools: &'a HashMap<EventId, String>,
     pub(super) beside: Option<EventId>,
-    pub(super) found: Option<Option<EventId>>,
     pub(super) plan: &'a Plan<'a>,
     pub(super) scale: Scale,
     pub(super) lanes: Lanes,
     pub(super) spots: &'a HashMap<Key, Spot>,
     pub(super) eye: &'a Eye<'a>,
     pub(super) turn: Turn,
-    pub(super) look: Look,
     pub(super) rewinds: Option<f32>,
     pub(super) fresh: f32,
     pub(super) before: Option<&'a Picture>,
@@ -44,7 +41,7 @@ impl Around<'_> {
             return 1.0;
         }
         if let Some(line) = self.rewinds {
-            let from = spot.icon.max(self.lanes.left).min(spot.name);
+            let from = spot.name;
             let past = self.lanes.at(line) - from;
             return (past / (spot.name + spot.wide - from)).clamp(0.0, 1.0);
         }
