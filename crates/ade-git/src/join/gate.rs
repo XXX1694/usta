@@ -6,6 +6,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use crate::error::GitError;
+use crate::foresight::{as_lines, written};
 use crate::repo;
 use crate::run::Git;
 use crate::snag::{hooks_folder, is_runnable};
@@ -37,7 +38,7 @@ impl Gate {
         };
         gate.lets_go();
         gate.stands()?;
-        gate.knows(before)?;
+        gate.knows(root, before)?;
         Ok(gate)
     }
 
@@ -58,19 +59,12 @@ impl Gate {
         }
     }
 
-    fn knows(&self, before: &Before) -> Result<(), GitError> {
+    fn knows(&self, root: &Path, before: &Before) -> Result<(), GitError> {
         fs::create_dir_all(&self.state)?;
-        let mut brought: Vec<&str> = before
-            .brought()
-            .map(String::as_str)
-            .filter(|path| !path.contains('\n'))
-            .collect();
-        brought.sort_unstable();
-        let mut list = brought.join("\n");
-        if !list.is_empty() {
-            list.push('\n');
-        }
-        fs::write(self.state.join("brought"), list)?;
+        let comes = before.foretold().unwrap_or(before.head());
+        let written = written(&Git::at(root), before.head(), comes)?;
+        fs::write(self.state.join("written"), as_lines(written))?;
+        fs::write(self.state.join("brought"), as_lines(before.brought()))?;
         fs::write(self.state.join("head"), before.head())?;
         fs::write(self.state.join("theirs"), before.theirs())?;
         gone(fs::remove_file(self.state.join(REFUSED)))

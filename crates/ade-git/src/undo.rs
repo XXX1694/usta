@@ -2,9 +2,11 @@ use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::error::GitError;
-use crate::foresight::{changed, names_in};
+use crate::foresight::{as_lines, changed, names_in};
 use crate::halfway::{Halfway, halfway};
 use crate::join::Joined;
 use crate::join::back::takes_back;
@@ -14,6 +16,8 @@ use crate::run::Git;
 const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
+const BUSY: Duration = Duration::from_secs(5);
+const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 const NEVER_FORWARDS: &str = "no-ff";
 
 pub(crate) struct Before {
@@ -52,8 +56,8 @@ impl Before {
         &self.head
     }
 
-    pub(crate) fn brought(&self) -> impl Iterator<Item = &String> {
-        self.brought.iter()
+    pub(crate) fn brought(&self) -> impl Iterator<Item = String> {
+        self.brought.iter().cloned()
     }
 
     pub(crate) fn theirs(&self) -> &str {
@@ -97,6 +101,7 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
+        waits_for_the_index(root)?;
         if self.has_arrived(&git)? {
             self.clears_what_is_left(&git)?;
             return self.arrives(&git);
@@ -151,6 +156,7 @@ impl Before {
             git,
             (merged, &self.head),
             is_ours.then_some(self.theirs.as_str()),
+            &as_lines(self.brought()),
         )
     }
 
@@ -204,6 +210,15 @@ impl Before {
         }
         Ok(())
     }
+}
+
+fn waits_for_the_index(root: &Path) -> Result<(), GitError> {
+    let lock = repo::git_dir(&repo::open(root)?)?.join("index.lock");
+    let begun = Instant::now();
+    while lock.exists() && begun.elapsed() < BUSY {
+        thread::sleep(LOOKS_AGAIN);
+    }
+    Ok(())
 }
 
 fn differs_from(git: &Git<'_>, tree: &str) -> Result<HashSet<String>, GitError> {

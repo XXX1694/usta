@@ -36,11 +36,35 @@ lets_go() {
     [ ! -e "$USTA_GATE/held" ] || rm -f "$lock" "$USTA_GATE/held"
 }
 
+among() {
+    tr '\0' '\n' | LC_ALL=C sort | LC_ALL=C comm -12 "$USTA_GATE/$1" -
+}
+
+stands_in_the_index() {
+    [ ! -s "$USTA_GATE/brought" ] ||
+        [ -n "$(git diff-index --cached --name-only -z "$head" | among brought | head -n 1)" ]
+}
+
+stands_in_the_folder() {
+    written=$(wc -l <"$USTA_GATE/written")
+    [ "$written" -gt 0 ] || return 0
+    touched=$(git diff-files --name-only -z | among written | wc -l)
+    [ "$touched" -eq "$written" ] || return 0
+    draft="$USTA_GATE/index"
+    cp -p "$(git rev-parse --git-path index)" "$draft"
+    differs=$(
+        export GIT_INDEX_FILE="$draft"
+        git read-tree -i -m "$(git write-tree)" "$head"
+        git update-index -q --refresh >/dev/null
+        git diff-files --name-only -z | among written | head -n 1
+    )
+    rm -f "$draft"
+    [ -n "$differs" ]
+}
+
 still_stands() {
-    [ -s "$USTA_GATE/brought" ] || return 0
-    here=$(git diff-index --cached --name-only -z "$(cat "$USTA_GATE/head")" |
-        tr '\0' '\n' | LC_ALL=C sort | LC_ALL=C comm -12 "$USTA_GATE/brought" - | head -n 1)
-    [ -n "$here" ]
+    head=$(cat "$USTA_GATE/head")
+    stands_in_the_index && stands_in_the_folder
 }
 
 case $1 in

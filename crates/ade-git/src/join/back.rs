@@ -16,6 +16,7 @@ pub(crate) fn takes_back(
     git: &Git<'_>,
     (merged, head): (&str, &str),
     merging: Option<&str>,
+    brought: &str,
 ) -> Result<bool, GitError> {
     let new = changed(git, "A", merged, head)?;
     let bridge = match new.is_empty() {
@@ -25,17 +26,11 @@ pub(crate) fn takes_back(
     let outside = outside_of_a_sparse_checkout(git, &new)?;
     let (outside, inside): (Vec<String>, Vec<String>) =
         new.into_iter().partition(|path| outside.contains(path));
-    let lists = [("back.new", inside), ("back.outside", outside)];
-    let mut places = Vec::new();
-    for (name, paths) in lists {
-        let place = own_file(git, name)?;
-        fs::write(&place, listed(&paths))?;
-        places.push(place);
-    }
+    let new = kept_as(git, "back.new", &listed(&inside))?;
+    let outside = kept_as(git, "back.outside", &listed(&outside))?;
+    let brought = kept_as(git, "back.brought", brought.as_bytes())?;
     let merging = merging.unwrap_or_default();
-    let told = [merged, &bridge, head, merging];
-    let places = [repo::utf8(&places[0])?, repo::utf8(&places[1])?];
-    let given = [&told[..], &places[..]].concat();
+    let given = [merged, &bridge, head, merging, &new, &outside, &brought];
     let output = git.script(SCRIPT, &given, &Limit::of(LIMIT))?;
     match output.status.code() {
         Some(0) => Ok(true),
@@ -78,6 +73,12 @@ fn listed(paths: &[String]) -> Vec<u8> {
         .iter()
         .flat_map(|path| path.bytes().chain([0]))
         .collect()
+}
+
+fn kept_as(git: &Git<'_>, name: &str, text: &[u8]) -> Result<String, GitError> {
+    let place = own_file(git, name)?;
+    fs::write(&place, text)?;
+    Ok(repo::utf8(&place)?.to_owned())
 }
 
 fn own_file(git: &Git<'_>, name: &str) -> Result<PathBuf, GitError> {

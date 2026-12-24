@@ -18,6 +18,7 @@ mod history_lines;
 mod history_names;
 mod history_seen;
 mod meanwhile;
+mod merge_tries;
 mod merged_like_git;
 mod pool;
 mod pool_holders;
