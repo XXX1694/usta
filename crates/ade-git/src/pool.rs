@@ -156,6 +156,16 @@ impl Pool {
         Ok(released)
     }
 
+    pub fn hides_edits_of_nobody_here(&self, holders: &Holders) -> Result<bool, GitError> {
+        for slot in self.slots()? {
+            let lease = lease::read(&self.lease_path(slot.index))?;
+            if slot.hides_edits && !lease.is_some_and(|lease| holders.keeps(&lease)) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn let_go(&self, index: u8, path: &Path) -> Result<(), GitError> {
         lease::clear(&self.lease_path(index))?;
         if let Ok(folder) = File::open(path) {

@@ -186,14 +186,20 @@ pub(super) fn prepare(
     let base = base_of(&yard.root)?;
     let seed = ade_git::ignored_directories(&yard.root)?;
     let holder = session.to_string();
-    let slot = match written.is_empty() {
+    let taken = match written.is_empty() {
         true => {
             let wanted = branch_of_a_session(session);
-            pool.acquire_new(&holder, &wanted, (&base, from), &seed)?
+            pool.acquire_new(&holder, &wanted, (&base, from), &seed)
         }
-        false => pool.acquire_from(&holder, written, (&base, from), &seed)?,
+        false => pool.acquire_from(&holder, written, (&base, from), &seed),
     };
-    Ok(equip(slot, yard))
+    match taken {
+        Ok(slot) => Ok(equip(slot, yard)),
+        Err(GitError::PoolFull) if pool.hides_edits_of_nobody_here(in_use)? => {
+            Err(GitError::PoolKeeps)
+        }
+        Err(refused) => Err(refused),
+    }
 }
 
 pub(super) fn reclaim(
