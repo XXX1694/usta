@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, QuestionAnswer, Stage,
-    TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, QuestionAnswer, SessionId,
+    Stage, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
@@ -19,6 +19,7 @@ use crate::{Shell, ids};
 
 const TICK: Duration = Duration::from_millis(17);
 const RESTED: usize = 40;
+const LONGEST_WALK: usize = 20;
 
 struct Desk<'a> {
     shell: Entity<Shell>,
@@ -85,12 +86,39 @@ impl Desk<'_> {
         self.pass(1);
     }
 
+    fn press(&mut self, keys: &str) {
+        self.cx.update(|window, cx| window.press(keys, cx));
+        self.pass(1);
+    }
+
+    fn is_on(&mut self, id: impl Into<ElementId>) -> bool {
+        let id = id.into();
+        self.cx.update(|window, _| {
+            window
+                .try_find(id)
+                .is_some_and(|it| it.focused() == Some(true))
+        })
+    }
+
     fn told(&mut self) -> Option<UserReply> {
         match self.replies.try_recv() {
             Some(BusRecv::Event(BusEvent::Reply(reply))) => Some((*reply).clone()),
             _ => None,
         }
     }
+}
+
+fn two_who_wait(cx: &mut TestAppContext) -> (Desk<'_>, TaskSession, TaskSession) {
+    let mut desk = desk(cx);
+    let port = desk.session("Choose a port", AgentStatus::NeedsYou);
+    let install = desk.session("Install it", AgentStatus::NeedsYou);
+    desk.hears(vec![
+        told(&port),
+        question(&port),
+        told(&install),
+        request(&install),
+    ]);
+    (desk, port, install)
 }
 
 fn told(session: &TaskSession) -> BusEvent {
@@ -123,32 +151,25 @@ fn request(session: &TaskSession) -> BusEvent {
     asks(session, TraceKind::Permission, payload)
 }
 
+fn chosen(reply: Option<UserReply>) -> Option<(SessionId, usize)> {
+    match reply? {
+        UserReply::Question {
+            session_id,
+            answer: QuestionAnswer::Chosen { index },
+            ..
+        } => Some((session_id, index)),
+        _ => None,
+    }
+}
+
 #[gpui_kit::test]
 fn a_question_is_answered_on_home_once_it_has_stood_for_a_moment(cx: &mut TestAppContext) {
-    let mut desk = desk(cx);
-    let port = desk.session("Choose a port", AgentStatus::NeedsYou);
-    let install = desk.session("Install it", AgentStatus::NeedsYou);
-    desk.hears(vec![
-        told(&port),
-        question(&port),
-        told(&install),
-        request(&install),
-    ]);
-    assert!(desk.sees(ids::HOME_ASK_NEXT), "one of two");
+    let (mut desk, port, install) = two_who_wait(cx);
     desk.click(ids::home_option(port.id, 1));
     assert_eq!(desk.told(), None, "it came under the pointer just now");
     desk.pass(RESTED);
     desk.click(ids::home_option(port.id, 1));
-    let answer = QuestionAnswer::Chosen { index: 1 };
-    let told_to = |reply| match reply {
-        Some(UserReply::Question {
-            session_id,
-            answer: given,
-            ..
-        }) => (session_id, given) == (port.id, answer),
-        _ => false,
-    };
-    assert!(told_to(desk.told()));
+    assert_eq!(chosen(desk.told()), Some((port.id, 1)));
     desk.click(ids::home_option(port.id, 0));
     assert_eq!(desk.told(), None, "an answer is given once");
 
@@ -166,12 +187,53 @@ fn a_question_is_answered_on_home_once_it_has_stood_for_a_moment(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
+    let (mut desk, port, _) = two_who_wait(cx);
+    desk.pass(RESTED);
+    for _ in 0..LONGEST_WALK {
+        if desk.is_on(ids::home_option(port.id, 0)) {
+            break;
+        }
+        desk.press("tab");
+    }
+    assert!(desk.is_on(ids::home_option(port.id, 0)));
+    desk.press("2");
+    assert!(desk.is_on(ids::home_option(port.id, 1)));
+    desk.press("9");
+    assert!(desk.is_on(ids::home_option(port.id, 1)), "there are two");
+    assert_eq!(desk.told(), None);
+    desk.press("enter");
+    assert_eq!(chosen(desk.told()), Some((port.id, 1)));
+}
+
+#[gpui_kit::test]
+fn who_waits_is_named_once_and_opens_in_the_same_place(cx: &mut TestAppContext) {
+    let (mut desk, port, install) = two_who_wait(cx);
+    let head = |desk: &mut Desk<'_>, id| {
+        let row = ids::session_menu("home", id);
+        desk.cx.update(|window, _| window.find(row).bounds().top())
+    };
+    assert!(!desk.sees(ids::home_card(port.id)), "it is open");
+    assert!(desk.sees(ids::home_card(install.id)));
+    let place = head(&mut desk, port.id);
+    desk.click(ids::home_card(install.id));
+    desk.pass(RESTED);
+    assert_eq!(head(&mut desk, install.id), place);
+    assert!(desk.sees(ids::home_answer(install.id)));
+    assert!(!desk.sees(ids::home_card(install.id)));
+    assert!(
+        desk.sees(ids::home_card(port.id)),
+        "it went down into a row"
+    );
+    assert!(!desk.sees(ids::home_option(port.id, 0)));
+}
+
+#[gpui_kit::test]
 fn a_request_is_read_in_the_chat(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let install = desk.session("Install it", AgentStatus::NeedsYou);
     desk.hears(vec![told(&install), request(&install)]);
     desk.pass(RESTED);
-    assert!(!desk.sees(ids::HOME_ASK_NEXT), "it is the only one");
     desk.click(ids::home_answer(install.id));
     let view = desk
         .shell
@@ -192,12 +254,15 @@ fn who_does_not_ask_is_one_line_and_what_waits_stands_first(cx: &mut TestAppCont
         desk.cx.update(|window, _| window.find(row).bounds())
     });
     assert!(places.is_sorted_by(|one, next| one.bottom() <= next.top()));
-    for id in [works.id, ready.id] {
-        let line = desk
-            .cx
-            .update(|window, _| window.find(ids::home_card(id)).bounds());
-        assert_eq!(line.size.height, size::ROW_LG);
-    }
+    let height = |desk: &mut Desk<'_>| {
+        let line = ids::home_card(works.id);
+        desk.cx
+            .update(|window, _| window.find(line).bounds().size.height)
+    };
+    assert_eq!(height(&mut desk), size::ROW_LG);
+    desk.cx.simulate_resize(sized(px(880.), px(640.)));
+    desk.pass(1);
+    assert_eq!(height(&mut desk), size::ROW_TWO, "its words go below it");
     desk.click(ids::home_card(works.id));
     desk.shell.read_with(desk.cx, |shell, cx| {
         assert_eq!(shell.cockpit().read(cx).shown_session(), Some(works.id));

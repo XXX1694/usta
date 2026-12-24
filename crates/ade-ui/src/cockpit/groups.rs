@@ -168,11 +168,10 @@ pub struct HomeSection<'a> {
     pub sessions: Vec<&'a Arc<TaskSession>>,
 }
 
-pub fn home_sections(state: &CockpitState, pending_only: bool) -> Vec<HomeSection<'_>> {
+pub fn home_sections(state: &CockpitState) -> Vec<HomeSection<'_>> {
     let sessions = state.on_home();
     HomeKey::ORDER
         .into_iter()
-        .filter(|key| !pending_only || key.waits_for_you())
         .map(|key| HomeSection {
             key,
             sessions: sessions

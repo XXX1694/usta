@@ -53,7 +53,7 @@ fn home_puts_what_needs_you_first() {
     let sessions = every_status(&harbor);
     let state = state_of(&harbor, &sessions);
 
-    let layout: Vec<(HomeKey, Vec<String>)> = home_sections(&state, false)
+    let layout: Vec<(HomeKey, Vec<String>)> = home_sections(&state)
         .into_iter()
         .map(|section| {
             let titles = section
@@ -76,12 +76,6 @@ fn home_puts_what_needs_you_first() {
             (HomeKey::Idle, vec!["Idle tidy-up".to_owned()]),
         ]
     );
-
-    let pending: Vec<HomeKey> = home_sections(&state, true)
-        .into_iter()
-        .map(|section| section.key)
-        .collect();
-    assert_eq!(pending, [HomeKey::NeedsYou, HomeKey::Review]);
 }
 
 #[test]
@@ -253,7 +247,7 @@ fn failed_checks_are_told_the_same_way_everywhere() {
         sessions.into_iter().map(|session| session.id).collect()
     };
 
-    let home = home_sections(&state, true).remove(0);
+    let home = home_sections(&state).remove(0);
     assert_eq!(
         (home.key, ids(home.sessions)),
         (HomeKey::NeedsYou, failing.to_vec())

@@ -136,7 +136,7 @@ impl Sidebar {
                 false => theme.muted_foreground,
             })
             .when(is_lit, |title| title.font_medium())
-            .child(mark(session, selected, false, PLACE, cx))
+            .child(mark(session, selected, PLACE, cx))
             .child(
                 div()
                     .flex_1()

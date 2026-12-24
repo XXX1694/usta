@@ -166,10 +166,6 @@ pub trait Type: Styled + Sized {
         self.set_in(20., 30., FontWeight::MEDIUM)
     }
 
-    fn type_question(self) -> Self {
-        self.set_in(22., 30., FontWeight::MEDIUM)
-    }
-
     fn type_heading(self) -> Self {
         self.set_in(28., 36., FontWeight::SEMIBOLD)
     }

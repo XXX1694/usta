@@ -180,7 +180,6 @@ impl Sidebar {
             Stay::Comes(since) => (true, since),
             Stay::Leaves(since) => (false, since),
         };
-        window.request_animation_frame();
         let reveal = Reveal::new(&ids::SIDEBAR_GROUPS.into(), open, Some(since), window, cx);
         let heights = block.lines.iter().map(Line::height);
         let natural = heights.fold(Pixels::ZERO, |total, height| total + height);

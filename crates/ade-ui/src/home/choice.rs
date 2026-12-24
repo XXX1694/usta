@@ -1,12 +1,10 @@
-use std::rc::Rc;
-
 use ade_core::{QuestionAnswer, SessionId, UserReply};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Div, Entity, Role, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, ClickEvent, Div, Entity, KeyDownEvent, Role, SharedString, TestSupportExt,
+    Window, div,
 };
 
 use super::held::{Held, Sent};
@@ -17,11 +15,8 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::now;
 use crate::session::cards::{aimed, not_yet, watched};
-use crate::tokens::{Type, home, press, radius, size, space};
+use crate::tokens::{Type, radius, size, space};
 use crate::widgets::row_icon;
-use crate::words::Words as _;
-
-const IN_THE_CHAT: &str = "Answer in the chat";
 
 pub(super) struct Options<'a> {
     pub(super) held: &'a Entity<Held>,
@@ -64,69 +59,87 @@ impl Options<'_> {
 
     pub(super) fn drawn(&self, window: &mut Window, cx: &mut App) -> Div {
         let Choice { card, options, .. } = self.choice;
+        let count = options.len();
         let rest = self.held.update(cx, |held, _| held.rest(*card));
+        let focuses = self
+            .held
+            .update(cx, |held, cx| held.options(*card, count, cx));
         let sent = self.held.read(cx).sent.filter(|sent| sent.card == *card);
         let ready = rest.share(now(cx));
         if ready < 1.0 {
             window.request_animation_frame();
         }
-        let rows = options.iter().enumerate().map(|(index, label)| {
-            let hover = fill::pressed(cx);
-            option(label, sent.map(|sent| sent.index == index), cx)
+        let rows = options.iter().zip(focuses).enumerate();
+        let rows = rows.map(|(index, (label, focus))| {
+            let hover = fill::hover(cx);
+            option(label, index, sent.map(|sent| sent.index == index), cx)
                 .id(ids::home_option(self.session, index))
+                .test_support()
                 .role(Role::Button)
                 .aria_label(SharedString::from(label.clone()))
                 .aria_position_in_set(index + 1)
-                .aria_size_of_set(options.len())
+                .aria_size_of_set(count)
                 .when(sent.is_none(), |row| {
                     row.cursor_pointer()
                         .hover(move |row| row.bg(hover))
-                        .keyboard_stop(cx)
+                        .keyboard_ring(cx)
+                        .kept_by_keyboard()
+                        .track_focus(&focus)
                 })
                 .on_click(self.answer(index, cx))
-                .test_support()
                 .into_any_element()
         });
         let rows: Vec<AnyElement> = rows.collect();
-        let (opened, session) = (self.cockpit.clone(), self.session);
-        let chat = Button::new(ids::HOME_ASK_REST)
-            .label(IN_THE_CHAT)
-            .word(cx.theme().muted_foreground, cx)
-            .ml(-press::PAD)
-            .on_click(move |_, _, cx| {
-                opened.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
-            });
-        let rows = v_flex()
+        v_flex()
             .relative()
-            .w_full()
-            .gap(space::S1)
+            .mx(-space::S3)
+            .pt(space::S4)
+            .gap(space::S0_5)
             .opacity(not_yet(ready))
             .child(watched(&rest))
-            .capture_any_mouse_down(aimed(&Rc::clone(&rest)))
-            .children(rows);
-        v_flex()
-            .w_full()
-            .max_w(home::ASKED)
-            .pt(space::S4)
-            .child(rows)
-            .child(h_flex().pt(space::S2).child(chat))
+            .capture_any_mouse_down(aimed(&rest))
+            .children(rows)
     }
 }
 
-fn option(label: &str, chosen: Option<bool>, cx: &App) -> Div {
+pub(super) fn walked(
+    held: &Entity<Held>,
+    event: &KeyDownEvent,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    if event.keystroke.modifiers.modified() {
+        return false;
+    }
+    let options = held.read(cx).focuses().to_vec();
+    let on = options.iter().position(|option| option.is_focused(window));
+    let next = match (event.keystroke.key.as_str(), on) {
+        ("up", Some(on)) => Some(on.saturating_sub(1)),
+        ("down", Some(on)) => Some(on + 1),
+        (key, _) => key.parse::<usize>().ok().and_then(|at| at.checked_sub(1)),
+    };
+    let Some(next) = next.and_then(|next| options.get(next)) else {
+        return false;
+    };
+    window.focus(next, cx);
+    true
+}
+
+fn option(label: &str, index: usize, chosen: Option<bool>, cx: &App) -> Div {
     let theme = cx.theme();
+    let is_chosen = chosen == Some(true);
     h_flex()
         .w_full()
-        .min_h(size::ROW_XL)
-        .px(space::S4)
+        .items_start()
+        .px(space::S3)
         .py(space::S2)
         .gap(space::S3)
         .rounded(radius::LG)
-        .bg(match chosen {
-            Some(true) => fill::pressed(cx),
-            _ => fill::card(cx),
+        .bg(match is_chosen {
+            true => fill::hover(cx),
+            false => fill::inset(cx),
         })
-        .type_body()
+        .type_prose()
         .when(chosen == Some(false), |row| row.text_color(fill::idle(cx)))
         .child(
             div()
@@ -134,7 +147,13 @@ fn option(label: &str, chosen: Option<bool>, cx: &App) -> Div {
                 .min_w_0()
                 .child(SharedString::from(label.to_owned())),
         )
-        .children(
-            (chosen == Some(true)).then(|| row_icon(IconName::Check).text_color(theme.foreground)),
-        )
+        .child(h_flex().flex_none().h(size::PROSE_LINE).map(|end| {
+            match is_chosen {
+                true => end.child(row_icon(IconName::Check).text_color(theme.foreground)),
+                false => end
+                    .type_note()
+                    .text_color(fill::idle(cx))
+                    .child(SharedString::from((index + 1).to_string())),
+            }
+        }))
 }

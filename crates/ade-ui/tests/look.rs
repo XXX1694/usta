@@ -145,7 +145,7 @@ fn a_press_on_a_button_in_a_head_never_moves_the_window(cx: &mut TestAppContext)
         shows(cx, ids::SIDEBAR_TOGGLE),
         "the button moves to the page head"
     );
-    assert!(shows(cx, ids::TITLE_WAITING));
+    assert!(!shows(cx, ids::TITLE_WAITING), "Home says it itself");
 }
 
 #[gpui_kit::test]

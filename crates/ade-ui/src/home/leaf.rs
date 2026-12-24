@@ -3,7 +3,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Pixels, div, relative};
 
 use crate::theme::layout;
-use crate::tokens::{DIM_ALPHA, leaf, space};
+use crate::tokens::{DIM_ALPHA, home, leaf, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
@@ -49,6 +49,24 @@ impl Leaf {
                         .children(notes),
                 )
                 .child(div().flex_1().min_w_0().child(body)),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Columns {
+    pub(super) leaf: Leaf,
+    pub(super) text: Pixels,
+    pub(super) title: Pixels,
+}
+
+impl Columns {
+    pub(super) fn of(center: Pixels) -> Self {
+        let text = center.min(leaf::PAGE) - space::S8 * 2.;
+        Self {
+            leaf: Leaf::of(center),
+            text,
+            title: (text - home::AGE - space::S4) * home::TITLE_SHARE,
         }
     }
 }

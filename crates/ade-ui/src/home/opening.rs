@@ -1,13 +1,14 @@
 use gpui_kit::base::TestTextExt as _;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, StyledExt};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, Window, div};
+use gpui_kit::{App, Div, Entity, HighlightStyle, Pixels, SharedString, StyledText, Window, div};
 
+use super::ask::Ask;
 use super::leaf::Leaf;
 use super::turn::{turned, words};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::tokens::{Type, mix, space};
+use crate::tokens::{Type, home, mix, size, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
 
@@ -42,7 +43,7 @@ fn second_sentence(working: usize, ready: usize) -> String {
     }
 }
 
-fn told(cockpit: &Entity<Cockpit>, cx: &App) -> (String, String) {
+fn told(cockpit: &Entity<Cockpit>, cx: &App) -> Sentence {
     let state = cockpit.read(cx).state();
     let within = |key: HomeKey| {
         state
@@ -55,14 +56,41 @@ fn told(cockpit: &Entity<Cockpit>, cx: &App) -> (String, String) {
     (first, second)
 }
 
+type Sentence = (String, String);
+
+pub(super) fn grows(leaf: Leaf) -> Pixels {
+    let large = match leaf {
+        Leaf::Annotated => size::DISPLAY_LINE,
+        Leaf::Plain => home::NARROW_SENTENCE,
+    };
+    large - size::HEADLINE
+}
+
+fn kept(
+    cockpit: &Entity<Cockpit>,
+    stands_still: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Sentence {
+    let fresh = told(cockpit, cx);
+    let first = fresh.clone();
+    let last = window.use_keyed_state(ids::HOME_SENTENCE, cx, move |_, _| first);
+    if !stands_still {
+        last.update(cx, |last, _| last.clone_from(&fresh));
+    }
+    last.read(cx).clone()
+}
+
 pub(super) fn headline(
     cockpit: &Entity<Cockpit>,
     leaf: Leaf,
+    asks: &Ask,
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let (first, second) = told(cockpit, cx);
-    let since = turned(ids::HOME_HEADLINE, &first, window, cx);
+    let (first, second) = kept(cockpit, asks.stands_still(), window, cx);
+    let steps_back = asks.session().is_some();
+    let since = turned(ids::HOME_HEADLINE, &(first.clone(), steps_back), window, cx);
     let whole = words(since, window, cx);
     let after = turned(ids::HOME_HEADLINE_REST, &second, window, cx);
     let rest = words(after, window, cx).min(whole);
@@ -84,9 +112,10 @@ pub(super) fn headline(
         .w_full()
         .relative()
         .top(space::S1 * (1.0 - whole))
-        .map(|line| match leaf {
-            Leaf::Annotated => line.type_display(),
-            Leaf::Plain => line.type_heading(),
+        .map(|line| match (steps_back, leaf) {
+            (true, _) => line.type_title().font_medium(),
+            (false, Leaf::Annotated) => line.type_display(),
+            (false, Leaf::Plain) => line.type_heading(),
         })
         .child(drawn.test_text(sentence))
 }

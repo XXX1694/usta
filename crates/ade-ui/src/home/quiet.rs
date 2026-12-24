@@ -12,8 +12,8 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Windo
 
 use super::flow::hanging;
 use super::keys::{Keys, Spot};
+use super::leaf::{Columns, Leaf};
 use super::line::{beside, last_place, line_frame, logo, named, sign, under_the_pointer};
-use super::turn::goes_on;
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
 use crate::fill;
@@ -41,12 +41,14 @@ pub(super) struct Shelf {
 pub(super) struct Quiet {
     projects: Vec<(Arc<Project>, Option<Arc<TaskSession>>)>,
     shelf: Entity<Shelf>,
+    columns: Columns,
     always: bool,
 }
 
 impl Quiet {
     pub(super) fn of(
         cockpit: &Entity<Cockpit>,
+        columns: Columns,
         always: bool,
         window: &mut Window,
         cx: &mut App,
@@ -59,6 +61,7 @@ impl Quiet {
         Self {
             projects: projects.collect(),
             shelf,
+            columns,
             always,
         }
     }
@@ -83,7 +86,15 @@ impl Quiet {
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let lines = self.projects.iter().map(|(project, last)| {
-            project_line(cockpit, keys, (project, last.as_ref()), now, window, cx)
+            project_line(
+                cockpit,
+                keys,
+                self.columns,
+                (project, last.as_ref()),
+                now,
+                window,
+                cx,
+            )
         });
         lines.collect()
     }
@@ -105,7 +116,6 @@ impl Quiet {
             return Some(whole.children(rows).test_support().into_any_element());
         }
         let Shelf { open, since } = *self.shelf.read(cx);
-        goes_on(since, window, cx);
         let reveal = Reveal::new(&ids::HOME_QUIET.into(), open, since, window, cx);
         let rows = reveal.shown().then(|| {
             let rows = self.rows(cockpit, keys, now, window, cx);
@@ -156,6 +166,7 @@ impl Quiet {
             .map(|row| keys.stop(Spot::Projects, row, cx));
         line_frame(
             ids::HOME_QUIET_LINE.into(),
+            size::ROW_LG,
             keys,
             Spot::Projects,
             window,
@@ -190,6 +201,7 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
 fn project_line(
     cockpit: &Entity<Cockpit>,
     keys: &Keys,
+    columns: Columns,
     (project, last): (&Arc<Project>, Option<&Arc<TaskSession>>),
     now: DateTime<Utc>,
     window: &mut Window,
@@ -205,6 +217,7 @@ fn project_line(
         .filter(|fault| fault.waits);
     let said = match (&fault, last) {
         (Some(fault), _) => fault.headline().to_owned(),
+        (None, Some(_)) if columns.leaf == Leaf::Plain => String::new(),
         (None, Some(last)) => last.title.clone(),
         (None, None) => NOTHING_YET.to_owned(),
     };
@@ -256,13 +269,13 @@ fn project_line(
         .min_w_0()
         .h_full()
         .gap(space::S4)
-        .child(named(project.name.clone()))
+        .child(named(project.name.clone(), columns.title))
         .child(beside(Some(said.into()), cx))
         .children(resume)
         .children(mend)
         .children(begin)
         .children(shown.map(|last| last_place(cockpit, (last, PLACE), acts, when)));
-    let frame = line_frame(ids::home_project(id), keys, spot, window, cx);
+    let frame = line_frame(ids::home_project(id), size::ROW_LG, keys, spot, window, cx);
     let Some(last) = shown else {
         let row = h_flex().id(ids::home_project_row(id)).size_full();
         let row = keys.sighted(row, spot, cx).child(sign(mark)).child(inside);
