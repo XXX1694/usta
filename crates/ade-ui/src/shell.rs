@@ -5,6 +5,7 @@ use gpui_kit::{Context, Entity, Pixels, Subscription, Task, Window, div, px};
 
 use crate::ages;
 use crate::board::{self, BoardPage};
+use crate::carried;
 use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, Reader};
@@ -306,6 +307,7 @@ impl Render for Shell {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .on_drag_move(carried::wakes_the_pointer)
             .child(hints::follow_the_pointer())
             .children(backdrop)
             .child(

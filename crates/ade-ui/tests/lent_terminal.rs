@@ -72,7 +72,7 @@ fn a_message_that_goes_elsewhere_leaves_the_open_session_alone(cx: &mut TestAppC
     let folder = newcomer.stage.folder.path().to_path_buf();
     let second = newcomer.desk.begins(&folder, cx);
     newcomer.desk.is_ready(second, cx);
-    assert_eq!(panel(&newcomer.desk, cx), (true, PanelTab::Terminal));
+    assert_eq!(panel(&newcomer.desk, cx), (true, PanelTab::Changes));
 
     let terminal = newcomer.desk.cockpit.read_with(cx, |cockpit, cx| {
         let terminals = cockpit.terminals().read(cx);
@@ -85,7 +85,7 @@ fn a_message_that_goes_elsewhere_leaves_the_open_session_alone(cx: &mut TestAppC
         newcomer.stage.typed().contains(&"fix the total".to_owned())
     });
     frame(cx);
-    assert_eq!(panel(&newcomer.desk, cx), (true, PanelTab::Terminal));
+    assert_eq!(panel(&newcomer.desk, cx), (true, PanelTab::Changes));
 
     open_session(&newcomer.desk.shell, cx, first);
     newcomer.desk.says("then add tests", cx);

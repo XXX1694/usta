@@ -138,7 +138,7 @@ impl Cockpit {
         if !self.start_setup(session, window, cx) {
             return false;
         }
-        self.panel_tab = PanelTab::Terminal;
+        self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
         cx.notify();
         true

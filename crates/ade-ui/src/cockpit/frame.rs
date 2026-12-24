@@ -79,6 +79,7 @@ pub(super) struct Frame {
     pub(super) lead: Lead,
     pub(super) panel_waits: bool,
     pub(super) lent: Option<Lent>,
+    pub(super) has_no_terminal: bool,
 }
 
 impl Cockpit {
@@ -208,7 +209,7 @@ impl Cockpit {
     }
 
     fn panel_was_moved(&mut self, cx: &mut Context<Self>) {
-        self.frame.panel_waits &= self.panel_tab == PanelTab::Terminal;
+        self.frame.panel_waits &= self.panel_tab() == PanelTab::Terminal;
         self.frame.lent = None;
         self.terminals
             .update(cx, |terminals, cx| terminals.put_the_agents_away(cx));

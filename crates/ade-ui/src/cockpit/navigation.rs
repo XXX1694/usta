@@ -67,6 +67,7 @@ impl Cockpit {
         if self.selected.replace(id) != Some(id) {
             self.terminal_maximized = false;
         }
+        self.look_for_a_terminal(id, cx);
         self.turn_from_commit();
         self.view = CenterView::Session;
         self.load_history(id, cx);
