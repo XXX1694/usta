@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::{
@@ -10,45 +10,12 @@ use ade_core::{
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
-use crate::support::{self, bash, by, hook, stop, subagent};
+use crate::support::line::Line;
+use crate::support::{bash, by, stop, subagent};
 
 const A_MOMENT: Duration = Duration::from_secs(1);
 const SESSIONS: usize = 15;
 const ROUNDS: usize = 100;
-
-#[derive(Clone)]
-struct Line {
-    port: u16,
-    token: String,
-    session: SessionId,
-}
-
-impl Line {
-    fn to(bridge: &Bridge, session: SessionId) -> Self {
-        Self {
-            port: bridge.port(),
-            token: bridge.token().to_owned(),
-            session,
-        }
-    }
-
-    async fn send(&self, route: &str, event: &str, extra: Value) -> (u16, String) {
-        let session = self.session.to_string();
-        let path = format!("/{route}/{event}");
-        let body = hook(event, extra);
-        support::post(self.port, &path, Some(&self.token), Some(&session), &body).await
-    }
-
-    async fn tell(&self, event: &str, extra: Value) {
-        assert_eq!(self.send("notify", event, extra).await.0, 204, "{event}");
-    }
-
-    async fn guarded(&self, call: Value) -> (Duration, (u16, String)) {
-        let began = Instant::now();
-        let answer = self.send("ask", "PreToolUse", call).await;
-        (began.elapsed(), answer)
-    }
-}
 
 async fn a_subagent_works(line: Line, name: String, at_work: Arc<Mutex<bool>>) {
     let agent = format!("a{name}");
