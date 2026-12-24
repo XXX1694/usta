@@ -18,7 +18,7 @@ use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 
-use crate::engine::Step;
+use crate::engine::{Step, Told};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
@@ -68,9 +68,32 @@ pub(crate) enum Incoming {
         run: u64,
         step: Step,
     },
-    AreYouThere(oneshot::Sender<()>),
+    Files {
+        session: SessionId,
+        told: Told,
+    },
+    AreYouThere {
+        session: Option<SessionId>,
+        answer: oneshot::Sender<()>,
+    },
     #[cfg(test)]
-    Fall(SessionId),
+    Fall(Option<SessionId>),
+}
+
+impl Incoming {
+    pub(crate) fn session(&self) -> Option<SessionId> {
+        match self {
+            Incoming::Event { session, .. }
+            | Incoming::Ask { session, .. }
+            | Incoming::Abandoned { session, .. }
+            | Incoming::Status { session, .. }
+            | Incoming::Checked { session, .. }
+            | Incoming::Files { session, .. } => Some(*session),
+            Incoming::AreYouThere { session, .. } => *session,
+            #[cfg(test)]
+            Incoming::Fall(session) => *session,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -169,11 +192,12 @@ fn admitted(shared: &Shared, headers: &HeaderMap) -> Result<SessionId, StatusCod
     if !given.is_some_and(|given| same(given.as_bytes(), shared.token.as_bytes())) {
         return Err(StatusCode::UNAUTHORIZED);
     }
-    headers
-        .get(SESSION_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.trim().parse().ok())
-        .ok_or(StatusCode::NO_CONTENT)
+    session_in(headers).ok_or(StatusCode::NO_CONTENT)
+}
+
+fn session_in(headers: &HeaderMap) -> Option<SessionId> {
+    let given = headers.get(SESSION_HEADER)?;
+    given.to_str().ok()?.trim().parse().ok()
 }
 
 fn same(left: &[u8], right: &[u8]) -> bool {
@@ -251,9 +275,12 @@ async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut 
     call.named = within(LONGEST_LOOK, look).await.flatten();
 }
 
-async fn alive(State(shared): State<Shared>) -> StatusCode {
+async fn alive(State(shared): State<Shared>, headers: HeaderMap) -> StatusCode {
     let (answer, heard) = oneshot::channel();
-    let _ = shared.incoming.send(Incoming::AreYouThere(answer));
+    let session = session_in(&headers);
+    let _ = shared
+        .incoming
+        .send(Incoming::AreYouThere { session, answer });
     match tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await {
         Ok(Ok(())) => StatusCode::NO_CONTENT,
         _ => StatusCode::SERVICE_UNAVAILABLE,
