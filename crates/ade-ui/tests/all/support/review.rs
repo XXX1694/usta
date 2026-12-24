@@ -1,5 +1,3 @@
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
 use ade_core::{AgentKind, Project, ProjectId, SessionId};
@@ -9,6 +7,7 @@ use gpui_kit::{Entity, VisualTestContext};
 
 use super::repo::{Repo, lines};
 use super::{cockpit, frame, use_plain_shell, wait_until};
+use crate::script::script;
 
 pub const FILE: &str = "src/notes.txt";
 
@@ -65,9 +64,7 @@ impl Desk {
 
     pub fn hook(&self, name: &str, body: &str) {
         let path = self.repo.root.join(".git/hooks").join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        script(&path, body);
     }
 
     pub fn note(&self, cx: &mut VisualTestContext) -> Option<(String, bool)> {

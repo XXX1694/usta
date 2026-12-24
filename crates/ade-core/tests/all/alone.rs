@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use ade_core::{starts_alone, takes_nothing_along};
 
-use crate::common::own_process::ran_in_its_own_process;
+use crate::own_process::ran_in_its_own_process;
 
 fn a_pipe_that_everybody_inherits() -> (PipeReader, PipeWriter) {
     let (reads, writes) = io::pipe().unwrap();
