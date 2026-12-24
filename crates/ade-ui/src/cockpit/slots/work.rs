@@ -143,6 +143,21 @@ pub(super) fn survey(
     })
 }
 
+pub(super) fn has_room(yard: &Yard) -> Result<bool, GitError> {
+    let Some(pool) = yard.pool()? else {
+        return Ok(true);
+    };
+    let slots = pool.slots()?;
+    if slots.len() < usize::from(yard.limit) {
+        return Ok(true);
+    }
+    let base = base_of(&yard.root)?;
+    let mut ready = slots
+        .iter()
+        .map(|slot| pool.recyclable(slot.index, &base).unwrap_or_default());
+    Ok(ready.any(|is_ready| is_ready))
+}
+
 fn describe(yard: &Yard, pool: &Pool, slot: Slot, measure: bool) -> SlotRow {
     let is_unused = slot.holder.is_none() && slot.keeps_only_saved_work();
     let only_here = match measure && is_unused {

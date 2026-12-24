@@ -23,6 +23,9 @@ use crate::words::Words as _;
 const MOVE_OUT: &str = "Move files out";
 const DELETE_TOO: &str = "Delete files too";
 const NOWHERE_ELSE: &str = "Git ignores these files, so only this worktree has them.";
+const CUT_FROM_GIT: &str = "This folder has no link to git any more, so only it has these files.";
+const A_FOLDER: &str = "this folder";
+const BUILDS_NAMED: usize = 3;
 const TAKEN_OUT: &str = "Moved out";
 const SHOW: &str = "Show in Finder";
 const MOST_NAMED: usize = 200;
@@ -62,11 +65,11 @@ impl ProjectView {
         }
         let next = left.remove(0);
         let decision = Decision {
-            title: format!("Remove {}?", next.branch.as_deref().unwrap_or("it")).into(),
+            title: format!("Remove {}?", next.branch.as_deref().unwrap_or(A_FOLDER)).into(),
             answer: MOVE_OUT,
             grave: DELETE_TOO,
         };
-        let list = List::of(&next.files, cx);
+        let list = List::of(&next, cx);
         let view = cx.entity();
         let settle = move |fate: Fate| {
             let (view, next, rest) = (view.clone(), next.clone(), left.clone());
@@ -111,17 +114,25 @@ impl ProjectView {
 struct List {
     named: Vec<Own>,
     more: usize,
+    why: &'static str,
+    builds: Option<SharedString>,
     read_out: SharedString,
     scroll: ScrollHandle,
     focus: FocusHandle,
 }
 
 impl List {
-    fn of(files: &OnlyHere, cx: &App) -> Self {
+    fn of(left: &LeftBehind, cx: &App) -> Self {
+        let files = &left.files;
         let named: Vec<Own> = files.found.iter().take(MOST_NAMED).cloned().collect();
         let shown: usize = named.iter().map(|own| own.files).sum();
         Self {
             more: files.files() - shown,
+            why: match left.branch {
+                Some(_) => NOWHERE_ELSE,
+                None => CUT_FROM_GIT,
+            },
+            builds: builds_that_go(&files.builds).map(Into::into),
             read_out: read_out(files).into(),
             named,
             scroll: ScrollHandle::new(),
@@ -163,9 +174,28 @@ impl List {
         v_flex()
             .w_full()
             .gap(space::S3)
-            .child(NOWHERE_ELSE)
+            .child(self.why)
             .child(list)
+            .children(self.builds.clone().map(|builds| page::hint(builds, cx)))
     }
+}
+
+fn builds_that_go(builds: &[String]) -> Option<String> {
+    let named = builds.iter().take(BUILDS_NAMED).cloned();
+    let named: Vec<String> = named.collect();
+    let more = builds.len() - named.len();
+    let verb = if builds.len() == 1 { "is" } else { "are" };
+    let last = match more {
+        0 => None,
+        1 => Some("1 more build folder".to_owned()),
+        more => Some(format!("{more} more build folders")),
+    };
+    let all: Vec<String> = named.into_iter().chain(last).collect();
+    let (last, others) = all.split_last()?;
+    Some(match others {
+        [] => format!("{last} {verb} deleted with it."),
+        others => format!("{} and {last} {verb} deleted with it.", others.join(", ")),
+    })
 }
 
 fn read_out(files: &OnlyHere) -> String {
@@ -262,4 +292,31 @@ fn taken_out_row(folder: &TakenOut, cx: &App) -> Stateful<Div> {
                 .w(width::FIGURE)
                 .text_right(),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::builds_that_go;
+
+    fn told(builds: &[&str]) -> Option<String> {
+        let builds: Vec<String> = builds.iter().map(|build| (*build).to_owned()).collect();
+        builds_that_go(&builds)
+    }
+
+    #[test]
+    fn the_builds_that_go_are_named_in_one_line() {
+        assert_eq!(told(&[]), None);
+        assert_eq!(
+            told(&["build"]).as_deref(),
+            Some("build is deleted with it.")
+        );
+        assert_eq!(
+            told(&["build", "node_modules"]).as_deref(),
+            Some("build and node_modules are deleted with it.")
+        );
+        assert_eq!(
+            told(&["a/build", "build", "out", "target"]).as_deref(),
+            Some("a/build, build, out and 1 more build folder are deleted with it.")
+        );
+    }
 }

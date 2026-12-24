@@ -1,25 +1,12 @@
 use std::fs;
 use std::path::Path;
 
-const FOLDERS: [&str; 42] = [
+const SURELY: [&str; 29] = [
     "node_modules",
     "bower_components",
-    "target",
-    "build",
-    "dist",
-    "out",
-    "vendor",
-    "coverage",
-    "htmlcov",
-    "Pods",
     "DerivedData",
-    "venv",
-    "ephemeral",
-    "zig-out",
     "__pycache__",
     ".angular",
-    ".build",
-    ".cache",
     ".cxx",
     ".dart_tool",
     ".eggs",
@@ -31,7 +18,6 @@ const FOLDERS: [&str; 42] = [
     ".nox",
     ".nuxt",
     ".nx",
-    ".output",
     ".parcel-cache",
     ".pytest_cache",
     ".ruff_cache",
@@ -44,6 +30,30 @@ const FOLDERS: [&str; 42] = [
     ".venv",
     ".vite",
     ".zig-cache",
+    "zig-out",
+];
+const WHERE_GIT_IGNORES_THEM: [&str; 11] = [
+    "target",
+    "build",
+    "dist",
+    "coverage",
+    "htmlcov",
+    "Pods",
+    "venv",
+    "ephemeral",
+    ".build",
+    ".cache",
+    ".output",
+];
+const BESIDE_THEIR_TOOL: [(&str, &[&str]); 2] = [
+    (
+        "vendor",
+        &["composer.json", "go.mod", "Gemfile", "Cargo.toml"],
+    ),
+    (
+        "out",
+        &["next.config.", "app.json", "app.config.", "foundry.toml"],
+    ),
 ];
 const FILES: [&str; 12] = [
     ".DS_Store",
@@ -71,8 +81,30 @@ const TOLD_THERE: [&str; 7] = [
     "flutter.versionCode",
 ];
 
-pub(super) fn is_folder(path: &Path) -> bool {
-    named(path).is_some_and(|name| FOLDERS.contains(&name))
+pub(super) fn is_surely_a_build(folder: &Path) -> bool {
+    named(folder).is_some_and(|name| SURELY.contains(&name))
+}
+
+pub(super) fn is_a_build_git_ignores(folder: &Path) -> bool {
+    let Some(name) = named(folder) else {
+        return false;
+    };
+    let signs = BESIDE_THEIR_TOOL.iter().find(|(known, _)| *known == name);
+    is_surely_a_build(folder)
+        || WHERE_GIT_IGNORES_THEM.contains(&name)
+        || signs.is_some_and(|(_, signs)| stands_beside(folder, signs))
+}
+
+fn stands_beside(folder: &Path, signs: &[&str]) -> bool {
+    let beside = folder.parent().and_then(|above| fs::read_dir(above).ok());
+    beside.into_iter().flatten().flatten().any(|entry| {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        signs.iter().any(|sign| match sign.ends_with('.') {
+            true => name.starts_with(sign),
+            false => name == *sign,
+        })
+    })
 }
 
 pub(super) fn is_file(path: &Path) -> bool {
@@ -102,18 +134,18 @@ mod tests {
 
     #[test]
     fn what_a_build_makes_is_known_and_the_rest_belongs_to_somebody() {
-        for made in [
-            "node_modules",
-            "crates/app/target",
-            "ios/Pods",
-            ".dart_tool",
-        ] {
-            assert!(is_folder(Path::new(made)), "{made}");
+        for made in ["node_modules", "ios/.symlinks", ".dart_tool", ".venv"] {
+            assert!(is_surely_a_build(Path::new(made)), "{made}");
+            assert!(is_a_build_git_ignores(Path::new(made)), "{made}");
+        }
+        for made in ["crates/app/target", "ios/Pods", "build", "dist"] {
+            assert!(!is_surely_a_build(Path::new(made)), "{made}");
+            assert!(is_a_build_git_ignores(Path::new(made)), "{made}");
         }
         for own in [
             "data", "secrets", "builds", "Target", "logs", ".idea", "bin",
         ] {
-            assert!(!is_folder(Path::new(own)), "{own}");
+            assert!(!is_a_build_git_ignores(Path::new(own)), "{own}");
         }
         for made in [".DS_Store", "app/x.pyc", "ios/Flutter/Generated.xcconfig"] {
             assert!(is_file(Path::new(made)), "{made}");
@@ -121,6 +153,17 @@ mod tests {
         for own in [".env", "dev.sqlite", "notes.txt", "build", "o", "pyc"] {
             assert!(!is_file(Path::new(own)), "{own}");
         }
+    }
+
+    #[test]
+    fn out_and_vendor_need_a_sign_of_their_tool() {
+        let place = tempfile::tempdir().unwrap();
+        let (out, vendor) = (place.path().join("out"), place.path().join("vendor"));
+        assert!(!is_a_build_git_ignores(&out) && !is_a_build_git_ignores(&vendor));
+        fs::write(place.path().join("next.config.ts"), "").unwrap();
+        assert!(is_a_build_git_ignores(&out) && !is_a_build_git_ignores(&vendor));
+        fs::write(place.path().join("go.mod"), "").unwrap();
+        assert!(is_a_build_git_ignores(&vendor));
     }
 
     #[test]

@@ -103,7 +103,7 @@ fn every_name_is_found_and_taken_out_whole() {
     support::write(&slot.path, ".env", b"KEY=1\n");
     support::write(&slot.path, "отчёт за май.log", "привет\n".as_bytes());
     support::write(&slot.path, "заметки/список дел/я.txt", b"one\n");
-    support::write(&slot.path, "заметки/target/made.bin", b"made");
+    support::write(&slot.path, "заметки/node_modules/made.bin", b"made");
     fs::create_dir_all(&nested).unwrap();
     support::git(&nested, &["init", "--quiet"]);
     support::write(&nested, "work.txt", b"work\n");
@@ -140,7 +140,7 @@ fn every_name_is_found_and_taken_out_whole() {
     assert_eq!(read(".env"), "KEY=1\n");
     assert_eq!(read("отчёт за май.log"), "привет\n");
     assert_eq!(read("заметки/список дел/я.txt"), "one\n");
-    assert!(!place.join("заметки/target").exists());
+    assert!(!place.join("заметки/node_modules").exists());
     assert_eq!(fs::read_link(place.join("link.log")).unwrap(), outside);
     assert_eq!(fs::read_to_string(&outside).unwrap(), "stays\n");
     let moved = place.join("data/другой проект");

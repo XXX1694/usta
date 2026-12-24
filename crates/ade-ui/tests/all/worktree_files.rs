@@ -133,3 +133,51 @@ fn each_worktree_is_decided_by_itself_and_a_changed_one_stays(cx: &mut TestAppCo
     assert!(Path::new(&second).join("cache/late.txt").exists());
     assert!(kept(&desk).is_empty());
 }
+
+#[gpui_kit::test]
+fn a_worktree_that_would_lose_an_edit_is_not_given_away_and_the_reason_is_told(
+    cx: &mut TestAppContext,
+) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let slot = left_in(&desk, "usta/one", "cache/warm.bin", cx);
+    let view = shell.read_with(cx, |shell, _| shell.project().clone());
+    view.update(cx, |view, cx| view.set_slot_limit(desk.project, 1, cx));
+    wait_until(cx, "the limit to be saved", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .setup(desk.project)
+                .is_some_and(|setup| setup.config.worktrees.slots == 1)
+        })
+    });
+    let hide = ["update-index", "--assume-unchanged", "src/app.txt"];
+    crate::support::repo::git(&slot, &hide);
+    write(&slot, "src/app.txt", "my own port\n");
+
+    assert!(desk.start("usta/two", cx));
+    wait_until(cx, "the reason", |cx| desk.problem(cx).is_some());
+    let said = desk.problem(cx).unwrap();
+    assert!(said.contains("holds files of yours"), "{said}");
+    look(&desk, &shell, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.review_worktrees(desk.project, true, cx);
+    });
+    wait_until(cx, "another look", |cx| {
+        frame(cx);
+        desk.cockpit
+            .read_with(cx, |cockpit, _| !cockpit.is_surveying(desk.project))
+    });
+    assert!(desk.problem(cx).is_some(), "it is still so");
+    assert_eq!(
+        fs::read_to_string(slot.join("src/app.txt")).unwrap(),
+        "my own port\n"
+    );
+
+    let show = ["update-index", "--no-assume-unchanged", "src/app.txt"];
+    crate::support::repo::git(&slot, &show);
+    crate::support::repo::git(&slot, &["checkout", "--quiet", "--", "src/app.txt"]);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.review_worktrees(desk.project, false, cx);
+    });
+    wait_until(cx, "the reason to go", |cx| desk.problem(cx).is_none());
+}

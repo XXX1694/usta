@@ -20,12 +20,14 @@ use crate::tokens::{Type, leaf as paper, space, width};
 use crate::words::Words as _;
 
 const NOT_A_REPOSITORY: &str = "Not a git repository";
+const HIDDEN_EDITS: &str = "edits git does not show";
 const NONE: &str = "No worktrees yet";
 const LIMITS: [u8; 4] = [1, 2, 3, 4];
 
 fn state_of(row: &SlotRow) -> String {
     match (row.slot.dirty, row.slot.ahead) {
         (true, _) => "uncommitted changes".to_owned(),
+        (false, _) if row.slot.hides_edits => HIDDEN_EDITS.to_owned(),
         (false, _) if !row.only_here.is_empty() => {
             format!("{} only here", counted(row.only_here.files(), "file"))
         }

@@ -44,6 +44,11 @@ pub(crate) fn refuse_early(root: &Path, comes: &str, forwards: bool) -> Result<(
     }
 }
 
+pub(crate) fn ignored_where_it_comes(root: &Path, comes: &str) -> Result<Vec<String>, GitError> {
+    let added = changed(&Git::at(root), "A", "HEAD", comes)?;
+    listed(root, &HIDDEN, &what_stands(root, &added))
+}
+
 fn staged_where_they_come(git: &Git<'_>, added: &[String]) -> Result<Vec<String>, GitError> {
     let list = [
         "diff-index",
