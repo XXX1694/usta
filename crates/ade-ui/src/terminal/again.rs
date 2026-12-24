@@ -46,7 +46,10 @@ impl TerminalView {
         let Some(options) = self.spare.take() else {
             return false;
         };
-        tracing::warn!(signal = ?self.signal, "a program died before it said a word and is started once more");
+        tracing::warn!(
+            number = self.signal,
+            "a signal ended a program before its first word, it is started once more"
+        );
         self.link = Link::Starting;
         self.launched_at = time::now();
         self.exit = None;
