@@ -2,9 +2,7 @@ use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff, Hunk, LineKind};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Div, Pixels, Stateful, TestSupportExt, div, transparent_black,
-};
+use gpui_kit::{AnyElement, Context, Div, Pixels, Stateful, TestSupportExt, div};
 
 use super::comment::{comment_box, targeted};
 use super::walk::Stop;
@@ -13,7 +11,7 @@ use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;
-use crate::tokens::{inner_ring, size};
+use crate::tokens::inner_ring;
 
 pub(crate) fn side_of(kind: LineKind) -> Side {
     match kind {
@@ -81,7 +79,6 @@ impl Shown<'_> {
     fn cell(&self, line: &DiffLine, number: Option<u32>, cx: &Context<Panel>) -> Div {
         let text = source_text(&line.text, self.lang);
         diff_cell(side_of(line.kind), number, Some(self.gutter), text, cx)
-            .border_color(transparent_black())
     }
 
     fn half(
@@ -92,10 +89,7 @@ impl Shown<'_> {
     ) -> Div {
         match line {
             Some(line) => self.cell(line, number(line), cx),
-            None => div()
-                .border_l(size::STRIPE)
-                .border_color(transparent_black())
-                .bg(fill::card(cx)),
+            None => div().bg(fill::card(cx)),
         }
         .flex_1()
         .min_w_0()

@@ -64,7 +64,7 @@ pub fn gutter(numbers: impl IntoIterator<Item = Option<u32>>) -> Pixels {
 }
 
 pub fn code_column(gutter: Option<Pixels>) -> Pixels {
-    size::STRIPE + gutter.unwrap_or(space::S2) + size::SIGN
+    gutter.unwrap_or(space::S2) + size::SIGN
 }
 
 pub fn diff_cell(
@@ -92,14 +92,10 @@ pub fn diff_cell(
         number_end,
         sign: side.sign(),
         sign_color: tone,
-        text_start: code_column(gutter) - size::STRIPE,
+        text_start: code_column(gutter),
         text_end: space::S3,
     });
-    div()
-        .border_l(size::STRIPE)
-        .border_color(tone)
-        .when_some(tint, |row, tint| row.bg(tint))
-        .child(text)
+    div().when_some(tint, |row, tint| row.bg(tint)).child(text)
 }
 
 pub fn quiet_line(text: impl Into<SharedString>, indent: Pixels, cx: &App) -> Div {

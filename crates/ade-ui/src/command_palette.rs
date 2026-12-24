@@ -11,12 +11,12 @@ use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Action, App, Div, Entity, SharedString, TestSupportExt, Window, div};
 
-use crate::brands::stack_mark;
 use crate::cockpit::{Cockpit, sidebar_groups};
 use crate::format::{age, home_path};
 use crate::ids;
 use crate::key_caps::key_caps;
 use crate::shortcuts;
+use crate::sidebar::quiet_logo;
 use crate::signal::{self, Flag};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, width};
@@ -295,7 +295,7 @@ impl Face {
                 ),
             ),
             Face::Project { stack, folder } => (
-                stack_mark(stack.as_deref(), size::ICON, cx),
+                quiet_logo(stack.as_deref(), cx).into_any_element(),
                 h_flex().child(aside(folder.clone())),
             ),
             Face::Command { icon, action } => (
