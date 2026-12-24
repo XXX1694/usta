@@ -1,6 +1,7 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -156,14 +157,18 @@ fn picture_after(live: &Live, number: u64) -> Arc<Picture> {
     panic!("no picture of the page came");
 }
 
-fn profiles() -> Vec<PathBuf> {
-    std::fs::read_dir(std::env::temp_dir())
-        .unwrap()
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with("usta-chrome-"))
+fn profiles_of_our_browsers() -> Vec<PathBuf> {
+    let mut asked = Command::new("/bin/ps");
+    let listed = asked.args(["-axo", "ppid=,command="]).output().unwrap();
+    let listed = String::from_utf8_lossy(&listed.stdout).into_owned();
+    let ours = std::process::id().to_string();
+    listed
+        .lines()
+        .filter_map(|line| line.trim_start().split_once(' '))
+        .filter(|(parent, _)| *parent == ours)
+        .filter_map(|(_, command)| {
+            let (_, profile) = command.split_once("--user-data-dir=")?;
+            Some(PathBuf::from(profile.split(" --").next()?))
         })
         .collect()
 }
@@ -175,14 +180,11 @@ fn a_browser_is_ended_and_its_profile_removed_when_the_loans_are_called_in() {
         return;
     };
     let _alone = ONE_BROWSER.lock().unwrap_or_else(PoisonError::into_inner);
-    let before = profiles();
     let loans = Loans::default();
     let mut device = WebDevice::launch_lending(&program, &loans).unwrap();
-    let ours: Vec<PathBuf> = profiles()
-        .into_iter()
-        .filter(|profile| !before.contains(profile))
-        .collect();
+    let ours = profiles_of_our_browsers();
     assert_eq!(ours.len(), 1, "{ours:?}");
+    assert!(ours[0].exists(), "{ours:?}");
     assert_eq!(loans.outstanding(), 1);
 
     loans.call_in();
