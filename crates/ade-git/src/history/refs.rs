@@ -96,6 +96,11 @@ impl Refs {
         self.names.iter().any(|name| name.kind == NameKind::Server)
     }
 
+    pub(super) fn has_only_origin(&self) -> bool {
+        let mut names = self.names.iter();
+        names.all(|name| name.kind != NameKind::Server || is_of_origin(&name.text))
+    }
+
     pub(super) fn tips(&self) -> impl Iterator<Item = CommitId> + '_ {
         self.names.iter().map(|name| name.at).chain(self.head)
     }

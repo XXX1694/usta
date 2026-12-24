@@ -10,7 +10,7 @@ use ade_core::{
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
-use super::{Cockpit, PanelTab, rests};
+use super::{Cockpit, CockpitState, PanelTab, rests};
 use crate::crew::Names;
 use crate::format::counted;
 
@@ -143,6 +143,23 @@ impl TeamsOf {
     }
 }
 
+impl CockpitState {
+    pub(crate) fn counted_crew(&self, session: &TaskSession, told: &str) -> Option<String> {
+        if !told.ends_with(ONE_WORKS) && !told.ends_with(MANY_WORK) {
+            return None;
+        }
+        self.team(session.id)?;
+        let known = self.teams.known(session.id, Repose::of(session))?;
+        let picture = known.pictures.last()?;
+        let open = picture.members.iter().filter(|member| member.is_open());
+        let own = picture.main.waits_for().len();
+        match (own, open.count()) {
+            (_, 0) => None,
+            (0, count) | (count, _) => Some(format!("Waiting for {}", counted(count, "agent"))),
+        }
+    }
+}
+
 impl Cockpit {
     pub fn team(&self) -> Option<&Team> {
         self.state().team(self.selected()?)
@@ -185,16 +202,7 @@ impl Cockpit {
     }
 
     pub(crate) fn counted_crew(&self, told: &str) -> Option<String> {
-        if !told.ends_with(ONE_WORKS) && !told.ends_with(MANY_WORK) {
-            return None;
-        }
-        let picture = self.picture_of_the_team()?;
-        let open = picture.members.iter().filter(|member| member.is_open());
-        let own = picture.main.waits_for().len();
-        match (own, open.count()) {
-            (_, 0) => None,
-            (0, count) | (count, _) => Some(format!("Waiting for {}", counted(count, "agent"))),
-        }
+        self.state().counted_crew(self.selected_session()?, told)
     }
 
     pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {

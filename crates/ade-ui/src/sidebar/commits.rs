@@ -1,4 +1,7 @@
+use std::cell::Cell;
 use std::ops::Range;
+use std::rc::Rc;
+use std::time::Instant;
 
 use ade_core::{ProjectId, SessionId};
 use gpui_kit::assets::IconName;
@@ -6,13 +9,15 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, Div, DragMoveEvent, Empty, Entity, Pixels, SharedString,
-    TestSupportExt, Window, div,
+    TestSupportExt, Window, canvas, div,
 };
 
 use super::Sidebar;
 use crate::column_head::edge;
 use crate::commits::{Chronicle, Tree, distance};
 use crate::focus::Keyboard as _;
+use crate::motion::{Edge, now, turned_at};
+use crate::tokens::motion::OPENS;
 use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
@@ -29,6 +34,8 @@ pub(super) struct Commits {
     was_open: bool,
     height: Option<Pixels>,
     lit: Option<SessionId>,
+    turned: Option<Instant>,
+    stood: Rc<Cell<Option<Pixels>>>,
 }
 
 struct Border;
@@ -45,6 +52,8 @@ impl Commits {
             was_open: false,
             height: None,
             lit: None,
+            turned: None,
+            stood: Rc::default(),
         }
     }
 }
@@ -58,6 +67,9 @@ fn most_of(window: Pixels) -> Pixels {
 
 impl Sidebar {
     pub fn show_commits(&mut self, shown: bool, cx: &mut Context<Self>) {
+        if self.commits_shown(cx) != shown {
+            self.commits.turned = Some(turned_at(shown, self.commits.turned, now(cx)));
+        }
         let chronicle = self.commits.chronicle.read(cx);
         let (project, has_a_tree) = (chronicle.project(), chronicle.has_a_tree());
         self.commits.asked = project.filter(|_| shown);
@@ -139,7 +151,8 @@ impl Sidebar {
         let middle = v_flex().relative().flex_1().min_h_0().w_full();
         let list = div().min_h_0().w_full().child(list);
         self.commits.was_open = self.commits_shown(cx);
-        if !self.commits.was_open {
+        let turning = self.turning(window, cx);
+        if !self.commits.was_open && turning.is_none() {
             let is_about = self.commits.chronicle.read(cx).project().is_some();
             let head = is_about.then(|| {
                 let head = div().relative().flex_none().py(space::S1);
@@ -152,7 +165,16 @@ impl Sidebar {
             .commits
             .tree
             .update(cx, |tree, cx| tree.whole(width, window, cx));
+        if let Some((edge, whole)) = turning {
+            let floor = self.floor_on_its_way(tree, edge, whole, cx);
+            return middle.child(list.flex_1()).child(floor);
+        }
         let most = most_of(window.viewport_size().height);
+        let stood = Rc::clone(&self.commits.stood);
+        let measure = canvas(
+            move |bounds, _, _| stood.set(Some(bounds.size.height)),
+            |_, (), _, _| (),
+        );
         let floor = v_flex()
             .id(ids::COMMITS_FLOOR)
             .relative()
@@ -160,6 +182,7 @@ impl Sidebar {
             .min_h(token::LEAST)
             .max_h(most.max(token::LEAST))
             .pt(space::S1)
+            .child(measure.absolute().size_full())
             .child(self.floor_head(cx))
             .child(div().flex_1().min_h_0().child(tree))
             .child(edge(cx).bottom_0())
@@ -180,6 +203,53 @@ impl Sidebar {
             }))
             .child(list.min_h(token::BESIDE))
             .child(floor.test_support())
+    }
+
+    fn turning(&self, window: &Window, cx: &App) -> Option<(Edge, Pixels)> {
+        let since = self.commits.turned.filter(|_| !cx.reduce_motion())?;
+        let whole = self.commits.stood.get()?;
+        let now = now(cx);
+        if now.saturating_duration_since(since) >= OPENS {
+            return None;
+        }
+        window.request_animation_frame();
+        Some((Edge::at(self.commits.was_open, Some(since), now), whole))
+    }
+
+    fn floor_on_its_way(
+        &self,
+        tree: AnyElement,
+        way: Edge,
+        whole: Pixels,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let folded = size::ROW + space::S1 * 2.;
+        let head = div()
+            .relative()
+            .pt(space::S1)
+            .bg(cx.theme().background)
+            .child(self.floor_head(cx));
+        div()
+            .id(ids::COMMITS_FLOOR)
+            .relative()
+            .flex_none()
+            .w_full()
+            .h(folded + (whole - folded) * way.opened)
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(whole - size::ROW - space::S1)
+                    .opacity(way.words)
+                    .child(tree),
+            )
+            .child(head)
+            .child(edge(cx).top_0())
+            .child(edge(cx).bottom_0().opacity(way.words))
+            .test_support()
     }
 
     fn border(&self, cx: &Context<Self>) -> impl IntoElement + use<> {

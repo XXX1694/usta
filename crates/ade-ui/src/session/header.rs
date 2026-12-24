@@ -10,11 +10,12 @@ use super::controls::Room;
 use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
+use crate::figures::quiet_stat;
 use crate::ids;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
-use crate::widgets::{diff_stat, dot, gate_label};
+use crate::widgets::{dot, gate_label};
 
 impl SessionView {
     pub(super) fn header(
@@ -75,8 +76,9 @@ impl SessionView {
             .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
             .test_support();
         let diff = session.diff;
-        let changed = (diff.files > 0 && collapsed)
-            .then(|| diff_stat(diff.added, diff.removed, false, cx).px(space::S2));
+        let changed = (diff.files > 0 && collapsed).then(|| {
+            quiet_stat(&ids::session_figures(id), diff.added, diff.removed, cx).px(space::S2)
+        });
         let row = if beside {
             let margin = self.sheet().text_left(wide) - sheet::GAP;
             let notes = v_flex()

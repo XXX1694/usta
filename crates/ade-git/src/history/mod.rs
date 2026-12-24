@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 pub use commit::{Commit, CommitId};
 pub use detail::{CommitDetail, commit_detail};
-pub use lanes::{Line, MOST_LANES, Part, TINTS};
+pub use lanes::{Line, MOST_LANES, Part};
 pub use log::{End, Log, Telling, log_after, read_log};
 pub use place::{commit_page, create_branch, find_commit};
 pub use refs::{Name, NameKind};
@@ -26,7 +26,7 @@ pub use standing::{Distance, Standing};
 pub use watch::{watch_for_git, watch_history};
 
 use graph::Graph;
-use lanes::{Before, Lanes, Place, Seat};
+use lanes::{Before, Lanes, Seat};
 use seen::Pick;
 use strands::Strands;
 
@@ -81,9 +81,16 @@ impl Log {
             before.texts != texts || stands(&before.here) != stands(&here)
         };
         let anew = before.is_some_and(is_other);
-        let ran_down = |at: u32| {
-            let id = graph.commits[graph::place(at)].id;
-            before.filter(|_| !anew)?.runs_down(id)
+        let ran_down = |from: u32, to: Option<u32>| {
+            let id = |at: u32| graph.commits[graph::place(at)].id;
+            let before = before.filter(|_| !anew)?;
+            match to {
+                Some(to) => before
+                    .lanes
+                    .lane_of_link(&(id(from), Some(id(to))))
+                    .map(|_| true),
+                None => before.runs_down(id(from)),
+            }
         };
         let upstream = row_of(copy.map(|name| name.at));
         let strands = Strands::of(&graph, row_of(head), upstream, &ran_down);
@@ -170,11 +177,7 @@ impl History {
     }
 
     pub fn lane(&self, at: usize) -> u16 {
-        self.lanes.dots.get(at).map_or(0, |dot| dot.lane)
-    }
-
-    pub fn tint(&self, at: usize) -> u8 {
-        self.lanes.dots.get(at).map_or(0, |dot| dot.tint)
+        self.lanes.dots.get(at).copied().unwrap_or_default()
     }
 
     pub fn lines(&self, at: usize) -> &[Line] {
@@ -236,11 +239,11 @@ impl History {
 impl Before for History {
     fn seat_of(&self, id: CommitId) -> Option<Seat> {
         let row = self.place_of(id)?;
-        let (lane, tint) = (self.lane(row), self.tint(row));
-        Some(Seat { row, lane, tint })
+        let lane = self.lane(row);
+        Some(Seat { row, lane })
     }
 
-    fn place_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<Place> {
-        self.lanes.place_of_link(link)
+    fn lane_of_link(&self, link: &(CommitId, Option<CommitId>)) -> Option<u16> {
+        self.lanes.lane_of_link(link)
     }
 }

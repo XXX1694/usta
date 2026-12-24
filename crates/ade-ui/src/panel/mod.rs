@@ -49,6 +49,7 @@ impl Panel {
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
+            this.follow_the_acts(cx);
             this.follow_device(window, cx);
             cx.notify();
         });
@@ -191,7 +192,9 @@ impl Render for Panel {
                     PanelTab::Team => (at_work, theme.muted_foreground),
                     PanelTab::Preview | PanelTab::Terminal => (0, theme.muted_foreground),
                 };
-                Segment::new(tab.label()).counted(count, ink)
+                Segment::new(tab.label())
+                    .counted(count, ink)
+                    .about(session.id)
             }),
             selected,
             move |index: &usize, _, cx| {

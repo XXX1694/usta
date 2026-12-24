@@ -4,6 +4,7 @@ use ade_git::{Commit, Distance, End, History, Name, NameKind, Standing};
 use chrono::{DateTime, Datelike, Local, TimeDelta, Utc};
 
 use super::look::Look;
+use super::server::Server;
 use crate::format::{age, home_path};
 
 pub(super) const NO_GIT: &str = "No git in this folder";
@@ -11,13 +12,10 @@ pub(super) const SET_UP: &str = "Set up git";
 pub(super) const NO_COMMITS: &str = "No commits yet";
 pub(super) const READING: &str = "Reading the history…";
 pub(super) const NO_PROJECT: &str = "No project open";
-const ONLY_HERE: &str = "Only on this Mac, not pushed yet";
-const ON_THE_SERVER: &str = "Also on the server";
-const ONLY_THERE: &str = "Only on the server, not pulled yet";
 const HERE: &str = "You are here";
-pub(super) const ALONE: &str = "only here";
-pub(super) const ALONE_TOLD: &str = "This branch is not on the server yet";
-const AT_WORK: &str = "An agent is at work here";
+const AT_WORK: &str = "An agent works on this branch";
+const WORKTREE: &str = "slot-";
+const ORIGIN: &str = "origin/";
 const PACKED: &str = "Several lines run together here";
 const OLDER: &str = "Older commits are not on this Mac";
 const TOO_LONG: &str = "Older commits are not shown";
@@ -115,11 +113,11 @@ pub(super) fn shown(subject: &str, roomy: bool) -> (usize, Cow<'_, str>) {
     (0, subject[kind..].trim_start().into())
 }
 
-pub(super) fn shown_names(history: &History, at: usize) -> Vec<&Name> {
+pub(super) fn shown_names(history: &History, at: usize, served: Option<usize>) -> Vec<&Name> {
     let names = history.names(at);
     let is_a_copy = |server: &Name| {
         let mut names = names.iter();
-        names.any(|name| name.copy.as_ref() == Some(&server.text))
+        served == Some(at) || names.any(|name| name.copy.as_ref() == Some(&server.text))
     };
     let mut shown: Vec<&Name> = names
         .iter()
@@ -130,30 +128,52 @@ pub(super) fn shown_names(history: &History, at: usize) -> Vec<&Name> {
     shown
 }
 
-pub(super) fn called(name: &Name) -> String {
-    match name.kind {
-        NameKind::Detached => name.at.short(),
+pub(super) fn called(name: &Name, server: Server) -> String {
+    let own = name.text.strip_prefix(ORIGIN);
+    match (name.kind, own) {
+        (NameKind::Detached, _) => name.at.short(),
+        (NameKind::Server, Some(own)) => format!("{own} {}", server.on()),
         _ => name.text.clone(),
     }
 }
 
-fn standing(history: &History, at: usize) -> Option<&'static str> {
+pub(super) fn capital(words: &str) -> String {
+    let mut letters = words.chars();
+    let first = letters.next().map(|first| first.to_uppercase());
+    first.into_iter().flatten().chain(letters).collect()
+}
+
+fn standing(history: &History, at: usize, server: Server) -> Option<String> {
     match history.standing(at) {
-        Standing::Shared => history.has_server().then_some(ON_THE_SERVER),
-        Standing::OnlyHere => Some(ONLY_HERE),
-        Standing::OnlyThere => Some(ONLY_THERE),
+        Standing::Shared => history.has_server().then(|| capital(&server.on())),
+        Standing::OnlyHere => Some(format!(
+            "{} yet, only on this Mac",
+            capital(&server.not_yet())
+        )),
+        Standing::OnlyThere => Some(format!("{}, not on this Mac yet", capital(&server.on()))),
         Standing::Untold => None,
     }
 }
 
+pub(super) fn whole_branch(name: &Name, history: &History, server: Server) -> Option<String> {
+    if name.kind != NameKind::Branch || !history.has_server() {
+        return None;
+    }
+    if name.copy.is_none() {
+        return Some(server.not_yet());
+    }
+    let apart = history.distance_of(name)?;
+    (apart == Distance::default()).then(|| server.on())
+}
+
 pub(super) fn sign(look: &Look, at: usize) -> Option<String> {
     let lines = [
-        (look.here == Some(at)).then_some(HERE),
-        look.is_perch(at).then_some(AT_WORK),
-        standing(&look.history, at),
-        look.is_packed(at).then_some(PACKED),
+        (look.here == Some(at)).then(|| HERE.to_owned()),
+        look.is_at_work(at).then(|| AT_WORK.to_owned()),
+        standing(&look.history, at, look.server),
+        look.is_packed(at).then(|| PACKED.to_owned()),
     ];
-    let lines: Vec<&str> = lines.into_iter().flatten().collect();
+    let lines: Vec<String> = lines.into_iter().flatten().collect();
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
@@ -173,17 +193,26 @@ pub(super) fn more_branches(count: usize) -> String {
     }
 }
 
-pub(super) fn here(history: &History) -> String {
+pub(super) fn here(history: &History, server: Server) -> String {
     let mut lines = vec![HERE.to_owned()];
     lines.extend(history.unborn().map(|_| UNBORN.to_owned()));
+    let whole = history
+        .here()
+        .and_then(|name| whole_branch(name, history, server));
+    lines.extend(whole.map(|told| capital(&told)));
     let folder = history.here().and_then(|name| name.folder.as_deref());
     lines.extend(folder.map(home_path));
     lines.join("\n")
 }
 
 pub(super) fn in_its_folder(name: &Name) -> Option<String> {
-    let folder = name.folder.as_deref()?;
-    Some(format!("Checked out in {}", home_path(folder)))
+    let called = name.folder.as_deref()?.file_name()?.to_string_lossy();
+    let slot = called.strip_prefix(WORKTREE);
+    let slot = slot.filter(|slot| slot.bytes().all(|digit| digit.is_ascii_digit()));
+    Some(match slot {
+        Some(slot) => format!("in worktree {slot}"),
+        None => format!("in {called}"),
+    })
 }
 
 pub(super) fn distance(distance: Distance) -> Option<String> {
@@ -205,15 +234,16 @@ pub(super) fn distance_told(distance: Distance) -> String {
     .join(", ")
 }
 
-pub(super) fn told(history: &History, at: usize, commit: &Commit) -> String {
+pub(super) fn told(look: &Look, at: usize, commit: &Commit) -> String {
     let mut lines = vec![
         commit.subject.to_string(),
         format!("{}, {}", commit.author, on_the_day(commit.at())),
     ];
-    let names: Vec<String> = history.names(at).iter().map(called).collect();
-    if !names.is_empty() {
-        lines.push(names.join(", "));
-    }
+    let folder = |name: &Name| name.folder.as_deref().map(home_path);
+    lines.extend(look.history.names(at).iter().map(|name| {
+        let called = called(name, look.server);
+        folder(name).map_or(called.clone(), |folder| format!("{called}, {folder}"))
+    }));
     lines.join("\n")
 }
 

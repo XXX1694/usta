@@ -1,17 +1,15 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_git::{History, Line, MOST_LANES, Part, Standing, TINTS};
+use ade_git::{History, Line, Part, Standing};
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Hsla, Pixels, rgb};
+use gpui_kit::{App, Hsla, Pixels};
 
 use super::live::{Live, Places};
+use super::server::Server;
 use super::shape::Shape;
 use crate::fill;
-use crate::theme::drawn;
 use crate::tokens::{commits as token, mix};
-
-const HUES: [usize; TINTS as usize] = [1, 3, 2];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lanes {
@@ -69,6 +67,7 @@ pub(super) struct Look {
     pub(super) shape: Arc<Shape>,
     pub(super) lanes: Lanes,
     pub(super) places: Arc<Places>,
+    pub(super) server: Server,
     pub(super) here: Option<usize>,
     pub(super) open: Option<PathBuf>,
     pub(super) pointed: Option<PathBuf>,
@@ -77,12 +76,11 @@ pub(super) struct Look {
 }
 
 pub(super) struct Inks {
-    lines: [Hsla; HUES.len()],
+    mine: Hsla,
+    pub(super) branch: Hsla,
+    merge: Hsla,
     live: Hsla,
     live_aside: Hsla,
-    spine: Hsla,
-    crowd: Hsla,
-    pub(super) band: Hsla,
     pub(super) ground: Hsla,
     chosen: Hsla,
     pub(super) here: Hsla,
@@ -91,36 +89,17 @@ pub(super) struct Inks {
 impl Inks {
     pub(super) fn of(look: &Look, cx: &App) -> Self {
         let theme = cx.theme();
-        let quiet = |hue: usize| {
-            let hue: Hsla = rgb(drawn::SERIES[hue]).into();
-            mix(theme.background, hue, token::QUIET)
-        };
+        let ground = theme.background;
+        let grey = |share: f32| mix(ground, theme.muted_foreground, share);
         Self {
-            lines: HUES.map(quiet),
+            mine: grey(if look.rests() { token::BRANCH } else { 1.0 }),
+            branch: grey(token::BRANCH),
+            merge: grey(token::LINK),
             live: theme.primary,
-            live_aside: mix(theme.background, theme.primary, token::HALF),
-            spine: match look.rests() {
-                true => mix(theme.background, fill::control(), token::HALF),
-                false => fill::control(),
-            },
-            crowd: rgb(drawn::EDGE).into(),
-            band: mix(theme.background, rgb(drawn::EDGE).into(), token::BAND_INK),
-            ground: theme.background,
+            live_aside: mix(ground, theme.primary, token::HALF),
+            ground,
             chosen: fill::hover(cx),
             here: theme.foreground,
-        }
-    }
-
-    fn lane(&self, lane: u16, tint: u8, far: bool) -> Hsla {
-        let ink = match lane {
-            0 => self.spine,
-            MOST_LANES.. => self.crowd,
-            _ => self.lines[usize::from(tint) % HUES.len()],
-        };
-        if far {
-            mix(self.ground, ink, token::FAR)
-        } else {
-            ink
         }
     }
 }
@@ -150,43 +129,42 @@ impl Look {
         self.live_ink(strongest, inks)
     }
 
-    fn live_dot(&self, at: usize, inks: &Inks) -> Option<Hsla> {
-        let lane = self.history.lane(at);
-        self.lit(inks, |live| live.lane == lane && live.dots.contains(&at))
+    fn holds(&self, live: &Live, at: usize) -> bool {
+        live.lane == self.history.lane(at) && live.rows.contains(&at)
     }
 
     fn live_line(&self, at: usize, line: &Line, inks: &Inks) -> Option<Hsla> {
-        let own = self.history.lane(at);
-        let is_live =
-            |live: &Live, lane: u16, at: usize| live.lane == lane && live.rows.contains(&at);
-        self.lit(inks, |live| match line.part {
-            Part::Through => is_live(live, line.lane, at),
-            Part::Above => {
-                at > 0 && is_live(live, line.lane, at) && is_live(live, line.lane, at - 1)
-            }
-            Part::Below if line.lane < own => is_live(live, own, at) && live.dots.contains(&at),
-            Part::Below => is_live(live, line.lane, at + 1) && live.rows.start <= at,
+        self.lit(inks, |live| {
+            let is_in = |at: usize| live.lane == line.lane && live.rows.contains(&at);
+            let meets = match line.part {
+                Part::Through => is_in(at),
+                Part::Above => at > 0 && is_in(at) && is_in(at - 1),
+                Part::Below => is_in(at) && is_in(at + 1),
+            };
+            meets && !line.merges
         })
     }
 
     pub(super) fn is_at_work(&self, at: usize) -> bool {
-        let lane = self.history.lane(at);
         let mut lines = self.places.lines.iter();
-        self.is_perch(at)
-            || lines.any(|live| live.by_agent && live.lane == lane && live.dots.contains(&at))
+        lines.any(|live| live.by_agent && self.holds(live, at))
     }
 
-    pub(super) fn is_perch(&self, at: usize) -> bool {
-        self.places.perches.binary_search(&at).is_ok()
+    pub(super) fn is_mine(&self, at: usize) -> bool {
+        let mut lines = self.places.lines.iter();
+        let mine = |live: &Live| self.open.as_ref() == Some(&live.folder);
+        self.here == Some(at) || lines.any(|live| mine(live) && self.holds(live, at))
     }
 
     pub(super) fn dot_ink(&self, at: usize, inks: &Inks) -> Hsla {
-        if self.is_perch(at) {
-            return inks.live;
-        }
-        self.live_dot(at, inks).unwrap_or_else(|| {
+        let lit = self.lit(inks, |live| self.holds(live, at));
+        lit.unwrap_or_else(|| {
             let far = self.history.standing(at) == Standing::OnlyThere;
-            inks.lane(self.history.lane(at), self.history.tint(at), far)
+            match self.history.lane(at) {
+                _ if far => inks.branch,
+                0 => inks.mine,
+                _ => mix(inks.branch, inks.mine, token::HALF),
+            }
         })
     }
 
@@ -198,14 +176,12 @@ impl Look {
     }
 
     fn resting_ink(&self, at: usize, line: &Line, inks: &Inks) -> Hsla {
-        if self.reaches_up(at, line) {
-            return inks.lane(0, 0, true);
+        let leaves = line.part == Part::Below && self.history.lane(at) > line.lane;
+        match line.lane {
+            _ if line.merges || line.far || self.reaches_up(at, line) => inks.merge,
+            0 if !leaves => inks.mine,
+            _ => inks.branch,
         }
-        let own = self.history.lane(at);
-        if line.part == Part::Below && own > line.lane {
-            return inks.lane(own, self.history.tint(at), line.far);
-        }
-        inks.lane(line.lane, line.tint, line.far)
     }
 
     fn reaches_up(&self, at: usize, line: &Line) -> bool {
@@ -214,18 +190,6 @@ impl Look {
             Part::Through | Part::Below => self.here > Some(at),
         };
         line.lane == 0 && above_me
-    }
-
-    pub(super) fn thickness(&self, at: usize, line: &Line) -> Pixels {
-        if line.lane == 0 && !self.reaches_up(at, line) {
-            token::SPINE
-        } else {
-            token::LINE
-        }
-    }
-
-    pub(super) fn passes_under(&self) -> bool {
-        self.lanes.pitch >= token::WIDE
     }
 
     pub(super) fn text(&self, at: usize) -> Pixels {
@@ -292,11 +256,11 @@ mod tests {
             token::LABEL,
             "in line with the names above"
         );
-        let four = Lanes::few(9);
+        let five = Lanes::few(9);
         assert_eq!(
-            (four.most, four.edge),
-            (3, Some(3)),
-            "the rest share the fourth"
+            (five.most, five.edge),
+            (4, Some(4)),
+            "the rest share the fifth"
         );
         let many = Lanes::fit(9, px(264.));
         assert!(many.pitch >= token::PITCH.start && many.pitch < few.pitch);

@@ -1,3 +1,4 @@
+use ade_core::SessionId;
 use gpui_kit::ElementId;
 
 use super::scoped;
@@ -24,6 +25,17 @@ pub fn pinned(id: ElementId) -> ElementId {
 
 pub fn changed_file_name(path: &str) -> ElementId {
     scoped("changed-file-name", path.to_owned())
+}
+
+pub fn changed_file_figures(session: SessionId, path: &str) -> ElementId {
+    ElementId::from((
+        scoped("changed-file-figures", session.to_string()),
+        path.to_owned(),
+    ))
+}
+
+pub fn changed_figures(session: SessionId) -> ElementId {
+    scoped("changed-figures", session.to_string())
 }
 
 pub fn changed_file_menu(path: &str) -> ElementId {

@@ -1,7 +1,7 @@
 use ade_core::{EventId, ProjectId, SessionId};
 use gpui_kit::{ElementId, SharedString};
 
-use crate::cockpit::{GroupKey, HomeKey};
+use crate::cockpit::GroupKey;
 
 mod board;
 mod changes;
@@ -43,10 +43,8 @@ pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
 pub const SHELL_COLUMNS: &str = "shell-columns";
-pub const HOME_SHOW_ALL: &str = "home-show-all";
 pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";
-pub const HOME_PENDING: &str = "home-pending";
 pub const HOME_KEYS: &str = "home-keys";
 pub const HOME_SCROLL: &str = "home-scroll";
 pub const HOME_PROJECTS: &str = "home-projects";
@@ -139,30 +137,8 @@ pub fn pulse(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("pulse", id.to_string()), place))
 }
 
-pub fn home_section(key: HomeKey) -> ElementId {
-    let name = match key {
-        HomeKey::NeedsYou => "needs-you",
-        HomeKey::Working => "working",
-        HomeKey::Review => "review",
-        HomeKey::Idle => "idle",
-    };
-    scoped("home-section", name.to_owned())
-}
-
 pub fn home_card(id: SessionId) -> ElementId {
     scoped("home-card", id.to_string())
-}
-
-pub fn home_steps(id: SessionId) -> ElementId {
-    scoped("home-steps", id.to_string())
-}
-
-pub fn home_steps_list(id: SessionId) -> ElementId {
-    scoped("home-steps-list", id.to_string())
-}
-
-pub fn task_meter(id: SessionId) -> ElementId {
-    scoped("task-meter", id.to_string())
 }
 
 pub fn home_review(id: SessionId) -> ElementId {
@@ -213,6 +189,10 @@ pub const TOASTS: &str = "toasts";
 
 pub fn toast(id: u64) -> ElementId {
     scoped("toast", id.to_string())
+}
+
+pub fn toast_place(place: u64) -> ElementId {
+    scoped("toast-place", place.to_string())
 }
 
 pub fn toast_entered(id: u64) -> ElementId {

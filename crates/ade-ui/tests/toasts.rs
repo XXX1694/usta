@@ -6,10 +6,14 @@ use std::time::Duration;
 
 use ade_ui::ids;
 use ade_ui::toasts::{self, Toast};
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, VisualTestContext, px};
 
+use support::settings::click;
+use support::wakeups::live_for;
 use support::{frame, open};
+
+const OPENED: Duration = Duration::from_millis(500);
 
 #[gpui_kit::test]
 fn toasts_stack_in_a_column_of_three_and_close_one_by_one(cx: &mut TestAppContext) {
@@ -19,7 +23,7 @@ fn toasts_stack_in_a_column_of_three_and_close_one_by_one(cx: &mut TestAppContex
             toasts::push(Toast::error(text), window, cx);
         }
     });
-    frame(cx);
+    live_for(OPENED, cx);
     cx.update(|window, cx| {
         let shown: Vec<String> = toasts::shown(cx)
             .iter()
@@ -66,4 +70,47 @@ fn a_passing_note_goes_away_by_itself_and_a_problem_stays(cx: &mut TestAppContex
             .collect();
         assert_eq!(shown, ["not saved"]);
     });
+}
+
+#[gpui_kit::test]
+fn what_stays_glides_into_the_place_of_what_leaves(cx: &mut TestAppContext) {
+    let (_shell, cx) = open(cx, None);
+    cx.update(|window, cx| {
+        for text in ["first", "second"] {
+            toasts::push(Toast::error(text), window, cx);
+        }
+    });
+    live_for(OPENED, cx);
+    let top = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find(ids::toast(1)).bounds().top())
+    };
+    let (rested, first) = (
+        top(cx),
+        cx.update(|window, _| window.find(ids::toast(2)).bounds().top()),
+    );
+    click(ids::toast_close(2), cx);
+    assert!(rested - top(cx) < px(8.), "it does not jump");
+    live_for(Duration::from_millis(100), cx);
+    let on_its_way = top(cx);
+    assert!(on_its_way < rested - px(8.) && on_its_way > first + px(4.));
+    live_for(OPENED, cx);
+    assert!((top(cx) - first).abs() < px(1.));
+    cx.update(|window, _| assert!(window.try_find(ids::toast(2)).is_none()));
+}
+
+#[gpui_kit::test]
+fn with_reduce_motion_a_toast_is_there_and_gone_at_once(cx: &mut TestAppContext) {
+    let (_shell, cx) = open(cx, None);
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(true);
+        toasts::push(Toast::error("first"), window, cx);
+        toasts::push(Toast::error("second"), window, cx);
+    });
+    frame(cx);
+    frame(cx);
+    let tops = cx.update(|window, _| [1, 2].map(|id| window.find(ids::toast(id)).bounds().top()));
+    assert!(tops[0] > tops[1] + px(20.));
+    click(ids::toast_close(2), cx);
+    let moved = cx.update(|window, _| window.find(ids::toast(1)).bounds().top());
+    assert!((moved - tops[1]).abs() < px(1.));
 }

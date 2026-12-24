@@ -30,6 +30,12 @@ pub const WORDS_WAIT: Duration = Duration::from_millis(90);
 pub const LARGE_WORDS_WAIT: Duration = Duration::from_millis(205);
 pub const WORDS_COME: Duration = Duration::from_millis(170);
 pub const WORDS_GO: Duration = Duration::from_millis(60);
+pub const ENDING_GOES: Duration = Duration::from_millis(80);
+pub const ENDING_BARE: Duration = Duration::from_millis(50);
+pub const ENDING_COMES: Duration = Duration::from_millis(120);
+pub const ANSWER_STANDS: Duration = Duration::from_millis(1_600);
+pub const DIGIT_TURNS: Duration = Duration::from_millis(200);
+pub const DIGIT_STEP: Duration = Duration::from_millis(30);
 pub const SPRING: f32 = 20.9;
 pub const SPRING_LEAVES: f32 = 24.9;
 

@@ -1,4 +1,4 @@
-use ade_git::{History, Name, NameKind};
+use ade_git::History;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Icon, StyledExt, h_flex};
 use gpui_kit::prelude::*;
@@ -7,6 +7,7 @@ use gpui_kit::{
     linear_gradient,
 };
 
+use super::look::Look;
 use super::row::{Told as _, arrows};
 use super::words;
 use crate::focus::Keyboard as _;
@@ -32,48 +33,63 @@ fn quiet_row(id: &'static str, cx: &App) -> Stateful<Div> {
         .hover(move |row| row.bg(hover))
 }
 
-fn only_here(history: &History, name: &Name, cx: &App) -> Option<Stateful<Div>> {
-    let is_alone = name.kind == NameKind::Branch && name.copy.is_none();
-    (is_alone && history.has_server()).then(|| {
-        div()
-            .id(ids::COMMITS_ONLY_HERE)
-            .flex_none()
-            .type_note()
-            .text_color(fill::idle(cx))
-            .child(words::ALONE)
-            .told_as(Some(words::ALONE_TOLD.to_owned()))
-    })
+fn there(said: String, cx: &App) -> Stateful<Div> {
+    div()
+        .id(ids::COMMITS_THERE)
+        .type_meta()
+        .text_color(fill::idle(cx))
+        .child(SharedString::from(said))
 }
 
-pub(super) fn where_i_am(history: &History, cx: &App) -> Option<Stateful<Div>> {
+fn what_fits(branch: impl IntoElement, beside: Option<Stateful<Div>>) -> Div {
+    let place = || h_flex().h(token::ROW);
+    let beside = beside.map(|beside| place().flex_none().child(beside.test_support()));
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .h(token::ROW)
+        .flex_wrap()
+        .content_start()
+        .justify_between()
+        .gap_x(space::S2)
+        .overflow_hidden()
+        .child(place().min_w_0().child(branch))
+        .children(beside)
+}
+
+pub(super) fn where_i_am(look: &Look, cx: &App) -> Option<Stateful<Div>> {
+    let history = &look.history;
     let name = history.here();
-    let called = name.map(words::called);
+    let called = name.map(|name| words::called(name, look.server));
     let said = SharedString::from(called.or_else(|| history.unborn().map(str::to_owned))?);
+    let ink = cx.theme().foreground;
     let branch = div()
         .id(ids::COMMITS_BRANCH)
-        .flex_1()
         .min_w_0()
         .truncate()
         .type_meta()
         .font_medium()
-        .text_color(cx.theme().foreground)
+        .text_color(ink)
         .child(said.clone())
-        .told_as(Some(words::here(history)))
+        .told_as(Some(words::here(history, look.server)))
         .test_support();
-    let waits =
-        name.and_then(|name| arrows(history, name, cx).or_else(|| only_here(history, name, cx)));
+    let quiet = cx.theme().muted_foreground;
+    let whole = name.and_then(|name| words::whole_branch(name, history, look.server));
+    let spoken = [Some(said.to_string()), whole.clone()];
+    let spoken: Vec<String> = spoken.into_iter().flatten().collect();
+    let waits = name.and_then(|name| arrows(history, name, quiet));
+    let waits = waits.or_else(|| whole.map(|said| there(said, cx)));
     let row = quiet_row(ids::COMMITS_HERE, cx)
         .pl(token::LEAD - size::ICON / 2.)
         .gap(space::S2)
-        .aria_label(said)
+        .aria_label(spoken.join(", "))
         .child(
             Icon::new(IconName::GitBranch)
                 .size(size::ICON)
                 .flex_none()
-                .text_color(cx.theme().foreground),
+                .text_color(ink),
         )
-        .child(branch)
-        .children(waits.map(TestSupportExt::test_support));
+        .child(what_fits(branch, waits));
     Some(row)
 }
 
@@ -91,7 +107,7 @@ pub(super) fn more_branches(history: &History, cx: &App) -> Option<Stateful<Div>
     let row = quiet_row(ids::COMMITS_MORE, cx)
         .aria_label(said.clone())
         .pl(space::S3)
-        .type_caption()
+        .type_meta()
         .text_color(cx.theme().muted_foreground)
         .aria_expanded(every)
         .child(said)
@@ -103,7 +119,7 @@ pub(super) fn the_end(said: &'static str, edge: Pixels, cx: &App) -> Div {
     h_flex()
         .h(token::ROW)
         .pl(edge)
-        .type_note()
+        .type_meta()
         .text_color(fill::idle(cx))
         .child(said)
 }

@@ -4,9 +4,13 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, canvas, div};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, TestSupportExt, Window, canvas,
+    div,
+};
 
 use super::choice::Options;
+use super::cut::{Cut, Face, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::turn::{coming, words};
@@ -17,53 +21,56 @@ use crate::fill;
 use crate::format::counted;
 use crate::motion::now;
 use crate::signal::{Told, mark, spoken};
-use crate::tokens::{Type, home, leaf, radius, size, space};
+use crate::tokens::{Type, home, leaf, press, radius, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
 
-const ANSWER: &str = "Answer";
+pub(super) const ANSWER: &str = "Answer";
 const OPEN: &str = "Open";
-const NEXT: &str = "Next question";
+const CHAT: &str = "Open the chat";
 
 pub(super) struct Ask {
-    held: Entity<Held>,
+    pub(super) held: Entity<Held>,
     asked: Option<(Entry, Wants)>,
-    at: usize,
-    waits: Vec<SessionId>,
+    stands_still: bool,
 }
 
 impl Ask {
     pub(super) fn of(
         cockpit: &Entity<Cockpit>,
         waiting: &[Entry],
+        grows: Pixels,
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let held = window.use_keyed_state(ids::HOME_ASK, cx, |_, _| Held::default());
-        let waits: Vec<SessionId> = waiting.iter().map(|entry| entry.session.id).collect();
+        let mut is_new = false;
+        let held = window.use_keyed_state(ids::HOME_ASK, cx, |_, _| {
+            is_new = true;
+            Held::default()
+        });
         let chosen = held.read(cx).chosen;
-        let at = waits
-            .iter()
-            .position(|id| Some(*id) == chosen)
-            .unwrap_or_default();
-        let answered = held.read(cx).just_answered(now(cx));
-        if answered.is_some() {
+        let at = now(cx);
+        let answered = held.read(cx).just_answered(at);
+        let stands_still = answered.is_some();
+        if stands_still {
             window.request_animation_frame();
         }
         let asked = answered.or_else(|| {
-            let entry = waiting.get(at)?.clone();
-            let state = cockpit.read(cx).state();
-            let wants = Wants::of(&entry.session, state, time::now());
+            let is_chosen = |entry: &&Entry| Some(entry.session.id) == chosen;
+            let entry = waiting.iter().find(is_chosen).or(waiting.first())?.clone();
+            let wants = Wants::of(&entry.session, cockpit.read(cx).state(), time::now());
             Some((entry, wants))
         });
-        let (shown, now) = (asked.clone(), now(cx));
-        held.update(cx, |held, _| held.show(shown, now));
+        let shown = asked.clone();
+        held.update(cx, |held, _| match is_new {
+            true => held.begins_with(shown),
+            false => held.show(shown, grows, at),
+        });
         Self {
             held,
             asked,
-            at,
-            waits,
+            stands_still,
         }
     }
 
@@ -71,10 +78,15 @@ impl Ask {
         self.asked.as_ref().map(|(entry, _)| entry.session.id)
     }
 
+    pub(super) fn stands_still(&self) -> bool {
+        self.stands_still
+    }
+
     pub(super) fn drawn(
         &self,
         cockpit: &Entity<Cockpit>,
         keys: &Keys,
+        width: Pixels,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
@@ -85,7 +97,7 @@ impl Ask {
             window.request_animation_frame();
         }
         let body = self.asked.as_ref().map(|asked| {
-            let whole = self.whole(cockpit, asked, keys, window, cx);
+            let whole = self.whole(cockpit, asked, keys, width, window, cx);
             coming(words(since, window, cx)).child(whole)
         });
         if body.is_none() && room.is_none() {
@@ -96,15 +108,13 @@ impl Ask {
             .relative()
             .flex_none()
             .w_full()
-            .pl(lane)
-            .pr(space::S2)
+            .px(lane)
             .pt(home::OVER_THE_QUESTION)
             .child(self.measured())
             .children(body);
         let frame = div()
             .flex_none()
-            .ml(-lane)
-            .mr(-space::S2)
+            .mx(-lane)
             .when_some(room, |frame, room| frame.h(room).overflow_hidden())
             .child(inside);
         Some(frame.into_any_element())
@@ -131,168 +141,119 @@ impl Ask {
         cockpit: &Entity<Cockpit>,
         (entry, wants): &(Entry, Wants),
         keys: &Keys,
+        width: Pixels,
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
+        let id = entry.session.id;
         let question = div()
             .w_full()
-            .max_w(home::QUESTION)
-            .pt(space::S2)
-            .type_question()
+            .pt(space::S1)
+            .type_opening()
             .child(SharedString::from(wants.title.clone()));
-        let command = wants.command.as_deref().map(|text| command(text, cx));
-        let answers = match &wants.choice {
-            Some(choice) => {
-                let options = Options {
-                    held: &self.held,
-                    cockpit,
-                    session: entry.session.id,
-                    choice,
-                };
-                options.drawn(window, cx)
-            }
-            None => way_in(cockpit, entry, cx),
+        let command = wants.command.as_deref().map(|text| {
+            let width = width - space::S4 * 2.;
+            let cut = cut(text, Face::Code, home::COMMAND_LINES, width, window, cx);
+            command(&cut, cx)
+        });
+        let options = wants.choice.as_ref().map(|choice| {
+            let options = Options {
+                held: &self.held,
+                cockpit,
+                session: id,
+                choice,
+            };
+            options.drawn(window, cx)
+        });
+        let label = match (options.is_some(), entry.waits_for_an_answer()) {
+            (true, _) => None,
+            (false, true) => Some(ANSWER),
+            (false, false) => Some(OPEN),
+        };
+        let way = match label {
+            Some(label) => to_the_chat(ids::home_answer(id), cockpit, id)
+                .label(label)
+                .offered(cx.theme().foreground, cx)
+                .min_w(leaf::ACTION),
+            None => to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
+                .label(CHAT)
+                .control(cx)
+                .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
+                .ml(-press::PAD),
         };
         v_flex()
             .w_full()
-            .child(self.head(cockpit, entry, keys, cx))
+            .child(head(cockpit, entry, keys, cx))
             .child(question)
             .children(command)
-            .child(answers)
-    }
-
-    fn head(&self, cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Div {
-        let session = &entry.session;
-        let id = session.id;
-        let told = Told::of(session, cockpit.read(cx).state(), time::now());
-        let spot = Spot::Session(id);
-        let entered = cockpit.clone();
-        let press = move |_: &mut Window, cx: &mut App| {
-            entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-        };
-        let quiet = cx.theme().muted_foreground;
-        let place = told.place.map(|place| {
-            div()
-                .flex_none()
-                .max_w_1_2()
-                .truncate()
-                .text_color(quiet)
-                .child(place)
-        });
-        let who = h_flex().id(ids::session_menu(PLACE, id));
-        let who = keys
-            .walkable(who, spot, spoken(session), press, cx)
-            .cursor_pointer()
-            .min_w_0()
-            .max_w_full()
-            .gap(space::S3)
-            .type_body()
-            .child(div().min_w_0().truncate().font_medium().child(told.title))
-            .children(place)
-            .test_support()
-            .map(|who| keys.stop(spot, who, cx))
-            .context_menu(session_menu::menu(cockpit, id))
-            .occlude(true);
-        let sign = h_flex()
-            .absolute()
-            .left(-home::SIGNS)
-            .h_full()
-            .child(mark(session, false, false, PLACE, cx));
-        h_flex()
-            .relative()
-            .w_full()
-            .h(size::HEADLINE)
-            .gap(space::S3)
-            .child(sign)
-            .child(div().flex_1().min_w_0().flex().child(who))
-            .children(self.which(cx))
-    }
-
-    fn which(&self, cx: &App) -> Option<Button> {
-        let count = self.waits.len();
-        let next = *self.waits.get((self.at + 1) % count.max(1))?;
-        if count < 2 {
-            return None;
-        }
-        let held = self.held.clone();
-        let button = Button::new(ids::HOME_ASK_NEXT)
-            .label(format!("{} of {count}", self.at + 1))
-            .word(cx.theme().muted_foreground, cx)
-            .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-            .accessibility_label(NEXT)
-            .mr(-space::S2)
-            .on_click(move |_, _, cx| {
-                held.update(cx, |held, cx| {
-                    held.chosen = Some(next);
-                    cx.notify();
-                });
-            });
-        Some(button)
+            .children(options)
+            .child(h_flex().pt(space::S3).child(way))
     }
 }
 
-fn cut(text: &str) -> (String, usize) {
-    let lines: Vec<&str> = text.lines().collect();
-    if lines.len() <= home::COMMAND_LINES {
-        return (text.to_owned(), 0);
-    }
-    let shown = &lines[..home::COMMAND_LINES - 1];
-    (
-        shown.join("\n").trim_end().to_owned(),
-        lines.len() - shown.len(),
-    )
+fn head(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Div {
+    let session = &entry.session;
+    let id = session.id;
+    let told = Told::of(session, cockpit.read(cx).state(), time::now());
+    let spot = Spot::Session(id);
+    let entered = cockpit.clone();
+    let press = move |_: &mut Window, cx: &mut App| {
+        entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+    };
+    let quiet = cx.theme().muted_foreground;
+    let place = told
+        .place
+        .map(|place| div().flex_none().text_color(quiet).child(place));
+    let who = h_flex().id(ids::session_menu(PLACE, id));
+    let who = keys
+        .walkable(who, spot, spoken(session), press, cx)
+        .cursor_pointer()
+        .min_w_0()
+        .max_w_full()
+        .gap(space::S3)
+        .type_body()
+        .child(div().min_w_0().truncate().font_medium().child(told.title))
+        .children(place)
+        .test_support()
+        .map(|who| keys.stop(spot, who, cx))
+        .context_menu(session_menu::menu(cockpit, id))
+        .occlude(true);
+    let sign = h_flex()
+        .absolute()
+        .left(-home::SIGNS)
+        .h_full()
+        .child(mark(session, false, PLACE, cx));
+    h_flex()
+        .relative()
+        .w_full()
+        .h(size::HEADLINE)
+        .child(sign)
+        .child(who)
 }
 
-fn command(text: &str, cx: &App) -> Div {
-    let (shown, more) = cut(text);
-    let more = (more > 0).then(|| {
+fn command(cut: &Cut, cx: &App) -> Div {
+    let more = (cut.hidden > 0).then(|| {
         div()
             .type_meta()
             .text_color(cx.theme().muted_foreground)
-            .child(counted(more, "more line"))
+            .child(counted(cut.hidden, "more line"))
     });
     v_flex()
         .w_full()
-        .max_w(home::ASKED)
         .mt(space::S4)
         .px(space::S4)
         .py(space::S3)
         .gap(space::S1)
         .rounded(radius::LG)
-        .bg(fill::card(cx))
-        .child(
-            mono(shown, cx)
-                .w_full()
-                .text_ellipsis()
-                .line_clamp(home::COMMAND_LINES),
-        )
+        .bg(fill::inset(cx))
+        .child(mono(cut.shown.clone(), cx).w_full())
         .children(more)
 }
 
-fn way_in(cockpit: &Entity<Cockpit>, entry: &Entry, cx: &App) -> Div {
-    let id = entry.session.id;
+pub(super) fn to_the_chat(id: ElementId, cockpit: &Entity<Cockpit>, session: SessionId) -> Button {
     let opened = cockpit.clone();
-    let button = Button::new(ids::home_answer(id))
-        .label(match entry.waits_for_an_answer() {
-            true => ANSWER,
-            false => OPEN,
-        })
-        .offered(cx.theme().foreground, cx)
-        .min_w(leaf::ACTION)
-        .on_click(move |_, _, cx| {
-            opened.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-        });
-    h_flex().pt(space::S4).child(button)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_long_command_says_how_much_of_it_is_not_shown() {
-        assert_eq!(cut("npm test"), ("npm test".to_owned(), 0));
-        assert_eq!(cut("a\nb\nc\nd"), ("a\nb\nc\nd".to_owned(), 0));
-        assert_eq!(cut("a\nb\n\nd\ne"), ("a\nb".to_owned(), 2));
-    }
+    Button::new(id).on_click(move |_, _, cx| {
+        cx.stop_propagation();
+        opened.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
+    })
 }

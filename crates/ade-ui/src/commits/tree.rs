@@ -227,6 +227,7 @@ impl Tree {
                 .map(home),
             pointed: self.pointed.clone().map(home),
             places: Arc::clone(&laid.places),
+            server: chronicle.server(),
             history: Arc::clone(history),
             shape: Arc::clone(&laid.shape),
         }))
@@ -281,7 +282,7 @@ impl Tree {
         };
         let below = look.shape.whole() + foot - hidden - room;
         let ends = ends.map(|said| the_end(said, look.edge(), cx));
-        let here = where_i_am(&history, cx).map(|row| {
+        let here = where_i_am(&look, cx).map(|row| {
             row.on_click(cx.listener(|this, _, _, cx| this.go_home(cx)))
                 .test_support()
         });

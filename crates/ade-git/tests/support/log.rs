@@ -11,6 +11,8 @@ use ade_git::{History, Log, NameKind, Part, View, log_after, read_log};
 
 use super::git;
 
+const IN_SIGHT: usize = 60;
+
 pub type Edges = Vec<(String, BTreeSet<String>)>;
 
 const EVERYTHING: [&str; 4] = [
@@ -150,6 +152,61 @@ pub fn assert_no_dot_under_a_line(history: &History) {
             .iter()
             .any(|line| line.lane == dot && line.part == Part::Through);
         assert!(!covered, "a line runs over the dot of row {at}");
+    }
+}
+
+fn holds(history: &History, at: usize, lane: u16, part: Part) -> bool {
+    let mut lines = history.lines(at).iter();
+    lines.any(|line| line.lane == lane && line.part == part)
+}
+
+pub fn assert_a_lane_rests_before_it_is_taken_again(history: &History) {
+    for at in 0..history.len() {
+        for lane in 1..history.width() {
+            let goes_on = history.lane(at) == lane || holds(history, at, lane, Part::Through);
+            if goes_on || !holds(history, at, lane, Part::Above) {
+                continue;
+            }
+            let begins = holds(history, at, lane, Part::Below);
+            let next = at + 1;
+            let is_taken = next < history.len()
+                && (history.lane(next) == lane || holds(history, next, lane, Part::Through));
+            assert!(
+                !begins && !is_taken,
+                "another line goes on in lane {lane} right under row {at}"
+            );
+        }
+    }
+}
+
+fn belongs_to_a_branch(history: &History, at: usize, lane: u16, below: usize) -> bool {
+    let above = (0..at)
+        .rev()
+        .find(|at| holds(history, *at, lane, Part::Below));
+    let first = history.commit(above.unwrap()).unwrap().parents[0];
+    history.place_of(first) == Some(below)
+}
+
+pub fn assert_merges_meet_what_they_brought(history: &History) {
+    for at in 0..history.len() {
+        for line in history.lines(at) {
+            let is_side = line.part == Part::Below && line.lane != history.lane(at);
+            if !is_side || history.commit(at).unwrap().parents.len() < 2 {
+                continue;
+            }
+            let Some(brought) = arrives(history, at, line.lane) else {
+                continue;
+            };
+            let first = history.commit(at).unwrap().parents[0];
+            let is_near = brought - at <= IN_SIGHT && history.place_of(first) != Some(brought);
+            let ends_above = history.lane(brought) == line.lane
+                && holds(history, at, line.lane, Part::Through)
+                && belongs_to_a_branch(history, at, line.lane, brought);
+            assert!(
+                !(is_near && ends_above),
+                "the merge of row {at} ends on the line above row {brought}"
+            );
+        }
     }
 }
 

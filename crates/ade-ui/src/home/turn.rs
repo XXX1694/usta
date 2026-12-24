@@ -4,7 +4,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, Window, div};
 
 use crate::motion::{now, progress};
-use crate::tokens::motion::{LEAVES, WORDS_COME};
+use crate::tokens::motion::WORDS_COME;
 use crate::tokens::space;
 
 struct Said<T> {
@@ -31,13 +31,6 @@ pub(super) fn turned<T: PartialEq + Clone + 'static>(
         }
         said.since
     })
-}
-
-pub(super) fn goes_on(since: Option<Instant>, window: &Window, cx: &App) {
-    let passed = since.map(|since| now(cx).saturating_duration_since(since));
-    if !cx.reduce_motion() && passed.is_some_and(|passed| passed < LEAVES) {
-        window.request_animation_frame();
-    }
 }
 
 pub(super) fn words(since: Option<Instant>, window: &Window, cx: &App) -> f32 {

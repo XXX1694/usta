@@ -3,6 +3,7 @@ use std::ops::Range;
 use ade_git::History;
 use gpui_kit::Pixels;
 
+use super::live::served_from;
 use super::words;
 use crate::tokens::commits as token;
 
@@ -14,9 +15,9 @@ pub(crate) struct Shape {
 
 impl Shape {
     pub(crate) fn of(history: &History) -> Self {
-        let rows = history.len();
+        let (rows, served) = (history.len(), served_from(history));
         let named = (0..rows)
-            .filter(|at| !words::shown_names(history, *at).is_empty())
+            .filter(|at| !words::shown_names(history, *at, served).is_empty())
             .filter_map(|at| u32::try_from(at).ok())
             .collect();
         Self { rows, named }

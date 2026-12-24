@@ -12,8 +12,8 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Windo
 
 use super::flow::hanging;
 use super::keys::{Keys, Spot};
-use super::line::{beside, last_place, line_frame, logo, named, sign};
-use super::turn::goes_on;
+use super::leaf::{Columns, Leaf};
+use super::line::{beside, last_place, line_frame, logo, named, sign, under_the_pointer};
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
 use crate::fill;
@@ -21,7 +21,7 @@ use crate::format::{age, counted};
 use crate::motion::{self, Reveal};
 use crate::status::status_label;
 use crate::tokens::{Type, home, size, space};
-use crate::widgets::{ROW_GROUP, inline_icon};
+use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, new_session, session_menu};
 
@@ -41,12 +41,14 @@ pub(super) struct Shelf {
 pub(super) struct Quiet {
     projects: Vec<(Arc<Project>, Option<Arc<TaskSession>>)>,
     shelf: Entity<Shelf>,
+    columns: Columns,
     always: bool,
 }
 
 impl Quiet {
     pub(super) fn of(
         cockpit: &Entity<Cockpit>,
+        columns: Columns,
         always: bool,
         window: &mut Window,
         cx: &mut App,
@@ -59,6 +61,7 @@ impl Quiet {
         Self {
             projects: projects.collect(),
             shelf,
+            columns,
             always,
         }
     }
@@ -83,7 +86,15 @@ impl Quiet {
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let lines = self.projects.iter().map(|(project, last)| {
-            project_line(cockpit, keys, (project, last.as_ref()), now, window, cx)
+            project_line(
+                cockpit,
+                keys,
+                self.columns,
+                (project, last.as_ref()),
+                now,
+                window,
+                cx,
+            )
         });
         lines.collect()
     }
@@ -105,7 +116,6 @@ impl Quiet {
             return Some(whole.children(rows).test_support().into_any_element());
         }
         let Shelf { open, since } = *self.shelf.read(cx);
-        goes_on(since, window, cx);
         let reveal = Reveal::new(&ids::HOME_QUIET.into(), open, since, window, cx);
         let rows = reveal.shown().then(|| {
             let rows = self.rows(cockpit, keys, now, window, cx);
@@ -156,6 +166,7 @@ impl Quiet {
             .map(|row| keys.stop(Spot::Projects, row, cx));
         line_frame(
             ids::HOME_QUIET_LINE.into(),
+            size::ROW_LG,
             keys,
             Spot::Projects,
             window,
@@ -190,6 +201,7 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
 fn project_line(
     cockpit: &Entity<Cockpit>,
     keys: &Keys,
+    columns: Columns,
     (project, last): (&Arc<Project>, Option<&Arc<TaskSession>>),
     now: DateTime<Utc>,
     window: &mut Window,
@@ -198,13 +210,14 @@ fn project_line(
     let id = project.id;
     let spot = Spot::Project(id);
     let here = keys.is_here(spot, cx);
-    let near = keys.is_near(spot, window, cx);
+    let acts = keys.acts(spot, window, cx);
     let fault = cockpit
         .read(cx)
         .fault_of_project(id)
         .filter(|fault| fault.waits);
     let said = match (&fault, last) {
         (Some(fault), _) => fault.headline().to_owned(),
+        (None, Some(_)) if columns.leaf == Leaf::Plain => String::new(),
         (None, Some(last)) => last.title.clone(),
         (None, None) => NOTHING_YET.to_owned(),
     };
@@ -213,16 +226,6 @@ fn project_line(
     let resumable = shown
         .filter(|_| fault.is_none())
         .filter(|last| cockpit.read(cx).can_resume(*last, cx));
-    let under_the_pointer = |button: Button| {
-        div()
-            .flex_none()
-            .when(!near, |button| {
-                button
-                    .invisible()
-                    .group_hover(ROW_GROUP, |button| button.visible())
-            })
-            .child(button)
-    };
     let resume = resumable.map(|last| {
         let resume = cockpit.clone();
         let button = Button::new(ids::home_resume(last))
@@ -233,7 +236,7 @@ fn project_line(
                 cx.stop_propagation();
                 resume.update(cx, |cockpit, cx| cockpit.resume_session(last, window, cx));
             });
-        under_the_pointer(button)
+        under_the_pointer(acts, button)
     });
     let mend = fault.is_some().then(|| {
         let mender = cockpit.clone();
@@ -254,26 +257,25 @@ fn project_line(
             .on_click(move |_, window, cx| {
                 new_session::open(&begin, Some(id), window, cx);
             });
-        under_the_pointer(keys.button(spot, button, cx))
+        under_the_pointer(acts, keys.button(spot, button, cx))
     });
     let mark = match &fault {
         Some(fault) => sign_in_a_list(ids::GROUND_ON_HOME, fault, cx),
         None => logo(project, cx).into_any_element(),
     };
     let when = last.map(|last| quiet_clock(ended(last, now), cx));
-    let acts = keys.acts(spot, window, cx);
     let inside = h_flex()
         .flex_1()
         .min_w_0()
         .h_full()
         .gap(space::S4)
-        .child(named(project.name.clone()))
+        .child(named(project.name.clone(), columns.title))
         .child(beside(Some(said.into()), cx))
         .children(resume)
         .children(mend)
         .children(begin)
         .children(shown.map(|last| last_place(cockpit, (last, PLACE), acts, when)));
-    let frame = line_frame(ids::home_project(id), keys, spot, window, cx);
+    let frame = line_frame(ids::home_project(id), size::ROW_LG, keys, spot, window, cx);
     let Some(last) = shown else {
         let row = h_flex().id(ids::home_project_row(id)).size_full();
         let row = keys.sighted(row, spot, cx).child(sign(mark)).child(inside);

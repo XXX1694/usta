@@ -10,8 +10,10 @@ use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px};
 
-use support::wakeups::{UNTIL_IT_STANDS, pass};
+use support::wakeups::{UNTIL_IT_STANDS, live_for, pass};
 use support::{cockpit, feed, frame, open, open_session, world};
+
+const FOLDED: Duration = Duration::from_millis(500);
 
 fn said(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| {
@@ -134,6 +136,7 @@ fn a_toast_leaves_the_header_buttons_and_the_panel_tabs_free(cx: &mut TestAppCon
     fold_the_sidebar(&shell, cx);
     tell(&shell, cx, now(&running, AgentStatus::NeedsYou));
     assert!(cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.panel_shown()));
+    live_for(FOLDED, cx);
 
     cx.update(|window, _| {
         let toast = window.find(ids::TOASTS).bounds();

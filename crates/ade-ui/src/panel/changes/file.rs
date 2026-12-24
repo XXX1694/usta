@@ -2,15 +2,16 @@ use ade_core::SessionId;
 use ade_git::{ChangeKind, FileDiff, Hunk};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Icon};
+use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels, Svg, svg};
 
 use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
+use crate::choice::menu_of;
 use crate::cockpit::GitAction;
 use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::format::counted;
@@ -18,9 +19,10 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;
 use crate::theme::layout;
-use crate::tokens::space;
-use crate::widgets::Idle as _;
+use crate::tokens::{mix, size, space};
+use crate::widgets::{Idle as _, ROW_GROUP};
 
+const AT_REST: f32 = 0.6;
 const BINARY: &str = "Binary file";
 const TOO_LARGE: &str = "Over 1 MB, not shown";
 const TYPE_CHANGED: &str = "File type changed";
@@ -106,45 +108,46 @@ fn file_menu(
     let panel = cx.weak_entity();
     let (session, staged) = (file.session, file.staged);
     let (path, drawn) = (file.path.to_owned(), drawn.clone());
-    Button::new(file.id(ids::changed_file_menu(file.path)))
+    let id = file.id(ids::changed_file_menu(file.path));
+    let button = Button::new(id.clone())
         .ghost()
         .flex_none()
-        .icon(Icon::new(IconName::Ellipsis).text_color(cx.theme().muted_foreground))
+        .child(tool(IconName::Ellipsis, cx))
         .tooltip("Stage or discard")
         .tab_stop(shown_in.walks_in(file.place))
-        .idle(cx, busy)
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-            let (staging, dropping) = (panel.clone(), panel.clone());
-            let (path, drawn) = (path.clone(), drawn.clone());
-            menu.item(
-                PopupMenuItem::new(if staged { "Unstage" } else { "Stage" }).on_click(
-                    move |_, _, cx| {
-                        let action = if staged {
-                            GitAction::Unstage(path.clone())
-                        } else {
-                            GitAction::Stage(path.clone())
-                        };
-                        staging
-                            .update(cx, |panel, cx| panel.act(session, action, cx))
+        .idle(cx, busy);
+    menu_of(id, button, Anchor::TopRight, move |menu, _, _| {
+        let (staging, dropping) = (panel.clone(), panel.clone());
+        let (path, drawn) = (path.clone(), drawn.clone());
+        menu.item(
+            PopupMenuItem::new(if staged { "Unstage" } else { "Stage" }).on_click(
+                move |_, _, cx| {
+                    let action = if staged {
+                        GitAction::Unstage(path.clone())
+                    } else {
+                        GitAction::Stage(path.clone())
+                    };
+                    staging
+                        .update(cx, |panel, cx| panel.act(session, action, cx))
+                        .ok();
+                },
+            ),
+        )
+        .separator()
+        .item(
+            PopupMenuItem::new("Discard changes…")
+                .danger()
+                .on_click(move |_, window, cx| {
+                    if let Some(file) = drawn.file() {
+                        dropping
+                            .update(cx, |panel, cx| {
+                                panel.confirm_discard(session, file, window, cx);
+                            })
                             .ok();
-                    },
-                ),
-            )
-            .separator()
-            .item(
-                PopupMenuItem::new("Discard changes…")
-                    .danger()
-                    .on_click(move |_, window, cx| {
-                        if let Some(file) = drawn.file() {
-                            dropping
-                                .update(cx, |panel, cx| {
-                                    panel.confirm_discard(session, file, window, cx);
-                                })
-                                .ok();
-                        }
-                    }),
-            )
-        })
+                    }
+                }),
+        )
+    })
 }
 
 fn hunks(
@@ -186,8 +189,10 @@ fn hunks(
         };
         let title = place.title().unwrap_or_default();
         shown_to = hunk.lines.iter().rev().find_map(|line| line.new_line);
+        let is_bare = title.is_empty();
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
+                .when(is_bare, |line| line.h(size::CODE_LINE))
                 .pr(space::ICON_EDGE)
                 .child(
                     undo(session, drawn, file, index, hunk, busy, cx)
@@ -230,6 +235,17 @@ pub(crate) fn hidden_lines(hidden: usize, gutter: Pixels, cx: &App) -> Div {
     quiet_line(text, code_column(Some(gutter)), cx).pr(space::S3)
 }
 
+fn tool(icon: IconName, cx: &App) -> Svg {
+    let theme = cx.theme();
+    let lit = theme.muted_foreground;
+    svg()
+        .path(icon.path())
+        .size(size::ICON_SM)
+        .flex_none()
+        .text_color(mix(theme.background, lit, AT_REST))
+        .group_hover(ROW_GROUP, move |tool| tool.text_color(lit))
+}
+
 fn undo(
     session: SessionId,
     drawn: &Drawn,
@@ -244,7 +260,8 @@ fn undo(
     Button::new(ids::hunk_revert(&file.path, hunk.old_start))
         .ghost()
         .flex_none()
-        .icon(Icon::new(IconName::Undo2).text_color(cx.theme().muted_foreground))
+        .small()
+        .child(tool(IconName::Undo2, cx))
         .tooltip(if whole_file {
             "Discard this file"
         } else {

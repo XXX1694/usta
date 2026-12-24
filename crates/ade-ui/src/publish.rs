@@ -42,6 +42,17 @@ pub(crate) fn add_server(
     cx: &mut App,
 ) {
     let cockpit = cockpit.clone();
+    ask_for_a_server(before, window, cx, move |action, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, action, cx));
+    });
+}
+
+pub(crate) fn ask_for_a_server(
+    before: Option<String>,
+    window: &mut Window,
+    cx: &mut App,
+    pushes: impl Fn(GitAction, &mut App) + 'static,
+) {
     let shown = before.as_deref().map(without_credentials);
     let naming = Naming {
         title: match before {
@@ -63,8 +74,7 @@ pub(crate) fn add_server(
             return;
         }
         let address = with_its_key(before.as_deref(), address.trim());
-        let action = GitAction::SetServer(address);
-        cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, action, cx));
+        pushes(GitAction::SetServer(address), cx);
     });
 }
 
@@ -107,12 +117,11 @@ pub(crate) fn introduce(
 }
 
 pub(crate) fn confirm(
-    cockpit: &Entity<Cockpit>,
-    session: SessionId,
     branch: &str,
     action: GitAction,
     window: &mut Window,
     cx: &mut App,
+    pushes: impl Fn(GitAction, &mut App) + 'static,
 ) {
     let opens = action == GitAction::OpenPr;
     let question = Question {
@@ -121,10 +130,8 @@ pub(crate) fn confirm(
         answer: if opens { "Push and open" } else { "Push" },
         weight: Weight::Usual,
     };
-    let cockpit = cockpit.clone();
     ask(question, window, cx, move |_, cx| {
-        let action = action.clone();
-        cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, action, cx));
+        pushes(action.clone(), cx)
     });
 }
 

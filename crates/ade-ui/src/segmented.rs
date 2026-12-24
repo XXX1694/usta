@@ -1,11 +1,14 @@
+mod underline;
+
 use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Hsla, SharedString, Window, div};
+use gpui_kit::{App, ElementId, Hsla, SharedString, Window, div};
 
+use self::underline::Marked;
 use crate::agent_look::Sign;
+use crate::figures::count as rolled;
 use crate::fill;
-use crate::theme::layout;
 use crate::tokens::{Type, inner_ring, radius, size, space, toc::HOVERED};
 
 const AT_WORK: &str = "an agent works here";
@@ -15,6 +18,7 @@ pub struct Segment {
     count: Option<(usize, Hsla)>,
     missing: Option<&'static str>,
     signs: Vec<Sign>,
+    about: SharedString,
 }
 
 impl Segment {
@@ -24,12 +28,23 @@ impl Segment {
             count: None,
             missing: None,
             signs: Vec::new(),
+            about: SharedString::default(),
         }
     }
 
     pub fn counted(mut self, count: usize, color: Hsla) -> Self {
         self.count = (count > 0).then_some((count, color));
         self
+    }
+
+    pub fn about(mut self, whose: impl ToString) -> Self {
+        self.about = whose.to_string().into();
+        self
+    }
+
+    fn figure(&self, track: &'static str) -> ElementId {
+        let own = ElementId::from((ElementId::from(track), self.label.clone()));
+        ElementId::from((own, self.about.clone()))
     }
 
     pub fn worked_on_by(mut self, signs: Vec<Sign>) -> Self {
@@ -95,7 +110,12 @@ fn track(
     let pressed = fill::pressed(cx);
     let focus = inner_ring(theme.ring);
     let pad = space::S2 + space::S0_5;
+    let marked = Marked::default();
+    let line = marked
+        .clone()
+        .underline(ElementId::from((ElementId::from(id), "line")), selected);
     Tabs::new(id)
+        .relative()
         .flex()
         .items_center()
         .h(size::ROW_SM)
@@ -106,6 +126,7 @@ fn track(
             let focus = focus.clone();
             let missing = segment.missing.is_some();
             let chosen = at == selected;
+            let figure = segment.figure(id);
             Tab::new(at)
                 .selected(chosen)
                 .disabled(missing)
@@ -129,14 +150,15 @@ fn track(
                         .gap(space::S1)
                         .type_meta()
                         .whitespace_nowrap()
-                        .when(chosen, |word| word.font_semibold())
+                        .font_medium()
                         .child(segment.label)
                         .children(segment.signs.into_iter().map(|sign| sign.mark(size::DOT)))
                         .children(segment.count.map(|(count, color)| {
                             div()
+                                .tabular()
                                 .font_normal()
                                 .text_color(color)
-                                .child(SharedString::from(count.to_string()))
+                                .child(rolled(figure, count))
                         }))
                         .children(
                             segment
@@ -144,16 +166,7 @@ fn track(
                                 .map(|why| div().type_caption().font_normal().child(why)),
                         ),
                 )
-                .when(chosen, |tab| {
-                    tab.child(
-                        div()
-                            .absolute()
-                            .left(pad)
-                            .right(pad)
-                            .bottom(space::S0_5)
-                            .h(layout::HAIRLINE)
-                            .bg(bright),
-                    )
-                })
+                .when(chosen, |tab| tab.child(marked.word(pad)))
         }))
+        .child(line)
 }

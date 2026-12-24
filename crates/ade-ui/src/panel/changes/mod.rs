@@ -1,3 +1,4 @@
+mod answers;
 mod columns;
 mod comment;
 mod drafts;
@@ -19,21 +20,23 @@ use ade_git::{ChangeKind, FileDiff};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list};
+use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list, transparent_black};
 
 pub(crate) use self::file::{hidden_lines, story};
 pub(crate) use self::head::{file_place, sunk};
 pub(crate) use self::lines::side_of;
 
+use self::answers::{Act, Answers};
 use self::columns::Columns;
 use self::drafts::{Draft, MESSAGE};
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
-use crate::cockpit::{GitAction, ShowFile};
+use crate::cockpit::{Cockpit, GitAction, ShowFile};
 use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
+use crate::turning::Deed;
 
 const DISCARD_NOTE: &str = "It goes back to the last commit. A patch is kept.";
 const DISCARD_NEW_NOTE: &str = "The new file is deleted. A patch is kept.";
@@ -60,6 +63,7 @@ pub(super) struct ReviewState {
     written_for: Option<SessionId>,
     drafts: HashMap<SessionId, Draft>,
     committing: HashMap<SessionId, String>,
+    answers: Answers,
 }
 
 impl ReviewState {
@@ -99,12 +103,14 @@ impl ReviewState {
             written_for: None,
             drafts: HashMap::new(),
             committing: HashMap::new(),
+            answers: Answers::default(),
         }
     }
 
     pub(super) fn forget(&mut self, session: SessionId) {
         self.drafts.remove(&session);
         self.committing.remove(&session);
+        self.answers.forget(session);
         self.shelf.forget(session);
         if self
             .target
@@ -209,9 +215,16 @@ impl Panel {
             answer: "Merge",
             weight: Weight::Usual,
         };
-        let cockpit = self.cockpit.clone();
+        let panel = cx.weak_entity();
         ask(question, window, cx, move |_, cx| {
-            cockpit.update(cx, |cockpit, cx| cockpit.merge_slot(session, cx));
+            let merges = |panel: &mut Self, cx: &mut Context<Self>| {
+                let told = (Act::Merge, Deed::MERGE, transparent_black());
+                let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+                    cockpit.merge_slot(session, cx)
+                };
+                panel.act_and_answer(session, told, does, cx);
+            };
+            panel.update(cx, merges).ok();
         });
     }
 }
