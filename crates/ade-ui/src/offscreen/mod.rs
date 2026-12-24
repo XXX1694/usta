@@ -84,6 +84,13 @@ pub fn is_driven() -> bool {
     ABLE && std::env::var_os(ASKED).is_some_and(|asked| !asked.is_empty())
 }
 
+pub fn pasteboard(general: impl FnOnce() -> String) -> Option<String> {
+    match is_driven() {
+        true => std::env::var(BOARD).ok(),
+        false => Some(general()),
+    }
+}
+
 pub fn pretended_release() -> Option<String> {
     let tag = std::env::var(RELEASE).ok()?;
     (is_driven() && !tag.is_empty()).then_some(tag)
@@ -91,13 +98,6 @@ pub fn pretended_release() -> Option<String> {
 
 pub fn is_scripted() -> bool {
     is_driven() && std::env::var_os(SCRIPT).is_some_and(|script| !script.is_empty())
-}
-
-pub fn pasteboard(general: impl FnOnce() -> String) -> Option<String> {
-    match is_driven() {
-        true => std::env::var(BOARD).ok(),
-        false => Some(general()),
-    }
 }
 
 pub fn put_the_pointer_aside(window: &mut Window, cx: &mut App) {
