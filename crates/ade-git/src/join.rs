@@ -75,6 +75,9 @@ fn join_foreseen(
         Some(_) => Some(Gate::before(root, &before)?),
         None => None,
     };
+    if let Some(gate) = &gate {
+        quiet.is_told_by(gate.came());
+    }
     let runs = match &gate {
         Some(gate) => gate.leads(Git::at(root))?,
         None => Git::at(root),

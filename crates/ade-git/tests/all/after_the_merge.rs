@@ -3,7 +3,7 @@ use std::process::Command;
 use std::thread;
 
 use crate::own_process::ran_in_its_own_process;
-use crate::support::{LONG, Repo, git, wait_for, write};
+use crate::support::{LONG, Repo, git, mark_of, wait_for, write};
 use ade_git::{Brought, GitError, Halfway, Limit, bring_in_within, under_way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,7 +153,7 @@ fn a_hook_that_hangs_leaves_no_merge_half_open() {
         let repo = behind(own_commits);
         let ended = while_the_last_hook_runs(&repo, Last::TheLimit, |_| {});
         assert_eq!(ended.unwrap(), Brought::Commits(1));
-        assert_eq!(under_way(&repo.root), None, "it is made");
+        assert_eq!(under_way(&repo.root), None, "it is made {}", mark_of(&repo));
         assert_eq!(repo.git(&["status", "--porcelain"]), "");
     }
 }

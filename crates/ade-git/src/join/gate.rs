@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io::ErrorKind;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
@@ -14,11 +15,12 @@ use crate::snag::{hooks_folder, is_runnable};
 use crate::undo::Before;
 
 const SCRIPT: &str = include_str!("gate.sh");
-const RUNNER: &str = ".run";
+const RUNNERS: &str = "usta-gates";
 const LAST: &str = "reference-transaction";
 const HOOKS: &str = "usta/hooks";
 const STATE: &str = "usta/gate";
 const MARK: &str = "mark";
+const CAME: &str = "came";
 const REFUSED: &str = "refused";
 
 pub(super) struct Gate {
@@ -52,6 +54,10 @@ impl Gate {
             .set("core.hooksPath", repo::utf8(&self.hooks)?))
     }
 
+    pub(super) fn came(&self) -> PathBuf {
+        self.state.join(CAME)
+    }
+
     pub(super) fn has_refused(&self) -> bool {
         self.state.join(REFUSED).exists()
     }
@@ -71,26 +77,27 @@ impl Gate {
         fs::write(self.state.join("brought"), as_lines(before.brought()))?;
         fs::write(self.state.join("head"), format!("{}\n", before.head()))?;
         fs::write(self.state.join("theirs"), format!("{}\n", before.theirs()))?;
+        gone(fs::remove_file(self.came()))?;
         gone(fs::remove_file(self.state.join(REFUSED)))
     }
 
     fn stands(&self) -> Result<(), GitError> {
         fs::create_dir_all(&self.hooks)?;
-        let runner = self.hooks.join(RUNNER);
-        if !fs::read_to_string(&runner).is_ok_and(|text| text == SCRIPT) {
-            fs::write(&runner, SCRIPT)?;
-            fs::set_permissions(&runner, fs::Permissions::from_mode(0o755))?;
-        }
+        let runner = known_to_macos()?;
         let mut wanted = self.hooks_of_the_project();
         wanted.insert(LAST.into());
         for entry in fs::read_dir(&self.hooks)? {
             let name = entry?.file_name();
-            if name != RUNNER && !wanted.remove(&name) {
-                gone(fs::remove_file(self.hooks.join(name)))?;
+            let link = self.hooks.join(&name);
+            let is_right = fs::read_link(&link).is_ok_and(|to| to == runner);
+            if !(wanted.contains(&name) && is_right) {
+                gone(fs::remove_file(link))?;
+                continue;
             }
+            wanted.remove(&name);
         }
         for name in wanted {
-            symlink(RUNNER, self.hooks.join(name))?;
+            symlink(&runner, self.hooks.join(name))?;
         }
         Ok(())
     }
@@ -110,6 +117,22 @@ impl Drop for Gate {
     fn drop(&mut self) {
         self.lets_go();
     }
+}
+
+fn known_to_macos() -> Result<PathBuf, GitError> {
+    let mut hasher = DefaultHasher::new();
+    SCRIPT.hash(&mut hasher);
+    let folder = std::env::temp_dir().join(RUNNERS);
+    let runner = folder.join(format!("{:016x}", hasher.finish()));
+    if fs::read_to_string(&runner).is_ok_and(|text| text == SCRIPT) {
+        return Ok(runner);
+    }
+    fs::create_dir_all(&folder)?;
+    let draft = folder.join(format!("{:016x}-{}", hasher.finish(), std::process::id()));
+    fs::write(&draft, SCRIPT)?;
+    fs::set_permissions(&draft, fs::Permissions::from_mode(0o755))?;
+    fs::rename(&draft, &runner)?;
+    Ok(runner)
 }
 
 fn gone(removed: std::io::Result<()>) -> Result<(), GitError> {

@@ -2,6 +2,7 @@
 name=${0##*/}
 own="$USTA_HOOKS/$name"
 if [ "$name" != reference-transaction ]; then
+    case $name in pre-merge-commit | prepare-commit-msg | commit-msg) : >"$USTA_GATE/came" ;; esac
     exec "$own" "$@"
 fi
 

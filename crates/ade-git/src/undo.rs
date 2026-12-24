@@ -18,6 +18,7 @@ const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
 const HELD: &str = "index.lock";
 const BUSY: Duration = Duration::from_secs(5);
+const A_WRITE: Duration = Duration::from_millis(100);
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 const NEVER_FORWARDS: &str = "no-ff";
 
@@ -102,6 +103,7 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
+        self.finishes_an_empty_mark(root)?;
         if self.has_arrived(&git)? {
             self.clears_what_is_left(&git)?;
             return self.arrives(&git);
@@ -143,6 +145,18 @@ impl Before {
             self.mark(root)?;
         }
         Err(GitError::LeftStanding(Box::new(stopped)))
+    }
+
+    fn finishes_an_empty_mark(&self, root: &Path) -> Result<(), GitError> {
+        let mark = repo::git_dir(&repo::open(root)?)?.join(MERGE_HEAD);
+        let is_empty = || fs::metadata(&mark).is_ok_and(|found| found.len() == 0);
+        if is_empty() {
+            thread::sleep(A_WRITE);
+        }
+        if is_empty() {
+            fs::write(&mark, format!("{}\n", self.theirs))?;
+        }
+        Ok(())
     }
 
     fn takes_back(&self, git: &Git<'_>, root: &Path, is_ours: bool) -> Result<bool, GitError> {

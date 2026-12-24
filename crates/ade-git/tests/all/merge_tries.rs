@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use ade_git::{Brought, GitError, bring_in, under_way};
+use ade_git::{Brought, GitError, Limit, bring_in, bring_in_within, under_way};
 
-use crate::support::{LONG, Repo, git, try_git, wait_for, write};
+use crate::support::{LONG, Repo, git, mark_of, try_git, wait_for, write};
 
 const RUNS: &str = "USTA_TRIES_A_MERGE_IN";
 const CHECKS: [&str; 3] = ["pre-merge-commit", "prepare-commit-msg", "commit-msg"];
@@ -457,4 +457,38 @@ fn a_lock_of_usta_left_by_a_killed_git_goes_with_the_next_merge_and_that_of_othe
         assert_eq!(bring_in(&repo.root).is_ok(), is_ours);
         assert_eq!(lock.exists(), !is_ours);
     }
+}
+
+#[test]
+fn a_mark_that_a_killed_git_left_empty_is_known_as_our_own() {
+    for mark in [
+        ": > .git/MERGE_HEAD",
+        "git rev-parse origin/main > .git/MERGE_HEAD",
+    ] {
+        let repo = plain();
+        let head = repo.git(&["rev-parse", "HEAD"]);
+        let does = format!("git reset --quiet --hard\n{mark}\nwhile :; do sleep 0.05; done");
+        repo.hook("pre-merge-commit", &does);
+        for _ in 0..2 {
+            let ended = bring_in(&repo.root);
+            assert!(
+                matches!(ended, Err(GitError::Disturbed)),
+                "{mark}: {ended:?}"
+            );
+            assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
+            assert_eq!(under_way(&repo.root), None, "{mark}: {}", mark_of(&repo));
+            assert_eq!(repo.git(&["status", "--porcelain"]), "");
+        }
+    }
+}
+
+#[test]
+fn the_limit_of_a_merge_ends_by_the_clock_too() {
+    let repo = plain();
+    repo.hook("pre-merge-commit", "while :; do sleep 0.05; done");
+    let limit = Limit::of(Duration::from_secs(1));
+    let ended = bring_in_within(&repo.root, &limit);
+    assert!(matches!(ended, Err(GitError::MergeStopped(_))), "{ended:?}");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(under_way(&repo.root), None);
 }
