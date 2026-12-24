@@ -89,7 +89,7 @@ async fn a_question_keeps_the_session_waiting_while_other_events_arrive() {
     let mut rig = rig().await;
     told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
 
-    let request = held(&rig, "PreToolUse", question(false));
+    let request = held(&rig, "PermissionRequest", question(false));
     let card = rig.until("the question card", open_question).await;
     let (request_id, options, _) = asked(&card);
     assert_eq!(options, ["Keychain", "File"]);
@@ -115,7 +115,7 @@ async fn a_question_keeps_the_session_waiting_while_other_events_arrive() {
     assert_eq!(status, 200, "{body}");
     let answer: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(
-        answer["hookSpecificOutput"]["updatedInput"]["answers"]["Which store?"],
+        answer["hookSpecificOutput"]["decision"]["updatedInput"]["answers"]["Which store?"],
         "File"
     );
     rig.quiet().await;
@@ -127,9 +127,8 @@ async fn a_question_usta_cannot_answer_is_handed_to_the_terminal() {
     let mut rig = rig().await;
     told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
 
-    let (status, body) = held(&rig, "PreToolUse", question(true)).await.unwrap();
-    assert!(status < 300, "{status} {body}");
-    assert!(!body.contains("permissionDecision"), "{body}");
+    let answered = held(&rig, "PermissionRequest", question(true)).await;
+    assert_eq!(answered.unwrap(), (204, String::new()));
     rig.quiet().await;
     let card = rig
         .rows()

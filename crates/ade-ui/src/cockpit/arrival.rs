@@ -1,17 +1,23 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_bridge::readiness::ClaudeCode;
 use ade_core::{AgentKind, Project, ProjectId};
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context, Task, Window};
+use tokio::sync::watch;
 
 use super::{CenterView, Cockpit};
 use crate::prefs;
 use crate::shortcuts::FocusComposer;
 
+const A_MOMENT: Duration = Duration::from_secs(1);
+
 #[derive(Debug, Default)]
 pub(super) struct Arrival {
     project: Option<ProjectId>,
     reading: bool,
+    copying: bool,
+    tells_of_a_copy: Option<Task<()>>,
     without_an_account: bool,
 }
 
@@ -22,8 +28,28 @@ impl Cockpit {
 
     pub fn read_the_store(&mut self, reading: bool, cx: &mut Context<Self>) {
         self.arrival.reading = reading;
+        self.arrival.copying = false;
+        self.arrival.tells_of_a_copy = None;
         self.keep_looking(cx);
         cx.notify();
+    }
+
+    pub fn is_copying_the_store(&self) -> bool {
+        self.arrival.copying
+    }
+
+    pub fn tell_of_a_copy(&mut self, mut copies: watch::Receiver<bool>, cx: &mut Context<Self>) {
+        self.arrival.tells_of_a_copy = Some(cx.spawn(async move |this, cx| {
+            if copies.wait_for(|begun| *begun).await.is_err() {
+                return;
+            }
+            cx.background_executor().timer(A_MOMENT).await;
+            this.update(cx, |this, cx| {
+                this.arrival.copying = this.arrival.reading;
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     pub fn is_arriving(&self) -> bool {

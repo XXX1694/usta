@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::fmt;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
@@ -31,9 +32,45 @@ pub enum BusEvent {
     AgentSpent(SessionId, Arc<AgentSpent>),
 }
 
-#[derive(Clone, Debug)]
+type Listener = Box<dyn Fn(&BusEvent) + Send + Sync>;
+
+#[derive(Default)]
+struct Listeners {
+    next: u64,
+    all: Vec<(u64, Listener)>,
+}
+
+fn held(listeners: &Mutex<Listeners>) -> MutexGuard<'_, Listeners> {
+    listeners.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[must_use = "nothing is heard once this is dropped"]
+pub struct Listening {
+    at: Weak<Mutex<Listeners>>,
+    id: u64,
+}
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        if let Some(listeners) = self.at.upgrade() {
+            held(&listeners).all.retain(|(id, _)| *id != self.id);
+        }
+    }
+}
+
+#[derive(Clone)]
 pub struct EventBus {
     sender: broadcast::Sender<BusEvent>,
+    listeners: Arc<Mutex<Listeners>>,
+}
+
+impl fmt::Debug for EventBus {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("EventBus")
+            .field("subscribers", &self.subscriber_count())
+            .finish_non_exhaustive()
+    }
 }
 
 impl EventBus {
@@ -41,11 +78,29 @@ impl EventBus {
 
     pub fn new(capacity: usize) -> Self {
         let (sender, _) = broadcast::channel(capacity.max(1));
-        Self { sender }
+        Self {
+            sender,
+            listeners: Arc::default(),
+        }
     }
 
     pub fn publish(&self, event: BusEvent) -> usize {
+        let listeners = held(&self.listeners);
+        for (_, hears) in &listeners.all {
+            hears(&event);
+        }
         self.sender.send(event).unwrap_or(0)
+    }
+
+    pub fn listen(&self, hears: impl Fn(&BusEvent) + Send + Sync + 'static) -> Listening {
+        let mut listeners = held(&self.listeners);
+        let id = listeners.next;
+        listeners.next += 1;
+        listeners.all.push((id, Box::new(hears)));
+        Listening {
+            at: Arc::downgrade(&self.listeners),
+            id,
+        }
     }
 
     pub fn publish_trace(&self, event: TraceEvent) -> usize {

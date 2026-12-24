@@ -287,21 +287,21 @@ pub fn untrusted_folder(error: &GitError) -> Option<PathBuf> {
     Some(PathBuf::from(folder))
 }
 
-pub(crate) fn has_hook(root: &Path, names: &[&str]) -> bool {
+fn has_hook(root: &Path, names: &[&str]) -> bool {
     let Ok(folder) = hooks_folder(root) else {
         return false;
     };
     names.iter().any(|name| is_runnable(&folder.join(name)))
 }
 
-fn hooks_folder(root: &Path) -> Result<PathBuf, GitError> {
+pub(crate) fn hooks_folder(root: &Path) -> Result<PathBuf, GitError> {
     let root = repo::worktree(root)?;
     let folder = Git::at(&root).text(&["rev-parse", "--git-path", "hooks"])?;
     Ok(root.join(folder))
 }
 
 #[cfg(unix)]
-fn is_runnable(hook: &Path) -> bool {
+pub(crate) fn is_runnable(hook: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
 
     hook.metadata()
@@ -309,7 +309,7 @@ fn is_runnable(hook: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
-fn is_runnable(hook: &Path) -> bool {
+pub(crate) fn is_runnable(hook: &Path) -> bool {
     hook.is_file()
 }
 

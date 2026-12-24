@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use ade_bridge::Forwarder;
 use serde_json::{Value, json};
@@ -47,6 +48,12 @@ fn told(stage: &Path, name: &str, common: &Value, event: &str, more: Value) {
         fields.insert(key.clone(), value.clone());
     }
     std::fs::write(stage.join(name), serde_json::to_vec(&body).unwrap()).unwrap();
+}
+
+pub fn macos_has_looked_at(program: &Path) {
+    let mut first = Command::new(program);
+    let ended = first.env_remove("USTA_SESSION").status();
+    assert!(ended.unwrap().success());
 }
 
 pub fn scripted_agent(home: &Path, stage: &Path, task: &Task<'_>) -> ScriptedAgent {

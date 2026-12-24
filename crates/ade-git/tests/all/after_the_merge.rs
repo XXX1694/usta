@@ -2,7 +2,8 @@ use std::fs;
 use std::process::Command;
 use std::thread;
 
-use crate::support::{LONG, Repo, git, wait_for, write};
+use crate::own_process::ran_in_its_own_process;
+use crate::support::{LONG, Repo, git, mark_of, wait_for, write};
 use ade_git::{Brought, GitError, Halfway, Limit, bring_in_within, under_way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,8 +119,7 @@ fn a_commit_somebody_makes_on_top_stays_on_its_branch() {
     }
 }
 
-#[test]
-fn a_merge_begun_on_another_branch_is_not_taken_for_a_leftover() {
+fn a_merge_on_another_branch_stays() {
     let repo = behind(false);
     let ended = while_the_last_hook_runs(&repo, Last::TheLimit, |repo| {
         repo.git(&["switch", "--quiet", "feature"]);
@@ -133,12 +133,27 @@ fn a_merge_begun_on_another_branch_is_not_taken_for_a_leftover() {
 }
 
 #[test]
+fn a_merge_begun_on_another_branch_is_not_taken_for_a_leftover() {
+    a_merge_on_another_branch_stays();
+}
+
+#[test]
+fn git_stops_also_for_an_usta_that_was_started_in_the_background() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let before = unsafe { libc::signal(libc::SIGINT, libc::SIG_IGN) };
+    assert_ne!(before, libc::SIG_ERR);
+    a_merge_on_another_branch_stays();
+}
+
+#[test]
 fn a_hook_that_hangs_leaves_no_merge_half_open() {
     for own_commits in [false, true] {
         let repo = behind(own_commits);
         let ended = while_the_last_hook_runs(&repo, Last::TheLimit, |_| {});
         assert_eq!(ended.unwrap(), Brought::Commits(1));
-        assert_eq!(under_way(&repo.root), None, "it is made");
+        assert_eq!(under_way(&repo.root), None, "it is made {}", mark_of(&repo));
         assert_eq!(repo.git(&["status", "--porcelain"]), "");
     }
 }

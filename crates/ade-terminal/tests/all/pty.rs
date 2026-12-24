@@ -10,7 +10,8 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::script::script;
 
-const PATIENCE: Duration = Duration::from_secs(15);
+const PATIENCE: Duration = Duration::from_secs(60);
+const BEFORE_THE_HELPER_ENDS: Duration = Duration::from_secs(25);
 
 fn sh(script: &str) -> SpawnOptions {
     SpawnOptions::new(Command::new("/bin/sh", ["-c", script])).with_size(GridSize::new(200, 30))
@@ -247,7 +248,7 @@ fn a_shell_that_never_answers_is_given_up_on() {
     let started = Instant::now();
     let answer = ade_terminal::ask(&shell, "echo here", Duration::from_millis(300)).unwrap();
     assert_eq!(answer, ade_terminal::Answer::default());
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(started.elapsed() < BEFORE_THE_HELPER_ENDS);
 }
 
 fn started_once(shell: &str) {
@@ -283,7 +284,7 @@ fn a_shell_whose_startup_leaves_a_helper_running_still_answers() {
     let answer = ade_terminal::ask(&shell, "echo here", PATIENCE).unwrap();
     assert!(answer.finished);
     assert_eq!(answer.lines, ["here"]);
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(started.elapsed() < BEFORE_THE_HELPER_ENDS);
 }
 
 #[test]

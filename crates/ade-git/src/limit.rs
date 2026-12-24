@@ -1,6 +1,6 @@
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::CommandExt;
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, ChildStderr, Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -34,13 +34,6 @@ impl Limit {
         self.length
     }
 
-    pub(crate) fn since(&self, begun: Instant) -> Self {
-        Self {
-            length: self.length.saturating_sub(begun.elapsed()),
-            is_ended: Arc::clone(&self.is_ended),
-        }
-    }
-
     fn is_over(&self, begun: Instant) -> bool {
         self.is_ended.load(Ordering::SeqCst) || begun.elapsed() >= self.length
     }
@@ -59,31 +52,16 @@ pub(crate) fn output_within(command: &mut Command, limit: &Limit) -> io::Result<
     })
 }
 
-pub(crate) fn told_within(command: &mut Command, limit: &Limit) -> io::Result<Option<Output>> {
-    Ok(
-        match watched(command.stdout(Stdio::piped()), limit, || true)? {
-            Ended::Itself(output) => Some(output),
-            Ended::TooLate | Ended::Disturbed => None,
-        },
-    )
-}
-
 pub(crate) fn output_while(
-    command: &mut Command,
-    limit: &Limit,
-    is_alone: impl FnMut() -> bool,
-) -> io::Result<Ended> {
-    watched(command.stdout(Stdio::null()), limit, is_alone)
-}
-
-fn watched(
     command: &mut Command,
     limit: &Limit,
     mut is_alone: impl FnMut() -> bool,
 ) -> io::Result<Ended> {
-    lead_a_session(command);
-    let mut child = command.stderr(Stdio::piped()).spawn()?;
-    let told = child.stdout.take().map(Complaints::gather);
+    lead_a_session_that_can_be_interrupted(command);
+    let mut child = command
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()?;
     let complaints = child.stderr.take().map(Complaints::gather);
     let begun = Instant::now();
     let status = loop {
@@ -107,15 +85,18 @@ fn watched(
         .unwrap_or_default();
     Ok(Ended::Itself(Output {
         status,
-        stdout: told.map(Complaints::so_far).unwrap_or_default(),
+        stdout: Vec::new(),
         stderr,
     }))
 }
 
-fn lead_a_session(command: &mut Command) {
+fn lead_a_session_that_can_be_interrupted(command: &mut Command) {
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::signal(libc::SIGINT, libc::SIG_DFL) == libc::SIG_ERR {
                 return Err(io::Error::last_os_error());
             }
             Ok(())
@@ -152,13 +133,13 @@ struct Complaints {
 }
 
 impl Complaints {
-    fn gather(mut pipe: impl Read + Send + 'static) -> Self {
+    fn gather(mut stderr: ChildStderr) -> Self {
         let text = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&text);
         let reader = thread::spawn(move || {
             let mut chunk = [0_u8; 4096];
             loop {
-                match pipe.read(&mut chunk) {
+                match stderr.read(&mut chunk) {
                     Ok(0) => return,
                     Ok(count) => locked(&kept).extend_from_slice(&chunk[..count]),
                     Err(error) if error.kind() == ErrorKind::Interrupted => {}

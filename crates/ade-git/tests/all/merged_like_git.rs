@@ -11,6 +11,7 @@ const LOOKS: &str = concat!(
     "marks=$(cd \"$(git rev-parse --git-dir)\" && ls | grep -E '^MERGE_[HM]' | tr '\\n' ' ')\n",
     "echo \"$(basename \"$0\") [$*] $GIT_EDITOR $GIT_INDEX_FILE $marks",
     "$(git diff --cached --name-only | tr '\\n' ' ')$(ls | tr '\\n' ' ')\" >> \"$SEEN_BY_HOOKS\"\n",
+    "env | grep ^GIT | grep -v -e CONFIG -e TERMINAL -e OPTIONAL -e EXEC_PATH | sort >> \"$SEEN_BY_HOOKS\"\n",
 );
 const CHECKS: [&str; 3] = ["pre-merge-commit", "prepare-commit-msg", "commit-msg"];
 
@@ -61,17 +62,9 @@ fn a_merge_is_the_one_git_would_make() {
         for hook in hooks {
             repo.hook(hook, "exit 0");
         }
-        let mut by_git = merged_by_git(&repo, "refs/remotes/origin/main");
+        let by_git = merged_by_git(&repo, "refs/remotes/origin/main");
         assert_eq!(bring_in(&repo.root).unwrap(), Brought::Commits(1));
-        let mut by_usta = told(&repo.root);
-        if hooks.is_empty() {
-            assert_eq!(
-                by_usta.remove(1),
-                "merge refs/remotes/origin/main: Fast-forward"
-            );
-            by_git.remove(1);
-        }
-        assert_eq!(by_usta, by_git, "{hooks:?}");
+        assert_eq!(told(&repo.root), by_git, "{hooks:?}");
         assert_eq!(under_way(&repo.root), None);
         assert!(!repo.path(".git/MERGE_MSG").exists());
         assert_eq!(repo.read("в папке/новый файл.txt"), "theirs\n");
@@ -127,7 +120,7 @@ fn the_checks_of_a_project_see_what_git_would_show_them() {
     let (_, by_git) = seen_by_hooks(&repo);
     bring_in(&repo.root).unwrap();
     let (_, by_usta) = seen_by_hooks(&repo);
-    assert_eq!(by_git.len(), 3, "{by_git:?}");
+    assert!(by_git.len() > 3, "{by_git:?}");
     assert_eq!(by_usta, by_git);
     assert!(by_usta[0].contains("mine.txt"), "{by_usta:?}");
 }
@@ -147,7 +140,7 @@ fn a_check_may_write_the_message_and_an_empty_one_makes_no_merge() {
     let head = repo.git(&["rev-parse", "HEAD"]);
     repo.hook("commit-msg", ": > \"$1\"");
     let ended = bring_in(&repo.root);
-    assert!(matches!(ended, Err(GitError::EmptyMessage)), "{ended:?}");
+    assert!(matches!(ended, Err(GitError::Command { .. })), "{ended:?}");
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
     assert_eq!(under_way(&repo.root), None);

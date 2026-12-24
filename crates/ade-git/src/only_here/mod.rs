@@ -192,11 +192,21 @@ impl<'a> Sieve<'a> {
             Err(_) => return Sifted::one(path, None),
         };
         match meta.is_dir() {
-            true if made::is_surely_a_build(path) => Sifted::nothing(false),
+            true if made::is_surely_a_build(path) => self.sift_build(&place),
             true => self.sift_folder(path, &place),
             false if self.is_replaceable(path, &place, &meta) => Sifted::nothing(false),
             false => Sifted::one(path, Some(&meta)),
         }
+    }
+
+    fn sift_build(&self, place: &Path) -> Sifted {
+        let mut all = Sifted::nothing(false);
+        for repository in nested::with_work_in(place) {
+            if let Ok(path) = repository.strip_prefix(self.slot) {
+                all.add(self.sift_folder(path, &repository));
+            }
+        }
+        all
     }
 
     fn sift_folder(&self, path: &Path, place: &Path) -> Sifted {

@@ -2,20 +2,25 @@ use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::error::GitError;
-use crate::foresight::{changed, names_in};
+use crate::foresight::{as_lines, changed, names_in};
 use crate::halfway::{Halfway, halfway};
-use crate::join::shift::{can_shift, shift};
-use crate::join::{Joined, LIMIT};
-use crate::limit::Limit;
+use crate::join::Joined;
+use crate::join::back::takes_back;
 use crate::repo;
 use crate::run::Git;
 
-pub(crate) const MERGE_HEAD: &str = "MERGE_HEAD";
-pub(crate) const MERGE_MODE: &str = "MERGE_MODE";
-pub(crate) const MERGE_MSG: &str = "MERGE_MSG";
-pub(crate) const NEVER_FORWARDS: &str = "no-ff";
+const MERGE_HEAD: &str = "MERGE_HEAD";
+const MERGE_MODE: &str = "MERGE_MODE";
+const MERGE_MSG: &str = "MERGE_MSG";
+const HELD: &str = "index.lock";
+const BUSY: Duration = Duration::from_secs(5);
+const A_WRITE: Duration = Duration::from_millis(100);
+const LOOKS_AGAIN: Duration = Duration::from_millis(20);
+const NEVER_FORWARDS: &str = "no-ff";
 
 pub(crate) struct Before {
     branch: Option<String>,
@@ -53,12 +58,8 @@ impl Before {
         &self.head
     }
 
-    pub(crate) fn named(&self) -> &str {
-        &self.named
-    }
-
-    pub(crate) fn act(&self) -> String {
-        format!("merge {}", self.named)
+    pub(crate) fn brought(&self) -> impl Iterator<Item = String> {
+        self.brought.iter().cloned()
     }
 
     pub(crate) fn theirs(&self) -> &str {
@@ -71,13 +72,6 @@ impl Before {
 
     pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
         self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
-    }
-
-    pub(crate) fn still_waits(&self, git: &Git<'_>) -> Result<bool, GitError> {
-        Ok(branch(git)? == self.branch
-            && commit(git, "HEAD")? == self.head
-            && merging(git)?.as_deref() == Some(self.theirs.as_str())
-            && self.holds_theirs(git))
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
@@ -109,6 +103,7 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
+        self.finishes_an_empty_mark(root)?;
         if self.has_arrived(&git)? {
             self.clears_what_is_left(&git)?;
             return self.arrives(&git);
@@ -152,6 +147,18 @@ impl Before {
         Err(GitError::LeftStanding(Box::new(stopped)))
     }
 
+    fn finishes_an_empty_mark(&self, root: &Path) -> Result<(), GitError> {
+        let mark = repo::git_dir(&repo::open(root)?)?.join(MERGE_HEAD);
+        let is_empty = || fs::metadata(&mark).is_ok_and(|found| found.len() == 0);
+        if is_empty() {
+            thread::sleep(A_WRITE);
+        }
+        if is_empty() {
+            fs::write(&mark, format!("{}\n", self.theirs))?;
+        }
+        Ok(())
+    }
+
     fn takes_back(&self, git: &Git<'_>, root: &Path, is_ours: bool) -> Result<bool, GitError> {
         let Some(merged) = self.merged.as_deref() else {
             return Ok(false);
@@ -159,20 +166,12 @@ impl Before {
         if self.has_a_file_again(git, root, merged)? {
             return Ok(false);
         }
-        if !can_shift(git, merged, &self.head)? {
-            return Ok(false);
-        }
-        if is_ours {
-            if merging(git)?.as_deref() != Some(self.theirs.as_str()) {
-                return Ok(false);
-            }
-            git.run(&["merge", "--quit"])?;
-        }
-        let is_back = shift(git, (merged, &self.head), &Limit::of(LIMIT)).is_ok();
-        if !is_back && is_ours {
-            self.mark(root)?;
-        }
-        Ok(is_back)
+        takes_back(
+            git,
+            (merged, &self.head),
+            is_ours.then_some(self.theirs.as_str()),
+            &as_lines(self.brought()),
+        )
     }
 
     fn has_a_file_again(&self, git: &Git<'_>, root: &Path, merged: &str) -> Result<bool, GitError> {
@@ -249,7 +248,15 @@ fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
 }
 
 fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
-    let output = git.output(&["write-tree"])?;
+    let begun = Instant::now();
+    let output = loop {
+        let output = git.output(&["write-tree"])?;
+        let is_held = String::from_utf8_lossy(&output.stderr).contains(HELD);
+        if !is_held || begun.elapsed() >= BUSY {
+            break output;
+        }
+        thread::sleep(LOOKS_AGAIN);
+    };
     let tree = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     Ok(output.status.success().then_some(tree))
 }

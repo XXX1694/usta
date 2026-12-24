@@ -17,6 +17,7 @@ pub(crate) struct Quiet {
     index: PathBuf,
     written: Option<(SystemTime, u64)>,
     sign: PathBuf,
+    came: Option<PathBuf>,
     foretold: Option<String>,
     was_there: bool,
     has_begun: bool,
@@ -42,6 +43,7 @@ impl Quiet {
             index: folder.join("index"),
             written: None,
             sign: folder.join("AUTO_MERGE"),
+            came: None,
             foretold: foretold.map(str::to_owned),
             was_there: false,
             has_begun: false,
@@ -55,9 +57,12 @@ impl Quiet {
         Ok(quiet)
     }
 
-    pub(crate) fn has_come(&mut self) {
-        self.was_there = true;
-        self.written = self.print_of_the_index();
+    pub(crate) fn is_told_by(&mut self, came: PathBuf) {
+        self.came = Some(came);
+    }
+
+    fn a_check_has_begun(&self) -> bool {
+        self.came.as_ref().is_some_and(|came| came.exists())
     }
 
     fn stands_at(&self) -> (Vec<u8>, Option<u64>) {
@@ -109,7 +114,7 @@ impl Quiet {
         if self.is_done {
             return true;
         }
-        let has_come = self.shows_the_sign();
+        let has_come = self.shows_the_sign() || self.a_check_has_begun();
         let is_written = self.lock.exists();
         let merging = fs::read_to_string(&self.merge_head).ok();
         let has_moved = self.stands_at() != self.stood_at;

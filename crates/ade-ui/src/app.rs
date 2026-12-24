@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use ade_bridge::Bridge;
-use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, time};
+use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, time};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -49,6 +49,9 @@ pub fn run(launch: Launch) -> Result<()> {
     }
     offscreen::check()?;
     init_tracing();
+    if let Err(error) = allow_many_files() {
+        tracing::warn!(%error, "the limit of open files stays as it was");
+    }
     if launch.scene.is_some() {
         time::hold_for_all(Scene::held_at());
     }
@@ -229,6 +232,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         hearing,
         pretend,
     } = feeds;
+    let copies = keeper.as_ref().map(Keeper::copies);
     let opened_store = keeper.as_ref().map(Keeper::open);
     let usual = || {
         let size = size(layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
@@ -257,7 +261,12 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
         let reading = launch.store_path().is_some();
-        cockpit.update(cx, |cockpit, cx| cockpit.read_the_store(reading, cx));
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.read_the_store(reading, cx);
+            if let Some(copies) = copies {
+                cockpit.tell_of_a_copy(copies, cx);
+            }
+        });
         if !launch.smoke && launch.scene.is_none() {
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.read_greetings_from(ade_bridge::config_file());

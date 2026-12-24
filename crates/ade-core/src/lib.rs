@@ -6,6 +6,7 @@ pub mod checkpoint;
 pub mod child_output;
 pub mod deeds;
 pub mod demo;
+pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod handoff;
@@ -14,6 +15,7 @@ pub mod layout;
 pub mod letter;
 pub mod made;
 pub mod model;
+pub mod open_files;
 pub mod prefs;
 pub mod project;
 pub mod proof;
@@ -35,7 +37,7 @@ pub mod unsent;
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
-pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus};
+pub use bus::{BusEvent, BusRecv, BusSubscription, EventBus, Listening};
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
@@ -46,6 +48,7 @@ pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
+pub use open_files::allow_many_files;
 pub use prefs::{PREFS_FILE, Prefs, PrefsError};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
@@ -56,7 +59,8 @@ pub use session::{
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
-    EarlierCount, EarlierTitle, Held, Store, left_aside, projects_left_in, renew, set_aside,
+    EarlierCount, EarlierTitle, Held, Since, Store, StoreCopy, WayBack, go_back, left_aside,
+    projects_left_in, renew, set_aside, way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};

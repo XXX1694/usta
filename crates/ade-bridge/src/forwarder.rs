@@ -1,12 +1,15 @@
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 use ade_project::safe::{private_folder, replace_as};
+use tokio::process::Command;
 
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
+pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
@@ -14,6 +17,10 @@ const GUARD_SECONDS: u32 = 2;
 const KEEP_SECONDS: u32 = 7;
 const STALLED_SECONDS: u32 = 30;
 const CURL_TIMED_OUT: u8 = 28;
+const CURL_LOST_USTA: &str = "7|52|55|56";
+const TRIES_OF_A_QUESTION: u32 = 300;
+const TRIES_OF_A_GUARD: u32 = 10;
+const TRIES_OF_A_NOTE: u32 = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Forwarder {
@@ -31,15 +38,28 @@ impl Forwarder {
         }
     }
 
-    pub fn write_script(&self) -> io::Result<()> {
+    pub fn write_script(&self) -> io::Result<bool> {
         if let Some(folder) = self.script.parent() {
             fs::create_dir_all(folder)?;
         }
         let text = script(&self.endpoint, &self.pass);
         if fs::read_to_string(&self.script).is_ok_and(|written| written == text) {
-            return Ok(());
+            return Ok(false);
         }
-        replace_as(&self.script, text.as_bytes(), Some(0o755))
+        replace_as(&self.script, text.as_bytes(), Some(0o755))?;
+        Ok(true)
+    }
+
+    pub(crate) fn let_macos_look(&self) {
+        let look = Command::new(&self.script)
+            .env_remove(SESSION_VARIABLE)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        if let Err(error) = look {
+            tracing::warn!(%error, "the hook script does not run");
+        }
     }
 
     pub fn publish(&self, port: u16, token: &str) -> io::Result<()> {
@@ -102,14 +122,27 @@ endpoint={endpoint}
 pass={pass}
 stalled="$endpoint.stalled"
 pause={PAUSE_SECONDS}
-[ -r "$endpoint" ] && [ -r "$pass" ] || exit 0
-{{ IFS= read -r port && IFS= read -r owner; }} < "$endpoint" || exit 0
-kill -0 "$owner" 2>/dev/null || exit 0
+patience={TRIES_OF_A_QUESTION}
+[ -e "$endpoint" ] || exit 0
 curl="$(command -v curl)" || exit 0
-usta="http://127.0.0.1:$port"
+
+finds_usta() {{
+  [ -r "$endpoint" ] && [ -r "$pass" ] || return 1
+  {{ IFS= read -r port && IFS= read -r owner; }} < "$endpoint" || return 1
+  kill -0 "$owner" 2>/dev/null || return 1
+  usta="http://127.0.0.1:$port"
+}}
 
 call() {{
-  exec "$curl" -s -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:'     -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" --data-binary @- "$usta/$2" 2>/dev/null
+  exec "$curl" -s -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
+}}
+
+waits_for_usta() {{
+  until finds_usta; do
+    tries=$((tries + 1))
+    [ -e "$endpoint" ] && [ "$tries" -lt "$1" ] || return 1
+    sleep 0.2
+  done
 }}
 
 watch() {{
@@ -131,34 +164,44 @@ watch() {{
   done
 }}
 
+tries=0
 if [ "$1" = ask ]; then
-  exec 3<&0
-  (call {ASK_SECONDS} "ask/${{2:-}}") <&3 &
-  asked=$!
-  (watch "$asked") </dev/null >/dev/null 2>&1 &
-  watching=$!
-  exec 3<&-
-  trap 'kill "$asked" "$watching" 2>/dev/null; exit 0' TERM INT HUP
-  wait "$asked"
-  kill "$watching" 2>/dev/null
+  ask="$(uuidgen 2>/dev/null)" || ask="$$-$(date +%s)"
+  body="$(cat)"
+  asked= watching=
+  trap 'kill $asked $watching 2>/dev/null; exit 0' TERM INT HUP
+  while [ "$tries" -lt "$patience" ] && waits_for_usta "$patience"; do
+    printf '%s' "$body" | call {ASK_SECONDS} "ask/${{2:-}}" &
+    asked=$!
+    (watch "$asked") </dev/null >/dev/null 2>&1 &
+    watching=$!
+    wait "$asked"
+    code=$?
+    kill "$watching" 2>/dev/null
+    case "$code" in
+    {CURL_LOST_USTA}) sleep 0.2 ;;
+    *) exit 0 ;;
+    esac
+    tries=$((tries + 1))
+  done
   exit 0
 fi
 
-route="$1"
-limit=5
+ask= route="$1" limit=5 patience={TRIES_OF_A_NOTE}
 case "$1" in
-guard) route=ask limit={GUARD_SECONDS} ;;
-keep) route=ask limit={KEEP_SECONDS} ;;
-status) limit=2 ;;
+guard) route=ask limit={GUARD_SECONDS} patience={TRIES_OF_A_GUARD} ;;
+keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
+status) limit=2 patience=1 ;;
 esac
 if [ -e "$stalled" ] && [ "$1" != notify ]; then
   since=0
   {{ IFS= read -r since; }} < "$stalled"
   [ $(($(date +%s) - ${{since:-0}})) -ge {STALLED_SECONDS} ] || exit 0
 fi
+waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
-if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -f -m 1 "$usta/alive"; then
+if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -m 1 "$usta/alive"; then
   date +%s > "$stalled"
 fi
 [ $code = 0 ] || exit 0

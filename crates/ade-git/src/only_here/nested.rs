@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::run::Git;
+use crate::run::{Git, args};
 use crate::{repo, snapshot};
 
 const ENTRY: &str = ".git";
@@ -44,8 +44,16 @@ fn holds_work(place: &Path) -> bool {
         "--not",
         "--remotes",
     ];
-    let is_elsewhere = Git::at(place)
-        .run(&nobody_has)
+    let git = Git::at(place);
+    let stands_on_a_branch = git
+        .succeeds(&["symbolic-ref", "--quiet", "HEAD"])
+        .unwrap_or(true);
+    let known: &[&str] = match stands_on_a_branch {
+        true => &[],
+        false => &["--tags"],
+    };
+    let is_elsewhere = git
+        .run(&args(&[&nobody_has, known]))
         .is_ok_and(|commits| commits.is_empty());
     !(is_clean && is_elsewhere)
 }

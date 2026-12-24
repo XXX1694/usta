@@ -9,6 +9,7 @@ use crate::private::{as_a_password, is_private, kept};
 const DIFF_PATIENCE: Duration = Duration::from_millis(200);
 
 pub const PLAN_TOOL: &str = "ExitPlanMode";
+pub const QUESTION_TOOL: &str = "AskUserQuestion";
 
 pub fn asked(tool: &str, input: &Value, is_password: bool, steps: Option<&str>) -> Asked {
     if is_private(tool) {
