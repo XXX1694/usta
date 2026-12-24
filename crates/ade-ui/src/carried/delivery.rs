@@ -30,6 +30,7 @@ pub(crate) struct Delivery {
     answered: usize,
     has_come: bool,
     is_late: bool,
+    replaced: usize,
 }
 
 impl Delivery {
@@ -43,6 +44,7 @@ impl Delivery {
             answered: 0,
             has_come: false,
             is_late: false,
+            replaced: 0,
         }
     }
 
@@ -59,6 +61,7 @@ impl Delivery {
                     if !std::mem::replace(&mut self.has_come, true)
                         && let Some(left) = still_there(&self.folder)
                     {
+                        self.replaced = 1;
                         return Some(News::Came(left));
                     }
                     self.stage = Stage::Over;
@@ -66,6 +69,7 @@ impl Delivery {
                 }
                 Stage::Over => match self.coming.recv().await? {
                     Came::Promised(_) | Came::Nothing => {}
+                    _ if self.replaced > 0 => self.replaced -= 1,
                     came => return Some(News::Came(came)),
                 },
             }

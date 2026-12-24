@@ -17,7 +17,7 @@ use uuid::Uuid;
 pub use arrival::{Came, offer, taken};
 pub(crate) use arrival::{claim, is_offered};
 pub(crate) use delivery::{Delivery, News};
-pub(crate) use picture::{has_to_be_turned, settle, turned};
+pub(crate) use picture::{Failed, has_to_be_turned, settle, turned};
 pub(crate) use seen::{Kind, Seen, is_a_picture, look};
 
 const INBOX: &str = "dropped";

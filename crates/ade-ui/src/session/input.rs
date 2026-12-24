@@ -139,6 +139,7 @@ impl SessionView {
         if drafts.is_empty() {
             return;
         }
+        self.shelf.take_the_promise_back(session);
         let mut words = Vec::with_capacity(drafts.len());
         for draft in &drafts {
             let Opened { words: said, files } = enclosed::opened(draft);

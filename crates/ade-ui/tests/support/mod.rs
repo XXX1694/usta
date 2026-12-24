@@ -15,6 +15,7 @@ pub mod review;
 pub mod scripted;
 pub mod server;
 pub mod settings;
+pub mod shelf;
 pub mod stand;
 pub mod stored;
 pub mod wakeups;

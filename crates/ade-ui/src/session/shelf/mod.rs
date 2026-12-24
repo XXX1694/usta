@@ -4,165 +4,27 @@ mod enclosed;
 mod face;
 mod keys;
 mod large;
+mod state;
 mod telling;
 mod tile;
 
-use std::cell::Cell;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::{SessionId, enclosed as text};
-use gpui_kit::{App, Context, FocusHandle, Pixels, Window};
+use gpui_kit::{App, Context, Window};
 
 pub(super) use self::enclosed::enclosed_files;
 pub(super) use self::face::shelf;
+pub(super) use self::state::Shelf;
+use self::state::{Landing, Piece, Stands};
 use super::SessionView;
 use crate::carried;
 use crate::motion::{self, turned_at};
-use crate::tokens::motion::{LEAVES, WORDS_GO};
 
-const MOST_PROMISED: usize = 64;
+const MOST_PROMISED: usize = 512;
 const TO_THE_MESSAGE: &str = "Drop to add to the message";
 const FROM_AN_APP: &str = "A picture from another app";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Stands {
-    Coming { is_late: bool },
-    Here(PathBuf),
-    Lost { holds_the_message: bool },
-}
-
-pub(super) struct Piece {
-    id: u64,
-    stands: Stands,
-    source: Option<PathBuf>,
-    since: Option<Instant>,
-    gone: Option<Instant>,
-    focus: FocusHandle,
-}
-
-#[derive(Clone)]
-pub(super) struct Landing {
-    title: &'static str,
-    note: String,
-    is_over: bool,
-    since: Option<Instant>,
-}
-
-#[derive(Default)]
-pub(super) struct Shelf {
-    places: HashMap<SessionId, Vec<Piece>>,
-    next: u64,
-    of: Option<SessionId>,
-    is_open: bool,
-    since: Option<Instant>,
-    landing: Option<Landing>,
-    promised: HashMap<SessionId, bool>,
-    tall: Rc<Cell<Option<Pixels>>>,
-    pub(super) album: album::Album,
-}
-
-impl Piece {
-    fn is_there(&self) -> bool {
-        self.gone.is_none()
-    }
-
-    fn shows(&self) -> Option<&Path> {
-        match &self.stands {
-            Stands::Here(path) => Some(path),
-            _ => None,
-        }
-    }
-
-    fn is_made_of(&self, path: &Path) -> bool {
-        self.is_there() && (self.shows() == Some(path) || self.source.as_deref() == Some(path))
-    }
-
-    fn is_coming(&self) -> bool {
-        self.is_there() && matches!(self.stands, Stands::Coming { .. })
-    }
-
-    fn file(&self) -> Option<&Path> {
-        self.shows().filter(|_| self.is_there())
-    }
-}
-
-impl Shelf {
-    fn pieces(&self, session: SessionId) -> &[Piece] {
-        self.places.get(&session).map_or(&[], Vec::as_slice)
-    }
-
-    pub(super) fn files(&self, session: SessionId) -> Vec<PathBuf> {
-        let pieces = self.pieces(session).iter();
-        pieces
-            .filter_map(Piece::file)
-            .map(Path::to_path_buf)
-            .collect()
-    }
-
-    pub(super) fn waits(&self, session: SessionId) -> bool {
-        self.pieces(session).iter().any(Piece::is_coming)
-    }
-
-    pub(super) fn is_landed_on(&self) -> bool {
-        self.landing.as_ref().is_some_and(|landing| landing.is_over)
-    }
-
-    fn piece_mut(&mut self, session: SessionId, piece: u64) -> Option<&mut Piece> {
-        let pieces = self.places.get_mut(&session)?;
-        pieces.iter_mut().find(|known| known.id == piece)
-    }
-
-    fn holds_anything(&self, session: SessionId) -> bool {
-        self.pieces(session).iter().any(Piece::is_there)
-    }
-
-    pub(super) fn forget(&mut self, session: SessionId) {
-        self.places.remove(&session);
-        self.promised.remove(&session);
-    }
-
-    pub(super) fn is_promised(&self, session: SessionId) -> bool {
-        self.promised.contains_key(&session)
-    }
-
-    pub(super) fn take_the_promise_back(&mut self, session: SessionId) {
-        self.promised.remove(&session);
-    }
-
-    fn turn(&mut self, session: SessionId, now: Instant) {
-        for pieces in self.places.values_mut() {
-            pieces.retain(|piece| {
-                let gone = piece.gone.map(|gone| now.saturating_duration_since(gone));
-                gone.is_none_or(|gone| gone < LEAVES)
-            });
-        }
-        self.places.retain(|_, pieces| !pieces.is_empty());
-        let stands_alone = !self.holds_anything(session);
-        let rests = if stands_alone { LEAVES } else { WORDS_GO };
-        let landing = self.landing.as_ref();
-        let is_over = landing.is_some_and(|landing| landing.is_over);
-        let has_left = landing.is_some_and(|landing| {
-            let since = landing
-                .since
-                .map(|since| now.saturating_duration_since(since));
-            !landing.is_over && since.is_none_or(|since| since >= rests)
-        });
-        if has_left {
-            self.landing = None;
-        }
-        let is_open = is_over || self.holds_anything(session);
-        if self.of.replace(session) != Some(session) {
-            (self.is_open, self.since) = (is_open, None);
-            self.tall = Rc::default();
-        } else if self.is_open != is_open {
-            self.since = Some(turned_at(is_open, self.since, now));
-            self.is_open = is_open;
-        }
-    }
-}
 
 fn told(paths: &[PathBuf]) -> String {
     match paths {

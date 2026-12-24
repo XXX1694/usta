@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use super::Came;
 use super::seen::runs;
 
 const NAME: &str = "picture";
+const PATIENCE: Duration = Duration::from_secs(60);
 const SIPS: &str = "/usr/bin/sips";
 const UNNAMEABLE: [char; 3] = ['"', '\n', '\r'];
 const UNREADABLE: [(&str, &str, &str); 6] = [
@@ -16,7 +18,13 @@ const UNREADABLE: [(&str, &str, &str); 6] = [
     ("bmp", "png", "png"),
 ];
 
-pub(crate) fn settle(came: Came) -> Option<PathBuf> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Failed {
+    NotCome,
+    NotReadable,
+}
+
+pub(crate) fn settle(came: Came) -> Result<PathBuf, Failed> {
     let file = match came {
         Came::File(file) => file,
         Came::Picture {
@@ -25,15 +33,17 @@ pub(crate) fn settle(came: Came) -> Option<PathBuf> {
             bytes,
         } => {
             let file = folder.join(NAME).with_extension(kind);
-            std::fs::create_dir_all(&folder).ok()?;
-            std::fs::write(&file, bytes).ok()?;
+            std::fs::create_dir_all(&folder).map_err(|_| Failed::NotCome)?;
+            std::fs::write(&file, bytes).map_err(|_| Failed::NotCome)?;
             file
         }
-        Came::Promised(_) | Came::Nothing => return None,
+        Came::Promised(_) | Came::Nothing => return Err(Failed::NotCome),
     };
-    let folder = file.parent()?.to_path_buf();
-    file.exists()
-        .then(|| readable(&file, &folder).unwrap_or(file))
+    let folder = file.parent().ok_or(Failed::NotCome)?;
+    match file.exists() {
+        true => turned(&file, folder),
+        false => Err(Failed::NotCome),
+    }
 }
 
 fn turns_into(file: &Path) -> Option<(&'static str, &'static str)> {
@@ -55,16 +65,19 @@ pub(crate) fn has_to_be_turned(file: &Path) -> bool {
     turns_into(file).is_some() || cannot_be_named(file)
 }
 
-pub(crate) fn turned(file: &Path, folder: &Path) -> PathBuf {
-    let made = std::fs::create_dir_all(folder).ok();
-    made.and_then(|()| readable(file, folder).or_else(|| linked(file, folder)))
-        .unwrap_or_else(|| file.to_path_buf())
+pub(crate) fn turned(file: &Path, folder: &Path) -> Result<PathBuf, Failed> {
+    if !has_to_be_turned(file) {
+        return Ok(file.to_path_buf());
+    }
+    std::fs::create_dir_all(folder).map_err(|_| Failed::NotReadable)?;
+    let made = match turns_into(file) {
+        Some(_) => readable(file, folder),
+        None => linked(file, folder),
+    };
+    made.ok_or(Failed::NotReadable)
 }
 
 fn linked(file: &Path, folder: &Path) -> Option<PathBuf> {
-    if !cannot_be_named(file) {
-        return None;
-    }
     let link = folder.join(plain_name(file)?);
     #[cfg(unix)]
     std::os::unix::fs::symlink(file, &link).ok()?;
@@ -75,14 +88,14 @@ fn readable(file: &Path, folder: &Path) -> Option<PathBuf> {
     let (format, extension) = turns_into(file)?;
     let turned = folder.join(plain_name(file)?).with_extension(extension);
     if turned.exists() {
-        return None;
+        return Some(turned);
     }
     let mut sips = Command::new(SIPS);
     sips.args(["-s", "format", format])
         .arg(file)
         .arg("--out")
         .arg(&turned);
-    let done = runs(sips);
+    let done = runs(sips, PATIENCE);
     (done && turned.exists()).then_some(turned)
 }
 
@@ -107,12 +120,13 @@ mod tests {
             kind: "png",
             bytes: dot(),
         };
-        assert_eq!(settle(came), Some(folder.join("picture.png")));
+        assert_eq!(settle(came), Ok(folder.join("picture.png")));
         let notes = folder.join("notes.pdf");
         std::fs::write(&notes, "pdf").unwrap();
-        assert_eq!(settle(Came::File(notes.clone())), Some(notes));
-        assert_eq!(settle(Came::File(folder.join("gone.png"))), None);
-        assert_eq!(settle(Came::Nothing), None);
+        assert_eq!(settle(Came::File(notes.clone())), Ok(notes));
+        let gone = settle(Came::File(folder.join("gone.png")));
+        assert_eq!(gone, Err(Failed::NotCome));
+        assert_eq!(settle(Came::Nothing), Err(Failed::NotCome));
     }
 
     #[test]
@@ -123,9 +137,17 @@ mod tests {
         assert!(has_to_be_turned(&odd));
         assert!(!has_to_be_turned(&home.path().join("plain shot.png")));
         let folder = home.path().join("1");
-        let named = turned(&odd, &folder);
+        let named = turned(&odd, &folder).unwrap();
         assert_eq!(named, folder.join("my 'best' shot.png"));
         assert_eq!(std::fs::read(named).unwrap(), dot());
+    }
+
+    #[test]
+    fn a_picture_that_cannot_be_turned_is_not_passed_on() {
+        let home = tempfile::tempdir().unwrap();
+        let broken = home.path().join("broken.heic");
+        std::fs::write(&broken, "no picture").unwrap();
+        assert_eq!(settle(Came::File(broken)), Err(Failed::NotReadable));
     }
 
     #[cfg(target_os = "macos")]

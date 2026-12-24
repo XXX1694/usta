@@ -130,9 +130,10 @@ pub(super) fn composer(
                 .child(whole(effort::chip(view, &controls, cx)))
         });
     let empty = view.has_nothing_to_say(cx) && !is_waiting;
+    let no_words = view.composer.read(cx).value().trim().is_empty();
     let send = if goal_mode {
         start_goal()
-            .commit(!can_send || empty || too_long || is_waiting, cx)
+            .commit(!can_send || no_words || too_long || is_waiting, cx)
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {

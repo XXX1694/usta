@@ -193,7 +193,7 @@ fn made_plain(path: &Path) -> Option<(Scrap, PathBuf)> {
         .arg(path)
         .arg("--out")
         .arg(&plain);
-    (runs(sips) && plain.exists()).then_some((scrap, plain))
+    (runs(sips, PATIENCE) && plain.exists()).then_some((scrap, plain))
 }
 
 fn quick_look(path: &Path, longest: u32) -> Option<Arc<RenderImage>> {
@@ -202,14 +202,14 @@ fn quick_look(path: &Path, longest: u32) -> Option<Arc<RenderImage>> {
     look.args(["-t", "-s", &longest.to_string(), "-o"])
         .arg(&scrap.0)
         .arg(path);
-    if !runs(look) {
+    if !runs(look, PATIENCE) {
         return None;
     }
     let made = std::fs::read_dir(&scrap.0).ok()?.flatten().next()?;
     Some(drawn(read(&made.path())?, longest))
 }
 
-pub(super) fn runs(mut command: Command) -> bool {
+pub(super) fn runs(mut command: Command, patience: Duration) -> bool {
     let started = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -222,7 +222,7 @@ pub(super) fn runs(mut command: Command) -> bool {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return status.success(),
-            Ok(None) if since.elapsed() < PATIENCE => std::thread::sleep(LOOKS_EVERY),
+            Ok(None) if since.elapsed() < patience => std::thread::sleep(LOOKS_EVERY),
             _ => {
                 child.kill().ok();
                 child.wait().ok();
@@ -279,7 +279,7 @@ mod tests {
             .arg(&png)
             .arg("--out")
             .arg(&heic);
-        assert!(runs(sips));
+        assert!(runs(sips, PATIENCE));
         let seen = look(&heic, 20).unwrap();
         assert_eq!(seen.size, Some((80, 40)));
         assert!(seen.still.is_some());

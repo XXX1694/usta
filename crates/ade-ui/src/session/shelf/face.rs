@@ -236,7 +236,7 @@ pub(in crate::session) fn shelf(
     let rows = div()
         .relative()
         .w_full()
-        .pb(space::S2)
+        .pb(space::S3)
         .child(rows)
         .child(measured(tall.clone(), cx.entity()));
     let height = tall.get().map(|natural| {
@@ -250,7 +250,8 @@ pub(in crate::session) fn shelf(
         .when_some(height, |rows, height| rows.h(height))
         .child(rows)
         .test_support();
-    Some(reveal.wrap(rows))
+    let shelf = div().w_full().mb(-space::S1).child(reveal.wrap(rows));
+    Some(shelf.into_any_element())
 }
 
 fn measured(tall: Rc<Cell<Option<Pixels>>>, view: Entity<SessionView>) -> impl IntoElement {

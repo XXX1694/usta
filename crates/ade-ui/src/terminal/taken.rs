@@ -48,7 +48,7 @@ impl TerminalView {
                 match news {
                     News::Came(came) => {
                         let settled = cx.background_spawn(async move { carried::settle(came) });
-                        if let Some(path) = settled.await {
+                        if let Ok(path) = settled.await {
                             has_come = true;
                             this.update(cx, |view, cx| view.write_paths(&[path], cx))
                                 .ok();

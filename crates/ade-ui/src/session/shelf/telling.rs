@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, App, Hsla, Pixels, SharedString, Window, div};
 use super::album::Face;
 use super::tile::{developed, longest_note, name_of, note_of, room_for, short, signed, still};
 use super::{Piece, Stands};
-use crate::carried::Kind;
+use crate::carried::{Failed, Kind};
 use crate::pulse::in_time;
 use crate::tokens::motion as timing;
 use crate::widgets::row_icon;
@@ -19,8 +19,10 @@ const GOES_THEN: &str = "Sends when it arrives";
 const LATE: &str = "Still coming";
 const LATE_NOTE: &str = "The other app is slow";
 const LOST: &str = "Didn't arrive";
-const LOST_NOTE: &str = "Save it, then drop the file";
-const NOT_SENT: &str = "Not sent. Save it, then drop the file";
+const SAVE_IT: &str = "Save it, then drop the file";
+const UNREADABLE: &str = "Claude can't read it";
+const CHANGE_IT: &str = "Save it as PNG or JPEG";
+const NOT_SENT: &str = "Not sent.";
 const REVEAL: &str = "Show in Finder";
 const GONE: &str = "Not there any more";
 const BREATHES: f32 = 0.45;
@@ -86,14 +88,17 @@ fn coming(is_promised: bool, is_late: bool, window: &Window, cx: &App) -> Shown 
     shown.saying((words.0.to_owned(), words.1.to_owned()), window)
 }
 
-fn lost(holds_the_message: bool, window: &Window, cx: &App) -> Shown {
-    let note = if holds_the_message {
-        NOT_SENT
-    } else {
-        LOST_NOTE
+fn lost(why: Failed, holds_the_message: bool, window: &Window, cx: &App) -> Shown {
+    let (title, way_on) = match why {
+        Failed::NotCome => (LOST, SAVE_IT),
+        Failed::NotReadable => (UNREADABLE, CHANGE_IT),
+    };
+    let note = match holds_the_message {
+        true => format!("{NOT_SENT} {way_on}"),
+        false => way_on.to_owned(),
     };
     let sign = signed(IconName::ImageOff, cx).text_color(cx.theme().danger);
-    Shown::new(sign, format!("{LOST}. {note}")).saying((LOST.to_owned(), note.to_owned()), window)
+    Shown::new(sign, format!("{title}. {note}")).saying((title.to_owned(), note), window)
 }
 
 fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
@@ -129,7 +134,10 @@ pub(super) fn shown(
 ) -> Shown {
     match &piece.stands {
         Stands::Coming { is_late } => coming(is_promised, *is_late, window, cx),
-        Stands::Lost { holds_the_message } => lost(*holds_the_message, window, cx),
+        Stands::Lost {
+            why,
+            holds_the_message,
+        } => lost(*why, *holds_the_message, window, cx),
         Stands::Here(path) => here(path, known, window, cx),
     }
 }

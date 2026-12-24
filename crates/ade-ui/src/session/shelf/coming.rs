@@ -6,7 +6,7 @@ use gpui_kit::component::input::Paste;
 use gpui_kit::{AppContext as _, AsyncWindowContext, Context, ExternalPaths, WeakEntity, Window};
 
 use super::{MOST_PROMISED, SessionView, Stands};
-use crate::carried::{self, Came, Delivery, News, Pasted};
+use crate::carried::{self, Came, Delivery, Failed, News, Pasted};
 
 struct Waiting {
     view: WeakEntity<SessionView>,
@@ -68,7 +68,7 @@ impl SessionView {
         let folder = carried::fresh_folder(cx);
         let turned = cx.background_spawn(async move { carried::turned(&path, &folder) });
         cx.spawn_in(window, async move |this, cx| {
-            let path = Some(turned.await);
+            let path = turned.await;
             this.update_in(cx, |view, window, cx| {
                 view.landed(session, piece, path, window, cx);
             })
@@ -100,16 +100,22 @@ impl SessionView {
         &mut self,
         session: SessionId,
         piece: u64,
-        path: Option<PathBuf>,
+        path: Result<PathBuf, Failed>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let holds_the_message = path.is_none() && self.shelf.is_promised(session);
+        let holds_the_message = path.is_err() && self.shelf.is_promised(session);
         if holds_the_message {
             self.shelf.take_the_promise_back(session);
         }
         if let Some(piece) = self.shelf.piece_mut(session, piece) {
-            piece.stands = path.map_or(Stands::Lost { holds_the_message }, Stands::Here);
+            piece.stands = match path {
+                Ok(path) => Stands::Here(path),
+                Err(why) => Stands::Lost {
+                    why,
+                    holds_the_message,
+                },
+            };
             self.shelf_changed(session, cx);
             self.keep_the_promise(session, window, cx);
         }
@@ -170,17 +176,16 @@ impl Waiting {
             }
             News::Came(came) => {
                 let settled = cx.background_spawn(async move { carried::settle(came) });
-                if let Some(path) = settled.await {
-                    let piece = self.pending.pop_front().or(self.lost.pop_front());
-                    self.put(piece, path, cx);
-                }
+                let path = settled.await;
+                let piece = self.pending.pop_front().or(self.lost.pop_front());
+                self.put(piece, path, cx);
             }
             News::Over => {
                 self.lost = std::mem::take(&mut self.pending);
                 self.view
                     .update_in(cx, |view, window, cx| {
                         for piece in &self.lost {
-                            view.landed(session, *piece, None, window, cx);
+                            view.landed(session, *piece, Err(Failed::NotCome), window, cx);
                         }
                     })
                     .ok();
@@ -188,12 +193,13 @@ impl Waiting {
         }
     }
 
-    fn put(&self, piece: Option<u64>, path: PathBuf, cx: &mut AsyncWindowContext) {
+    fn put(&self, piece: Option<u64>, path: Result<PathBuf, Failed>, cx: &mut AsyncWindowContext) {
         let session = self.session;
         self.view
-            .update_in(cx, |view, window, cx| match piece {
-                Some(piece) => view.landed(session, piece, Some(path), window, cx),
-                None => view.put_files(session, &[path], window, cx),
+            .update_in(cx, |view, window, cx| match (piece, path) {
+                (Some(piece), path) => view.landed(session, piece, path, window, cx),
+                (None, Ok(path)) => view.put_files(session, &[path], window, cx),
+                (None, Err(_)) => {}
             })
             .ok();
     }
