@@ -1,5 +1,4 @@
 use std::fs;
-use std::path::Path;
 
 use ade_bridge::{Forwarder, Health, Installer};
 use serde_json::{Value, json};
