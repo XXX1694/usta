@@ -27,12 +27,12 @@ cargo run -p ade-ui -- --smoke
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
 
-The dev profile keeps no debug information, so a full run fits into 10 GB. For a debugger or a backtrace with lines: `cargo test --profile debugger`.
+The dev profile keeps no debug information, so a full run fits into 10 GB. For a debugger, a backtrace with lines or a crash report with names: `cargo test --profile debugger`.
 
 ## Tests
 
 - One test binary per crate: a new file goes into `crates/<crate>/tests/all/` and gets its `mod` line in `main.rs` there. Helpers live in `support/` (`common/` in `ade-core`) and are compiled once. Binaries of their own are only `perf` and what drives a real device (`live`, `*_live`). The test `whole` fails when a file is forgotten or makes one more binary.
-- All tests of a crate share one process and run at the same time. `time::hold` holds the clock of its own thread only. A test that changes the whole process (`gates::stop_all`, `time::hold_for_all`, a pipe that children inherit) begins with `ran_in_its_own_process()`.
+- All tests of a crate share one process and run at the same time. `time::hold` holds the clock of its own thread only. A test that changes the whole process or needs it for itself (`gates::stop_all`, `time::hold_for_all`, a pipe or a file lock that children inherit) begins with `ran_in_its_own_process()`. A window opened without `support::open` calls `closes_with_the_test`: GPUI keeps the windows of its tests for ever, with their terminals, watchers and databases.
 - A test waits for the thing itself, never for a time that was long enough here. A test that failed once is repaired, not repeated.
 
 ## Workspace
