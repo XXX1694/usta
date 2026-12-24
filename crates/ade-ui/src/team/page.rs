@@ -11,7 +11,7 @@ use gpui_kit::{
 
 use super::TeamView;
 use super::eye::Eye;
-use super::ring::state;
+use super::ring::{Mood, state};
 use super::who::{Cast, mark};
 use super::words::{self, cost, is_said, since};
 use crate::crew::capitalized;
@@ -102,6 +102,10 @@ fn step_line(entry: &Entry, picture: &Picture, cx: &App) -> Option<AnyElement> {
 impl TeamView {
     fn page_head(&self, member: &Member, cast: &Cast, eye: &Eye<'_>, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
+        let mood = Mood {
+            turns: !eye.is_a_film(),
+            ..Mood::default()
+        };
         let key = member.key();
         let steps = (member.steps() > 0).then(|| counted(member.steps(), "step"));
         let denied = (member.denied() > 0).then(|| format!("{} denied", member.denied()));
@@ -133,7 +137,7 @@ impl TeamView {
                         h_flex()
                             .flex_none()
                             .h(size::TITLE_LINE)
-                            .child(state(member, false, cx)),
+                            .child(state(member, mood, cx)),
                     ),
             )
             .children(task.map(|task| {

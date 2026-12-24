@@ -55,6 +55,10 @@ pub(crate) fn team_told(key: Option<EventId>, part: &str) -> ElementId {
     scoped("team-told", format!("{}-{part}", of(key)))
 }
 
+pub fn team_clock(key: Option<EventId>) -> ElementId {
+    scoped("team-clock", of(key))
+}
+
 pub fn team_state(key: Option<EventId>) -> ElementId {
     scoped("team-state", of(key))
 }

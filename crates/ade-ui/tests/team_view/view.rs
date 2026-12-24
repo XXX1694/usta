@@ -37,11 +37,13 @@ fn the_other_view_is_reached_with_the_keyboard_and_shows_the_same_agents(cx: &mu
     );
     set.press("cmd-shift-t");
     let before = (0..4).map(|at| set.key(at)).collect::<Vec<_>>();
+    assert!(set.sees(ids::team_clock(Some(before[1]))), "it works");
+    assert!(!set.sees(ids::team_clock(Some(before[0]))), "it is done");
     turn(&mut set, View::Time);
     set.rest();
     for key in before {
         assert!(set.sees(ids::team_member(Some(key))));
-        assert!(!set.sees(ids::team_state(Some(key))), "the bar tells it");
+        assert!(!set.sees(ids::team_clock(Some(key))), "the bar tells it");
     }
     set.press("cmd-shift-t");
     set.press("home");
@@ -138,8 +140,8 @@ fn with_reduced_motion_the_other_view_is_there_at_once(cx: &mut TestAppContext) 
     turn(&mut set, View::Time);
     frame(set.cx);
     let at_once = list_height(&mut set);
-    let first = set.key(0);
-    assert!(!set.sees(ids::team_state(Some(first))));
+    let works = set.key(2);
+    assert!(!set.sees(ids::team_clock(Some(works))));
     live_for(Duration::from_secs(2), set.cx);
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(3), set.cx);

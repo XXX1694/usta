@@ -78,12 +78,29 @@ fn dashed(side: Pixels, count: usize, ink: Hsla) -> AnyElement {
     arcs(side, dashes.collect())
 }
 
-fn turning(side: Pixels, long: f32, ink: Hsla, track: Option<Hsla>) -> AnyElement {
-    in_time(team::RING_TURNS, move |from| {
-        let arc = Arc { from, long, ink };
+fn turning(side: Pixels, arc: Arc, track: Option<Hsla>, turns: bool) -> AnyElement {
+    let drawn = move |from: f32| {
+        let arc = Arc { from, ..arc };
         arcs(side, track.map(whole).into_iter().chain([arc]).collect())
-    })
-    .into_any_element()
+    };
+    match turns {
+        true => in_time(team::RING_TURNS, drawn).into_any_element(),
+        false => drawn(0.0),
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Mood {
+    pub(super) is_asked_beside: bool,
+    pub(super) turns: bool,
+}
+
+fn alive(long: f32, cx: &App) -> Arc {
+    Arc {
+        from: 0.0,
+        long,
+        ink: cx.theme().ring,
+    }
 }
 
 fn icon(icon: IconName, side: Pixels, ink: Hsla) -> AnyElement {
@@ -109,15 +126,16 @@ fn closing_ink(standing: Standing, cx: &App) -> Hsla {
     }
 }
 
-pub(super) fn state(member: &Member, is_asked_beside: bool, cx: &App) -> AnyElement {
+pub(super) fn state(member: &Member, mood: Mood, cx: &App) -> AnyElement {
     let standing = member.standing();
     let ring = |arc| arcs(team::RING, vec![arc]);
     let mark = match standing {
         Standing::Starts | Standing::Works => {
-            turning(team::RING, team::RING_ARC, cx.theme().ring, Some(wire()))
+            let arc = alive(team::RING_ARC, cx);
+            turning(team::RING, arc, Some(wire()), mood.turns)
         }
         Standing::Waits => dashed(team::RING, team::RING_DASHES, fill::idle(cx)),
-        Standing::AsksYou if is_asked_beside => ring(whole(fill::idle(cx))),
+        Standing::AsksYou if mood.is_asked_beside => ring(whole(fill::idle(cx))),
         Standing::AsksYou => dot(fill::waiting(cx)).into_any_element(),
         _ => {
             let ink = closing_ink(standing, cx);
@@ -136,7 +154,7 @@ pub(super) fn state(member: &Member, is_asked_beside: bool, cx: &App) -> AnyElem
         .into_any_element()
 }
 
-pub(super) fn worn(member: &Member, is_asked_beside: bool, ink: Hsla, cx: &App) -> AnyElement {
+pub(super) fn worn(member: &Member, mood: Mood, ink: Hsla, cx: &App) -> AnyElement {
     let standing = member.standing();
     let side = team::RING_WORN;
     let role = || match member.is_main() {
@@ -149,14 +167,16 @@ pub(super) fn worn(member: &Member, is_asked_beside: bool, ink: Hsla, cx: &App) 
     };
     let (outline, within) = match standing {
         Standing::Starts | Standing::Works => {
-            let long = 1.0 - team::RING_GAP;
-            (turning(side, long, cx.theme().ring, None), role())
+            let arc = alive(1.0 - team::RING_GAP, cx);
+            (turning(side, arc, None, mood.turns), role())
         }
         Standing::Waits => {
             let ink = fill::idle(cx);
             (dashed(side, team::RING_DASHES_WORN, ink), role())
         }
-        Standing::AsksYou if is_asked_beside => (arcs(side, vec![whole(fill::idle(cx))]), role()),
+        Standing::AsksYou if mood.is_asked_beside => {
+            (arcs(side, vec![whole(fill::idle(cx))]), role())
+        }
         Standing::AsksYou => (
             arcs(side, vec![whole(wire())]),
             dot(fill::waiting(cx)).into_any_element(),

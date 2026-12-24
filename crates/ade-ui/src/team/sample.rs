@@ -9,7 +9,7 @@ use gpui_kit::{AnyElement, App, SharedString, div, px, relative};
 use super::bars::{Bar, Lane, stretches};
 use super::look::Look;
 use super::paint::sketch;
-use super::ring::{state, worn};
+use super::ring::{Mood, state, worn};
 use super::scale::{Lanes, Scale};
 use super::who::{Cast, ink, mark};
 use super::words;
@@ -18,6 +18,10 @@ use crate::tokens::{Type, size, space, team, width};
 
 const TO_THE_QUESTION: usize = 2;
 const TO_THE_FAILURE: usize = 4;
+const TURNS: Mood = Mood {
+    is_asked_beside: false,
+    turns: true,
+};
 
 fn after(scene: Scene, cues: usize) -> Option<Picture> {
     let mut staged = scene.set();
@@ -59,8 +63,8 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
                 .text_color(cx.theme().muted_foreground)
                 .child(SharedString::from(words::now(member, cast))),
         )
-        .child(state(member, false, cx))
-        .child(worn(member, false, ink, cx))
+        .child(state(member, TURNS, cx))
+        .child(worn(member, TURNS, ink, cx))
         .into_any_element()
 }
 

@@ -17,7 +17,7 @@ use super::eye::{Came, Fold};
 use super::light::running;
 use super::look::{Icon, Look};
 use super::plan::{Key, Place, Row};
-use super::ring::{state, worn};
+use super::ring::{Mood, state, worn};
 use super::spots::Spot;
 use super::who::{ink, mark};
 use super::words::{self, Urgent};
@@ -73,12 +73,14 @@ fn clock(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option
     }
     let spent = words::span(member.worked(around.eye.at));
     let clock = div()
+        .id(ids::team_clock(member.key()))
         .flex_none()
         .min_w(team::TIME)
         .text_right()
         .tabular()
         .text_color(idle(is_lit, cx))
-        .child(SharedString::from(spent));
+        .child(SharedString::from(spent))
+        .test_support();
     Some(clock.into_any_element())
 }
 
@@ -97,6 +99,13 @@ fn said_in_the_row(member: &Member, around: &Around<'_>) -> Option<String> {
         }
         _ if member.is_main() => Some(words::now(member, around.cast)),
         _ => task.filter(|_| every),
+    }
+}
+
+fn mood(member: &Member, around: &Around<'_>) -> Mood {
+    Mood {
+        is_asked_beside: around.is_asked_beside(member),
+        turns: !around.eye.is_a_film(),
     }
 }
 
@@ -190,10 +199,9 @@ impl TeamView {
     fn icon(member: &Member, around: &Around<'_>, name: Hsla, cx: &App) -> Div {
         let slot = f32::from(team::SLOT);
         let row = around.plan.row;
-        let is_beside = around.is_asked_beside(member);
         if around.look.wears_its_state() {
             let out = (f32::from(team::RING_WORN) - slot) / 2.0;
-            let icon = worn(member, is_beside, name, cx);
+            let icon = worn(member, mood(member, around), name, cx);
             let top = (row - f32::from(team::RING_WORN)) / 2.0;
             return div().absolute().top(px(top)).ml(px(-out)).child(icon);
         }
@@ -261,7 +269,7 @@ impl TeamView {
                 )
                 .children(clock(member, is_lit, around, cx))
                 .when(!around.look.wears_its_state(), |tail| {
-                    tail.child(state(member, around.is_asked_beside(member), cx))
+                    tail.child(state(member, mood(member, around), cx))
                 })
         });
         div()
