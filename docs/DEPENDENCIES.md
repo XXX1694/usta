@@ -41,8 +41,9 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `objc2`, `objc2-metal`, `objc2-core-video`, `objc2-foundation` | 0.6.5, 0.3.2 | 1.71 | checked 2026-12-22 with `cargo info` | — | macOS only. `ade-ui/src/glass`: scales a live screen on its own Metal queue and hands GPUI a `CVPixelBuffer` in `420f`, the one format its `surface` takes. Features `objc2-io-surface` and `objc2-metal` for `objc2-core-video`, `objc2-io-surface` for `objc2-metal`. `objc2` also in `ade-devices`: the helper process of a live simulator calls the private frameworks, which are loaded at run time and never linked. All in the lock file through GPUI already, at these versions. Zlib OR Apache-2.0 OR MIT, `objc2` MIT. |
 | `libc` | 0.2.191 | 1.65 | checked 2026-12-20 with `cargo info` | 5 | Unix only. `ade-project`: `setsid` for the process that runs a check. `ade-git`: the same for a commit, a push and a fetch, and `killpg` to stop one that runs out of time. `ade-devices` since Phase 6: the two pipes handed to the headless browser as descriptors 3 and 4. Already in the lock file through other crates. |
 | `tracing` | 0.1.45 | 1.71 | 2026-12-14 | 1 | |
-| `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | |
-| `rusqlite` | 0.44.0 | 1.89 | 2026-12-10 | 1 | Feature `bundled`. |
+| `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | `ade-ui`, and `ade-core` for the journal in `~/Library/Logs/Usta`. |
+| `rusqlite` | 0.44.0 | 1.89 | 2026-12-10 | 1 | Features `bundled` and, since the copies before an update, `backup`. |
+| `miniz_oxide` | 0.9.1 | — | version `png` and `flate2` already lock, checked 2026-12-25 | — | `ade-core`: packs the details of old sessions (deflate, `store/details.rs`). Pure Rust, no C library to build. zstd was left out: it would bring one, and packing 64 events together instead of one by one saves only another sixth. MIT OR Zlib OR Apache-2.0. |
 | `anyhow` | 1.0.105 | 1.68 | 2026-11-23 | 1 | Binaries only. |
 | `thiserror` | 2.0.21 | 1.77 | 2026-09-23 | 1 | Libraries. |
 | `uuid` | 1.29.3 | 1.89 | 2026-11-17 | 1 | Features `v7`, `serde`. |

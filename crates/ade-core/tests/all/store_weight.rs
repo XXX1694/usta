@@ -1,13 +1,16 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::{Packing, Store, TraceEvent, TraceKind, time};
+use ade_core::{
+    BusEvent, Packing, Stage, Store, TaskSession, TraceEvent, TraceKind, TracePayload, time,
+};
 use chrono::TimeDelta;
 
 const MEASURED: &str = "USTA_MEASURED_STORE";
-const PAGE: usize = 200;
+const PAGE: usize = 300;
 
 #[derive(Default)]
 struct Weight {
@@ -118,4 +121,74 @@ fn what_weighs_in_a_real_store() {
             weight.events, weight.bytes, weight.heavy, weight.of_the_heavy
         );
     }
+}
+
+#[test]
+#[ignore = "measures a made up session of 20 000 events, 90 MB"]
+fn how_long_a_long_session_takes_to_open() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
+    let mut session = TaskSession::new("Long", "", "/work/shop");
+    session.updated_at = time::now() - TimeDelta::days(40);
+    store.upsert_session(&session).unwrap();
+    let from = time::now() - TimeDelta::days(50);
+    let events: Vec<_> = (0..20_000_i64)
+        .map(|number| {
+            let (kind, payload) = match number % 40 {
+                0 => (
+                    TraceKind::Prompt,
+                    TracePayload::Text {
+                        text: format!("task {number}"),
+                    },
+                ),
+                1 | 20 => (
+                    TraceKind::Message,
+                    TracePayload::Text {
+                        text: "so".repeat(200),
+                    },
+                ),
+                _ => (
+                    TraceKind::Command,
+                    TracePayload::Command {
+                        command: format!("make {number}"),
+                        exit_code: Some(0),
+                        output: format!("{number} compiled a crate of many\n").repeat(150),
+                    },
+                ),
+            };
+            let at = from + TimeDelta::seconds(number);
+            let event = TraceEvent::new(session.id, Stage::Direct, "", kind, "x");
+            let event = event.with_payload(payload).with_timestamps(at, Some(at));
+            BusEvent::Trace(Arc::new(event))
+        })
+        .collect();
+    events
+        .chunks(256)
+        .for_each(|some| store.record(some).unwrap());
+    let times = |what: &str| {
+        let began = Instant::now();
+        let whole = store.trace_events(session.id).unwrap().len();
+        let took = began.elapsed();
+        let began = Instant::now();
+        let last = store.last_page(session.id, PAGE).unwrap().page;
+        let (opened, page) = (began.elapsed(), last.events.len());
+        let began = Instant::now();
+        let before = store
+            .page_before(session.id, last.begins_at.unwrap(), PAGE)
+            .unwrap();
+        let (back, earlier) = (began.elapsed(), before.events.len());
+        let size = store.size(time::now()).unwrap().history;
+        println!(
+            "{what}: {size} bytes; all {whole} events in {took:?}, the last {page} in {opened:?}, {earlier} before them in {back:?}"
+        );
+    };
+    times("as written");
+    let mut packing = Packing::default();
+    let began = Instant::now();
+    while store.pack_old_details(time::now(), &mut packing).unwrap() {}
+    let packed = began.elapsed();
+    let began = Instant::now();
+    store.give_space_back(&packing).unwrap();
+    println!("packed in {packed:?}, given back in {:?}", began.elapsed());
+    times("packed");
 }

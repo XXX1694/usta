@@ -288,3 +288,25 @@ fn a_known_beginning_is_read_again_to_the_end() {
     assert!(page.events.iter().all(|event| ids.contains(&event.id)));
     assert!(ids.contains(&long.events.last().unwrap().id));
 }
+
+#[test]
+fn opening_a_long_session_reads_a_bounded_part_of_it() {
+    let mut long = Long::new();
+    for _ in 0..12 {
+        long.says(TraceKind::Prompt);
+        let agent = long.launches(None);
+        for _ in 0..900 {
+            long.reads(Some(agent));
+        }
+    }
+    long.turn(300);
+    long.keep();
+    let last = long.store.last_page(long.session, MOST).unwrap();
+    assert!(last.page.events.len() <= MOST * 2);
+    assert!(last.crew.len() <= 3_000 + 24 + 12, "{}", last.crew.len());
+    assert!(long.events.len() > 11_000);
+    let known = Teams::from_events(last.crew.iter().chain(&last.page.events));
+    let whole = Teams::from_events(&long.events);
+    let team = |teams: &Teams| teams.latest().unwrap().picture(long.at).members.len();
+    assert_eq!(team(&known), team(&whole));
+}

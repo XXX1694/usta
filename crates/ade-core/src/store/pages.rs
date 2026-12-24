@@ -7,12 +7,14 @@ use super::codec::{bounded, millis, parse_id};
 use super::trace::{COLUMNS, TraceRow};
 use crate::error::StoreError;
 use crate::ids::{EventId, SessionId};
+use crate::team::STILL_HERE;
 use crate::timeline::is_launch;
-use crate::trace::TraceEvent;
+use crate::trace::{TraceEvent, TraceKind};
 
 const EARLIER_PROMPTS: usize = 200;
 const EARLIER_STEPS: usize = 200;
 const CREW_EVENTS: usize = 3_000;
+const CREW_LANDMARKS: usize = 5_000;
 const CREW_TURNS: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -46,7 +48,7 @@ impl PageMark {
 
 const IN_ORDER: &str = "ORDER BY started_at, id";
 const NEWEST_FIRST: &str = "ORDER BY started_at DESC, id DESC";
-const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'device_action')";
+const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'letter', 'device_action')";
 const BEFORE: &str = "session_id = ?1 AND (started_at, id) < (?2, ?3)";
 
 struct Reader<'a> {
@@ -255,6 +257,20 @@ impl<'a> Reader<'a> {
             return Ok(Vec::new());
         };
         let mut crew = self.events(
+            &format!("{BEFORE} AND {LANDMARK} AND kind <> 'device_action' {NEWEST_FIRST} LIMIT ?4"),
+            params![
+                self.session,
+                from.at,
+                from.id.to_string(),
+                bounded(CREW_LANDMARKS)
+            ],
+        )?;
+        let prompts = crew.iter().filter(|event| event.kind == TraceKind::Prompt);
+        let mut steps = Vec::new();
+        for prompt in prompts.take(EARLIER_PROMPTS) {
+            steps.extend(self.last_step_of_an_agent(PageMark::of(prompt))?);
+        }
+        steps.extend(self.events(
             &format!("{BEFORE} AND (started_at, id) >= (?4, ?5) {NEWEST_FIRST} LIMIT ?6"),
             params![
                 self.session,
@@ -264,16 +280,28 @@ impl<'a> Reader<'a> {
                 since.id.to_string(),
                 bounded(CREW_EVENTS)
             ],
-        )?;
-        crew.reverse();
+        )?);
+        let mut known: HashSet<EventId> = crew.iter().map(|event| event.id).collect();
+        crew.extend(steps.into_iter().filter(|step| known.insert(step.id)));
+        crew.sort_by_key(PageMark::of);
         Ok(crew)
+    }
+
+    fn last_step_of_an_agent(&self, before: PageMark) -> Result<Vec<TraceEvent>, StoreError> {
+        let since = before.at.saturating_sub(STILL_HERE.num_milliseconds());
+        self.events(
+            &format!(
+                "{BEFORE} AND started_at >= ?4 AND parent_id IS NOT NULL {NEWEST_FIRST} LIMIT 1"
+            ),
+            params![self.session, before.at, before.id.to_string(), since],
+        )
     }
 
     fn last_turns_of_a_crew(&self, from: PageMark) -> Result<Option<PageMark>, StoreError> {
         let mut asked = self.connection.prepare_cached(&format!(
             "SELECT kind = 'prompt', started_at, id FROM trace_events INDEXED BY \
              trace_events_landmarks WHERE {BEFORE} AND {LANDMARK} \
-             AND kind <> 'device_action' {NEWEST_FIRST}"
+             AND kind IN ('prompt', 'subagent') {NEWEST_FIRST}"
         ))?;
         let mut rows = asked.query(params![self.session, from.at, from.id.to_string()])?;
         let (mut turns, mut has_a_crew, mut since) = (0, false, None);
