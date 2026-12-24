@@ -1,0 +1,59 @@
+use ade_ui::ids;
+use gpui_kit::{Bounds, Modifiers, Pixels, TestAppContext, VisualTestContext, point, px};
+
+use crate::support::mac::{Mac, until};
+use crate::support::pointer::bounds;
+use crate::support::wakeups::pass;
+use crate::support::{frame, open};
+
+const VERSION: &str = "2.1.357 (Claude Code)";
+const A_MOMENT: usize = 15;
+const HALF_A_SECOND_AND_MORE: usize = 60;
+
+fn arrive<'a>(mac: &Mac, cx: &'a mut TestAppContext) -> &'a mut VisualTestContext {
+    let (shell, cx) = open(cx, None);
+    let cockpit = mac.move_in(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.check_readiness(cx));
+    until(cx, "the first look", |cx| {
+        cockpit.read_with(cx, |cockpit, _| !cockpit.is_checking_readiness())
+    });
+    frame(cx);
+    cx
+}
+
+fn surfaces(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, _| window.painted_quads().len())
+}
+
+fn is_told(cx: &mut VisualTestContext) -> bool {
+    frame(cx);
+    pass(A_MOMENT, cx);
+    let before = surfaces(cx);
+    pass(HALF_A_SECOND_AND_MORE, cx);
+    surfaces(cx) > before
+}
+
+fn place_of_the_other_way(cx: &mut TestAppContext) -> Bounds<Pixels> {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    let cx = arrive(&mac, cx);
+    bounds(cx, ids::WELCOME_CONSOLE).unwrap()
+}
+
+#[gpui_kit::test]
+fn a_hint_comes_only_when_the_pointer_moved_onto_its_button(cx: &mut TestAppContext) {
+    let place = place_of_the_other_way(cx);
+    let mac = Mac::new();
+    let cx = arrive(&mac, cx);
+    cx.simulate_mouse_move(place.center(), None, Modifiers::default());
+    mac.install("bin", VERSION);
+    until(cx, "the sign-in", |cx| {
+        bounds(cx, ids::WELCOME_CONSOLE) == Some(place)
+    });
+    assert!(!is_told(cx), "nobody asked for it");
+
+    let away = point(place.center().x, place.bottom() + px(200.));
+    cx.simulate_mouse_move(away, None, Modifiers::default());
+    cx.simulate_mouse_move(place.center(), None, Modifiers::default());
+    assert!(is_told(cx));
+}

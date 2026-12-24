@@ -1,0 +1,187 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use ade_core::{AgentStatus, BusEvent, Cause, Project, TaskSession, Trouble};
+use ade_ui::release::{self, Heard};
+use ade_ui::shortcuts::ShowAbout;
+use ade_ui::{ids, layout_memory, prefs};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
+
+use crate::support::keys::bind;
+use crate::support::settings::click;
+use crate::support::{feed, frame, open, open_session, wait_until, world};
+
+const NEWER: &str = r#"{"tag_name":"v0.3.0-beta.41","html_url":"https://example.com"}"#;
+const TWO_LOOKS: Duration = Duration::from_secs(2 * 60 * 60);
+const SECRETS: [&str; 9] = [
+    "anna",
+    "secret-shop",
+    "/Users",
+    "payroll",
+    "sk-ant",
+    "hunter2",
+    "total_of",
+    "example.com",
+    "toolu_",
+];
+
+fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
+}
+
+fn copied(cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|_, cx| cx.read_from_clipboard()?.text())
+}
+
+#[gpui_kit::test]
+fn the_details_name_versions_and_states_and_nothing_of_the_person(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    let shop = Project::new("secret-shop", "/Users/anna/work/secret-shop");
+    let mut session = TaskSession::new(
+        "Fix payroll for anna",
+        "total_of_anna = 42, the key is sk-ant-api03-hunter2",
+        shop.root.clone(),
+    )
+    .with_project(shop.id)
+    .with_agent_status(AgentStatus::NeedsYou);
+    session.branch = Some("anna/payroll".to_owned());
+    session.activity = Some("Reading /Users/anna/.env".to_owned());
+    session.attention = Some("Allow Bash: mail anna@example.com".to_owned());
+    session.trouble = Some(
+        Trouble::new(Cause::Unknown)
+            .with_code("cannot open /Users/anna/.env for anna@example.com with sk-ant-hunter2")
+            .with_words("toolu_01 failed for anna"),
+    );
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(Arc::new(shop)),
+            BusEvent::Session(Arc::new(session.clone())),
+        ],
+    );
+    open_session(&shell, cx, session.id);
+    cx.update(|window, cx| window.dispatch_action(Box::new(ShowAbout), cx));
+    wait_until(cx, "the details to be read", |cx| {
+        shows(cx, ids::QUESTION_TOLD)
+    });
+    let shown = cx.update(|window, _| {
+        window
+            .find(ids::QUESTION_TOLD)
+            .label()
+            .unwrap_or_default()
+            .to_owned()
+    });
+    click(ids::QUESTION_OTHER, cx);
+    let told = copied(cx).expect("the details are copied");
+    assert_eq!(shown, told, "what is shown is what is copied");
+    for secret in SECRETS {
+        assert!(!told.contains(secret), "{secret} in {told}");
+    }
+    for state in [
+        concat!("Usta ", env!("CARGO_PKG_VERSION")),
+        "macOS",
+        "Claude Code",
+        "Projects: 1",
+        "1 needs you",
+        "Trouble: Stopped, reason unknown",
+    ] {
+        assert!(told.contains(state), "{state} not in {told}");
+    }
+}
+
+fn at_rest(cx: &mut TestAppContext) -> &mut VisualTestContext {
+    let (shell, cx) = open(cx, None);
+    let (_, _, _, mut events) = world();
+    events.remove(1);
+    feed(&shell, cx, events);
+    cx
+}
+
+fn watched(here: &str, heard: Heard, cx: &mut VisualTestContext) -> Arc<AtomicUsize> {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&asked);
+    let door: release::Door = Arc::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        heard.clone()
+    });
+    cx.update(|_, cx| release::watch(here, Some("31"), door, cx));
+    frame(cx);
+    asked
+}
+
+fn passes(length: Duration, cx: &mut VisualTestContext) {
+    let hour = Duration::from_secs(60 * 60);
+    let mut left = length;
+    while !left.is_zero() {
+        let step = left.min(hour);
+        cx.executor().advance_clock(step);
+        cx.run_until_parked();
+        left -= step;
+    }
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn a_newer_usta_is_one_quiet_line_until_it_was_opened(cx: &mut TestAppContext) {
+    let cx = at_rest(cx);
+    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    let asked = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert!(shows(cx, ids::SIDEBAR_RELEASE));
+
+    click(ids::SIDEBAR_RELEASE, cx);
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://github.com/XXX1694/usta/releases/latest"),
+        "never an address from the answer"
+    );
+    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    click(ids::SIDEBAR_SETTINGS, cx);
+    assert!(shows(cx, ids::SETTINGS_RELEASE), "Settings still has it");
+}
+
+#[gpui_kit::test]
+fn the_same_or_an_older_version_says_nothing(cx: &mut TestAppContext) {
+    let cx = at_rest(cx);
+    watched("0.3.1", Heard::Answer(NEWER.to_owned()), cx);
+    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+}
+
+#[gpui_kit::test]
+fn github_is_asked_once_a_day_and_never_when_it_is_switched_off(cx: &mut TestAppContext) {
+    let cx = at_rest(cx);
+    let asked = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
+    passes(TWO_LOOKS, cx);
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+
+    cx.update(|_, cx| {
+        layout_memory::change(cx, |kept| {
+            kept.release_asked_at = kept.release_asked_at.map(|at| at - 90_000);
+        });
+        prefs::change(cx, |prefs| prefs.look_for_releases = false);
+    });
+    passes(TWO_LOOKS, cx);
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "switched off");
+    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look_for_releases = true));
+    passes(Duration::from_secs(60 * 60), cx);
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+#[gpui_kit::test]
+fn without_a_connection_usta_is_silent_and_tries_later(cx: &mut TestAppContext) {
+    let cx = at_rest(cx);
+    let asked = watched("0.2.0", Heard::Nobody, cx);
+    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
+    passes(Duration::from_secs(60 * 60), cx);
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+    let kept = cx.update(|_, cx| layout_memory::current(cx));
+    assert_eq!(kept.release_asked_at, None);
+}
