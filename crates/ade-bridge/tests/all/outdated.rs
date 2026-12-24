@@ -1,7 +1,7 @@
 use std::fs;
 
 use ade_bridge::{Forwarder, Health, Installer};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::install::{installer, settings};
 
