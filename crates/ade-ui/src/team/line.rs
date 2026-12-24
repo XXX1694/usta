@@ -141,7 +141,7 @@ fn amber(member: &Member, spot: Spot, around: &Around<'_>, cx: &App) -> Option<A
     let at_the_edge = around.lanes.right - (f32::from(team::SLOT) + side) / 2.0;
     let (left, ink) = match turn.tree > 0.0 {
         true => (at_the_edge, turn.tree),
-        false => (spot.dot, turn.time * spot.asks),
+        false => (spot.dot, turn.time * spot.ink_of_the_dot()),
     };
     asks_openly(member, around).then(|| {
         dot(fill::waiting(cx))

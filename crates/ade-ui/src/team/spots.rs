@@ -12,7 +12,6 @@ use crate::tokens::{size, team};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Spot {
     pub(super) dot: f32,
-    pub(super) asks: f32,
     pub(super) name: f32,
     pub(super) wide: f32,
 }
@@ -32,6 +31,13 @@ struct Lead {
 #[derive(Default)]
 pub(super) struct Leads(HashMap<Key, Lead>);
 
+impl Spot {
+    pub(super) fn ink_of_the_dot(self) -> f32 {
+        let free = self.name - self.dot - f32::from(size::DOT);
+        (free / team::BY_THE_DOT).clamp(0.0, 1.0)
+    }
+}
+
 fn room_for_the_dot() -> f32 {
     f32::from(size::DOT) + team::BY_THE_DOT
 }
@@ -42,7 +48,6 @@ fn place(bar_starts: f32, wide: f32, asks: f32, lanes: Lanes) -> Spot {
     let dot = (bar_starts + team::BAR_PAD).min(last).max(lanes.left);
     Spot {
         dot,
-        asks,
         name: dot + lead,
         wide,
     }
@@ -111,5 +116,12 @@ mod tests {
         assert!(asks.name >= asks.dot + f32::from(size::DOT));
         let at_the_end = place(405.0, 60.0, 1.0, LANES);
         assert!(at_the_end.name + 60.0 <= LANES.right);
+    }
+
+    #[test]
+    fn the_dot_is_seen_only_where_no_letter_stands() {
+        let ink = |asks: f32| place(100.0, 60.0, asks, LANES).ink_of_the_dot();
+        assert_eq!((ink(0.0), ink(0.5), ink(1.0)), (0.0, 0.0, 1.0));
+        assert!(ink(0.8) > 0.0 && ink(0.8) < 1.0);
     }
 }
