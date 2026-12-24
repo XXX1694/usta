@@ -4,7 +4,8 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
-- Live state, decisions, blockers: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction, update it after every milestone
+- Live state, decisions, blockers: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction
+- Notes of a branch for the journals: `docs/notes/`, one file for a branch, see Git
 - Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
 - Verified dependency versions: `docs/DEPENDENCIES.md`
 - Cached GPUI Kit guides: `.ade/docs/`
@@ -38,6 +39,8 @@ cargo run -p ade-ui -- --smoke
 | `ade-board` | Scenarios as TOML, the runner without a model, variants, the limit, reports and films; knows devices, not agents |
 | `ade-mcp` | Built-in MCP server, screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
+| `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
+| `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 
 Create a crate in the phase that first needs it. Never add empty placeholder crates. Dependencies flow toward `ade-core`; `ade-ui` is the only crate that depends on `gpui-kit`.
 
@@ -65,4 +68,21 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 ## Git
 
-Conventional Commits, one commit per coherent milestone, push to `origin main` at the end of each phase. Never force-push, never rewrite pushed history.
+`beta` is the branch people get Usta from and the base of all work. `main` is behind and is not touched.
+
+- Every piece of work has its own worktree in `.claude/worktrees/`, cut from a fresh `origin/beta`. The main checkout may stand on an old branch: read and change nothing there. Remove a worktree after its merge.
+- Conventional Commits, one commit per coherent piece. Commit and push the branch often. A branch lives a day at most.
+- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md` with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes into the three documents and deletes them.
+- Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again.
+- Never force-push, never rewrite pushed history, never `git push --tags`.
+
+## Release
+
+A push to `beta` publishes nothing. A tag does.
+
+1. The full check is green on the commit of `beta` that will be released.
+2. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true.
+3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app; without it an installed Usta would take its own release for a newer one. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
+4. GitHub builds the image and publishes it. When it has no free Mac, `USTA_BUILD=<number> ./scripts/bundle-macos.sh` builds the same image here and `gh release create` publishes it; the workflow leaves a release that exists alone.
+5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
+6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.
