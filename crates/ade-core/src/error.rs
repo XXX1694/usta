@@ -26,6 +26,12 @@ pub enum StoreError {
     SchemaTooNew { found: u32, supported: u32 },
     #[error("files: {0}")]
     Files(#[from] io::Error),
+    #[error("a copy needs {needs} bytes and was not made")]
+    NotCopied {
+        needs: u64,
+        #[source]
+        source: Box<StoreError>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +41,8 @@ pub enum StoreTrouble {
     Full,
     Closed,
     Busy,
+    NoRoomForACopy,
+    NotCopied,
     Unknown,
 }
 
@@ -61,6 +69,11 @@ impl StoreError {
         match self {
             StoreError::SchemaTooNew { .. } => StoreTrouble::Newer,
             StoreError::Files(error) => StoreTrouble::of_the_disk(error),
+            StoreError::NotCopied { source, .. } => match source.trouble() {
+                StoreTrouble::Full => StoreTrouble::NoRoomForACopy,
+                StoreTrouble::Busy => StoreTrouble::Busy,
+                _ => StoreTrouble::NotCopied,
+            },
             StoreError::InvalidId { .. }
             | StoreError::InvalidTimestamp { .. }
             | StoreError::Json(_) => StoreTrouble::Damaged,

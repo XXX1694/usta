@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Local, Utc};
 
+pub(super) const HALF_WRITTEN: &str = "-journal";
 pub(super) const BESIDE: [&str; 2] = ["-wal", "-shm"];
 const MOST: u32 = 1_000;
 

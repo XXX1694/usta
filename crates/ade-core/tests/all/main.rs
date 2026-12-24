@@ -27,6 +27,7 @@ mod store;
 mod store_cockpit;
 mod store_history;
 mod store_made;
+mod store_private;
 mod store_projects;
 mod store_requests;
 mod store_roots;
