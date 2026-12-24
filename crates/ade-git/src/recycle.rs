@@ -1,15 +1,20 @@
+use std::ffi::OsStr;
 use std::path::Path;
 use std::time::Duration;
 
 use crate::backup;
 use crate::error::GitError;
+use crate::foresight::names_in;
+use crate::hidden::ignored_where_it_comes;
 use crate::limit::Limit;
-use crate::pool::{Ground, Pool};
+use crate::only_here::Sieve;
+use crate::pool::{Ground, Pool, hides_edits};
 use crate::repo;
 use crate::revert::PATCH_FORMAT;
 use crate::run::{Git, args};
 use crate::snapshot;
 
+const GITIGNORE: &str = ".gitignore";
 const FETCH_LIMIT: Duration = Duration::from_secs(30);
 
 pub(crate) fn recycle(pool: &Pool, path: &Path, ground: &Ground<'_>) -> Result<(), GitError> {
@@ -41,6 +46,32 @@ pub(crate) fn recycle(pool: &Pool, path: &Path, ground: &Ground<'_>) -> Result<(
         slot.run(&["switch", "--quiet", "-C", branch, start])?;
     }
     Ok(())
+}
+
+pub(crate) fn would_lose(
+    repo: &gix::Repository,
+    path: &Path,
+    ground: &Ground<'_>,
+    sieve: &Sieve<'_>,
+) -> Result<bool, GitError> {
+    if hides_edits(path)? {
+        return Ok(true);
+    }
+    let comes = match !ground.is_new && has_own_commits(repo, ground.branch, ground.start)? {
+        true => ground.branch,
+        false => ground.start,
+    };
+    let is_in_the_way = ignored_where_it_comes(path, comes)?
+        .iter()
+        .any(|file| sieve.keeps(Path::new(file)));
+    Ok(is_in_the_way || (has_a_new_gitignore(path)? && sieve.finds_any()?))
+}
+
+fn has_a_new_gitignore(slot: &Path) -> Result<bool, GitError> {
+    let new = ["ls-files", "--others", "--exclude-standard", "-z"];
+    let new = names_in(&Git::at(slot).run(&new)?);
+    let is_one = |path: &String| Path::new(path).file_name() == Some(OsStr::new(GITIGNORE));
+    Ok(new.iter().any(is_one))
 }
 
 fn has_own_commits(repo: &gix::Repository, branch: &str, base: &str) -> Result<bool, GitError> {

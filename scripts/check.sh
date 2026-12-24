@@ -53,13 +53,21 @@ smoke() {
   [ "$code" -eq 0 ] && echo "$told" | grep -q '^SMOKE_OK'
 }
 
+sharp() {
+  told="$(cargo test --workspace --features ade-ui/driver --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
+  code=$?
+  echo "$told"
+  [ "$code" -eq 0 ] && echo "$told" | grep -q 'sharp_.* \.\.\. ok$'
+}
+
 say "commit         $commit"
 say "began          $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 step fmt cargo fmt --all -- --check
 step clippy cargo clippy --workspace --all-targets -- -D warnings
 step clippy-driver cargo clippy -p ade-ui --all-targets --features driver -- -D warnings
-step tests cargo test --workspace --features ade-ui/driver --no-fail-fast
+step tests cargo test --workspace --features ade-ui/driver --no-fail-fast -- --skip sharp_
 step smoke smoke
+step sharp sharp
 
 tests="$(awk '/^test result:/ {passed += $4; failed += $6; ignored += $8}
   END {printf "passed %d, failed %d, ignored %d", passed, failed, ignored}' "$log")"

@@ -30,7 +30,7 @@ pub(crate) fn refuse_early(root: &Path, comes: &str, forwards: bool) -> Result<(
     let mut edits = listed(root, &LOOSE, &standing)?;
     let unstaged = names_in(&git.run(&["diff-files", "--name-only", "-z"])?);
     edits.extend(unstaged.into_iter().filter(|path| brought.contains(path)));
-    edits.extend(unseen_edits(&git, root, &brought)?);
+    edits.extend(unseen_edits(&git, root, |path| brought.contains(path))?);
     if forwards {
         edits.extend(staged_where_they_come(&git, &added)?);
     } else {
@@ -42,6 +42,11 @@ pub(crate) fn refuse_early(root: &Path, comes: &str, forwards: bool) -> Result<(
     } else {
         Err(GitError::EditsInTheWay(edits))
     }
+}
+
+pub(crate) fn ignored_where_it_comes(root: &Path, comes: &str) -> Result<Vec<String>, GitError> {
+    let added = changed(&Git::at(root), "A", "HEAD", comes)?;
+    listed(root, &HIDDEN, &what_stands(root, &added))
 }
 
 fn staged_where_they_come(git: &Git<'_>, added: &[String]) -> Result<Vec<String>, GitError> {
@@ -79,10 +84,10 @@ fn listed(root: &Path, list: &[&str], paths: &[String]) -> Result<Vec<String>, G
     Ok(found)
 }
 
-fn unseen_edits(
+pub(crate) fn unseen_edits(
     git: &Git<'_>,
     root: &Path,
-    brought: &HashSet<String>,
+    concerns: impl Fn(&str) -> bool,
 ) -> Result<Vec<String>, GitError> {
     let mut edits = Vec::new();
     for line in names_in(&git.run(&["ls-files", "-v", "-z"])?) {
@@ -90,7 +95,7 @@ fn unseen_edits(
             continue;
         };
         let is_unseen = flag.starts_with(|flag: char| flag.is_lowercase() || flag == SKIPPED);
-        if !is_unseen || !brought.contains(path) || fs::symlink_metadata(root.join(path)).is_err() {
+        if !is_unseen || !concerns(path) || fs::symlink_metadata(root.join(path)).is_err() {
             continue;
         }
         let here = git.text(&["hash-object", "--", path]);

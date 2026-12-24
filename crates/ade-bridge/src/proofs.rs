@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, BusSubscription, CheckpointNews, EventBus, Proof, ProvenChange,
-    SessionId, TaskSession, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, BusEvent, BusQueue, CheckpointNews, EventBus, Proof, ProvenChange, SessionId,
+    TaskSession, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
 use ade_project::safe::{private_folder, replace_as};
@@ -38,7 +38,7 @@ struct Due {
 pub(crate) struct Proofs {
     home: PathBuf,
     bus: EventBus,
-    heard: BusSubscription,
+    heard: BusQueue,
     places: HashMap<SessionId, Place>,
     points: HashMap<SessionId, String>,
     tasks: HashMap<SessionId, Task>,
@@ -48,7 +48,7 @@ impl Proofs {
     pub(crate) fn of(home: &Path, bus: &EventBus) -> Self {
         Self {
             home: home.to_path_buf(),
-            heard: bus.subscribe(),
+            heard: bus.queue(is_about_a_task),
             bus: bus.clone(),
             places: HashMap::new(),
             points: HashMap::new(),
@@ -67,7 +67,7 @@ impl Proofs {
         } = self;
         loop {
             match heard.recv().await {
-                BusRecv::Event(BusEvent::Session(session)) => {
+                Some(BusEvent::Session(session)) => {
                     let place = Place {
                         folder: session.project_root.clone(),
                         is_at_work: is_at_work(&session),
@@ -89,7 +89,7 @@ impl Proofs {
                         tokio::spawn(write_down(home.clone(), bus.clone(), due));
                     }
                 }
-                BusRecv::Event(BusEvent::Checkpoint(session, news)) => {
+                Some(BusEvent::Checkpoint(session, news)) => {
                     if let CheckpointNews::Taken(point) = news.as_ref() {
                         points.insert(session, point.id.clone());
                         if let Some(task) = tasks.get_mut(&session) {
@@ -97,7 +97,7 @@ impl Proofs {
                         }
                     }
                 }
-                BusRecv::Event(BusEvent::Trace(event)) => {
+                Some(BusEvent::Trace(event)) => {
                     let session = event.session_id;
                     if let Some(asked) = asked_in(&event) {
                         let proof = Proof::begins(session, asked, event.started_at);
@@ -122,18 +122,28 @@ impl Proofs {
                         task.hear(&event);
                     }
                 }
-                BusRecv::Event(BusEvent::SessionDeleted(session)) => {
+                Some(BusEvent::SessionDeleted(session)) => {
                     tasks.remove(&session);
                     points.remove(&session);
                     places.remove(&session);
                     let gone = home.join(FOLDER).join(session.to_string());
                     let _ = tokio::task::spawn_blocking(move || fs::remove_dir_all(gone)).await;
                 }
-                BusRecv::Closed => return,
+                None => return,
                 _ => {}
             }
         }
     }
+}
+
+fn is_about_a_task(event: &BusEvent) -> bool {
+    matches!(
+        event,
+        BusEvent::Session(_)
+            | BusEvent::Checkpoint(..)
+            | BusEvent::Trace(_)
+            | BusEvent::SessionDeleted(_)
+    )
 }
 
 fn has_come_to_rest(session: &TaskSession) -> bool {

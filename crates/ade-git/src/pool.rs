@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::error::GitError;
+use crate::hidden::unseen_edits;
 use crate::lease::{self, Holders, Lease};
 use crate::recycle;
 use crate::repo;
@@ -36,11 +37,19 @@ pub struct Slot {
     pub dirty: bool,
     pub ahead: u32,
     pub published: bool,
+    pub hides_edits: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fit {
+    Free,
+    Busy,
+    Keeps,
 }
 
 impl Slot {
     pub fn keeps_only_saved_work(&self) -> bool {
-        !self.dirty && (self.ahead == 0 || self.published)
+        !self.dirty && !self.hides_edits && (self.ahead == 0 || self.published)
     }
 }
 
@@ -104,14 +113,16 @@ impl Pool {
         if lease.is_some_and(|lease| lease.holder == holder) {
             return self.describe(index, Some(base));
         }
-        if !self.can_recycle(index, &path, base)? {
-            return Err(GitError::SlotTaken(index));
-        }
         let ground = Ground {
             branch,
             start: base,
             is_new: false,
         };
+        match self.fit(index, &path, base, &ground)? {
+            Fit::Free => {}
+            Fit::Busy => return Err(GitError::SlotTaken(index)),
+            Fit::Keeps => return Err(GitError::SlotKeeps(index)),
+        }
         recycle::recycle(self, &path, &ground)?;
         self.lease_out(index, holder, branch, base)
     }
@@ -145,6 +156,16 @@ impl Pool {
         Ok(released)
     }
 
+    pub fn hides_edits_of_nobody_here(&self, holders: &Holders) -> Result<bool, GitError> {
+        for slot in self.slots()? {
+            let lease = lease::read(&self.lease_path(slot.index))?;
+            if slot.hides_edits && !lease.is_some_and(|lease| holders.keeps(&lease)) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn let_go(&self, index: u8, path: &Path) -> Result<(), GitError> {
         lease::clear(&self.lease_path(index))?;
         if let Ok(folder) = File::open(path) {
@@ -155,7 +176,13 @@ impl Pool {
 
     pub fn recyclable(&self, index: u8, base: &str) -> Result<bool, GitError> {
         let path = self.existing(index)?;
-        self.can_recycle(index, &path, repo::revision(base)?)
+        let base = repo::revision(base)?;
+        let ground = Ground {
+            branch: base,
+            start: base,
+            is_new: true,
+        };
+        Ok(self.fit(index, &path, base, &ground)? == Fit::Free)
     }
 
     pub fn usage(&self, index: u8) -> Result<u64, GitError> {
@@ -168,6 +195,10 @@ impl Pool {
 
     pub(crate) fn lease_path(&self, index: u8) -> PathBuf {
         self.home.join(format!("slot-{index}.lease"))
+    }
+
+    pub(crate) fn brought_path(&self, index: u8) -> PathBuf {
+        self.home.join(format!("slot-{index}.brought.json"))
     }
 
     pub(crate) fn lock(&self) -> Result<File, GitError> {
@@ -238,18 +269,20 @@ impl Pool {
         let Some(repo) = self.linked(&path) else {
             return Ok(Slot {
                 index,
+                dirty: has_git_entry(&path),
                 path,
                 branch: None,
                 holder,
-                dirty: false,
                 ahead: 0,
                 published: false,
+                hides_edits: false,
             });
         };
         let ahead = match base {
             Some(base) => snapshot::ahead(&repo, base)?,
             None => 0,
         };
+        let hides_edits = hides_edits(&path)?;
         Ok(Slot {
             index,
             path,
@@ -258,21 +291,36 @@ impl Pool {
             dirty: !snapshot::statuses(&repo)?.is_empty(),
             ahead,
             published: ahead > 0 && snapshot::published(&repo)?,
+            hides_edits,
         })
     }
 
-    fn can_recycle(&self, index: u8, path: &Path, base: &str) -> Result<bool, GitError> {
+    pub(crate) fn fit(
+        &self,
+        index: u8,
+        path: &Path,
+        base: &str,
+        ground: &Ground<'_>,
+    ) -> Result<Fit, GitError> {
         if lease::read(&self.lease_path(index))?.is_some() {
-            return Ok(false);
+            return Ok(Fit::Busy);
         }
         let Some(repo) = self.linked(path) else {
-            return Ok(false);
+            return Ok(Fit::Busy);
         };
         let has_tracked_changes = snapshot::statuses(&repo)?
             .iter()
             .any(|file| !file.is_untracked());
-        Ok(!has_tracked_changes
-            && (snapshot::ahead(&repo, base)? == 0 || snapshot::published(&repo)?))
+        if has_tracked_changes
+            || (snapshot::ahead(&repo, base)? > 0 && !snapshot::published(&repo)?)
+        {
+            return Ok(Fit::Busy);
+        }
+        let sieve = self.sieve(index, path);
+        Ok(match recycle::would_lose(&repo, path, ground, &sieve)? {
+            true => Fit::Keeps,
+            false => Fit::Free,
+        })
     }
 
     fn lease_out(
@@ -296,6 +344,14 @@ impl Pool {
             Err(GitError::InvalidName(branch.to_owned()))
         }
     }
+}
+
+pub(crate) fn has_git_entry(slot: &Path) -> bool {
+    fs::symlink_metadata(slot.join(".git")).is_ok()
+}
+
+pub(crate) fn hides_edits(slot: &Path) -> Result<bool, GitError> {
+    Ok(!unseen_edits(&Git::at(slot), slot, |_| true)?.is_empty())
 }
 
 fn slot_index(name: &str) -> Option<u8> {

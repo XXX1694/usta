@@ -15,6 +15,8 @@ mod demo;
 mod demo_replies;
 mod drawings;
 mod held_time;
+mod journal;
+mod journal_calls;
 mod letters;
 mod open_files;
 mod phone_scenes;

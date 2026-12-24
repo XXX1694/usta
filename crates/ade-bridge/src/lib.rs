@@ -56,7 +56,7 @@ use engine::{Checks, Engine};
 use guards::Guards;
 use proofs::Proofs;
 use server::{Door, Shared};
-use supervisor::{News, keep_up};
+use supervisor::{Ended, News, keep_up};
 
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
@@ -135,22 +135,35 @@ impl Bridge {
             own: incoming.clone(),
         };
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
-        let engine = Arc::new(Mutex::new(Engine::new(bus.clone(), checks, received)));
+        let news = News::default();
+        let engine = Engine::new(bus.clone(), checks, news.clone(), received);
+        let engine = Arc::new(Mutex::new(engine));
         #[cfg(test)]
         let door = incoming.clone();
         let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
         let hatch = Door::open(served)?;
         let port = hatch.port()?;
-        let news = News::default();
         let tasks = vec![
-            keep_up(Part::Door, news.clone(), move || hatch.serve()),
+            keep_up(Part::Door, news.clone(), move || {
+                let served = hatch.serve();
+                async move {
+                    served.await;
+                    Ended::Broken
+                }
+            }),
             keep_up(Part::Engine, news.clone(), move || {
                 let engine = Arc::clone(&engine);
-                async move { engine.lock().await.run().await }
+                async move {
+                    engine.lock().await.run().await;
+                    Ended::Broken
+                }
             }),
             keep_up(Part::Proofs, news.clone(), move || {
                 let proofs = Arc::clone(&proofs);
-                async move { proofs.lock().await.collect().await }
+                async move {
+                    proofs.lock().await.collect().await;
+                    Ended::Broken
+                }
             }),
         ];
         forwarder.publish(port, &token)?;

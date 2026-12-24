@@ -148,7 +148,7 @@ fn create_branch(
                 GitError::InvalidName(_) => NOT_A_NAME,
                 _ => NOT_MADE,
             };
-            tracing::warn!(%error, "a branch was not created");
+            tracing::warn!(kind = %error.in_short(), "a branch was not created");
             cx.update(|window, cx| say(said, true, window, cx)).ok();
         })
         .detach();

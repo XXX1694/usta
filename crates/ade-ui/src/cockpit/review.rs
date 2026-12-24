@@ -196,7 +196,7 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
             perform(doing, GitAction::Push, seen).map_err(|fault| match doing.session {
                 Some(session) if leads_nowhere(&fault) => {
                     if let Err(error) = ade_git::restore_origin(root, before.as_deref()) {
-                        tracing::warn!(%error, "a wrong address of the server stays");
+                        tracing::warn!(kind = %error.in_short(), "a wrong address of the server stays");
                     }
                     Box::new(about_an_address(address, session, *fault))
                 }

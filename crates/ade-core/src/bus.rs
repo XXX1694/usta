@@ -1,8 +1,8 @@
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
+use tokio::sync::{broadcast, mpsc};
 
 use crate::activity::ActivityItem;
 use crate::checkpoint::{CheckpointNews, GoBack};
@@ -139,6 +139,19 @@ impl EventBus {
         self.publish(BusEvent::GoBack(Arc::new(wanted)))
     }
 
+    pub fn queue(&self, wanted: impl Fn(&BusEvent) -> bool + Send + Sync + 'static) -> BusQueue {
+        let (tell, heard) = mpsc::unbounded_channel();
+        let listening = self.listen(move |event| {
+            if wanted(event) {
+                let _ = tell.send(event.clone());
+            }
+        });
+        BusQueue {
+            heard,
+            _listening: listening,
+        }
+    }
+
     pub fn subscribe(&self) -> BusSubscription {
         BusSubscription {
             receiver: self.sender.subscribe(),
@@ -153,6 +166,21 @@ impl EventBus {
 impl Default for EventBus {
     fn default() -> Self {
         Self::new(Self::DEFAULT_CAPACITY)
+    }
+}
+
+pub struct BusQueue {
+    heard: mpsc::UnboundedReceiver<BusEvent>,
+    _listening: Listening,
+}
+
+impl BusQueue {
+    pub async fn recv(&mut self) -> Option<BusEvent> {
+        self.heard.recv().await
+    }
+
+    pub fn try_recv(&mut self) -> Option<BusEvent> {
+        self.heard.try_recv().ok()
     }
 }
 

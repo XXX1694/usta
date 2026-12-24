@@ -90,7 +90,7 @@ impl Cockpit {
             if let Some(pool) = pool
                 && let Err(error) = ade_git::rehouse(&new, &pool)
             {
-                tracing::warn!(%error, "the worktrees did not find the moved project");
+                tracing::warn!(kind = %error.in_short(), "the worktrees did not find the moved project");
             }
         })
         .detach();
