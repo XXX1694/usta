@@ -169,7 +169,7 @@ impl Cockpit {
         told: Trouble,
         cx: &mut Context<Self>,
     ) {
-        tracing::warn!(%error, told = %told.title, "the store failed");
+        tracing::warn!(%error, "the store failed");
         if error.is_damage_of_the_file() {
             self.keeping.is_hurt = true;
             cx.notify();

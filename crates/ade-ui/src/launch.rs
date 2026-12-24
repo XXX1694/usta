@@ -6,7 +6,7 @@ use anyhow::{Context as _, Result, bail};
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
-const JOURNAL: &str = "logs";
+const JOURNAL: &str = "usta-logs";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
@@ -183,7 +183,10 @@ mod tests {
             Some(PathBuf::from("/tmp/usta/worktrees"))
         );
         assert_eq!(smoke.worktrees_home(), None);
-        assert_eq!(own.journal_folder(), Some(PathBuf::from("/tmp/usta/logs")));
+        assert_eq!(
+            own.journal_folder(),
+            Some(PathBuf::from("/tmp/usta/usta-logs"))
+        );
         assert!(
             plain
                 .journal_folder()

@@ -123,7 +123,7 @@ impl Agent {
             arguments: call.arguments(),
             tool_use: Some(tool_use),
         });
-        tracing::info!(tool = %call.tool, failed = reply.failed, "{}", reply.text);
+        tracing::info!(tool = %call.tool, failed = reply.failed, "a tool of the demo answered");
     }
 }
 

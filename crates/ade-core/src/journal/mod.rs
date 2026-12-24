@@ -34,13 +34,12 @@ struct Journal {
 
 pub fn begin(folder: &Path, first: &str) -> io::Result<()> {
     let desk = Desk::open(folder.to_owned())?;
-    let count = desk.count();
+    last_words::listen(desk.count())?;
     let folder = folder.to_owned();
     if JOURNAL.set(Journal { desk, folder }).is_err() {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
     tell(first);
-    last_words::listen(count);
     panics::watch(|told| {
         if let Some(journal) = JOURNAL.get() {
             journal.desk.wait(AT_A_PANIC);
@@ -62,6 +61,12 @@ pub fn end(words: &str) {
         tell(words);
         journal.desk.wait(AT_THE_END);
     }
+}
+
+pub fn is_written() -> bool {
+    JOURNAL
+        .get()
+        .is_none_or(|journal| journal.desk.count().is_even())
 }
 
 pub fn folder() -> Option<&'static Path> {

@@ -1,5 +1,8 @@
 use std::ffi::c_int;
+use std::fs::{File, OpenOptions};
+use std::io;
 use std::mem::zeroed;
+use std::os::fd::{AsRawFd as _, IntoRawFd as _};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -23,21 +26,38 @@ static A_MILLISECOND: libc::timespec = libc::timespec {
     tv_nsec: 1_000_000,
 };
 static PLACE: AtomicI32 = AtomicI32::new(NOWHERE);
+static NOTHING: OnceLock<File> = OnceLock::new();
 static IS_TOLD: AtomicBool = AtomicBool::new(false);
 static COUNT: OnceLock<Arc<Count>> = OnceLock::new();
 
-pub(super) fn go_to(descriptor: c_int) {
-    PLACE.store(descriptor, Ordering::SeqCst);
+pub(super) fn go_to(file: &File) {
+    let place = PLACE.load(Ordering::SeqCst);
+    if place != NOWHERE {
+        unsafe {
+            libc::dup2(file.as_raw_fd(), place);
+            libc::fcntl(place, libc::F_SETFD, libc::FD_CLOEXEC);
+        }
+    }
 }
 
-pub(super) fn listen(count: Arc<Count>) {
-    if COUNT.set(count).is_err() {
-        return;
+pub(super) fn go_nowhere() {
+    if let Some(nothing) = NOTHING.get() {
+        go_to(nothing);
     }
+}
+
+pub(super) fn listen(count: Arc<Count>) -> io::Result<()> {
+    let nothing = OpenOptions::new().write(true).open("/dev/null")?;
+    let place = nothing.try_clone()?;
+    if NOTHING.set(nothing).is_err() || COUNT.set(count).is_err() {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    PLACE.store(place.into_raw_fd(), Ordering::SeqCst);
     let heard: extern "C" fn(c_int) = heard;
     for signal in DEADLY {
         answer(signal, heard as libc::sighandler_t);
     }
+    Ok(())
 }
 
 fn answer(signal: c_int, by: libc::sighandler_t) {

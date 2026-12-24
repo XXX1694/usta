@@ -4,6 +4,7 @@ use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
 use std::process::{self, Command};
 use std::thread;
+use std::time::Duration;
 
 use ade_core::journal::{self, FILE, Pen};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -17,6 +18,13 @@ const LINES: u32 = 3_000;
 fn begin(folder: &Path) {
     tracing_subscriber::registry().with(Pen::layer()).init();
     journal::begin(folder, "Usta 0.0.0 starts").unwrap();
+}
+
+#[derive(Debug)]
+#[allow(dead_code)]
+struct Config {
+    token: &'static str,
+    cookie: &'static str,
 }
 
 fn written(folder: &Path) -> String {
@@ -49,14 +57,28 @@ fn the_log_never_holds_the_mark() {
     tracing::warn!(text = ?said, "a message");
     tracing::warn!(answer = r#"400 {"error":"mark"}"#, "an answer");
     tracing::warn!("signed in as {person} in {}", home.display());
+    let config = Config {
+        token: "mark1",
+        cookie: "sid=mark2",
+    };
+    tracing::warn!(?config, error = ?config, "a struct");
+    tracing::warn!(token = "mark3", password = %"mark4", branch = "mark-5", pin = 4711, "fields");
+    tracing::warn!(error = ?std::io::Error::other("mark6"), "an error of its own");
+    tracing::warn!(error = %"a branch named mark-7 is there", "a branch was not created");
+    tracing::warn!(title = "Fire Mark on Monday", "a title");
+    let id = ade_core::SessionId::new();
+    tracing::warn!(session = %id, tries = 3, held = true, kind = "BranchExists", "what may stay");
     tracing::warn!("the last line is here");
     journal::end("Usta quits");
 
     let told = written(folder.path());
     assert!(told.contains("the last line is here"), "{told}");
     assert!(told.lines().last().unwrap().ends_with("Usta quits"));
-    assert!(told.contains("a folder is not there root=<path>"), "{told}");
-    assert!(told.contains("MARK_KEY=<key> password: <key>"), "{told}");
+    let stays = format!("what may stay session={id} tries=3 held=true kind=BranchExists");
+    assert!(told.contains(&stays), "{told}");
+    assert!(told.contains("a folder is not there root=…"), "{told}");
+    assert!(told.contains("cannot read MARK_KEY=<key>"), "{told}");
+    assert!(!told.contains("4711"), "{told}");
     for line in told.lines() {
         let line = line
             .replace("MARK_KEY=<key>", "")
@@ -81,6 +103,16 @@ fn a_panic_is_in_the_log_with_its_stack_and_without_the_text() {
         .name("usta-test".to_owned())
         .spawn(move || words[..3].len());
     assert!(broken.unwrap().join().is_err());
+    let nameless = |name: &str, dies: fn()| {
+        let thread = thread::Builder::new().name(name.to_owned()).spawn(dies);
+        assert!(thread.unwrap().join().is_err());
+    };
+    nameless("agent of /Users/anna/слово", || {
+        let who = "слово".to_owned();
+        panic!("no session for {who}");
+    });
+    nameless("usta-code", || std::panic::panic_any(42));
+    nameless("usta-lines", || panic!("attempt to add\nслово"));
     tracing::warn!("the others go on");
     journal::end("Usta quits");
 
@@ -99,6 +131,16 @@ fn a_panic_is_in_the_log_with_its_stack_and_without_the_text() {
         !told.contains("слово") && !told.contains("/Users/"),
         "{told}"
     );
+    let own_words = "in words of its own, which stay out of the log";
+    for (thread, words) in [
+        ("a thread", own_words),
+        ("usta-code", own_words),
+        ("usta-lines", "attempt to add"),
+    ] {
+        let panic = format!("PANIC in {thread} at crates/ade-core/tests/all/journal.rs:");
+        let line = told.lines().find(|line| line.contains(&panic)).unwrap();
+        assert!(line.ends_with(words), "{line}");
+    }
     assert!(told.contains("the others go on"), "{told}");
 }
 
@@ -112,7 +154,7 @@ fn die(way: &str) {
         _ => {
             let own = i32::try_from(process::id()).unwrap();
             unsafe { libc::kill(own, libc::SIGBUS) };
-            thread::sleep(std::time::Duration::from_secs(20));
+            thread::sleep(Duration::from_secs(20));
         }
     }
 }
@@ -154,4 +196,87 @@ fn the_last_line_before_a_crash_is_written() {
             last[1]
         );
     }
+}
+
+fn may_write(bytes: u64) {
+    let limit = libc::rlimit {
+        rlim_cur: bytes,
+        rlim_max: libc::RLIM_INFINITY,
+    };
+    unsafe {
+        libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+        assert_eq!(libc::setrlimit(libc::RLIMIT_FSIZE, &raw const limit), 0);
+    }
+}
+
+fn is_all_written() {
+    while !journal::is_written() {
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn fills_what_it_may(folder: &Path) {
+    is_all_written();
+    let size = || fs::metadata(folder.join(FILE)).unwrap().len();
+    may_write(size() + 2_000);
+    for number in 0..=200 {
+        tracing::warn!(number, "a line for which there may be no room");
+    }
+    is_all_written();
+}
+
+#[test]
+fn a_crash_after_a_failed_write_harms_no_other_file() {
+    const VICTIM: &str = "a file that was opened when the disk was full";
+    if let Some(folder) = env::var_os(FOLDER) {
+        let folder = Path::new(&folder);
+        begin(folder);
+        fills_what_it_may(folder);
+        let others: Vec<_> = (0..16)
+            .map(|number| {
+                let file = folder.join(format!("other-{number}"));
+                fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(file)
+                    .unwrap()
+            })
+            .collect();
+        die("a signal of somebody");
+        drop(others);
+        unreachable!("it was to die");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let others = || (0..16).map(|number| folder.path().join(format!("other-{number}")));
+    others().for_each(|other| fs::write(other, VICTIM).unwrap());
+    let died = Command::new(env::current_exe().unwrap())
+        .args(["--exact", thread::current().name().unwrap()])
+        .env(FOLDER, folder.path())
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&died.stdout);
+    assert_eq!(died.status.signal(), Some(libc::SIGBUS), "{said}");
+    for other in others() {
+        assert_eq!(fs::read_to_string(other).unwrap(), VICTIM);
+    }
+}
+
+#[test]
+fn lines_a_full_disk_did_not_take_are_counted() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    begin(folder.path());
+    fills_what_it_may(folder.path());
+    may_write(u64::MAX >> 1);
+    tracing::warn!("there is room again");
+    journal::end("Usta quits");
+
+    let told = written(folder.path());
+    let (_, after) = told.split_once("could not be written").unwrap();
+    assert!(told.contains(" lines before this one could not be written"));
+    assert!(after.contains("there is room again"), "{told}");
+    let is_whole = |line: &str| line.starts_with("2026-") || line.starts_with("20");
+    assert!(told.lines().all(is_whole), "{told}");
 }

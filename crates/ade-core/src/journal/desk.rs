@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 
 use super::book::{Book, LONGEST};
 use super::entry::{Entry, said};
-use super::last_words;
 use crate::time;
 
 const WAITING: usize = 4_096;
@@ -103,6 +102,7 @@ struct Writer {
     count: Arc<Count>,
     last: Option<Entry>,
     repeated: u64,
+    unwritten: u64,
 }
 
 impl Writer {
@@ -112,6 +112,7 @@ impl Writer {
             count,
             last: None,
             repeated: 0,
+            unwritten: 0,
         }
     }
 
@@ -164,8 +165,16 @@ impl Writer {
     }
 
     fn put_down(&mut self, line: &str) {
-        if let Ok(descriptor) = self.book.write(line) {
-            last_words::go_to(descriptor);
+        let missing = match self.unwritten {
+            0 => String::new(),
+            lost => said(
+                time::now(),
+                &format!("{lost} lines before this one could not be written"),
+            ),
+        };
+        match self.book.write(&format!("{missing}{line}")) {
+            Ok(()) => self.unwritten = 0,
+            Err(_) => self.unwritten += 1,
         }
     }
 }

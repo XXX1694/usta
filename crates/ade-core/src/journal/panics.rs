@@ -10,7 +10,9 @@ use crate::{time, veil};
 
 const MOST_FRAMES: usize = 64;
 const WITHOUT_A_NAME: &str = "__mh_execute_header";
-const UNKNOWN: &str = "for a reason it did not tell";
+const UNKNOWN: &str = "in words of its own, which stay out of the log";
+const A_THREAD: &str = "a thread";
+const OWN_THREADS: [&str; 3] = ["main", "usta", "tokio"];
 const MACHINERY: [&str; 10] = [
     "__rustc::",
     "std::backtrace",
@@ -33,15 +35,14 @@ pub(super) fn watch(tell: impl Fn(String) + Send + Sync + 'static) {
 }
 
 fn told(info: &PanicHookInfo<'_>, stack: &Backtrace) -> String {
-    let words = info.payload_as_str().map(veil::panicked);
+    let words = info.payload_as_str().and_then(veil::panicked);
     let place = info.location().map_or_else(String::new, |place| {
         let file = place_in_the_code(place.file());
         format!(" at {file}:{}:{}", place.line(), place.column())
     });
-    let thread = thread::current();
     let whole = format!(
         "PANIC in {}{place}: {}",
-        thread.name().unwrap_or("a thread without a name"),
+        named(thread::current().name()),
         words.as_deref().unwrap_or(UNKNOWN)
     );
     let mut told = said(time::now(), &whole);
@@ -54,6 +55,14 @@ fn told(info: &PanicHookInfo<'_>, stack: &Backtrace) -> String {
         offsets().join(" ")
     );
     told
+}
+
+fn named(thread: Option<&str>) -> &str {
+    let is_plain = |it: char| it.is_ascii_lowercase() || it.is_ascii_digit() || it == '-';
+    let is_ours = |name: &&str| {
+        OWN_THREADS.iter().any(|own| name.starts_with(own)) && name.chars().all(is_plain)
+    };
+    thread.filter(is_ours).unwrap_or(A_THREAD)
 }
 
 fn offsets() -> Vec<String> {
