@@ -3,6 +3,7 @@ use super::*;
 fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
     Work {
         working,
+        left_running: 0,
         running,
         queued,
         is_kept: true,
@@ -38,6 +39,29 @@ fn the_warning_counts_what_would_be_stopped() {
         warned(0, 1, 2).as_deref(),
         Some("One terminal is still running and will be stopped. 2 queued messages will be lost.")
     );
+}
+
+#[test]
+fn a_command_left_running_is_no_agent_at_work() {
+    let left = |working: usize, left_running: usize, running: usize| Work {
+        left_running,
+        ..work(working, running, 0)
+    };
+    assert_eq!(
+        warning(&left(0, 1, 1)).as_deref(),
+        Some(
+            "One agent left a command running. One terminal is still running and will be stopped."
+        )
+    );
+    assert_eq!(
+        warning(&left(1, 2, 3)).as_deref(),
+        Some(
+            "One agent is still working. 2 agents left commands running. 3 terminals are still \
+             running and will be stopped."
+        )
+    );
+    let told = parting(Why::LogOut, &left(1, 1, 2)).unwrap();
+    assert_eq!(told.title, "2 agents stop when you log out");
 }
 
 #[test]
