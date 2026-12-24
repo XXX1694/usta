@@ -163,8 +163,12 @@ async fn guarded(rig: &Rig, session: &TaskSession) -> Duration {
     began.elapsed()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody() {
+struct Read {
+    answered_meanwhile: usize,
+    slowest: Duration,
+}
+
+async fn a_hundred_megabytes_are_read() -> Read {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("session.jsonl");
     a_hundred_megabytes(&path);
@@ -185,6 +189,7 @@ async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody(
     rig.bus.publish_session(other.clone());
     let start = json!({ "source": "startup", "transcript_path": path });
     rig.told("SessionStart", start).await;
+    let mut answered_meanwhile = 0;
     let mut slowest = Duration::ZERO;
     for number in 0..100 {
         let call = hook("PreToolUse", bash(&format!("toolu_{number}"), "ls"));
@@ -198,8 +203,8 @@ async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody(
         if rig.rows().iter().any(|row| row.summary == words[2]) {
             break;
         }
+        answered_meanwhile += 1;
     }
-    assert!(slowest < A_MOMENT, "{slowest:?}");
     if rig.rows().iter().all(|row| row.summary != words[2]) {
         let is_last = |event: &BusEvent| match event {
             BusEvent::Trace(row) => (row.summary == words[2]).then_some(()),
@@ -211,10 +216,26 @@ async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody(
     rows.retain(|row| row.kind == TraceKind::Message);
     let told: Vec<&str> = rows.iter().map(|row| row.summary.as_str()).collect();
     assert_eq!(told, words);
+    Read {
+        answered_meanwhile,
+        slowest,
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_database_that_breaks_does_not_silence_the_bridge() {
+async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody() {
+    let answers = a_hundred_megabytes_are_read().await.answered_meanwhile;
+    assert!(answers >= 3, "only {answers} answers");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+async fn sharp_no_answer_waits_a_second_for_a_hundred_megabytes() {
+    let slowest = a_hundred_megabytes_are_read().await.slowest;
+    assert!(slowest < A_MOMENT, "{slowest:?}");
+}
+
+async fn answers_with_a_broken_database() -> Vec<Duration> {
     let mut rig = rig().await;
     let path = rig.home.path().join("usta.db");
     let filling: Vec<BusEvent> = (0..50)
@@ -234,16 +255,32 @@ async fn a_database_that_breaks_does_not_silence_the_bridge() {
         let mut file = OpenOptions::new().write(true).open(file).unwrap();
         file.write_all(&vec![0xa5; length]).unwrap();
     }
+    let mut took = Vec::new();
     for number in 0..40 {
         let call = hook("PreToolUse", bash(&format!("toolu_{number}"), "ls"));
         assert_eq!(rig.send("/notify/PreToolUse", &call).await.0, 204);
         let began = Instant::now();
         assert_eq!(rig.send("/ask/PreToolUse", &call).await.0, 204);
-        assert!(began.elapsed() < A_MOMENT);
+        took.push(began.elapsed());
     }
+    took.sort_unstable();
     assert!(!recorder.flush().await, "the database is broken for real");
     rig.quiet().await;
     let commands = rig.rows();
     let commands = commands.iter().filter(|row| row.kind == TraceKind::Command);
     assert_eq!(commands.count(), 40);
+    took
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_database_that_breaks_does_not_silence_the_bridge() {
+    let took = answers_with_a_broken_database().await;
+    assert!(took[took.len() / 2] < A_MOMENT, "{took:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+async fn sharp_no_answer_waits_a_second_for_a_broken_database() {
+    let took = answers_with_a_broken_database().await;
+    assert!(took[took.len() - 1] < A_MOMENT, "{took:?}");
 }

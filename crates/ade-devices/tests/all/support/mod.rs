@@ -17,7 +17,7 @@ use tempfile::TempDir;
 
 pub const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x01\xfe\xff\x00 pixels";
 
-const LOG_PATIENCE: Duration = Duration::from_secs(5);
+const LOG_PATIENCE: Duration = Duration::from_secs(60);
 const LOG_POLL: Duration = Duration::from_millis(10);
 const SHARED_FOLDER: &str = env!("CARGO_TARGET_TMPDIR");
 

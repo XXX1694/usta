@@ -6,6 +6,7 @@ use crate::backup;
 use crate::error::GitError;
 use crate::foresight::names_in;
 use crate::hidden::ignored_where_it_comes;
+use crate::limit::Limit;
 use crate::only_here::Sieve;
 use crate::pool::{Ground, Pool, hides_edits};
 use crate::repo;
@@ -27,7 +28,7 @@ pub(crate) fn recycle(pool: &Pool, path: &Path, ground: &Ground<'_>) -> Result<(
         .ok_or_else(|| GitError::OutsidePool(path.to_path_buf()))?;
     let main = Git::at(&pool.repo);
     if !main.text(&["remote"])?.is_empty() {
-        let _ = main.finishes_within(&["fetch", "--quiet"], FETCH_LIMIT);
+        let _ = main.finishes_within(&["fetch", "--quiet"], &Limit::of(FETCH_LIMIT));
     }
     let slot = Git::at(path);
     if !snapshot::statuses(&repo)?.is_empty() {

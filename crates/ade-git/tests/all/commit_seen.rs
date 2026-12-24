@@ -1,4 +1,5 @@
 use std::fs;
+use std::time::{Duration, SystemTime};
 
 use crate::support::Repo;
 use ade_git::{
@@ -156,6 +157,10 @@ fn a_commit_the_checks_refuse_leaves_nothing_staged() {
 #[test]
 fn a_locked_index_is_told_before_anything_else() {
     let repo = Repo::new();
+    let long_ago = SystemTime::now() - Duration::from_secs(60);
+    let known = fs::File::open(repo.path("README.md")).unwrap();
+    known.set_modified(long_ago).unwrap();
+    repo.git(&["update-index", "--refresh"]);
     let look = look(&repo);
     repo.write("cart.js", "one\n");
     fs::write(repo.path(".git/index.lock"), "").unwrap();

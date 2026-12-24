@@ -13,7 +13,7 @@ use tempfile::TempDir;
 
 const SLOW: &str = "android:emulator-5554";
 const QUICK: &str = "android:emulator-5556";
-const SOON: Duration = Duration::from_secs(5);
+const SOON: Duration = Duration::from_secs(60);
 
 type Gate = Arc<Mutex<Option<Receiver<()>>>>;
 

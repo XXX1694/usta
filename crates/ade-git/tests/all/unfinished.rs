@@ -1,8 +1,8 @@
 use std::path::Path;
-use std::time::Duration;
+use std::thread;
 
-use crate::support::{Repo, git, try_git, write};
-use ade_git::{Brought, GitError, Halfway, bring_in, bring_in_within};
+use crate::support::{LONG, Repo, git, try_git, wait_for, write};
+use ade_git::{Brought, GitError, Halfway, Limit, bring_in, bring_in_within};
 
 fn a_colleague_pushes(repo: &Repo, file: &str, text: &str) {
     let other = repo.base.join("colleague");
@@ -98,6 +98,18 @@ fn nothing_else_that_is_under_way_is_touched() {
     }
 }
 
+fn stopped_once_its_hook_runs(repo: &Repo, hook: &str) -> Result<Brought, GitError> {
+    let sign = repo.base.join("started");
+    repo.hook(hook, &format!("touch '{}'\nsleep 60", sign.display()));
+    let limit = Limit::of(LONG);
+    thread::scope(|scope| {
+        let brings = scope.spawn(|| bring_in_within(&repo.root, &limit));
+        wait_for(&sign);
+        limit.end();
+        brings.join().unwrap()
+    })
+}
+
 #[test]
 fn a_merge_that_hangs_is_stopped_and_leaves_no_trace() {
     for hook in ["pre-merge-commit", "commit-msg"] {
@@ -107,10 +119,9 @@ fn a_merge_that_hangs_is_stopped_and_leaves_no_trace() {
         repo.write("draft.txt", "one\n");
         repo.commit_all("mine");
         repo.write("draft.txt", "not committed\n");
-        repo.hook(hook, "sleep 60");
         let before = state(&repo.root);
 
-        let stopped = bring_in_within(&repo.root, Duration::from_millis(1500));
+        let stopped = stopped_once_its_hook_runs(&repo, hook);
 
         assert!(
             matches!(stopped, Err(GitError::MergeStopped(_))),
@@ -128,8 +139,7 @@ fn a_merge_that_is_done_counts_although_what_follows_it_hangs() {
     a_colleague_pushes(&repo, "README.md", "# Theirs\n");
     repo.write("notes.txt", "one\n");
     repo.commit_all("mine");
-    repo.hook("post-merge", "sleep 60");
-    let brought = bring_in_within(&repo.root, Duration::from_millis(1500)).unwrap();
+    let brought = stopped_once_its_hook_runs(&repo, "post-merge").unwrap();
     assert_eq!(brought, Brought::Commits(1));
     assert_eq!(repo.read("README.md"), "# Theirs\n");
     assert!(state(&repo.root).0.is_empty());

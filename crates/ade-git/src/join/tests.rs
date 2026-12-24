@@ -31,7 +31,7 @@ fn on_the_side(root: &Path, file: &str, text: &str) {
 }
 
 fn without_foresight(root: &Path) -> Result<Joined, GitError> {
-    join_foreseen(root, &[], "side", LIMIT, Foresight::Unknown)
+    join_foreseen(root, &[], "side", &Limit::of(LIMIT), Foresight::Unknown)
 }
 
 #[test]
