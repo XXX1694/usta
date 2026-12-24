@@ -1,30 +1,38 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::time::Instant;
+use std::sync::atomic::AtomicU64;
 
-use ade_core::{AgentStatus, EventBus, GoBack, ProjectId, TaskSession, UserReply};
+use ade_core::{
+    AgentStatus, EventBus, EventId, GoBack, ProjectId, TaskSession, TraceEvent, TraceKind,
+    TracePayload, UserReply,
+};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, error::SendError, unbounded_channel};
 use tokio::sync::{Mutex, oneshot};
+use tokio::time::Instant;
 
 use super::Live;
 use super::gates::Checks;
 use super::keeper::Told;
+use super::neighbours::{Neighbours, Seen};
 use crate::event::HookKind;
 use crate::server::Incoming;
 use crate::supervisor::{Ended, Kept, News, Part, keep_up};
+
+const MISSED: &str = "Usta missed a moment of this chat";
+const MISSED_WHAT: &str = "Something Claude Code told could not be read. The terminal has it all.";
 
 pub(super) struct Desk {
     pub(super) bus: EventBus,
     pub(super) checks: Checks,
     pub(super) news: News,
+    pub(super) neighbours: Neighbours,
 }
 
 pub(super) enum Errand {
     Hook(Box<Incoming>),
     Window(Arc<TaskSession>),
     Reply(Arc<UserReply>),
-    GoBack(Arc<GoBack>, Vec<PathBuf>),
+    GoBack(Arc<GoBack>),
     Files(Told),
     AreYouThere(oneshot::Sender<()>),
     Round,
@@ -46,23 +54,6 @@ impl Errand {
     }
 }
 
-#[derive(Default)]
-struct Seen {
-    is_at_work: AtomicBool,
-    is_watched: AtomicBool,
-    beginnings: AtomicUsize,
-    is_busy: AtomicBool,
-    done: AtomicU64,
-}
-
-impl Seen {
-    fn moves_on(&self, last: &AtomicU64) -> bool {
-        let done = self.done.load(Ordering::SeqCst);
-        let has_moved = last.swap(done, Ordering::SeqCst) != done;
-        has_moved || !self.is_busy.load(Ordering::SeqCst)
-    }
-}
-
 type Errands = Arc<Mutex<UnboundedReceiver<Errand>>>;
 
 pub(super) struct Room {
@@ -75,24 +66,29 @@ pub(super) struct Room {
 }
 
 impl Room {
-    pub(super) fn of(session: &TaskSession) -> Self {
+    pub(super) fn of(session: &TaskSession, neighbours: &Neighbours) -> Self {
+        let seen: Arc<Seen> = Arc::default();
+        neighbours.moves_in(session.id, session.project_root.clone(), Arc::clone(&seen));
         Self {
             folder: session.project_root.clone(),
             project: session.project_id,
             live: Arc::new(Mutex::new(Live::new(session.clone()))),
-            seen: Arc::default(),
+            seen,
             queue: None,
             worker: None,
         }
     }
 
-    pub(super) fn is_at_work(&self) -> bool {
-        self.seen.is_at_work.load(Ordering::SeqCst)
-            || self.seen.beginnings.load(Ordering::SeqCst) > 0
+    pub(super) fn learns_of(&mut self, session: &TaskSession, neighbours: &Neighbours) {
+        self.project = session.project_id;
+        if self.folder != session.project_root {
+            self.folder.clone_from(&session.project_root);
+            neighbours.moves_in(session.id, self.folder.clone(), Arc::clone(&self.seen));
+        }
     }
 
     pub(super) fn is_watched(&self) -> bool {
-        self.seen.is_watched.load(Ordering::SeqCst)
+        self.seen.is_watched()
     }
 
     pub(super) fn has_a_queue(&self) -> bool {
@@ -101,7 +97,7 @@ impl Room {
 
     pub(super) fn give(&mut self, errand: Errand, desk: &Arc<Desk>) {
         if errand.begins_work() {
-            self.seen.beginnings.fetch_add(1, Ordering::SeqCst);
+            self.seen.will_begin();
         }
         let errand = match &self.queue {
             Some(queue) => match queue.send(errand) {
@@ -147,21 +143,20 @@ impl Room {
 async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: Arc<Desk>) -> Ended {
     let mut live = live.lock().await;
     let mut errands = errands.lock().await;
+    if live.at_hand.is_some() {
+        desk.bus.publish_trace(live.missed_something());
+    }
     live.settle_what_was_at_hand(&desk.bus);
-    seen.is_busy.store(false, Ordering::SeqCst);
+    seen.is_busy(false);
     while let Some(errand) = errands.recv().await {
         if errand.begins_work() {
-            seen.beginnings.fetch_sub(1, Ordering::SeqCst);
-            seen.is_at_work.store(true, Ordering::SeqCst);
+            seen.begins();
         }
-        seen.is_busy.store(true, Ordering::SeqCst);
+        seen.is_busy(true);
         live.does(errand, &desk).await;
-        seen.done.fetch_add(1, Ordering::SeqCst);
-        seen.is_busy.store(false, Ordering::SeqCst);
+        seen.is_busy(false);
         let works = live.session.agent_status == AgentStatus::Working;
-        seen.is_at_work.store(live.is_at_work(), Ordering::SeqCst);
-        seen.is_watched
-            .store(works || live.is_at_work(), Ordering::SeqCst);
+        seen.stands(live.is_at_work(), works || live.is_at_work());
         if live.session.agent_status.is_ended() && errands.is_empty() {
             errands.close();
         }
@@ -170,6 +165,15 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
 }
 
 impl Live {
+    fn missed_something(&self) -> TraceEvent {
+        let session = self.session.id;
+        let text = MISSED_WHAT.to_owned();
+        self.trace(TraceKind::Error, MISSED)
+            .with_id(EventId::derived(session, MISSED))
+            .with_payload(TracePayload::Text { text })
+            .finished()
+    }
+
     fn settle_what_was_at_hand(&mut self, bus: &EventBus) {
         if let Some(before) = self.at_hand.take() {
             self.settle(&before, bus);
@@ -196,8 +200,8 @@ impl Live {
                 }
                 self.reply(&reply, bus);
             }
-            Errand::GoBack(wanted, others_at_work) => {
-                self.go_back(&wanted, others_at_work, &desk.checks, bus);
+            Errand::GoBack(wanted) => {
+                self.go_back(&wanted, desk.neighbours.clone(), &desk.checks, bus);
             }
             Errand::Files(Told::WentBack(fact)) => self.brought_back = Some(fact),
             Errand::Files(Told::NotKept(reason)) => self.files_are_not_kept(reason, bus),

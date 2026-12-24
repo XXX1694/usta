@@ -70,6 +70,26 @@ fn a_bridge_that_fell_is_one_line_in_the_window_however_often(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_single_session_that_stays_silent_is_not_called_heard_again(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    stand.opens(cx);
+    let (falls, heard) = watch::channel(Falls::default());
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.hears(heard, cx));
+    frame(cx);
+    falls.send_modify(|falls| falls.fell(Part::Session, "why", Instant::now()));
+    wait_until(cx, "the silent one to be told", |cx| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        told(&stand, cx).as_deref() == Some("Usta does not hear one of the agents")
+    });
+    falls.send_modify(|falls| falls.stands(Part::Session));
+    wait_until(cx, "it to be heard again", |cx| {
+        told(&stand, cx).as_deref() == Some(LOST)
+    });
+}
+
+#[gpui_kit::test]
 fn a_changed_address_is_one_line_until_it_is_right_again(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
     stand.opens(cx);
