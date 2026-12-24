@@ -50,7 +50,7 @@ pub fn run(launch: Launch) -> Result<()> {
     offscreen::check()?;
     init_tracing();
     if launch.scene.is_some() {
-        time::hold(Scene::held_at());
+        time::hold_for_all(Scene::held_at());
     }
     let claimed = match launch.bridge_home() {
         Some(home) => match instance::claim(&home) {

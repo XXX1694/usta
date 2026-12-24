@@ -313,7 +313,7 @@ impl Operator {
         self.clock.move_to(at);
         if let Some(held) = self.held {
             let passed = TimeDelta::from_std(at).unwrap_or_default();
-            time::hold(held + passed);
+            time::hold_for_all(held + passed);
         }
         self.settle(cx).await;
         self.kit(PUMP, cx);
