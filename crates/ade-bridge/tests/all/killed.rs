@@ -15,7 +15,7 @@ use ade_core::{
 };
 use serde_json::{Value, json};
 
-use crate::support::{self, bash, by, hook, rig, waiting_card};
+use crate::support::{self, bash, by, hook, macos_has_looked_at, rig, waiting_card};
 
 const A_GUARD_WAITS: Duration = Duration::from_secs(4);
 const HOST_AT: &str = "USTA_TEST_HOSTS_A_BRIDGE_AT";
@@ -134,11 +134,6 @@ fn script(command: &mut Command, session: SessionId, payload: &[u8]) -> Child {
         .unwrap();
     child.stdin.take().unwrap().write_all(payload).unwrap();
     child
-}
-
-fn macos_has_looked_at(script: &Path) {
-    let mut first = Command::new(script);
-    assert!(first.env_remove("USTA_SESSION").status().unwrap().success());
 }
 
 fn silent_end(child: Child) -> Duration {

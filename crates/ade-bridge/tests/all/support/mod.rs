@@ -1,6 +1,7 @@
 pub mod team;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -103,6 +104,12 @@ pub fn report(id: &str) -> Value {
          <status>completed</status>\n<summary>Agent \"Add the sub function\" finished</summary>\n\
          <result>Added sub &amp; its test.</result>\n</task-notification>"
     ) })
+}
+
+pub fn macos_has_looked_at(script: &Path) {
+    let mut first = Command::new(script);
+    let looked = first.env_remove("USTA_SESSION").stdin(Stdio::null());
+    assert!(looked.status().unwrap().success());
 }
 
 pub fn waiting_card(event: &BusEvent) -> Option<TraceEvent> {

@@ -124,7 +124,9 @@ impl Bridge {
         patience: Duration,
     ) -> Result<Self, BridgeError> {
         let forwarder = Forwarder::at(home);
-        forwarder.write_script()?;
+        if forwarder.write_script()? {
+            forwarder.let_macos_look();
+        }
         let token = new_token()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let checks = Checks {

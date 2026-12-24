@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use ade_core::{BusEvent, PermissionDecision, TraceKind, TracePayload, UserReply};
 use serde_json::{Value, json};
 
-use crate::support::{bash, fixture, hook, rig, waiting_card};
+use crate::support::{bash, fixture, hook, macos_has_looked_at, rig, waiting_card};
 
 fn run(script: &Path, arguments: &[&str], session: Option<&str>, payload: &str) -> Output {
     let mut command = Command::new(script);
@@ -35,6 +35,7 @@ fn run(script: &Path, arguments: &[&str], session: Option<&str>, payload: &str) 
 async fn the_hook_script_carries_events_and_answers_between_claude_code_and_usta() {
     let mut rig = rig().await;
     let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
     let session = rig.session.id.to_string();
     let steps = fixture("edits.jsonl");
     let prompt = steps
@@ -174,6 +175,7 @@ async fn the_hook_script_is_silent_when_usta_is_not_running() {
 async fn a_question_that_waits_is_let_go_when_the_person_quits_usta() {
     let mut rig = rig().await;
     let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
     let session = rig.session.id.to_string();
     let body = hook("PermissionRequest", bash("toolu_1", "make"));
     let waiting = tokio::task::spawn_blocking(move || {

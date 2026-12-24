@@ -1,8 +1,10 @@
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 use ade_project::safe::{private_folder, replace_as};
+use tokio::process::Command;
 
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
@@ -36,15 +38,28 @@ impl Forwarder {
         }
     }
 
-    pub fn write_script(&self) -> io::Result<()> {
+    pub fn write_script(&self) -> io::Result<bool> {
         if let Some(folder) = self.script.parent() {
             fs::create_dir_all(folder)?;
         }
         let text = script(&self.endpoint, &self.pass);
         if fs::read_to_string(&self.script).is_ok_and(|written| written == text) {
-            return Ok(());
+            return Ok(false);
         }
-        replace_as(&self.script, text.as_bytes(), Some(0o755))
+        replace_as(&self.script, text.as_bytes(), Some(0o755))?;
+        Ok(true)
+    }
+
+    pub(crate) fn let_macos_look(&self) {
+        let look = Command::new(&self.script)
+            .env_remove(SESSION_VARIABLE)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        if let Err(error) = look {
+            tracing::warn!(%error, "the hook script does not run");
+        }
     }
 
     pub fn publish(&self, port: u16, token: &str) -> io::Result<()> {

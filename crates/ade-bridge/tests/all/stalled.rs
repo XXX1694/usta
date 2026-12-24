@@ -12,7 +12,7 @@ use ade_core::{PermissionDecision, TracePayload, UserReply};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
-use crate::support::{hook, rig, waiting_card};
+use crate::support::{hook, macos_has_looked_at, rig, waiting_card};
 
 fn started(script: &Path, arguments: &[&str], session: &str, payload: &str) -> Child {
     let mut child = Command::new(script)
@@ -58,12 +58,7 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
     let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
     let script = &forwarder.script;
     let guard = ["guard", "PreToolUse"];
-    let mut unseen = Command::new(script);
-    unseen
-        .args(guard)
-        .env_remove("USTA_SESSION")
-        .stdin(Stdio::null());
-    assert!(unseen.status().unwrap().success());
+    macos_has_looked_at(script);
     let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
     assert_eq!(said, "");
     assert!(first < Duration::from_secs(4), "{first:?}");
@@ -87,6 +82,7 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
 async fn an_usta_that_answers_again_is_asked_again() {
     let rig = rig().await;
     let forwarder = rig.bridge.forwarder().clone();
+    macos_has_looked_at(&forwarder.script);
     std::fs::write(forwarder.stalled(), "0\n").unwrap();
     let session = rig.session.id.to_string();
     let call = hook(
@@ -113,6 +109,7 @@ fn changed(home: &Path, script: &Path, line: &str, with: &str) -> PathBuf {
     std::fs::write(&hurried, text).unwrap();
     let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
     std::fs::set_permissions(&hurried, executable).unwrap();
+    macos_has_looked_at(&hurried);
     hurried
 }
 
@@ -186,6 +183,7 @@ async fn an_usta_that_breaks_every_call_is_not_asked_for_ever() {
 async fn a_hook_that_claude_code_ends_leaves_nobody_waiting() {
     let mut rig = rig().await;
     let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
     let session = rig.session.id.to_string();
     let request = hook(
         "PermissionRequest",
