@@ -206,6 +206,10 @@ impl TeamView {
             });
         let hover = fill::hover(cx);
         let id = last.id();
+        let count_ink = match self.lit == Some(id) {
+            true => fill::idle_lit(cx),
+            false => fill::idle(cx),
+        };
         let icon = |icon: IconName| {
             h_flex()
                 .flex_none()
@@ -239,7 +243,7 @@ impl TeamView {
                         div()
                             .flex_none()
                             .ml(space::S2)
-                            .text_color(fill::idle(cx))
+                            .text_color(count_ink)
                             .child(more)
                     }))
                     .child(icon(IconName::ChevronRight)),

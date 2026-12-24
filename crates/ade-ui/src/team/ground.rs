@@ -254,7 +254,7 @@ impl TeamView {
             ticks: ticks
                 .filter(|_| has_lines)
                 .map(|(at, _)| at)
-                .filter(|at| *at < 1.0)
+                .filter(|at| far_from(Some(1.0), *at, lanes) > 0.0)
                 .collect(),
             line: self.line_of_now(around),
             share: around.turn.time,
