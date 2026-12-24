@@ -1,13 +1,18 @@
 use std::collections::HashMap;
+use std::pin::pin;
 use std::sync::{Arc, PoisonError, RwLock};
+use std::time::Duration;
 
 use ade_core::{BusEvent, EventBus, Listening, SessionId};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
+use tokio::sync::Notify;
 
 use crate::agent::Agent;
 use crate::event::{HookEvent, HookKind};
 use crate::{orchestrator_guard, window_guard};
+
+const MEETS_IT_WITHIN: Duration = Duration::from_millis(1_500);
 
 #[derive(Clone, Copy)]
 struct Duty {
@@ -15,7 +20,11 @@ struct Duty {
     since: DateTime<Utc>,
 }
 
-type Duties = RwLock<HashMap<SessionId, Duty>>;
+#[derive(Default)]
+struct Duties {
+    known: RwLock<HashMap<SessionId, Duty>>,
+    met: Notify,
+}
 
 pub(crate) struct Guards {
     duties: Arc<Duties>,
@@ -32,21 +41,42 @@ impl Guards {
         }
     }
 
-    fn hands_over(&self, session: SessionId) -> bool {
-        let duties = self.duties.read().unwrap_or_else(PoisonError::into_inner);
-        duties.get(&session).is_some_and(|duty| duty.hands_over)
+    async fn hands_over(&self, session: SessionId) -> bool {
+        let known = async {
+            loop {
+                let met = self.duties.met.notified();
+                let mut met = pin!(met);
+                met.as_mut().enable();
+                if let Some(duty) = self.duties.of(session) {
+                    return duty.hands_over;
+                }
+                met.await;
+            }
+        };
+        let told = tokio::time::timeout(MEETS_IT_WITHIN, known).await;
+        told.unwrap_or_else(|_| {
+            tracing::warn!(%session, "a guard does not know this session and lets it pass");
+            false
+        })
     }
 
-    pub(crate) fn refusal(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
+    pub(crate) async fn refusal(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
         let HookKind::PreToolUse(call) = &event.kind else {
             return None;
         };
-        window_guard::verdict(&call.tool_name, &call.tool_input).or_else(|| {
-            let is_bound = self.hands_over(session) && Agent::of(&event.common).is_main();
-            is_bound
-                .then(|| orchestrator_guard::verdict(&call.tool_name, &call.tool_input))
-                .flatten()
-        })
+        let window = window_guard::verdict(&call.tool_name, &call.tool_input);
+        if window.is_some() || !Agent::of(&event.common).is_main() {
+            return window;
+        }
+        let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input)?;
+        self.hands_over(session).await.then_some(ban)
+    }
+}
+
+impl Duties {
+    fn of(&self, session: SessionId) -> Option<Duty> {
+        let known = self.known.read().unwrap_or_else(PoisonError::into_inner);
+        known.get(&session).copied()
     }
 }
 
@@ -57,15 +87,17 @@ fn learn(duties: &Duties, event: &BusEvent) {
                 hands_over: session.orchestrates && !session.team_by_size,
                 since: session.updated_at,
             };
-            let mut duties = duties.write().unwrap_or_else(PoisonError::into_inner);
-            let known = duties.entry(session.id).or_insert(told);
-            if told.since >= known.since {
-                *known = told;
+            let mut known = duties.known.write().unwrap_or_else(PoisonError::into_inner);
+            let duty = known.entry(session.id).or_insert(told);
+            if told.since >= duty.since {
+                *duty = told;
             }
+            drop(known);
+            duties.met.notify_waiters();
         }
         BusEvent::SessionDeleted(id) => {
-            let mut duties = duties.write().unwrap_or_else(PoisonError::into_inner);
-            duties.remove(id);
+            let mut known = duties.known.write().unwrap_or_else(PoisonError::into_inner);
+            known.remove(id);
         }
         _ => {}
     }

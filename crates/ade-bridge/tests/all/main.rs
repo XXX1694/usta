@@ -8,6 +8,7 @@ mod checkpoints;
 mod compact;
 mod crew;
 mod crowd;
+mod doors;
 mod ended;
 mod endings;
 mod events;

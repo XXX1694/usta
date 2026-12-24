@@ -2,18 +2,23 @@ use std::time::Duration;
 
 use ade_core::SessionId;
 use axum::body::Bytes;
+use axum::extract::rejection::BytesRejection;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use super::{Incoming, Looked, Shared, admitted, event, looks};
+use super::{Incoming, Looked, Shared, event, looks, session_in};
+use crate::denial::denied;
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
 use crate::patience::Patience;
 use crate::visit::Visit;
 
+const GUARDED: &str = "PreToolUse";
+const TOO_LARGE: &str = "This call is too large for Usta to check, so it does not run. Do the same \
+in smaller parts.";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const PAUSES_WHEN_LOST: [Duration; 4] = [
     Duration::ZERO,
@@ -110,23 +115,27 @@ pub(super) async fn ask(
     State(shared): State<Shared>,
     Path(hook): Path<String>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Result<Bytes, BytesRejection>,
 ) -> Response {
-    let session = match admitted(&shared, &headers) {
-        Ok(session) => session,
-        Err(status) => return status.into_response(),
+    let Some(session) = session_in(&headers) else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    let body = match body {
+        Ok(body) => body,
+        Err(_) if hook == GUARDED => return said(Some(&denied(TOO_LARGE))),
+        Err(refused) => return refused.into_response(),
     };
     let asked = match event(&hook, &body) {
         Ok(asked) => asked,
         Err(status) => return status.into_response(),
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
-    let refusal = shared.guards.refusal(session, &asked);
+    let refusal = shared.guards.refusal(session, &asked).await;
     let mut looked = looks::look(&shared, session, &asked).await;
     looked.is_refused = refusal.is_some();
     let mut waiting = Waiting {
         patience: Patience::starting(due_within(&asked.kind, shared.patience)),
-        visit: shared.comes_first(name),
+        visit: shared.comes_first(name, &asked),
         shared,
         session,
         answered: refusal.is_some(),
