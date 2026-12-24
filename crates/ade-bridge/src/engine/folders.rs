@@ -1,19 +1,11 @@
 use std::path::PathBuf;
 
-use ade_core::{BusEvent, GoBack, TaskSession};
+use ade_core::{BusEvent, GoBack};
 
+use super::Engine;
 use super::keeper::{self, Told};
-use super::{Engine, Live};
 
 impl Engine {
-    pub(super) fn meet(&mut self, session: &TaskSession) {
-        let folder = session.project_root.clone();
-        if self.swept.insert(folder.clone()) {
-            keeper::sweep(folder);
-        }
-        self.sessions.insert(session.id, Live::new(session.clone()));
-    }
-
     pub(super) fn go_back(&mut self, wanted: &GoBack) {
         let others_at_work: Vec<PathBuf> = self
             .sessions

@@ -1,0 +1,110 @@
+use std::time::Instant;
+
+use ade_core::EventBus;
+
+use super::gates::Checks;
+use super::keeper::Teller;
+use super::{Live, brief, keeper, transcript};
+use crate::event::HookKind;
+use crate::server::Incoming;
+
+fn says_nothing_of_life(message: &Incoming) -> bool {
+    match message {
+        Incoming::Checked { .. } => true,
+        Incoming::Event { event, .. } => matches!(event.kind, HookKind::SessionEnd { .. }),
+        _ => false,
+    }
+}
+
+impl Live {
+    fn stirs(&mut self, message: &Incoming) {
+        let begins = matches!(message, Incoming::Event { event, .. }
+            if matches!(event.kind, HookKind::SessionStart { .. }));
+        if !says_nothing_of_life(message) {
+            self.heard(begins);
+        }
+        if matches!(message, Incoming::Event { .. } | Incoming::Ask { .. }) {
+            self.stirred = Instant::now();
+        }
+        if matches!(message, Incoming::Ask { .. }) {
+            self.asked_lately = Some(Instant::now());
+        }
+    }
+
+    pub(super) async fn take(
+        &mut self,
+        message: Incoming,
+        checks: &Checks,
+        teller: &Teller,
+        bus: &EventBus,
+    ) {
+        self.stirs(&message);
+        match message {
+            Incoming::Checked { run, step, .. } => self.checked(run, step, bus),
+            Incoming::Ask {
+                visit,
+                event,
+                looked,
+                answer,
+                ..
+            } => {
+                let Some(answer) = self.is_asked_again(&visit, answer) else {
+                    return;
+                };
+                match event.kind {
+                    HookKind::Stop {
+                        last_assistant_message: last,
+                        background_tasks: tasks,
+                        ..
+                    } => {
+                        self.catch_up(bus).await;
+                        self.absorb(&event.common);
+                        self.count_the_crew(&tasks, bus);
+                        let scratch = event.common.scratchpad_dir.as_deref();
+                        self.gate_memory.keeps_logs_in(scratch);
+                        self.stop_asked(visit, last.as_deref(), answer, checks, bus);
+                    }
+                    HookKind::UserPromptSubmit { prompt } => {
+                        self.absorb(&event.common);
+                        self.keep_files(&prompt, answer, bus, teller.clone());
+                    }
+                    HookKind::SessionStart { source } => {
+                        self.absorb(&event.common);
+                        keeper::warm_up(self.session.id, self.session.project_root.clone());
+                        let plan = match self.session.project_id {
+                            Some(project) => checks.approved(project).await,
+                            None => None,
+                        };
+                        let named = plan.as_ref().and_then(brief::named);
+                        let brief = self.brief_at_start(&source, named);
+                        tokio::spawn(async move { answer.send(brief.told().await) });
+                    }
+                    _ => self.ask(visit, event, looked, answer, bus),
+                }
+            }
+            Incoming::Event { event, .. } => {
+                if transcript::settles(&event.kind) {
+                    self.catch_up(bus).await;
+                }
+                let fresh = matches!(
+                    &event.kind,
+                    HookKind::SessionStart { source } if source != "resume"
+                );
+                self.handle(event, bus);
+                self.follow(fresh);
+            }
+            Incoming::Abandoned { visit, expired, .. } => {
+                self.abandon(&visit, expired, bus);
+                self.checks_abandoned(&visit, bus);
+            }
+            Incoming::Status { status, line, .. } => {
+                self.status_seen = true;
+                self.status(&status);
+                let _ = line.send(status.line());
+            }
+            Incoming::AreYouThere(_) => {}
+            #[cfg(test)]
+            Incoming::Fall(_) => panic!("a test dropped the engine"),
+        }
+    }
+}

@@ -5,13 +5,14 @@ use super::Live;
 use super::asks::{Answer, Ask, Question, answered, asked_as};
 use crate::agent::Agent;
 use crate::describe::shorten;
+use crate::visit::Visit;
 
 pub(super) const QUESTION_IN_TERMINAL: &str = "Waiting in the terminal";
 
 impl Live {
     pub(super) fn questions(
         &mut self,
-        ask: u64,
+        visit: Visit,
         by: Agent,
         tool_input: Value,
         answer: Answer,
@@ -41,10 +42,12 @@ impl Live {
                 .collect();
             let many = question.get("multiSelect").and_then(Value::as_bool) == Some(true);
             pickable &= !many && !labels.is_empty() && !text.is_empty();
+            let request_id = format!("question-{}-{index}", visit.ask);
             let event = self
                 .trace_by(&by, TraceKind::Question, shorten(&text, 160))
+                .with_id(visit.ask.row_of(self.session.id, &request_id))
                 .with_payload(TracePayload::Question {
-                    request_id: format!("question-{ask}-{index}"),
+                    request_id,
                     question: text.clone(),
                     options: labels.clone(),
                     answer: None,
@@ -75,7 +78,7 @@ impl Live {
             (false, _) => QUESTION_IN_TERMINAL.to_owned(),
         });
         self.asks.push(Ask::Questions {
-            ask,
+            visit,
             by,
             tool_input,
             items,

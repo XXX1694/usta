@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ade_core::{
@@ -68,6 +68,27 @@ async fn slow_subscriber_is_told_how_much_it_missed_and_recovers() {
     for ix in 6..10 {
         assert_eq!(summary_of(slow.recv().await), format!("event {ix}"));
     }
+}
+
+#[test]
+fn a_listener_hears_every_event_at_once_until_it_is_dropped() {
+    let bus = EventBus::new(4);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::clone(&told);
+    let listening = bus.listen(move |event| {
+        if let BusEvent::Trace(event) = event {
+            heard.lock().unwrap().push(event.summary.clone());
+        }
+    });
+    let session = SessionId::new();
+    for ix in 0..100 {
+        bus.publish_trace(trace(session, format!("event {ix}")));
+        assert_eq!(told.lock().unwrap().len(), ix + 1);
+    }
+    assert_eq!(told.lock().unwrap()[99], "event 99");
+    drop(listening);
+    bus.publish_trace(trace(session, "unheard".to_owned()));
+    assert_eq!(told.lock().unwrap().len(), 100);
 }
 
 #[tokio::test]

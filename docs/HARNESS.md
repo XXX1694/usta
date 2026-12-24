@@ -60,7 +60,9 @@ Taken on the owner's Mac (14 cores, 48 GB) on 2026-12-23.
 | At the start of a session | 39 | 43 |
 | At the start of a subagent | 15 | 16 |
 
-**A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 3 s and then rests for 30 s. A long question looks every 10 s whether Usta is alive and goes back to the terminal after three looks without an answer; a person may still take an hour to answer (`crates/ade-bridge/tests/stalled.rs`).
+**A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 3 s and then rests for 30 s. A long question looks every 10 s whether Usta is alive and goes back to the terminal after three looks without an answer; a person may still take an hour to answer (`crates/ade-bridge/tests/all/stalled.rs`).
+
+**A bridge that fell.** The parts of the bridge are raised again on the same port with what they knew. The two bans (code by the orchestrator, device windows) are decided where the hook arrives, so they hold while there is no engine. A hook that lost its Usta brings its question again: a permission or the checks for up to a minute, a guard for 2 s, a note for 1 s. Every question has a number of its own, so the one that comes again is the same card (`crates/ade-bridge/src/falls_tests.rs`, `tests/all/again.rs`, `tests/all/killed.rs`).
 
 **What Usta puts into the context.** The first request of a bare agent is about 20,800 tokens, with the old harness 22,400. The descriptions of the 24 tools are 20,500 characters, about 5,100 tokens, and Claude Code loads them only when a tool is looked for; the server instructions are 2,046 characters.
 

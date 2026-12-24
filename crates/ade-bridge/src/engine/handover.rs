@@ -5,6 +5,7 @@ use super::asks::{Ask, NEEDS_THE_TERMINAL, decided};
 use super::questions::{QUESTION_IN_TERMINAL, hand_over};
 use crate::agent::Agent;
 use crate::event::ToolCall;
+use crate::visit::Visit;
 
 fn moved_to_the_terminal(event: &TraceEvent) -> TraceEvent {
     let mut moved = event.clone();
@@ -18,8 +19,12 @@ fn moved_to_the_terminal(event: &TraceEvent) -> TraceEvent {
 }
 
 impl Live {
-    pub(super) fn abandon(&mut self, ask: u64, expired: bool, bus: &EventBus) {
-        let Some(pending) = self.asks.iter_mut().find(|pending| pending.id() == ask) else {
+    pub(super) fn abandon(&mut self, visit: &Visit, expired: bool, bus: &EventBus) {
+        let Some(pending) = self
+            .asks
+            .iter_mut()
+            .find(|pending| pending.visit() == visit)
+        else {
             return;
         };
         let waits = match pending {
