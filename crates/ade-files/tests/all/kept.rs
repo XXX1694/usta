@@ -1,0 +1,191 @@
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use ade_files::{Found, Kept, Version};
+
+use crate::support::{Room, names, opened, put, run};
+
+const MINUTE: u64 = 60_000;
+const DAY: u64 = 24 * 60 * MINUTE;
+
+fn texts(versions: &[Version]) -> Vec<String> {
+    let text = |version: &Version| match version.open().unwrap() {
+        Found::Text(opened) => opened.text.to_string(),
+        other => panic!("{other:?}"),
+    };
+    versions.iter().map(text).collect()
+}
+
+fn save_all(path: &Path, kept: &Kept, said: &[&str]) {
+    for text in said {
+        put(path, &opened(path), text, kept).unwrap();
+    }
+}
+
+fn folders(room: &Room) -> Vec<PathBuf> {
+    let kept = room.data().join("kept");
+    let inside = fs::read_dir(&kept).into_iter().flatten().flatten();
+    inside
+        .map(|entry| entry.path())
+        .filter(|path| path.join("path").is_file())
+        .collect()
+}
+
+fn versions_of(room: &Room) -> Vec<PathBuf> {
+    let mut files: Vec<_> = folders(room)
+        .iter()
+        .flat_map(|folder| fs::read_dir(folder).unwrap())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.file_name().unwrap() != "path")
+        .collect();
+    files.sort();
+    files
+}
+
+fn make_older(version: &Path, millis: u64) {
+    let name = version.file_name().unwrap().to_str().unwrap();
+    let (_, rest) = name.split_once('-').unwrap();
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let at = u64::try_from(now.as_millis()).unwrap() - millis;
+    fs::rename(version, version.with_file_name(format!("{at:013}-{rest}"))).unwrap();
+}
+
+#[test]
+fn the_text_before_a_save_is_kept() {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", b"\xEF\xBB\xBFone\r\n");
+    save_all(&path, &kept, &["two\n"]);
+    let versions = kept.versions(&path);
+    assert_eq!(texts(&versions), ["one\n"]);
+    assert_eq!(versions[0].size, 8);
+    assert!(versions[0].at.elapsed().unwrap().as_secs() < 60);
+    fs::remove_file(&path).unwrap();
+    assert_eq!(texts(&kept.versions(&path)), ["one\n"]);
+}
+
+#[test]
+fn a_version_put_aside_by_choice_is_kept_beside_the_others() {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", b"one\n");
+    save_all(&path, &kept, &["two\n"]);
+    kept.keep(&path, b"theirs\n").unwrap();
+    save_all(&path, &kept, &["three\n", "four\n"]);
+    assert_eq!(
+        texts(&kept.versions(&path)),
+        ["three\n", "theirs\n", "one\n"]
+    );
+}
+
+#[test]
+fn of_many_saves_in_a_minute_the_first_and_the_last_stay() {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", b"one\n");
+    save_all(&path, &kept, &["two\n", "three\n", "four\n"]);
+    assert_eq!(texts(&kept.versions(&path)), ["three\n", "one\n"]);
+    for (age, version) in versions_of(&room).iter().rev().enumerate() {
+        make_older(version, (age as u64 + 1) * 2 * MINUTE);
+    }
+    save_all(&path, &kept, &["five\n"]);
+    assert_eq!(texts(&kept.versions(&path)), ["four\n", "three\n", "one\n"]);
+}
+
+#[test]
+fn what_somebody_wrote_into_a_kept_version_later_is_not_thinned_out() {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", b"one\n");
+    save_all(&path, &kept, &["two\n"]);
+    let mut late = fs::File::options().append(true).open(&path).unwrap();
+    save_all(&path, &kept, &["three\n"]);
+    std::io::Write::write_all(&mut late, b"late\n").unwrap();
+    save_all(&path, &kept, &["four\n"]);
+    let all = texts(&kept.versions(&path));
+    assert_eq!(all, ["three\n", "two\nlate\n", "one\n"]);
+}
+
+#[test]
+fn old_versions_go_after_a_week_and_their_folder_with_them() {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", b"one\n");
+    save_all(&path, &kept, &["two\n"]);
+    make_older(&versions_of(&room)[0], 6 * DAY);
+    kept.tidy();
+    assert_eq!(kept.versions(&path).len(), 1);
+    make_older(&versions_of(&room)[0], 8 * DAY);
+    kept.tidy();
+    assert!(kept.versions(&path).is_empty());
+    assert!(folders(&room).is_empty());
+}
+
+#[test]
+fn above_two_hundred_megabytes_the_oldest_go_first() {
+    let room = Room::new();
+    let kept = room.kept();
+    for (number, name) in ["a.txt", "b.txt", "c.txt"].into_iter().enumerate() {
+        let path = room.file(name, name);
+        kept.keep(&path, name.as_bytes()).unwrap();
+        let newest = versions_of(&room)
+            .into_iter()
+            .find(|file| fs::read(file).unwrap() == name.as_bytes())
+            .unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&newest)
+            .unwrap()
+            .set_len(90 * 1024 * 1024)
+            .unwrap();
+        make_older(&newest, (number as u64 + 1) * DAY);
+    }
+    kept.tidy();
+    let left = |name: &str| kept.versions(&room.project().join(name)).len();
+    assert_eq!([left("a.txt"), left("b.txt"), left("c.txt")], [1, 1, 0]);
+}
+
+#[test]
+fn of_a_private_file_nothing_is_kept() {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file(".env", b"KEY=one\n");
+    save_all(&path, &kept, &["KEY=two\n"]);
+    let twin = room.elsewhere().join("twin");
+    fs::hard_link(&path, &twin).unwrap();
+    save_all(&path, &kept, &["KEY=three\n"]);
+    kept.keep(&path, b"KEY=four\n").unwrap();
+    assert_eq!(fs::read(&twin).unwrap(), b"KEY=three\n");
+    assert!(kept.versions(&path).is_empty());
+    assert!(versions_of(&room).is_empty());
+    assert_eq!(room.names(), [".env"]);
+}
+
+#[test]
+fn without_a_place_for_versions_a_file_is_saved_all_the_same() {
+    let room = Room::new();
+    fs::write(room.data(), b"no folder").unwrap();
+    let path = room.file("total.txt", b"one\n");
+    let inode = fs::metadata(&path).unwrap().ino();
+    save_all(&path, &room.kept(), &["two\n"]);
+    assert_ne!(fs::metadata(&path).unwrap().ino(), inode);
+    assert_eq!(fs::read(&path).unwrap(), b"two\n");
+    assert_eq!(room.names(), ["total.txt"]);
+}
+
+#[test]
+fn the_folder_is_closed_to_others_and_to_the_backup() {
+    let room = Room::new();
+    let path = room.file("total.txt", b"one\n");
+    save_all(&path, &room.kept(), &["two\n"]);
+    let kept = room.data().join("kept");
+    assert_eq!(fs::metadata(&kept).unwrap().mode() & 0o777, 0o700);
+    for version in versions_of(&room) {
+        assert_eq!(fs::metadata(&version).unwrap().mode() & 0o777, 0o600);
+    }
+    assert!(names(&kept.join("writing")).is_empty());
+    let told = run("/usr/bin/tmutil", &["isexcluded"], &kept);
+    assert!(told.starts_with("[Excluded]"), "{told}");
+}

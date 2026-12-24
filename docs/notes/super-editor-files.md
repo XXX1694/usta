@@ -1,0 +1,8 @@
+## Progress
+
+- 2026-12-25. **`ade-files`: a file is saved without being spoiled (C-04, first part; nothing on the screen yet).** The new text is made ready in Usta's data folder, dressed like the old file and exchanged with it in one call (`renamex_np`, `RENAME_SWAP`); what came out is read and compared, so a text somebody wrote in between goes back and the save is refused instead of winning. Beside the file nothing is ever seen: a temporary file there could be committed by an agent with `git add -A`, and `.gitignore` would not know it. Only on another disk it lies beside.
+- Written in place, with a copy that is offered after a crash: more than one hard link, a rule that forbids deleting, a folder that may not be written, a disk that cannot exchange, a project that asks for it.
+- **Facts of macOS, seen by tests.** `fcopyfile` changes the quarantine note while it copies it, so every note is compared and written again byte by byte. FAT32 takes `RENAME_SWAP` and `RENAME_EXCL` without an error and does a plain rename that destroys the target: the disk is asked for its abilities first (`ATTR_VOL_CAPABILITIES`). `access` with the bit `_DELETE_OK` tells whether a file may leave its folder.
+- One save takes 9 ms at 5 KB, 10 ms at 0.5 MB, 25 ms at 5 MB (median of 40, debug build, M4 Pro, load 11 to 15), most of it `F_FULLFSYNC`. Never on the main thread.
+- Earlier versions: `kept/` in the data folder, one a minute for a file, 7 days or 200 MB, not in Time Machine, never of a private file.
+- Known: a program that opened the old file before the exchange and writes into it afterwards writes into the kept version, not into the file. In place there is no such exchange, so a write in the last microseconds before ours is lost.
